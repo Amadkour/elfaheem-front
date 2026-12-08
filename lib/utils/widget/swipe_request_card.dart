@@ -15,6 +15,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -439,7 +440,7 @@ class SwipeHintBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '$count ${'requests_pending_review'.tr}',
+                      appDigits('$count ${'requests_pending_review'.tr}'),
                       style: AppType.bodyStrong(context).copyWith(color: ink.ink),
                     ),
                     const SizedBox(height: AppSpace.xxs / 2),

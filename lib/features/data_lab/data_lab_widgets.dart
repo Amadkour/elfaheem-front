@@ -34,6 +34,16 @@ String dlTr(String key, String fallback) {
   return (v.isEmpty || v == key) ? fallback : v;
 }
 
+/// The lab's accent: the role of the page it is on; the teacher's inside a sheet, which opens outside that page.
+KitSet dlSet(BuildContext context) => AppAreaScope.areaOf(context) == null && AppAreaScope.roleOf(context) == null
+    ? context.colors.kit.role(AppRoleAccent.teacher)
+    : AppAreaScope.of(context);
+
+Color dlTone(BuildContext context) => dlSet(context).tone.color;
+
+/// The quiet wash of it (opaque: pinned cells must hide what scrolls under them).
+Color dlWash(BuildContext context) => Color.lerp(context.colors.cardBg, dlSet(context).tint, .6)!;
+
 /// The kit's text style (appText): the person's font, and their reading spacing on an explicit height
 /// (an inherited height gets it from AppDisplayScope's default style).
 TextStyle dlText(double size, {FontWeight w = FontWeight.w500, Color? c, double? h}) {

@@ -153,17 +153,21 @@ class _CertIssueHistoryPageState extends State<CertIssueHistoryPage> {
               },
             );
             if (!wide) return list;
+            Widget pane(Widget child) => AppCard(padding: EdgeInsets.zero, child: ClipRRect(borderRadius: BorderRadius.circular(AppRadius.card), child: child));
             final open = _items.where((b) => b.id == _openId).firstOrNull;
-            // the open batch first, the batches on the end side (the reference's side panel)
-            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // the batches first, the open one beside them, each in its own card (Tea2Certs history)
+            return Padding(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SizedBox(width: AppWidth.control, child: pane(list)),
+              const SizedBox(width: AppSpace.md),
               Expanded(
-                child: open == null
+                child: pane(open == null
                     ? Center(child: AppEmpty(icon: Icons.touch_app_outlined, title: 'ci_pick_batch'.tr))
-                    : CertBatchView(key: ValueKey(open.id), batchId: open.id, initial: open, api: _api, onChanged: _updated),
+                    : CertBatchView(key: ValueKey(open.id), batchId: open.id, initial: open, api: _api, onChanged: _updated)),
               ),
-              VerticalDivider(width: 1, color: c.divider),
-              SizedBox(width: AppWidth.control, child: list),
-            ]);
+            ]),
+            );
           })),
           ]),
         ),

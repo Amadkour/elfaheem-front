@@ -9,8 +9,10 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show toast, confirm, showAdminSheet, SheetHeader;
 
+import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_formula.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_models.dart';
@@ -24,7 +26,7 @@ import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetM
 String _tr(String key, String fallback) => dlTr(key, fallback);
 
 Future<void> showColumnEditor(BuildContext context, DataLabProvider p, {DlColumn? column}) =>
-    showAdminSheet(context, mode: AppSheetMode.side, (_) => _ColumnEditor(p: p, column: column));
+    showAdminSheet(context, mode: AppSheetMode.side, (_) => T2Scope(child: _ColumnEditor(p: p, column: column)));
 
 /// One tappable piece of the formula keyboard and its help: what it does + an example on the teacher's own columns.
 /// [example] receives the names of two real columns ([Quiz], [Exam]) so the example reads like the teacher's sheet.
@@ -278,7 +280,7 @@ class _ColumnEditorState extends State<_ColumnEditor> {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      SheetHeader(_isNew ? 'dl_new_column'.tr : 'dl_edit_column'.tr, icon: Icons.functions_rounded),
+      SheetHeader(_isNew ? 'dl_new_column'.tr : 'dl_edit_column'.tr, icon: Icons.view_column_outlined),
       Flexible(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, AppSpace.xxs, AppSpace.lg, 24),
@@ -290,6 +292,7 @@ class _ColumnEditorState extends State<_ColumnEditor> {
               const SizedBox(height: AppSpace.xs),
               Text('t5_col_source_q'.tr, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark)),
               const SizedBox(height: AppSpace.xs),
+              _SourceGrid(children: [
               _SourceRadio(
                 icon: Icons.edit_note_rounded,
                 title: 'dl_kind_manual'.tr,
@@ -317,6 +320,7 @@ class _ColumnEditorState extends State<_ColumnEditor> {
                   _how = 'weights';
                 }),
               ),
+              ]),
               const SizedBox(height: AppSpace.md),
             ],
             if (!_calc && (_isNew || _col!.isCustom || _col!.isBuiltin)) ...[
@@ -358,8 +362,6 @@ class _ColumnEditorState extends State<_ColumnEditor> {
                 value: _locked,
                 onChanged: (v) => setState(() => _locked = v),
               ),
-            const SizedBox(height: AppSpace.md),
-            DlPrimaryButton(label: 'save'.tr, icon: Icons.check_rounded, busy: _busy, onPressed: _save),
             if (!_isNew && !_col!.isBuiltin && !_locked)
               Padding(
                 padding: const EdgeInsets.only(top: 10),
@@ -371,6 +373,22 @@ class _ColumnEditorState extends State<_ColumnEditor> {
               ),
           ],
         ),
+      ),
+      // the sheet's foot stays in sight (Tea2Analysis col)
+      Container(
+        padding: const EdgeInsets.all(AppSpace.md),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+        child: Row(children: [
+          Expanded(
+            child: DlPrimaryButton(
+              label: _isNew ? (AppConfig.lang == 'ar' ? 'إضافة العمود' : 'Add column') : 'save'.tr,
+              busy: _busy,
+              onPressed: _save,
+            ),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.of(context).maybePop()),
+        ]),
       ),
     ]);
   }
@@ -452,7 +470,7 @@ class _ColumnEditorState extends State<_ColumnEditor> {
     final a = nums.isNotEmpty ? '[${nums[0].label}]' : '[Quiz]';
     final bb = nums.length > 1 ? '[${nums[1].label}]' : '[Exam]';
     // Colours of the formula keyboard: columns · operators · functions — each its own colour.
-    final opColor = c.warning, fnColor = c.purple, colColor = c.primary;
+    final opColor = c.warning, fnColor = c.purple, colColor = dlTone(context);
     return [
       DlSectionTitle(
         _tr('dl_formula', 'Formula'),
@@ -471,14 +489,14 @@ class _ColumnEditorState extends State<_ColumnEditor> {
         style: mono,
         decoration: InputDecoration(
           prefixText: '=  ',
-          prefixStyle: mono.copyWith(color: c.primary),
+          prefixStyle: mono.copyWith(color: dlTone(context)),
           hintText: 'IF($a >= 50, "Pass", "Fail")',
           hintStyle: AppType.label(context).copyWith(color: c.textLight).copyWith(fontFamily: 'monospace'),
           filled: true,
           fillColor: c.inputBg,
           border: b(c.divider),
           enabledBorder: b(c.divider),
-          focusedBorder: b(c.primary, 1.6),
+          focusedBorder: b(dlTone(context), 1.6),
         ),
       ),
       if (pv.text != null || pv.error != null)
@@ -645,12 +663,12 @@ class _ColumnEditorState extends State<_ColumnEditor> {
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsetsDirectional.fromSTEB(6, AppSpace.xxs, AppSpace.sm, 4),
           decoration: BoxDecoration(
-            color: _picked.contains(s.key) ? c.primaryWash : c.inputBg,
+            color: _picked.contains(s.key) ? dlWash(context) : c.inputBg,
             borderRadius: BorderRadius.circular(AppRadius.control),
-            border: Border.all(color: _picked.contains(s.key) ? c.primary.withValues(alpha: 0.4) : c.divider),
+            border: Border.all(color: _picked.contains(s.key) ? dlTone(context).withValues(alpha: 0.4) : c.divider),
           ),
           child: Row(children: [
-            Checkbox(value: _picked.contains(s.key), activeColor: c.primary, onChanged: (v) => _toggle(s.key, v == true)),
+            Checkbox(value: _picked.contains(s.key), activeColor: dlTone(context), onChanged: (v) => _toggle(s.key, v == true)),
             Expanded(child: Text(s.label, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark))),
             if (_picked.contains(s.key))
               SizedBox(
@@ -751,12 +769,12 @@ class _SourceRadio extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(AppSpace.sm),
             decoration: BoxDecoration(
-              color: selected ? c.primaryWash : c.cardBg,
+              color: selected ? dlWash(context) : c.cardBg,
               borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: selected ? c.primary : c.divider, width: selected ? AppBorder.strong : AppBorder.hairline),
+              border: Border.all(color: selected ? dlTone(context) : c.divider, width: selected ? AppBorder.strong : AppBorder.hairline),
             ),
             child: Row(children: [
-              Icon(icon, color: selected ? c.primary : c.textMedium),
+              Icon(icon, color: selected ? dlTone(context) : c.textMedium),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -768,7 +786,7 @@ class _SourceRadio extends StatelessWidget {
               Container(
                 width: AppIconSize.lg,
                 height: AppIconSize.lg,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? c.primaryFill : null, border: selected ? null : Border.all(color: c.divider, width: AppBorder.strong)),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? dlTone(context) : null, border: selected ? null : Border.all(color: c.divider, width: AppBorder.strong)),
                 child: selected ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero) : null,
               ),
             ]),
@@ -777,6 +795,26 @@ class _SourceRadio extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The sources: two a row where there is room (Tea2Analysis col), one under the other on a phone.
+class _SourceGrid extends StatelessWidget {
+  const _SourceGrid({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 400) return Column(children: children);
+        return Column(children: [
+          for (var i = 0; i < children.length; i += 2)
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: children[i]),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(child: i + 1 < children.length ? children[i + 1] : const SizedBox.shrink()),
+            ]),
+        ]);
+      });
 }
 
 class _SwitchTile extends StatelessWidget {
@@ -795,7 +833,7 @@ class _SwitchTile extends StatelessWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(12, AppSpace.xs, AppSpace.xs, 8),
       decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.card), border: Border.all(color: c.divider)),
       child: Row(children: [
-        Icon(icon, color: c.primary, size: 22),
+        Icon(icon, color: dlTone(context), size: 22),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -804,7 +842,7 @@ class _SwitchTile extends StatelessWidget {
           ]),
         ),
         const SizedBox(width: AppSpace.xs),
-        AppSwitch(value: value, activeColor: c.primary, onChanged: onChanged, semanticLabel: title),
+        AppSwitch(value: value, activeColor: dlTone(context), onChanged: onChanged, semanticLabel: title),
         const SizedBox(width: AppSpace.xxs),
       ]),
     );

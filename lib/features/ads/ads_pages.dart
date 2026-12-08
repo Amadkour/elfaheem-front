@@ -23,6 +23,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart';
 import '../org/org_providers.dart';
 import '../org/org_ui.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
@@ -440,7 +441,7 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
           Future.microtask(requote);
         }
         final kinds = ['image', 'video', 'link'];
-        return AppSheetContent(
+        final sheet = AppSheetContent(
           title: edit == null ? t('إعلان جديد', 'New ad') : t('تعديل الإعلان', 'Edit ad'),
           icon: Icons.campaign_outlined,
           tone: AppTone.warning,
@@ -462,6 +463,7 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
               ),
             if (mediaType == 'image')
               AppButton.secondary(
+                expand: true,
                 onPressed: () async {
                   final r = await orgPickAndUpload('/api/v1/ads/media', extensions: const ['png', 'jpg', 'jpeg', 'webp'],
                       context: ctx, cropShape: CropShape.wide, allowTransparent: false); // the server stores a JPEG
@@ -553,8 +555,8 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
                       label: end == null ? t('ينتهي', 'Ends') : shortDate(end!.toIso8601String()))),
             ]),
             if (!teacher) AppSwitchTile(title: t('مفعّل', 'Active'), value: active, onChanged: (v) => set(() => active = v)),
-            AppSpace.gapMd,
-            Row(children: [
+          ],
+          footer: Row(children: [
               Expanded(
                 child: AppButton.primary(
               expand: true,
@@ -583,8 +585,8 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
               AppSpace.gapSm,
               AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.pop(ctx)),
             ]),
-          ],
         );
+        return teacher ? T2Scope(child: sheet) : sheet;
       }));
   return saved;
 }
@@ -1086,6 +1088,22 @@ class _TeacherAdsPageState extends State<TeacherAdsPage> {
           _ => true,
         }).length;
 
+    final newAd = ready && items.isNotEmpty
+        ? AppButton.hot(key: const ValueKey('teacher_ads.new'), label: t('إعلان جديد', 'New ad'), icon: Icons.add_rounded, onPressed: _create)
+        : null;
+    // the states sit beside "All ads" on a wide page (Tea2Money ads)
+    final wide = context.isDesktop;
+    final chips = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+      for (final (i, label) in [(0, 'a2e_ads_t_all'.tr), (1, 'a2e_ads_t_live'.tr), (2, 'a2e_ads_t_wait'.tr), (3, 'a2e_ads_t_rejected'.tr)])
+        AppChip(
+          key: ValueKey('teacher_ads.filter.$i'),
+          label: label,
+          count: count(i),
+          selected: _filter == i,
+          onTap: () => setState(() => _filter = i),
+        ),
+    ]);
+
     final List<Widget> body;
     if (_blocked != null) {
       body = [
@@ -1108,18 +1126,9 @@ class _TeacherAdsPageState extends State<TeacherAdsPage> {
         else
           AppCard(
             title: 'ads_t_list'.tr,
+            action: wide ? chips : null,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-                for (final (i, label) in [(0, 'a2e_ads_t_all'.tr), (1, 'a2e_ads_t_live'.tr), (2, 'a2e_ads_t_wait'.tr), (3, 'a2e_ads_t_rejected'.tr)])
-                  AppChip(
-                    key: ValueKey('teacher_ads.filter.$i'),
-                    label: label,
-                    count: count(i),
-                    selected: _filter == i,
-                    onTap: () => setState(() => _filter = i),
-                  ),
-              ]),
-              const SizedBox(height: AppSpace.sm),
+              if (!wide) ...[chips, const SizedBox(height: AppSpace.sm)],
               for (var i = 0; i < rows.length; i++) ...[
                 if (i > 0) const SizedBox(height: AppSpace.sm),
                 AppReveal(
@@ -1140,9 +1149,8 @@ class _TeacherAdsPageState extends State<TeacherAdsPage> {
         kicker: t('إعلاناتي', 'My ads'),
         title: t('أعلن عن دوراتك لطلابك', 'Promote your courses to your students'),
         subtitle: 'ads_hero_sub'.tr,
-        actions: [
-          if (ready && items.isNotEmpty) AppButton.hot(key: const ValueKey('teacher_ads.new'), label: t('إعلان جديد', 'New ad'), icon: Icons.add_rounded, onPressed: _create),
-        ],
+        headAction: wide ? newAd : null,
+        actions: [if (!wide) ?newAd],
         stats: ready && items.isNotEmpty
             ? [
                 AppHeroStat(value: appNumber(active), label: t('نشطة الآن', 'Running now')),
@@ -1239,12 +1247,12 @@ class _TeacherAdTile extends StatelessWidget {
           child: Text('${'ads_reject_reason'.tr} ${ad['review_note']}', style: AppType.meta(context).copyWith(color: c.danger)),
         ),
     ]);
-    final thumb = InkWell(
+    Widget face(double width, double height) => InkWell(
       onTap: onEdit,
       borderRadius: BorderRadius.circular(AppRadius.chip),
       child: SizedBox(
-        width: AppWidth.chip * .8,
-        height: AppWidth.chip * .5,
+        width: width,
+        height: height,
         child: '${ad['media_url'] ?? ''}'.isNotEmpty && ad['media_type'] == 'image' ? AdCard(ad: ad, compact: true) : _AdThumb(ad: ad),
       ),
     );
@@ -1258,17 +1266,15 @@ class _TeacherAdTile extends StatelessWidget {
       child: LayoutBuilder(builder: (context, box) {
         if (box.maxWidth < 560) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              thumb,
-              const SizedBox(width: AppSpace.sm),
-              Expanded(child: text),
-            ]),
+            face(double.infinity, AppWidth.chip * .6),
+            const SizedBox(height: AppSpace.sm),
+            text,
             const SizedBox(height: AppSpace.sm),
             Row(children: [Expanded(child: figures), actions]),
           ]);
         }
         return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          thumb,
+          face(AppWidth.chip * .8, AppWidth.chip * .5),
           const SizedBox(width: AppSpace.sm),
           Expanded(child: text),
           const SizedBox(width: AppSpace.md),

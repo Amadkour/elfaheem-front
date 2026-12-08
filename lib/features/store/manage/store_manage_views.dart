@@ -15,11 +15,12 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show currencySymbolFor;
 import 'package:flutter_education_app/core/app_digits.dart';
-import 'package:flutter/services.dart' show FilteringTextInputFormatter;
+import 'package:flutter/services.dart' show FilteringTextInputFormatter, LengthLimitingTextInputFormatter;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf, courseToneKeyOf;
 import 'package:flutter_education_app/core/share/external_link.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -70,7 +71,6 @@ class StoreCoverPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final set = AppAreaScope.of(context);
     final has = url != null && url!.isNotEmpty;
     final face = ClipRRect(
       borderRadius: AppRadius.chipAll,
@@ -78,19 +78,7 @@ class StoreCoverPreview extends StatelessWidget {
         aspectRatio: 3 / 4,
         child: has
             ? Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: c.inputBg))
-            : DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [set.a, c.kit.deep]),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpace.sm),
-                  child: Align(
-                    alignment: AlignmentDirectional.bottomStart,
-                    child: Text(title,
-                        maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
-                  ),
-                ),
-              ),
+            : _StoreCoverFace(title: title, style: AppType.tileTitle(context), pad: AppSpace.sm),
       ),
     );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -109,19 +97,51 @@ class StoreCoverPreview extends StatelessWidget {
   }
 }
 
-/// The cover thumbnail (a drawn placeholder without one).
+/// A book without a picture: its subject's gradient (from the title) with the title at the foot.
+class _StoreCoverFace extends StatelessWidget {
+  const _StoreCoverFace({required this.title, required this.style, required this.pad});
+  final String title;
+  final TextStyle style;
+  final double pad;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = c.kit.subject(courseToneKeyOf(courseSubjectKeyOf(title), seed: title)).tone;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [Color.lerp(tone.color, c.kit.deep, .25)!, Color.lerp(tone.color, c.kit.deep, .6)!],
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(pad),
+        child: Align(
+          alignment: AlignmentDirectional.bottomStart,
+          child: Text(title, maxLines: 4, overflow: TextOverflow.ellipsis, style: style.copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+        ),
+      ),
+    );
+  }
+}
+
+/// The cover thumbnail (a drawn cover without a picture, when [title] is given).
 class StoreCoverThumb extends StatelessWidget {
-  const StoreCoverThumb({super.key, this.url, this.width = 56});
-  final String? url;
+  const StoreCoverThumb({super.key, this.url, this.width = 56, this.title});
+  final String? url, title;
   final double width;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final placeholder = ColoredBox(
-      color: c.inputBg,
-      child: Center(child: Icon(Icons.menu_book_rounded, color: c.textLight, size: AppIconSize.lg)),
-    );
+    final Widget placeholder = title?.trim().isNotEmpty ?? false
+        ? ExcludeSemantics(child: MediaQuery.withNoTextScaling(child: _StoreCoverFace(title: title!, style: AppType.overline(context), pad: AppSpace.xxs)))
+        : ColoredBox(
+            color: c.inputBg,
+            child: Center(child: Icon(Icons.menu_book_rounded, color: c.textLight, size: AppIconSize.lg)),
+          );
     return ClipRRect(
       borderRadius: AppRadius.chipAll,
       child: SizedBox(
@@ -150,11 +170,21 @@ class StoreItemCard extends StatelessWidget {
       storePriceLine(item),
       if (item.salesCount > 0) t('${item.salesCount} مبيعات', '${item.salesCount} sales'),
     ].map(appDigits).join(' · ');
-    return AppCard(
-      highlight: selected,
-      onTap: onTap,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        StoreCoverThumb(url: item.coverUrl),
+    // a bordered row; the open one wears the role's edge and tint (Tea2Money store)
+    final tone = AppAreaScope.of(context).tone;
+    return Material(
+      color: selected ? Color.lerp(c.cardBg, tone.tint, .5) : c.cardBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        side: BorderSide(color: selected ? tone.color : c.kit.line, width: AppBorder.strong),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        StoreCoverThumb(url: item.coverUrl, title: item.title),
         AppSpace.gapSm,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -164,6 +194,7 @@ class StoreItemCard extends StatelessWidget {
             AppSpace.gapXs,
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
               StoreItemStatusBadge(status: item.status),
+              if (item.fileName?.contains('.') ?? false) Text(item.fileName!.split('.').last.toUpperCase(), style: AppType.meta(context)),
               if (!item.hasFile)
                 AppStatusBadge(label: t('بلا ملف', 'No file'), tone: AppTone.danger, dense: true)
               else if (item.fileName != null)
@@ -172,13 +203,15 @@ class StoreItemCard extends StatelessWidget {
           ]),
         ),
         ?trailing,
-      ]),
+          ]),
+        ),
+      ),
     );
   }
 }
 
 /// The list side: status chips with counts, then the cards.
-class StoreItemsListBody extends StatelessWidget {
+class StoreItemsListBody extends StatefulWidget {
   const StoreItemsListBody({
     super.key,
     required this.items,
@@ -199,13 +232,37 @@ class StoreItemsListBody extends StatelessWidget {
   final bool loading;
 
   @override
+  State<StoreItemsListBody> createState() => _StoreItemsListBodyState();
+}
+
+class _StoreItemsListBodyState extends State<StoreItemsListBody> {
+  final _q = TextEditingController();
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final shown = status == null ? items : [for (final i in items) if (i.status == status) i];
+    final StoreItemsListBody(:items, :status, :onStatus, :onOpen, :onNew, :selectedId, :loading) = widget;
+    final q = _q.text.trim().toLowerCase();
+    final shown = [
+      for (final i in items)
+        if ((status == null || i.status == status) && (q.isEmpty || '${i.titleAr} ${i.titleEn}'.toLowerCase().contains(q))) i,
+    ];
     int count(String s) => items.where((i) => i.status == s).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (items.isNotEmpty) ...[
+        AppSearchField(controller: _q, hint: t('ابحث في عناصرك', 'Search your items'), onChanged: (_) => setState(() {})),
+        AppSpace.gapSm,
+      ],
+      // only the states the list holds
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
         EduChoiceChip(label: appDigits('${t('الكل', 'All')} (${items.length})'), selected: status == null, onTap: () => onStatus(null)),
-        for (final s in kStoreStatuses) EduChoiceChip(label: appDigits('${storeStatusLabel(s)} (${count(s)})'), selected: status == s, onTap: () => onStatus(s)),
+        for (final s in kStoreStatuses)
+          if (count(s) > 0 || status == s) EduChoiceChip(label: appDigits('${storeStatusLabel(s)} (${count(s)})'), selected: status == s, onTap: () => onStatus(s)),
       ]),
       AppSpace.gapMd,
       if (loading)
@@ -413,7 +470,11 @@ class _StoreItemFormState extends State<StoreItemForm> {
       // ── head: title + status ──
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Text(it == null ? t('عنصر جديد', 'New item') : it.title, style: AppType.section(context), maxLines: 2, overflow: TextOverflow.ellipsis)),
-        if (it != null) ...[AppSpace.gapXs, StoreItemStatusBadge(status: it.status)],
+        if (it != null) ...[
+          AppSpace.gapXs,
+          StoreItemStatusBadge(status: it.status),
+          if (it.salesCount > 0) ...[AppSpace.gapXs, Text(t('${appNumber(it.salesCount)} نسخة مباعة', '${appNumber(it.salesCount)} sold'), style: AppType.meta(context))],
+        ],
       ]),
       if (it?.status == 'pending') ...[
         AppSpace.gapXs,
@@ -432,9 +493,9 @@ class _StoreItemFormState extends State<StoreItemForm> {
                 for (var i = 0; i < kids.length; i++) ...[if (i > 0) AppSpace.gapSm, kids[i]],
               ]);
         final titles = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AppField(controller: _d.titleAr, label: t('العنوان بالعربي', 'Title (Arabic)'), maxLength: 200, onChanged: (_) => _set(() {})),
+          AppField(controller: _d.titleAr, label: t('العنوان بالعربي', 'Title (Arabic)'), inputFormatters: [LengthLimitingTextInputFormatter(200)], onChanged: (_) => _set(() {})),
           AppSpace.gapSm,
-          AppField(controller: _d.titleEn, label: t('العنوان بالإنجليزي', 'Title (English)'), ltr: true, maxLength: 200, onChanged: (_) => _set(() {})),
+          AppField(controller: _d.titleEn, label: t('العنوان بالإنجليزي', 'Title (English)'), ltr: true, inputFormatters: [LengthLimitingTextInputFormatter(200)], onChanged: (_) => _set(() {})),
         ]);
         final cover = StoreCoverPreview(
           url: _d.coverUrl,
@@ -467,7 +528,7 @@ class _StoreItemFormState extends State<StoreItemForm> {
             AppField(
               controller: _d.price,
               label: t('السعر${it == null || it.currency.isEmpty ? '' : ' (${currencySymbolFor(it.currency)})'}', 'Price${it == null || it.currency.isEmpty ? '' : ' (${it.currency})'}'),
-              helper: t('0 = مجاني. تُحسب الضريبة حسب إعداد الدولة.', '0 = free. VAT follows the country setting.'),
+              helper: t('${appDigits('0')} = مجاني. تُحسب الضريبة حسب إعداد الدولة.', '0 = free. VAT follows the country setting.'),
               ltr: true,
               keyboard: const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: moneyChars,
@@ -512,7 +573,7 @@ class _StoreItemFormState extends State<StoreItemForm> {
       AppSpace.gapMd,
 
       // ── who it is for ──
-      AppSectionCard(
+      _FormPart(
         title: t('لمن هذا العنصر', 'Who it is for'),
         subtitle: t('اختياري: يساعد الطالب على إيجاده.', 'Optional: it helps students find it.'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -556,9 +617,9 @@ class _StoreItemFormState extends State<StoreItemForm> {
       AppSpace.gapMd,
 
       // ── files (after the first save) ──
-      AppSectionCard(
+      _FormPart(
         title: t('الملفات', 'Files'),
-        subtitle: it == null ? t('احفظ العنصر أولاً ثم ارفع ملفه.', 'Save the item first, then upload its file.') : t('PDF أو EPUB حتى 200 ميجابايت. تبقى الملفات خاصة.', 'PDF or EPUB up to 200 MB. Files stay private.'),
+        subtitle: it == null ? t('احفظ العنصر أولاً ثم ارفع ملفه.', 'Save the item first, then upload its file.') : t('PDF أو EPUB حتى ${appDigits('200')} ميجابايت. تبقى الملفات خاصة.', 'PDF or EPUB up to 200 MB. Files stay private.'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _FileRow(
             label: t('ملف العنصر', 'Item file'),
@@ -579,27 +640,64 @@ class _StoreItemFormState extends State<StoreItemForm> {
       ),
       AppSpace.gapLg,
 
-      // ── actions ──
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.end, children: [
-        if (it != null)
-          AppButton.ghost(label: t('حذف', 'Delete'), icon: Icons.delete_outline_rounded, onPressed: widget.saving ? null : widget.actions.delete),
-        if (it != null && (it.status == 'published' || it.status == 'pending'))
-          AppButton.secondary(label: t('إخفاء', 'Hide'), icon: Icons.visibility_off_rounded, onPressed: widget.saving ? null : widget.actions.hide),
-        AppButton.secondary(
-          label: t('حفظ', 'Save'),
-          icon: Icons.save_rounded,
-          busy: widget.saving,
-          onPressed: _d.valid && !widget.saving ? () => widget.actions.save(_d.body()) : null,
+      if (it != null && it.salesCount > 0) ...[
+        SupNote(
+          icon: Icons.info_outline_rounded,
+          dense: true,
+          tone: AppTone.info,
+          text: t('اشترى طلاب هذا العنصر: يمكنك إخفاؤه من المتجر ويبقى عند من اشتراه.', 'Students bought this item: you can hide it from the store and it stays with them.'),
         ),
-        if (it != null && it.canPublish)
-          AppButton.primary(label: t('نشر', 'Publish'), icon: Icons.publish_rounded, onPressed: widget.saving ? null : widget.actions.publish),
-      ]),
+        AppSpace.gapMd,
+      ],
+
+      // ── actions: the main one full width, the quiet ones beside it ──
+      if (it != null && it.canPublish) ...[
+        AppButton.primary(label: t('نشر', 'Publish'), icon: Icons.publish_rounded, expand: true, onPressed: widget.saving ? null : widget.actions.publish),
+        AppSpace.gapXs,
+      ],
+      LayoutBuilder(builder: (context, box) {
+        final save = _d.valid && !widget.saving ? () => widget.actions.save(_d.body()) : null;
+        final main = it != null && it.canPublish
+            ? AppButton.secondary(label: t('حفظ', 'Save'), icon: Icons.check_rounded, busy: widget.saving, expand: true, onPressed: save)
+            : AppButton.primary(label: t('حفظ', 'Save'), icon: Icons.check_rounded, busy: widget.saving, expand: true, onPressed: save);
+        final rest = [
+          if (it != null && (it.status == 'published' || it.status == 'pending'))
+            AppButton.secondary(label: t('إخفاء', 'Hide'), icon: Icons.visibility_off_outlined, onPressed: widget.saving ? null : widget.actions.hide),
+          if (it != null)
+            AppButton.ghost(label: t('حذف', 'Delete'), icon: Icons.delete_outline_rounded, onPressed: widget.saving ? null : widget.actions.delete),
+        ];
+        if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 440) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            main,
+            if (rest.isNotEmpty) ...[AppSpace.gapXs, Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: rest)],
+          ]);
+        }
+        return Row(children: [
+          Expanded(child: main),
+          for (final b in rest) ...[AppSpace.gapXs, b],
+        ]);
+      }),
       if (it != null && !it.hasFile && it.status != 'published') ...[
         AppSpace.gapXs,
         Text(t('ارفع ملف العنصر لتتمكن من نشره.', 'Upload the item file to publish it.'), style: AppType.meta(context).copyWith(color: c.textMedium), textAlign: TextAlign.end),
       ],
     ]);
   }
+}
+
+/// A part of the form inside the editor's one card: its title, a quiet line, the fields.
+class _FormPart extends StatelessWidget {
+  const _FormPart({required this.title, required this.subtitle, required this.child});
+  final String title, subtitle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Text(title, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+        Text(subtitle, style: AppType.meta(context)),
+        AppSpace.gapSm,
+        child,
+      ]);
 }
 
 class _FileRow extends StatelessWidget {

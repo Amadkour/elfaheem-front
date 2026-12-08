@@ -6,6 +6,7 @@
 // Errors are ApiException (`code`: `level_locked`, `template_off`, `no_items`, `reciter_unknown`, `age_fixed`, …).
 library;
 
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/games/core/duel.dart';
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
@@ -233,7 +234,27 @@ class V4ClassBoard {
 
 /// `GET /parent/children/{id}/games` (the v4 summary shape).
 class V4ParentGames {
-  const V4ParentGames({required this.minutes7d, required this.finished7d, required this.minutes30d, required this.finished30d, required this.totals});
+  const V4ParentGames({
+    required this.minutes7d,
+    required this.finished7d,
+    required this.minutes30d,
+    required this.finished30d,
+    required this.totals,
+    this.prevMinutes7d,
+    this.prevMinutes30d,
+    this.days30d = const [],
+    this.bySubject = const [],
+  });
+
+  /// The window before this one (null = the server does not send it).
+  final int? prevMinutes7d, prevMinutes30d;
+
+  /// Minutes a day, oldest first; empty = not sent.
+  final List<({DateTime day, int minutes})> days30d;
+  List<({DateTime day, int minutes})> get days7d => days30d.length <= 7 ? days30d : days30d.sublist(days30d.length - 7);
+
+  /// Games finished in the last 7 days by school subject, most first; empty = not sent.
+  final List<({String name, int count})> bySubject;
   final int minutes7d, finished7d, minutes30d, finished30d;
   final Map<String, int> totals;
 }
@@ -383,6 +404,16 @@ class GamesV4Api {
       minutes30d: _i(s['minutes_30d']),
       finished30d: _i(s['finished_30d']),
       totals: {for (final e in _m(m['totals']).entries) e.key: _i(e.value)},
+      prevMinutes7d: s['prev_minutes_7d'] == null ? null : _i(s['prev_minutes_7d']),
+      prevMinutes30d: s['prev_minutes_30d'] == null ? null : _i(s['prev_minutes_30d']),
+      days30d: [
+        for (final d in _l(s['days']))
+          if (DateTime.tryParse('${d['date'] ?? ''}') case final DateTime day) (day: DateTime.utc(day.year, day.month, day.day, 12), minutes: _i(d['minutes'])),
+      ],
+      bySubject: [
+        for (final d in _l(s['by_subject']))
+          (name: '${(AppConfig.lang == 'ar' ? d['name_ar'] : d['name_en']) ?? d['name_ar'] ?? ''}', count: _i(d['finished'])),
+      ],
     );
   }
 }

@@ -188,6 +188,7 @@ class _NewComplaintScreenState extends State<NewComplaintScreen>
 
   Widget _form(ComplaintProvider p) => _FormTab(
         student: Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.role == 'student',
+        teacher: Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.role == 'teacher',
         target: ComplaintTargetPicker(
           type: _targetType,
           id: _targetId,
@@ -474,7 +475,12 @@ class _FormTab extends StatelessWidget {
     required this.onPickFile,
     required this.onRemoveImage,
     this.student = false,
+    this.teacher = false,
   });
+
+  /// The teacher's form (Tea2Account newcomplaint): the student's labelled fields straight on the page, Send and
+  /// Cancel pinned under them (it opens as a side sheet on a wide page).
+  final bool teacher;
 
   /// The student's form (Stu1Comm screen=newcomplaint): "We listen · New complaint" hero, then ONE card of labelled
   /// fields (about, kind as chips, urgency as tabs, title, what happened, the optional idea, attachments) and the hot
@@ -520,8 +526,15 @@ class _FormTab extends StatelessWidget {
       ComplaintPriority.high: 'sc_nc_p_high'.tr,
       ComplaintPriority.urgent: 'sc_nc_p_urgent'.tr,
     };
-    final card = AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final send = AppButton.primary(
+      label: 'send_complaint_btn'.tr,
+      busy: isSending,
+      onPressed: isSending ? null : onSubmit,
+      icon: Icons.send_rounded,
+      size: teacher ? AppButtonSize.md : AppButtonSize.lg,
+      expand: true,
+    );
+    final fields = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // the picker carries its own question ("About what?")
         ?target,
         ParentComponent(
@@ -584,16 +597,38 @@ class _FormTab extends StatelessWidget {
             ),
           ]),
         ),
-        const SizedBox(height: AppSpace.md),
-        AppButton.primary(
-          label: 'send_complaint_btn'.tr,
-          busy: isSending,
-          onPressed: isSending ? null : onSubmit,
-          size: AppButtonSize.lg,
-          expand: true,
-        ),
-      ]),
-    );
+        if (!teacher) send,
+      ]);
+    if (teacher) {
+      final c = context.colors;
+      return Form(
+        key: formKey,
+        child: Column(children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: AppWidth.form.max), child: fields)),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(AppSpace.md),
+            decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: AppWidth.form.max),
+                child: Row(children: [
+                  Expanded(child: send),
+                  const SizedBox(width: AppSpace.sm),
+                  AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.of(context).maybePop()),
+                ]),
+              ),
+            ),
+          ),
+        ]),
+      );
+    }
+    final card = AppCard(child: fields);
     return Form(
       key: formKey,
       child: ListView(
@@ -628,7 +663,7 @@ class _FormTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (student) return _studentForm(context);
+    if (student || teacher) return _studentForm(context);
     final c = context.colors;
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),

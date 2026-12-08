@@ -87,7 +87,9 @@ void main() {
       await pump(tester, const ParentChildGamesPage(studentId: 7, studentName: 'Sara'));
       expect(find.byKey(const ValueKey('consent.required')), findsOneWidget);
       await tester.tap(find.text('Give consent'));
-      await tester.pump(const Duration(milliseconds: 400));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
       // "I agree" stays off until the box is ticked
       await tester.tap(find.byKey(const ValueKey('consent.box')));
       await tester.pump();

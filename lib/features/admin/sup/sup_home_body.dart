@@ -17,7 +17,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appCompact, appNumber, appPercent;
+import 'package:flutter_education_app/core/app_digits.dart' show appCompact, appDigits, appNumber, appPercent;
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -818,7 +818,7 @@ class _ActivityChartState extends State<_ActivityChart> {
               title: 'admin_home_activity_title'.tr,
               height: AppDashSize.courseTile,
               integerAxis: true,
-              labels: [for (final p in recent) p.dayLabel],
+              labels: [for (final p in recent) appDigits(p.dayLabel)],
               series: [
                 AppChartSeries('${'a2h_new_signups_l'.tr} ${supMoney(signups)}', [for (final p in recent) p.signups.toDouble()],
                     color: context.colors.kit.warmTone.color),
@@ -966,7 +966,7 @@ class _AssistantCard extends StatelessWidget {
           ]),
           row('a2h_ai_today'.tr, answered == null ? '' : 'a2h_ai_answered'.tr.replaceAll('{n}', appNumber(answered)), supMoney(today)),
           row('a2h_ai_window'.tr.replaceAll('{n}', appNumber(h.days)), '', supMoney(h.questions)),
-          row('admin_home_ai_p50'.tr, '', h.p50Text),
+          row('admin_home_ai_p50'.tr, '', appDigits(h.p50Text)),
           if (h.questions > 0) ...[
             AppSpace.gapMd,
             _MiniBars(values: h.spark, color: gold, height: AppSpace.xxl, label: 'admin_home_ai_questions'.tr),

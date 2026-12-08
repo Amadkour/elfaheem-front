@@ -7,6 +7,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_view.dart';
+import 'package:flutter_education_app/features/profile/public_profile/teacher_public_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../auth/profile_link_test.dart' show courseJson, teacherJson;
@@ -206,7 +207,7 @@ void main() {
       scale: 1,
     ));
     await tester.pump(const Duration(seconds: 2));
-    expect(find.text('In numbers'), findsOneWidget);
+    expect(find.byType(TeacherPublicCard), findsOneWidget);
     expect(find.text('Growth'), findsOneWidget);
     expect(find.text('Most joined'), findsOneWidget);
     expect(find.text('78%'), findsOneWidget);

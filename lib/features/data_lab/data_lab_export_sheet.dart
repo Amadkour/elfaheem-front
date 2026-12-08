@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show toast, showAdminSheet, SheetHeader;
 
 import 'package:flutter_education_app/features/data_lab/data_lab_api.dart';
@@ -26,7 +27,7 @@ import 'package:flutter_education_app/core/api_error_text.dart';
 String _tr(String key, String fallback) => dlTr(key, fallback);
 
 Future<void> showExportSheet(BuildContext context, DataLabProvider p) =>
-    showAdminSheet(context, (_) => _ExportSheet(p: p, outer: context));
+    showAdminSheet(context, (_) => T2Scope(child: _ExportSheet(p: p, outer: context)));
 
 String _hexOf(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
@@ -72,7 +73,7 @@ class _ExportSheetState extends State<_ExportSheet> {
   Map<String, String> _theme(BuildContext context) {
     final c = context.colors;
     return {
-      'primary': _hexOf(c.primary),
+      'primary': _hexOf(dlTone(context)),
       'success': _hexOf(c.success),
       'warning': _hexOf(c.warning),
       'danger': _hexOf(c.danger),
@@ -158,7 +159,7 @@ class _ExportSheetState extends State<_ExportSheet> {
             if (p.selected.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: DlTag('${'dl_exp_only'.tr} ${p.selected.length}', c.primary, icon: Icons.checklist_rounded),
+                child: DlTag('${'dl_exp_only'.tr} ${p.selected.length}', dlTone(context), icon: Icons.checklist_rounded),
               )
             else if (p.search.trim().isNotEmpty)
               Padding(
@@ -214,16 +215,16 @@ class _ExportSheetState extends State<_ExportSheet> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 8),
                     decoration: BoxDecoration(
-                      color: c.primaryFill.withValues(alpha: 0.10),
+                      color: dlTone(context).withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(AppRadius.control),
-                      border: Border.all(color: c.primary.withValues(alpha: 0.35)),
+                      border: Border.all(color: dlTone(context).withValues(alpha: 0.35)),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.push_pin_rounded, size: 14, color: c.primary),
+                      Icon(Icons.push_pin_rounded, size: 14, color: dlTone(context)),
                       const SizedBox(width: AppSpace.xs),
-                      Text(p.frozenLabel(k, (x) => x.tr), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: c.primary)),
+                      Text(p.frozenLabel(k, (x) => x.tr), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: dlTone(context))),
                       const SizedBox(width: AppSpace.xs),
-                      Icon(Icons.lock_rounded, size: 12, color: c.primary.withValues(alpha: 0.6)),
+                      Icon(Icons.lock_rounded, size: 12, color: dlTone(context).withValues(alpha: 0.6)),
                     ]),
                   ),
               ]),
@@ -296,12 +297,12 @@ class _Dest extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
-            color: selected ? c.primaryWash : c.inputBg,
+            color: selected ? dlWash(context) : c.inputBg,
             borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: selected ? c.primary : c.divider, width: selected ? 1.6 : 1),
+            border: Border.all(color: selected ? dlTone(context) : c.divider, width: selected ? 1.6 : 1),
           ),
           child: Row(children: [
-            Icon(icon, color: selected ? c.primary : c.textMedium),
+            Icon(icon, color: selected ? dlTone(context) : c.textMedium),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -309,7 +310,7 @@ class _Dest extends StatelessWidget {
                 Text(sub, style: AppType.meta(context).copyWith(color: c.textMedium)),
               ]),
             ),
-            if (selected) Icon(Icons.check_circle_rounded, color: c.primary),
+            if (selected) Icon(Icons.check_circle_rounded, color: dlTone(context)),
           ]),
         ),
       ),
@@ -386,7 +387,7 @@ class _FileReadyState extends State<_FileReady> {
               Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, children: [
                 DlTag(kind, color),
                 DlTag(f.sizeLabel, c.textMedium),
-                if (f.rows > 0) DlTag('${f.rows} ${'dl_students'.tr}', c.primary),
+                if (f.rows > 0) DlTag('${f.rows} ${'dl_students'.tr}', dlTone(context)),
               ]),
               if (desktopPath) ...[
                 const SizedBox(height: AppSpace.sm),

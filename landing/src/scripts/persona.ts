@@ -333,7 +333,9 @@ function init(root: HTMLElement) {
     const sl = $('pp-stages');
     const rows = $('pp-res-rows');
     if (!sw || !sl || !res || !resT || !resSubj || !stages.length) return false;
-    let stage = stages[0];
+    // the first stage that has grades: kindergarten alone would open the card on an empty choice
+    const first = stages.find((s) => (s.grades || []).length > 1) || stages[0];
+    let stage = first;
     let grade: Grade | null = null;
     let req = 0;
     const show = async (scroll: boolean) => {
@@ -360,7 +362,10 @@ function init(root: HTMLElement) {
           tt.append(h('span', `pp-crow__th pp-cv${r.id % covers}`));
           const t = h('span', 'pp-crow__t', (lang === 'en' && r.title_en) || r.title);
           t.dir = 'auto';
-          tt.append(t);
+          const tx = h('span', 'pp-crow__tx');
+          tx.append(t);
+          if (r.teacher) tx.append(h('span', 'pp-crow__s', r.teacher));
+          tt.append(tx);
           const e = h('span', 'pp-crow__e');
           const pr = money(r.price, r.currency);
           if (pr) e.append(h('b', 'pp-crow__p', pr));
@@ -399,11 +404,11 @@ function init(root: HTMLElement) {
       show(false);
     };
     sl.textContent = '';
-    stages.forEach((s, i) => {
+    stages.forEach((s) => {
       const b = h('button', 'pp-chip m-jelly', name(s));
       b.type = 'button';
       b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(i === 0));
+      b.setAttribute('aria-checked', String(s === first));
       b.addEventListener('click', () => {
         sl.querySelectorAll('[role=radio]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
         pickStage(s);
@@ -411,7 +416,7 @@ function init(root: HTMLElement) {
       sl.append(b);
     });
     sw.hidden = false;
-    pickStage(stages[0]);
+    pickStage(first);
     go?.addEventListener('click', (e) => {
       e.preventDefault();
       show(true);
@@ -459,6 +464,23 @@ function init(root: HTMLElement) {
     });
   };
 
+  // a subject's line glyph, by its key and its names; a book for one we have no picture for
+  const GLYPHS: [RegExp, string][] = [
+    [/math|رياضيات|statist|إحصاء/i, '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>'],
+    [/phys|فيزياء/i, '<ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/>'],
+    [/chem|scien|كيمياء|علوم/i, '<path d="M10 3h4M10.5 3v6L5.6 17.6A2.2 2.2 0 0 0 7.5 21h9a2.2 2.2 0 0 0 1.9-3.4L13.5 9V3M8 15h8"/>'],
+    [/bio|أحياء/i, '<path d="M5 19c0-9 5-14 15-14 0 10-5 15-14 14M5 21c1-5 4-8 8-10"/>'],
+    [/quran|islam|relig|قرآن|دين|إسلام/i, '<path d="M4 19V9l8-5 8 5v10M4 19h16M9.5 19v-4.5a2.5 2.5 0 0 1 5 0V19"/>'],
+    [/english|french|german|lang|انجليزي|إنجليزي|فرنس|ألمان/i, '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'],
+    [/arab|عربي|نحو/i, '<path d="M4 20l1.2-4.4L16 4.8a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.4 18.8zM14 7l3 3"/>'],
+    [/program|comput|code|برمج|حاسب|تقنية/i, '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>'],
+    [/hist|geo|social|تاريخ|جغراف|دراسات|اجتماع/i, '<path d="M9 4L3 6.5v13L9 17l6 2.5 6-2.5V4l-6 2.5zM9 4v13M15 6.5v13"/>'],
+  ];
+  const subjGlyph = (s: Subj): string => {
+    const all = Object.values(s as unknown as Record<string, unknown>).filter((v) => typeof v === 'string').join(' ');
+    return (GLYPHS.find(([re]) => re.test(all)) || [null, '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 21H20v-3"/>'])[1] as string;
+  };
+
   // the subjects marquee (parent, teacher): real subject names, two rows, duplicated for a seamless loop
   const paintMarquee = () => {
     const sec = $('pp-subjects');
@@ -473,7 +495,10 @@ function init(root: HTMLElement) {
         items.forEach((s, i) => {
           const a = h('a', `pp-mpill pp-sc${(i + row * 3) % 7}`);
           a.href = explore({ subject: String(s.id) });
-          a.textContent = name(s);
+          const ic = h('span', 'pp-mpill__i');
+          ic.setAttribute('aria-hidden', 'true');
+          ic.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${subjGlyph(s)}</svg>`;
+          a.append(ic, h('span', '', name(s)));
           if (copy || row) {
             a.tabIndex = -1;
             a.setAttribute('aria-hidden', 'true');

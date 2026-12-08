@@ -13,6 +13,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -264,7 +265,7 @@ class T2Steps extends StatelessWidget {
         ),
         child: done
             ? Icon(Icons.check_rounded, size: AppIconSize.md, color: ink)
-            : Text('${i + 1}', style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
+            : Text(appDigits('${i + 1}'), style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
       );
       return Semantics(
         button: onTap != null,
@@ -293,7 +294,8 @@ class T2Steps extends StatelessWidget {
                 color: c.heroGlassBorder,
               ),
             dot(i),
-            if (i == index)
+            // every step's name when there is room, only the current one on a phone
+            if (i == index || MediaQuery.sizeOf(context).width >= AppWidth.phoneMax)
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
                 child: Text(labels[i], style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),

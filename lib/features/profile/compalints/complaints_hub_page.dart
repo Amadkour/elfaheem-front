@@ -11,9 +11,12 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/parent/pa_complaints_view.dart';
+import 'package:flutter_education_app/features/parent/pa_kit.dart' show paRole;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_side_sheet.dart' show showAppSideSheet;
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
@@ -128,12 +131,16 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
   }
 
   Future<void> _newPlatform() async {
-    final sent = await Navigator.of(context).push<Object?>(MaterialPageRoute(
-      builder: (_) => ChangeNotifierProvider<ComplaintProvider>(
-        create: (_) => ComplaintProvider(),
-        child: const NewComplaintScreen(formOnly: true),
-      ),
-    ));
+    final teacher = context.read<MyAuthProvider>().currentUser?.role == 'teacher';
+    Widget form(BuildContext _) => ChangeNotifierProvider<ComplaintProvider>(
+          create: (_) => ComplaintProvider(),
+          child: const NewComplaintScreen(formOnly: true),
+        );
+
+    // a teacher's wide page writes it in a side sheet (Tea2Account newcomplaint), everyone else on a page
+    final sent = teacher && MediaQuery.sizeOf(context).width >= 900
+        ? await showAppSideSheet<Object?>(context, builder: form)
+        : await Navigator.of(context).push<Object?>(MaterialPageRoute(builder: form));
     if (!mounted || sent == null) return;
     _setSegment(HubSegment.mine);
     await _ctl.refresh(quiet: true, toResolveToo: false);
@@ -253,6 +260,27 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
     // a platform admin's page wears the admin frame (redesign A2x/f, AdmSupport?screen=tickets)
     final role = context.read<MyAuthProvider>().currentUser?.role;
     if (role == 'admin' || role == 'super-admin' || role == 'developer') return _adminPage(seg, show);
+    // a parent writes the complaint in place, beside the list (Pa2Shared?screen=complaints)
+    if (role == 'parent' && !show) {
+      return paRole(Builder(
+        builder: (context) => BasePage(
+          key: const ValueKey('complaints'),
+          appBar: ScreenAppBar(title: 'chub_title'.tr, actions: [AppRefreshAction(onRefresh: _ctl.refresh)]),
+          child: PaComplaintsView(
+            rows: _ctl.mine,
+            loading: _ctl.loadingMine,
+            failed: _ctl.mineFailed,
+            onOpen: _openRow,
+            onSent: () => _ctl.refresh(quiet: true, toResolveToo: false),
+            onRefresh: _ctl.refresh,
+            onFullForm: _newPlatform,
+            onOrganization: _orgs.isEmpty ? null : _new,
+          ),
+        ),
+      ));
+    }
+    // a teacher's wide page opens on its first complaint (Tea2Account complaints: the thread is never empty)
+    final open = _open ?? (teacher && seg == HubSegment.mine && _splitWanted ? visibleRows(_ctl.mine, seg, _filter, _search.text, DateTime.now().toUtc()).where((r) => r.source == HubSource.platform).firstOrNull : null);
     final page = BasePage(
       key: const ValueKey('complaints'),
       useWebCard: !student && !teacher,
@@ -283,12 +311,12 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
               onRefresh: _ctl.refresh,
               teacher: teacher,
               student: student,
-              openKey: _open?.key,
-              detail: (student || teacher) && _open != null
+              openKey: open?.key,
+              detail: (student || teacher) && open != null
                   ? ChangeNotifierProvider<ComplaintProvider>(
-                      key: ValueKey('chub.detail.${_open!.id}'),
+                      key: ValueKey('chub.detail.${open.id}'),
                       create: (_) => ComplaintProvider(),
-                      child: ComplaintDetailScreen(complaintId: _open!.id, embedded: true),
+                      child: ComplaintDetailScreen(complaintId: open.id, embedded: true),
                     )
                   : null,
               onClearFilters: () => setState(() {

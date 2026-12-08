@@ -42,6 +42,14 @@ class TeacherFlagItem {
   final double score;
   final List<TeacherFlagStudent> students;
 
+  /// How many students answered it, and the share of them (0–100) each option got, in the order of [options]. Both are
+  /// optional: an older server sends neither.
+  final int? studentsTotal;
+  final List<double>? shares;
+
+  /// The share of the students who got it wrong.
+  double? get wrongRate => (studentsTotal ?? 0) == 0 ? null : studentsFailed * 100 / studentsTotal!;
+
   const TeacherFlagItem({
     required this.questionId,
     required this.examId,
@@ -57,6 +65,8 @@ class TeacherFlagItem {
     required this.totalWrong,
     required this.score,
     required this.students,
+    this.studentsTotal,
+    this.shares,
   });
 
   factory TeacherFlagItem.fromJson(Map<String, dynamic> j) => TeacherFlagItem(
@@ -73,6 +83,8 @@ class TeacherFlagItem {
     avgWrongTries: (j['avg_wrong_tries'] as num?)?.toDouble() ?? 0,
     totalWrong: (j['total_wrong'] as num?)?.toInt() ?? 0,
     score: (j['score'] as num?)?.toDouble() ?? 0,
+    studentsTotal: (j['students_total'] as num?)?.toInt(),
+    shares: j['option_shares'] is List ? [for (final v in j['option_shares'] as List) (v as num?)?.toDouble() ?? 0] : null,
     students: (j['students'] as List? ?? [])
         .cast<Map<String, dynamic>>()
         .map((s) => TeacherFlagStudent(
@@ -153,15 +165,30 @@ class TeacherReadFlagsScreen extends StatelessWidget {
   );
 }
 
-class _View extends StatelessWidget {
+class _View extends StatefulWidget {
   final String courseTitle;
   const _View({required this.courseTitle});
 
   @override
+  State<_View> createState() => _ViewState();
+}
+
+class _ViewState extends State<_View> {
+  int? _exam;
+  bool _hardFirst = true;
+
+  static bool get _ar => AppConfig.lang == 'ar';
+
+  @override
   Widget build(BuildContext context) {
     final p = context.watch<TeacherReadFlagsProvider>();
-    final failed = p.items.fold<int>(0, (s, i) => s + i.studentsFailed);
+    final failed = {for (final i in p.items) for (final s in i.students) s.studentId}.length;
     final wrong = p.items.fold<int>(0, (s, i) => s + i.totalWrong);
+    final rates = [for (final i in p.items) ?i.wrongRate];
+    final exams = <int, (String, int)>{};
+    for (final i in p.items) {
+      exams[i.examId] = (i.examName, (exams[i.examId]?.$2 ?? 0) + 1);
+    }
 
     final List<Widget> body;
     if (p.loading) {
@@ -169,10 +196,62 @@ class _View extends StatelessWidget {
     } else if (p.error != null) {
       body = [AppCard(child: AppErrorState(message: p.error!, onRetry: p.load))];
     } else {
+      final items = [for (final i in p.items) if (_exam == null || i.examId == _exam) i]
+        ..sort((a, b) => _hardFirst ? b.score.compareTo(a.score) : a.examName.compareTo(b.examName));
       body = [
-        _ThresholdNote(text: tx('tflag_thresholds', {'students': p.minStudents, 'tries': p.minTries})),
-        if (p.items.isEmpty) AppCard(child: AppEmpty(icon: Icons.task_alt_rounded, title: 'tflag_empty'.tr)),
-        for (final it in p.items) _FlagCard(item: it),
+        if (p.items.isNotEmpty)
+          AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+            child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+                Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+                  AppChip(label: appDigits('${'todo_all'.tr} ${p.items.length}'), selected: _exam == null, onTap: () => setState(() => _exam = null)),
+                  if (exams.length > 1)
+                    for (final e in exams.entries)
+                      AppChip(
+                        label: appDigits('${e.value.$1} ${e.value.$2}'),
+                        selected: _exam == e.key,
+                        onTap: () => setState(() => _exam = _exam == e.key ? null : e.key),
+                      ),
+                ]),
+              AppButton.ghost(
+                label: _hardFirst ? (_ar ? 'الأكثر خطأً أولًا' : 'Hardest first') : (_ar ? 'حسب الاختبار' : 'By exam'),
+                icon: Icons.tune_rounded,
+                size: AppButtonSize.sm,
+                onPressed: () => setState(() => _hardFirst = !_hardFirst),
+              ),
+            ]),
+          ),
+        T2Columns(
+          startFlex: 2,
+          endFlex: 1,
+          start: [
+            if (p.items.isEmpty) AppCard(child: AppEmpty(icon: Icons.task_alt_rounded, title: 'tflag_empty'.tr)),
+            for (final it in items) _FlagCard(item: it),
+          ],
+          end: [
+            AppCard(
+              title: _ar ? 'ماذا يعني هذا؟' : 'What does this mean?',
+              child: _ThresholdNote(text: appDigits(tx('tflag_thresholds', {'students': p.minStudents, 'tries': p.minTries}))),
+            ),
+            if (exams.isNotEmpty)
+              AppCard(
+                title: _ar ? 'حسب الاختبار' : 'By exam',
+                child: Column(children: [
+                  for (final e in exams.values)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+                      child: Row(children: [
+                        Expanded(flex: 3, child: Text(e.$1, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600))),
+                        const SizedBox(width: AppSpace.sm),
+                        Expanded(flex: 2, child: AppProgressBar(value: e.$2 * 100 / p.items.length, height: AppSpace.xs, color: context.colors.kit.live.color)),
+                        const SizedBox(width: AppSpace.sm),
+                        Text(appNumber(e.$2), style: AppType.label(context).copyWith(fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                ]),
+              ),
+          ],
+        ),
       ];
     }
 
@@ -180,18 +259,21 @@ class _View extends StatelessWidget {
       textDirection: Helpers.pageDirection,
       child: T2HeroPage(
         title: 't2_flags_title'.tr,
-        width: AppWidth.reading,
         onRefresh: p.load,
         actions: [AppRefreshAction(onRefresh: p.load)],
         hero: AppHero(
-          kicker: courseTitle,
+          kicker: widget.courseTitle,
           title: 't2_flags_hero'.tr,
           stats: p.loading || p.error != null
               ? const []
               : [
-                  AppHeroStat(value: appNumber(p.items.length), label: 'tflag_btn'.tr),
-                  AppHeroStat(value: appNumber(failed), label: 'tflag_students'.tr),
-                  AppHeroStat(value: appNumber(wrong), label: 'flag_total_wrong'.tr),
+                  AppHeroStat(value: appNumber(p.items.length), label: _ar ? 'أسئلة تعدّت الحد' : 'Questions over the limit'),
+                  if (rates.isNotEmpty)
+                    AppHeroStat(value: appPercent((rates.reduce((a, b) => a + b) / rates.length).round()), label: _ar ? 'متوسط الخطأ فيها' : 'Average wrong')
+                  else
+                    AppHeroStat(value: appNumber(wrong), label: 'flag_total_wrong'.tr),
+                  AppHeroStat(value: appNumber(exams.length), label: _ar ? 'اختبارات' : 'Exams'),
+                  AppHeroStat(value: appNumber(failed), label: _ar ? 'طلاب تعثّروا فيها' : 'Students who stumbled'),
                 ],
         ),
         children: body,
@@ -208,12 +290,16 @@ class _ThresholdNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppAreaScope.of(context);
+    final t = context.colors.kit.accent(AppAccent.sky);
     return Container(
       padding: const EdgeInsets.all(AppSpace.sm),
-      decoration: BoxDecoration(color: t.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      decoration: BoxDecoration(
+        color: t.tint,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: t.color.withValues(alpha: .35), width: AppBorder.strong),
+      ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(Icons.flag_outlined, size: AppIconSize.md, color: t.ink),
+        Icon(Icons.info_outline_rounded, size: AppIconSize.md, color: t.ink),
         const SizedBox(width: AppSpace.xs),
         Expanded(child: Text(text, style: AppType.label(context).copyWith(color: t.ink))),
       ]),
@@ -221,146 +307,156 @@ class _ThresholdNote extends StatelessWidget {
   }
 }
 
-/// One hard question: the exam, the score (how many got it wrong), the question, the figures, the right answer and
-/// the students who stumbled (each opens their analytics profile).
-class _FlagCard extends StatelessWidget {
+/// One hard question (Tea2Analysis `.ta-q`): the exam and how many got it wrong, the question, each option with its
+/// share of the answers, then the students who stumbled (each opens their analytics profile).
+class _FlagCard extends StatefulWidget {
   final TeacherFlagItem item;
   const _FlagCard({required this.item});
+
+  @override
+  State<_FlagCard> createState() => _FlagCardState();
+}
+
+class _FlagCardState extends State<_FlagCard> {
+  bool _open = false;
+
+  /// The faces before the count.
+  static const int _faces = 4;
+
+  void _profile(TeacherFlagStudent s) => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => StudentAnalyticsProfileScreen.forTeacher(
+            studentId: s.studentId,
+            studentName: s.name,
+            courseId: context.read<TeacherReadFlagsProvider>().courseId,
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final kit = c.kit;
+    final item = widget.item;
+    final ar = AppConfig.lang == 'ar';
+    final rate = item.wrongRate;
+    final size = AppDashSize.ringSm - AppSpace.sm;
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
-            flex: 3,
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppStatusBadge(label: item.examName, tone: AppTone.brand, icon: Icons.quiz_outlined),
-            ),
+            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+              AppStatusBadge(label: item.examName, tone: AppTone.brand),
+              AppStatusBadge(label: tx('tflag_max_tries', {'n': appNumber(item.maxWrongTries)}), tone: AppTone.neutral),
+              AppStatusBadge(label: tx('tflag_avg_tries', {'n': appNumber(item.avgWrongTries, decimals: 1)}), tone: AppTone.neutral),
+            ]),
           ),
           const SizedBox(width: AppSpace.sm),
-          Flexible(
-            flex: 2,
-            child: Text(tx('flag_score', {'n': appNumber(item.score, decimals: 1)}),
-                textAlign: TextAlign.end, style: AppType.figure(context).copyWith(color: kit.error.ink)),
-          ),
+          Column(children: [
+            Text(rate != null ? appPercent(rate.round()) : appNumber(item.studentsFailed), style: AppType.headline(context).copyWith(color: kit.error.ink)),
+            Text(rate != null ? (ar ? 'أخطؤوا فيه' : 'got it wrong') : (ar ? 'طالب أخطؤوا' : 'students wrong'), style: AppType.meta(context)),
+          ]),
         ]),
+        const SizedBox(height: AppSpace.xs),
+        Text(item.title, textDirection: Helpers.textDirOf(item.title), style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: AppSpace.sm),
-        Text(item.title, textDirection: Helpers.textDirOf(item.title), style: AppType.tileTitle(context)),
-        const SizedBox(height: AppSpace.sm),
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          AppStatusBadge(label: tx('tflag_students_failed', {'n': appNumber(item.studentsFailed)}), tone: AppTone.danger, icon: Icons.groups_outlined),
-          AppStatusBadge(label: tx('tflag_max_tries', {'n': appNumber(item.maxWrongTries)}), tone: AppTone.warning, icon: Icons.repeat_rounded),
-          AppStatusBadge(
-              label: tx('tflag_avg_tries', {'n': appNumber(item.avgWrongTries, decimals: 1)}), tone: AppTone.neutral, icon: Icons.functions_rounded),
-        ]),
-        if (item.options.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.sm),
-          for (var i = 0; i < item.options.length; i++) _FlagOption(index: i, text: item.options[i], correct: item.options[i] == item.correctAnswer),
-        ] else if (item.correctAnswer != null) ...[
-          const SizedBox(height: AppSpace.sm),
-          Container(
-            padding: const EdgeInsets.all(AppSpace.sm),
-            decoration: BoxDecoration(color: kit.ok.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
-            child: Row(children: [
-              Icon(Icons.check_circle_outline_rounded, size: AppIconSize.md, color: kit.ok.ink),
-              const SizedBox(width: AppSpace.xs),
-              Expanded(
-                child: Text('${'flag_correct_answer'.tr}: ${item.correctAnswer}',
-                    textDirection: Helpers.textDirOf(item.correctAnswer!),
-                    style: AppType.label(context).copyWith(color: kit.ok.ink, fontWeight: FontWeight.w600)),
-              ),
-            ]),
-          ),
-        ],
+        if (item.options.isNotEmpty)
+          for (var i = 0; i < item.options.length; i++)
+            _FlagOption(
+              index: i,
+              text: item.options[i],
+              correct: item.options[i] == item.correctAnswer,
+              share: item.shares != null && i < item.shares!.length ? item.shares![i] : null,
+            )
+        else if (item.correctAnswer != null)
+          Text('${'flag_correct_answer'.tr}: ${item.correctAnswer}',
+              textDirection: Helpers.textDirOf(item.correctAnswer!),
+              style: AppType.label(context).copyWith(color: kit.ok.ink, fontWeight: FontWeight.w600)),
         if (item.students.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xs),
-          AppExpandCard(
-            header: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppTouch.min),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-                child: Row(children: [
-                  Icon(Icons.groups_outlined, size: AppIconSize.md, color: AppAreaScope.of(context).ink),
-                  const SizedBox(width: AppSpace.xs),
-                  Expanded(child: Text('t2_flags_show_students'.tr, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600))),
-                ]),
-              ),
-            ),
-            child: Column(children: [
-              for (final s in item.students)
-                InkWell(
-                  borderRadius: AppRadius.controlAll,
-                  // tap → the student's analytics profile
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => StudentAnalyticsProfileScreen.forTeacher(
-                        studentId: s.studentId,
-                        studentName: s.name,
-                        courseId: context.read<TeacherReadFlagsProvider>().courseId,
-                      ),
-                    ),
-                  ),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: AppTouch.min),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
-                      child: Row(children: [
-                        AppAvatar(name: s.name.isEmpty ? '?' : s.name, size: AppDashSize.ringSm - AppSpace.xs),
-                        const SizedBox(width: AppSpace.sm),
-                        Expanded(child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
-                        Flexible(child: AppStatusBadge(label: tx('flag_wrong_times', {'n': appNumber(s.wrongCount)}), tone: AppTone.danger, dense: true)),
-                        const SizedBox(width: AppSpace.xxs),
-                        Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight),
-                      ]),
-                    ),
-                  ),
+          Divider(height: AppSpace.lg, thickness: AppBorder.hairline, color: kit.line),
+          Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              for (final (i, s) in item.students.take(_faces).indexed)
+                Align(widthFactor: i == 0 ? 1 : .75, child: AppAvatar(name: s.name.isEmpty ? '?' : s.name, size: size)),
+              const SizedBox(width: AppSpace.xs),
+              Flexible(
+                child: Text(
+                  item.studentsTotal == null
+                      ? tx('tflag_students_failed', {'n': appNumber(item.studentsFailed)})
+                      : appDigits(ar ? '${item.studentsFailed} من ${item.studentsTotal} أخطؤوا' : '${item.studentsFailed} of ${item.studentsTotal} got it wrong'),
+                  style: AppType.meta(context),
                 ),
+              ),
             ]),
-          ),
+            AppButton.secondary(
+              label: _open ? (ar ? 'أخفِ الطلاب' : 'Hide the students') : 't2_flags_show_students'.tr,
+              size: AppButtonSize.sm,
+              onPressed: () => setState(() => _open = !_open),
+            ),
+          ]),
+          if (_open)
+            for (final s in item.students)
+              InkWell(
+                borderRadius: AppRadius.controlAll,
+                onTap: () => _profile(s),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: AppTouch.min),
+                  child: Row(children: [
+                    AppAvatar(name: s.name.isEmpty ? '?' : s.name, size: size),
+                    const SizedBox(width: AppSpace.sm),
+                    Expanded(child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
+                    Flexible(child: AppStatusBadge(label: tx('flag_wrong_times', {'n': appNumber(s.wrongCount)}), tone: AppTone.danger, dense: true)),
+                    const SizedBox(width: AppSpace.xxs),
+                    Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight),
+                  ]),
+                ),
+              ),
         ],
       ]),
     );
   }
 }
 
-/// One option of the hard question: its letter, the text, and a "correct" pill on the right one.
+/// One option: its letter ("A, right" on the correct one), the text and the bar of those who chose it.
 class _FlagOption extends StatelessWidget {
-  const _FlagOption({required this.index, required this.text, required this.correct});
+  const _FlagOption({required this.index, required this.text, required this.correct, this.share});
   final int index;
   final String text;
   final bool correct;
+  final double? share;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final kit = c.kit;
     final letters = 't5_opt_letters'.tr.split(',');
-    final tone = correct ? kit.ok : null;
+    final letter = index < letters.length ? letters[index] : appNumber(index + 1);
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xs),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
       child: Row(children: [
-        Container(
-          width: AppTouch.min - AppSpace.sm,
-          height: AppTouch.min - AppSpace.sm,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: tone?.tint ?? c.divider.withValues(alpha: 0.5)),
-          child: Text(index < letters.length ? letters[index] : appNumber(index + 1),
-              style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: tone?.ink ?? c.textMedium)),
-        ),
+        Flexible(child: AppStatusBadge(label: correct ? '$letter ${'t5_flag_correct'.tr}' : letter, tone: correct ? AppTone.success : AppTone.neutral)),
         const SizedBox(width: AppSpace.sm),
         Expanded(
-          child: Text(text,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textDirection: Helpers.textDirOf(text),
-              style: AppType.row(context).copyWith(fontWeight: correct ? FontWeight.w600 : null)),
+          flex: 2,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textDirection: Helpers.textDirOf(text),
+                style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark)),
+          ),
         ),
-        if (correct) ...[const SizedBox(width: AppSpace.xs), Flexible(child: AppStatusBadge(label: 't5_flag_correct'.tr, tone: AppTone.success, dense: true))],
+        if (share != null) ...[
+          const SizedBox(width: AppSpace.sm),
+          Expanded(flex: 3, child: AppProgressBar(value: share!, height: AppSpace.xs, color: (correct ? kit.ok : kit.live).color)),
+          const SizedBox(width: AppSpace.sm),
+          SizedBox(
+            width: AppSpace.xxl,
+            child: Text(appPercent(share!.round()), textAlign: TextAlign.end, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark)),
+          ),
+        ],
       ]),
     );
   }

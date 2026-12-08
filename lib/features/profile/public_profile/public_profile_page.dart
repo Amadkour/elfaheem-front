@@ -44,7 +44,7 @@ import 'package:flutter_education_app/features/profile/update_account_widget.dar
 import 'package:flutter_education_app/features/profile/public_profile/public_profile.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_view.dart';
 import 'package:flutter_education_app/design/app_header.dart' show AppHeader;
-import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroScroll, T2Scope;
 import 'package:flutter_education_app/features/profile/teacher/t3_public_panel.dart';
 
 /// True when the signed-in person is [username] (a confirmed name): their link opens the owner's page.
@@ -241,6 +241,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     // profile and Share on it; the page as visitors see it scrolls under it
     if (context.read<MyAuthProvider>().isTeacher) {
       final teacherView = PublicProfileView(
+        embedded: true,
         result: result,
         onRetry: _load,
         onOpenCourse: (c) {
@@ -267,11 +268,8 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
           key: const ValueKey(kMyProfileFeatureKey),
           enableFooterWidget: false,
           appBar: AppHeader(title: 't2_pub_title'.tr),
-          child: NestedScrollView(
-            headerSliverBuilder: (context, _) => [
-              SliverToBoxAdapter(
-                child: AppHero(
-                  overlap: false,
+          child: T2HeroScroll(
+            hero: AppHero(
                   wipe: false,
                   title: 't2_pub_headline'.tr,
                   subtitle: 't2_pub_sub'.tr,
@@ -296,9 +294,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                           onShare: share,
                         ),
                 ),
-              ),
-            ],
-            body: teacherView,
+            children: [teacherView],
           ),
         ),
       );

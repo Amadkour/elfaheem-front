@@ -1,13 +1,16 @@
-// lib/features/parent/pa_chat_frame.dart — the parent's Messages frame (Pa2Shared `screen=chats|chat`): the parent's
-// hero ("Your chats with your children's teachers", one line on privacy) with the chat list and the open chat riding
-// up over it in one card. Messages itself (ChatHomePage) stays the one chat design for every role; it only wraps its
-// body in this frame for a parent, as it wears T2bChatHero for a teacher.
+// lib/features/parent/pa_chat_frame.dart — the parent's frame around a page the roles share (Pa2Shared): the parent's
+// hero with the page riding up over it in one card.
+//   PaChatFrame    Messages (`screen=chats|chat`): the chat list and the open chat. ChatHomePage stays the one chat design
+//                  for every role and only wraps its body in this frame for a parent, as it wears T2bChatHero for a teacher
+//   PaInboxFrame   the inbox (`screen=inbox|notifs`): how many wait for an answer, or how many notifications are new
 library;
 
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'pa_kit.dart';
@@ -19,6 +22,45 @@ class PaChatFrame extends StatelessWidget {
   final Widget child;
 
   @override
+  Widget build(BuildContext context) =>
+      _PaFrame(kicker: 'pa_msgs_kicker'.tr, title: 'pa_msgs_title'.tr, subtitle: 'pa_msgs_sub'.tr, child: child);
+}
+
+class PaInboxFrame extends StatelessWidget {
+  const PaInboxFrame({super.key, required this.notifications, required this.waiting, required this.unread, required this.child});
+
+  /// The open tab is the notifications' one.
+  final bool notifications;
+  final int waiting, unread;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => notifications
+      ? _PaFrame(
+          kicker: paT('الإشعارات', 'Notifications'),
+          title: appDigits(countText(unread,
+              ar0: 'لا إشعارات جديدة', ar1: 'إشعار جديد واحد', ar2: 'إشعاران جديدان', arFew: '{n} إشعارات جديدة', arMany: '{n} إشعارًا جديدًا',
+              en0: 'No new notifications', en1: '1 new notification', en: '{n} new notifications')),
+          subtitle: paT('آخر ما حدث مع أبنائك ومعلميهم ومدفوعاتك.', 'The latest from your children, their teachers and your payments.'),
+          child: child,
+        )
+      : _PaFrame(
+          kicker: paT('الوارد', 'Inbox'),
+          title: appDigits(countText(waiting,
+              ar0: 'لا شيء ينتظر ردّك', ar1: 'أمر واحد ينتظر ردّك', ar2: 'أمران ينتظران ردّك', arFew: '{n} أمور تنتظر ردّك', arMany: '{n} أمرًا ينتظر ردّك',
+              en0: 'Nothing waits for you', en1: '1 thing waits for your answer', en: '{n} things wait for your answer')),
+          subtitle: paT('المطلوب منك والإشعارات والعروض، كلها هنا.', 'What is asked of you, notifications and offers, all here.'),
+          child: child,
+        );
+}
+
+class _PaFrame extends StatelessWidget {
+  const _PaFrame({required this.kicker, required this.title, required this.subtitle, required this.child});
+
+  final String kicker, title, subtitle;
+  final Widget child;
+
+  @override
   Widget build(BuildContext context) {
     final wide = paWide(context);
     final overlap = AppHeroOverlap.defaultOverlap(context);
@@ -26,7 +68,7 @@ class PaChatFrame extends StatelessWidget {
     return paRole(Builder(builder: (context) {
       final c = context.colors;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        PaHero(kicker: 'pa_msgs_kicker'.tr, title: 'pa_msgs_title'.tr, subtitle: 'pa_msgs_sub'.tr),
+        PaHero(kicker: kicker, title: title, subtitle: subtitle),
         Expanded(
           // the card rides up over the hero's carved bottom, as every parent page's body does
           child: Transform.translate(

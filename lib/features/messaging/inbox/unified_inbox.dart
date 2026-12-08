@@ -150,11 +150,11 @@ String? inboxCountdown(InboxItem x, DateTime now) {
   final due = x.dueAt;
   if (due == null) return null;
   final left = due.difference(now);
-  if (x.kind == 'ad') return left.isNegative ? null : 'inbox_ends_in'.tr.replaceAll('{t}', inboxSpan(left));
-  if (x.kind == 'exam') return left.isNegative ? null : 'inbox_starts_in'.tr.replaceAll('{t}', inboxSpan(left));
+  if (x.kind == 'ad') return left.isNegative ? null : 'inbox_ends_in'.tr.replaceAll('{t}', appDigits(inboxSpan(left)));
+  if (x.kind == 'exam') return left.isNegative ? null : 'inbox_starts_in'.tr.replaceAll('{t}', appDigits(inboxSpan(left)));
   return left.isNegative
-      ? 'inbox_overdue_by'.tr.replaceAll('{t}', inboxSpan(left))
-      : 'inbox_due_in'.tr.replaceAll('{t}', inboxSpan(left));
+      ? 'inbox_overdue_by'.tr.replaceAll('{t}', appDigits(inboxSpan(left)))
+      : 'inbox_due_in'.tr.replaceAll('{t}', appDigits(inboxSpan(left)));
 }
 
 // ═════════════════════════════════════════════════════════════════════════════

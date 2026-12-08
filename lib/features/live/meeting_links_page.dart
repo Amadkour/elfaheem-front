@@ -24,6 +24,8 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
 import 'package:flutter_education_app/design/chrome_button.dart';
@@ -39,8 +41,9 @@ import 'package:flutter_education_app/features/calendar/calendar_api.dart' show 
 import 'package:flutter_education_app/features/calendar/calendar_meeting.dart' show openMeetingRoom, startQuickMeeting;
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_hub.dart' show CoursePageLoader;
 import 'package:flutter_education_app/features/live/meeting_links.dart';
-import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroPage;
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Columns, T2HeroPage;
 import 'package:flutter_education_app/features/live/meeting_links_parts.dart';
+import 'package:flutter_education_app/features/live/teacher_links.dart';
 
 /// The kill switch of the page and of every entry to it.
 const kMeetingLinksFeatureKey = 'live.meeting_links';
@@ -99,6 +102,9 @@ class _MeetingLinksPageState extends State<MeetingLinksPage> {
   DateTime? _loadedAt;
   MeetingLinksFilter _filter = MeetingLinksFilter.all;
   String _query = '';
+
+  /// The room whose link the teacher's share card shows (its key); null = the next one.
+  String? _picked;
   StreamSubscription<LiveEvent>? _sub;
 
   /// A student's free minutes of today (the side card); null = not a student, or points are off.
@@ -246,46 +252,96 @@ class _MeetingLinksPageState extends State<MeetingLinksPage> {
     return student ? AppAreaScope(area: AppArea.sched, child: page) : page;
   }
 
-  /// A teacher's page (redesign T1, Tea1Home?screen=meetings): the teacher hero with "Meet now" as its call to
-  /// action, the search, the filters and the rooms in one paper card riding up over it.
+  /// A teacher's page (redesign T1, Tea1Home?screen=meetings): the teacher hero with "Meet now", the search, the filters
+  /// and the rooms as rows in one card, "Share the link" of the picked room beside them (under them on a phone).
   Widget _teacherPage(BuildContext context, MeetingLinksData? d) {
     final meetOn = !AppConfig.disableList.contains('live.quick_meeting');
-    final Widget body;
-    if (d == null) {
-      body = _error == null
-          ? const AppListSkeleton(items: 4, padding: EdgeInsets.zero)
-          : AppEmpty(icon: Icons.cloud_off_rounded, title: _error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load);
-    } else {
-      body = _list(context, d, inset: false);
-    }
-    return T2HeroPage(
+    final hero = AppHero(
       title: t('روابط الاجتماعات', 'Meeting links'),
-      onRefresh: _load,
-      width: AppWidth.content,
-      hero: AppHero(
-        title: t('روابط الاجتماعات', 'Meeting links'),
-        subtitle: 't1_hm_links_sub'.tr,
-        actions: [
-          if (meetOn)
-            AppButton.hot(key: const ValueKey('links.meet_now'), label: 't1_hm_meet_now'.tr, icon: Icons.video_call_rounded, onPressed: _meetNow),
-        ],
-      ),
-      children: [
-        AppCard(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (d != null && d.items.isNotEmpty) ...[
-              AppSearchField(
-                hint: 't1_hm_links_search'.tr,
-                onChanged: (v) => setState(() => _query = v),
-              ),
-              const SizedBox(height: AppSpace.sm),
-            ],
-            body,
-          ]),
-        ),
+      subtitle: 't1_hm_links_sub'.tr,
+      actions: [
+        if (meetOn) AppButton.live(key: const ValueKey('links.meet_now'), label: 't1_hm_meet_now'.tr, icon: Icons.circle, onPressed: _meetNow),
       ],
     );
+    Widget page(List<Widget> children) =>
+        T2HeroPage(title: t('روابط الاجتماعات', 'Meeting links'), onRefresh: _load, hero: hero, children: children);
+    if (d == null) {
+      return page([
+        AppCard(
+          child: _error == null
+              ? const AppListSkeleton(items: 4, padding: EdgeInsets.zero)
+              : AppEmpty(icon: Icons.cloud_off_rounded, title: _error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load),
+        ),
+      ]);
+    }
+    if (d.items.isEmpty) return page([AppCard(child: _list(context, d, inset: false))]);
+    final now = DateTime.now().toUtc();
+    final shown = filterMeetingLinks(d.items, _filter, _query);
+    final picked = d.items.where((i) => i.key == _picked).firstOrNull ??
+        d.items.where((i) => i.status == MeetingLinkStatus.scheduled && i.guest != null).firstOrNull ??
+        d.items.where((i) => i.status != MeetingLinkStatus.ended).firstOrNull;
+    List<MeetingLinkItem> of(MeetingLinkStatus s) => [for (final i in shown) if (i.status == s) i];
+    final groups = [
+      (t('مباشر الآن', 'Live now'), of(MeetingLinkStatus.live)),
+      (t('القادمة', 'Upcoming'), of(MeetingLinkStatus.scheduled)),
+      (appDigits(t('آخر 7 أيام', 'Last 7 days')), of(MeetingLinkStatus.ended)),
+    ];
+    String handOut(MeetingLinkItem i) => i.guest?.active == true ? i.guest!.url : i.link.url(appLinkOrigin());
+    final list = AppCard(
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: LayoutBuilder(
+        builder: (context, box) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          AppSearchField(hint: 't1_hm_links_search'.tr, onChanged: (v) => setState(() => _query = v)),
+          const SizedBox(height: AppSpace.sm),
+          MeetingLinksFilterBar(value: _filter, onChanged: (f) => setState(() => _filter = f)),
+          if (shown.isEmpty)
+            AppEmpty(
+              icon: Icons.filter_alt_off_rounded,
+              title: t('لا شيء يطابق', 'Nothing matches'),
+              message: t('جرّب تصفية أخرى أو بحثًا أقصر.', 'Try another filter or a shorter search.'),
+              actionLabel: t('عرض الكل', 'Show all'),
+              onAction: () => setState(() => _filter = MeetingLinksFilter.all),
+            ),
+          for (final (label, items) in groups)
+            if (items.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.md),
+              Semantics(header: true, child: Text(label, style: AppType.label(context).copyWith(color: context.colors.textMedium, fontWeight: FontWeight.w600))),
+              for (final i in items) ...[
+                const SizedBox(height: AppSpace.sm),
+                TeacherLinkRow(
+                  key: ValueKey('links.card.${i.key}'),
+                  item: i,
+                  now: now,
+                  wide: box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= Breakpoints.mobile,
+                  picked: picked?.key == i.key,
+                  onPick: () => setState(() => _picked = i.key),
+                  onOpen: () => _open(i),
+                  onJoin: _joinOf(i),
+                  onCopy: () => _copy(handOut(i)),
+                  onShare: () => i.guest?.active == true ? _shareGuest(i) : _share(i),
+                ),
+              ],
+            ],
+        ]),
+      ),
+    );
+    return page([
+      T2Columns(
+        startFlex: 2,
+        endFlex: 1,
+        start: [list],
+        end: [
+          if (picked != null)
+            TeacherShareCard(
+              item: picked,
+              url: handOut(picked),
+              now: now,
+              onCopy: () => _copy(handOut(picked)),
+              onShare: () => picked.guest?.active == true ? _shareGuest(picked) : _share(picked),
+            ),
+        ],
+      ),
+    ]);
   }
 
   /// A student's page (redesign Stu2Schedule?screen=links): the schedule hero with the call to action, and one card of

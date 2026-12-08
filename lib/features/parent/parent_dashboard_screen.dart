@@ -28,6 +28,7 @@ import 'package:provider/provider.dart';
 import '../../config/app_config.dart';
 import '../../design/calendar_entry.dart';
 import 'package:flutter_education_app/features/messaging/notification/notifications_provider.dart';
+import 'pa_calendar_page.dart';
 import 'pa_child_pages.dart';
 import 'pa_kit.dart';
 import 'pa_more_page.dart';
@@ -202,7 +203,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
       ShellNavLink(
           icon: Icons.calendar_month_outlined,
           label: 'shell_link_calendar',
-          onTap: openMyCalendar,
+          onTap: (ctx) => paPush<void>(context, const PaCalendarPage()),
           before: 'pl_tab_more',
           section: 'shell_section_contact',
           featureKey: calendarEntryFeatureKey),

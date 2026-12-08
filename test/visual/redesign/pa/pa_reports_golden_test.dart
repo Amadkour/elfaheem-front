@@ -46,7 +46,6 @@ void main() {
   testWidgets('pa alerts empty', (t) => paRender(t, 'alerts_empty', () => const ParentDashboardScreen(), storage: storage,
       langs: const ['ar'], api: paApi(extra: {'GET /api/v1/parent/alerts': (_) => {'items': <dynamic>[]}}),
       act: (t) async {
-        await paTap(t, const ValueKey('pa.kid.$paSara'));
         await _tab(t, 'التنبيهات', 'Alerts');
       }));
 }

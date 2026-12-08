@@ -90,7 +90,11 @@ class TodoRow extends StatelessWidget {
     this.compact = false,
     this.busy = false,
     this.card = false,
+    this.wide = false,
   });
+
+  /// A roomy card: the course, "More" and the action on one line.
+  final bool wide;
 
   /// T1: the item as its own card (Tea1Home todo): the priority stripe at the end edge, the tags, the title, the
   /// evidence, the course and a "More" menu beside the one action button. Home card and full page both draw it.
@@ -122,7 +126,7 @@ class TodoRow extends StatelessWidget {
       if ((x.courseName ?? '').isNotEmpty) _Chip(text: x.courseName!, icon: Icons.auto_stories_outlined, color: c.textMedium),
       if (x.when != null) _Chip(text: '${AppTime.date(x.when!, pattern: 'EEE d MMM')} · ${AppTime.time(x.when!)}', icon: Icons.schedule_rounded, color: c.textMedium),
       if (x.returned) _Chip(text: 'todo_returned'.tr, icon: Icons.replay_rounded, color: c.textMedium),
-      if (hiddenRow) _Chip(text: _hiddenLabel(x), icon: Icons.visibility_off_outlined, color: c.textLight),
+      if (hiddenRow) _Chip(text: hiddenLabel(x), icon: Icons.visibility_off_outlined, color: c.textLight),
     ];
     final size = compact ? _kWellCompact : _kWell;
     final body = Padding(
@@ -229,6 +233,13 @@ class TodoRow extends StatelessWidget {
           ]);
           final more = onMenu == null ? null : _MoreMenu(onMenu: busy ? null : onMenu!);
           final act = onOpen == null ? null : AppButton.primary(label: todoActionLabel(x), size: AppButtonSize.sm, onPressed: busy ? null : onOpen);
+          if (wide) {
+            return Row(children: [
+              Expanded(child: course),
+              if (more != null) ...[const SizedBox(width: AppSpace.sm), more],
+              if (act != null) ...[const SizedBox(width: AppSpace.xs), act],
+            ]);
+          }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [Expanded(child: course), if (more != null) ...[const SizedBox(width: AppSpace.sm), Flexible(child: more)]]),
             if (act != null) ...[const SizedBox(height: AppSpace.sm), Align(alignment: AlignmentDirectional.centerEnd, child: act)],
@@ -263,7 +274,7 @@ class TodoRow extends StatelessWidget {
     );
   }
 
-  static String _hiddenLabel(TodoItem x) => switch (x.state) {
+  static String hiddenLabel(TodoItem x) => switch (x.state) {
         'snooze' => x.until == null ? 'todo_snoozed'.tr : 'todo_snoozed_until'.tr.replaceAll('{d}', AppTime.date(x.until!, pattern: 'EEE d MMM')),
         'done' => 'todo_marked_done'.tr,
         _ => 'todo_dismissed'.tr,
@@ -633,7 +644,7 @@ class TodoHomeTile extends StatelessWidget {
             if (meta.isNotEmpty) Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
           ]),
         ),
-        if (menu != null) SizedBox.square(dimension: AppSpace.lg, child: OverflowBox(maxWidth: AppTouch.min, maxHeight: AppTouch.min, child: menu)),
+        if (menu != null && !wide) SizedBox.square(dimension: AppSpace.lg, child: OverflowBox(maxWidth: AppTouch.min, maxHeight: AppTouch.min, child: menu)),
       ]),
       const SizedBox(height: AppSpace.xs),
       Text(x.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark, height: 1.3)),
@@ -657,6 +668,7 @@ class TodoHomeTile extends StatelessWidget {
               const SizedBox(width: AppSpace.sm),
               Expanded(child: text),
               if (action != null) ...[const SizedBox(width: AppSpace.md), action],
+              if (menu != null) SizedBox(width: AppTouch.min, height: AppTouch.min, child: menu),
             ])
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

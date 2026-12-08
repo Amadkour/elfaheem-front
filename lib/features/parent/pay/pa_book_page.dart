@@ -26,6 +26,8 @@ import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import '../pa_kit.dart';
+import '../parent_pulse_widgets.dart' show parentSubjectIcon;
+import 'pa_payments_page.dart' show paCurrency;
 import '../parent_link_providers.dart';
 
 bool paBookingOn() => !AppConfig.disableList.contains('booking');
@@ -138,19 +140,20 @@ class _ParentBookPageState extends State<ParentBookPage> {
       title: 'pa_book_who'.tr,
       child: kids.isEmpty
           ? (p == null || !p.loadedOnce ? const AppListSkeleton(items: 1, padding: EdgeInsets.zero) : Text('pl_no_children'.tr))
-          : Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
+          : _picks(context, phone: 3, children: [
               for (final k in kids)
                 _PickCard(
                   key: ValueKey('pa.book.kid.${k['id']}'),
                   selected: (k['id'] as num).toInt() == _child,
                   tone: paKidTone(context, (k['id'] as num).toInt()),
+                  centre: true,
                   onTap: () => setState(() {
                     _child = (k['id'] as num).toInt();
                     _subject = null;
                     _options = null;
                   }),
                   child: Column(children: [
-                    PaKidAvatar(id: (k['id'] as num).toInt(), name: '${k['name']}', size: AppDashSize.avatarSm),
+                    PaKidAvatar(id: (k['id'] as num).toInt(), name: '${k['name']}', size: paWide(context) ? AppSpace.xxxl : AppTouch.min),
                     const SizedBox(height: AppSpace.xs),
                     Text('${k['name']}', textAlign: TextAlign.center, maxLines: 2, style: AppType.tileTitle(context)),
                     if ('${k['grade_name'] ?? ''}'.isNotEmpty)
@@ -163,12 +166,12 @@ class _ParentBookPageState extends State<ParentBookPage> {
         ? null
         : AppCard(
             title: 'pa_book_which'.tr,
-            action: grade.isEmpty ? null : Text(paFmt('pa_book_grade_subjects', {'grade': grade}), style: AppType.meta(context)),
+            action: grade.isEmpty ? null : PaCardHint(paFmt('pa_book_grade_subjects', {'grade': grade})),
             child: subjects == null
                 ? const AppListSkeleton(items: 2, padding: EdgeInsets.zero)
                 : subjects.isEmpty
                     ? Text('pa_book_no_subjects'.tr, style: AppType.body(context))
-                    : Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
+                    : _picks(context, phone: 2, children: [
                         for (final s in subjects)
                           _PickCard(
                             key: ValueKey('pa.book.subject.${s.id}'),
@@ -178,7 +181,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
                               _loadOptions(s.id, gradeId);
                             },
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              AppIconBox(icon: Icons.menu_book_rounded, tone: subjectColors(context, s.key).tone),
+                              AppIconBox(icon: parentSubjectIcon(s.name), tone: subjectColors(context, s.key).tone),
                               const SizedBox(height: AppSpace.xs),
                               Text(s.name, maxLines: 2, style: AppType.tileTitle(context)),
                             ]),
@@ -250,6 +253,13 @@ class _ParentBookPageState extends State<ParentBookPage> {
     );
   }
 
+  /// Three equal cards in a row ([phone] on a phone; one fewer on large text).
+  Widget _picks(BuildContext context, {required int phone, required List<Widget> children}) {
+    final wide = paWide(context);
+    final big = MediaQuery.textScalerOf(context).scale(1) > 1.2 || MediaQuery.sizeOf(context).width < 360;
+    return PaGrid(columns: wide ? 3 : (big ? 1 : phone), gap: AppSpace.xs, children: children);
+  }
+
   /// The lowest price of the offer ("from ..."), or null when the server sent none.
   String? _fromPrice(Map<String, dynamic>? o) {
     if (o == null) return null;
@@ -262,7 +272,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
     ];
     if (vals.isEmpty) return null;
     final min = vals.reduce((a, b) => a < b ? a : b);
-    return paFmt('pa_from_price', {'p': appDigits('${min.round()}'), 'c': '${o['currency'] ?? ''}'});
+    return paFmt('pa_from_price', {'p': appDigits('${min.round()}'), 'c': paCurrency('${o['currency'] ?? ''}')});
   }
 
   Widget _offer(BuildContext context, Map<String, dynamic>? o) {
@@ -275,7 +285,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
       final vals = [for (final m in modes) if (prices[m] is num) prices[m] as num];
       if (vals.isEmpty) return '—';
       final min = vals.reduce((a, b) => a < b ? a : b);
-      return paFmt('pa_from_price', {'p': appDigits('${min.round()}'), 'c': currency});
+      return paFmt('pa_from_price', {'p': appDigits('${min.round()}'), 'c': paCurrency(currency)});
     }
 
     return PaStack(gap: AppSpace.sm, children: [
@@ -297,16 +307,17 @@ class _ParentBookPageState extends State<ParentBookPage> {
 
 /// A selectable card (a child, a subject) with the check at its top corner.
 class _PickCard extends StatelessWidget {
-  const _PickCard({super.key, required this.selected, required this.onTap, required this.child, this.tone});
+  const _PickCard({super.key, required this.selected, required this.onTap, required this.child, this.tone, this.centre = false});
 
   final bool selected;
+
+  /// A child's card centres its avatar and name; a subject's starts at the start.
+  final bool centre;
 
   /// A child's own colour for the outline (null = the page's accent).
   final KitTone? tone;
   final VoidCallback onTap;
   final Widget child;
-
-  static const double _width = 148;
 
   @override
   Widget build(BuildContext context) {
@@ -320,16 +331,15 @@ class _PickCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.tile),
         onTap: onTap,
         child: Container(
-          width: _width,
           padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
-            gradient: selected ? LinearGradient(colors: [c.cardBg, tone?.tint ?? set.tint]) : null,
+            gradient: selected ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [tone?.tint ?? set.tint, c.cardBg]) : null,
             color: selected ? null : c.cardBg,
             borderRadius: BorderRadius.circular(AppRadius.tile),
             border: Border.all(color: selected ? edge : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
           ),
           child: Stack(children: [
-            Center(child: child),
+            Align(alignment: centre ? Alignment.topCenter : AlignmentDirectional.topStart, child: child),
             PositionedDirectional(
               top: 0,
               end: 0,

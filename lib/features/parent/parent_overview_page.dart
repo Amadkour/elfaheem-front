@@ -307,7 +307,11 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
         Text('pa_my_kids_day'.tr, textAlign: TextAlign.center, style: AppType.section(context)),
         const SizedBox(height: AppSpace.xs),
         Text(
-          pending > 0 ? paFmt('pa_requests_pending', {'n': appDigits('$pending')}) : 'pa_empty_card_sub'.tr,
+          pending > 0
+              ? countText(pending,
+                  ar1: 'لديك طلب ربط واحد قيد المراجعة.', ar2: 'لديك طلبا ربط قيد المراجعة.', arFew: 'لديك {n} طلبات ربط قيد المراجعة.', arMany: 'لديك {n} طلب ربط قيد المراجعة.',
+                  en1: 'One link request is waiting for review.', en: '{n} link requests are waiting for review.')
+              : 'pa_empty_card_sub'.tr,
           textAlign: TextAlign.center,
           style: AppType.body(context).copyWith(color: c.textMedium),
         ),
@@ -328,7 +332,6 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
     final add = widget.onAddChild;
     final noAccount = AppCard(
       variant: AppCardVariant.tint,
-      tone: c.kit.warmTone,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         AppIconBox(icon: Icons.person_outline_rounded, tone: c.kit.warmTone),
         const SizedBox(height: AppSpace.sm),
@@ -401,6 +404,7 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
 
   Widget _all(ParentOverviewData d, ParentChildOverview? only, Widget Function(Widget, List<Widget>) frame) {
     final shown = only == null ? d.children : [only];
+    final reachable = parentMessageTeacherOn ? shown.where((c) => c.pulse?.teachers.isNotEmpty ?? false).firstOrNull : null;
     final now = DateTime.now().toUtc();
     final live = [
       for (final c in d.children)
@@ -409,7 +413,7 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
     ];
     final today = d.sessionsToday;
     final classes = countText(today,
-        ar0: 'لا توجد حصص اليوم', ar1: 'حصة واحدة اليوم', ar2: 'حصتين اليوم', arFew: '{n} حصص اليوم', arMany: '{n} حصة اليوم',
+        ar0: 'لا حصص اليوم', ar1: 'حصة واحدة اليوم', ar2: 'حصتان اليوم', arFew: '{n} حصص اليوم', arMany: '{n} حصة اليوم',
         en0: 'no classes today', en1: '1 class today', en: '{n} classes today');
     final title = paFmt(live.isEmpty ? 'pa_all_title' : 'pa_all_title_live', {'classes': appDigits(classes)});
     final atts = [for (final c in d.children) ?c.attendancePct30d];
@@ -452,6 +456,8 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
         requests: d.pendingRequests,
         onAlerts: () => widget.onOpenAlerts(null),
         onChildren: widget.onOpenChildren,
+        // the message sheet names its child: the first one with a teacher to write to
+        onMessage: reachable == null ? null : () => _message(reachable, null),
         onLink: widget.onOpenLink,
       ),
     ]);
@@ -475,7 +481,7 @@ class ParentMarksCard extends StatelessWidget {
       title: 'pa_latest_marks'.tr,
       action: all == null
           ? null
-          : Flexible(flex: 0, child: AppButton.ghost(label: 'pa_all_marks'.tr, size: AppButtonSize.sm, onPressed: all)),
+          : Flexible(flex: 0, child: PaTextLink(label: 'pa_all_marks'.tr, onTap: all)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (child.latestMarks.isEmpty)
           Text('pl_ov_no_marks'.tr, style: AppType.body(context).copyWith(color: context.colors.textMedium))
@@ -646,16 +652,20 @@ class ParentChildOverviewCard extends StatelessWidget {
     );
   }
 
+  /// The heading of a block inside the card (`.k-t` at 13 / 700).
+  static TextStyle _blockHead(BuildContext context) =>
+      AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w700);
+
   Widget _body(BuildContext context) {
     final ch = child;
     final att = ch.attendancePct30d;
     final exam = ch.nextExam;
     final hot = ch.openAlerts > 0;
     final courses = countText(ch.courses,
-        ar0: 'لا توجد دورات', ar1: 'دورة واحدة', ar2: 'دورتين', arFew: '{n} دورات', arMany: '{n} دورة',
+        ar0: 'لا دورات', ar1: 'دورة واحدة', ar2: 'دورتان', arFew: '{n} دورات', arMany: '{n} دورة',
         en0: 'no courses', en1: '1 course', en: '{n} courses');
     final classes = countText(ch.todaySessions.length,
-        ar0: 'لا توجد حصص اليوم', ar1: 'حصة واحدة اليوم', ar2: 'حصتين اليوم', arFew: '{n} حصص اليوم', arMany: '{n} حصة اليوم',
+        ar0: 'لا حصص اليوم', ar1: 'حصة واحدة اليوم', ar2: 'حصتان اليوم', arFew: '{n} حصص اليوم', arMany: '{n} حصة اليوم',
         en0: 'no classes today', en1: '1 class today', en: '{n} classes today');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Semantics(
@@ -698,7 +708,7 @@ class ParentChildOverviewCard extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: AppSpace.sm),
-        Text('pa_classes_today'.tr, style: AppType.tileTitle(context)),
+        Text('pa_classes_today'.tr, style: _blockHead(context)),
         if (ch.todaySessions.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xxs),
@@ -706,13 +716,12 @@ class ParentChildOverviewCard extends StatelessWidget {
           )
         else
           for (final (i, s) in ch.todaySessions.indexed) ...[
-            // Pa2Today: the classes stack with air between them, no rule
-            if (i > 0) const SizedBox(height: AppSpace.xxs),
+            if (i > 0) PaDashedRule(color: context.colors.kit.line), // `.k-sc-row`
             ParentEventLine(event: s),
           ],
         if (ch.latestMarks.isNotEmpty) ...[
           const SizedBox(height: AppSpace.sm),
-          Text('pa_latest_marks'.tr, style: AppType.tileTitle(context)),
+          Text('pa_latest_marks'.tr, style: _blockHead(context)),
           for (final m in ch.latestMarks) _MarkLine(mark: m, comma: true),
         ],
         const SizedBox(height: AppSpace.xs),
@@ -820,7 +829,7 @@ class _MarkLine extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: withWhen ? AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w700) : AppType.label(context)),
+                style: AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w700)),
             if (when.isNotEmpty) Text(when, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
           ]),
         ),

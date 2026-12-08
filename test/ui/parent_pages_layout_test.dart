@@ -5,7 +5,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/parent/parent_alerts_page.dart';
 import 'package:flutter_education_app/features/parent/parent_children_page.dart';
 import 'package:flutter_education_app/features/parent/parent_link_providers.dart';
-import 'package:flutter_education_app/features/parent/parent_report_widgets.dart';
+import 'package:flutter_education_app/features/parent/pa_report_body.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -97,20 +97,13 @@ void main() {
     );
   });
 
-  testWidgets('report KPI tile: a long delta chip shrinks instead of clipping', (tester) async {
+  testWidgets('report figure: a long value and change shrink instead of clipping', (tester) async {
     await expectNoLayoutErrors(
       tester,
       () => SingleChildScrollView(
         child: SizedBox(
           width: 150,
-          child: PlKpi(
-            icon: Icons.timer_rounded,
-            label: '$_longAr $_longEn',
-            value: '1234h 59min',
-            sub: _longEn,
-            delta: 123456,
-            deltaSuffix: '%',
-          ),
+          child: PaFigure(label: '$_longAr $_longEn', value: '1234h 59min', note: _longEn, large: true, delta: const PaDelta(up: true, text: '123456%')),
         ),
       ),
     );

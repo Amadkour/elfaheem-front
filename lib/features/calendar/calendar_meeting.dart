@@ -23,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_share_sheet.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
@@ -63,6 +64,13 @@ String _range(DateTime s, DateTime e) {
       : '${AppTime.dateTime(s)} – ${AppTime.dateTime(e)}';
 }
 
+/// A sheet stands outside the page's tree: it keeps the caller's area or role accent.
+Widget _scoped(BuildContext caller, Widget child) {
+  final role = AppAreaScope.roleOf(caller), area = AppAreaScope.areaOf(caller);
+  if (role != null) return AppAreaScope.role(role: role, child: child);
+  return area != null ? AppAreaScope(area: area, child: child) : child;
+}
+
 /// Day + start/end picker row (wall clock of AppTime's zone).
 class CalTimeFields extends StatelessWidget {
   const CalTimeFields({super.key, required this.start, required this.end, required this.onChanged, this.stacked = false});
@@ -73,6 +81,8 @@ class CalTimeFields extends StatelessWidget {
   final void Function(DateTime start, DateTime end) onChanged;
 
   String _clock(DateTime d) => AppTime.clockMinutes(d.hour * 60 + d.minute);
+
+  static const double _rowFrom = 400;
 
   @override
   Widget build(BuildContext context) {
@@ -139,24 +149,33 @@ class CalTimeFields extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: AppTouch.primary),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
                     child: Row(children: [
+                      Icon(icon, size: AppIconSize.sm, color: AppAreaScope.of(context).ink),
+                      const SizedBox(width: AppSpace.xs),
                       Expanded(child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textDark))),
-                      Icon(icon, size: AppIconSize.md, color: c.textDark),
                     ]),
                   ),
                 ),
               ),
             ),
           ]);
-      return Column(children: [
+      final fields = [
         field(Icons.calendar_today_outlined, t('اليوم', 'Day'),
             AppTime.date(AppTime.fromZone(DateTime(start.year, start.month, start.day, 12)), pattern: 'EEEE d MMMM'), pickDay),
-        const SizedBox(height: AppSpace.sm),
         field(Icons.schedule_rounded, t('من', 'From'), _clock(start), () => pickTime(true)),
-        const SizedBox(height: AppSpace.sm),
         field(Icons.schedule_rounded, t('إلى', 'To'), _clock(end), () => pickTime(false)),
-      ]);
+      ];
+      // one row on a panel, one under another on a phone
+      return LayoutBuilder(
+        builder: (context, box) => box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= _rowFrom
+            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final (i, w) in fields.indexed) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(flex: i == 0 ? 4 : 3, child: w)],
+              ])
+            : Column(children: [
+                for (final (i, w) in fields.indexed) ...[if (i > 0) const SizedBox(height: AppSpace.sm), w],
+              ]),
+      );
     }
     return Column(children: [
       box(Icons.calendar_today_rounded, t('اليوم', 'Day'),
@@ -267,38 +286,12 @@ class CalModeChoice extends StatelessWidget {
 }
 
 extension on CalModeChoice {
-  Widget _segments(BuildContext context) {
-    final c = context.colors;
-    Widget seg(String m, String label, IconData icon) {
-      final on = mode == m;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: on,
-          child: InkWell(
-            borderRadius: AppRadius.controlAll,
-            onTap: () => onChanged(m),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: AppTouch.min),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: on ? c.cardBg : null, borderRadius: AppRadius.controlAll, border: on ? Border.all(color: c.divider, width: AppBorder.hairline) : null),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, size: AppIconSize.sm, color: on ? c.textDark : c.textMedium),
-                const SizedBox(width: AppSpace.xs),
-                Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: on ? c.textDark : c.textMedium))),
-              ]),
-            ),
-          ),
-        ),
+  Widget _segments(BuildContext context) => AppTabs(
+        expand: true,
+        items: [AppTabItem(t('عن بُعد', 'Online')), AppTabItem(t('حضوري', 'In person'))],
+        index: mode == 'online' ? 0 : 1,
+        onChanged: (i) => onChanged(i == 0 ? 'online' : 'offline'),
       );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.xxs),
-      decoration: BoxDecoration(color: c.inputBg, borderRadius: AppRadius.controlAll),
-      child: Row(children: [seg('online', t('عن بعد', 'Online'), Icons.videocam_rounded), seg('offline', t('حضوري', 'In person'), Icons.place_rounded)]),
-    );
-  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -456,8 +449,10 @@ Future<Map<String, dynamic>?> showMeetingForm(BuildContext context,
     showAppSheet<Map<String, dynamic>>(
         context,
         mode: AppSheetMode.side,
-        (ctx) => MeetingForm(
-            api: api, start: start, orgId: orgId, deptId: deptId, courseId: courseId, repeat: repeat || courseId != null, title: title, student: student));
+        (ctx) => _scoped(
+            context,
+            MeetingForm(
+                api: api, start: start, orgId: orgId, deptId: deptId, courseId: courseId, repeat: repeat || courseId != null, title: title, student: student)));
 
 /// The first sensible start for a new meeting from [nowWall] (D-1661): the next full hour while it falls in the
 /// working day (08:00 – 21:00), else 10:00 the same morning (before 08:00) or the next one. A meeting made at
@@ -664,10 +659,24 @@ class _MeetingFormState extends State<MeetingForm> {
       for (final e in _aud.heads.entries) (e.key, e.value, Icons.verified_user_rounded, _aud.heads),
       for (final e in _aud.courses.entries) (e.key, e.value, Icons.school_rounded, _aud.courses),
     ];
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xxs, AppSpace.md, 16 + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        AppSheetHeader(_course ? 'cal_recur_course_meeting'.tr : t('اجتماع جديد', 'New meeting'), icon: Icons.calendar_month_outlined),
+    return AppSheetContent(
+      title: _course ? 'cal_recur_course_meeting'.tr : t('اجتماع جديد', 'New meeting'),
+      icon: Icons.calendar_month_outlined,
+      footer: Row(children: [
+        Expanded(
+          child: AppButton.primary(
+            key: const ValueKey('meeting_form.save'),
+            label: others.isNotEmpty ? t('أرسل رغم ذلك', 'Send anyway') : (_student ? 'c1_mt_save'.tr : _private ? t('حفظ', 'Save') : t('إرسال الدعوات', 'Send invitations')),
+            icon: _student ? null : _private ? Icons.check_rounded : Icons.send_rounded,
+            expand: true,
+            busy: _saving,
+            onPressed: _saving ? null : _save,
+          ),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.maybePop(context)),
+      ]),
+      children: [
         if (_student) ...[
           AppField(
               key: const ValueKey('meeting_form.title_optional'),
@@ -694,7 +703,7 @@ class _MeetingFormState extends State<MeetingForm> {
                 label: t('العنوان (اختياري)', 'Title (optional)'),
                 hint: t('اختياري، يُستخدم التاريخ', 'Optional, the date is used'))
             : AppField(controller: _title, label: t('العنوان', 'Title'), hint: t('مثال: متابعة المشروع', 'e.g. Project check-in')),
-        const SizedBox(height: AppSpace.sm),
+        const SizedBox(height: AppSpace.md),
         CalTimeFields(
             stacked: true,
             start: _s,
@@ -708,23 +717,7 @@ class _MeetingFormState extends State<MeetingForm> {
               _scheduleCheck();
             }),
         ],
-        // a student's meeting is one private online room (Stu2Schedule new): no repeat rule and no reminder choice
-        if (!_student || _course) ...[
-          const SizedBox(height: AppSpace.sm),
-          RecurrencePicker(
-            rule: _rule,
-            start: _s,
-            end: _e,
-            withDateTime: false, // the day and from–to above are the rule's first date and clock
-            onChanged: (r) => setState(() {
-              _rule = r;
-              _syncRule();
-            }),
-          ),
-          const SizedBox(height: AppSpace.sm),
-          RecurrenceReminderField(minutes: _reminder, onChanged: (m) => setState(() => _reminder = m)),
-        ],
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpace.md),
         if (_student) ...[
           AppBanner(
               key: const ValueKey('meeting_form.student_note'),
@@ -735,17 +728,16 @@ class _MeetingFormState extends State<MeetingForm> {
           const SizedBox(height: 10),
           _recordQualityField,
         ] else ...[
+          AppFieldLabel(t('أين؟', 'Where?')),
         CalModeChoice(segmented: true, mode: _mode, onChanged: (m) => setState(() => _mode = m)),
         const SizedBox(height: 10),
         if (_mode == 'offline')
           AppField(controller: _place, label: t('المكان', 'Location'), hint: t('قاعة، مكتب، مبنى…', 'Room, office, building…'))
         else
-          AppBanner(
-              icon: Icons.link_rounded,
-              text: t('يُنشأ رابط الانضمام تلقائياً عبر البث المباشر للمنصة.', 'A join link is created automatically (live video).'),
-              color: c.primary),
-        if (_mode == 'online') ...[const SizedBox(height: 10), _recordQualityField],
-        const SizedBox(height: 14),
+          Text(t('يُجهَّز رابط القاعة تلقائيًا ويُرسل مع الدعوة.', 'The room link is made by itself and sent with the invitation.'),
+              style: AppType.meta(context)),
+        const SizedBox(height: AppSpace.md),
+          AppFieldLabel(t('مَن المدعوون؟', 'Who is invited?')),
         if (_course)
           AppBanner(
               key: const ValueKey('meeting_form.course_note'),
@@ -797,13 +789,6 @@ class _MeetingFormState extends State<MeetingForm> {
           ]),
         ],
         ],
-        const SizedBox(height: 10),
-        // "@" suggests the people of my organizations; only the invitees are told (D-075)
-        Mentions(
-          controller: _notes,
-          source: MentionApi.source('meeting', item: widget.orgId),
-          child: AppField(controller: _notes, label: t('ملاحظات (اختياري)', 'Notes (optional)'), maxLines: 3),
-        ),
         if (_checking || mine.isNotEmpty || others.isNotEmpty) const SizedBox(height: AppSpace.sm),
         if (_checking && mine.isEmpty && others.isEmpty)
           Text(t('نتحقق من التوفر…', 'Checking availability…'), style: appText(12, c: c.textLight)),
@@ -814,38 +799,91 @@ class _MeetingFormState extends State<MeetingForm> {
               text: '${t('لديك في هذا الوقت', 'You already have')}: ${asMapList(mine.first['items']).map((i) => i['title']).join((AppConfig.lang == 'ar' ? '، ' : ', '))}'),
         if (others.isNotEmpty) ...[
           if (mine.isNotEmpty) const SizedBox(height: AppSpace.xs),
-          AppBanner(
-              icon: Icons.warning_amber_rounded,
-              color: c.danger,
-              text: '${t('مشغولون في هذا الوقت', 'Busy at this time')}: '
-                  '${others.take(4).map((b) => asMap(b['user'])['name']).join((AppConfig.lang == 'ar' ? '، ' : ', '))}'
-                  '${others.length > 4 ? ' +${others.length - 4}' : ''}'),
+          _BusyCard(busy: others),
         ],
+        // a student's meeting is one private online room (Stu2Schedule new): no repeat rule and no reminder choice
+        if (!_student || _course) ...[
+          const SizedBox(height: AppSpace.md),
+          RecurrencePicker(
+            rule: _rule,
+            start: _s,
+            end: _e,
+            withDateTime: false, // the day and from–to above are the rule's first date and clock
+            onChanged: (r) => setState(() {
+              _rule = r;
+              _syncRule();
+            }),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          RecurrenceReminderField(minutes: _reminder, onChanged: (m) => setState(() => _reminder = m)),
+        ],
+        if (!_student && _mode == 'online') ...[const SizedBox(height: AppSpace.sm), _recordQualityField],
+        const SizedBox(height: AppSpace.md),
+        // "@" suggests the people of my organizations; only the invitees are told (D-075)
+        Mentions(
+          controller: _notes,
+          source: MentionApi.source('meeting', item: widget.orgId),
+          child: AppField(controller: _notes, label: t('ملاحظات (اختياري)', 'Notes (optional)'), maxLines: 3),
+        ),
         if (_error != null) ...[
           const SizedBox(height: 10),
           AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: c.danger),
         ],
-        const SizedBox(height: AppSpace.md),
-        if (_student)
-          Row(children: [
-            Expanded(
-              child: AppButton.primary(
-                  key: const ValueKey('meeting_form.save'),
-                  label: others.isNotEmpty ? t('أرسل رغم ذلك', 'Send anyway') : 'c1_mt_save'.tr,
-                  expand: true,
-                  busy: _saving,
-                  onPressed: _saving ? null : _save),
+      ],
+    );
+  }
+}
+
+/// Who is busy at the chosen time and with what (Tea2Schedule new `.ts-busy`).
+class _BusyCard extends StatelessWidget {
+  const _BusyCard({required this.busy});
+  final List<Map<String, dynamic>> busy;
+
+  static const int _most = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final warn = context.colors.kit.warn;
+    final ink = AppType.label(context).copyWith(color: warn.ink);
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(
+        color: warn.tint,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: warn.color.withValues(alpha: .4), width: AppBorder.strong),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.warning_amber_rounded, size: AppIconSize.md, color: warn.ink),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(
+            child: Text(
+              countText(busy.length,
+                  ar1: 'شخص مشغول في هذا الوقت', ar2: 'شخصان مشغولان في هذا الوقت', arFew: '{n} أشخاص مشغولون في هذا الوقت', arMany: '{n} شخصًا مشغولون في هذا الوقت', en1: '1 person is busy at this time', en: '{n} people are busy at this time'),
+              style: ink.copyWith(fontWeight: FontWeight.w700),
             ),
-            const SizedBox(width: AppSpace.sm),
-            AppButton.ghost(label: t('إلغاء', 'Cancel'), expand: false, onPressed: _saving ? null : () => Navigator.maybePop(context)),
-          ])
-        else
-        AppPrimaryButton(
-          label: others.isNotEmpty ? t('أرسل رغم ذلك', 'Send anyway') : (_private ? t('حفظ', 'Save') : t('إرسال الدعوات', 'Send invitations')),
-          icon: _private ? Icons.check_rounded : Icons.send_rounded,
-          busy: _saving,
-          onPressed: _saving ? null : _save,
-        ),
+          ),
+        ]),
+        for (final b in busy.take(_most))
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: Row(children: [
+              AppAvatar(name: '${asMap(b['user'])['name'] ?? ''}', url: asMap(b['user'])['image_url']?.toString(), size: AppSpace.lg + AppSpace.xxs),
+              const SizedBox(width: AppSpace.xs),
+              Expanded(
+                child: Text(
+                  [
+                    '${asMap(b['user'])['name'] ?? ''}',
+                    for (final i in asMapList(b['items']).take(1)) '${i['title'] ?? ''}',
+                  ].where((x) => x.isNotEmpty).join(t('، ', ', ')),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: ink,
+                ),
+              ),
+            ]),
+          ),
+        if (busy.length > _most) Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: Text(appDigits('+${busy.length - _most}'), style: ink)),
       ]),
     );
   }
@@ -861,7 +899,7 @@ class _MeetingFormState extends State<MeetingForm> {
 Future<bool> showMeetingSheet(BuildContext context,
         {required CalendarApi api, required int meetingId, int? seriesId, String? occurrenceDate, bool student = false}) async =>
     await showAppSheet<bool>(
-        context, (ctx) => MeetingSheet(api: api, meetingId: meetingId, seriesId: seriesId, occurrenceDate: occurrenceDate, student: student)) ??
+        context, (ctx) => _scoped(context, MeetingSheet(api: api, meetingId: meetingId, seriesId: seriesId, occurrenceDate: occurrenceDate, student: student))) ??
     false;
 
 class MeetingSheet extends StatefulWidget {
@@ -881,7 +919,10 @@ class MeetingSheet extends StatefulWidget {
 
 class _MeetingSheetState extends State<MeetingSheet> {
   /// From this width the sheet's Join and Change time stand side by side.
-  static const double _footRowFrom = 420;
+  static const double _footRowFrom = 480;
+
+  /// From this width Join and Change time share a row.
+  static const double _footPairFrom = 300;
 
   Map<String, dynamic>? _m;
   String? _error;
@@ -1123,11 +1164,13 @@ class _MeetingSheetState extends State<MeetingSheet> {
     final online = m['mode'] == 'online';
     final ended = m['status'] == 'ended';
     final dept = asMap(m['dept']), org = asMap(m['org']);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xxs, AppSpace.md, AppSpace.md + AppSpace.xxs),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        AppSheetHeader('${m['title']}', icon: Icons.groups_outlined, tone: AppTone.info),
-        if (widget.student) const SizedBox(height: AppSpace.sm),
+    final canMove = owner && m['status'] == 'scheduled';
+    return AppSheetContent(
+      title: '${m['title']}',
+      icon: Icons.groups_outlined,
+      tone: AppTone.info,
+      footer: m['can_join'] == true || canMove ? _foot(context, join: m['can_join'] == true, move: canMove) : null,
+      children: [
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           if (widget.student && m['visibility'] == 'private') AppStatusBadge(label: 'c1_mt_private'.tr, accent: AppAccent.pink, dense: true),
           if (ended) AppTag(t('انتهى', 'Ended'), c.textMedium, icon: Icons.task_alt_rounded) else if (!widget.student || owner) AppTag(calStatusLabel(my), calStatusColor(c, my), icon: calStatusIcon(my)),
@@ -1138,19 +1181,18 @@ class _MeetingSheetState extends State<MeetingSheet> {
           if (m['source_type'] == 'complaint') AppTag(t('من شكوى / طلب', 'From a request'), c.warning, icon: Icons.support_agent_rounded),
         ]),
         const SizedBox(height: AppSpace.sm),
-        if (s != null && e != null) _Info(icon: Icons.schedule_rounded, label: t('الموعد', 'When'), value: widget.student ? _stuWhen(s) : _range(s, e)),
+        if (s != null && e != null) _Info(label: t('الموعد', 'When'), value: widget.student ? _stuWhen(s) : _range(s, e)),
         if (s != null && e != null && e.isAfter(s))
-          _Info(icon: Icons.timelapse_rounded, label: t('المدة', 'Length'), value: appDigits(studentMinutes(e.difference(s).inMinutes))),
+          _Info(label: t('المدة', 'Length'), value: appDigits(studentMinutes(e.difference(s).inMinutes))),
+        if (online) _Info(label: t('المكان', 'Where'), value: t('عن بُعد', 'Online')),
         if (!online && '${m['location'] ?? ''}'.isNotEmpty)
-          _Info(icon: Icons.place_rounded, label: t('المكان', 'Where'), value: '${m['location']}'),
+          _Info(label: t('المكان', 'Where'), value: '${m['location']}'),
         _Info(
-            icon: Icons.person_rounded,
             label: widget.student && !owner ? 'c1_mt_from'.tr : t('المنظّم', 'Organizer'),
             value: '${asMap(m['owner'])['name'] ?? ''}',
             avatar: widget.student ? '${asMap(m['owner'])['image_url'] ?? ''}' : null),
         if (dept.isNotEmpty || org.isNotEmpty)
           _Info(
-              icon: Icons.apartment_rounded,
               label: t('الجهة', 'Unit'),
               value: [if (org.isNotEmpty) _name(org), if (dept.isNotEmpty) _name(dept)].join(' · ')),
         if ('${m['notes'] ?? ''}'.trim().isNotEmpty) ...[
@@ -1280,64 +1322,53 @@ class _MeetingSheetState extends State<MeetingSheet> {
           ],
         if (attendees.isNotEmpty) ...[
           const SizedBox(height: AppSpace.md),
-          AppSectionTitle('${t('المدعوون', 'Invitees')} (${attendees.length})',
+          AppSectionTitle(appDigits('${t('المدعوون', 'Invitees')} (${attendees.length})'),
               subtitle: [
                 for (final k in ['accepted', 'pending', 'proposed', 'declined'])
-                  if (asInt(counts[k]) > 0) '${asInt(counts[k])} ${calStatusLabel(k)}',
-              ].join(' · ')),
+                  if (asInt(counts[k]) > 0) appDigits('${asInt(counts[k])} ${calStatusLabel(k)}'),
+              ].join(t('، ', ', '))),
           for (final a in attendees) _attendee(context, a, owner),
         ],
-        // the sheet's actions at its foot (Tea2Schedule meet): Join now, Change time, then Cancel meeting
-        if (m['can_join'] == true || (owner && m['status'] == 'scheduled')) const SizedBox(height: AppSpace.md),
-        if (m['can_join'] == true || (owner && m['status'] == 'scheduled'))
-          LayoutBuilder(builder: (context, box) {
-            final join = m['can_join'] == true
-                ? AppButton.primary(
-                    label: t('انضم الآن', 'Join now'), icon: Icons.videocam_outlined, expand: true, onPressed: _busy ? null : _join)
-                : null;
-            final move = owner && m['status'] == 'scheduled'
-                ? AppButton.secondary(
-                    label: t('تغيير الموعد', 'Change time'),
-                    icon: Icons.edit_calendar_outlined,
-                    expand: true,
-                    onPressed: _busy ? null : () => _move())
-                : null;
-            // side by side while both labels fit, one under the other on a narrow sheet
-            if (box.maxWidth < _footRowFrom || join == null || move == null) {
-              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                ?join,
-                if (join != null && move != null) const SizedBox(height: AppSpace.sm),
-                ?move,
-              ]);
-            }
-            return Row(children: [Expanded(child: join), const SizedBox(width: AppSpace.sm), Expanded(child: move)]);
-          }),
-        if (owner && m['status'] == 'scheduled') ...[
-          const SizedBox(height: AppSpace.sm),
-          AppButton.danger(
+      ],
+    );
+  }
+
+  /// The sheet's actions, pinned at its foot (Tea2Schedule meet): Join now, Change time, then Cancel meeting; one row
+  /// on a panel.
+  Widget _foot(BuildContext context, {required bool join, required bool move}) => LayoutBuilder(builder: (context, box) {
+        final a = [
+          if (join) AppButton.primary(label: t('انضم الآن', 'Join now'), icon: Icons.videocam_outlined, expand: true, onPressed: _busy ? null : _join),
+          if (move) AppButton.secondary(label: t('تغيير الموعد', 'Change time'), expand: true, onPressed: _busy ? null : () => _move()),
+        ];
+        final cancel = move
+            ? AppButton.danger(
                 key: const ValueKey('meeting.cancel'),
-                icon: Icons.event_busy_outlined,
                 label: t('إلغاء الاجتماع', 'Cancel meeting'),
                 dangerOutline: true,
                 expand: true,
-                onPressed: _busy
-                    ? null
-                    : () async {
-                        final series = _seriesId, date = _occurrenceDate;
-                        if (series != null && date != null) {
-                          if (await seriesCancel(context, widget.api, seriesId: series, date: date) && context.mounted) {
-                            Navigator.pop(context, true);
-                          }
-                          return;
-                        }
-                        if (await appConfirm(context,
-                            message: t('إلغاء الاجتماع وإبلاغ المدعوين؟', 'Cancel the meeting and notify invitees?'), danger: true)) {
-                          await _act(() => widget.api.cancel(widget.meetingId), ok: t('أُلغي الاجتماع', 'Meeting cancelled'), close: true);
-                        }
-                      }),
-        ],
-      ]),
-    );
+                onPressed: _busy ? null : () => _cancel(context),
+              )
+            : null;
+        Widget row(List<Widget> w) => Row(children: [
+              for (final (i, x) in w.indexed) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: x)],
+            ]);
+        final width = box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+        if (width >= _footRowFrom) return row([...a, ?cancel]);
+        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (width >= _footPairFrom) row(a) else for (final (i, x) in a.indexed) ...[if (i > 0) const SizedBox(height: AppSpace.xs), x],
+          if (cancel != null) ...[const SizedBox(height: AppSpace.xs), cancel],
+        ]);
+      });
+
+  Future<void> _cancel(BuildContext context) async {
+    final series = _seriesId, date = _occurrenceDate;
+    if (series != null && date != null) {
+      if (await seriesCancel(context, widget.api, seriesId: series, date: date) && context.mounted) Navigator.pop(context, true);
+      return;
+    }
+    if (await appConfirm(context, message: t('إلغاء الاجتماع وإبلاغ المدعوين؟', 'Cancel the meeting and notify invitees?'), danger: true)) {
+      await _act(() => widget.api.cancel(widget.meetingId), ok: t('أُلغي الاجتماع', 'Meeting cancelled'), close: true);
+    }
   }
 
   Widget _attendee(BuildContext context, Map<String, dynamic> a, bool owner) {
@@ -1409,11 +1440,10 @@ class _AnswerNote extends StatelessWidget {
 }
 
 class _Info extends StatelessWidget {
-  const _Info({required this.icon, required this.label, required this.value, this.avatar});
+  const _Info({required this.label, required this.value, this.avatar});
 
   /// A person's picture before the value ('' = the initial); null = no picture.
   final String? avatar;
-  final IconData icon;
   final String label, value;
 
   @override
@@ -1423,14 +1453,8 @@ class _Info extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Flexible(
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            ExcludeSemantics(child: Icon(icon, size: AppIconSize.sm, color: c.textLight)),
-            const SizedBox(width: AppSpace.xs),
-            Flexible(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
-          ]),
-        ),
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Flexible(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
         const SizedBox(width: AppSpace.md),
         Flexible(
           flex: 2,

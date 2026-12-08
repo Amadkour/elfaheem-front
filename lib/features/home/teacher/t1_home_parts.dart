@@ -352,7 +352,7 @@ class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateM
             const SizedBox(width: AppSpace.md),
             ?faces,
             const SizedBox(width: AppSpace.sm),
-            Flexible(child: join),
+            join,
           ]);
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -370,9 +370,12 @@ Color ensureInk(Color tone, Color pill) => ensureContrast(tone, [pill]);
 
 /// The calm day inside the tasks card: the green check, two lines and the pills of what was checked.
 class T1CaughtUp extends StatelessWidget {
-  const T1CaughtUp({super.key, required this.message, this.checked = const [], this.payout});
+  const T1CaughtUp({super.key, required this.message, this.checked = const [], this.payout, this.wide = false});
 
   final String? message;
+
+  /// The wide card: the check at the start, the two lines beside it.
+  final bool wide;
 
   /// "Attendance not logged", "Awaiting grading", "Join requests": what has nothing waiting.
   final List<String> checked;
@@ -384,28 +387,35 @@ class T1CaughtUp extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ok = c.kit.ok.color;
+    // the check in its halo
+    final disc = Container(
+      padding: const EdgeInsets.all(AppSpace.xs),
+      decoration: BoxDecoration(color: ok.withValues(alpha: .14), shape: BoxShape.circle),
+      child: Container(
+        width: AppDashSize.disc,
+        height: AppDashSize.disc,
+        decoration: BoxDecoration(color: ok, shape: BoxShape.circle),
+        child: Icon(Icons.check_rounded, size: AppIconSize.xl, color: c.onHero),
+      ),
+    );
+    Widget lines(CrossAxisAlignment cross, TextAlign align) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: cross, children: [
+          Text('t1_hm_calm_done'.tr, textAlign: align, style: AppType.section(context).copyWith(color: c.textDark)),
+          if (message != null && message!.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xxs),
+            Text(message!, textAlign: align, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.4)),
+          ],
+        ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
         padding: const EdgeInsets.all(AppSpace.lg),
         decoration: BoxDecoration(
-          color: appTintOn(context, ok),
+          gradient: LinearGradient(begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: [c.kit.ok.tint, c.cardBg2]),
           borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: ok.withValues(alpha: .25), width: AppBorder.hairline),
         ),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: AppDashSize.disc,
-            height: AppDashSize.disc,
-            decoration: BoxDecoration(color: ok, shape: BoxShape.circle),
-            child: Icon(Icons.check_rounded, size: AppIconSize.xl, color: c.onHero),
-          ),
-          const SizedBox(height: AppSpace.sm),
-          Text('t1_hm_calm_done'.tr, textAlign: TextAlign.center, style: AppType.section(context).copyWith(color: c.textDark)),
-          if (message != null && message!.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.xxs),
-            Text(message!, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.4)),
-          ],
-        ]),
+        child: wide
+            ? Row(children: [disc, const SizedBox(width: AppSpace.md), Expanded(child: lines(CrossAxisAlignment.start, TextAlign.start))])
+            : Column(mainAxisSize: MainAxisSize.min, children: [disc, const SizedBox(height: AppSpace.sm), lines(CrossAxisAlignment.center, TextAlign.center)]),
       ),
       if (checked.isNotEmpty || payout != null) ...[
         const SizedBox(height: AppSpace.sm),

@@ -37,7 +37,10 @@ import 'parent_pulse.dart';
 String _fmt(String key, Map<String, Object?> params) {
   var t = key.tr;
   // a number goes through appNumber (Arabic-Indic in Arabic, R2-G); text is placed as it is
-  params.forEach((k, v) => t = t.replaceAll('{$k}', v is num ? appNumber(v) : '${v ?? ''}'));
+  params.forEach((k, v) {
+    if (v is num) t = t.replaceAll('{$k}%', appPercent(v)); // the sign follows the digits
+    t = t.replaceAll('{$k}', v is num ? appNumber(v) : '${v ?? ''}');
+  });
   return t;
 }
 
@@ -83,7 +86,7 @@ String parentInsightText(PulseInsight i, String childName) {
       return _fmt('pp_ins_homework_soon', {'homework': _homework(_n(p['count']))});
     case 'exam_soon':
       final at = parentUtc(p['at']);
-      return _fmt('pp_ins_exam_soon', {'title': p['title'] ?? '', 'at': at == null ? '' : AppTime.dateTime(at)});
+      return _fmt('pp_ins_exam_soon', {'title': p['title'] ?? '', 'at': at == null ? '' : AppTime.date(at, pattern: 'EEEE d MMM')});
     case 'open_alerts':
       return _fmt('pp_ins_open_alerts', {'count': _n(p['count'])});
     case 'above_class':
@@ -468,6 +471,8 @@ class ParentWeekCard extends StatelessWidget {
           ? Text('pp_week_empty'.tr, style: AppType.body(context))
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final (i, g) in groups.entries.indexed) ...[
+                // `.k-sc-row`: a dashed rule under every row but the last
+                if (i > 0) PaDashedRule(color: context.colors.kit.line),
                 Padding(
                   padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpace.sm, bottom: AppSpace.xxs),
                   child: Text(g.key, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: set.ink)),
@@ -695,6 +700,7 @@ class ParentPathCard extends StatelessWidget {
           tone: id == null ? null : paKidTone(context, id),
           label: of,
           semanticLabel: of,
+          labelStyle: AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w700),
         ),
         const SizedBox(width: AppSpace.md),
         Expanded(

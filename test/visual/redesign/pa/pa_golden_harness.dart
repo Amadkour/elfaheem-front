@@ -7,6 +7,8 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/providers.dart';
 import 'package:flutter_education_app/features/parent/pa_kit.dart';
+import 'package:flutter_education_app/features/parent/parent_link_providers.dart';
+import 'package:flutter_education_app/features/parent/parent_overview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -33,7 +35,7 @@ Future<void> paRender(
     'pa/$name',
     () => MultiProvider(
       providers: appProviders(storage: storage, api: ApiClient()),
-      child: pushed ? paRole(Material(type: MaterialType.transparency, child: build())) : build(),
+      child: pushed ? PaFamily(child: paRole(Material(type: MaterialType.transparency, child: build()))) : build(),
     ),
     storage: storage,
     langs: langs,
@@ -50,4 +52,34 @@ Future<void> paTap(WidgetTester tester, Key key) async {
   for (var i = 0; i < 8; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+/// The providers a page pushed from the dashboard gets (paPush): the switcher's children, the links, the overview.
+class PaFamily extends StatefulWidget {
+  const PaFamily({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<PaFamily> createState() => _PaFamilyState();
+}
+
+class _PaFamilyState extends State<PaFamily> {
+  final _kids = PaKids(), _links = ParentLinkProvider(), _overview = ParentOverviewProvider();
+
+  @override
+  void initState() {
+    super.initState();
+    _overview.addListener(() {
+      _kids.setKids([for (final c in _overview.data?.children ?? const <ParentChildOverview>[]) PaKid(id: c.id, name: c.name, status: c.pulse?.status.wire, grade: '${c.child['grade_name'] ?? ''}')]);
+    });
+    _links.loadAll();
+    _overview.load();
+  }
+
+  @override
+  Widget build(BuildContext context) => MultiProvider(providers: [
+        ChangeNotifierProvider.value(value: _kids),
+        ChangeNotifierProvider.value(value: _links),
+        ChangeNotifierProvider.value(value: _overview),
+      ], child: widget.child);
 }

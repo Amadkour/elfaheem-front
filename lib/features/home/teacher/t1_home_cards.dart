@@ -337,6 +337,133 @@ class _LiveRow extends StatelessWidget {
   }
 }
 
+/// "دوراتي" before the first course (Tea1Home first): a dashed, tinted area with a closed book carrying a plus, what the
+/// card is for, "Add a course" and "What do I need to prepare?".
+class T1FirstCourse extends StatelessWidget {
+  const T1FirstCourse({super.key, required this.onNew, this.onHelp});
+  final VoidCallback onNew;
+  final VoidCallback? onHelp;
+
+  static const Size _book = Size(96, 116);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final book = ExcludeSemantics(
+      child: Container(
+        width: _book.width,
+        height: _book.height,
+        decoration: BoxDecoration(
+          gradient: set.button,
+          borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(AppRadius.chip / 2), end: Radius.circular(AppRadius.chip)),
+          border: BorderDirectional(end: BorderSide(color: set.tint, width: AppSpace.xxs)),
+        ),
+        child: Icon(Icons.add_rounded, size: AppIconSize.xl, color: set.btnFg),
+      ),
+    );
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('t1_hm_first_course'.tr, style: AppType.section(context).copyWith(color: c.textDark)),
+      const SizedBox(height: AppSpace.xxs),
+      Text('t1_hm_first_course_sub'.tr, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.5)),
+      const SizedBox(height: AppSpace.sm),
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        AppButton.primary(label: 'hs_add_course'.tr, icon: Icons.add_rounded, onPressed: onNew),
+        if (onHelp != null)
+          AppButton.secondary(label: AppConfig.lang == 'ar' ? 'ماذا أحتاج أن أجهّز؟' : 'What do I need to prepare?', onPressed: onHelp),
+      ]),
+    ]);
+    return CustomPaint(
+      foregroundPainter: _DashedEdge(set.mark.withValues(alpha: .35), AppRadius.card),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        decoration: BoxDecoration(color: Color.lerp(c.cardBg, set.tint, .5), borderRadius: BorderRadius.circular(AppRadius.card)),
+        child: LayoutBuilder(
+          builder: (context, box) => box.maxWidth >= _book.width * 4
+              ? Row(children: [book, const SizedBox(width: AppSpace.lg), Expanded(child: text)])
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [book, const SizedBox(height: AppSpace.md), text]),
+        ),
+      ),
+    );
+  }
+}
+
+/// One of my courses on the home (Tea1Home `.th-crs`): the striped cover with how it is taught and the subject's glyph,
+/// the title, "subject, price", then the students and the next class.
+class T1CourseTile extends StatelessWidget {
+  const T1CourseTile({
+    super.key,
+    required this.title,
+    required this.cover,
+    required this.tag,
+    required this.meta,
+    required this.students,
+    this.tagTone = AppTone.brand,
+    this.next,
+    this.isPrivate = false,
+    this.onTap,
+  });
+
+  final String title, tag, meta, students;
+  final AppTone tagTone;
+
+  /// "Today 7:30" · "Live now" · "Draft".
+  final String? next;
+  final Widget cover;
+  final bool isPrivate;
+  final VoidCallback? onTap;
+
+  /// `.th-crs .t1-cover`.
+  static const double _coverH = 112;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    return Material(
+      color: c.cardBg,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card), side: BorderSide(color: c.kit.line, width: AppBorder.strong)),
+      child: InkWell(
+        onTap: onTap,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            height: _coverH,
+            child: Stack(children: [
+              Positioned.fill(child: cover),
+              PositionedDirectional(start: AppSpace.sm, bottom: AppSpace.sm, child: AppStatusBadge(label: tag, tone: tagTone)),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.sm, AppSpace.sm, 0),
+            child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700, height: 1.5)),
+          ),
+          const Spacer(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.sm),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                if (isPrivate) ...[Icon(Icons.lock_outline_rounded, size: AppIconSize.xs, color: c.textMedium), const SizedBox(width: AppSpace.xxs)],
+                Expanded(child: Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+              ]),
+              const SizedBox(height: AppSpace.xs),
+              Row(children: [
+                Icon(Icons.people_outline_rounded, size: AppIconSize.sm, color: c.textMedium),
+                const SizedBox(width: AppSpace.xxs),
+                Expanded(child: Text(students, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+                if (next != null) ...[
+                  const SizedBox(width: AppSpace.xxs),
+                  Flexible(flex: 2, child: Text(next!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: set.ink, fontWeight: FontWeight.w700))),
+                ],
+              ]),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// One row of "فلوسك": a tinted glyph, two lines, and the way in.
 class T1MoneyRow {
   const T1MoneyRow({required this.icon, required this.tone, required this.title, this.subtitle, this.onTap});

@@ -12,8 +12,10 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show toast, confirm, showAdminSheet, SheetHeader;
 
+import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_api.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_models.dart';
@@ -27,7 +29,7 @@ import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton,
 String _tr(String key, String fallback) => dlTr(key, fallback);
 
 Future<void> showRequestsSheet(BuildContext context, DataLabProvider p) =>
-    showAdminSheet(context, (_) => _RequestsSheet(p: p));
+    showAdminSheet(context, (_) => T2Scope(child: _RequestsSheet(p: p)));
 
 /// One question being written.
 class _Draft {
@@ -202,18 +204,11 @@ class _RequestsSheetState extends State<_RequestsSheet> {
               AnimatedCrossFade(
                 duration: const Duration(milliseconds: 220),
                 crossFadeState: _composing ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-                firstChild: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: c.primaryFill,
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card)),
-                    ),
-                    onPressed: () => setState(() => _composing = true),
-                    icon: const Icon(Icons.add_rounded),
-                    label: Text(_tr('dl_form_new', 'New form'), style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
-                  ),
+                firstChild: AppButton.primary(
+                  icon: Icons.add_rounded,
+                  label: _tr('dl_form_new', 'New form'),
+                  expand: true,
+                  onPressed: () => setState(() => _composing = true),
                 ),
                 secondChild: _composer(c),
               ),
@@ -233,7 +228,7 @@ class _RequestsSheetState extends State<_RequestsSheet> {
     padding: const EdgeInsets.all(AppSpace.md),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Icon(Icons.dynamic_form_rounded, color: c.primary),
+        Icon(Icons.dynamic_form_rounded, color: dlTone(context)),
         const SizedBox(width: AppSpace.xs),
         Expanded(child: Text(_tr('dl_form_new', 'New form'), style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
         if (_forms.isNotEmpty)
@@ -250,7 +245,7 @@ class _RequestsSheetState extends State<_RequestsSheet> {
       ),
       const SizedBox(height: AppSpace.xs),
       DlPrimaryButton(
-        label: '${'dl_req_send'.tr}${_drafts.length > 1 ? ' (${_drafts.length})' : ''}',
+        label: '${'dl_req_send'.tr}${_drafts.length > 1 ? ' (${appNumber(_drafts.length)})' : ''}',
         icon: Icons.campaign_rounded,
         busy: _busy,
         onPressed: _send,
@@ -272,8 +267,8 @@ class _RequestsSheetState extends State<_RequestsSheet> {
             width: 26,
             height: 26,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle),
-            child: Text('${i + 1}', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: context.colors.onHero)),
+            decoration: BoxDecoration(color: dlTone(context), shape: BoxShape.circle),
+            child: Text(appNumber(i + 1), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: context.colors.onHero)),
           ),
           const SizedBox(width: AppSpace.xs),
           Expanded(child: Text(_tr('dl_q_n', 'Question'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark))),
@@ -346,7 +341,7 @@ class _RequestsSheetState extends State<_RequestsSheet> {
               Text(
                 [
                   if (f.createdAt != null) dlAgo(f.createdAt),
-                  '${f.questions.length} ${_tr('dl_q_count', 'questions')}',
+                  '${appNumber(f.questions.length)} ${_tr('dl_q_count', 'questions')}',
                   if (f.isMergeKey) dlTr('dl_req_merge', 'links imported lines'),
                 ].join(' · '),
                 style: AppType.meta(context).copyWith(color: c.textLight),
@@ -364,15 +359,13 @@ class _RequestsSheetState extends State<_RequestsSheet> {
           Row(children: [
             Expanded(
               child: Text(
-                f.waiting > 0 ? '${f.waiting} ${dlTr('dl_req_waiting', 'still waiting')}' : dlTr('dl_req_all_answered', 'Everyone has already answered 🎉'),
+                f.waiting > 0 ? '${appNumber(f.waiting)} ${dlTr('dl_req_waiting', 'still waiting')}' : dlTr('dl_req_all_answered', 'Everyone has already answered 🎉'),
                 style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: f.waiting > 0 ? c.warning : c.success),
               ),
             ),
             if (busy)
               const Padding(padding: EdgeInsets.all(AppSpace.xs), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
             else ...[
-              if (f.waiting > 0)
-                TextButton.icon(onPressed: () => _remind(f), icon: const Icon(Icons.notifications_active_rounded, size: 16), label: Text(dlTr('dl_req_remind', 'Remind'))),
               TextButton(
                 onPressed: () => _closeAll(f),
                 style: TextButton.styleFrom(foregroundColor: c.danger),
@@ -391,7 +384,7 @@ class _RequestsSheetState extends State<_RequestsSheet> {
     final pct = answered / f.total * 100;
     return Container(
       padding: const EdgeInsets.all(AppSpace.sm),
-      decoration: BoxDecoration(color: c.primaryWash, borderRadius: BorderRadius.circular(AppRadius.card), border: Border.all(color: c.divider)),
+      decoration: BoxDecoration(color: dlWash(context), borderRadius: BorderRadius.circular(AppRadius.card), border: Border.all(color: c.divider)),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -401,7 +394,7 @@ class _RequestsSheetState extends State<_RequestsSheet> {
             ),
             const SizedBox(height: AppSpace.xs),
             Row(children: [
-              Expanded(child: DlBar(value: pct, height: 8, color: f.waiting == 0 ? c.success : c.primary)),
+              Expanded(child: DlBar(value: pct, height: 8, color: c.success)),
               const SizedBox(width: AppSpace.xs),
               Text(appPercent(pct.round()), style: AppType.meta(context).copyWith(color: c.textMedium)),
             ]),
@@ -410,7 +403,7 @@ class _RequestsSheetState extends State<_RequestsSheet> {
         if (f.waiting > 0 && !busy) ...[
           const SizedBox(width: AppSpace.sm),
           Flexible(
-            child: DlActionPill(icon: Icons.notifications_active_rounded, label: dlTr('dl_req_remind', 'Remind'), onTap: () => _remind(f)),
+            child: AppButton.secondary(icon: Icons.notifications_none_rounded, label: dlTr('dl_req_remind', 'Remind'), size: AppButtonSize.sm, onPressed: () => _remind(f)),
           ),
         ],
       ]),
@@ -419,35 +412,37 @@ class _RequestsSheetState extends State<_RequestsSheet> {
 
   Widget _questionRow(ThemeConfigProvider c, DlRequestForm f, DlRequestInfo q) {
     final busy = _working.contains('q${q.id}');
-    final pct = q.total == 0 ? 0.0 : q.answered / q.total * 100;
+    final tag = q.inputType == 'dropdown' ? ('dl_ask_dropdown'.tr, dlTone(context)) : (q.inputType == 'number' ? (_tr('dl_ask_number', 'Number'), c.warning) : ('dl_ask_text'.tr, c.accent2));
     return Opacity(
       opacity: q.isActive ? 1 : 0.55,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 6),
+      child: Container(
+        margin: const EdgeInsets.only(top: AppSpace.xs),
+        padding: const EdgeInsets.all(AppSpace.sm),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppRadius.tile), border: Border.all(color: c.kit.line, width: AppBorder.strong)),
         child: Row(children: [
-          Icon(q.inputType == 'dropdown' ? Icons.list_alt_rounded : (q.inputType == 'number' ? Icons.pin_rounded : Icons.text_fields_rounded),
-              size: 16, color: c.textMedium),
-          const SizedBox(width: AppSpace.xs),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(q.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark)),
-              const SizedBox(height: 3),
-              DlBar(value: pct, height: 5, color: q.answered >= q.total && q.total > 0 ? c.success : c.primary),
+              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                DlTag(tag.$1, tag.$2),
+                Text(q.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark)),
+              ]),
+              const SizedBox(height: AppSpace.xs),
               Text(
-                '${appNumber(q.answered)} / ${appNumber(q.total)} ${'dl_req_answered'.tr}${q.columnLabel != null ? ' · → ${q.columnLabel}' : ''}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppType.overline(context).copyWith(color: c.textLight),
+                [
+                  if (q.columnLabel != null) AppConfig.lang == 'ar' ? 'يملأ عمود «${q.columnLabel}»' : 'Fills "${q.columnLabel}"',
+                  '${appNumber(q.answered)} / ${appNumber(q.total)} ${'dl_req_answered'.tr}',
+                ].join(AppConfig.lang == 'ar' ? '، ' : ', '),
+                style: AppType.meta(context),
               ),
             ]),
           ),
           const SizedBox(width: AppSpace.xs),
           if (busy)
-            const SizedBox(width: 40, child: Center(child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))))
+            const SizedBox(width: AppTouch.min, child: Center(child: SizedBox(width: AppIconSize.sm, height: AppIconSize.sm, child: CircularProgressIndicator(strokeWidth: AppBorder.focus))))
           else
             Tooltip(
               message: q.isActive ? _tr('dl_q_switch_off', 'Switch this question off') : _tr('dl_q_switch_on', 'Ask it again'),
-              child: AppSwitch(value: q.isActive, activeColor: c.success, onChanged: (v) => _toggle(f, q, v)),
+              child: AppSwitch(value: q.isActive, activeColor: dlTone(context), onChanged: (v) => _toggle(f, q, v)),
             ),
         ]),
       ),

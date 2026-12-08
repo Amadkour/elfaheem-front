@@ -119,10 +119,10 @@ String? adminAlertHint(AdminAlert a) {
   if (a.hint != null) return a.hint;
   if (a.key == 'otp_provider_unconfigured') return 'admin_alert_otp_hint'.tr;
   if (a.key == 'payouts_overdue' && a.days != null) {
-    return 'admin_alert_older_than_days'.tr.replaceAll('{n}', '${a.days}');
+    return 'admin_alert_older_than_days'.tr.replaceAll('{n}', appNumber(a.days!));
   }
   if (a.key == 'jobs_failed_24h' && a.byKind.isNotEmpty) {
-    final parts = a.byKind.entries.where((e) => e.value > 0).map((e) => '${adminJobKindKey(e.key).tr} ${e.value}');
+    final parts = a.byKind.entries.where((e) => e.value > 0).map((e) => '${adminJobKindKey(e.key).tr} ${appNumber(e.value)}');
     return parts.join(' · ');
   }
   return null;

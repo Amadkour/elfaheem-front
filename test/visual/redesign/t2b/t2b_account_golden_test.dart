@@ -71,6 +71,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<MyAuthProvider>.value(value: auth),
           ChangeNotifierProvider<ProfileProvider>(create: (_) => ProfileProvider(storage: storage)),
+          ChangeNotifierProvider<TeacherDocumentProvider>(create: (_) => TeacherDocumentProvider()),
           ChangeNotifierProvider<TeacherHomeProvider>(create: (_) => _Home()),
           ChangeNotifierProvider<TeacherDeviceRequestsProvider>(create: (_) => TeacherDeviceRequestsProvider()),
         ],

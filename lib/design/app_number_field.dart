@@ -87,11 +87,11 @@ class AppNumberFormatter extends TextInputFormatter {
 class _DigitsController extends TextEditingController {
   @override
   TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) =>
-      TextSpan(style: style, text: _shown(text));
+      TextSpan(style: style, text: _shownText(text));
 }
 
 /// A Latin number as it is drawn: Arabic-Indic digits and decimal mark when that is the person's choice.
-String _shown(String s) => AppDigits.arabicIndic ? appDigits(s).replaceAll('.', '٫') : s;
+String _shownText(String s) => AppDigits.arabicIndic ? appDigits(s).replaceAll('.', '٫') : s;
 
 class AppNumberField extends StatefulWidget {
   const AppNumberField({
@@ -249,8 +249,8 @@ class _AppNumberFieldState extends State<AppNumberField> {
     if (v == null) return 'ds_num_invalid'.tr;
     final min = widget.min;
     final max = widget.max;
-    if (min != null && v < min) return 'ds_num_min'.tr.replaceAll('{n}', _shown(appNumberText(min, widget.decimals)));
-    if (max != null && v > max) return 'ds_num_max'.tr.replaceAll('{n}', _shown(appNumberText(max, widget.decimals)));
+    if (min != null && v < min) return 'ds_num_min'.tr.replaceAll('{n}', _shownText(appNumberText(min, widget.decimals)));
+    if (max != null && v > max) return 'ds_num_max'.tr.replaceAll('{n}', _shownText(appNumberText(max, widget.decimals)));
     return null;
   }
 

@@ -12,6 +12,7 @@ import 'package:flutter_education_app/features/games/game_play_page.dart';
 import 'package:flutter_education_app/features/games/games_models.dart';
 import 'package:flutter_education_app/features/games/games_progress.dart';
 import 'package:flutter_education_app/features/games/games_tab.dart';
+import 'package:flutter_education_app/features/parent/pa_child_tabs.dart' show ParentGamesSummaryView;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';

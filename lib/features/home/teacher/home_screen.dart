@@ -52,8 +52,9 @@ import 'package:flutter_education_app/features/org/org_home_tab.dart' show homeT
 // (OrgMemberHome is built through deferredOrgMemberHome)
 import 'package:flutter_education_app/features/org/org_member_today.dart' show orgTodayEpoch;
 import 'package:flutter_education_app/features/courses/course_list_card.dart';
+import 'package:flutter_education_app/features/courses/teacher/courses_screen.dart' show teacherPlanPrice;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
-import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
+import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 import 'package:flutter_education_app/features/courses/course_scope.dart' show CourseScope;
 import 'package:flutter_education_app/features/help/help_info_button.dart';
 import 'package:flutter_education_app/features/messaging/inbox/inbox_page.dart' show kInboxFeatureKey;
@@ -953,6 +954,7 @@ class TeacherHomeBody extends StatelessWidget {
             count: needs,
             empty: needsNoPayout == 0,
             emptyState: T1CaughtUp(
+              wide: wide,
               message: nextLine == null ? null : 't1_hm_calm_done_sub'.tr.replaceAll('{next}', nextLine),
               checked: ['t1_hm_checked_attendance'.tr, 't1_hm_checked_grading'.tr, 't1_hm_checked_requests'.tr],
               payout: hasPayout ? 't1_hm_payout_due'.tr.replaceAll('{n}', appCompactNumber(payout)) : null,
@@ -1016,7 +1018,16 @@ class TeacherHomeBody extends StatelessWidget {
 
     // ── my courses: the ones that matter as course tiles (a sideways row on phones), "Published: n" in the head
     final focus = teacherCourseFocus(courses);
-    Widget tile(TeacherCourse x) => _TeacherCourseTile(course: x, onTap: () => onOpenCourse(x));
+    // "Live now" · "Today 7:30" · "Sunday 4:00": the course's next class
+    String? nextOf(TeacherCourse x) {
+      final mine = [...schedule.where((s) => s.courseId == x.id)]..sort((a, b) => teacherSessionUtc(a, a.startTime).compareTo(teacherSessionUtc(b, b.startTime)));
+      if (mine.isEmpty) return null;
+      if (mine.any((s) => s.isLive || s.isOngoing)) return 't1_hm_live_short'.tr;
+      final at = teacherSessionUtc(mine.first, mine.first.startTime);
+      return '${mine.first.isToday ? 't1_hm_age_today'.tr : AppTime.date(at, pattern: 'EEEE')} ${AppTime.time(at)}';
+    }
+
+    Widget tile(TeacherCourse x) => _TeacherCourseTile(course: x, next: nextOf(x), onTap: () => onOpenCourse(x));
     final coursesCard = T1Card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         T1CardHead(
@@ -1027,30 +1038,28 @@ class TeacherHomeBody extends StatelessWidget {
         ),
         const SizedBox(height: AppSpace.sm),
         if (courses.isEmpty)
-          AppEmpty(
-            icon: Icons.auto_stories_rounded,
-            title: 't1_hm_first_course'.tr,
-            message: 't1_hm_first_course_sub'.tr,
-            actionLabel: 'hs_add_course'.tr,
-            onAction: onNewCourse,
-          )
+          T1FirstCourse(onNew: onNewCourse, onHelp: () => showHelpForPage(context, 'teacher.course_editor'))
         else
           ParentComponent(
             key: const ValueKey('teacher_home_courses_row'),
             child: wide
-                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    for (var k = 0; k < 3; k++) ...[
-                      if (k > 0) const SizedBox(width: AppSpace.sm),
-                      Expanded(child: k < focus.length ? tile(focus[k]) : const SizedBox.shrink()),
-                    ],
-                  ])
-                : SizedBox(
-                    height: CourseListCard.tileHeight(context, _kTile),
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: math.min(focus.length, 6),
-                      separatorBuilder: (_, _) => const SizedBox(width: AppSpace.sm),
-                      itemBuilder: (_, k) => SizedBox(width: _kTile, child: tile(focus[k])),
+                ? IntrinsicHeight(
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      for (var k = 0; k < 3; k++) ...[
+                        if (k > 0) const SizedBox(width: AppSpace.sm),
+                        Expanded(child: k < focus.length ? tile(focus[k]) : const SizedBox.shrink()),
+                      ],
+                    ]),
+                  )
+                : SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: IntrinsicHeight(
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        for (var k = 0; k < math.min(focus.length, 6); k++) ...[
+                          if (k > 0) const SizedBox(width: AppSpace.sm),
+                          SizedBox(width: _kTile, child: tile(focus[k])),
+                        ],
+                      ]),
                     ),
                   ),
           ),
@@ -1179,38 +1188,34 @@ const double _kTile = AppDashSize.courseTile;
 
 
 
-/// One of my courses as the shared course tile: the cover (or its initial art), the status chip, live / recorded,
-/// students · sessions · rating.
+/// One of my courses as the home's tile: how it is taught, subject and price, students, the next class (or "Draft").
 class _TeacherCourseTile extends StatelessWidget {
-  const _TeacherCourseTile({required this.course, required this.onTap});
+  const _TeacherCourseTile({required this.course, required this.onTap, this.next});
   final TeacherCourse course;
+  final String? next;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final x = course;
+    final isAr = AppConfig.lang == 'ar';
     final ar = x.titleAr ?? '', en = x.titleEn ?? '';
-    return CourseListCard(
-      shape: CourseCardShape.tile,
-      title: AppConfig.lang == 'ar' ? (ar.isEmpty ? en : ar) : (en.isEmpty ? ar : en),
-      imageUrl: x.imageUrl,
-      chip: CourseCoverChip.status(context, published: x.isPublished),
-      meta: [x.type == 'live' ? 'course_list_live'.tr : 'course_list_recorded'.tr, if (x.effectivePrice > 0) coursePriceLabel(x.currency, x.effectivePrice)],
+    final title = isAr ? (ar.isEmpty ? en : ar) : (en.isEmpty ? ar : en);
+    final subject = x.category == null ? null : (isAr ? x.category!.nameAr : x.category!.nameEn);
+    final cover = TeacherCourseCover(subjectKey: courseSubjectKeyOf(title, subject: subject), seed: title, muted: !x.isPublished, glyph: AppIconSize.lg, glyphAtEnd: true);
+    return T1CourseTile(
+      title: title,
+      cover: x.imageUrl.trim().isEmpty ? cover : AppNetworkImage(url: x.imageUrl, width: double.infinity, fit: BoxFit.cover, borderRadius: BorderRadius.zero, fallback: cover),
+      tag: x.type == 'live' ? 'course_list_live'.tr : 'course_list_recorded'.tr,
+      tagTone: x.type == 'live' ? AppTone.danger : AppTone.brand,
+      meta: [?subject, if (x.effectivePrice > 0) teacherPlanPrice(x)].join(isAr ? '، ' : ', '),
+      students: teacherStudentsText(x.studentsCount),
+      next: x.isPublished ? next : 'status_draft'.tr,
       isPrivate: x.isPrivate,
-      footer: CourseStatsFooter(
-        students: x.studentsCount,
-        sessions: x.sessionsCount,
-        rating: x.rateSummary != null && x.rateSummary!.total > 0 ? x.rateSummary!.average : null,
-      ),
       onTap: onTap,
     );
   }
 }
-
-
-
-
-
 
 /// The courses with the most students first, drafts last.
 List<TeacherCourse> teacherCourseFocus(List<TeacherCourse> all) => [...all]
