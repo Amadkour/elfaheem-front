@@ -159,11 +159,8 @@ class _BrandBadge extends StatelessWidget {
         color: selected ? _wayFill(context, way) : Color.alphaBlend(tone.withValues(alpha: c.isDark ? 0.20 : 0.12), c.cardBg),
         borderRadius: AppRadius.controlAll,
       ),
-      child: Icon(
-        way.icon,
-        size: AppIconSize.md,
-        color: selected ? c.onHero : _wayInk(context, way),
-      ),
+      alignment: Alignment.center,
+      child: _wayMark(way, AppIconSize.md, selected ? c.onHero : _wayInk(context, way)),
     );
   }
 }
@@ -577,10 +574,7 @@ class VerifyWayButton extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (way == VerifyWay.whatsapp)
-                    KitLineIcon('whatsapp', color: c.onHero, size: AppIconSize.md)
-                  else
-                    Icon(way.icon, color: c.onHero, size: AppIconSize.md),
+                  _wayMark(way, AppIconSize.md, c.onHero),
                   const SizedBox(width: AppSpace.xs),
                   Flexible(
                     child: Text(
@@ -685,7 +679,8 @@ class VerifyLinkPanel extends StatelessWidget {
                     color: _wayFill(context, way),
                     borderRadius: BorderRadius.circular(AppRadius.cardWide + AppSpace.hair),
                   ),
-                  child: Icon(way.icon, size: AppIconSize.hero, color: c.onHero),
+                  alignment: Alignment.center,
+                  child: _wayMark(way, AppIconSize.hero, c.onHero),
                 ),
         ),
         gap,
@@ -756,7 +751,7 @@ class VerifyWayHero extends StatelessWidget {
             color: c.cardBg,
             border: Border.all(color: c.divider, width: AppBorder.hairline),
           ),
-          child: Icon(way.icon, color: _wayInk(context, way), size: size * 0.4),
+          child: Center(child: _wayMark(way, size * 0.4, _wayInk(context, way))),
         ),
       ),
     );
@@ -783,7 +778,7 @@ class VerifyDestinationChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(way.icon, size: AppIconSize.sm, color: _wayInk(context, way)),
+          _wayMark(way, AppIconSize.sm, _wayInk(context, way)),
           const SizedBox(width: AppSpace.xs),
           Flexible(
             child: Text(
@@ -882,3 +877,7 @@ class VerifyStepTracker extends StatelessWidget {
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: items);
   }
 }
+
+/// The way's mark: WhatsApp has its own glyph in the kit, the others a Material icon.
+Widget _wayMark(VerifyWay way, double size, Color color) =>
+    way == VerifyWay.whatsapp ? KitLineIcon('whatsapp', color: color, size: size) : Icon(way.icon, size: size, color: color);

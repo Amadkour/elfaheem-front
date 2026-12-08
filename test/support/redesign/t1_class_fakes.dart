@@ -107,6 +107,7 @@ Map<String, dynamic> t1ProfilePayload() => {
         'view_attendance': true,
         'view_all_attendance': true,
         'manage_staff': true,
+        'manage_assistants': true,
         'manage_certificates': true,
         'manage_archive': true,
         'approve_archive': true,
@@ -167,8 +168,8 @@ Map<String, dynamic> t1ProfilePayload() => {
       'staff': {
         'instructor': t1Person(7, 'أ. هشام فؤاد'),
         'assistants': [
-          {'user': t1Person(12, 'أ. تامر نبيل'), 'lecture_edit': true, 'lecture_attendance': false},
-          {'user': t1Person(13, 'أ. شريف رضا'), 'lecture_edit': false, 'lecture_attendance': true},
+          {'user': t1Person(12, 'أ. تامر نبيل'), 'lecture_edit': true, 'lecture_attendance': false, 'rights': {'grade': true, 'attendance': false, 'announce': false}, 'removable': true},
+          {'user': t1Person(13, 'أ. شريف رضا'), 'lecture_edit': false, 'lecture_attendance': true, 'rights': {'grade': false, 'attendance': true, 'announce': true}, 'removable': true},
         ],
       },
       'certificates': [],
