@@ -30130,5 +30130,8 @@
   "ad6_exp_save": {"en": "Save the design", "ar": "احفظ التصميم"},
   "ad6_imp_excel": {"en": "Download as Excel", "ar": "تنزيل Excel"},
   "ad6_imp_rows": {"en": "Rows {rows}: {e}", "ar": "الصفوف {rows}: {e}"},
-  "ad6_imp_err_file": {"en": "Download the errors", "ar": "تنزيل الأخطاء"}
+  "ad6_imp_err_file": {"en": "Download the errors", "ar": "تنزيل الأخطاء"},
+  "admin_filter_role_developer": {"en": "Developer", "ar": "مطوّر"},
+  "dev_note": {"en": "Reason (optional)", "ar": "السبب (اختياري)"},
+  "dev_note_hint": {"en": "For example: I bought a new phone", "ar": "مثال: اشتريت هاتفًا جديدًا"}
 }
