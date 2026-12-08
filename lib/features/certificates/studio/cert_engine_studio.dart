@@ -54,15 +54,22 @@ import 'package:flutter_education_app/features/certificates/studio/cert_engine_p
 import 'package:flutter_education_app/features/certificates/studio/cert_engine_presets.dart';
 import 'package:flutter_education_app/features/certificates/studio/cert_engine_shell.dart';
 import 'package:flutter_education_app/features/certificates/studio/cert_font_picker.dart';
+import 'package:flutter_education_app/features/certificates/studio/cert_new_design.dart';
 
 /// The kill switch that sends everyone back to the legacy designer.
 const kCertEngineKillSwitch = 'certificates.engine';
 
 /// The designer page for a design: this studio, or the legacy designer while `certificates.engine` is switched off.
-Widget certificateDesignerPage({int? designId, int? certificateId, int? orgId}) =>
-    AppConfig.disableList.contains(kCertEngineKillSwitch)
-        ? CertificateDesignerScreen(designId: designId, certificateId: certificateId, orgId: orgId)
-        : CertEngineStudio(designId: designId, certificateId: certificateId, orgId: orgId);
+/// No design yet: the new-design page first, which turns into the studio once the design exists.
+Widget certificateDesignerPage({int? designId, int? certificateId, int? orgId}) {
+  if (AppConfig.disableList.contains(kCertEngineKillSwitch)) return CertificateDesignerScreen(designId: designId, certificateId: certificateId, orgId: orgId);
+  if (designId != null) return CertEngineStudio(designId: designId, certificateId: certificateId, orgId: orgId);
+  return CertNewDesignPage(
+    orgId: orgId,
+    studio: (id) => CertEngineStudio(designId: id, certificateId: certificateId, orgId: orgId, justMade: true),
+    readyDesigns: () => CertEngineStudio(certificateId: certificateId, orgId: orgId),
+  );
+}
 
 Future<void> openCertificateStudio(BuildContext context, {int? designId, int? certificateId, int? orgId}) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => certificateDesignerPage(designId: designId, certificateId: certificateId, orgId: orgId)));
@@ -105,7 +112,7 @@ Future<Uint8List?> _defaultImageLoader(String url) async {
 }
 
 class CertEngineStudio extends StatefulWidget {
-  const CertEngineStudio({super.key, this.designId, this.certificateId, this.orgId, this.api, this.drafts, this.userId, this.imageLoader});
+  const CertEngineStudio({super.key, this.designId, this.certificateId, this.orgId, this.api, this.drafts, this.userId, this.imageLoader, this.justMade = false});
 
   /// The design to edit; null creates a new one (inside [orgId] when given).
   final int? designId;
@@ -119,6 +126,9 @@ class CertEngineStudio extends StatefulWidget {
   /// The signed-in user (draft keys); read from the saved user when null.
   final String? userId;
   final CertImageLoader? imageLoader;
+
+  /// Made a moment ago by the new-design page: no "moved to the new studio" line.
+  final bool justMade;
 
   @override
   State<CertEngineStudio> createState() => _CertEngineStudioState();
@@ -1127,7 +1137,7 @@ class _CertEngineStudioState extends State<CertEngineStudio> {
             ),
             pageCaption: _pageCaption(),
             onPageTap: _showPage,
-            banner: _converted ? _banner(context) : null,
+            banner: _converted && !widget.justMade ? _banner(context) : null,
           ),
         ),
       ),

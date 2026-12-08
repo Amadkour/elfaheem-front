@@ -677,9 +677,10 @@ class _ElementInspector extends StatelessWidget {
     return [
       if (fontControl != null) fontControl!(context, ctl, [e], sampleOf ?? (e) => e.value ?? ''),
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(child: StudioStepper(label: t('الحجم (pt)', 'Size (pt)'), value: s.size ?? pageFontSize, min: 4, max: 96, step: .5, decimals: 1, onChanged: (v) => _edit('size', () => s.size = v, coalesce: true))),
+        Expanded(flex: 6, child: StudioStepper(label: t('الحجم (pt)', 'Size (pt)'), value: s.size ?? pageFontSize, min: 4, max: 96, step: .5, decimals: 1, onChanged: (v) => _edit('size', () => s.size = v, coalesce: true))),
         const SizedBox(width: AppSpace.xs),
         Expanded(
+          flex: 5,
           child: StudioWeightPicker(
             value: s.bold ? FontWeight.w700 : FontWeight.w400,
             options: const [FontWeight.w400, FontWeight.w700],
