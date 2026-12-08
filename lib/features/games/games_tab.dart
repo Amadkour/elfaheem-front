@@ -31,6 +31,7 @@ import 'package:flutter_education_app/features/games/champions/champions_models.
 import 'package:flutter_education_app/features/games/champions/champions_page.dart' show HallOfChampionsPage;
 import 'package:flutter_education_app/features/games/champions/champions_strip.dart';
 import 'package:flutter_education_app/features/games/engines/game_engine.dart';
+import 'package:flutter_education_app/features/hubs/games_hub.dart' show gamesHubMixOff;
 import 'package:flutter_education_app/features/games/game_play_page.dart';
 import 'package:flutter_education_app/features/games/games_api.dart';
 import 'package:flutter_education_app/features/games/games_models.dart';
@@ -221,7 +222,8 @@ class _GamesTabState extends State<GamesTab> {
           setState(() => _difficulty = v);
           _load();
         },
-        items: _items,
+        // next to the hubs a retired engine is not offered (their memory cards are the memory_match template)
+        items: v4 && !gamesHubMixOff() ? [for (final g in _items) if (!kRetiredEngines.contains(g.engine)) g] : _items,
         champions: GuestState.active || championsOff() ? null : _champions,
         onChampions: () => _openHall(_champions?.scope),
         loading: _loading,

@@ -747,13 +747,13 @@ class GameEditorPage extends StatelessWidget {
   }
 }
 
-/// The engines the form offers: the server's that this app can edit (null = the app's own list), always under the
+/// The engines a NEW game can use (none of [kRetiredEngines]; a game that has one keeps it): the server's that this app can edit (null = the app's own list), always under the
 /// app's own names ([kGameEngines]), so the type menu, the lists and the student's filter call a type the same thing
 /// (D-1673).
 List<GameAdminEngine> gameEditorEngines(List<GameAdminEngine>? server) {
   GameAdminEngine named(String e) => (key: e, nameAr: kGameEngines[e]?.nameAr ?? e, nameEn: kGameEngines[e]?.nameEn ?? e);
-  if (server == null || server.isEmpty) return [for (final e in kGameEngineForms.keys) named(e)];
-  return [for (final s in server) if (kGameEngineForms.containsKey(s.key) && kGameEngines.containsKey(s.key)) named(s.key)];
+  if (server == null || server.isEmpty) return [for (final e in kGameEngineForms.keys) if (!kRetiredEngines.contains(e)) named(e)];
+  return [for (final s in server) if (!kRetiredEngines.contains(s.key) && kGameEngineForms.containsKey(s.key) && kGameEngines.containsKey(s.key)) named(s.key)];
 }
 
 class GameEditorForm extends StatefulWidget {

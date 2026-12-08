@@ -378,7 +378,8 @@ class _RewardTile extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(big,
-                textDirection: TextDirection.ltr,
+                // "+٣٠" reads from the right, so its plus stands on the right (ref Stu2Games result)
+                textDirection: AppDigits.arabicIndic ? TextDirection.rtl : TextDirection.ltr,
                 style: appText(phone ? 17 : 20, w: FontWeight.w700, c: tone.ink).copyWith(fontFeatures: const [FontFeature.liningFigures()])),
           ),
           const SizedBox(height: AppSpace.hair),
