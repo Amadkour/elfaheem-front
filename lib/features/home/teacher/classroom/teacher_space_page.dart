@@ -72,7 +72,7 @@ class TeacherSpaceSpec<T> {
 
 Future<EntityPage<T>> _page<T extends EntityItem>(int teacherId, String section, EntityListQuery q) async {
   final p = await EntitiesApi.instance.page(EntityRef(EntityKind.teacher, teacherId), section, query: q);
-  return EntityPage<T>(items: p.items.whereType<T>().toList(), total: p.total, page: p.page, size: p.size, pages: p.pages);
+  return EntityPage<T>(items: p.items.whereType<T>().toList(), total: p.total, page: p.page, size: p.size, pages: p.pages, summary: p.summary);
 }
 
 String _ago(DateTime? at) => at == null ? '—' : appDigits(mdAgo(at));
@@ -204,6 +204,7 @@ Future<List<TeaStat>> _submissionStats(int teacherId) async {
   return [
     (value: appNumber(first.total), label: t('تسليم', 'Submissions')),
     (value: appNumber(waiting), label: t('تنتظر التصحيح', 'To grade')),
+    if (first.summary['late'] case final num late) (value: appNumber(late), label: t('تسليم متأخر', 'Late')),
     if (whole && marks.isNotEmpty) (value: appPercent((marks.reduce((a, b) => a + b) / marks.length).round()), label: t('متوسط الدرجات', 'Average mark')),
   ];
 }

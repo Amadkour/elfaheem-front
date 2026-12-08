@@ -264,13 +264,17 @@ class _StudentCard extends StatelessWidget {
     final who = AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          AdmAvatar(name: x.studentName, seed: x.studentId, size: AppDashSize.ringSm),
+          AdmAvatar(name: x.studentName, url: x.studentImageUrl, seed: x.studentId, size: AppDashSize.ringSm),
           AppSpace.gapSm,
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               _open(context, EntityRef(EntityKind.student, x.studentId, label: x.studentName), AppType.bodyStrong(context)),
               if ((x.studentPhone ?? '').isNotEmpty)
                 Text(appDigits(x.studentPhone!), textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              if ((x.studentEmail ?? '').isNotEmpty)
+                Text(x.studentEmail!, textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              if ((x.studentLevel ?? '').isNotEmpty)
+                Text(x.studentLevel!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             ]),
           ),
           AppSpace.gapXs,

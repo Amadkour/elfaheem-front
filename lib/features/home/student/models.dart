@@ -591,7 +591,15 @@ class CourseModel with DiscountInfo {
   /// Who the course is for and where it is held (D-1314).
   final CourseSetup setup;
 
+  /// What the price pays for: month · term · year; null = free, or an older server.
+  final String? billingPeriod;
+
+  /// A class of the course is on today (course lists only).
+  final bool liveToday;
+
   CourseModel({
+    this.billingPeriod,
+    this.liveToday = false,
     this.org,
     this.setup = const CourseSetup(),
     this.isPrivate = false,                                 // constructor
@@ -734,6 +742,8 @@ class CourseModel with DiscountInfo {
     descriptionEn: j['description_en'] as String?,
     org: CourseOrg.fromJson(j['org']),
     setup: CourseSetup.fromJson(j),
+    billingPeriod: j['billing_period'] as String?,
+    liveToday: j['is_live_today'] == true,
   );
 
   /// Builds a minimal-but-valid CourseModel from a lightweight summary card

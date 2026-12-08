@@ -14,7 +14,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/admin/admin_common.dart'
-    show asStr, confirm, dir, money, shortDate, toast, trp;
+    show asStr, confirm, dir, money, shortDate, t, toast, trp;
 import 'package:flutter_education_app/features/admin/admin_models.dart';
 import 'package:flutter_education_app/features/admin/receipt_viewer.dart';
 import 'package:flutter_education_app/features/profile/teacher/payout/teacher_earnings_chart.dart';
@@ -604,7 +604,7 @@ class _RequestFormState extends State<_RequestForm> {
       toast('invalid_amount_error'.tr, error: true);
       return;
     }
-    if (v < p.minAmount || v > p.available) {
+    if (v < p.minAmount || v > p.ceiling) {
       toast('admin_amount_is_outside_the_allowed_range'.tr, error: true);
       return;
     }
@@ -621,7 +621,7 @@ class _RequestFormState extends State<_RequestForm> {
     final c = context.colors;
     final ok = c.kit.ok;
     final acct = p.accounts.firstWhere((a) => a.id == _accountId, orElse: () => p.accounts.first);
-    final picks = [for (final q in _quick) if (q <= p.available && q >= p.minAmount) q];
+    final picks = [for (final q in _quick) if (q <= p.ceiling && q >= p.minAmount) q];
     final cur = acct.currency ?? p.currency;
     return AppSheetContent(
       title: 't2_pay_request'.tr,
@@ -658,7 +658,10 @@ class _RequestFormState extends State<_RequestForm> {
               ? null
               : Center(widthFactor: 1, child: Text(currencySymbolFor(cur), style: AppType.meta(context))),
           onChanged: (_) => setState(() {}),
-          helper: trp('t2_pay_range', {'min': _money(p.minAmount, cur)}),
+          helper: p.ceiling < p.available
+              ? t('الحد الأدنى ${_money(p.minAmount, cur)}، والحد الأقصى للطلب الواحد ${_money(p.ceiling, cur)}',
+                  'At least ${_money(p.minAmount, cur)}, at most ${_money(p.ceiling, cur)} in one request')
+              : trp('t2_pay_range', {'min': _money(p.minAmount, cur)}),
         ),
         const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -670,8 +673,8 @@ class _RequestFormState extends State<_RequestForm> {
             ),
           AppChip(
             label: 't2_pay_all'.tr,
-            selected: _amount.text == _plain(p.available),
-            onTap: () => setState(() => _amount.text = _plain(p.available)),
+            selected: _amount.text == _plain(p.ceiling),
+            onTap: () => setState(() => _amount.text = _plain(p.ceiling)),
           ),
         ]),
         const SizedBox(height: AppSpace.md),

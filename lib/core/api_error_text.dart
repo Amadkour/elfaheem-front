@@ -310,6 +310,21 @@ String apiErrorText(ApiException e) {
       return _t('كلمة المرور ضعيفة — 8 أحرف على الأقل', 'The password is too weak — at least 8 characters');
     case 'PHONE_TAKEN':
       return _t('رقم الهاتف مستخدم بحساب آخر', 'This phone number is already used by another account');
+    // the super admin's accounts and message tests, and a complaint's hand-over (2026-12)
+    case 'email_not_configured':
+      return _t('إرسال البريد غير مُعدّ على الخادم', 'E-mail sending is not set up on the server');
+    case 'password_required':
+      return _t('كلمة المرور مطلوبة', 'A password is needed');
+    case 'invite_not_sent':
+      return _t('تعذّر إرسال رسالة الدعوة، حاول مرة أخرى', 'The invitation could not be sent, try again');
+    case 'channel_not_configured':
+      return _t('هذه القناة غير مُعدّة على الخادم', 'This channel is not set up on the server');
+    case 'bad_receiver':
+      return _t('المستلم غير صالح لهذه القناة', 'This receiver does not fit the channel');
+    case 'test_not_sent':
+      return _t('لم يقبل مزوّد الخدمة الرسالة', 'The provider did not accept the message');
+    case 'bad_assignee':
+      return _t('تُسند الشكوى إلى مدير نشط فقط', 'A complaint can only be given to an active admin');
     case 'REAUTH_REQUIRED':
       return _t('أدخل كلمة المرور الحالية للمتابعة', 'Enter your current password to continue');
     case 'INVALID_CREDENTIALS':                            // 401 from POST /auth/login (QA M1): no such account OR wrong password

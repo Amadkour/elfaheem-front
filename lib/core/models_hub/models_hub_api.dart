@@ -1090,6 +1090,13 @@ class ModelsHubApi {
     return [for (final a in _maps(_map(r)['alerts'])) HubAlert.fromJson(a)];
   }
 
+  /// The size and an estimate of the memory of an Ollama model that is not in the library yet.
+  Future<({int sizeBytes, int ramMb})> lookup(String name) async {
+    final r = _map(await _api.get('$base/lookup', queryParams: {'source': 'ollama', 'name': name}));
+    int n(String k) => r[k] is num ? (r[k] as num).round() : 0;
+    return (sizeBytes: n('size_bytes'), ramMb: n('ram_mb'));
+  }
+
   Future<HubModel> add(Map<String, dynamic> body) async => HubModel.fromJson(_map(await _api.post('/api/v1/models', body: body)));
 
   Future<HubDownload?> download(int modelId) async => HubDownload.fromJson(await _api.post('$base/$modelId/download'));

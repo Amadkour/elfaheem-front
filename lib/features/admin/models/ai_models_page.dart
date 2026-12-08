@@ -106,8 +106,6 @@ class AiModelsPageState extends State<AiModelsPage> {
   /// Rebuilds an open task sheet with the page (a download moves, a switch lands).
   final _tick = ValueNotifier<int>(0);
 
-  /// Models whose health test starts when their download ends ("Health test after the download").
-  final _testAfter = <int>{};
 
   @override
   void setState(VoidCallback fn) {
@@ -138,13 +136,8 @@ class AiModelsPageState extends State<AiModelsPage> {
     super.dispose();
   }
 
-  Future<void> _onEnded(HubDownload d) async {
-    final test = _testAfter.remove(d.modelId);
-    await _load(silent: true);
-    final m = _ov?.model(d.modelId);
-    // an activation that waited for this download tests the model by itself
-    if (test && mounted && m != null && m.onDisk && (_ov?.roles.every((r) => r.pending?.modelId != m.id) ?? false)) await _test(m);
-  }
+  /// A finished download; the health test asked for with it is the server's (`test_after_download`).
+  Future<void> _onEnded(HubDownload d) => _load(silent: true);
 
   void _onDownloads() {
     if (mounted) setState(() {});
@@ -658,20 +651,21 @@ class AiModelsPageState extends State<AiModelsPage> {
   Future<void> _add({String? source, String? role}) async {
     final roles = _ov?.roles.map((r) => r.role).toList();
     final list = roles == null || roles.isEmpty ? kHubRoles : roles;
-    final ask = await showAppSheet<AddModelRequest>(
+    final ask = await showAppSheet<Map<String, dynamic>>(
         context,
         (_) => AddModelSheet(
             roles: list,
             initialSource: source ?? 'registry',
             role: role != null && list.contains(role) ? role : (list.contains('generation') ? 'generation' : list.first),
             system: _sys,
+            lookup: _api.lookup,
             library: [for (final r in _ov?.roles ?? const <HubRole>[]) ...r.models]),
         mode: AppSheetMode.side);
     if (ask == null) return;
     await _guard(null, () async {
-      final m = await _api.add(ask.body);
+      final m = await _api.add(ask);
       await _load(silent: true);
-      if (ask.test) _testAfter.add(m.id);
+
       _dl.track(await _api.download(m.id));
       showAppNotice(t('أُضيف ${m.name} وبدأ تنزيله', '${m.name} added, downloading now'));
       await _load(silent: true);

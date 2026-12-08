@@ -451,6 +451,9 @@ class PendingTransfer {
     required this.courseName,
     required this.studentName,
     this.studentPhone,
+    this.studentEmail,
+    this.studentImageUrl,
+    this.studentLevel,
     required this.method,
     required this.amount,
     required this.currency,
@@ -468,6 +471,9 @@ class PendingTransfer {
 
   bool get isBankTransfer => method == 'bank_transfer';
 
+  /// The admins' review list only: the e-mail, the picture and the school level in words.
+  final String? studentEmail, studentImageUrl, studentLevel;
+
   factory PendingTransfer.fromJson(Map<String, dynamic> j) => PendingTransfer(
     paymentId: (j['payment_id'] as num).toInt(),
     courseId: (j['course_id'] as num).toInt(),
@@ -475,6 +481,9 @@ class PendingTransfer {
     courseName: j['course_name'] as String? ?? '',
     studentName: j['student_name'] as String? ?? '',
     studentPhone: j['student_phone'] as String?,
+    studentEmail: j['student_email'] as String?,
+    studentImageUrl: j['student_image_url'] as String?,
+    studentLevel: j['student_level'] as String?,
     method: j['method'] as String? ?? 'bank_transfer',
     amount: (j['amount'] as num?)?.toDouble() ?? 0,
     currency: j['currency'] as String? ?? 'EGP',

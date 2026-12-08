@@ -36,7 +36,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appCompact, appNumber;
+import 'package:flutter_education_app/core/app_digits.dart' show appCompact, appNumber, appPercent;
 import 'package:flutter_education_app/design/app_badges.dart' show AppStatusBadge, AppTone;
 import 'package:flutter_education_app/design/app_blocks.dart';
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
@@ -1071,9 +1071,12 @@ class CourseProgressFooter extends StatelessWidget {
 
 /// A price ("EGP 450", "Free"), with the original struck through and the saving when a discount runs.
 class CoursePriceFooter extends StatelessWidget {
-  const CoursePriceFooter({super.key, required this.price, this.free = false, this.original, this.offPercent});
+  const CoursePriceFooter({super.key, required this.price, this.free = false, this.original, this.offPercent, this.period});
 
   final String price;
+
+  /// "/ month", small after the price ([coursePeriodLabel]).
+  final String? period;
   final bool free;
   final String? original;
   final int? offPercent;
@@ -1084,7 +1087,11 @@ class CoursePriceFooter extends StatelessWidget {
     return ParentComponent(
       featureKey: 'course_card.price',
       child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Text(price,
+        Text.rich(
+            TextSpan(text: price, children: [
+              if (period != null && !free)
+                TextSpan(text: ' $period', style: AppType.meta(context).copyWith(height: 1.2, color: c.textMedium, fontWeight: FontWeight.w400)),
+            ]),
             style: AppType.bodyStrong(context).copyWith(
                 color: free ? c.success : coursePrimaryInk(context),
                 height: 1.2,
@@ -1101,7 +1108,7 @@ class CoursePriceFooter extends StatelessWidget {
         if (offPercent != null && offPercent! > 0)
           ParentComponent(
             featureKey: 'course_card.discount',
-            child: AppStatusBadge(label: '-$offPercent%', tone: AppTone.danger, dense: true),
+            child: AppStatusBadge(label: '-${appPercent(offPercent!)}', tone: AppTone.danger, dense: true),
           ),
       ]),
     );

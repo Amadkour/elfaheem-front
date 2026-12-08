@@ -1,9 +1,13 @@
 // The parts wired to the server's P6 answers: the message log, marks from Excel, the question job's bar, the account
 // fee's tax note and "change the receipt", and a scanned check-in.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/admin/admin_message_log_page.dart';
+import 'package:flutter_education_app/features/admin/models/ai_models_sheets.dart' show AddModelSheet;
 import 'package:flutter_education_app/features/attendance/attendance_models.dart';
 import 'package:flutter_education_app/features/auth/account_fee_page.dart';
+import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePeriodLabel;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi;
 import 'package:flutter_education_app/features/exams/hub/create/marks_exam_sheet.dart';
 import 'package:flutter_education_app/features/exams/hub/create/question_sources.dart';
@@ -59,6 +63,40 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     }
     expect(changed, 2);
+  });
+
+  testWidgets('add a model by name: the size of a name the library does not know, and a refused name', (t) async {
+    final asked = <String>[];
+    Widget sheet() => AddModelSheet(initialSource: 'ollama', role: 'generation.chat', roles: const ['generation.chat'], lookup: (name) async {
+          asked.add(name);
+          if (name == 'nope') {
+            throw const ApiException(statusCode: 404, type: ApiErrorType.notFound, message: 'x', body: {
+              'detail': {'code': 'model_not_found', 'message': 'النموذج غير موجود في المكتبة', 'message_en': 'This model is not in the library.'},
+            });
+          }
+          return (sizeBytes: 2600000000, ramMb: 4100);
+        });
+    AppConfig.lang = 'en';
+    addTearDown(() => AppConfig.lang = 'ar');
+    await t.pumpWidget(layoutHost(sheet(), scale: 1));
+    await t.enterText(find.byType(TextField).first, 'qwen3:4b');
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump();
+    expect(asked, ['qwen3:4b']);
+    expect(find.text('Expected size'), findsOneWidget);
+    expect(find.text('Memory needed'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, 'nope');
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump();
+    expect(find.text('Expected size'), findsNothing);
+    expect(find.text('This model is not in the library.'), findsOneWidget);
+  });
+
+  test('a price says what it pays for, only when the server does', () {
+    AppConfig.lang = 'ar';
+    expect(coursePeriodLabel('month'), '/ شهر');
+    expect(coursePeriodLabel(null), isNull);
+    expect(coursePeriodLabel('once'), isNull);
   });
 
   test('a scanned check-in says so, also after it was stored', () {

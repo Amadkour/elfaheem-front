@@ -12,7 +12,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseBookCover, CourseCardShape, CourseListCard, coursePrimaryInk, courseSubjectKeyOf, courseToneKeyOf;
-import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
+import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePeriodLabel, coursePriceLabel;
 import 'package:flutter_education_app/features/courses/category/subject_tiles.dart' show subjectToneKeys;
 import 'package:flutter_education_app/features/courses/student/student_course_facts.dart' show studentLessonsLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show CourseModel, DiscountInfoX;
@@ -164,7 +164,11 @@ class _GuestCoursesCardState extends State<GuestCoursesCard> {
           const SizedBox(width: AppSpace.sm),
         ],
         Expanded(
-          child: Text(coursePriceLabel(c.currency, price),
+          child: Text.rich(
+              TextSpan(text: coursePriceLabel(c.currency, price), children: [
+                if (price > 0 && coursePeriodLabel(c.billingPeriod) != null)
+                  TextSpan(text: ' ${coursePeriodLabel(c.billingPeriod)}', style: AppType.meta(context)),
+              ]),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.end,

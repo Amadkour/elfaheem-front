@@ -9,6 +9,8 @@
 //   AddModelSheet    a registry entry, a Hugging Face repo + files, an Ollama name, or a file URL + sha256
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../config/theme/theme_config_provider.dart';
@@ -507,18 +509,13 @@ class _LimitsSheetState extends State<LimitsSheet> {
   }
 }
 
-/// What [AddModelSheet] pops with: the body of `POST /api/v1/models`, and whether the model's health test runs once it
-/// is downloaded.
-class AddModelRequest {
-  const AddModelRequest(this.body, {this.test = true});
-
-  final Map<String, dynamic> body;
-  final bool test;
-}
-
-/// Add a model and download it; pops with an [AddModelRequest].
+/// Add a model and download it; pops with the body of `POST /api/v1/models` (`test_after_download`: the server runs the
+/// health test when the download ends, this page open or not).
 class AddModelSheet extends StatefulWidget {
-  const AddModelSheet({super.key, this.role = 'generation', this.roles = kHubRoles, this.initialSource = 'registry', this.system, this.library = const [], this.name});
+  const AddModelSheet({super.key, this.role = 'generation', this.roles = kHubRoles, this.initialSource = 'registry', this.system, this.library = const [], this.name, this.lookup});
+
+  /// The size and memory of a typed name the library does not know; null = not asked.
+  final Future<({int sizeBytes, int ramMb})> Function(String name)? lookup;
 
   /// The server's free space, shown before the download.
   final HubSystem? system;
@@ -555,12 +552,44 @@ class _AddModelSheetState extends State<AddModelSheet> {
   final _dim = TextEditingController();
   String? _problem;
   bool _test = true;
+  Timer? _ask;
+  ({int sizeBytes, int ramMb})? _found;
+  String? _lookupProblem;
+
+  /// Half a second after the last key: what the typed name would take.
+  void _typed(String _) {
+    _ask?.cancel();
+    setState(() {
+      _found = null;
+      _lookupProblem = null;
+    });
+    final name = _ollama.text.trim();
+    final lookup = widget.lookup;
+    if (lookup == null || name.length < 2 || _match != null) return;
+    _ask = Timer(const Duration(milliseconds: 500), () async {
+      ({int sizeBytes, int ramMb})? found;
+      String? problem;
+      try {
+        found = await lookup(name);
+      } catch (e) {
+        final f = HubFailure.from(e);
+        // the names the library refuses are worth a line; anything else only leaves the size out
+        problem = f.code == 'model_not_found' || f.code == 'bad_ollama_source' ? f.message : null;
+      }
+      if (!mounted || _ollama.text.trim() != name) return;
+      setState(() {
+        _found = found;
+        _lookupProblem = problem;
+      });
+    });
+  }
 
   /// The other sources are in sight (a registry entry, Hugging Face, a file).
   late bool _others = widget.initialSource != 'ollama';
 
   @override
   void dispose() {
+    _ask?.cancel();
     for (final c in [_ref, _repo, _revision, _files, _ollama, _url, _sha, _name, _version, _prefix, _dim]) {
       c.dispose();
     }
@@ -624,10 +653,12 @@ class _AddModelSheetState extends State<AddModelSheet> {
     final c = context.colors;
     final m = _match;
     final free = widget.system?.diskFreeMb;
+    final size = m?.sizeBytes ?? (_source == 'ollama' ? _found?.sizeBytes : null) ?? 0;
+    final ram = m?.ramMb ?? (_source == 'ollama' ? _found?.ramMb : null) ?? 0;
     final facts = <(String, String)>[
-      if (m != null && m.sizeBytes > 0) (t('الحجم المتوقع', 'Expected size'), hubBytes(m.sizeBytes)),
+      if (size > 0) (t('الحجم المتوقع', 'Expected size'), hubBytes(size)),
       if (free != null) (t('المساحة المتاحة', 'Free space'), hubMb(free)),
-      if (m != null && m.ramMb > 0) (t('الذاكرة المطلوبة', 'Memory needed'), hubMb(m.ramMb)),
+      if (ram > 0) (t('الذاكرة المطلوبة', 'Memory needed'), hubMb(ram)),
     ];
     if (facts.isEmpty) return const SizedBox.shrink();
     final sky = c.kit.accent(AppAccent.sky);
@@ -674,7 +705,7 @@ class _AddModelSheetState extends State<AddModelSheet> {
           label: t('تنزيل', 'Download'),
           onPressed: () {
             final b = _body();
-            if (b != null) Navigator.of(context).pop(AddModelRequest(b, test: _test));
+            if (b != null) Navigator.of(context).pop({...b, if (_test) 'test_after_download': true});
           },
         ),
         AppButton.secondary(label: t('إلغاء', 'Cancel'), onPressed: () => Navigator.of(context).pop()),
@@ -687,7 +718,8 @@ class _AddModelSheetState extends State<AddModelSheet> {
             hint: 'qwen3:1.7b',
             ltr: true,
             helper: t('من مكتبة النماذج المفتوحة (Ollama)', 'From the open model library (Ollama)'),
-            onChanged: (_) => setState(() {}),
+            errorText: _lookupProblem,
+            onChanged: _typed,
           ),
         ],
         if (_source == 'registry')

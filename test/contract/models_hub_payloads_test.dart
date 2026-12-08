@@ -186,7 +186,7 @@ void main() {
     // nothing measured on this server: no number (the health test's speed is no rebuild speed, B6 round 2)
     expect(r.estimatedSeconds, isNull);
     expect(r.estimate!.basis, 'none');
-    expect(reindexEstimateText(r), '1230 items (1200 chunks + 30 saved answers) · time not known yet — measured on this model\'s first rebuild here');
+    expect(reindexEstimateText(r), '1,230 items (1,200 chunks + 30 saved answers) · time not known yet — measured on this model\'s first rebuild here');
 
     final f = failure('reindex_choice_required');
     expect(f.status, 409);
@@ -214,7 +214,7 @@ void main() {
     expect(ready.vectorsReady, isTrue);
     expect(ready.items, 0);
     expect(vectorsReadyText(ready),
-        'This model\'s vectors are already built for every document (1200 chunks + 30 saved answers), so activating switches the index at once — no rebuild.');
+        'This model\'s vectors are already built for every document (1,200 chunks + 30 saved answers), so activating switches the index at once — no rebuild.');
     expect(HubOverview.fromJson(hub('overview_vectors_ready')).role('embedding')!.pending!.reindex!.vectorsReady, isTrue);
     final done = HubStep.fromJson(hub('activate_vectors_ready_confirm'));
     expect(done.stage, 'active');
@@ -239,7 +239,7 @@ void main() {
     final measured = HubStep.fromJson(hub('embedding_activate_estimate_measured')).pending!.reindex!;
     expect(measured.estimate!.basis, 'this_model');
     expect((measured.estimatedSeconds, measured.estimate!.measuredItems, measured.estimate!.measuredSeconds), (615, 200, 100.0));
-    expect(reindexEstimateText(measured), '1230 items (1200 chunks + 30 saved answers) · about 10 min (measured on this model\'s last rebuild here)');
+    expect(reindexEstimateText(measured), '1,230 items (1,200 chunks + 30 saved answers) · about 10 min (measured on this model\'s last rebuild here)');
 
     AppConfig.lang = 'ar';
     expect(reindexEstimateText(part), 'يلزم بناء ٢٠٠ عنصرًا من أصل ١٬٢٣٠ (٢٠٠ مقطعًا + ٠ إجابة محفوظة) · المدة غير معروفة بعد: تُقاس عند أول إعادة بناء بهذا النموذج هنا');
