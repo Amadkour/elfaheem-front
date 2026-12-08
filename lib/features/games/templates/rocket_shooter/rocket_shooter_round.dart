@@ -7,6 +7,10 @@
 //                       A boss takes the next select_all item; with none left it takes a question of three or more
 //                       options (one weak point). Left-over select_all items are bosses at the end.
 //   shooterMultiplier   the combo's share of the arcade points (x1 .. x5)
+//   shooterGun / shooterGunFor / shooterNextGunRun   the gun (1..3): the one kept, the one a run of right answers
+//                       earns inside the round (Hubs U1)
+//   shooterPowerFor     which bubble a wave brings: a shield, slow time or none
+//   shooterKeepGun / shooterKeptGun   the kept gun of a session, set by whoever starts the round
 //
 // Nothing here draws or keeps time. The trace (CONTRACT §5): `mcq` an option index, `true_false` 1 / 0, `select_all`
 // the sorted list of the picked option indices, sent once.
@@ -136,3 +140,60 @@ int shooterMultiplier(int combo) => math.max(1, math.min(combo, 5));
 /// a wave, capped. [slow] = Reduce motion.
 double shooterPace(int index, {int speed = 3, bool slow = false}) =>
     (0.64 + 0.12 * speed.clamp(1, 5)) * (1 + 0.08 * math.min(index, 12)) * (slow ? 0.72 : 1.0);
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Hubs U1: the guns and the power-ups (pure)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// The upgrade key of the guns in a draw's `upgrades` and a play's `upgrades_unlocked`.
+const String kShooterGunKey = 'gun';
+
+/// 1 = one bolt, 2 = twin bolts, 3 = a triple spread.
+const int kShooterGunMax = 3;
+
+/// Right answers in a row, inside one round, that give gun 2 and gun 3 (the server's rule; it decides what is kept).
+const List<int> kShooterGunRuns = [5, 10];
+
+/// A gun level out of anything a draw may carry: 1..3, 1 when absent or not a number.
+int shooterGun(Object? level) => level is num ? level.toInt().clamp(1, kShooterGunMax) : 1;
+
+/// The gun of a round that started on [kept] and whose best run of right answers is [bestRun]. Never under [kept].
+int shooterGunFor(int kept, int bestRun) {
+  var g = 1;
+  for (final r in kShooterGunRuns) {
+    if (bestRun >= r) g++;
+  }
+  return math.max(shooterGun(kept), g);
+}
+
+/// The run that gives the gun after [gun]; null at the top.
+int? shooterNextGunRun(int gun) => gun >= kShooterGunMax ? null : kShooterGunRuns[gun.clamp(1, kShooterGunMax) - 1];
+
+/// How often a volley of [gun] may follow the last one, as a share of gun 1's wait.
+double shooterGunCooldown(int gun) => const [1.0, 0.85, 0.72][gun.clamp(1, kShooterGunMax) - 1];
+
+/// What a bubble gives: `shield` takes the next lost heart, `slow` halves the fall for a while.
+enum ShooterPower { shield, slow }
+
+/// Seconds a `slow` lasts, and how much of the pace is left meanwhile.
+const double kShooterSlowSeconds = 6;
+const double kShooterSlowFactor = 0.5;
+
+/// The power-up bubble of wave [index] (0-based), or null. One every third question, never beside a boss. A learner
+/// who lost a heart and holds no shield gets the shield first; otherwise slow and shield take turns.
+ShooterPower? shooterPowerFor(int index, {required bool boss, required int lives, required int maxLives, required bool shield}) {
+  if (boss || index % 3 != 1) return null;
+  if (!shield && lives < maxLives) return ShooterPower.shield;
+  if (shield) return ShooterPower.slow;
+  return (index ~/ 3).isEven ? ShooterPower.slow : ShooterPower.shield;
+}
+
+final Expando<int> _keptGun = Expando<int>('shooter.gun');
+
+/// Tells the round of [session] (a GameSession) which gun the learner keeps: [upgrades] is the draw's `upgrades`
+/// (`{gun: 2}`) or a level. Call it before the template builds; without it the round starts on gun 1.
+void shooterKeepGun(Object session, Object? upgrades) =>
+    _keptGun[session] = shooterGun(upgrades is Map ? upgrades[kShooterGunKey] : upgrades);
+
+/// The gun [session] starts with (1 when nothing was kept).
+int shooterKeptGun(Object session) => _keptGun[session] ?? 1;
