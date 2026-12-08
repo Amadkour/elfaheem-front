@@ -11,6 +11,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
 /// `.k-side2`: a page's side column.
@@ -112,7 +113,10 @@ String stuAgo(DateTime at) {
 
 /// `.k-rules`: at most three plain lines, each with its small icon box.
 class StuRules extends StatelessWidget {
-  const StuRules({super.key, required this.items});
+  const StuRules({super.key, required this.items, this.tone});
+
+  /// The boxes' tone; the page's area by default.
+  final KitTone? tone;
 
   final List<({IconData icon, String text})> items;
 
@@ -121,7 +125,7 @@ class StuRules extends StatelessWidget {
         for (final (i, r) in items.indexed) ...[
           if (i > 0) const SizedBox(height: AppSpace.xs),
           Row(children: [
-            AppIconBox(icon: r.icon, tone: AppAreaScope.of(context).tone, size: 34),
+            AppIconBox(icon: r.icon, tone: tone ?? AppAreaScope.of(context).tone, size: 34),
             const SizedBox(width: AppSpace.sm - 2),
             Expanded(child: Text(r.text, style: AppType.label(context).copyWith(fontSize: 14, color: context.colors.textDark, fontWeight: FontWeight.w700))),
           ]),
@@ -155,3 +159,28 @@ class StuTwoColumns extends StatelessWidget {
 
 /// From this room the side column stands beside the main one.
 const double kStuTwoFrom = 820;
+
+/// A framed box inside a card (`border: 1.5px solid var(--k-line)`): a book, a package, a choice. Presses in when tappable.
+class StuFramed extends StatelessWidget {
+  const StuFramed({super.key, required this.child, this.onTap, this.padding = const EdgeInsets.all(AppSpace.xs), this.color, this.edge});
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+  final Color? color, edge;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(AppRadius.tile + 2);
+    final box = Material(
+      type: MaterialType.transparency,
+      child: Ink(
+        decoration: BoxDecoration(
+            color: color ?? c.cardBg, borderRadius: radius, border: Border.all(color: edge ?? c.kit.line, width: AppBorder.strong)),
+        child: InkWell(onTap: onTap, borderRadius: radius, child: Padding(padding: padding, child: child)),
+      ),
+    );
+    return onTap == null ? box : AppJelly(wide: true, child: box);
+  }
+}

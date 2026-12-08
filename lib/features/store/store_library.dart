@@ -423,10 +423,12 @@ class _ItemRow extends StatelessWidget {
         : readable
             ? t('نزّله', 'Download')
             : t('افتح', 'Open');
-    final meta = [
-      storeKindLabel(item.kind),
-      if (item.pages != null && item.pages! > 0) storePagesText(item.pages!),
-    ].join(' · ');
+    final meta = item.ownerName.isNotEmpty
+        ? item.ownerName
+        : appDigits([
+            storeKindLabel(item.kind),
+            if (item.pages != null && item.pages! > 0) storePagesText(item.pages!),
+          ].join(t('، ', ', ')));
     final when = last != null
         ? t('قرأته ${_ago(last)}', 'Read ${_ago(last)}')
         : item.grantedAt != null
@@ -450,7 +452,7 @@ class _ItemRow extends StatelessWidget {
     return Container(
       key: ValueKey('store.library.${item.itemId}'),
       margin: const EdgeInsets.only(bottom: AppSpace.sm),
-      padding: const EdgeInsets.all(AppSpace.md),
+      padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(
         color: c.inputBg.withValues(alpha: 0.5),
         borderRadius: AppRadius.cardAll,
@@ -466,7 +468,9 @@ class _ItemRow extends StatelessWidget {
               PopupMenuButton<int>(
                 tooltip: t('المزيد', 'More'),
                 padding: EdgeInsets.zero,
-                icon: Icon(Icons.more_vert_rounded, color: c.textMedium),
+                constraints: const BoxConstraints(minWidth: 160),
+                style: const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(AppSpace.lg, AppTouch.min)), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                icon: Icon(Icons.more_vert_rounded, size: AppIconSize.sm, color: c.textMedium),
                 onSelected: (v) => v == 0 ? view.onDownloadAgain?.call(item) : view.onRemoveCopy?.call(item),
                 itemBuilder: (_) => [
                   PopupMenuItem(value: 0, child: Text(t('نزّل من جديد', 'Download again'))),
@@ -483,8 +487,7 @@ class _ItemRow extends StatelessWidget {
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-                const SizedBox(height: AppSpace.xxs),
+                Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
                 Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
                 const SizedBox(height: AppSpace.xxs),
                 Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -660,8 +663,8 @@ class StoreSpineShelf extends StatelessWidget {
       height: _height + _plank,
       decoration: BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
-          wood.tint,
-          Color.alphaBlend(wood.color.withValues(alpha: .18), wood.tint),
+          Color.lerp(wood.tint, c.kit.track, .5)!,
+          Color.alphaBlend(wood.color.withValues(alpha: .10), Color.lerp(wood.tint, c.kit.track, .5)!),
         ]),
         border: Border(bottom: BorderSide(color: Color.lerp(wood.color, wood.ink, .5)!, width: _plank)),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.tile), bottom: Radius.circular(AppSpace.xxs)),
@@ -682,7 +685,7 @@ class StoreSpineShelf extends StatelessWidget {
             (title, color, fg, id) = (course.title, sj.tone.color, sj.fg, course.id.hashCode.abs());
           } else {
             final cc = storeCoverColors(context, storeItemOfLibrary(it!));
-            (title, color, fg, id) = (it.title, cc.color, cc.fg, it.itemId);
+            (title, color, fg, id) = (storeCoverTitle(it.title), cc.color, cc.fg, it.itemId);
           }
           // the spines differ a little in height, like real books
           final h = _height - AppSpace.sm - (id * 7 % 4) * AppSpace.xs;
@@ -732,7 +735,7 @@ String _ago(DateTime at) {
   final days = DateTime(now.year, now.month, now.day).difference(DateTime(local.year, local.month, local.day)).inDays;
   if (days <= 0) return t('اليوم', 'today');
   if (days == 1) return t('أمس', 'yesterday');
-  return AppTime.date(at);
+  return AppTime.date(at, pattern: local.year == now.year ? 'd MMMM' : 'd MMMM y');
 }
 
 /// One purchase (Stu2Store tab=orders): what was bought and the date with the status pill under it on the start,
@@ -748,18 +751,17 @@ class _OrderRow extends StatelessWidget {
     final when = o.paidAt ?? o.createdAt;
     final amount = o.method == 'points' && o.pointsSpent != null
         ? t('${o.pointsSpent} نقطة', '${o.pointsSpent} points')
-        : storeMoney(o.total, o.currency);
+        : storeShortMoney(o.total, o.currency);
     final title = o.items.isEmpty ? '${t('طلب', 'Order')} #${o.id}' : o.items.map((l) => l.title).join(' + ');
     return Padding(
       key: ValueKey('store.order.${o.id}'),
       padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-        const SizedBox(height: AppSpace.xxs),
+        Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (when != null) Text(appDigits(AppTime.date(when)), style: AppType.meta(context)),
+              if (when != null) Text(appDigits(AppTime.date(when, pattern: when.year == DateTime.now().year ? 'd MMMM' : 'd MMMM y')), style: AppType.meta(context)),
               const SizedBox(height: AppSpace.xxs),
               AppStatusBadge(label: storeOrderStatusText(o.status), tone: storeOrderTone(o.status), dense: true),
             ]),
@@ -768,7 +770,7 @@ class _OrderRow extends StatelessWidget {
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(storeMethodText(o.method), style: AppType.meta(context)),
             const SizedBox(height: AppSpace.xxs),
-            Text(appDigits(amount), style: AppType.bodyStrong(context), textAlign: TextAlign.end),
+            Text(appDigits(amount), style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w800), textAlign: TextAlign.end),
           ]),
         ]),
         if (o.method != 'points' && o.vatAmount > 0) ...[

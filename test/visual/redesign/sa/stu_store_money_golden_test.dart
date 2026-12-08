@@ -55,7 +55,10 @@ StoreItem stuStoreItem(int id, String kind, String ar, String en, num gross, int
       'points_price': gross == 0 ? null : gross * 10,
       'pages': pages,
       'owned': owned,
+      'owner_name': _owners[id % _owners.length],
     });
+
+const _owners = ['أ. ماجد الشهري', 'أ. ماجد الشهري', 'أ. فهد المطيري', 'أ. سلطان المطيري', 'أ. خالد العتيبي', 'أ. عبدالله الغامدي'];
 
 List<StoreItem> stuStoreItems() => [
       stuStoreItem(1, 'summary', 'ملخص الرياضيات ٢ ث، الفصل الأول', 'Maths 2 summary, first term', 45, 86),
@@ -140,7 +143,7 @@ void main() {
   List<StoreLibraryItem> libItems() {
     final now = DateTime.now().toUtc();
     StoreLibraryItem it(int id, String ar, String en, int pages, {DateTime? read, DateTime? got}) => StoreLibraryItem(
-        itemId: id, kind: 'summary', titleAr: ar, titleEn: en, pages: pages, fileName: 'f.pdf', fileSize: 2400000,
+        itemId: id, kind: 'summary', titleAr: ar, titleEn: en, pages: pages, fileName: 'f.pdf', fileSize: 2400000, ownerName: _owners[id],
         grantedAt: got ?? now.subtract(const Duration(days: 20)), lastDownloadAt: read);
     return [
       it(1, 'كتاب القدرات الكمي ١٤٤٨', 'Quantitative aptitude book 1448', 180, read: now.subtract(const Duration(days: 1))),
@@ -258,6 +261,15 @@ void main() {
         'description_ar': 'ملخص مركّز للفصل الأول: الدوال الأسية واللوغاريتمية والمتتابعات. كل درس في صفحتين: القاعدة، ومثال محلول، وتمارين بحلولها.',
         'description_en': 'A focused summary of the first term: exponential and logarithmic functions and sequences. Every lesson in two pages: the rule, a worked example and exercises with their answers.',
         'preview_url': 'https://example.com/p.pdf',
+        'preview_pages': 12,
+        'owner_name': 'أ. ماجد الشهري',
+        'subject_name': 'الرياضيات',
+        'grade_name': 'ثاني ثانوي',
+        'updated_at': '2026-10-02T10:00:00',
+        'contents': [
+          for (final (i, x) in const [('الدالة الأسية وتمثيلها', 3), ('خصائص الدالة الأسية', 11), ('المعادلات الأسية', 22), ('اللوغاريتمات', 34), ('المتتابعات', 53), ('تمارين شاملة بحلولها', 70)].indexed)
+            {'title': x.$1, 'page': x.$2, 'in_preview': i < 2},
+        ],
       });
 
   testWidgets('store item', (tester) async {
@@ -266,7 +278,7 @@ void main() {
       'stu_store_item',
       () => stuFrame(SdArea(
             area: AppArea.store,
-            child: StoreItemView(item: detail(), inCart: true, onBuy: () {}, onToggleCart: () {}, onPreview: () {}),
+            child: StoreItemView(item: detail(), more: stuStoreItems().skip(4).take(4).toList(), inCart: true, onBuy: () {}, onToggleCart: () {}, onPreview: () {}),
           )),
       storage: storage,
       modes: const [false],

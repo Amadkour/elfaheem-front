@@ -511,7 +511,7 @@ class StoreCheckoutView extends StatelessWidget {
         Semantics(
           header: true,
           liveRegion: true,
-          child: Text(title, textAlign: TextAlign.center, style: AppType.headline(context).copyWith(color: c.textDark)),
+          child: Text(title, textAlign: TextAlign.center, style: AppType.section(context).copyWith(fontSize: 19)),
         ),
         AppSpace.gapXs,
         Text(body,
@@ -540,9 +540,9 @@ class StoreCheckoutView extends StatelessWidget {
                 size: AppButtonSize.lg,
                 onPressed: primary.$2);
             if (secondary == null) return main;
-            final second = AppButton.secondary(label: secondary.$1, size: AppButtonSize.lg, expand: true, onPressed: secondary.$2);
+            final second = AppButton.ghost(label: secondary.$1, size: AppButtonSize.lg, expand: true, onPressed: secondary.$2);
             // side by side (the design's footer) where both fit, else stacked
-            if (box.maxWidth < AppWidth.control) {
+            if (box.maxWidth < 300 || MediaQuery.textScalerOf(context).scale(10) > 12) {
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [main, AppSpace.gapXs, second]);
             }
             return Row(children: [
