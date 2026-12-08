@@ -10,7 +10,7 @@
 // named under the text. No red, no shake here.
 //
 // The list is built AROUND the asked ayah (a two-way scroll view), so a continued surah opens on it without measuring
-// the ayat before it. Where the person stopped is in memory only (quran_place.dart).
+// the ayat before it. Where the person stopped and the text size: quran_place.dart.
 library;
 
 import 'dart:async';
@@ -80,6 +80,7 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
     super.initState();
     _owner = QuranReading.ownerOf(context);
     _step = QuranReading.sizeOf(_owner);
+    _restore();
     if (quranOff()) return;
     _load();
     _loadIndex();
@@ -90,6 +91,13 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
   void dispose() {
     _player.dispose();
     super.dispose();
+  }
+
+  /// The text size of the last run (the place is the contents page's business, this one was just opened on one).
+  Future<void> _restore() async {
+    await QuranReading.restore(_owner);
+    final s = QuranReading.sizeOf(_owner);
+    if (mounted && _step == null && s != null) setState(() => _step = s);
   }
 
   Future<QuranPassage> _read(QuranPlace p, {String? reciter}) => switch (p.by) {
@@ -147,6 +155,18 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
   Future<void> _contents() async {
     final p = await pickQuranPlace(context);
     if (p != null && mounted) _go(p);
+  }
+
+  void _test() {
+    unawaited(_player.pause());
+    openQuranTest(
+        context, QuranTestScope.range(switch (_place.by) { QuranReadBy.surah => 'surah', QuranReadBy.page => 'pages', _ => 'juz' }, _place.number));
+  }
+
+  void _learn() {
+    unawaited(_player.pause());
+    final page = _place.by == QuranReadBy.page;
+    openQuranLearn(context, surah: page ? null : _place.number, page: page ? _place.number : null);
   }
 
   void _stopped(QuranAyah a) => QuranReading.stoppedAt(_owner, _place.at(a.surah, a.ayah));
@@ -246,6 +266,8 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
                               previous: _place.neighbour(-1, pages: pages),
                               next: _place.neighbour(1, pages: pages),
                               onGo: _go,
+                              onTest: quranTestReady ? _test : null,
+                              onLearn: quranLearnReady && _place.by != QuranReadBy.juz ? _learn : null,
                             )),
         ),
       ),
@@ -271,6 +293,8 @@ class QuranReaderView extends StatefulWidget {
     this.previous,
     this.next,
     this.onGo,
+    this.onTest,
+    this.onLearn,
   });
 
   final QuranPlace place;
@@ -295,6 +319,9 @@ class QuranReaderView extends StatefulWidget {
   final ValueChanged<QuranAyah>? onStopped;
   final QuranPlace? previous, next;
   final ValueChanged<QuranPlace>? onGo;
+
+  /// A test over what is open, and its notes (null: not offered).
+  final VoidCallback? onTest, onLearn;
 
   @override
   State<QuranReaderView> createState() => _QuranReaderViewState();
@@ -457,7 +484,7 @@ class _QuranReaderViewState extends State<QuranReaderView> {
       hero: AppHero(title: quranPlaceTitle(w.place, w.index ?? QuranSurahIndex(surahs: [?s])), subtitle: facts, wipe: false),
       body: Padding(
         padding: EdgeInsets.fromLTRB(side, 0, side, AppSpace.md),
-        child: _ToolsCard(step: step, onSize: w.onSize, reciters: w.reciters, reciter: w.reciter, onReciter: w.onReciter),
+        child: _ToolsCard(step: step, onSize: w.onSize, reciters: w.reciters, reciter: w.reciter, onReciter: w.onReciter, onTest: w.onTest, onLearn: w.onLearn),
       ),
     );
   }
@@ -532,15 +559,16 @@ class _QuranReaderViewState extends State<QuranReaderView> {
   }
 }
 
-/// The reciter and the text size.
+/// The reciter, the text size, and the ways to a test and to the notes.
 class _ToolsCard extends StatelessWidget {
-  const _ToolsCard({required this.step, this.onSize, required this.reciters, this.reciter, this.onReciter});
+  const _ToolsCard({required this.step, this.onSize, required this.reciters, this.reciter, this.onReciter, this.onTest, this.onLearn});
 
   final int step;
   final ValueChanged<int>? onSize;
   final List<GameReciter> reciters;
   final String? reciter;
   final ValueChanged<String>? onReciter;
+  final VoidCallback? onTest, onLearn;
 
   @override
   Widget build(BuildContext context) {
@@ -581,6 +609,21 @@ class _ToolsCard extends StatelessWidget {
         if (reciters.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xs),
           Text('hub_q_listen_hint'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
+        ],
+        if (onTest != null || onLearn != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            if (onTest != null)
+              AppButton.secondary(
+                  key: const ValueKey('quran.read.test'), label: 'hub_q_test'.tr, icon: Icons.quiz_outlined, size: AppButtonSize.sm, onPressed: onTest),
+            if (onLearn != null)
+              AppButton.secondary(
+                  key: const ValueKey('quran.read.learn'),
+                  label: 'hub_q_notes'.tr,
+                  icon: Icons.lightbulb_outline_rounded,
+                  size: AppButtonSize.sm,
+                  onPressed: onLearn),
+          ]),
         ],
       ]),
     );

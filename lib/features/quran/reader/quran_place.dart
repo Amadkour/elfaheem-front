@@ -1,15 +1,19 @@
 // lib/features/quran/reader/quran_place.dart — a place in the mushaf, and where this person stopped reading.
 //
-// [QuranReading] lives in MEMORY only, for the person who read: nothing about reading the Quran is written to the
-// device (it would hint at their religion), and the next account in the same app run never sees it. The server has no
-// field for it yet, so a new app run starts without one.
+// [QuranReading] is in memory for the person who read, and survives a restart in their own ReadCache (`quran.last_read`,
+// `quran.text_size`: per user, wiped on sign-out, memory only on the web). Nothing else keeps it: the next account never
+// sees it, and the section's switch is never saved at all.
 library;
+
+import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/offline/sync/read_cache.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/features/hubs/hubs_json.dart';
 import 'package:flutter_education_app/features/hubs/quran_hub.dart';
 import 'package:flutter_education_app/utils/widget/view_as_state.dart';
 import 'package:provider/provider.dart';
@@ -28,6 +32,16 @@ class QuranPlace {
   final QuranReadBy by;
   final int number;
   final int? surah, ayah;
+
+  /// What [toJson] wrote; null when it is not a place of the mushaf.
+  static QuranPlace? from(Object? v) {
+    final m = hubMap(v);
+    final by = QuranReadBy.values.where((b) => b.name == m['by']).firstOrNull;
+    final n = hubInt(m['number']), last = switch (by) { QuranReadBy.surah => 114, QuranReadBy.page => 604, _ => 30 };
+    return by == null || n < 1 || n > last ? null : QuranPlace(by, n, surah: hubIntN(m['surah']), ayah: hubIntN(m['ayah']));
+  }
+
+  Map<String, dynamic> toJson() => {'by': by.name, 'number': number, 'surah': ?surah, 'ayah': ?ayah};
 
   QuranPlace at(int surah, int ayah) => QuranPlace(by, number, surah: surah, ayah: ayah);
 
@@ -76,11 +90,24 @@ String quranSurahFacts(QuranSurahInfo s) => quranJoin([
       quranAyatText(s.ayat),
     ]);
 
-/// Where the person stopped and the text size they read in (see the header: memory only, one owner).
+/// Where the person stopped and the text size they read in (see the header: one owner).
 abstract final class QuranReading {
   static String? _owner;
   static QuranPlace? _place;
   static int? _size;
+  static const _placeKey = 'quran.last_read', _sizeKey = 'quran.text_size';
+
+  /// Brings back what [owner] left before the app was closed. What happened in this run is newer and stays.
+  static Future<void> restore(String? owner) async {
+    if (owner == null || owner == _owner && _place != null && _size != null) return;
+    final cache = ReadCache.instance;
+    final place = QuranPlace.from((await cache.get(_placeKey))?.body);
+    final size = hubIntN(hubMap((await cache.get(_sizeKey))?.body)['step']);
+    if (place == null && size == null) return;
+    _own(owner);
+    _place ??= place;
+    if (size != null && size >= 0 && size < QuranTextSize.steps.length) _size ??= size;
+  }
 
   /// The signed-in person; null = nobody is remembered (a guest, "view as", no provider in a test).
   static String? ownerOf(BuildContext context) {
@@ -106,6 +133,7 @@ abstract final class QuranReading {
     if (owner == null) return;
     _own(owner);
     _place = place;
+    unawaited(ReadCache.instance.put(_placeKey, place.toJson()));
   }
 
   /// The step of [QuranTextSize.steps].
@@ -115,6 +143,7 @@ abstract final class QuranReading {
     if (owner == null) return;
     _own(owner);
     _size = step;
+    unawaited(ReadCache.instance.put(_sizeKey, {'step': step}));
   }
 
   @visibleForTesting

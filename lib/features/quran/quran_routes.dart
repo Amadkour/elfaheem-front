@@ -7,53 +7,58 @@
 //   openQuranGames                                      the Quran hub of the Games tab
 //   openQuranToday · openQuranReview · openQuranTest · openQuranLearn
 //
-// The last four are U3b's. It fills in the `quran…Page` functions below; while one answers null its `…Ready` getter is
-// false, and every door and button that leads there is hidden.
+// A `…Ready` getter is false while the platform has that part switched off: its doors and buttons are not drawn.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show DeferredPage;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/hubs/quran_hub.dart';
-import 'package:flutter_education_app/features/hubs/reminders_hub.dart' show kQuranLearnFeature;
+import 'package:flutter_education_app/features/hubs/reminders_hub.dart' show quranLearnOff;
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 
+import 'learn/quran_learn_page.dart' deferred as learn;
 import 'memo/plan_list_page.dart' deferred as plans;
+import 'memo/quran_review_session.dart' deferred as review;
+import 'memo/quran_test_session.dart' deferred as tests;
+import 'memo/quran_today_session.dart' deferred as today;
 import 'quran_progress.dart' deferred as progress;
 import 'reader/quran_index_page.dart' deferred as index;
 import 'reader/quran_place.dart';
 import 'reader/quran_reader_page.dart' deferred as reader;
 
-// ── filled in by U3b ─────────────────────────────────────────────────────────
+// ── the pages ────────────────────────────────────────────────────────────────
 
 /// Today's new ayat (of one plan, or of every active plan).
-Widget? quranTodayPage({int? planId}) => null;
+Widget quranTodayPage({int? planId}) =>
+    DeferredPage(id: 'quran_today', load: today.loadLibrary, builder: (_) => today.QuranTodayPage(planId: planId));
 
-/// The ayat due for review today (`QuranTestScope.due()`).
-Widget? quranReviewPage() => null;
+/// What is due for review today, how well each surah stays, and the review session.
+Widget quranReviewPage() => DeferredPage(id: 'quran_review', load: review.loadLibrary, builder: (_) => review.QuranReviewPage());
 
-/// A test over [scope].
-Widget? quranTestPage(QuranTestScope scope) => null;
+/// A test over [scope] (null: the student chooses). [learnedOnly]: only the ayat they memorised (null: the server's rule).
+Widget quranTestPage([QuranTestScope? scope, bool? learnedOnly]) => DeferredPage(
+    id: 'quran_test', load: tests.loadLibrary, builder: (_) => tests.QuranTestPage(scope: scope, learnedOnly: learnedOnly));
 
-/// The Learn notes (of one surah or page, or the list).
-Widget? quranLearnPage({int? surah, int? page}) => null;
+/// The Learn notes, opened on a surah or a page (neither: where the person last read).
+Widget quranLearnPage({int? surah, int? page}) =>
+    DeferredPage(id: 'quran_learn', load: learn.loadLibrary, builder: (_) => learn.QuranLearnPage(surah: surah, page: page));
 
 // ── is it there? ─────────────────────────────────────────────────────────────
 
-bool get quranTodayReady => !quranMemorizeOff() && quranTodayPage() != null;
-bool get quranReviewReady => !quranMemorizeOff() && quranReviewPage() != null;
-bool get quranLearnReady => !AppConfig.disableList.contains(kQuranLearnFeature) && quranLearnPage() != null;
+bool get quranTodayReady => !quranMemorizeOff();
+bool get quranReviewReady => !quranMemorizeOff();
+bool get quranTestReady => !quranMemorizeOff();
+bool get quranLearnReady => !quranLearnOff();
 
 // ── openers (each ends when the person comes back) ───────────────────────────
 
 Future<T?> _push<T>(BuildContext context, String name, Widget page) =>
     Navigator.of(context).push<T>(MaterialPageRoute<T>(settings: RouteSettings(name: name), builder: (_) => page));
 
-/// A page of the signed-in student: a guest gets the sign-in sheet, a page that is not built yet nothing.
-Future<void> _mine(BuildContext context, String name, Widget? page) async {
-  if (page == null || !GuestGuard.ensure(context)) return;
-  await _push<void>(context, name, page);
+/// A page of the signed-in student: a guest gets the sign-in sheet.
+Future<void> _mine(BuildContext context, String name, Widget page) async {
+  if (GuestGuard.ensure(context)) await _push<void>(context, name, page);
 }
 
 /// The contents: by surah, page or juz, with "continue".
@@ -81,7 +86,9 @@ Future<void> openQuranToday(BuildContext context, {int? planId}) => _mine(contex
 
 Future<void> openQuranReview(BuildContext context) => _mine(context, '/quran/review', quranReviewPage());
 
-Future<void> openQuranTest(BuildContext context, QuranTestScope scope) => _mine(context, '/quran/test', quranTestPage(scope));
+/// No [scope]: the student chooses one first.
+Future<void> openQuranTest(BuildContext context, [QuranTestScope? scope, bool? learnedOnly]) =>
+    _mine(context, '/quran/test', quranTestPage(scope, learnedOnly));
 
 Future<void> openQuranLearn(BuildContext context, {int? surah, int? page}) =>
     _mine(context, '/quran/learn', quranLearnPage(surah: surah, page: page));
