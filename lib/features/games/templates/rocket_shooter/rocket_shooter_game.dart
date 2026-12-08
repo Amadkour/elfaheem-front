@@ -27,7 +27,8 @@
 //     right one is hit. AIM never changes: a capsule is answered only by a volley whose centre line is under it, so
 //     a wider gun can never pick a neighbour by accident; a side bolt that touches a capsule just sparks;
 //   - a power-up is a bubble that drifts across the field once every third question (`shooterPowerFor`): a bolt
-//     that touches it takes it and flies on. `shield` = a ring round the rocket that takes the next lost heart
+//     that touches it takes it, the volley and the bolts behind it end there and the trigger rests for 0.4 s, so
+//     reaching for a bubble under a capsule does not answer the question by accident. `shield` = a ring round the rocket that takes the next lost heart
 //     (the answer itself is still sent as it was); `slow` = everything falls at half pace for six seconds;
 //   - Reduce motion keeps all of it playable: the bubble goes straight and slower, the rings do not pulse, a new gun
 //     is a still ring that fades, and there is no muzzle light.
@@ -156,6 +157,9 @@ class _Bullet {
   /// A side bolt of the triple spread: it never answers.
   bool side = false;
   bool on = false;
+
+  /// The volley it was fired in.
+  int volley = 0;
 }
 
 class _Pop {
@@ -266,7 +270,7 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
   bool _queued = false, _rocketGone = false;
 
   // the guns and the power-ups
-  int _gun = 1, _run = 0, _bestRun = 0, _slowShown = 0;
+  int _gun = 1, _run = 0, _bestRun = 0, _slowShown = 0, _volley = 0;
   double _gunT = 9, _muzzle = 0, _slowT = 0, _guardT = 9, _gunOff = 0;
   bool _guard = false, _multiClean = true;
   bool _bubOn = false;
@@ -782,6 +786,7 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
   void _shoot(double cooldown) {
     if (_rocketGone) return;
     final nose = _rocketY - _rocketH * 0.5, wing = _rocketY - _rocketH * 0.14;
+    _volley++;
     var fired = false;
     switch (_gun) {
       case 1:
@@ -811,7 +816,8 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
         ..y = y
         ..slope = slope
         ..aim = _x
-        ..side = side;
+        ..side = side
+        ..volley = _volley;
       return true;
     }
     return false;
@@ -825,8 +831,18 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
       b.y -= v;
       if (b.slope != 0) b.x += v * b.slope;
       if (hits) {
-        // a bubble is taken by any bolt, which flies on
-        if (_bubOn && _bubGot < 0 && (b.x - _bubX).abs() <= _bubR + 3 && b.y <= _bubY + _bubR && from >= _bubY - _bubR) _take();
+        // a bubble is taken by any bolt, and its whole volley ends there: nothing behind the bubble is answered
+        if (_bubOn && _bubGot < 0 && (b.x - _bubX).abs() <= _bubR + 3 && b.y <= _bubY + _bubR && from >= _bubY - _bubR) {
+          _take();
+          // its volley, and every bolt already on its way up to the bubble; the trigger rests for a moment, so a
+          // held button does not send the next volley through to the capsule above
+          for (final o in _bullets) {
+            if (o.on && (o.volley == b.volley || ((o.x - _bubX).abs() <= _bubR + 3 && o.y >= _bubY - _bubR))) o.on = false;
+          }
+          _cool = math.max(_cool, 0.4);
+          _queued = false;
+          continue;
+        }
         ShooterTarget? hit;
         var low = -1e9;
         for (final t in _targets) {
@@ -1431,11 +1447,11 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
       ..color = _fadeOf(_shieldT > 0 ? _rDanger : _rA, _shieldT > 0 ? 0.7 : 0.2);
     canvas.drawLine(Offset(_left + 8, _escapeY), Offset(_right - 8, _escapeY), _stroke);
     if (_slowT > 0) {
-      // slow time: a cool wash over the field, lifting in its last second
+      // slow time: a cool wash over the whole sky, lifting in its last second
       _p
         ..style = PaintingStyle.fill
         ..color = _fadeOf(_rB, 0.13 * math.min(1.0, _slowT));
-      canvas.drawRect(Rect.fromLTRB(_left, _top, _right, _escapeY), _p);
+      canvas.drawRect(Rect.fromLTRB(-24, -24, _w + 24, _h + 24), _p);
     }
     _paintCombo(canvas);
     final wv = _wave;

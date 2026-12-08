@@ -95,16 +95,11 @@ Future<ShooterTarget> shoot(WidgetTester tester, RocketShooterViewState v, {bool
 /// Takes the bubble on the field: flies under where it is and shoots until a bolt touches it.
 Future<void> takeBubble(WidgetTester tester, RocketShooterViewState v) async {
   final g = v.game;
-  // only where no capsule is above it, so the bolt that takes it answers nothing
-  bool clear() =>
-      g.bubble != null &&
-      g.bubbleAt.dx > 30 &&
-      g.targets.every((t) => t.state != ShooterTargetState.live || (t.x - g.bubbleAt.dx).abs() > t.w / 2 + 16);
-  for (var i = 0; i < 600 && g.bubble != null; i++) {
-    if (clear()) {
-      g.moveTo(g.bubbleAt.dx);
-      v.input.tap(GameAction.fire);
-    }
+  // wherever it is, also right under a capsule: the volley that takes it ends there and answers nothing
+  await pumpUntil(tester, () => g.bubble != null && g.targets.any((t) => t.state == ShooterTargetState.live && (t.x - g.bubbleAt.dx).abs() < t.w / 2));
+  for (var i = 0; i < 200 && g.bubble != null; i++) {
+    g.moveTo(g.bubbleAt.dx);
+    v.input.tap(GameAction.fire);
     await run(tester, 50);
   }
   expect(g.bubble, isNull, reason: 'the bubble was not taken');
