@@ -229,7 +229,7 @@ class _SubscriptionPlanSheetState extends State<SubscriptionPlanSheet> {
     final d = int.tryParse(_days.text.trim());
     if (pr == null || pr < 0) return toast('admin_invalid_price'.tr, error: true);
     if (d == null || d < 1) return toast('admin_invalid_duration'.tr, error: true);
-    if (widget.plan == null && _nameAr.text.trim().isEmpty) return toast(t('اكتب اسم الخطة', 'Enter the plan name'), error: true);
+    if (widget.plan == null && _nameAr.text.trim().length < 2) return toast(t('اكتب اسم الخطة', 'Enter the plan name'), error: true);
     setState(() => _busy = true);
     final body = {'price': pr, 'currency': _currency, 'duration_days': d};
     final plan = widget.plan;

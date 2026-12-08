@@ -181,16 +181,18 @@ class _LiveSettingsPageState extends State<LiveSettingsPage> {
   }
 }
 
-/// The hero's four figures: the live classes' own ([live], when the server counts them), else the draft's.
+/// The hero's four figures: the live classes' own ([live]: only what the server really counts), then the draft's.
 List<AppHeroStat> liveSettingsHeroStats(LiveSettingsDraft d, LiveSettingsDraft recommended, [LiveStats? live]) {
-  if (live != null) {
-    return [
-      AppHeroStat(value: appNumber(live.running), label: t('حصة جارية الآن', 'Classes running now')),
-      AppHeroStat(value: appPercent(live.smoothPct, decimals: 1), label: t('جلسات بلا انقطاع', 'Sessions with no drop')),
-      AppHeroStat(value: '${appNumber(live.latencyMs)} ms', label: t('متوسط التأخير', 'Average delay')),
-      AppHeroStat(value: appPercent(live.weakPct), label: t('طلاب على شبكة ضعيفة', 'Students on a weak network')),
-    ];
-  }
+  final own = [
+    if (live != null) AppHeroStat(value: appNumber(live.running), label: t('حصة جارية الآن', 'Classes running now')),
+    if (live?.smoothPct case final v?) AppHeroStat(value: appPercent(v, decimals: 1), label: t('جلسات بلا انقطاع', 'Sessions with no drop')),
+    if (live?.latencyMs case final v?) AppHeroStat(value: '${appNumber(v)} ms', label: t('متوسط التأخير', 'Average delay')),
+    if (live?.weakPct case final v?) AppHeroStat(value: appPercent(v), label: t('طلاب على شبكة ضعيفة', 'Students on a weak network')),
+  ];
+  return [...own, ..._draftStats(d, recommended)].take(4).toList();
+}
+
+List<AppHeroStat> _draftStats(LiveSettingsDraft d, LiveSettingsDraft recommended) {
   final b = estimateBandwidth(d);
   return [
     AppHeroStat(value: mbitText(b.perViewerKbps), label: 'a2e_sys_live_s_viewer'.tr),

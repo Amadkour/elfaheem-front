@@ -15,6 +15,7 @@ import '../auth/auth_provider.dart' show MyAuthProvider;
 import '../auth/verify_way.dart';
 import 'admin_common.dart' show t;
 import 'admin_labels.dart' show disposeAfterRoute;
+import 'admin_message_log_page.dart' show AdminMessageLogPage;
 import 'governance/audit_log_page.dart' show AdminAuditLogPage;
 import 'sup/sup_kit.dart';
 import 'sup/sup_parts_d.dart';
@@ -160,7 +161,14 @@ class _AdminAuthSettingsPageState extends State<AdminAuthSettingsPage> {
       };
       final r = await _api.put('/api/v1/admin/settings', body: body);
       if (r is Map && r['availability'] is Map) _avail = r['availability'] as Map;
-      _raw = {...?_raw, ...body, 'availability': _avail};
+      // the answer is the whole settings object on a newer server; the parts we did not send (the sign-out hours) stay
+      _raw = {
+        ...?_raw,
+        ...body,
+        if (body['admin_security'] case final Map sent) 'admin_security': {...?(_raw?['admin_security'] as Map?), ...sent},
+        if (r is Map) ...Map<String, dynamic>.from(r),
+        'availability': _avail,
+      };
       _markSaved();
       showAppNotice('auth_saved'.tr);
     } catch (e) {
@@ -282,6 +290,7 @@ class _AdminAuthSettingsPageState extends State<AdminAuthSettingsPage> {
           }),
           to: canSend ? to : null,
           email: w == VerifyWay.email,
+          hint: w == VerifyWay.telegram ? t('رقم المحادثة في تيليجرام، لمن بدأ المحادثة مع البوت', 'The numeric chat id of someone who started the bot') : null,
           busy: busy,
           last: last,
           onSend: !canSend
@@ -490,11 +499,16 @@ class _AdminAuthSettingsPageState extends State<AdminAuthSettingsPage> {
       updatedAt: _loadedAt,
       dirty: _dirty,
       actions: [
-        SupHeroButton(
-          label: 'a2d_change_log'.tr,
-          icon: Icons.history_rounded,
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminAuditLogPage())),
-        ),
+        if (_raw?['message_log'] == true) ...[
+          SupHeroButton(
+            key: const ValueKey('auth.message_log'),
+            label: t('سجل الرسائل', 'Message log'),
+            icon: Icons.forward_to_inbox_rounded,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminMessageLogPage())),
+          ),
+          SupMoreButton(items: [SupMenuItem(label: 'a2d_change_log'.tr, icon: Icons.history_rounded, onTap: _openChangeLog)]),
+        ] else
+          SupHeroButton(label: 'a2d_change_log'.tr, icon: Icons.history_rounded, onTap: _openChangeLog),
       ],
       stats: [
         AppHeroStat(
@@ -548,6 +562,8 @@ class _AdminAuthSettingsPageState extends State<AdminAuthSettingsPage> {
     );
   }
 
+  void _openChangeLog() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminAuditLogPage()));
+
   int get _logoutHours {
     final sec = _raw?['admin_security'];
     return sec is Map && sec['auto_logout_hours'] is num ? (sec['auto_logout_hours'] as num).toInt() : 12;
@@ -595,6 +611,7 @@ class AuthChannelCheckView extends StatelessWidget {
     this.onChannel,
     this.to,
     this.email = false,
+    this.hint,
     this.onSend,
     this.busy = false,
     this.last,
@@ -615,6 +632,9 @@ class AuthChannelCheckView extends StatelessWidget {
   /// Who the test message goes to; null = the server cannot send one.
   final TextEditingController? to;
   final bool email;
+
+  /// A line under the receiver (what a Telegram receiver is).
+  final String? hint;
   final VoidCallback? onSend;
   final bool busy;
 
@@ -648,6 +668,7 @@ class AuthChannelCheckView extends StatelessWidget {
           AppField(
             controller: target,
             label: t('أرسل إلى', 'Send to'),
+            helper: hint,
             ltr: true,
             keyboard: email ? TextInputType.emailAddress : TextInputType.phone,
           ),

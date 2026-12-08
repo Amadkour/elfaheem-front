@@ -65,6 +65,7 @@ const _adminSpecs = <FilterSpec>[
   FilterSpec.choice('admin_role', 'admin_filter_admin_role', {
     'admin': 'admin_filter_role_admin',
     'super_admin': 'admin_filter_role_super',
+    'developer': 'admin_filter_role_developer',
   }),
   FilterSpec.choice('status', 'admin_filter_status', {
     'active': 'exam_status_active',
@@ -804,7 +805,7 @@ class _AdminFormState extends State<AdminForm> {
         'name': _name.text.trim(),
         'gmail': _email.text.trim(),
         if (_invites) ...{'invite': true, 'require_mfa': _mustTwoStep, 'invite_days': _days} else 'password': _password.text,
-        'role': switch (_role) { 'super_admin' => 'super-admin', 'developer' => 'developer', _ => 'admin' },
+        'role': switch (_role) { 'super_admin' => 'super_admin', 'developer' => 'developer', _ => 'admin' },
         'phone': phone.isEmpty ? null : phone,
         // no known dial code (or no phone): leave the stored country alone instead of throwing
         if (kPhoneCountries.where((e) => _phone.text.contains(e.dial)).firstOrNull case final pc?) 'country': pc.flag,

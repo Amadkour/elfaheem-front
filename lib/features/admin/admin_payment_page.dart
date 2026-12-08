@@ -337,6 +337,15 @@ class _MethodCardState extends State<_MethodCard> {
     }
   }
 
+  static String _brandName(String b) => switch (b) {
+        'mada' => _t('مدى', 'mada'),
+        'visa' => _t('فيزا', 'Visa'),
+        'mastercard' => _t('ماستركارد', 'Mastercard'),
+        'apple_pay' => 'Apple Pay',
+        'google_pay' => 'Google Pay',
+        _ => b,
+      };
+
   /// One-line, human summary + whether required details are missing.
   ({String text, bool incomplete}) _summary(Map<String, dynamic> m, String method) {
     if (m['supported'] == false) return (text: _t('البوابة الافتراضية لا تدعمها حاليًا', 'The default gateway does not support it now'), incomplete: false);
@@ -360,6 +369,11 @@ class _MethodCardState extends State<_MethodCard> {
         incomplete: false,
         );
       default:
+        // what the default gateway really takes (`supported` on the card item), else the usual three
+        final brands = m['supported'] is List ? [for (final b in m['supported'] as List) _brandName('$b')] : const <String>[];
+        if (brands.isNotEmpty) {
+          return (text: _t('${brands.join('، ')} عبر البوابة الافتراضية', '${brands.join(', ')} through the default gateway'), incomplete: false);
+        }
         return (text: _t('مدى وفيزا وماستركارد عبر البوابة الافتراضية', 'mada, Visa and Mastercard through the default gateway'), incomplete: false);
     }
   }

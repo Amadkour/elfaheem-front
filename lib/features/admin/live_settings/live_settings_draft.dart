@@ -240,20 +240,22 @@ class LiveSettingsDraft {
   int get hashCode => Object.hashAll(toJson().values);
 }
 
-/// What the live classes did lately (`stats`, optional): running now, sessions with no drop, the delay and the share of
-/// students on a weak network.
+/// What the live classes did lately (`stats`, optional): running now and, from a server that measures them, sessions
+/// with no drop, the delay and the share of students on a weak network (each null = its tile is not drawn).
 class LiveStats {
-  const LiveStats({required this.running, required this.smoothPct, required this.latencyMs, required this.weakPct});
+  const LiveStats({required this.running, this.smoothPct, this.latencyMs, this.weakPct});
 
   static LiveStats? fromJson(dynamic v) {
     if (v is! Map) return null;
-    final run = v['running'], smooth = v['smooth_pct'], delay = v['latency_ms'], weak = v['weak_pct'];
-    if (run is! num || smooth is! num || delay is! num || weak is! num) return null;
-    return LiveStats(running: run.toInt(), smoothPct: smooth, latencyMs: delay.toInt(), weakPct: weak);
+    final run = v['running'];
+    if (run is! num) return null;
+    num? n(String k) => v[k] is num ? v[k] as num : null;
+    return LiveStats(running: run.toInt(), smoothPct: n('smooth_pct'), latencyMs: n('latency_ms')?.toInt(), weakPct: n('weak_pct'));
   }
 
-  final int running, latencyMs;
-  final num smoothPct, weakPct;
+  final int running;
+  final int? latencyMs;
+  final num? smoothPct, weakPct;
 }
 
 /// One fixed rule of a live class (`rules[]`, optional): its name, the value and a line about it.
