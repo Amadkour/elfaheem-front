@@ -1,7 +1,7 @@
 // lib/features/games/shell/game_pause.dart — the pause sheet and the "leave the round?" question (v5 G1, review
 // findings 5 and 10). Kit parts only: `showAppSheet` + `AppSheetContent`, `AppSwitchTile`, `AppButton`, `appConfirm`.
 //
-//   showGamePauseSheet   Resume / Start again / End the round, with the Sound and Vibration switches of this device
+//   showGamePauseSheet   Resume / Hide this question (a student, Hubs U2) / Start again / End the round, with the Sound and Vibration switches of this device
 //                        (`GameFeedback.muted`, `GameFeedback.hapticsOn`). Closing the sheet any other way is Resume.
 //   GamePauseSheet       the sheet's content with plain values (the layout harness pumps it)
 //   confirmLeaveRound    the back guard's question; true = leave
@@ -10,7 +10,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/app_config.dart' show translate;
+import 'package:flutter_education_app/config/app_config.dart' show Trans, translate;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -19,11 +19,11 @@ import 'package:flutter_education_app/features/games/core/game_input.dart' show 
 import 'package:flutter_education_app/features/games/shell/game_scene.dart' show gt;
 import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 
-enum GamePauseChoice { resume, restart, quit }
+enum GamePauseChoice { resume, hide, restart, quit }
 
-/// Opens the pause sheet. [canRestart] adds "Start again".
-Future<GamePauseChoice> showGamePauseSheet(BuildContext context, {bool canRestart = false, int? score, String? progress}) async {
-  final r = await showAppSheet<GamePauseChoice>(context, (ctx) => GamePauseSheet(canRestart: canRestart, score: score, progress: progress));
+/// Opens the pause sheet. [canRestart] adds "Start again", [canHide] "Hide this question".
+Future<GamePauseChoice> showGamePauseSheet(BuildContext context, {bool canRestart = false, bool canHide = false, int? score, String? progress}) async {
+  final r = await showAppSheet<GamePauseChoice>(context, (ctx) => GamePauseSheet(canRestart: canRestart, canHide: canHide, score: score, progress: progress));
   return r ?? GamePauseChoice.resume;
 }
 
@@ -32,9 +32,9 @@ Future<bool> confirmLeaveRound(BuildContext context) =>
     appConfirm(context, message: translate('v5_game_leave_q'), confirmLabel: translate('v5_game_leave'), danger: true);
 
 class GamePauseSheet extends StatelessWidget {
-  const GamePauseSheet({super.key, this.canRestart = false, this.showHaptics, this.score, this.progress});
+  const GamePauseSheet({super.key, this.canRestart = false, this.canHide = false, this.showHaptics, this.score, this.progress});
 
-  final bool canRestart;
+  final bool canRestart, canHide;
 
   /// The round's score and its place ("4 of 10"): the line under the title says it is kept. Null = no line.
   final int? score;
@@ -126,6 +126,16 @@ class GamePauseSheet extends StatelessWidget {
             ),
           )),
         const SizedBox(height: AppSpace.md),
+        if (canHide) ...[
+          AppButton.secondary(
+            key: const ValueKey('games.pause.hide'),
+            label: 'hub_hide_title'.tr,
+            icon: Icons.visibility_off_outlined,
+            expand: true,
+            onPressed: () => close(GamePauseChoice.hide),
+          ),
+          const SizedBox(height: AppSpace.sm),
+        ],
         if (canRestart) ...[
           AppButton.secondary(
             key: const ValueKey('games.pause.restart'),

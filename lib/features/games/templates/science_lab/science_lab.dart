@@ -129,10 +129,9 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
   void initState() {
     super.initState();
     s.addListener(_onSession);
-    while (_i < s.items.length && _skip(s.items[_i])) {
-      _i++;
-    }
-    if (_i >= s.items.length) {
+    s.onLeave = _leave;
+    _i = s.next(-1, where: (it) => !_skip(it));
+    if (_i < 0) {
       _i = 0;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !s.finished) {
@@ -171,16 +170,21 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
     });
   }
 
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || _done) return;
+    _timer?.cancel();
+    _wrongTimer?.cancel();
+    _advance();
+  }
+
   void _advance() {
     if (s.finished) {
       setState(() => _done = true);
       return;
     }
-    var next = _i + 1;
-    while (next < s.items.length && _skip(s.items[next])) {
-      next++;
-    }
-    if (next >= s.items.length) {
+    final next = s.next(_i, where: (it) => !_skip(it));
+    if (next < 0) {
       setState(() => _done = true);
       s.finish('done');
       return;

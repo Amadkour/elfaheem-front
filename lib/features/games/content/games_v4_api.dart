@@ -146,6 +146,7 @@ class V4PlayResult {
     this.skill,
     this.upgradesUnlocked = const [],
     this.upgrades = const {},
+    this.excludedIds = const [],
   });
   final GamePlayResult play;
   final int coinsAwarded;
@@ -168,6 +169,9 @@ class V4PlayResult {
   final List<GameUpgrade> upgradesUnlocked;
   final Map<String, int> upgrades;
 
+  /// The questions the server left out of the total (hidden in the round, not answered): never shown as missed.
+  final List<int> excludedIds;
+
   factory V4PlayResult.fromJson(Object? r) {
     final m = _m(r);
     return V4PlayResult(
@@ -181,6 +185,7 @@ class V4PlayResult {
       skill: GameHubSkill.from(m['skill']),
       upgradesUnlocked: GameUpgrade.listFrom(m['upgrades_unlocked']),
       upgrades: gameUpgradeLevels(m['upgrades']),
+      excludedIds: [for (final e in (m['excluded_ids'] is List ? m['excluded_ids'] as List : const [])) if (e is num) e.toInt()],
     );
   }
 }

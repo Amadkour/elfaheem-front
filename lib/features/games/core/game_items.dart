@@ -119,6 +119,26 @@ class GameItem {
   /// Points available: the draw's own `max` when given, else computed from the body (CONTRACT §4).
   int get max => _max ?? maxOf(type, body);
 
+  /// The same item at another place of the round (a ladder's question: core/game_deck.dart).
+  GameItem at(int place) => place == n
+      ? this
+      : GameItem(
+          n: place,
+          id: id,
+          rev: rev,
+          type: type,
+          sacred: sacred,
+          status: status,
+          prompt: prompt,
+          media: media,
+          explain: explain,
+          sourceKind: sourceKind,
+          sourceRef: sourceRef,
+          sourceLabel: sourceLabel,
+          body: body,
+          max: _max,
+        );
+
   /// Parses one snapshot item; null when the type is unknown (a newer server).
   static GameItem? fromJson(Map j, {int? n}) {
     final type = ItemType.parse(j['type']);

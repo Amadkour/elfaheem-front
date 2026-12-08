@@ -4,9 +4,20 @@ import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/games/core/flame_host.dart';
+import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
+
+class _Counted extends FlameGame {
+  int resumed = 0;
+
+  @override
+  void resumeEngine() {
+    super.resumeEngine();
+    resumed++;
+  }
+}
 
 void main() {
   testWidgets('FlameHost has no layout errors', (tester) async {
@@ -24,6 +35,22 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
     expect(game.paused, isFalse);
+  });
+
+  testWidgets('an answer does not resume a game that runs; a pause does (the games draw their images again then)', (tester) async {
+    final game = _Counted(), s = GameSession(items: const []);
+    await tester.pumpWidget(layoutHost(FlameHost(game: game, session: s, semanticLabel: 'Game')));
+    s.start();
+    await tester.pump();
+    final at = game.resumed;
+    s.hide({1}); // any news of the session
+    expect(game.resumed, at);
+    s.pause();
+    expect(game.paused, isTrue);
+    s.resume();
+    expect((game.paused, game.resumed), (false, at + 1));
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
   });
 
   testWidgets('FlameHost reports Reduce motion', (tester) async {

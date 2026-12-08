@@ -24,8 +24,9 @@
 //
 // 60 fps: no components; everything is fixed pools (obstacles, coins, 120 particles, 6 pops), three sprite sheets (the
 // owl and the things once a size, the signs once a step) and four tiles of scenery. `step` allocates nothing except on an
-// event; a word is laid out and drawn when its step starts, never in a frame. The images are drawn again after the app
-// comes back (a phone may drop its textures).
+// event; the words of a step are laid out and drawn while the owl is still on the road to them, one sign a frame
+// ([_signJobs]). The images are drawn again after the app comes
+// back (a phone may drop its textures).
 //
 // Reduce motion: the hills stand still, no particles, squash, shake, freeze or finale, 28 % slower. It is still played.
 library;
@@ -39,6 +40,7 @@ import 'package:flutter_education_app/design/app_kit.dart' show appText;
 import 'package:flutter_education_app/features/games/bases/lane_runner.dart' show textIsRtl;
 import 'package:flutter_education_app/features/games/core/flame_host.dart';
 import 'package:flutter_education_app/features/games/core/game_input.dart';
+import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 
 import 'jump_runner_art.dart';
@@ -147,6 +149,9 @@ class RunSign {
 
   int lane = 0, cell = 0;
   double w = 80, h = 50, t = 0, vy = 0, fall = 0, rot = 0, fromX = 0, fromY = 0;
+
+  /// The sign as it is drawn, recorded once for the step (the second try draws it again).
+  ui.Picture? art;
   RunSignState state = RunSignState.up;
 }
 
@@ -198,6 +203,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
     required this.input,
     required this.session,
     required this.steps,
+    this.plan,
     required this.look,
     required this.rtl,
     this.labels = const RunLabels(),
@@ -216,6 +222,9 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
   final GameInput input;
   final GameSession session;
   final List<RunStep> steps;
+
+  /// Plans the questions not shown yet again when they changed (GameSession.replan); null = the first plan stays.
+  final List<RunStep> Function(List<GameItem> left, int from)? plan;
   final RunLook look;
 
   /// The owl runs to the left.
@@ -280,6 +289,9 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
   RunStep? _step;
   List<RunSign> _signs = const [];
   List<RunGate> _gates = const [];
+
+  /// What is left to draw of the step's sheet, one a frame; the last one builds it.
+  final List<void Function()> _signJobs = [];
   double _time = 0, _dist = 0, _phaseT = 0, _phaseLen = 1, _messageT = 0, _freeze = 0, _shakeT = 0, _bannerT = 0;
   int _lives = kRunLives, _combo = 0, _bestCombo = 0, _points = 0, _coinCount = 0, _hits = 0, _tries = 0;
   bool _clean = true, _answered = false, _again = false;
@@ -489,27 +501,67 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
         ellipsis: maxLines == null ? null : '…',
       )..layout(maxWidth: maxWidth ?? double.infinity);
 
-  /// Lays out and draws the step's signs and their islands: once, when it starts (and when the size changes).
+  /// The size changed: every sign and island again, now.
   void _drawSigns() {
+    _dropArt(_signs);
+    _planSigns();
+    _finishSigns();
+  }
+
+  void _dropArt(List<RunSign> signs) {
+    for (final s in signs) {
+      s.art?.dispose();
+      s.art = null;
+    }
+  }
+
+  /// Lists what has to be laid out and drawn for the step's signs and islands: one thing each, the sheet last.
+  void _planSigns() {
+    final cells = <RunCell>[];
+    _signJobs
+      ..clear()
+      ..addAll([
+        for (final s in _signs) if (s.art == null) () => _drawSign(s),
+        () => _placeGates(cells),
+        () {
+          if (_signSheet != _pastSheet) _signSheet?.dispose();
+          _signSheet = RunSheet.build(cells, dpr: dpr);
+        },
+      ]);
+  }
+
+  /// What is left of the sheet, at once: the gate is here.
+  void _finishSigns() {
+    while (_signJobs.isNotEmpty) {
+      _signJobs.removeAt(0)();
+    }
+  }
+
+  void _drawSign(RunSign s) {
     final most = math.min(_ahead * 0.5, 250 * _u), tall = _lane * 0.6;
     final scale = textScale.clamp(1.0, 1.3);
-    final painters = <TextPainter>[];
-    final cells = <RunCell>[];
+    var size = math.min(27.0 * _u.clamp(0.85, 1.25) * scale, _lane * 0.28);
+    final pad = 24 * _u;
+    var tp = _text(s.option.text, size, look.inkOn(s.color), maxWidth: most - pad, maxLines: 3);
+    while ((tp.didExceedMaxLines || tp.height > tall - 4) && size > 11) {
+      tp.dispose();
+      size -= 1.25;
+      tp = _text(s.option.text, size, look.inkOn(s.color), maxWidth: most - pad, maxLines: 3);
+    }
+    s
+      ..h = tall
+      ..w = math.max(tall * 1.15, tp.width + pad);
+    final rec = ui.PictureRecorder();
+    runSignCell(look, s.color, tp, s.w, s.h).draw(Canvas(rec));
+    s.art = rec.endRecording();
+    tp.dispose();
+  }
+
+  void _placeGates(List<RunCell> cells) {
     for (final s in _signs) {
-      var size = math.min(27.0 * _u.clamp(0.85, 1.25) * scale, _lane * 0.28);
-      final pad = 24 * _u;
-      var tp = _text(s.option.text, size, look.inkOn(s.color), maxWidth: most - pad, maxLines: 3);
-      while ((tp.didExceedMaxLines || tp.height > tall - 4) && size > 11) {
-        tp.dispose();
-        size -= 1.25;
-        tp = _text(s.option.text, size, look.inkOn(s.color), maxWidth: most - pad, maxLines: 3);
-      }
-      painters.add(tp);
-      s
-        ..h = tall
-        ..w = math.max(tall * 1.15, tp.width + pad)
-        ..cell = cells.length;
-      cells.add(runSignCell(look, s.color, tp, s.w, s.h));
+      final art = s.art!;
+      s.cell = cells.length;
+      cells.add(RunCell(Size(s.w + kRunSignPad * 2, s.h + kRunSignPad * 2), (c) => c.drawPicture(art)));
     }
     for (final g in _gates) {
       g.body = 0;
@@ -528,11 +580,6 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
         g.islands.add((l, cells.length));
         cells.add(runIslandCell(look, g.runUp + g.body + g.tail, _lane, _index * 5 + l));
       }
-    }
-    if (_signSheet != _pastSheet) _signSheet?.dispose();
-    _signSheet = RunSheet.build(cells, dpr: dpr);
-    for (final tp in painters) {
-      tp.dispose();
     }
   }
 
@@ -718,6 +765,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
       _freeze -= dt;
       return;
     }
+    if (_signJobs.isNotEmpty) _signJobs.removeAt(0)();
     _phaseT += dt;
     final go = _go;
     _go = false;
@@ -929,13 +977,28 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
 
   // ---- the steps ----
 
+  /// The learner hid this question: the signs fade and the next one comes, with no answer and no lost heart.
+  void leave() {
+    if (_step == null) return;
+    if (_phase == RunPhase.lesson) {
+      _phaseLen = 0;
+      return;
+    }
+    if (_phase != RunPhase.road && _phase != RunPhase.gate) return;
+    _answered = true;
+    _message = null;
+    _finishStep(0.4);
+  }
+
   void _nextStep() {
+    if (plan != null) session.replan(steps, _index + 1, (s) => s.item, plan!);
     if (_index + 1 >= steps.length) {
       _endRound();
       return;
     }
     _index++;
     final s = _step = steps[_index];
+    session.show(s.item);
     _keepGate();
     final tier = runTier(_index);
     _try = 1;
@@ -946,10 +1009,11 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
     _chase = null;
     if (_message?.said != RunSaid.fix) _message = null;
     final shift = _rng.nextInt(look.signs.length);
+    _dropArt(_signs);
     _signs = [for (var i = 0; i < s.options.length; i++) RunSign(s.options[i], (i + shift) % look.signs.length)];
     _again = _index > 0 && _sameSigns(steps[_index - 1], s);
     _dealGates();
-    _drawSigns();
+    _planSigns();
     _phase = RunPhase.road;
     _phaseT = 0;
     final sec = planSection(_index, s, _rng);
@@ -1068,6 +1132,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
   }
 
   void _startGate(int i) {
+    _finishSigns();
     _phase = RunPhase.gate;
     _phaseT = 0;
     _gateAt = i;
@@ -1244,9 +1309,15 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
       _say(const RunMessage(RunSaid.again), 1.6);
       onCue?.call(RunCue.again);
       _keepGate();
-      _signs = [for (final s in _signs) RunSign(s.option, s.color)];
+      _signs = [
+        for (final s in _signs)
+          RunSign(s.option, s.color)
+            ..w = s.w
+            ..h = s.h
+            ..art = s.art,
+      ];
       _dealGates();
-      _drawSigns();
+      _planSigns();
       _startGate(0);
       return;
     }
@@ -1855,6 +1926,8 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
   @override
   void onRemove() {
     input.removeEventListener(_onInput);
+    _signJobs.clear();
+    _dropArt(_signs);
     for (final s in {_props, _owl, _signSheet, _pastSheet}) {
       s?.dispose();
     }

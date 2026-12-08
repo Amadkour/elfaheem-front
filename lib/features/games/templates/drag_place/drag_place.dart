@@ -11,6 +11,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -125,6 +126,8 @@ class _DragPlaceGameState extends State<DragPlaceGame> {
   @override
   void initState() {
     super.initState();
+    _i = math.max(0, s.next(-1, where: (it) => !_skip(it)));
+    s.onLeave = _leave;
     s.addListener(_onSession);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !s.finished) _play();
@@ -173,16 +176,22 @@ class _DragPlaceGameState extends State<DragPlaceGame> {
     });
   }
 
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || _done) return;
+    _timer?.cancel();
+    _wrongTimer?.cancel();
+    unawaited(GameAudio.instance.stopRecitation());
+    _advance();
+  }
+
   void _advance() {
     if (s.finished) {
       setState(() => _done = true);
       return;
     }
-    var next = _i + 1;
-    while (next < s.items.length && _skip(s.items[next])) {
-      next++;
-    }
-    if (next >= s.items.length) {
+    final next = s.next(_i, where: (it) => !_skip(it));
+    if (next < 0) {
       setState(() => _done = true);
       s.finish('done');
       return;

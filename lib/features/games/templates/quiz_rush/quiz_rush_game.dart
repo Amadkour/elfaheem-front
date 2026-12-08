@@ -29,6 +29,8 @@ class RushSession extends GameSession {
   RushSession(this.host)
       : super(
           items: host.items,
+          deck: host.deck,
+          upgrades: host.upgrades,
           settings: _untimed(host.settings),
           templateKey: host.templateKey,
           sacred: host.sacred,
@@ -40,6 +42,7 @@ class RushSession extends GameSession {
         ) {
     onFinished = (s) => host.onFinished?.call(s);
     if (host.onRestart != null) onRestart = () => host.onRestart?.call();
+    if (host.onExit != null) onExit = () => host.onExit?.call();
     ownLives = true;
     host
       ..pause(GamePauseReason.loading)
@@ -102,6 +105,7 @@ class QuizRushGame {
     _deck = QuickDeck([for (var i = 0; i < session.items.length; i++) if (playable(session.items[i])) i]);
     total = _deck.length;
     seconds = ValueNotifier(this.tank * 0.5);
+    session.onLeave = leave;
     turn = _deck.next();
     if (turn == null) {
       phase = RushPhase.outro;
@@ -166,6 +170,7 @@ class QuizRushGame {
   int get reward => math.max(1, (_read * rushShare(level, session.settings.speed)).round());
 
   void _ask() {
+    session.show(turn!.item, again: turn!.again);
     final it = item;
     if (it.type == ItemType.trueFalse) {
       final t = it.body['answer'] == true;
@@ -235,7 +240,14 @@ class QuizRushGame {
     if (phase == RushPhase.lesson && session.running) _next();
   }
 
+  /// The learner hid this question: on to the next one, with no answer.
+  void leave() {
+    if (phase != RushPhase.outro && !lost && !session.finished) _next();
+  }
+
   void _next() {
+    session.deck.close();
+    _deck.drop(session.deck.isHidden);
     if (lost) return _outro(RushCue.lost);
     turn = _deck.next();
     if (turn == null) return _outro(RushCue.cleared);

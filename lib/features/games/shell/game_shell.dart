@@ -33,7 +33,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_education_app/config/app_config.dart' show translate;
+import 'package:flutter_education_app/config/app_config.dart' show Trans, translate;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -45,12 +45,14 @@ import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/game_fx.dart';
 import 'package:flutter_education_app/features/games/core/game_input.dart' show gameTypingNow;
+import 'package:flutter_education_app/features/games/core/game_items.dart' show GameItem;
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart' show MechanicKind;
 import 'package:flutter_education_app/features/games/shell/game_motion.dart';
 import 'package:flutter_education_app/features/games/shell/game_pause.dart';
 import 'package:flutter_education_app/features/games/shell/game_scene.dart';
 import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
+import 'package:flutter_education_app/features/hubs/question_report.dart';
 
 export 'package:flutter_education_app/features/games/shell/game_pause.dart';
 export 'package:flutter_education_app/features/games/shell/game_result.dart';
@@ -820,10 +822,13 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
     _sheetOpen = true;
     final session = s;
     session.pause();
-    final total = session.items.length;
+    final total = session.deck.length;
+    final shown = _shown;
     final done = {for (final e in session.trace) if (e['i'] is int && (e['i'] as int) >= 0) e['i'] as int}.length;
     final choice = await showGamePauseSheet(context,
-        canRestart: session.onRestart != null, score: session.score, progress: total > 1 ? gt('s9_x_of_y', {'a': done, 'b': total}) : null);
+        canRestart: session.onRestart != null,
+        canHide: shown != null,
+        score: session.score, progress: total > 1 ? gt('s9_x_of_y', {'a': done, 'b': total}) : null);
     _sheetOpen = false;
     switch (choice) {
       case GamePauseChoice.quit:
@@ -837,7 +842,36 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
         }
       case GamePauseChoice.resume:
         session.resume();
+      case GamePauseChoice.hide:
+        // the round stays held until the report was answered
+        if (shown != null && mounted) await _hideQuestion(shown);
     }
+  }
+
+  /// The question on screen when a student may hide it ("hide this question"), else null.
+  GameItem? get _shown {
+    final i = s.deck.current;
+    if (s.onLeave == null || s.finished || i < 0 || s.items[i].id <= 0 || s.deck.isHidden(i)) return null;
+    return canHideQuestions(context) ? s.items[i] : null;
+  }
+
+  /// Hides [item] for this student. The round is held until the server answered, so the play is never sent before the
+  /// report; then the question is left with no answer. One that already has an answer is played to its end.
+  Future<void> _hideQuestion(GameItem item) async {
+    if (_sheetOpen || _asking) return;
+    _sheetOpen = true;
+    final session = s;
+    QuestionHide? hidden;
+    session.pause();
+    try {
+      hidden = await showHideQuestion(context, QuestionRef.game(item.id));
+    } finally {
+      _sheetOpen = false;
+      session.resume();
+    }
+    if (hidden == null) return;
+    final left = session.hide({item.id, for (final r in hidden.refs) ?int.tryParse(r)});
+    if (!left && mounted && !session.finished) showAppNotice('hub_hide_counts'.tr);
   }
 
   /// The back button during a round: hold it, ask, and leave only on a yes.
@@ -849,7 +883,8 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
     final leave = await confirmLeaveRound(context);
     _asking = false;
     if (leave && mounted) {
-      Navigator.of(context).pop();
+      final out = session.onExit;
+      out == null ? Navigator.of(context).pop() : out();
     } else {
       session.resume();
     }
@@ -896,8 +931,9 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
   Widget _hud(BuildContext context, AgeTheme scene, {required bool lives, required bool low, required bool canHint}) {
     final c = context.colors;
     final wide = MediaQuery.sizeOf(context).width >= kGamePhoneWidth;
-    final total = s.items.length;
+    final total = s.deck.length;
     final answered = {for (final e in s.trace) if (e['i'] is int && (e['i'] as int) >= 0) e['i'] as int}.length;
+    final shown = _shown;
     final heart = Color.lerp(c.danger, scene.palette.paper, 0.4)!;
     final pause = GameHudPill(
       key: const ValueKey('games.shell.pause'),
@@ -966,6 +1002,16 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
             const SizedBox(width: AppSpace.xxs + AppSpace.hair),
             Text(_hintsUsed > 0 ? appDigits(gt('s9_hint_n', {'n': _hintsUsed})) : gt('s9_hint')),
           ]),
+        ),
+      // on a phone it is in the pause sheet
+      if (wide && shown != null)
+        GameHudPill(
+          key: const ValueKey('games.hud.hide'),
+          theme: scene,
+          icon: true,
+          semantics: 'hub_hide_title'.tr,
+          onTap: () => _hideQuestion(shown),
+          child: const Icon(Icons.visibility_off_outlined, size: AppIconSize.md - 2),
         ),
       // the design hides the sound button on a phone (the pause sheet has it)
       if (wide && !widget.silent) _MuteButton(theme: scene),

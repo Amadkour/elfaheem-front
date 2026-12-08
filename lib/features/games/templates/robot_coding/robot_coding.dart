@@ -580,6 +580,7 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
     super.initState();
     _move.addListener(_onMove);
     s.addListener(_onSession);
+    s.onLeave = _leave;
     _nextItem();
   }
 
@@ -644,11 +645,17 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
 
   // ---- the flow ----
 
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || s.finished) return;
+    _nextItem();
+  }
+
   void _nextItem() {
     _auto?.cancel();
     _autoWanted = false;
-    for (var i = _item + 1; i < s.items.length; i++) {
-      if (s.items[i].type != ItemType.program) continue;
+    final i = s.next(_item, where: (it) => it.type == ItemType.program);
+    if (i >= 0) {
       _item = i;
       _spec = RobotSpec.fromBody(s.items[i].body);
       _toks.clear();
@@ -1226,7 +1233,7 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
 
   Widget _actions(StageSurface sf) {
     final next = _phase == _Phase.done && _canNext;
-    final last = next && !s.items.skip(_item + 1).any((e) => e.type == ItemType.program);
+    final last = next && !s.deck.upcoming.any((e) => e.type == ItemType.program);
     final canPrimary = next || _canRun;
     final playing = _phase == _Phase.playing;
     // in a very narrow box the two round keys step down to the minimum touch size so Run keeps its room

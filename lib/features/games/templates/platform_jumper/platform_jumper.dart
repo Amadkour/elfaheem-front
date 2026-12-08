@@ -159,6 +159,7 @@ class PlatformJumperViewState extends State<PlatformJumperView> with TickerProvi
       ..onGone = _onGone
       ..setBottomInset(_ground);
     s.addListener(_onSession);
+    s.onLeave = _leave;
     _next();
   }
 
@@ -181,11 +182,23 @@ class PlatformJumperViewState extends State<PlatformJumperView> with TickerProvi
 
   // ---- the flow ----
 
+  static bool _plays(GameItem it) {
+    if (!wordFishingSupports(it)) return false;
+    final r = WordFishingRound.of(it);
+    return r.places >= 2 && r.labels.length >= r.places;
+  }
+
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || s.finished) return;
+    _timer?.cancel();
+    _next();
+  }
+
   void _next() {
-    for (var i = _item + 1; i < s.items.length; i++) {
-      if (!wordFishingSupports(s.items[i])) continue;
+    final i = s.next(_item, where: _plays);
+    if (i >= 0) {
       final r = WordFishingRound.of(s.items[i]);
-      if (r.places < 2 || r.labels.length < r.places) continue;
       _item = i;
       _round = r;
       _slot = 0;

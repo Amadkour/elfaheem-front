@@ -405,7 +405,7 @@ class NahwHubDraw {
 }
 
 class NahwHubAnswer {
-  const NahwHubAnswer({required this.key, this.source = '', this.ref = '', this.ruleKey, this.kind = '', this.answered = true, this.correct = false, this.expected, this.explanation = ''});
+  const NahwHubAnswer({required this.key, this.source = '', this.ref = '', this.ruleKey, this.kind = '', this.answered = true, this.correct = false, this.excluded = false, this.expected, this.explanation = ''});
 
   factory NahwHubAnswer.fromJson(Map<String, dynamic> m) => NahwHubAnswer(
         key: hubStr(m['key']),
@@ -415,6 +415,7 @@ class NahwHubAnswer {
         kind: hubStr(m['kind']),
         answered: m['answered'] != false,
         correct: m['correct'] == true,
+        excluded: m['excluded'] == true,
         expected: m['expected'],
         explanation: hubStr(m['explanation']),
       );
@@ -422,6 +423,9 @@ class NahwHubAnswer {
   final String key, source, ref, kind, explanation;
   final String? ruleKey;
   final bool answered, correct;
+
+  /// Hidden by the student during the test and not answered: it is not in `max_score`.
+  final bool excluded;
 
   /// The right answer as in NahwResult.expected.
   final Object? expected;

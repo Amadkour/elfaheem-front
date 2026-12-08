@@ -634,7 +634,11 @@ class NahwResult {
     this.expected,
     this.explanation = '',
     this.graded = true,
+    this.leftOut = false,
   });
+
+  /// The student hid it during the test: not in the score, neither right nor wrong ([graded] is false too).
+  final bool leftOut;
 
   /// False: no verdict came for it (the question was changed meanwhile): neither right nor wrong, and not in the score.
   final bool graded;

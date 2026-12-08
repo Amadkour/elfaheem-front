@@ -17,6 +17,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,6 +28,7 @@ import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/game_character.dart';
+import 'package:flutter_education_app/features/games/core/game_audio.dart';
 import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
@@ -106,6 +108,8 @@ class _QuestionStageState extends State<QuestionStage> {
     super.initState();
     widget.controller?._hint = _hint;
     widget.controller?._canHint = () => !_locked && !_done && !_hinted && _hintSlot < 0;
+    _i = math.max(0, s.next(-1));
+    s.onLeave = _leave;
     s.addListener(_onSession);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !s.finished) widget.onItemShown?.call(item);
@@ -209,18 +213,27 @@ class _QuestionStageState extends State<QuestionStage> {
     });
   }
 
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || _done) return;
+    _timer?.cancel();
+    unawaited(GameAudio.instance.stopRecitation());
+    _advance();
+  }
+
   void _advance() {
     if (s.finished) {
       setState(() => _done = true);
       return;
     }
-    if (_i + 1 >= s.items.length) {
+    final next = s.next(_i);
+    if (next < 0) {
       setState(() => _done = true);
       s.finish('done');
       return;
     }
     setState(() {
-      _i++;
+      _i = next;
       _reset();
     });
     widget.onItemShown?.call(item);

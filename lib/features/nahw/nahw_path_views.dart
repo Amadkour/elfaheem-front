@@ -656,7 +656,7 @@ class NahwStageResultView extends StatelessWidget {
             exercise: byId[results[i].exerciseId]!,
             result: results[i],
             response: responses[results[i].exerciseId],
-            onHide: onHide == null ? null : () => onHide!(results[i].exerciseId),
+            onHide: onHide == null || results[i].leftOut ? null : () => onHide!(results[i].exerciseId),
           ),
           AppSpace.gapSm,
         ],
@@ -677,7 +677,7 @@ class NahwStageResultView extends StatelessWidget {
 }
 
 /// One exercise's verdict: wrong = open with the student's answer, the right one and the explanation; right =
-/// folded (tap to read why). No verdict (the question was changed meanwhile) = a neutral card that says so.
+/// folded (tap to read why). Left out (the student hid it) = a neutral, folded card. No verdict (the question was changed meanwhile) = a neutral card that says so.
 class NahwResultTile extends StatefulWidget {
   const NahwResultTile({super.key, required this.number, required this.exercise, required this.result, this.response, this.onHide});
 
@@ -692,13 +692,13 @@ class NahwResultTile extends StatefulWidget {
 }
 
 class _NahwResultTileState extends State<NahwResultTile> {
-  late bool _open = !widget.result.correct;
+  late bool _open = !widget.result.correct && !widget.result.leftOut;
 
   /// The server's verdict may replace the device's while the page is open.
   @override
   void didUpdateWidget(NahwResultTile old) {
     super.didUpdateWidget(old);
-    if (old.result.correct != widget.result.correct) _open = !widget.result.correct;
+    if (old.result.correct != widget.result.correct) _open = !widget.result.correct && !widget.result.leftOut;
   }
 
   @override
@@ -710,14 +710,14 @@ class _NahwResultTileState extends State<NahwResultTile> {
     final answer = r.graded && (r.expected != null || e.answer.isNotEmpty) ? nahwAnswerText(e, r.expected) : '';
     final split = nahwSplitPrompt(e.title);
     final verdict = !r.graded
-        ? 'nh_no_verdict'.tr
+        ? (r.leftOut ? 'nh_left_out' : 'nh_no_verdict').tr
         : r.correct
             ? t('صحيح', 'Right')
             : (r.answered ? t('راجعه', 'Look again') : t('لم تُجب', 'Not answered'));
     final tint = appTintOn(context, tone);
     final ink = appInkOn(context, tone, tint);
     final given = nahwGivenText(e, widget.response);
-    final why = r.explanation.trim().isNotEmpty ? r.explanation : e.explanation;
+    final why = r.leftOut ? '' : (r.explanation.trim().isNotEmpty ? r.explanation : e.explanation);
     final off = appMotionOff(context);
     return Container(
       decoration: BoxDecoration(
@@ -772,7 +772,7 @@ class _NahwResultTileState extends State<NahwResultTile> {
               : Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, 0, AppSpace.md, AppSpace.md),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    if (!r.graded) ...[Text('nh_no_verdict_why'.tr, style: AppType.body(context).copyWith(height: 1.7)), AppSpace.gapXs],
+                    if (!r.graded) ...[Text((r.leftOut ? 'nh_left_out_why' : 'nh_no_verdict_why').tr, style: AppType.body(context).copyWith(height: 1.7)), AppSpace.gapXs],
                     if (split != null) ...[
                       NahwWordBoard(
                         words: split.words,

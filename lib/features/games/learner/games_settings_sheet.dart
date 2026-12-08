@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/games/core/game_input.dart';
 import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
+import 'package:flutter_education_app/features/games/learner/games_kit.dart' show GmTag;
 import 'package:flutter_education_app/features/games/learner/games_owl.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -67,7 +68,7 @@ class TanzilCredit extends StatelessWidget {
 /// The band alone ("14–17"), for the settings' track.
 String ageBandShort(String band) => appDigits(band.replaceAll('-', '–'));
 
-/// The once-only ask's choices (Stu2Games `sheet-age`): four tiles two by two, the band over what it gives.
+/// The once-only ask's choices: the four bands over what each gives.
 class AgeBandChoices extends StatelessWidget {
   const AgeBandChoices({super.key, required this.value, required this.onChanged});
 
@@ -75,15 +76,41 @@ class AgeBandChoices extends StatelessWidget {
   final ValueChanged<String>? onChanged;
 
   @override
+  Widget build(BuildContext context) => GameChoiceGrid(
+        keyPrefix: 'games.v4.age',
+        value: value,
+        onChanged: onChanged,
+        items: [
+          for (final b in kAgeBands)
+            (key: b, title: ageBandShort(b), sub: 'c1_gm_age_${b.startsWith('18') ? '18' : b.split('-').first}'.tr, tag: null, enabled: true),
+        ],
+      );
+}
+
+/// One choice of a [GameChoiceGrid]; [tag] is a small pill under the text.
+typedef GameChoice = ({String key, String title, String sub, String? tag, bool enabled});
+
+/// Choices two by two (Stu2Games `sheet-age`): a bordered tile each, the chosen one tinted. Used by the age ask and by a hub's
+/// levels.
+class GameChoiceGrid extends StatelessWidget {
+  const GameChoiceGrid({super.key, required this.items, required this.value, required this.onChanged, required this.keyPrefix});
+
+  final List<GameChoice> items;
+  final String? value;
+  final ValueChanged<String>? onChanged;
+  final String keyPrefix;
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final grape = c.kit.accent(AppAccent.grape);
-    Widget tile(String b) {
-      final on = value == b;
+    Widget tile(GameChoice x) {
+      final on = value == x.key;
       return Expanded(
         child: Semantics(
           button: true,
           selected: on,
+          enabled: x.enabled,
           child: Material(
             color: on ? Color.alphaBlend(grape.tint.withValues(alpha: .4), c.cardBg) : c.cardBg,
             shape: RoundedRectangleBorder(
@@ -91,16 +118,18 @@ class AgeBandChoices extends StatelessWidget {
               side: BorderSide(color: on ? grape.color : c.kit.line, width: AppBorder.focus),
             ),
             child: InkWell(
-              key: ValueKey('games.v4.age.$b'),
+              key: ValueKey('$keyPrefix.${x.key}'),
               borderRadius: BorderRadius.circular(AppRadius.tile),
-              onTap: () => onChanged?.call(b),
+              onTap: x.enabled ? () => onChanged?.call(x.key) : null,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.md),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(ageBandShort(b), style: AppType.section(context).copyWith(fontSize: 22, fontWeight: FontWeight.w700)),
+                child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text(x.title,
+                      textAlign: TextAlign.center,
+                      style: AppType.section(context).copyWith(fontSize: 22, fontWeight: FontWeight.w700, color: x.enabled ? null : c.textMedium)),
                   const SizedBox(height: AppSpace.xxs),
-                  Text('c1_gm_age_${b.startsWith('18') ? '18' : b.split('-').first}'.tr,
-                      textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textMedium)),
+                  Text(x.sub, textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textMedium)),
+                  if (x.tag != null) ...[const SizedBox(height: AppSpace.xs), GmTag(text: x.tag!, tone: grape)],
                 ]),
               ),
             ),
@@ -110,9 +139,15 @@ class AgeBandChoices extends StatelessWidget {
     }
 
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 0; i < kAgeBands.length; i += 2) ...[
+      for (var i = 0; i < items.length; i += 2) ...[
         if (i > 0) const SizedBox(height: AppSpace.sm),
-        Row(children: [tile(kAgeBands[i]), const SizedBox(width: AppSpace.sm), tile(kAgeBands[i + 1])]),
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            tile(items[i]),
+            const SizedBox(width: AppSpace.sm),
+            if (i + 1 < items.length) tile(items[i + 1]) else const Spacer(),
+          ]),
+        ),
       ],
     ]);
   }

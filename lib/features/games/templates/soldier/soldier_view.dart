@@ -28,6 +28,7 @@ import 'package:flutter_education_app/features/games/bases/lane_runner.dart' sho
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/flame_host.dart';
 import 'package:flutter_education_app/features/games/core/game_input.dart';
+import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart' show MechanicKind;
 import 'package:flutter_education_app/features/games/shell/game_shell.dart';
@@ -81,6 +82,13 @@ class SoldierViewState extends State<SoldierView> {
     final round = translate('v5_game_soldier_round'), level = translate('v5_game_soldier_level');
     // the game keeps and draws the hearts: the session mirrors them (loseLife) and the shell draws no second row
     s.ownLives = true;
+    s.onLeave = () => _game?.leave();
+    List<SoldierRound> plan(List<GameItem> items, int from) => planSoldierRounds(items,
+        lang: AppConfig.lang,
+        yes: translate('v5_game_soldier_true'),
+        no: translate('v5_game_soldier_false'),
+        bossEvery: s.settings.bossEvery,
+        from: from);
     _game = SoldierGame(
       input: _input,
       session: s,
@@ -90,11 +98,8 @@ class SoldierViewState extends State<SoldierView> {
       speed: s.settings.speed,
       seed: s.seed,
       textScale: MediaQuery.textScalerOf(context).scale(1),
-      rounds: planSoldierRounds(s.items,
-          lang: AppConfig.lang,
-          yes: translate('v5_game_soldier_true'),
-          no: translate('v5_game_soldier_false'),
-          bossEvery: s.settings.bossEvery),
+      rounds: plan(s.items, 0),
+      plan: plan,
       labels: SoldierLabels(
         round: (n) => '$round ${appDigits('$n')}',
         level: (n) => '$level ${appDigits('$n')}',

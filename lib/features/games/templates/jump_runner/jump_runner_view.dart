@@ -33,6 +33,7 @@ import 'package:flutter_education_app/features/games/bases/runner_art.dart' show
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/flame_host.dart';
 import 'package:flutter_education_app/features/games/core/game_input.dart';
+import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart' show MechanicKind;
 import 'package:flutter_education_app/features/games/shell/game_shell.dart';
@@ -104,6 +105,9 @@ class JumpRunnerViewState extends State<JumpRunnerView> {
     final look = runLookOf(context, _theme, calm: s.calm, hat: garage.off || s.calm ? '' : garage.equipped.value['hat'] ?? '');
     // the game keeps and draws the hearts: the session mirrors them (loseLife) and the shell draws no second row
     s.ownLives = true;
+    s.onLeave = () => _game?.leave();
+    List<RunStep> plan(List<GameItem> items, int from) =>
+        planRunSteps(items, lang: AppConfig.lang, yes: translate('hub_run_true'), no: translate('hub_run_false'));
     _game = JumpRunnerGame(
       input: _input,
       session: s,
@@ -113,7 +117,8 @@ class JumpRunnerViewState extends State<JumpRunnerView> {
       lives: s.settings.lives,
       textScale: MediaQuery.textScalerOf(context).scale(1),
       dpr: MediaQuery.devicePixelRatioOf(context),
-      steps: planRunSteps(s.items, lang: AppConfig.lang, yes: translate('hub_run_true'), no: translate('hub_run_false')),
+      steps: plan(s.items, 0),
+      plan: plan,
       labels: RunLabels(
         go: translate('hub_run_go'),
         faster: translate('hub_run_faster'),

@@ -7,6 +7,8 @@
 //                    `feature_disabled` tells the tab ([onUnavailable]) to fall back to the classic list.
 //   GamesHomeV4View  plain values (test/ui/games_home_v4_test.dart, the goldens): a phone is one column, a wide window
 //                    puts the subjects on the left and the map on the right.
+//   The hubs (Hubs U2, game_hubs.dart): one quiet `GET /games/hubs` next to the home while `games.hub_mix` is on; a link's
+//   `requestedGameHub` is opened here once they came. With no subject yet, the empty card starts a mix or the quick games.
 //   The champions strip comes from the classic list's `champions` block (the tab already loads it): no request here.
 library;
 
@@ -33,6 +35,7 @@ import 'package:flutter_education_app/features/games/core/game_template.dart' sh
 import 'package:flutter_education_app/features/games/game_play_page.dart';
 import 'package:flutter_education_app/features/games/games_api.dart' show gamesErrorText;
 import 'package:flutter_education_app/features/games/games_models.dart';
+import 'package:flutter_education_app/features/games/learner/game_hubs.dart';
 import 'package:flutter_education_app/features/games/learner/games_owl.dart';
 import 'package:flutter_education_app/features/games/learner/games_settings_sheet.dart';
 import 'package:flutter_education_app/features/games/learner/challenges.dart';
@@ -41,6 +44,8 @@ import 'package:flutter_education_app/features/games/learner/nickname_sheet.dart
 import 'package:flutter_education_app/features/games/learner/wardrobe.dart';
 import 'package:flutter_education_app/features/games/paths/paths_api.dart' show gamesPathsOff;
 import 'package:flutter_education_app/features/games/paths/paths_entry.dart';
+import 'package:flutter_education_app/features/hubs/games_hub.dart';
+import 'package:flutter_education_app/features/hubs/quran_hub.dart' show QuranHubApi;
 import 'package:flutter_education_app/features/nahw/nahw_api.dart' show nahwOff;
 import 'package:flutter_education_app/features/games/learner/daily_challenge_card.dart'; // V5 G10 (E45 hook)
 
@@ -102,9 +107,16 @@ List<LevelNode> levelNodes(List<V4Level> levels) {
 }
 
 class GamesHomeV4 extends StatefulWidget {
-  const GamesHomeV4({super.key, this.api, this.champions, this.onChampions, this.onUnavailable, this.onProgress, this.viewSwitch, this.quickGames, this.heroHelp});
+  const GamesHomeV4({super.key, this.api, this.champions, this.onChampions, this.onUnavailable, this.onProgress, this.viewSwitch, this.quickGames, this.heroHelp, this.onQuick, this.hubsApi, this.quranApi});
 
   final GamesV4Api? api;
+
+  /// Tests: the hubs' calls and the Quran switch.
+  final GamesHubApi? hubsApi;
+  final QuranHubApi? quranApi;
+
+  /// Shows the quick games (the empty card's way on when there is no mix either).
+  final VoidCallback? onQuick;
 
   /// See [GamesHomeV4View.onProgress] / [GamesHomeV4View.viewSwitch] / [GamesHomeV4View.quickGames] /
   /// [GamesHomeV4View.heroHelp].
@@ -129,17 +141,92 @@ class _GamesHomeV4State extends State<GamesHomeV4> {
   String? _error;
   int _seq = 0;
 
+  late final GamesHubApi _hubsApi = widget.hubsApi ?? GamesHubApi();
+  GameHubs? _hubs;
+  bool _hubsError = false, _hubOpen = false, _asking = false;
+  String? _switching;
+
   @override
   void initState() {
     super.initState();
     GamesBus.revision.addListener(_load);
+    requestedGameHub.addListener(_openRequested);
     _load();
   }
 
   @override
   void dispose() {
     GamesBus.revision.removeListener(_load);
+    requestedGameHub.removeListener(_openRequested);
     super.dispose();
+  }
+
+  /// The home never waits for the hubs: a failure is one compact card, a refusal draws nothing.
+  Future<void> _loadHubs() async {
+    if (gamesHubMixOff()) {
+      requestedGameHub.value = null;
+      if (_hubs != null || _hubsError) {
+        setState(() {
+          _hubs = null;
+          _hubsError = false;
+        });
+      }
+      return;
+    }
+    try {
+      final h = await _hubsApi.hubs();
+      if (!mounted) return;
+      setState(() {
+        _hubs = h;
+        _hubsError = false;
+      });
+      _openRequested();
+    } catch (e) {
+      if (!mounted) return;
+      final refused = e is ApiException && (e.statusCode == 403 || e.statusCode == 404);
+      if (refused) requestedGameHub.value = null;
+      setState(() {
+        if (refused) _hubs = null;
+        _hubsError = !refused && _hubs == null;
+      });
+    }
+  }
+
+  /// A link asked for a hub: open it as soon as the hubs are here and nothing else is being asked.
+  void _openRequested() {
+    final key = requestedGameHub.value, h = _hubs;
+    if (key == null || h == null || _asking || _home == null || !mounted) return;
+    requestedGameHub.value = null;
+    final hub = h.hub(key);
+    if (hub == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openHub(hub);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _openHub(GameHub hub) async {
+    final h = _hubs;
+    if (h == null || _hubOpen) return;
+    _hubOpen = true;
+    try {
+      final changed = await openGameHub(context, h, hub,
+          api: _hubsApi,
+          quran: widget.quranApi,
+          equipped: _home?.profile.equipped ?? const {},
+          onSwitching: (on) {
+            if (mounted) setState(() => _switching = on ? hub.key : null);
+          });
+      if (changed && mounted) _loadHubs();
+    } finally {
+      _hubOpen = false;
+    }
+  }
+
+  /// What the empty card starts: the first hub with questions, else the quick games.
+  VoidCallback? get _playSomething {
+    final hub = _hubs?.hubs.where((h) => h.total > 0 && !h.needsSwitch).firstOrNull;
+    return hub == null ? null : () => _openHub(hub);
   }
 
   Future<void> _load() async {
@@ -157,18 +244,22 @@ class _GamesHomeV4State extends State<GamesHomeV4> {
         _levels.clear();
         _subjectId = pick;
       });
+      _loadHubs();
       if (pick != null) _loadLevels(pick);
       if (h.profile.needsAge && !_asked) {
-        _asked = true;
+        _asked = _asking = true;
         WidgetsBinding.instance.addPostFrameCallback((_) async {
           if (!mounted) return;
           final p = await showAgeBandAsk(context, api: _api);
-          if (p != null && mounted) _load();
+          _asking = false;
+          if (!mounted) return;
+          p != null ? _load() : _openRequested();
         });
       }
     } catch (e) {
       if (!mounted || seq != _seq) return;
       if (e is ApiException && (e.code == 'feature_disabled' || e.statusCode == 403)) {
+        requestedGameHub.value = null;
         widget.onUnavailable?.call();
         return;
       }
@@ -275,6 +366,11 @@ class _GamesHomeV4State extends State<GamesHomeV4> {
         heroHelp: widget.heroHelp,
         // V5 G10 (E45 hook): today's challenge, draws nothing without one (daily_challenge_card.dart)
         lead: const GamesDailyCard(),
+        hubs: (_hubs?.hubs.isNotEmpty ?? false) || _hubsError
+            ? GameHubsCard(hubs: _hubs, error: _hubsError, busy: _switching, onOpen: _openHub, onRetry: _loadHubs)
+            : null,
+        onPlaySomething: _playSomething,
+        onQuick: widget.onQuick,
         // v5 G7: the learning paths, while `games.paths` is on (the Nahw one also needs the Nahw tab's switch)
         onQuranPath: gamesPathsOff() ? null : () => openLearningPaths(context).then((_) { if (mounted) _load(); }),
         onNahwPath: gamesPathsOff() || nahwOff() ? null : () => openLearningPaths(context, kind: 'nahw'),
@@ -309,7 +405,16 @@ class GamesHomeV4View extends StatelessWidget {
     this.onQuranPath,
     this.onNahwPath,
     this.lead,
+    this.hubs,
+    this.onPlaySomething,
+    this.onQuick,
   });
+
+  /// The hubs' card, under "continue" and the review (null = nothing).
+  final Widget? hubs;
+
+  /// With no subject yet: starts a mix; [onQuick] shows the quick games when there is none.
+  final VoidCallback? onPlaySomething, onQuick;
 
   /// The quick games (the tab's classic list, embedded): when set, the levels card shows them in place of the map
   /// (Stu2Games `view-classic`: the hub stays, only the card's body changes).
@@ -433,7 +538,16 @@ class GamesHomeV4View extends StatelessWidget {
         if (quick != null) {
           levelsBody = quick;
         } else if (subjects.isEmpty) {
-          levelsBody = AppEmpty(key: const ValueKey('games.v4.empty'), icon: Icons.extension_rounded, title: t('لا توجد مواد بعد', 'No subjects yet'));
+          final mix = onPlaySomething, go = mix ?? onQuick;
+          levelsBody = AppEmpty(
+            key: const ValueKey('games.v4.empty'),
+            icon: Icons.extension_rounded,
+            title: 'hub_mix_empty_title'.tr,
+            message: go == null ? null : (mix != null ? 'hub_mix_empty_sub' : 'hub_mix_empty_quick_sub').tr,
+            actionLabel: go == null ? null : (mix != null ? 'hub_mix_empty_go' : 'hub_mix_empty_quick').tr,
+            onAction: go,
+            hot: true,
+          );
         } else if (wide) {
           // `.k-side2`: the map on the start side, the week's board in the 340 column at the end
           levelsBody = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -482,6 +596,7 @@ class GamesHomeV4View extends StatelessWidget {
             if (contCard != null) ...[contCard, SizedBox(height: reviewCard != null ? pairGap : gap)],
             if (reviewCard != null) ...[reviewCard, SizedBox(height: gap)],
           ],
+          if (hubs != null) ...[hubs!, SizedBox(height: gap)],
           if (strip != null) ...[strip, SizedBox(height: gap)],
           if (shortcuts.isNotEmpty) ...[
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

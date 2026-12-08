@@ -9,6 +9,7 @@ import 'package:flutter_education_app/features/nahw/nahw_api.dart';
 import 'package:flutter_education_app/features/nahw/nahw_home_parts.dart';
 import 'package:flutter_education_app/features/nahw/nahw_lesson_page.dart';
 import 'package:flutter_education_app/features/nahw/nahw_models.dart';
+import 'package:flutter_education_app/features/nahw/nahw_path_views.dart';
 import 'package:flutter_education_app/features/nahw/nahw_review_page.dart';
 import 'package:flutter_education_app/features/nahw/nahw_roles.dart';
 import 'package:flutter_education_app/features/nahw/nahw_session.dart';
@@ -17,6 +18,8 @@ import 'package:flutter_education_app/features/nahw/nahw_test_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/fake_api.dart';
+import '../support/hubs_u2_demo.dart' show asStudent, bodyOf;
 import 'layout_harness.dart';
 import 'nahw_hub_demo.dart';
 
@@ -90,6 +93,13 @@ void main() {
       expect([for (final x in r.exercises) x.id], [1, 2, 3]);
       expect(r.exercises[1].answer['correct'], 'الفَصْلِ');
       expect(nahwHubRows(draw.questions, NahwHubResult.fromJson(nahwResultJson()), leave: {0}).exercises.map((e) => e.id), [2, 3]);
+    });
+
+    test('a question the student hid is left out, never wrong', () {
+      final json = nahwResultJson(score: 1);
+      (json['results'] as List)[1]['excluded'] = true;
+      final r = nahwHubRows(draw.questions, NahwHubResult.fromJson(json), leave: {1, 2});
+      expect([for (final x in r.results) (x.exerciseId, x.leftOut, x.graded)], [(1, false, true), (2, true, false)]);
     });
 
     test('a hidden exercise leaves the lesson', () {
@@ -191,6 +201,51 @@ void main() {
       expect(_k('nahw.result.2.why'), findsOneWidget);
       await _tap(tester, find.text('nh_test_again'.tr));
       expect(hub.draws, 2);
+    });
+
+    testWidgets('a question hidden during the test: the report first, no answer for it, drawn as left out', (tester) async {
+      mockRequestPlugins();
+      final student = await asStudent();
+      final sent = <Object?>[];
+      final api = FakeApi({
+        'POST /api/v1/me/question-reports': (o) {
+          sent.add(bodyOf(o)['ref']);
+          return {'source': 'nahw_exercise', 'ref': '121', 'refs': ['121'], 'hidden': true};
+        },
+      }, latency: Duration.zero)
+        ..install();
+      addTearDown(api.uninstall);
+      final result = nahwResultJson(score: 1)..['max_score'] = 2;
+      (result['results'] as List)[1].addAll({'excluded': true, 'answered': false, 'correct': false});
+      (result['results'] as List)[2]['correct'] = false;
+      final hub = FakeNahwHub()..result = result;
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 2400);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(student(layoutHost(NahwTestPage(level: _level(), api: hub), scaffold: false)));
+      await _pumps(tester);
+      await _tap(tester, _k('nahw.test.start'));
+      await _tap(tester, find.text('التشبيه'));
+      await _tap(tester, _k('nahw.next'));
+      // an answer already chosen goes with it
+      await _tap(tester, _k('nahw.fix.2.word.3'));
+      await _tap(tester, _k('nahw.fix.2.option.2'));
+      await _tap(tester, _k('nahw.hide'));
+      await _tap(tester, _k('hide_question_typo'));
+      await _tap(tester, _k('hide_question_send'));
+      await _tap(tester, _k('hide_question_close'));
+      expect(sent, ['121']);
+      await _tap(tester, find.text('True'));
+      await _tap(tester, _k('nahw.next'));
+      expect([for (final a in hub.submits.single.answers) a['key']], ['nahw_exercise:120', 'game_item:120']);
+      expect(find.textContaining('nh_left_out'.tr), findsOneWidget);
+      expect(_k('nahw.result.2.expected'), findsNothing);
+      expect(tester.widget<NahwResultCard>(find.byType(NahwResultCard)).max, 2, reason: "the server's total");
+      await _tap(tester, _k('nahw.result.2.toggle'));
+      expect(find.text('nh_left_out_why'.tr), findsOneWidget);
+      expect(_k('nahw.result.2.hide'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 6));
     });
 
     testWidgets('a dead token offers a new test', (tester) async {

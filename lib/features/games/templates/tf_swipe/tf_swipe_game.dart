@@ -45,8 +45,13 @@ class TfSwipeGame {
   TfSwipeGame({required this.session, required this.lang, this.onCue}) {
     _deck = QuickDeck([for (var i = 0; i < session.items.length; i++) if (playable(session.items[i])) i], gap: 6);
     total = _deck.length;
+    session.onLeave = pass;
     top = _deck.next();
-    if (top == null) phase = SwipePhase.outro;
+    if (top == null) {
+      phase = SwipePhase.outro;
+    } else {
+      session.show(top!.item);
+    }
   }
 
   static bool playable(GameItem i) => i.type == ItemType.trueFalse && i.body['answer'] is bool;
@@ -171,6 +176,14 @@ class TfSwipeGame {
     if (lost) _end();
   }
 
+  /// The learner hid this card: it goes aside with no answer and the next one comes.
+  void pass() {
+    if (top == null || lost || session.finished) return;
+    onCue?.call(SwipeCue.next);
+    _let(SwipeLeave.slide, 0, 0);
+    if (top == null) _end();
+  }
+
   void _commit(bool yes, double vx, double vy) {
     final t = top;
     if (t == null || !session.running) return;
@@ -228,7 +241,10 @@ class TfSwipeGame {
     _gvy = vy;
     _gvr = vx / card.width * 0.3 * _grab;
     _turned = turn;
+    session.deck.close();
+    _deck.drop(session.deck.isHidden);
     top = lost ? null : _deck.next();
+    if (top != null) session.show(top!.item, again: top!.again);
     turn = 0;
     x.jump(0);
     y.jump(0);
