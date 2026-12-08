@@ -18,10 +18,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase, AppReveal;
-import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroScroll, T2Scope;
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Columns, T2HeroScroll, T2Scope;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_actions.dart';
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_api.dart';
@@ -163,7 +164,8 @@ class TeacherTodoView extends StatefulWidget {
 
 class _TeacherTodoViewState extends State<TeacherTodoView> {
   String? _filter;
-  bool _showHidden = false;
+  /// null = as the width says: open beside the list, folded under it on a phone.
+  bool? _hiddenOpen;
 
   static const _groups = [TodoGroup.grading, TodoGroup.students, TodoGroup.schedule, TodoGroup.content, TodoGroup.requests];
 
@@ -176,8 +178,14 @@ class _TeacherTodoViewState extends State<TeacherTodoView> {
       };
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _page(context, box.maxWidth >= _kWide));
+
+  /// From here the done list and the note sit beside the tasks.
+  static const double _kWide = 900;
+
+  Widget _page(BuildContext context, bool wide) {
     final c = context.colors;
+    final open = _hiddenOpen ?? wide;
     final list = widget.list;
     final items = list?.items ?? const <TodoItem>[];
     final high = items.where((x) => x.isHigh).length;
@@ -206,20 +214,19 @@ class _TeacherTodoViewState extends State<TeacherTodoView> {
     } else if (list != null && !list.enabled) {
       body = [AppEmpty(icon: Icons.checklist_rounded, title: 'todo_off'.tr)];
     } else {
-      body = [
-        AppCard(
+      final tasks = AppCard(
           padding: const EdgeInsets.all(AppSpace.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (items.isNotEmpty) ...[
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(children: [
-                  AppChoiceChip(label: '${'todo_all'.tr} · ${items.length}', selected: filter == null, onTap: () => setState(() => _filter = null)),
+                  AppChoiceChip(label: '${'todo_all'.tr} ${appDigits('${items.length}')}', selected: filter == null, onTap: () => setState(() => _filter = null)),
                   for (final g in _groups)
                     if (present.contains(g)) ...[
                       const SizedBox(width: AppSpace.xs),
                       AppChoiceChip(
-                        label: '${_groupLabel(g)} · ${items.where((x) => x.group == g).length}',
+                        label: '${_groupLabel(g)} ${appDigits('${items.where((x) => x.group == g).length}')}',
                         selected: filter == g.name,
                         onTap: () => setState(() => _filter = filter == g.name ? null : g.name),
                       ),
@@ -254,6 +261,7 @@ class _TeacherTodoViewState extends State<TeacherTodoView> {
                         key: ValueKey('todo:${shown[i].key}'),
                         item: shown[i],
                         card: true,
+                        wide: wide,
                         busy: widget.busy.contains(shown[i].key),
                         onOpen: () => widget.onOpen(shown[i]),
                         onMenu: (m) => widget.onMenu(shown[i], m),
@@ -263,45 +271,77 @@ class _TeacherTodoViewState extends State<TeacherTodoView> {
                 ),
               ),
           ]),
-        ),
-        if ((list?.hidden ?? const []).isNotEmpty) ...[
-          _HiddenHeader(count: list!.hidden.length, open: _showHidden, onTap: () => setState(() => _showHidden = !_showHidden)),
-          // the folded list opens under its header (and closes) on the kit's ease-out, from where it is
-          AnimatedSize(
-            duration: AppMotion.of(context).base,
-            curve: AppEase.out,
-            alignment: AlignmentDirectional.topStart,
-            child: !_showHidden
-                ? const SizedBox(width: double.infinity)
-                : AppCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      for (var i = 0; i < list.hidden.length; i++) ...[
-                        if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, indent: kTodoRowIndent, color: c.divider),
-                        TodoRow(
-                          item: list.hidden[i],
-                          busy: widget.busy.contains(list.hidden[i].key),
-                          onRestore: () => widget.onRestore(list.hidden[i]),
-                        ),
-                      ],
-                    ]),
-                  ),
+        );
+      final hidden = list?.hidden ?? const <TodoItem>[];
+      final side = <Widget>[
+        if (hidden.isNotEmpty)
+          AppCard(
+            padding: const EdgeInsets.all(AppSpace.md),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _HiddenHeader(count: hidden.length, open: open, onTap: () => setState(() => _hiddenOpen = !open)),
+              // the folded list opens under its header (and closes) on the kit's ease-out, from where it is
+              AnimatedSize(
+                duration: AppMotion.of(context).base,
+                curve: AppEase.out,
+                alignment: AlignmentDirectional.topStart,
+                child: !open
+                    ? const SizedBox(width: double.infinity)
+                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        for (var i = 0; i < hidden.length; i++) ...[
+                          if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
+                          _HiddenRow(item: hidden[i], busy: widget.busy.contains(hidden[i].key), onRestore: () => widget.onRestore(hidden[i])),
+                        ],
+                      ]),
+              ),
+            ]),
           ),
-        ],
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.auto_awesome_outlined, size: AppIconSize.sm, color: c.textLight),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(child: Text('todo_how'.tr, style: AppType.meta(context).copyWith(height: 1.45))),
-        ]),
+        AppCard(
+          variant: AppCardVariant.flat,
+          title: AppConfig.lang == 'ar' ? 'كيف تُبنى القائمة؟' : 'How is the list built?',
+          action: Icon(Icons.info_outline_rounded, size: AppIconSize.md, color: c.textMedium),
+          child: Text('todo_how'.tr, style: AppType.meta(context).copyWith(height: 1.6)),
+        ),
       ];
+      body = [T2Columns(from: _kWide - AppSpace.xxl * 2, startFlex: 2, endFlex: 1, start: [tasks], end: side)];
     }
     return T2Scope(
       child: AppRefresh(
         onRefresh: widget.onRefresh,
-        child: T2HeroScroll(hero: hero, width: AppWidth.content, children: body),
+        child: T2HeroScroll(hero: hero, width: wide ? AppWidth.wide : AppWidth.content, children: body),
       ),
     );
   }
+}
+
+/// One done, snoozed or dismissed task: its name, what happened to it, Restore at the end.
+class _HiddenRow extends StatelessWidget {
+  const _HiddenRow({required this.item, required this.onRestore, this.busy = false});
+  final TodoItem item;
+  final VoidCallback onRestore;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        child: LayoutBuilder(builder: (context, box) {
+          final narrow = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 260;
+          final restore = AppButton.secondary(label: 'todo_restore'.tr, icon: Icons.undo_rounded, size: AppButtonSize.sm, onPressed: busy ? null : onRestore);
+          return Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: AppSpace.xxs),
+                AppStatusBadge(
+                  label: TodoRow.hiddenLabel(item),
+                  tone: switch (item.state) { 'done' => AppTone.success, 'snooze' => AppTone.warning, _ => AppTone.neutral },
+                ),
+                if (narrow) ...[const SizedBox(height: AppSpace.xs), restore],
+              ]),
+            ),
+            if (!narrow) ...[const SizedBox(width: AppSpace.xs), restore],
+          ]);
+        }),
+      );
 }
 
 class _HiddenHeader extends StatelessWidget {
@@ -325,7 +365,7 @@ class _HiddenHeader extends StatelessWidget {
             Icon(Icons.inventory_2_outlined, size: AppIconSize.md, color: c.textMedium),
             const SizedBox(width: AppSpace.xs),
             Expanded(
-              child: Text('todo_hidden_n'.tr.replaceAll('{n}', '$count'),
+              child: Text('todo_hidden_n'.tr.replaceAll('{n}', appDigits('$count')),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
             ),
             AnimatedRotation(

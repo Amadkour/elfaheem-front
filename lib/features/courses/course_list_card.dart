@@ -613,7 +613,7 @@ class CourseListCard extends StatelessWidget {
 
   /// The teacher's cover: the course picture, or the striped subject plate with its line glyph ([glyph] its size).
   Widget _teacherPicture(double glyph) => imageUrl.trim().isEmpty
-      ? _TeacherCover(subjectKey: courseSubjectKeyOf(title, subject: subject), seed: title, muted: coverMuted, glyph: glyph)
+      ? TeacherCourseCover(subjectKey: courseSubjectKeyOf(title, subject: subject), seed: title, muted: coverMuted, glyph: glyph)
       : _picture();
 
   /// The teacher's tile (Tea1Courses web): the striped cover full width on top with the status tag at its start and
@@ -864,12 +864,15 @@ class _RenderEqualHeightRow extends RenderBox
 /// The teacher's cover with no picture (Tea1Courses .t1-cover): the subject's colour in a two-stop gradient (the slate
 /// pair for a draft), fine diagonal stripes, a soft disc off the top end corner and the subject's line glyph at the
 /// bottom start. Decorative: never read out.
-class _TeacherCover extends StatelessWidget {
-  const _TeacherCover({required this.subjectKey, required this.seed, required this.muted, required this.glyph});
+class TeacherCourseCover extends StatelessWidget {
+  const TeacherCourseCover({super.key, required this.subjectKey, required this.seed, this.muted = false, required this.glyph, this.glyphAtEnd = false});
 
   final String subjectKey, seed;
   final bool muted;
   final double glyph;
+
+  /// The glyph at the bottom end (the home's tile, whose tag takes the start).
+  final bool glyphAtEnd;
 
   /// The disc (.t1-cover::after: 140 round, 50 above the top, 40 past the end).
   static const double _disc = 140, _discTop = 50, _discEnd = 40, _pad = 14;
@@ -898,7 +901,8 @@ class _TeacherCover extends StatelessWidget {
               child: DecoratedBox(decoration: BoxDecoration(color: c.onHero.withValues(alpha: .16), shape: BoxShape.circle)),
             ),
             PositionedDirectional(
-              start: _pad,
+              start: glyphAtEnd ? null : _pad,
+              end: glyphAtEnd ? _pad : null,
               bottom: _pad,
               child: Icon(courseSubjectIcon(subjectKey), size: glyph, color: c.onHero.withValues(alpha: .95)),
             ),

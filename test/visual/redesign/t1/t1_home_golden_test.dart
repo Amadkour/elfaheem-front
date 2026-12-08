@@ -59,7 +59,7 @@ void main() {
     (t) => render(
       t,
       'todo',
-      () => TeacherTodoView(list: t1TodoPage(), onRefresh: () async {}, onOpen: (_) {}, onMenu: (_, _) {}, onRestore: (_) {}),
+      () => Material(child: TeacherTodoView(list: t1TodoPage(), onRefresh: () async {}, onOpen: (_) {}, onMenu: (_, _) {}, onRestore: (_) {})),
     ),
   );
   testWidgets('t1 inbox', (t) => render(t, 'inbox', () => const InboxPage()));
@@ -74,7 +74,7 @@ void main() {
       () {
         final ar = AppConfig.lang == 'ar';
         return Material(
-          child: GoLiveSheetView(
+          child: T2Scope(child: GoLiveSheetView(
             courses: [
               GoLiveCourse(id: 1, title: ar ? 'الرياضيات ٣ ثانوي، أ' : 'Maths 3 S, A', students: 8),
               GoLiveCourse(id: 2, title: ar ? 'الفيزياء ٢ ثانوي' : 'Physics 2 S', students: 9),
@@ -95,7 +95,7 @@ void main() {
             onGo: () {},
             onClose: () {},
             onMeetNow: () {},
-          ),
+          )),
         );
       },
       scaffold: true,

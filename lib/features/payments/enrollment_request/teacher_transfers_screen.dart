@@ -10,6 +10,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_chip.dart' show EntityGuardedChip;
@@ -18,13 +19,17 @@ import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/utils/helpers.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart';
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroPage;
-import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
+import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale, AppReveal;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/admin/approvals/admin_transfer_review.dart' show AdminTransferReview;
 import 'package:flutter_education_app/features/admin/sup/sup_parts_fin.dart' show finMoney;
@@ -81,12 +86,11 @@ class _TransfersView extends StatelessWidget {
         pageKey: const ValueKey('transfer_requests'),
         title: 'transfer_requests_title'.tr,
         onRefresh: p.load,
-        width: AppWidth.content,
         hero: AppHero(
           title: 'transfer_requests_title'.tr,
           subtitle: 't1_hm_transfers_sub'.tr,
           stats: [
-            if (p.hasLoaded) AppHeroStat(value: '${p.items.length}', label: 't1_hm_tr_waiting'.tr),
+            if (p.hasLoaded) AppHeroStat(value: appDigits('${p.items.length}'), label: 't1_hm_tr_waiting'.tr),
             if (p.hasLoaded && p.items.isNotEmpty && currencies.length == 1)
               AppHeroStat(value: finMoney(total, currencies.first), label: 't1_hm_tr_total'.tr),
           ],
@@ -105,7 +109,6 @@ class _TransfersView extends StatelessWidget {
           else if (p.items.isEmpty)
             RequestStateView(icon: Icons.task_alt_rounded, message: 'no_pending_requests'.tr)
           else ...[
-            SwipeHintBanner(key: const ValueKey('transfer_requests.hint'), count: p.items.length),
             for (var i = 0; i < p.items.length; i++)
               // The screen's one entrance: the first requests settle in once per visit.
               AppReveal(
@@ -114,6 +117,9 @@ class _TransfersView extends StatelessWidget {
                 group: 'transfers',
                 child: _TransferCard(transfer: p.items[i]),
               ),
+            // dragging is a phone's way to answer: a wide window has the buttons in view
+            if (MediaQuery.sizeOf(context).width < Breakpoints.mobile)
+              SwipeHintBanner(key: const ValueKey('transfer_requests.hint'), count: p.items.length),
           ],
         ],
       ),
@@ -219,169 +225,199 @@ class _TransferCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
 
+    final x = transfer;
+    final kit = c.kit;
+    final method = x.isBankTransfer ? 'transfer_bank_title'.tr : 'transfer_instapay_title'.tr;
+    final fees = x.fees == null ? null : x.fees!.platformFee + x.fees!.vatOnPlatform + x.fees!.gatewayFee;
+
+    final badge = AppStatusBadge(label: method, tone: x.isBankTransfer ? AppTone.info : AppTone.brand);
+    Widget whoRow(bool narrow) => Row(children: [
+      RequestAvatar(name: x.studentName),
+      AppSpace.gapSm,
+      Expanded(
+        // D-290: a teacher and an admin both read this queue, so the server says per mention whether the record opens
+        // (POST /entities/access, one request for the whole list)
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          EntityGuardedChip(EntityRef(EntityKind.student, x.studentId, label: x.studentName), maxWidth: AppWidth.chip),
+          EntityGuardedChip(EntityRef(EntityKind.course, x.courseId, label: x.courseName), maxWidth: AppWidth.chip),
+          if (narrow) badge,
+        ]),
+      ),
+      if (!narrow) ...[AppSpace.gapXs, badge],
+    ]);
+    // the method's badge goes under the names on a small phone
+    final who = LayoutBuilder(builder: (context, box) => whoRow(box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < AppWidth.chip * 1.5));
+    final facts = _FactGrid(facts: [
+      ('sender_name_label'.tr, x.senderName, false),
+      if (x.senderPhone?.isNotEmpty ?? false) ('sender_phone_short'.tr, x.senderPhone!, true),
+      if (x.transferReference?.isNotEmpty ?? false) ('reference_number'.tr, x.transferReference!, true),
+      (t('وصل', 'Received'), AppTime.friendly(x.submittedAt), false),
+    ]);
+    final money = Container(
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(
+        color: kit.well,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: kit.line, width: AppBorder.hairline),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (x.plan != null) _MoneyLine('plan_label'.tr, PlanKeys.titleKey(x.plan!).tr),
+        if (x.coursePrice != null) _MoneyLine('transfer_course_price'.tr, finMoney(x.coursePrice!, x.currency)),
+        if (fees != null) _MoneyLine('transfer_fees_total'.tr, finMoney(fees, x.currency)),
+        if (x.plan != null || x.coursePrice != null || fees != null) Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: kit.line),
+        _MoneyLine(t('المطلوب تحويله', 'To be transferred'), finMoney(x.amount, x.currency), strong: true),
+      ]),
+    );
+    final proof = _ProofImage(key: const ValueKey('transfer_requests.proof_image'), url: x.proofImageUrl, onTap: () => _openImage(context));
+
     return SwipeRequestCard(
-      itemId: transfer.paymentId,
+      itemId: x.paymentId,
       onApprove: () => _approve(context),
       onReject: () => _reject(context),
-      onRemoved: () => context.read<TeacherTransfersProvider>().removeItem(
-        transfer.paymentId,
-      ),
-      builder: (context, ctl) => RequestCardShell(
-        busy: ctl.busy,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Header: student, course, amount ──
-            Row(
-              children: [
-                RequestAvatar(name: transfer.studentName),
-                AppSpace.gapSm,
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // D-290: a teacher and an admin both read this queue, so the server says per mention
-                      // whether the record opens (POST /entities/access, one request for the whole list).
-                      EntityGuardedChip(
-                        EntityRef(EntityKind.student, transfer.studentId, label: transfer.studentName),
-                        maxWidth: AppWidth.chip,
-                      ),
-                      EntityGuardedChip(
-                        EntityRef(EntityKind.course, transfer.courseId, label: transfer.courseName),
-                        maxWidth: AppWidth.chip,
-                      ),
-                    ],
-                  ),
-                ),
-                AppSpace.gapXs,
-                Flexible(child: _AmountPill(
-                  amount: transfer.amount,
-                  currency: transfer.currency,
-                )),
-              ],
+      onRemoved: () => context.read<TeacherTransfersProvider>().removeItem(x.paymentId),
+      builder: (context, ctl) {
+        final actions = _Answer(key: const ValueKey('transfer_requests.actions'), ctl: ctl);
+        return AnimatedOpacity(
+          duration: AppMotion.of(context).base,
+          opacity: ctl.busy ? 0.65 : 1,
+          child: AppCard(
+            padding: const EdgeInsets.all(AppSpace.md),
+            // the design's card: the receipt · who sent it · the amounts and the answer; one under another on a phone
+            child: LayoutBuilder(
+              builder: (context, box) => box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= _wide
+                  ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(flex: 4, child: proof),
+                      AppSpace.gapMd,
+                      Expanded(flex: 8, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [who, AppSpace.gapSm, facts])),
+                      AppSpace.gapMd,
+                      Expanded(flex: 6, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [money, AppSpace.gapSm, actions])),
+                    ])
+                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      proof,
+                      AppSpace.gapMd,
+                      who,
+                      AppSpace.gapSm,
+                      facts,
+                      AppSpace.gapSm,
+                      money,
+                      AppSpace.gapSm,
+                      actions,
+                    ]),
             ),
-            AppSpace.gapMd,
-
-            // ── Transfer details: a quiet input-tone well on the paper card (tone, not a tinted wash) ──
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppSpace.sm),
-              decoration: BoxDecoration(
-                color: c.inputBg,
-                borderRadius: AppRadius.controlAll,
-                border: Border.all(color: c.divider, width: AppBorder.hairline),
-              ),
-              child: Column(
-                children: [
-                  RequestInfoRow(
-                    icon: transfer.isBankTransfer
-                        ? Icons.account_balance_rounded
-                        : Icons.bolt_rounded,
-                    label: 'payment_method_title'.tr,
-                    value: transfer.isBankTransfer
-                        ? 'transfer_bank_title'.tr
-                        : 'transfer_instapay_title'.tr,
-                  ),
-                  if (transfer.plan != null) ...[
-                    AppSpace.gapXs,
-                    RequestInfoRow(
-                      icon: Icons.event_available_rounded,
-                      label: 'plan_label'.tr,
-                      value: PlanKeys.titleKey(transfer.plan!).tr,
-                    ),
-                  ],
-                  if (transfer.coursePrice != null) ...[
-                    AppSpace.gapXs,
-                    RequestInfoRow(
-                      icon: Icons.sell_outlined,
-                      label: 'transfer_course_price'.tr,
-                      value:
-                          finMoney(transfer.coursePrice!, transfer.currency),
-                    ),
-                  ],
-                  if (transfer.fees != null) ...[
-                    AppSpace.gapXs,
-                    RequestInfoRow(
-                      icon: Icons.receipt_long_outlined,
-                      label: 'transfer_fees_total'.tr,
-                      value:
-                          finMoney(transfer.fees!.platformFee + transfer.fees!.vatOnPlatform + transfer.fees!.gatewayFee, transfer.currency),
-                    ),
-                  ],
-                  AppSpace.gapXs,
-                  RequestInfoRow(
-                    icon: Icons.person_outline_rounded,
-                    label: 'sender_name_label'.tr,
-                    value: transfer.senderName,
-                  ),
-                  if (transfer.senderPhone?.isNotEmpty ?? false) ...[
-                    AppSpace.gapXs,
-                    RequestInfoRow(
-                      icon: Icons.phone_outlined,
-                      label: 'sender_phone_short'.tr,
-                      value: transfer.senderPhone!,
-                      copyable: true,
-                    ),
-                  ],
-                  if (transfer.transferReference?.isNotEmpty ?? false) ...[
-                    AppSpace.gapXs,
-                    RequestInfoRow(
-                      icon: Icons.tag_rounded,
-                      label: 'reference_number'.tr,
-                      value: transfer.transferReference!,
-                      copyable: true,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            AppSpace.gapSm,
-
-            // ── Proof image ──
-            _ProofImage(
-              key: const ValueKey('transfer_requests.proof_image'),
-              url: transfer.proofImageUrl,
-              onTap: () => _openImage(context),
-            ),
-            AppSpace.gapMd,
-
-            RequestActionButtons(
-              key: const ValueKey('transfer_requests.actions'),
-              ctl: ctl,
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
+
+  static const double _wide = 860;
 }
 
-class _AmountPill extends StatelessWidget {
-  const _AmountPill({required this.amount, required this.currency});
-
-  final double amount;
-  final String currency;
+/// Accept (green) and Reject beside each other.
+class _Answer extends StatelessWidget {
+  const _Answer({super.key, required this.ctl});
+  final SwipeCardController ctl;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-        decoration: BoxDecoration(
-          borderRadius: AppRadius.controlAll,
-          color: c.blockSky,
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            finMoney(amount, currency),
-            maxLines: 1,
-            style: AppType.figure(context).copyWith(color: c.blockInk),
+    final ok = context.colors.kit.ok;
+    final fill = ensureContrast(ok.color, [context.colors.onHero]);
+    return Row(children: [
+      Expanded(
+        child: AppPressScale(
+          child: Material(
+            color: fill,
+            shape: const StadiumBorder(),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: ctl.busy ? null : ctl.approve,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppTouch.min),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(Icons.check_rounded, size: AppIconSize.sm, color: context.colors.onHero),
+                  AppSpace.gapXs,
+                  Flexible(
+                    child: Text('request_accept'.tr,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: context.colors.onHero, fontWeight: FontWeight.w700)),
+                  ),
+                ]),
+              ),
+            ),
           ),
         ),
       ),
+      AppSpace.gapSm,
+      Expanded(
+        child: AppButton.danger(
+          dangerOutline: true,
+          expand: true,
+          onPressed: ctl.busy ? null : ctl.reject,
+          icon: Icons.close_rounded,
+          label: 'request_reject'.tr,
+        ),
+      ),
+    ]);
+  }
+}
+
+/// The sender's facts two by two: the name over its value; a copyable one copies on a tap.
+class _FactGrid extends StatelessWidget {
+  const _FactGrid({required this.facts});
+  final List<(String label, String value, bool copy)> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget cell((String, String, bool) f) {
+      final body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(f.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+        Text(f.$2,
+            textDirection: f.$3 ? TextDirection.ltr : null,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
+      ]);
+      if (!f.$3) return Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs), child: body);
+      return Tooltip(
+        message: t('نسخ', 'Copy'),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+          onTap: () {
+            Clipboard.setData(ClipboardData(text: f.$2));
+            showAppNotice(t('تم النسخ', 'Copied'));
+          },
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs), child: body),
+        ),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (var i = 0; i < facts.length; i += 2) ...[
+        if (i > 0) AppSpace.gapXs,
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: cell(facts[i])),
+          AppSpace.gapSm,
+          Expanded(child: i + 1 < facts.length ? cell(facts[i + 1]) : const SizedBox.shrink()),
+        ]),
+      ],
+    ]);
+  }
+}
+
+class _MoneyLine extends StatelessWidget {
+  const _MoneyLine(this.label, this.value, {this.strong = false});
+  final String label, value;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = strong ? AppType.row(context).copyWith(fontWeight: FontWeight.w800) : AppType.meta(context).copyWith(color: context.colors.textDark);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+      child: Row(children: [
+        Expanded(child: Text(label, style: strong ? style : AppType.meta(context))),
+        AppSpace.gapXs,
+        Text(value, maxLines: 1, style: style),
+      ]),
     );
   }
 }

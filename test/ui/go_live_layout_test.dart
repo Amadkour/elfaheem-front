@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_switch.dart';
+import 'package:flutter_education_app/design/app_tiles.dart' show AppIconBox;
 import 'package:flutter_education_app/features/home/teacher/go_live.dart';
 import 'package:flutter_education_app/features/home/teacher/go_live_sheet.dart';
 import 'package:flutter_education_app/features/sessions/teacher/model/live_response_model.dart';
@@ -135,14 +136,13 @@ void main() {
 
   testWidgets('sheet: the Record switch uses the app primary track, only its dot is red (M22)', (tester) async {
     await tester.pumpWidget(layoutHost(_view(suggestion: _scheduled)));
-    final tile = tester.widget<AppSwitchTile>(find.widgetWithText(AppSwitchTile, 'Record this session'));
-    expect(tile.activeColor, isNull, reason: 'no red track: AppSwitch falls back to the primary colour');
-    final ctx = tester.element(find.byType(AppSwitchTile));
-    // Recording starts off (D-1503): the dot is quiet until the host turns it on, then red.
-    expect(tile.value, isFalse);
-    expect(tile.iconColor, ctx.colors.textLight);
+    AppIconBox box() => tester.widget<AppIconBox>(find.ancestor(of: find.byIcon(Icons.radio_button_checked_rounded), matching: find.byType(AppIconBox)));
+    // Recording starts off (D-1503): the glyph is quiet until the host turns it on, then the live red.
+    expect(tester.widget<AppSwitch>(find.byType(AppSwitch).first).value, isFalse);
+    expect(box().tone, isNull);
     await tester.pumpWidget(layoutHost(_view(suggestion: _scheduled, record: true)));
-    expect(tester.widget<AppSwitchTile>(find.widgetWithText(AppSwitchTile, 'Record this session')).iconColor, ctx.colors.danger);
+    expect(tester.widget<AppSwitch>(find.byType(AppSwitch).first).value, isTrue);
+    expect(box().tone?.color, tester.element(find.byType(AppIconBox).first).colors.kit.live.color);
     await tester.pumpWidget(const SizedBox());
   });
 

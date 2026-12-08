@@ -178,6 +178,11 @@ TodoList t1TodoPage() => TodoList(
         t1Todo('students:1', 'at_risk', 'medium', 'تابع طلاب معرّضين للتعثر', 'Check on students at risk', 'غابوا عن أغلب الدروس.', 'They missed most lessons.', days: 2),
         t1Todo('content:1', 'materials_missing', 'low', 'أضف ملف حصة الأسبوع', "Add the week's lesson file", 'ما فيه مواد للحصة القادمة.', 'No materials for the next class.', days: 1),
       ],
+      hidden: [
+        t1Todo('h:1', 'enrollment_requests', 'low', 'راجع طلبات الالتحاق', 'Review the join requests', '', '').withState('done'),
+        t1Todo('h:2', 'attendance_missing', 'low', 'حضور حصة الأحد', "Sunday's attendance", '', '').withState('snooze'),
+        t1Todo('h:3', 'materials_missing', 'low', 'دورة الكيمياء هادئة', 'The chemistry course is quiet', '', '').withState('dismiss'),
+      ],
     );
 
 /// The meeting links of the demo day: one live, two coming, one ended.

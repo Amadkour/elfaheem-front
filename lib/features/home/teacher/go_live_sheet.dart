@@ -23,7 +23,9 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitTone;
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
@@ -34,8 +36,10 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/calendar/calendar_meeting.dart' show startQuickMeeting;
 import 'package:flutter_education_app/features/live/live_room_host.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/features/live/room/join_args.dart';
 import 'package:flutter_education_app/features/home/teacher/go_live.dart';
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show TeacherCourseCover, courseSubjectKeyOf;
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -390,7 +394,7 @@ Future<void> openGoLive(
     api: api ?? RemoteGoLiveApi(),
     onSave: (p) => _savePrefs(userId, p),
   );
-  final result = await showGoLiveSheet(context, sheet);
+  final result = await showGoLiveSheet(context, T2Scope(child: sheet));
   if (!context.mounted) return;
   if (result is GoLiveLaunch) {
     await launchGoLive(context, result, api: api);
@@ -675,7 +679,7 @@ class GoLiveSheetView extends StatelessWidget {
               selected: useSuggestion,
               onTap: onUseSuggestion == null ? null : () => onUseSuggestion!(true),
               icon: s.live ? Icons.sensors_rounded : Icons.event_available_rounded,
-              tone: s.live ? c.live : c.primary,
+              tone: s.live ? c.live : AppAreaScope.of(context).mark,
               title: s.title.isEmpty ? t('حصة اليوم', "Today's class") : s.title,
               subtitle: _suggestionLine(s, now ?? DateTime.now().toUtc()),
               badge: s.live ? t('مباشر الآن', 'Live now') : t('في موعدها', 'On schedule'),
@@ -687,7 +691,7 @@ class GoLiveSheetView extends StatelessWidget {
             selected: !useSuggestion || s == null,
             onTap: onUseSuggestion == null || s == null ? null : () => onUseSuggestion!(false),
             icon: Icons.bolt_rounded,
-            tone: c.primary,
+            tone: AppAreaScope.of(context).mark,
             title: t('حصة مباشرة جديدة الآن', 'New live session now'),
             subtitle: t('تُضاف إلى حصص الدورة وتبدأ فورًا', "Added to the course's sessions, starts right away"),
             child: !useSuggestion || s == null
@@ -715,38 +719,36 @@ class GoLiveSheetView extends StatelessWidget {
           ),
         ],
         _Label(t('قبل تدخل', 'Before you go in'), first: false),
-        if (!rejoin)
-          AppSwitchTile(
-            icon: Icons.fiber_manual_record_rounded,
-            // the switch keeps the app's primary track (M22); only the small dot says "recording" in red
-            iconColor: record ? c.danger : c.textLight,
-            title: t('سجّل الحصة', 'Record this session'),
-            subtitle: t('يشاهدها الطلاب لاحقًا من صفحة الدورة', 'Students can watch it later from the course'),
-            value: record,
-            onChanged: busy ? null : onRecord,
-          ),
-        const SizedBox(height: AppSpace.xs),
-        Row(children: [
-          Expanded(
-            child: _DeviceToggle(
-              on: camera,
-              iconOn: Icons.videocam_rounded,
-              iconOff: Icons.videocam_off_rounded,
-              label: camera ? t('الكاميرا مفعّلة', 'Camera on') : t('الكاميرا مغلقة', 'Camera off'),
+        Container(
+          decoration: BoxDecoration(borderRadius: AppRadius.cardAll, border: Border.all(color: c.kit.line, width: AppBorder.strong)),
+          child: Column(children: [
+            if (!rejoin) ...[
+              _SwitchRow(
+                icon: Icons.radio_button_checked_rounded,
+                tone: record ? c.kit.live : null,
+                title: t('سجّل الحصة', 'Record this session'),
+                subtitle: t('يشاهدها الطلاب لاحقًا من صفحة الدورة', 'Students can watch it later from the course'),
+                value: record,
+                onChanged: busy ? null : onRecord,
+              ),
+              Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line, indent: AppSpace.sm, endIndent: AppSpace.sm),
+            ],
+            _SwitchRow(
+              icon: camera ? Icons.videocam_outlined : Icons.videocam_off_outlined,
+              title: camera ? t('الكاميرا مفعّلة', 'Camera on') : t('الكاميرا مغلقة', 'Camera off'),
+              value: camera,
               onChanged: busy ? null : onCamera,
             ),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(
-            child: _DeviceToggle(
-              on: mic,
-              iconOn: Icons.mic_rounded,
-              iconOff: Icons.mic_off_rounded,
-              label: mic ? t('الميكروفون مفعّل', 'Mic on') : t('الميكروفون مغلق', 'Mic off'),
+            Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line, indent: AppSpace.sm, endIndent: AppSpace.sm),
+            _SwitchRow(
+              icon: mic ? Icons.mic_none_rounded : Icons.mic_off_outlined,
+              title: mic ? t('الميكروفون مفعّل', 'Mic on') : t('الميكروفون مغلق', 'Mic off'),
+              subtitle: mic ? null : t('يمكنك تشغيله من داخل الغرفة', 'You can turn it on in the room'),
+              value: mic,
               onChanged: busy ? null : onMic,
             ),
-          ),
-        ]),
+          ]),
+        ),
         if (error != null) ...[
           const SizedBox(height: AppSpace.md),
           AppBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
@@ -806,7 +808,7 @@ String _suggestionLine(GoLiveSuggestion s, DateTime now) {
       : (end != null && now.isBefore(end)
           ? t('جارية الآن', 'running now')
           : t('منذ {d}', '{d} ago').replaceAll('{d}', homeDurationText(mins.abs().clamp(1, 600))));
-  return '$range · $when';
+  return appDigits('$range${t('، ', ', ')}$when');
 }
 
 /// The sheet's masthead: a live-red mark on its own tint, the editorial title, one line of direction, Close. No
@@ -905,7 +907,7 @@ class _CoursePicker extends StatelessWidget {
 }
 
 /// A course to pick: paper on a warm hairline; picked = the emerald ring and its check. A course without a cover
-/// shows its initial on its own block tone (a course keeps its tone everywhere: [AppBlockTone.forKey]).
+/// shows the striped subject cover every teacher course wears.
 class _CourseCard extends StatelessWidget {
   const _CourseCard({required this.course, required this.selected, this.onTap});
   final GoLiveCourse course;
@@ -916,9 +918,7 @@ class _CourseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final r = AppRadius.cardAll;
-    final ring = appInk(context, c.primary);
-    final block = AppBlockColors.of(context, AppBlockTone.forKey('course:${course.id}'));
-    final initial = course.title.trim().isEmpty ? '·' : course.title.trim().characters.first.toUpperCase();
+    final ring = AppAreaScope.of(context).mark;
     final motion = AppMotion.of(context).fast;
     return Semantics(
       selected: selected,
@@ -940,7 +940,7 @@ class _CourseCard extends StatelessWidget {
                 border: Border.all(color: selected ? ring : c.divider, width: selected ? AppBorder.focus : AppBorder.hairline),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                // the cover (or the course's own block tone with its initial) with the check on it
+                // the cover with the check on it
                 ClipRRect(
                   borderRadius: AppRadius.chipAll,
                   child: SizedBox(
@@ -948,20 +948,17 @@ class _CourseCard extends StatelessWidget {
                     child: Stack(fit: StackFit.expand, children: [
                       course.imageUrl.isNotEmpty
                           ? AppNetworkImage(url: course.imageUrl, width: double.infinity, height: AppTouch.min + AppSpace.md)
-                          : ColoredBox(
-                              color: block.surface,
-                              child: Center(child: Text(initial, style: AppType.headline(context).copyWith(color: block.ink))),
-                            ),
+                          : TeacherCourseCover(subjectKey: courseSubjectKeyOf(course.title), seed: course.title, muted: !course.published, glyph: AppIconSize.md),
                       PositionedDirectional(
                         top: AppSpace.xs,
-                        start: AppSpace.xs,
+                        end: AppSpace.xs,
                         child: AnimatedOpacity(
                           opacity: selected ? 1 : 0,
                           duration: motion,
                           child: Container(
                             width: AppIconSize.lg,
                             height: AppIconSize.lg,
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: ensureContrast(c.primaryFill, [c.onHero])),
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: ensureContrast(c.kit.ok.color, [c.onHero])),
                             child: Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero),
                           ),
                         ),
@@ -1092,50 +1089,35 @@ class _Radio extends StatelessWidget {
   }
 }
 
-/// Camera / microphone to start with: the emerald tint when on, the quiet input well when off.
-class _DeviceToggle extends StatelessWidget {
-  const _DeviceToggle({required this.on, required this.iconOn, required this.iconOff, required this.label, this.onChanged});
-  final bool on;
-  final IconData iconOn, iconOff;
-  final String label;
+/// A choice made before going in (Tea1Home golive): the glyph, what it is now, the switch at the end.
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({required this.icon, required this.title, required this.value, required this.onChanged, this.subtitle, this.tone});
+  final IconData icon;
+  final KitTone? tone;
+  final String title;
+  final String? subtitle;
+  final bool value;
   final ValueChanged<bool>? onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final r = AppRadius.controlAll;
-    final tint = appTintOn(context, c.primary);
-    final ink = on ? appInkOn(context, c.primary, tint) : c.textMedium;
-    return Semantics(
-      toggled: on,
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: AppPressScale(
-        enabled: onChanged != null,
-        child: Material(
-          color: on ? tint : c.inputBg,
-          borderRadius: r,
-          child: InkWell(
-            borderRadius: r,
-            onTap: onChanged == null ? null : () => onChanged!(!on),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: AppTouch.min),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-              decoration: BoxDecoration(borderRadius: r, border: Border.all(color: on ? ink.withValues(alpha: 0.35) : c.divider, width: AppBorder.hairline)),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(on ? iconOn : iconOff, size: AppIconSize.md, color: ink),
-                const SizedBox(width: AppSpace.xs),
-                Flexible(
-                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
-                ),
+  Widget build(BuildContext context) => InkWell(
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          child: Row(children: [
+            AppIconBox(icon: icon, tone: tone ?? (value ? AppAreaScope.of(context).tone : null)),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
+                if (subtitle != null) Text(subtitle!, style: AppType.meta(context)),
               ]),
             ),
-          ),
+            const SizedBox(width: AppSpace.xs),
+            AppSwitch(value: value, onChanged: onChanged),
+          ]),
         ),
-      ),
-    );
-  }
+      );
 }
 
 /// The sheet's one big action: the solid live red at the phone hero height (56), the label in the button role.
