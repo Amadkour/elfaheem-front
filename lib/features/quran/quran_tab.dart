@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuFramed;
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -697,7 +698,7 @@ class _TeacherInitial extends StatelessWidget {
       width: AppDashSize.avatarSm,
       height: AppDashSize.avatarSm,
       alignment: Alignment.center,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: tone.color),
+      decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [tone.color, tone.ink])),
       child: Text(name.trim().isEmpty ? '?' : name.trim().characters.first,
           style: AppType.bodyStrong(context).copyWith(fontSize: AppDashSize.avatarSm * 0.42, color: c.onHero)),
     );
@@ -741,14 +742,14 @@ class QuranTeacherCard extends StatelessWidget {
             ? AppStatusBadge(label: t('لا برامج متاحة الآن', 'No programs open now'), icon: Icons.event_busy_rounded, dense: true)
             : AppButton(
                 label: 's7q_profile'.tr,
-                variant: AppButtonVariant.ghost,
+                variant: AppButtonVariant.secondary,
                 size: AppButtonSize.sm,
                 onPressed: onTap,
               );
-    return AppCard(
+    return StuFramed(
       key: ValueKey('quran.teacher.${tr.userId}'),
-      variant: AppCardVariant.flat,
       padding: AppSpace.card,
+      color: blocked || noPrograms ? c.kit.well : null,
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
@@ -805,7 +806,7 @@ class QuranTeacherCard extends StatelessWidget {
           Expanded(
             child: price == null
                 ? const SizedBox.shrink()
-                : Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                : Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: AppSpace.xs),
           Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, child: end)),

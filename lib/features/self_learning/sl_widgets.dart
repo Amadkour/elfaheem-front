@@ -13,6 +13,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuFramed;
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart' show keptOnDeviceText;
@@ -150,7 +151,12 @@ class _RingPainter extends CustomPainter {
 
 /// Today's lesson. [short] cuts the body to a few lines (a tab's section). One entrance per route (AppReveal).
 class SlLessonCard extends StatelessWidget {
-  const SlLessonCard({super.key, required this.item, this.onGotIt, this.busy = false, this.short = false, this.index = 0});
+  const SlLessonCard({super.key, required this.item, this.onGotIt, this.busy = false, this.short = false, this.index = 0, this.page = false, this.onClose});
+
+  /// The lesson alone on the page (Stu2Quran mode=lesson): a raised card, the text in parts (an ayah in its box, an
+  /// example as a tip), "Got it" across, and [onClose] back to today's list.
+  final bool page;
+  final VoidCallback? onClose;
 
   final SlItem item;
   final VoidCallback? onGotIt;
@@ -158,10 +164,74 @@ class SlLessonCard extends StatelessWidget {
   final bool short;
   final int index;
 
+  Widget _page(BuildContext context, String body) {
+    final c = context.colors;
+    final mint = c.kit.accent(AppAccent.mint);
+    Widget part(String line) {
+      final ayah = RegExp(r'^[«﴿](.+)[»﴾][.،]?$').firstMatch(line);
+      if (ayah != null) {
+        return Container(
+          width: double.infinity,
+          padding: AppSpace.card,
+          decoration: BoxDecoration(
+              color: c.kit.warmTone.tint.withValues(alpha: .4),
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              border: Border.all(color: c.kit.line, width: AppBorder.hairline)),
+          child: Text(ayah.group(1)!,
+              textAlign: TextAlign.center, textDirection: TextDirection.rtl, style: AppType.headline(context).copyWith(height: 1.9)),
+        );
+      }
+      if (line.startsWith('مثال') || line.startsWith('تذكّر') || line.startsWith('Example')) {
+        return Container(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          decoration: BoxDecoration(color: mint.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.lightbulb_outline_rounded, size: AppIconSize.md, color: mint.ink),
+            AppSpace.gapXs,
+            Expanded(child: Text(line, textDirection: slTextDirection(line), style: AppType.body(context).copyWith(color: mint.ink, height: 1.7))),
+          ]),
+        );
+      }
+      return Text(line, textDirection: slTextDirection(line), style: AppType.body(context).copyWith(color: c.textDark, height: 1.9));
+    }
+
+    return AppCard(
+      key: ValueKey('sl.lesson.${item.id}'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          AppStatusBadge(label: slSubjectLabel(item.subject), accent: slSubjectAccent(item.subject), dense: true),
+          const Spacer(),
+          if (onClose != null)
+            AppIconButton(
+                key: const ValueKey('sl.lesson.close'),
+                icon: Icons.close_rounded,
+                tooltip: t('رجوع إلى دروس اليوم', "Back to today's lessons"),
+                onPressed: onClose),
+        ]),
+        AppSpace.gapXs,
+        Text(item.title, textDirection: slTextDirection(item.title), style: AppType.headline(context)),
+        for (final l in body.split('\n').map((x) => x.trim()).where((x) => x.isNotEmpty)) ...[AppSpace.gapMd, part(l)],
+        if (onGotIt != null) ...[
+          AppSpace.gapMd,
+          AppButton.primary(
+            key: ValueKey('sl.gotit.${item.id}'),
+            label: t('فهمت', 'Got it'),
+            icon: Icons.check_rounded,
+            size: AppButtonSize.lg,
+            expand: true,
+            busy: busy,
+            onPressed: busy ? null : onGotIt,
+          ),
+        ],
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final body = item.plainBody;
+    if (page) return _page(context, body);
     return AppReveal(
       group: 'sl.lesson',
       index: index,
@@ -206,6 +276,55 @@ class SlLessonCard extends StatelessWidget {
             ),
           ],
         ]),
+      ),
+    );
+  }
+}
+
+/// The tone of a subject's lesson.
+AppAccent slSubjectAccent(String s) => switch (s) {
+      'tajweed' => AppAccent.grape,
+      'fiqh' => AppAccent.sun,
+      'nahw' => AppAccent.lime,
+      _ => AppAccent.mint,
+    };
+
+/// One lesson of today's list: the glyph on its tone, the title and subject, "New".
+class SlLessonTile extends StatelessWidget {
+  const SlLessonTile({super.key, required this.item, this.onTap, this.index = 0});
+
+  final SlItem item;
+  final VoidCallback? onTap;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final mint = c.kit.accent(AppAccent.mint);
+    return AppReveal(
+      group: 'sl.lesson',
+      index: index,
+      child: Semantics(
+        button: onTap != null,
+        child: StuFramed(
+          key: ValueKey('sl.lesson.${item.id}'),
+          padding: AppSpace.card,
+          color: mint.tint.withValues(alpha: .35),
+          edge: mint.color.withValues(alpha: .4),
+          onTap: onTap,
+          child: Row(children: [
+            AppIconBox(icon: Icons.menu_book_outlined, tone: c.kit.accent(slSubjectAccent(item.subject))),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(item.title, textDirection: slTextDirection(item.title), style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
+                Text(slSubjectLabel(item.subject), style: AppType.meta(context)),
+              ]),
+            ),
+            const SizedBox(width: AppSpace.xs),
+            AppStatusBadge(label: t('جديد', 'New'), accent: AppAccent.sun, dense: true),
+          ]),
+        ),
       ),
     );
   }
