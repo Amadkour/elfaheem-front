@@ -666,7 +666,7 @@ class _PhoneBtn extends StatelessWidget {
         width: 72,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Material(
-            color: bg.withValues(alpha: onTap == null ? 0.4 : 1),
+            color: onTap == null ? bg.withValues(alpha: bg.a * 0.4) : bg,
             shape: const CircleBorder(side: BorderSide(color: LivePalette.glassBorder)),
             child: InkWell(
               customBorder: const CircleBorder(),
