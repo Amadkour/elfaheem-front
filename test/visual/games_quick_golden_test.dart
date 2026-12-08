@@ -155,7 +155,7 @@ void main() {
       await until(t, () => g.phase == SwipePhase.lesson);
       await frames(t, 40);
       await snap('tf_swipe/lesson_$w');
-      g.go();
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
       while (g.phase != SwipePhase.ending && g.phase != SwipePhase.outro) {
         await frames(t, 40);
         if (g.top == null) break;
@@ -204,8 +204,7 @@ void main() {
       await until(t, () => g.phase == RushPhase.lesson);
       await frames(t, 30);
       await snap('quiz_rush/lesson_$w');
-      g.go();
-      t.state<QuizRushViewState>(find.byType(QuizRushView)).wake();
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
       await until(t, () => g.seconds.value < 4.1 && g.phase == RushPhase.ask);
       await snap('quiz_rush/last_seconds_$w');
       await until(t, () => g.phase == RushPhase.outro);

@@ -118,6 +118,8 @@ class QuizRushViewState extends State<QuizRushView> with SingleTickerProviderSta
     wake();
   }
 
+  final GlobalKey _fuse = GlobalKey();
+
   /// The middle of [key] in the burst layer.
   Offset _at(GlobalKey key) {
     final box = key.currentContext?.findRenderObject(), root = _root.currentContext?.findRenderObject();
@@ -140,20 +142,20 @@ class QuizRushViewState extends State<QuizRushView> with SingleTickerProviderSta
           ..ring(at, _look.gold, reach: 80)
           ..sparks(at, _look.sparks, n: 12 + 2 * g.times, lean: const Offset(0, -120));
         if (g.timed) {
-          burst.say(at - const Offset(0, AppSpace.sm), gt(g.fast ? 'hub_rush_fast' : 'hub_rush_gain', {'n': appNumber(g.time)}), color: _look.gold, edge: _look.ink, size: 30);
+          burst.say(_under(clock: true), gt(g.fast ? 'hub_rush_fast' : 'hub_rush_gain', {'n': appNumber(g.time)}), color: _look.gold, edge: _look.ink, size: 30);
         } else if (!_look.calm) {
           burst.say(at, '+${appNumber(g.gained)}', color: _look.gold, edge: _look.ink, size: 30);
         }
       case RushCue.level:
         play(sound: GameSound.combo, buzz: GameHaptic.medium);
-        burst.say(_middle, gt('hub_rush_level', {'n': appNumber(g.level)}), color: _look.paper, edge: _look.ink, size: 40);
+        burst.say(_under(), gt('hub_rush_level', {'n': appNumber(g.level)}), color: _look.paper, edge: _look.ink, size: 34);
       case RushCue.saved:
         play(sound: GameSound.combo, buzz: GameHaptic.medium);
-        burst.say(_middle, translate('hub_rush_saved'), color: _look.paper, edge: _look.ink, size: 36);
+        burst.say(_under(), translate('hub_rush_saved'), color: _look.paper, edge: _look.ink, size: 32);
       case RushCue.wrong:
         _bump++;
         play(buzz: GameHaptic.heavy);
-        if (g.time < 0) burst.say(_at(_tiles[g.picked]), gt('hub_rush_loss', {'n': appNumber(-g.time)}), color: _look.paper, edge: _look.bad, size: 30);
+        if (g.time < 0) burst.say(_under(clock: true), gt('hub_rush_loss', {'n': appNumber(-g.time)}), color: _look.paper, edge: _look.bad, size: 30);
       case RushCue.lesson:
         play(sound: GameSound.flip);
       case RushCue.second:
@@ -169,9 +171,12 @@ class QuizRushViewState extends State<QuizRushView> with SingleTickerProviderSta
     });
   }
 
-  Offset get _middle {
-    final box = _root.currentContext?.findRenderObject();
-    return box is RenderBox && box.hasSize ? Offset(box.size.width / 2, box.size.height * 0.42) : Offset.zero;
+  /// Where words start, below the fuse and clear of the question: seconds rise into the [clock], a new level beside them.
+  Offset _under({bool clock = false}) {
+    final box = _fuse.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return Offset.zero;
+    final start = Directionality.of(context) == TextDirection.rtl ? 1 : -1;
+    return _at(_fuse) + Offset(start * box.size.width * (clock ? 0.4 : -0.2), box.size.height / 2 + AppSpace.xxxl + AppSpace.md);
   }
 
   bool _key(LogicalKeyboardKey k) {
@@ -248,7 +253,7 @@ class QuizRushViewState extends State<QuizRushView> with SingleTickerProviderSta
             )
           : null,
     );
-    final fuse = RepaintBoundary(child: RushFuse(look: _look, seconds: g.seconds, tank: g.tank, still: g.still, hits: g.hits));
+    final fuse = RepaintBoundary(key: _fuse, child: RushFuse(look: _look, seconds: g.seconds, tank: g.tank, still: g.still, hits: g.hits));
     if (!g.timed) return SizedBox(height: AppSpace.xxl, child: Center(child: status));
     if (short) {
       return Padding(

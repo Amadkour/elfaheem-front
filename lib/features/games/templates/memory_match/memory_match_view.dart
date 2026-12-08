@@ -149,16 +149,16 @@ class MemoryMatchViewState extends State<MemoryMatchView> with SingleTickerProvi
   void _burstPair() {
     _pop = false;
     final g = game, a = _centre(g.one), b = _centre(g.two), reach = _card.longestSide * 0.75;
+    // nothing is drawn over sacred words: the green edge and the check say it
+    if (g.quiet) return;
     for (final at in [a, b]) {
       burst
         ..ring(at, _look.gold, reach: reach)
         ..sparks(at, _look.sparks, n: 14);
     }
-    if (!g.quiet) {
-      burst.say((a + b) / 2, g.run >= 2 ? gt('hub_memo_run', {'n': appNumber(g.gained)}) : '+${appNumber(g.gained)}', color: _look.gold, edge: _look.ink, size: 32);
-      for (final i in [g.one, g.two]) {
-        g.cards[i].hop = g.still ? 1 : 0;
-      }
+    burst.say((a + b) / 2, g.run >= 2 ? gt('hub_memo_run', {'n': appNumber(g.gained)}) : '+${appNumber(g.gained)}', color: _look.gold, edge: _look.ink, size: 32);
+    for (final i in [g.one, g.two]) {
+      g.cards[i].hop = g.still ? 1 : 0;
     }
   }
 
@@ -576,9 +576,12 @@ class _BeamPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final g = view.game;
     if (g.phase != MemoPhase.match || g.one < 0 || g.two < 0 || g.still || g.cards[g.two].face < 0.8) return;
-    final k = ((g.clock - 0.26) / 0.6).clamp(0.0, 1.0), a = view._centre(g.one), b = view._centre(g.two);
+    final k = ((g.clock - 0.26) / 0.6).clamp(0.0, 1.0), from = view._centre(g.one), to = view._centre(g.two);
     if (k <= 0 || k >= 1) return;
-    // it is drawn from the first card to the second, then thins out
+    // from the edge of the first card to the edge of the second, never across their words; then it thins out
+    final d = to - from, card = view._card;
+    final cut = d * math.min(0.5, math.min(d.dx == 0 ? 1.0 : card.width / 2 / d.dx.abs(), d.dy == 0 ? 1.0 : card.height / 2 / d.dy.abs()));
+    final a = from + cut, b = to - cut;
     final head = Offset.lerp(a, b, Curves.easeOutCubic.transform(math.min(1, k * 2.2)))!, left = 1 - k;
     _wide
       ..strokeWidth = 18 * left

@@ -294,8 +294,9 @@ void main() {
       await run(t, 60);
       expect(s.trace, hasLength(1));
       expect(g.leave, SwipeLeave.slide);
+      expect(t.state<TfSwipeViewState>(find.byType(TfSwipeView)).burst.live, 0);
       expect(g.gr, 0);
-      expect(view.burst.live, lessThanOrEqualTo(1), reason: 'one soft ring, no sparks, no words');
+      expect(view.burst.live, 0, reason: 'nothing is drawn over the card');
       await run(t, 600);
       await t.tap(find.byKey(const ValueKey('swipe.no')));
       await t.pump();
@@ -311,6 +312,7 @@ void main() {
       await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await run(t, 50);
       expect(g.leave, SwipeLeave.slide);
+      expect(t.state<TfSwipeViewState>(find.byType(TfSwipeView)).burst.live, 0);
       await t.pumpWidget(const SizedBox());
     });
 
@@ -622,7 +624,7 @@ void main() {
       await t.tap(card(g, at(g, 0, a: false)));
       for (var i = 0; i < 40; i++) {
         await t.pump(const Duration(milliseconds: 25));
-        expect(view.burst.live, lessThanOrEqualTo(2));
+        expect(view.burst.live, 0);
         expect(g.cards.every((c) => c.hop == 1), isTrue);
       }
       await t.pumpWidget(const SizedBox());

@@ -108,6 +108,8 @@ class TfSwipeViewState extends State<TfSwipeView> with SingleTickerProviderState
       case SwipeCue.right:
         play(buzz: GameHaptic.light);
         final at = _centre + Offset(game.x.value + (game.said ? 1 : -1) * game.card.width * 0.3, -game.card.height * 0.1);
+        // nothing is drawn over a card that leaves calmly
+        if (game.calmOf(game.top!)) break;
         burst
           ..ring(at, _look.gold, reach: 60 + 14.0 * game.times)
           ..sparks(at, _look.sparks, n: 12 + 3 * game.times, lean: Offset(game.said ? 140 : -140, 0));
@@ -181,7 +183,6 @@ class TfSwipeViewState extends State<TfSwipeView> with SingleTickerProviderState
             height: status,
             child: Center(child: QuickStatus(look: _look, points: g.points, run: g.run, times: g.times, heat: _look.calm ? null : g.heat)),
           ),
-          ..._cards(),
           if (beside) ...[
             Positioned(left: _centre.dx - w / 2 - AppDashSize.disc - AppSpace.xl, top: _centre.dy - AppTouch.primary, child: shown(no)),
             Positioned(left: _centre.dx + w / 2 + AppSpace.xl, top: _centre.dy - AppTouch.primary, child: shown(yes)),
@@ -193,6 +194,8 @@ class TfSwipeViewState extends State<TfSwipeView> with SingleTickerProviderState
               // left is false and right is true on the screen, whatever the language
               child: shown(Row(textDirection: TextDirection.ltr, children: [Expanded(child: no), const SizedBox(width: AppSpace.sm), Expanded(child: yes)])),
             ),
+          // over the buttons: a card that leans covers them, never the other way round
+          ..._cards(),
         ]);
       },
     );
@@ -207,7 +210,7 @@ class TfSwipeViewState extends State<TfSwipeView> with SingleTickerProviderState
       final face = RepaintBoundary(
         child: back
             ? SwipeBack(look: _look, claim: it.prompt.of(AppConfig.lang), truth: g.truthOf(t), why: it.explain.of(AppConfig.lang), comesBack: g.comesBack, onGo: () => _act(g.go))
-            : SwipeFace(look: _look, claim: it.prompt.of(AppConfig.lang), image: it.media.image, accent: _look.accents[t.item % _look.accents.length], again: t.again),
+            : SwipeFace(look: _look, claim: it.prompt.of(AppConfig.lang), image: it.media.image, accent: _look.accents[t.item % _look.accents.length], again: t.again, ink: (text) => _ink(t, text)),
       );
       return Positioned(
         key: ValueKey('card.${t.serial}'),
@@ -271,6 +274,19 @@ class TfSwipeViewState extends State<TfSwipeView> with SingleTickerProviderState
     ];
   }
 
+  /// 0..1 of a calm leave.
+  double get _slid => Curves.easeInOutCubic.transform((game.gAge / 0.42).clamp(0.0, 1.0));
+
+  /// While a card fades away calmly, the words of the next one wait: two texts never show through each other.
+  Widget _ink(QuickTurn t, Widget text) => AnimatedBuilder(
+        animation: _frame,
+        builder: (_, child) {
+          final wait = game.gone != null && game.leave == SwipeLeave.slide && t.serial != game.gone!.serial;
+          return Opacity(opacity: wait ? ((_slid - 0.8) / 0.2).clamp(0.0, 1.0) : 1, child: child);
+        },
+        child: text,
+      );
+
   /// The card's turn around its upright axis: the face goes to a quarter turn, the back comes from the other one, so
   /// neither is ever mirrored.
   double _turnAngle(double t) => t < 0.5 ? t * math.pi : (t - 1) * math.pi;
@@ -285,10 +301,10 @@ class TfSwipeViewState extends State<TfSwipeView> with SingleTickerProviderState
           child: Transform.rotate(angle: g.gr, child: Stack(fit: StackFit.expand, children: [still, _stamps(g.said ? 1 : -1, false)])),
         );
       case SwipeLeave.slide:
-        final k = Curves.easeInOutCubic.transform((g.gAge / 0.42).clamp(0.0, 1.0));
+        final k = _slid;
         return Transform.translate(
           offset: Offset(g.gx + (g.said ? 1 : -1) * g.card.width * 0.35 * k, 0),
-          child: Opacity(opacity: 1 - k, child: still),
+          child: Opacity(opacity: (1 - k / 0.8).clamp(0.0, 1.0), child: still),
         );
       case SwipeLeave.tuck:
         final k = Curves.easeOutCubic.transform((g.gAge / 0.28).clamp(0.0, 1.0));
@@ -338,7 +354,7 @@ class TfSwipeViewState extends State<TfSwipeView> with SingleTickerProviderState
 // ─────────────────────────────────────────────────────────────────────────────
 
 class SwipeFace extends StatelessWidget {
-  const SwipeFace({super.key, required this.look, required this.claim, required this.accent, this.image, this.again = false});
+  const SwipeFace({super.key, required this.look, required this.claim, required this.accent, this.image, this.again = false, this.ink});
   final QuickLook look;
   final String claim;
   final Color accent;
@@ -346,6 +362,11 @@ class SwipeFace extends StatelessWidget {
 
   /// The card is back after a miss.
   final bool again;
+
+  /// Wraps the card's words (to hold them back for a moment).
+  final Widget Function(Widget text)? ink;
+
+  Widget _words(Widget text) => ink?.call(text) ?? text;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -368,10 +389,10 @@ class SwipeFace extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        child: _words(Row(mainAxisSize: MainAxisSize.min, children: [
                           if (again) ...[Icon(Icons.replay_rounded, size: AppIconSize.md, color: look.paper), const SizedBox(width: AppSpace.xs)],
                           Text(translate(again ? 'hub_swipe_again' : 'hub_swipe_ask'), style: appText(17, w: FontWeight.w800, c: look.paper)),
-                        ]),
+                        ])),
                       ),
                     ),
                   ),
@@ -394,7 +415,7 @@ class SwipeFace extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       child: SizedBox(
                         width: math.max(0, box.maxWidth - 2 * AppSpace.ml),
-                        child: QuickText(claim, size: quickSize(claim.length, big: 34, small: 21), color: look.ink, w: FontWeight.w800, h: 1.55),
+                        child: _words(QuickText(claim, size: quickSize(claim.length, big: 34, small: 21), color: look.ink, w: FontWeight.w800, h: 1.55)),
                       ),
                     ),
                   ),
