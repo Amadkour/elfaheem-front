@@ -17,6 +17,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/auth/auth_gate.dart' show gateWide;
 import 'package:flutter_education_app/features/auth/auth_widgets.dart' show AuthButton, AuthGhostButton, AuthSheetClose, authReduceMotion;
 import 'package:flutter_education_app/features/hubs/private_religion.dart';
+import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 
 /// What was picked and the text that was agreed to. It has no `toString` that tells the value.
 class ReligionPick {
@@ -252,7 +253,7 @@ class _ReligionSheetState extends State<ReligionSheet> {
     } else if (_read) {
       main = AuthButton(
         key: const ValueKey('religion.agree'),
-        label: k.accept.text.isEmpty ? 'su_terms_agree'.tr : k.accept.text,
+        label: 'hub_rel_agree'.tr,
         onPressed: () => setState(() => _agreed = k.version),
       );
     } else {
@@ -267,6 +268,18 @@ class _ReligionSheetState extends State<ReligionSheet> {
       padding: EdgeInsets.fromLTRB(AppSpace.ml, AppSpace.sm, AppSpace.ml, AppSpace.sm + MediaQuery.paddingOf(context).bottom),
       decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // what the button agrees to, in the server's words and in full: a button cuts its label to one line.
+        // Its room is kept from the start, so the bar does not grow over the last line of the text
+        if (!_choosing && k.accept.text.isNotEmpty) ...[
+          Visibility(
+            visible: _read,
+            maintainState: true,
+            maintainAnimation: true,
+            maintainSize: true,
+            child: Text(k.accept.text, key: const ValueKey('religion.accept'), textAlign: TextAlign.center, style: AppType.bodyStrong(context)),
+          ),
+          const SizedBox(height: AppSpace.xs),
+        ],
         main,
         const SizedBox(height: AppSpace.xs),
         AuthGhostButton(

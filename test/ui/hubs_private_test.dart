@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -187,8 +188,11 @@ void main() {
       final sent = <StudyProfile>[];
       final fake = FakeApi(const {}, fallback: (_) => const <String, dynamic>{})..install();
       addTearDown(fake.uninstall);
-      Widget step({ReligionPick? pick, bool field = true}) => ChangeNotifierProvider(
-            create: (_) => MyAuthProvider(storage: storage),
+      Widget step({ReligionPick? pick, bool field = true}) => MultiProvider(
+            providers: [
+              ChangeNotifierProvider(create: (_) => MyAuthProvider(storage: storage)),
+              ChangeNotifierProvider(create: (_) => LangProvider(storage: storage)),
+            ],
             child: layoutHost(
               StudyProfileStepPage(
                 initial: const StudyProfile(stage: 'secondary', grade: 1),
@@ -266,6 +270,7 @@ void main() {
           if (f.path.endsWith('.dart') && use.hasMatch(f.readAsStringSync())) f.path.replaceAll(r'\', '/'),
       };
       expect(users, {
+        'lib/features/auth/auth_provider.dart', // passes the two sign-up fields on, see the test above
         'lib/features/auth/register_screen.dart',
         'lib/features/hubs/private_religion.dart',
         'lib/features/profile/private/religion_field.dart',
@@ -275,6 +280,29 @@ void main() {
       final keeps = RegExp(r'readThrough\(|ReadCache|SharedPreferences|StorageService|Outbox|debugPrint|print\(|logEvent|Analytics');
       for (final p in users.where((p) => p.contains('/private'))) {
         expect(keeps.hasMatch(File(p).readAsStringSync()), isFalse, reason: p);
+      }
+    });
+
+    testWidgets('the words of agreeing and withdrawing are never cut', (t) async {
+      void whole(String key) {
+        final texts = t.renderObjectList<RenderParagraph>(find.descendant(of: _k(key), matching: find.byType(RichText), matchRoot: true));
+        expect(texts, isNotEmpty);
+        for (final p in texts) {
+          expect(p.didExceedMaxLines, isFalse, reason: '$key: ${p.text.toPlainText()}');
+        }
+      }
+
+      for (final lang in ['ar', 'en']) {
+        AppConfig.lang = lang;
+        await t.pumpWidget(const SizedBox());
+        await _phone(t, _section(FakeReligion(value: 'prefer_not')));
+        whole('religion.remove');
+        await t.pumpWidget(const SizedBox());
+        await _phone(t, Align(alignment: Alignment.bottomCenter, child: ReligionSheet(api: FakeReligion())));
+        if (_k('religion.agree').evaluate().isEmpty) await _tap(t, _k('religion.to_end'));
+        whole('religion.agree');
+        expect(t.widget<Text>(_k('religion.accept')).data, demoConsent().accept.text);
+        whole('religion.accept');
       }
     });
 

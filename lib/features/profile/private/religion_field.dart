@@ -66,13 +66,21 @@ class ReligionField extends StatelessWidget {
           onPressed: busy ? null : onEdit,
         ),
         if (filled)
-          AppButton.secondary(
+          // the server's own words about withdrawing: they wrap (an AppButton cuts its label to one line)
+          OutlinedButton.icon(
             key: const ValueKey('religion.remove'),
-            label: removeLabel.isEmpty ? 'hub_rel_remove'.tr : removeLabel,
-            icon: Icons.delete_outline_rounded,
-            size: AppButtonSize.sm,
-            busy: busy,
             onPressed: busy ? null : onRemove,
+            icon: const Icon(Icons.delete_outline_rounded, size: AppIconSize.sm),
+            label: Text(removeLabel.isEmpty ? 'hub_rel_remove'.tr : removeLabel),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(AppTouch.min, AppTouch.min),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+              shape: const StadiumBorder(),
+              side: BorderSide(color: c.kit.line, width: AppBorder.strong),
+              backgroundColor: c.cardBg,
+              foregroundColor: AppAreaScope.of(context).ink,
+              textStyle: AppType.label(context).copyWith(fontWeight: FontWeight.w600),
+            ),
           ),
       ]),
     ]);

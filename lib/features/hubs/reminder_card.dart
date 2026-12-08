@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
-import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/home/me_home.dart' show MeHome;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
@@ -62,6 +62,7 @@ class HubReminderCard extends StatefulWidget {
 class _HubReminderCardState extends State<HubReminderCard> {
   ScrollPosition? _position;
   late bool _told = widget.reminder.seen;
+  bool _waiting = false;
 
   @override
   void didChangeDependencies() {
@@ -85,15 +86,25 @@ class _HubReminderCardState extends State<HubReminderCard> {
   }
 
   void _listen(ScrollPosition? p) {
-    _position?.removeListener(_look);
+    _position?.removeListener(_lookSoon);
     _position = p;
-    if (!_told) p?.addListener(_look);
+    if (!_told) p?.addListener(_lookSoon);
   }
 
   @override
   void dispose() {
-    _position?.removeListener(_look);
+    _position?.removeListener(_lookSoon);
     super.dispose();
+  }
+
+  /// After the frame: a scroll position tells its listeners before the new layout, so a jump would be measured too early.
+  void _lookSoon() {
+    if (_waiting) return;
+    _waiting = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _waiting = false;
+      _look();
+    });
   }
 
   /// On screen = in front, and most of the card (or half of a short window) is inside the window.
@@ -115,7 +126,7 @@ class _HubReminderCardState extends State<HubReminderCard> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_told) WidgetsBinding.instance.addPostFrameCallback((_) => _look());
+    if (!_told) _lookSoon();
     return AppAreaScope(area: AppArea.quran, budget: false, child: Builder(builder: _card));
   }
 
@@ -174,7 +185,7 @@ class _HubReminderCardState extends State<HubReminderCard> {
                 key: const ValueKey('home.reminder.hadith'),
                 textDirection: TextDirection.rtl,
                 textAlign: TextAlign.center,
-                style: AppType.bodyStrong(context).copyWith(height: 1.9, color: ink),
+                style: AppType.bodyStrong(context).copyWith(height: 1.9, color: ink, fontFamilyFallback: AppFonts.fallback), // Arabic in the English app too
               ),
             if (ref.isNotEmpty) ...[
               const SizedBox(height: AppSpace.xs),
@@ -182,14 +193,14 @@ class _HubReminderCardState extends State<HubReminderCard> {
                 ref,
                 key: const ValueKey('home.reminder.ref'),
                 textAlign: TextAlign.center,
-                style: StuHomeType.tileNext(context).copyWith(color: appInkOn(context, area.ink, area.tint)),
+                style: StuHomeType.tileNext(context).copyWith(color: appInkOn(context, area.ink, area.tint), fontFamilyFallback: AppFonts.fallback),
               ),
             ],
           ]),
         ),
         if (r.note != null) ...[
           const SizedBox(height: AppSpace.sm),
-          Text(r.note!, style: AppType.body(context).copyWith(color: c.textMedium)),
+          Text(r.note!, style: AppType.body(context).copyWith(color: c.textMedium, fontFamilyFallback: AppFonts.fallback)),
         ],
         if (ayah != null) ...[
           const SizedBox(height: AppSpace.sm),
