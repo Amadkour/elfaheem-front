@@ -290,7 +290,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
 
   // the owl
   double _y = 0, _vy = 0, _v = 0, _lead = 0, _stride = 0, _air = 0, _jumpT = 0, _buf = 0, _duckT = 0, _dropT = 0, _flapT = 0;
-  double _stumbleT = 0, _safeT = 0, _dashT = 0, _hot = 0, _squash = 0, _squashV = 0, _holdT = 0;
+  double _stumbleT = 0, _safeT = 0, _dashT = 0, _hot = 0, _squash = 0, _squashV = 0;
   int _jumps = 0, _support = 0;
   bool _grounded = true, _jumpHeld = false, _duckHeld = false, _cutNow = false, _shield = false, _go = false;
 
