@@ -129,6 +129,7 @@ class BalloonPopViewState extends State<BalloonPopView> {
       ..onTap = _onTap
       ..onGone = _onGone;
     s.addListener(_onSession);
+    s.onLeave = _leave;
     _next();
   }
 
@@ -142,9 +143,15 @@ class BalloonPopViewState extends State<BalloonPopView> {
     if (s.finished) _game?.pauseEngine();
   }
 
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || s.finished) return;
+    _next();
+  }
+
   void _next() {
-    for (var i = _item + 1; i < s.items.length; i++) {
-      if (s.items[i].type != ItemType.selectAll) continue;
+    final i = s.next(_item, where: (it) => it.type == ItemType.selectAll);
+    if (i >= 0) {
       _item = i;
       _round = BalloonRound.of(s.items[i]);
       _picked.clear();

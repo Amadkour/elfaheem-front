@@ -68,6 +68,9 @@ class GameFinishView extends StatelessWidget {
     this.rankToday,
     this.onSignIn,
     this.upgrade,
+    this.levelUp,
+    this.details,
+    this.replayLabel,
     this.missed = const [],
     this.canHide,
     this.onHide,
@@ -75,6 +78,15 @@ class GameFinishView extends StatelessWidget {
 
   /// Something the play earned for good (the shooter's gun): one line in the card. Null = none.
   final GameEarned? upgrade;
+
+  /// The learner's level in the hub went up with this play ([gameLevelUpText]); null = it did not.
+  final String? levelUp;
+
+  /// Between the rewards and the buttons (a mix lists its rounds here).
+  final Widget? details;
+
+  /// Instead of "Play again".
+  final String? replayLabel;
 
   /// The questions that lost points ([gameMissedOf]); empty = no card.
   final List<GameMissed> missed;
@@ -244,21 +256,25 @@ class GameFinishView extends StatelessWidget {
                 ),
               ),
             ],
-            if (upgrade != null) ...[
+            for (final (key, e) in [
+              if (levelUp != null) ('games.finish.levelUp', (icon: Icons.trending_up_rounded, label: levelUp!)),
+              if (upgrade != null) ('games.finish.upgrade', upgrade!),
+            ]) ...[
               const SizedBox(height: AppSpace.sm + AppSpace.hair),
               AppPopIn(
                 child: Container(
-                  key: const ValueKey('games.finish.upgrade'),
+                  key: ValueKey(key),
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs + AppSpace.hair),
                   decoration: BoxDecoration(color: warm.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
                   child: Row(children: [
-                    Icon(upgrade!.icon, color: warm.ink, size: AppIconSize.lg),
+                    Icon(e.icon, color: warm.ink, size: AppIconSize.lg),
                     const SizedBox(width: AppSpace.sm),
-                    Expanded(child: Text(upgrade!.label, style: AppType.bodyStrong(context).copyWith(color: warm.ink))),
+                    Expanded(child: Text(e.label, style: AppType.bodyStrong(context).copyWith(color: warm.ink))),
                   ]),
                 ),
               ),
             ],
+            if (details != null) ...[const SizedBox(height: AppSpace.sm + AppSpace.hair), details!],
             if (guest) ...[
               const SizedBox(height: AppSpace.sm + AppSpace.hair),
               _GuestNote(text: gt('s9_guest_note')),
@@ -282,7 +298,7 @@ class GameFinishView extends StatelessWidget {
             else if (onReplay != null)
               AppButton.hot(
                 key: const ValueKey('learn.result.replay'),
-                label: gt('s9_play_again'),
+                label: replayLabel ?? gt('s9_play_again'),
                 icon: Icons.replay_rounded,
                 expand: true,
                 onPressed: onReplay,
@@ -330,7 +346,7 @@ class GameFinishView extends StatelessWidget {
 
   List<Widget> _links(BuildContext context) {
     final entries = <(String, String, VoidCallback)>[
-      if ((onNext != null || onSignIn != null) && onReplay != null) ('learn.result.replay', gt('s9_play_again'), onReplay!),
+      if ((onNext != null || onSignIn != null) && onReplay != null) ('learn.result.replay', replayLabel ?? gt('s9_play_again'), onReplay!),
       if (onReplay != null && onDone != null) ('learn.result.done', gt('s9_back'), onDone!),
       if (onBoard != null) ('games.finish.board', gt('s9_board_title'), onBoard!),
       if (onChallenge != null) ('games.finish.challenge', gt('s9_challenge'), onChallenge!),
@@ -594,10 +610,11 @@ String _fraction(int n, int d) {
   }
 }
 
-/// The questions of [session]'s finished round that lost points, in the order of the draw. A question with no
+/// The questions of [session]'s finished round that lost points, in the order of the draw, without the ones the learner
+/// hid ([leftOut]: the server's `excluded_ids`) and, with a ladder, the ones never shown. A question with no
 /// answer at all is listed only when the round was played to its end (`done`): after a timer, lost lives or a quit
 /// the rest was never shown. Empty for a null session, a round still running, or one that has nothing to tell.
-List<GameMissed> gameMissedOf(GameSession? session, {String? lang}) {
+List<GameMissed> gameMissedOf(GameSession? session, {String? lang, Iterable<int> leftOut = const []}) {
   if (session == null || !session.finished) return const [];
   final l = lang ?? AppConfig.lang;
   final and = l == 'ar' ? '، ' : ', ';
@@ -620,6 +637,8 @@ List<GameMissed> gameMissedOf(GameSession? session, {String? lang}) {
     for (var n = 0; n < items.length; n++) {
       final it = items[n];
       final entries = by[n] ?? const <Object?>[];
+      if (session.deck.isHidden(n) || (it.id > 0 && leftOut.contains(it.id))) continue;
+      if (session.deck.ladder != null && !session.deck.wasShown(n)) continue;
       if (state.perItem[n] >= it.max || (entries.isEmpty && !whole)) continue;
       String? yours, right;
       try {

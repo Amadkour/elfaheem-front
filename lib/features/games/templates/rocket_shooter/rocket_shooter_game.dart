@@ -44,6 +44,7 @@ import 'package:flutter_education_app/design/app_kit.dart' show appText;
 import 'package:flutter_education_app/features/games/bases/lane_runner.dart' show textIsRtl;
 import 'package:flutter_education_app/features/games/core/flame_host.dart';
 import 'package:flutter_education_app/features/games/core/game_input.dart';
+import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 
 import 'rocket_shooter_art.dart';
@@ -182,6 +183,7 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
     required this.input,
     required this.session,
     required this.waves,
+    this.plan,
     required this.look,
     this.labels = const ShooterLabels(),
     this.quiet = false,
@@ -202,6 +204,9 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
   final GameInput input;
   final GameSession session;
   final List<ShooterWave> waves;
+
+  /// Plans the questions not shown yet again when they changed (GameSession.replan); null = the first plan stays.
+  final List<ShooterWave> Function(List<GameItem> left, int from)? plan;
   final ShooterLook look;
   final ShooterLabels labels;
 
@@ -881,6 +886,7 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
   void _startWave(int k) {
     _waveIndex = k;
     final wv = _wave = waves[k];
+    session.show(wv.item);
     _phase = ShooterPhase.intro;
     _phaseT = 0;
     _prog = 0;
@@ -1094,8 +1100,22 @@ class RocketShooterGame extends FlameGame with GuardedFlame {
     _outroLen = reduced ? outro * 0.8 : outro;
   }
 
+  /// The learner hid this question: the sky clears and the next wave comes, with no answer and no lost heart.
+  void leave() {
+    if (_wave == null || (_phase != ShooterPhase.intro && _phase != ShooterPhase.play)) return;
+    _multiSent = true;
+    _picks.clear();
+    for (final t in _targets) {
+      if (t.state == ShooterTargetState.gone || t.state == ShooterTargetState.hit) continue;
+      t.state = ShooterTargetState.fade;
+      t.t = 0;
+    }
+    _resolve(0.45);
+  }
+
   void _advance() {
     final next = _waveIndex + 1;
+    if (plan != null) session.replan(waves, next, (w) => w.item, plan!);
     if (next < waves.length) {
       _startWave(next);
       return;

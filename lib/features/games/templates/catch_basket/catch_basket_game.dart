@@ -34,6 +34,7 @@ import 'package:flutter_education_app/design/app_kit.dart' show appText;
 import 'package:flutter_education_app/features/games/bases/lane_runner.dart' show textIsRtl;
 import 'package:flutter_education_app/features/games/core/flame_host.dart';
 import 'package:flutter_education_app/features/games/core/game_input.dart';
+import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 
 import 'catch_basket_art.dart';
@@ -168,6 +169,7 @@ class CatchBasketGame extends FlameGame with GuardedFlame {
     required this.input,
     required this.session,
     required this.waves,
+    this.plan,
     required this.look,
     this.labels = const CatchLabels(),
     this.quiet = false,
@@ -184,6 +186,9 @@ class CatchBasketGame extends FlameGame with GuardedFlame {
   final GameInput input;
   final GameSession session;
   final List<CatchWave> waves;
+
+  /// Plans the questions not shown yet again when they changed (GameSession.replan); null = the first plan stays.
+  final List<CatchWave> Function(List<GameItem> left, int from)? plan;
   final CatchLook look;
   final CatchLabels labels;
 
@@ -598,7 +603,29 @@ class CatchBasketGame extends FlameGame with GuardedFlame {
 
   // ---- the waves ----
 
+  /// The learner hid this question: the sky clears and the next one comes, with no answer and no lost heart.
+  void leave() {
+    if (_wave == null) return;
+    if (_phase == CatchPhase.lesson) {
+      _phaseLen = 0;
+      return;
+    }
+    if (_phase != CatchPhase.read && _phase != CatchPhase.play) return;
+    _sent = true;
+    _picks.clear();
+    _fadeRest();
+    for (var i = 0; i < _maxExtras; i++) {
+      _extras[i].on = false;
+    }
+    _message = null;
+    _phase = CatchPhase.outro;
+    _phaseT = 0;
+    _phaseLen = 0.45;
+    _pushHud();
+  }
+
   void _nextWave() {
+    if (plan != null) session.replan(waves, _waveIndex + 1, (w) => w.item, plan!);
     for (var k = _waveIndex + 1; k < waves.length; k++) {
       final w = waves[k];
       final options = [for (final o in w.options) if (w.mode != CatchMode.sort || !_settled.contains(w.unitOf(o))) o];
@@ -613,6 +640,7 @@ class CatchBasketGame extends FlameGame with GuardedFlame {
   void _startWave(int k, CatchWave w, List<CatchOption> options) {
     _waveIndex = k;
     _wave = w;
+    session.show(w.item);
     _rain = 1;
     _picks.clear();
     _sent = false;

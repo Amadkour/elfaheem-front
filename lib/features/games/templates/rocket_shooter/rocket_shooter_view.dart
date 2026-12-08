@@ -14,8 +14,8 @@
 // (the shell plays those from the session), a weak point of a boss `correct`, a beaten boss `champion`, a capsule
 // that got away `wrong`. Vibration goes through GameFeedback, so the device's switches hold.
 //
-// Hubs U1: the round starts on the gun the learner keeps (`shooterKeptGun(session)`, set from the draw's `upgrades`
-// by whoever starts the round). The panel shows the gun (three marks), the run towards the next one, a held shield
+// Hubs U1: the round starts on the gun the learner keeps (`session.upgrades`, from the
+// draw). The panel shows the gun (three marks), the run towards the next one, a held shield
 // and the seconds of slow time left; the end card names the gun the round reached. The twin and the triple gun, the
 // bubbles and a new gun have their own sounds (rocket_shooter_sfx.dart).
 library;
@@ -31,6 +31,7 @@ import 'package:flutter_education_app/features/games/bases/lane_runner.dart' sho
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/flame_host.dart';
 import 'package:flutter_education_app/features/games/core/game_input.dart';
+import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart' show MechanicKind;
 import 'package:flutter_education_app/features/games/shell/game_shell.dart';
@@ -51,7 +52,7 @@ class RocketShooterView extends StatefulWidget {
   final GameSession session;
   final bool silent;
 
-  /// The gun the round starts on: null = the one kept for this session (`shooterKeptGun`).
+  /// The gun the round starts on: null = the one the learner keeps (`session.upgrades`).
   final int? gun;
 
   /// The shooter's own sounds (a test passes its own).
@@ -92,19 +93,23 @@ class RocketShooterViewState extends State<RocketShooterView> {
     final wave = translate('v5_game_shooter_wave');
     // the game keeps and draws the hearts: the session mirrors them (loseLife) and the shell draws no second row
     s.ownLives = true;
+    s.onLeave = () => _game?.leave();
+    List<ShooterWave> plan(List<GameItem> items, int from) => planShooterWaves(items,
+        lang: AppConfig.lang,
+        yes: translate('v5_game_shooter_true'),
+        no: translate('v5_game_shooter_false'),
+        bossEvery: s.settings.bossEvery,
+        from: from);
     _game = RocketShooterGame(
       input: _input,
       session: s,
       look: look,
       quiet: s.calm,
       lives: s.settings.lives,
-      gun: widget.gun ?? shooterKeptGun(s),
+      gun: widget.gun ?? shooterGun(s.upgrades[kShooterGunKey]),
       textScale: MediaQuery.textScalerOf(context).scale(1),
-      waves: planShooterWaves(s.items,
-          lang: AppConfig.lang,
-          yes: translate('v5_game_shooter_true'),
-          no: translate('v5_game_shooter_false'),
-          bossEvery: s.settings.bossEvery),
+      waves: plan(s.items, 0),
+      plan: plan,
       labels: ShooterLabels(
         wave: (n) => '$wave ${appDigits('$n')}',
         boss: translate('v5_game_shooter_boss'),

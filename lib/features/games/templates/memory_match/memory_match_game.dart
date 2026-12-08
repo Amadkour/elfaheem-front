@@ -59,6 +59,7 @@ class MemoryMatchGame {
       final d = _pairs(session.items[a]).length - _pairs(session.items[b]).length;
       return d != 0 ? d : order[a]! - order[b]!;
     });
+    session.onLeave = leave;
     if (boards.isEmpty) phase = MemoPhase.outro;
   }
 
@@ -108,6 +109,7 @@ class MemoryMatchGame {
 
   void _board(int n) {
     board = n;
+    session.show(boards[n]);
     final list = _pairs(item);
     cards = [
       for (var i = 0; i < list.length; i++)
@@ -280,7 +282,19 @@ class MemoryMatchGame {
     onCue?.call(MemoCue.down);
   }
 
-  void _nextBoard() => board + 1 < boards.length ? _board(board + 1) : _outro();
+  void _nextBoard() {
+    session.deck.close();
+    var n = board + 1;
+    while (n < boards.length && (session.deck.isHidden(boards[n]) || !playable(session.items[boards[n]]))) {
+      n++;
+    }
+    n < boards.length ? _board(n) : _outro();
+  }
+
+  /// The learner hid this board: on to the next one, with no answer.
+  void leave() {
+    if (phase != MemoPhase.outro && board >= 0 && !lost && !session.finished) _nextBoard();
+  }
 
   void _outro() {
     phase = MemoPhase.outro;

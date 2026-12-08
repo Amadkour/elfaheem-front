@@ -30,6 +30,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show appText;
 import 'package:flutter_education_app/features/games/core/flame_host.dart';
 import 'package:flutter_education_app/features/games/core/game_input.dart';
+import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 
 import 'soldier_art.dart';
@@ -171,6 +172,7 @@ class SoldierGame extends FlameGame with GuardedFlame {
     required this.session,
     required this.look,
     required this.rounds,
+    this.plan,
     int lives = 0,
     this.speed = 3,
     this.textScale = 1,
@@ -210,6 +212,9 @@ class SoldierGame extends FlameGame with GuardedFlame {
   final GameSession session;
   final SoldierLook look;
   final List<SoldierRound> rounds;
+
+  /// Plans the questions not shown yet again when they changed (GameSession.replan); null = the first plan stays.
+  final List<SoldierRound> Function(List<GameItem> left, int from)? plan;
 
   /// The hearts of a round; 0 = no limit.
   final int maxLives;
@@ -919,6 +924,7 @@ class SoldierGame extends FlameGame with GuardedFlame {
     final r = rounds[i];
     _roundIndex = i;
     _round = r;
+    session.show(r.item);
     _picks.clear();
     _multiSent = false;
     _phase = SoldierPhase.ready;
@@ -963,6 +969,7 @@ class SoldierGame extends FlameGame with GuardedFlame {
       case SoldierPhase.settle:
         _phaseT -= dt;
         if (_phaseT > 0) break;
+        if (!_dead && plan != null) session.replan(rounds, _roundIndex + 1, (r) => r.item, plan!);
         if (_dead) {
           _end(SoldierOutcome.lost);
         } else if (_roundIndex + 1 < rounds.length) {
@@ -1018,6 +1025,14 @@ class SoldierGame extends FlameGame with GuardedFlame {
         t.wait = 99;
       }
     }
+  }
+
+  /// The learner hid this question: the boards sink and the next round comes, with no answer and no lost heart.
+  void leave() {
+    if (_round == null || (_phase != SoldierPhase.ready && _phase != SoldierPhase.play)) return;
+    _multiSent = true;
+    _picks.clear();
+    _settle(0.45);
   }
 
   void _hitTarget(SoldierTarget t) {

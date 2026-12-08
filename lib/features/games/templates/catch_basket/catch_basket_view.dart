@@ -29,6 +29,7 @@ import 'package:flutter_education_app/features/games/bases/lane_runner.dart' sho
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/flame_host.dart';
 import 'package:flutter_education_app/features/games/core/game_input.dart';
+import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart' show MechanicKind;
 import 'package:flutter_education_app/features/games/learner/games_owl.dart';
@@ -89,6 +90,9 @@ class CatchBasketViewState extends State<CatchBasketView> {
     final look = catchLookOf(context, _theme, calm: s.calm);
     // the game keeps and draws the hearts: the session mirrors them (loseLife) and the shell draws no second row
     s.ownLives = true;
+    s.onLeave = () => _game?.leave();
+    List<CatchWave> plan(List<GameItem> items, int from) =>
+        planCatchWaves(items, lang: AppConfig.lang, yes: translate('hub_catch_true'), no: translate('hub_catch_false'));
     _game = CatchBasketGame(
       input: _input,
       session: s,
@@ -97,7 +101,8 @@ class CatchBasketViewState extends State<CatchBasketView> {
       lives: s.settings.lives,
       textScale: MediaQuery.textScalerOf(context).scale(1),
       dpr: MediaQuery.devicePixelRatioOf(context),
-      waves: planCatchWaves(s.items, lang: AppConfig.lang, yes: translate('hub_catch_true'), no: translate('hub_catch_false')),
+      waves: plan(s.items, 0),
+      plan: plan,
       labels: CatchLabels(
         wave: (n) => gt('hub_catch_wave', {'n': appNumber(n)}),
         combo: (n) => gt('hub_catch_combo', {'n': appNumber(n)}),

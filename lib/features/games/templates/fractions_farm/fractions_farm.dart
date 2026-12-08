@@ -167,6 +167,13 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
   FractionTask get task => FractionTask.of(item);
 
   @override
+  void initState() {
+    super.initState();
+    _i = math.max(0, s.next(-1));
+    s.onLeave = _leave;
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
     super.dispose();
@@ -252,18 +259,26 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
     _later(right ? widget.advanceMs : widget.advanceMs + 700, _advance);
   }
 
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || _done) return;
+    _timer?.cancel();
+    _advance();
+  }
+
   void _advance() {
     if (s.finished) {
       setState(() => _done = true);
       return;
     }
-    if (_i + 1 >= s.items.length) {
+    final next = s.next(_i);
+    if (next < 0) {
       setState(() => _done = true);
       s.finish('done');
       return;
     }
     setState(() {
-      _i++;
+      _i = next;
       _picked.clear();
       _reveal = {};
       _locked = false;

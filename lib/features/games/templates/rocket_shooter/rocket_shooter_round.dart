@@ -10,7 +10,6 @@
 //   shooterGun / shooterGunFor / shooterNextGunRun   the gun (1..3): the one kept, the one a run of right answers
 //                       earns inside the round (Hubs U1)
 //   shooterPowerFor     which bubble a wave brings: a shield, slow time or none
-//   shooterKeepGun / shooterKeptGun   the kept gun of a session, set by whoever starts the round
 //
 // Nothing here draws or keeps time. The trace (CONTRACT §5): `mcq` an option index, `true_false` 1 / 0, `select_all`
 // the sorted list of the picked option indices, sent once.
@@ -113,15 +112,16 @@ ShooterWave _wave(GameItem item, String lang, String yes, String no, {required b
   );
 }
 
-/// The waves of a round, in the order they are played. [yes] / [no] are the words of a true / false item.
+/// The waves of a round, in the order they are played. [yes] / [no] are the words of a true / false item; [from] waves
+/// are already out (GameSession.replan).
 List<ShooterWave> planShooterWaves(List<GameItem> items,
-    {required String lang, required String yes, required String no, int bossEvery = kShooterBossEvery}) {
+    {required String lang, required String yes, required String no, int bossEvery = kShooterBossEvery, int from = 0}) {
   final choose = [for (final it in items) if (it.type != ItemType.selectAll && shooterPlays(it)) it];
   final multi = [for (final it in items) if (it.type == ItemType.selectAll && shooterPlays(it)) it];
   final out = <ShooterWave>[];
   var c = 0, m = 0;
   while (c < choose.length || m < multi.length) {
-    final bossTurn = bossEvery > 0 && (out.length + 1) % bossEvery == 0;
+    final bossTurn = bossEvery > 0 && (from + out.length + 1) % bossEvery == 0;
     if (m < multi.length && (bossTurn || c >= choose.length)) {
       out.add(_wave(multi[m++], lang, yes, no, boss: true));
       continue;
@@ -187,13 +187,3 @@ ShooterPower? shooterPowerFor(int index, {required bool boss, required int lives
   if (shield) return ShooterPower.slow;
   return (index ~/ 3).isEven ? ShooterPower.slow : ShooterPower.shield;
 }
-
-final Expando<int> _keptGun = Expando<int>('shooter.gun');
-
-/// Tells the round of [session] (a GameSession) which gun the learner keeps: [upgrades] is the draw's `upgrades`
-/// (`{gun: 2}`) or a level. Call it before the template builds; without it the round starts on gun 1.
-void shooterKeepGun(Object session, Object? upgrades) =>
-    _keptGun[session] = shooterGun(upgrades is Map ? upgrades[kShooterGunKey] : upgrades);
-
-/// The gun [session] starts with (1 when nothing was kept).
-int shooterKeptGun(Object session) => _keptGun[session] ?? 1;

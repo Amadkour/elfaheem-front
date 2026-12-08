@@ -27,9 +27,7 @@ import 'package:flutter_education_app/features/games/core/game_template.dart';
 import 'rocket_shooter_round.dart' show kShooterGunKey;
 import 'rocket_shooter_view.dart' deferred as view;
 
-// Hubs U1: who starts a round tells it the gun the learner keeps, before the template builds:
-//   shooterKeepGun(session, draw.upgrades);
-export 'rocket_shooter_round.dart' show kShooterGunKey, kShooterGunMax, shooterKeepGun, shooterKeptGun;
+export 'rocket_shooter_round.dart' show kShooterGunKey, kShooterGunMax;
 
 /// The registry key of Rocket Shooter (`games.engine`).
 const String kRocketShooterKey = 'rocket_shooter';

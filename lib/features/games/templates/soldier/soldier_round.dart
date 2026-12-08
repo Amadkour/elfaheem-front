@@ -126,9 +126,10 @@ SoldierRound _round(GameItem item, String lang, String yes, String no, {required
   );
 }
 
-/// The rounds of a level, in the order they are played. [yes] / [no] are the words of a true / false item.
+/// The rounds of a level, in the order they are played. [yes] / [no] are the words of a true / false item; [from] rounds
+/// are already out (GameSession.replan).
 List<SoldierRound> planSoldierRounds(List<GameItem> items,
-    {required String lang, required String yes, required String no, int bossEvery = kSoldierBossEvery}) {
+    {required String lang, required String yes, required String no, int bossEvery = kSoldierBossEvery, int from = 0}) {
   final choose = [
     for (final it in items)
       if (it.type != ItemType.selectAll && soldierPlays(it)) it,
@@ -140,7 +141,7 @@ List<SoldierRound> planSoldierRounds(List<GameItem> items,
   final out = <SoldierRound>[];
   var c = 0, m = 0;
   while (c < choose.length || m < multi.length) {
-    final bossTurn = bossEvery > 0 && (out.length + 1) % bossEvery == 0;
+    final bossTurn = bossEvery > 0 && (from + out.length + 1) % bossEvery == 0;
     if (m < multi.length && (bossTurn || c >= choose.length)) {
       out.add(_round(multi[m++], lang, yes, no, boss: true));
       continue;

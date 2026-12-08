@@ -130,12 +130,13 @@ void main() {
     });
 
     test('the kept gun travels with the session; nothing kept = gun 1', () {
-      final a = GameSession(items: [mcq(0)]), b = GameSession(items: [mcq(0)]), c = GameSession(items: [mcq(0)]);
-      shooterKeepGun(a, {'gun': 3});
-      shooterKeepGun(b, {'other': 2});
-      expect([shooterKeptGun(a), shooterKeptGun(b), shooterKeptGun(c)], [3, 1, 1]);
-      shooterKeepGun(c, null);
-      expect(shooterKeptGun(c), 1);
+      int gun(Object? upgrades) => shooterGun(GameSession.fromDraw({
+            'items': [
+              {'n': 0, 'id': 1, 'rev': 1, 'type': 'mcq', 'prompt': {'ar': 'x', 'en': 'x'}, 'max': 1, 'body': {'options': [{'text': 'a'}, {'text': 'b'}], 'answer': 0, 'show': [0, 1]}},
+            ],
+            'upgrades': upgrades,
+          })!.upgrades[kShooterGunKey]);
+      expect([gun({'gun': 3}), gun({'other': 2}), gun(null)], [3, 1, 1]);
     });
 
     test('a bubble every third question, never beside a boss; a hurt learner gets the shield first', () {
@@ -193,8 +194,7 @@ void main() {
     });
 
     testWidgets('the round starts on the gun kept for the session', (tester) async {
-      final s = GameSession(items: [mcq(0)], settings: const GameSettings(speed: 1));
-      shooterKeepGun(s, {'gun': 2});
+      final s = GameSession(items: [mcq(0)], upgrades: const {'gun': 2}, settings: const GameSettings(speed: 1));
       final v = await open(tester, s);
       expect(v.game.gun, 2);
       expect(v.game.startGun, 2);
@@ -428,8 +428,7 @@ void main() {
 
     testWidgets('a round on gun 3 fits a phone and a desktop, ar / en, large text', (tester) async {
       await expectNoLayoutErrors(tester, () {
-        final s = GameSession(items: [for (var i = 0; i < 6; i++) mcq(i, options: 4)], settings: const GameSettings(speed: 3));
-        shooterKeepGun(s, 3);
+        final s = GameSession(items: [for (var i = 0; i < 6; i++) mcq(i, options: 4)], upgrades: const {'gun': 3}, settings: const GameSettings(speed: 3));
         s.start();
         return RocketShooterView(session: s, silent: true);
       }, frames: 30);

@@ -93,7 +93,7 @@ class ConstellationViewState extends State<ConstellationView> {
   ConstellationGame get game => _game!;
   ConstellationRound? get round => _round;
   int get itemIndex => _item;
-  bool get _calm => s.calm || s.sacred || s.items.any(ConstellationRound.isSacred);
+  bool get _calm => s.calm || s.sacred || s.deck.drawn.any(ConstellationRound.isSacred);
 
   @override
   void didChangeDependencies() {
@@ -109,6 +109,7 @@ class ConstellationViewState extends State<ConstellationView> {
       ..onTry = _onTry
       ..onRevealDone = _revealDone;
     s.addListener(_onSession);
+    s.onLeave = _leave;
     _next();
   }
 
@@ -123,9 +124,17 @@ class ConstellationViewState extends State<ConstellationView> {
     if (s.finished) _game?.pauseEngine();
   }
 
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || s.finished) return;
+    _setNo++;
+    unawaited(GameAudio.instance.stopRecitation());
+    _next();
+  }
+
   void _next() {
-    for (var i = _item + 1; i < s.items.length; i++) {
-      if (!ConstellationRound.handles(s.items[i])) continue;
+    final i = s.next(_item, where: ConstellationRound.handles);
+    if (i >= 0) {
       _item = i;
       _round = ConstellationRound.of(s.items[i]);
       _hinted.clear();
@@ -308,6 +317,6 @@ class ConstellationViewState extends State<ConstellationView> {
         ),
       ]),
     );
-    return (s.sacred || s.items.any(ConstellationRound.isSacred)) ? quranFontGate(page) : page;
+    return (s.sacred || s.deck.drawn.any(ConstellationRound.isSacred)) ? quranFontGate(page) : page;
   }
 }

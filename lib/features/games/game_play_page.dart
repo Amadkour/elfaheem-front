@@ -49,6 +49,7 @@ import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
 import 'package:flutter_education_app/core/offline/sync/outbox.dart';
 import 'package:flutter_education_app/core/offline/sync/sync_engine.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
@@ -64,7 +65,7 @@ import 'package:flutter_education_app/features/games/learner/result_sheet.dart';
 import 'package:flutter_education_app/features/games/templates/constellation/constellation.dart';
 import 'package:flutter_education_app/features/games/templates/ghost_duel/duel_scene.dart';
 import 'package:flutter_education_app/features/games/templates/register_all.dart';
-import 'package:flutter_education_app/features/games/templates/rocket_shooter/rocket_shooter.dart' show shooterGunEarned, shooterKeepGun;
+import 'package:flutter_education_app/features/games/templates/rocket_shooter/rocket_shooter.dart' show shooterGunEarned;
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/games/engines/game_engine.dart';
 import 'package:flutter_education_app/features/games/game_leaderboard.dart';
@@ -74,6 +75,7 @@ import 'package:flutter_education_app/features/games/shell/game_round.dart';
 import 'package:flutter_education_app/features/games/shell/game_shell.dart';
 import 'package:flutter_education_app/features/games/learner/challenges.dart' show challengeAFriend, gamesChallengesOff;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
+import 'package:flutter_education_app/features/hubs/games_hub.dart' show GameHubSkill, gamesAdaptiveOff;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/engagement/next_lesson_card.dart' show GameNextLessonCard; // V5 E4a
@@ -95,7 +97,7 @@ abstract final class GamesBus {
   }
 }
 
-/// A Games v4 play: the v3 fields plus `draw_id`, `picked` (an offline round) and `calm`; the answer also carries the
+/// A Games v4 play: the v3 fields plus `draw_id`, `picked` (an offline or a ladder round), `shown_ids` and `calm`; the answer also carries the
 /// coins and the unlocked levels.
 class V4PlaySubmission extends GamePlaySubmission {
   V4PlaySubmission({
@@ -110,8 +112,40 @@ class V4PlaySubmission extends GamePlaySubmission {
     this.calm,
     this.ghostPlayId,
     this.fromPool = false,
+    this.shownIds,
+    int? shownMax,
     GamesV4Api? v4,
-  }) : _v4 = v4 ?? GamesV4Api();
+  })  : shownMax = shownMax ?? maxScore,
+        _v4 = v4 ?? GamesV4Api();
+
+  /// The play of a finished round as the server grades it (../back docs/hubs/api_games.md §4): [session]'s deck knows
+  /// what was served, what was shown and the whole total. [picked]: the positions of an offline pool round.
+  factory V4PlaySubmission.of(GameSession session,
+      {required int gameId, int? durationS, List<int>? picked, int? ghostPlayId, bool fromPool = false, GamesV4Api? v4}) {
+    final deck = session.deck;
+    return V4PlaySubmission(
+      gameId: gameId,
+      score: session.score,
+      maxScore: deck.wholeMax,
+      shownMax: deck.max,
+      durationS: durationS,
+      roundId: fromPool ? null : session.roundId,
+      trace: [for (final e in deck.sent(session.trace)) Map<String, Object>.from(e)],
+      drawId: session.drawId,
+      picked: picked ?? deck.picked,
+      shownIds: deck.shownIds,
+      calm: session.calm ? true : null,
+      ghostPlayId: session.templateKey == 'ghost_duel' ? ghostPlayId : null,
+      fromPool: fromPool,
+      v4: v4,
+    );
+  }
+
+  /// Every item that was on screen, answered or not.
+  final List<int>? shownIds;
+
+  /// The total to show until the server's own came: without the questions the learner hid.
+  final int shownMax;
 
   /// An offline round (from the cached pool): it waits in the outbox; a live draw is posted straight to the plays
   /// route, which knows `draw_id`.
@@ -140,6 +174,7 @@ class V4PlaySubmission extends GamePlaySubmission {
         'picked': ?picked,
         'calm': ?calm,
         'ghost_play_id': ?ghostPlayId,
+        'shown_ids': ?shownIds,
       };
 
   @override
@@ -163,7 +198,8 @@ class V4PlaySubmission extends GamePlaySubmission {
           drawId: drawId,
           picked: picked,
           calm: calm,
-          ghostPlayId: ghostPlayId);
+          ghostPlayId: ghostPlayId,
+          shownIds: shownIds);
       v4Result = r;
       error = null;
       return result = r.play;
@@ -206,6 +242,9 @@ class _GamePlayPageState extends State<GamePlayPage> {
   /// from the loaded game, never frozen from the stub a URL opens with (engine '').
   bool get _isV4 => _registered(_game.engine);
   GameSession? _session;
+
+  /// The session that finished: a template may play the round on its own one (quiz_rush), which knows the answers.
+  GameSession? _played;
   int? _ghostPlayId;
   List<int>? _picked, _itemIds;
   bool _fromPool = false;
@@ -289,7 +328,7 @@ class _GamePlayPageState extends State<GamePlayPage> {
   /// Opens a level: a draw online; when the network is gone, a round from the cached pool.
   Future<void> _startV4() async {
     _session?.dispose();
-    _session = null;
+    _session = _played = null;
     _picked = _itemIds = null;
     _ghostPlayId = null;
     _fromPool = false;
@@ -304,7 +343,10 @@ class _GamePlayPageState extends State<GamePlayPage> {
         : null;
     Map<String, dynamic>? draw;
     try {
-      draw = (await _v4.draw(_game.id, mode: widget.review ? 'review' : null, challenge: widget.challenge)).raw;
+      draw = (await _v4.draw(_game.id, mode: widget.review ? 'review' : null, challenge: widget.challenge,
+              // the ladder: never on a challenge (one round for everyone) or a review
+              ladder: widget.review || widget.challenge != null || gamesAdaptiveOff() ? null : true))
+          .raw;
     } catch (e) {
       // a challenge draw never falls back to the pool: the pool has no challenge seed (Retry draws again)
       if (gamesDefiniteAnswer(e) || widget.challenge != null) {
@@ -334,8 +376,6 @@ class _GamePlayPageState extends State<GamePlayPage> {
       return;
     }
     final session = GameSession.fromDraw(draw, onFinished: _v4Finished);
-    // Hubs U1: the gun the learner keeps (the draw's `upgrades`), for the shooter's round
-    if (session != null) shooterKeepGun(session, draw['upgrades']);
     if (session == null) {
       // an empty or unreadable draw: a newer server than this app
       setState(() {
@@ -366,7 +406,7 @@ class _GamePlayPageState extends State<GamePlayPage> {
       ..reset()
       ..start();
     session.start();
-    _playMusic(session);
+    playGameMusic(session);
     if (!_fromPool) _keepPoolFresh(session.reciter?['key'] as String?);
   }
 
@@ -473,33 +513,12 @@ class _GamePlayPageState extends State<GamePlayPage> {
     );
   }
 
-  /// Kids or calm music; none for sacred content or when the level turns it off.
-  void _playMusic(GameSession s) {
-    final a = GameAudio.instance;
-    if (s.sacred || !s.settings.music) {
-      a.stopMusic();
-      return;
-    }
-    a.playMusic(s.calm || s.settings.theme == 'adult' ? GameMusic.calm : GameMusic.kids);
-  }
-
   void _v4Finished(GameSession s) {
     _clock.stop();
     GameAudio.instance.stopMusic();
-    final sub = V4PlaySubmission(
-      gameId: _game.id,
-      score: s.score,
-      maxScore: s.maxScore,
-      durationS: _clock.elapsed.inSeconds,
-      roundId: _fromPool ? null : s.roundId,
-      trace: [for (final e in s.trace) Map<String, Object>.from(e)],
-      drawId: s.drawId,
-      picked: _picked,
-      calm: s.calm ? true : null,
-      ghostPlayId: s.templateKey == 'ghost_duel' ? _ghostPlayId : null,
-      fromPool: _fromPool,
-      v4: _v4,
-    );
+    _played = s;
+    final sub = V4PlaySubmission.of(s,
+        gameId: _game.id, durationS: _clock.elapsed.inSeconds, picked: _picked, ghostPlayId: _ghostPlayId, fromPool: _fromPool, v4: _v4);
     if (mounted) setState(() => _sub = sub);
     // the finish sound is the session shell's (GameFxKind.finish), which keeps a calm / sacred round quiet
     if (_fromPool) {
@@ -732,6 +751,8 @@ class _GamePlayPageState extends State<GamePlayPage> {
           onFinished: _finished,
           onTrace: (t) => _trace = t,
           v4Session: _isV4 ? _session : null,
+          missed: sub is V4PlaySubmission ? gameMissedOf(_played ?? _session, leftOut: sub.v4Result?.excludedIds ?? const []) : const [],
+          levelUp: switch (sub) { V4PlaySubmission(v4Result: final r?) => gameLevelUpText(r.skill), _ => null },
           profile: _profile,
           unreadable: _unreadable,
           extras: switch (sub) {
@@ -759,7 +780,7 @@ class _GamePlayPageState extends State<GamePlayPage> {
               ? null
               : (
                   score: sub.result?.score ?? sub.score,
-                  max: sub.result?.maxScore ?? sub.maxScore,
+                  max: sub.result?.maxScore ?? (sub is V4PlaySubmission ? sub.shownMax : sub.maxScore),
                   stars: sub.result?.stars,
                   badges: sub.result?.newBadges ?? const [],
                   points: sub.result?.pointsAwarded ?? 0,
@@ -817,7 +838,13 @@ class GamePlayView extends StatelessWidget {
     this.coinsAwarded = 0,
     this.unlockedLevels = 0,
     this.upgrade,
+    this.levelUp,
+    this.missed = const [],
   });
+
+  /// The learner's level went up, and the questions that lost points (a v4 round).
+  final String? levelUp;
+  final List<GameMissed> missed;
 
   /// Something the play earned for good (the shooter's gun): a line in the result card.
   final GameEarned? upgrade;
@@ -910,8 +937,8 @@ class GamePlayView extends StatelessWidget {
               coins: coinsAwarded,
               unlocked: unlockedLevels,
               upgrade: upgrade,
-              // Hubs U1: what you missed, from the round's own items and trace (a v4 round)
-              missed: gameMissedOf(v4Session),
+              levelUp: levelUp,
+              missed: missed,
               saving: saving,
               saveError: saveError,
               onRetrySave: onRetrySave,
@@ -980,6 +1007,28 @@ bool _registered(String engine) {
   registerGameTemplates();
   return kGameTemplates.containsKey(engine);
 }
+
+/// Kids or calm music for [s]; none for sacred content or when the level turns it off.
+void playGameMusic(GameSession s) {
+  final a = GameAudio.instance;
+  if (s.sacred || !s.settings.music) {
+    a.stopMusic();
+    return;
+  }
+  a.playMusic(s.calm || s.settings.theme == 'adult' ? GameMusic.calm : GameMusic.kids);
+}
+
+/// The result's line when a play raised the learner's level in its hub; null = it did not.
+String? gameLevelUpText(GameHubSkill? skill) =>
+    skill == null || !skill.levelUp || gamesAdaptiveOff() ? null : 'hub_level_up'.tr.replaceAll('{l}', gameLevelName(skill.level));
+
+/// `easy` | `medium` | `hard` | `expert` in words.
+String gameLevelName(String key) => switch (key) {
+      'easy' => 'hub_level_easy'.tr,
+      'hard' => 'hub_level_hard'.tr,
+      'expert' => 'hub_level_expert'.tr,
+      _ => 'hub_level_medium'.tr,
+    };
 
 /// The templates that draw from the learner's games profile: the page asks for `/me/games/profile` with their draw.
 const Set<String> kProfileTemplates = {'constellation'};

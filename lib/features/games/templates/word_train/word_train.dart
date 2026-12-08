@@ -376,7 +376,7 @@ class WordTrainViewState extends State<WordTrainView> {
     var age = scope.age;
     final forced = s.settings.theme;
     if (forced != 'auto') age = GameAge.values.firstWhere((a) => a.name == forced, orElse: () => scope.age);
-    _sacredGame = s.sacred || s.items.any(_sacredText);
+    _sacredGame = s.sacred || s.deck.drawn.any(_sacredText);
     final calm = s.calm || _sacredGame;
     _theme = (scope.age == age && scope.calm == calm)
         ? scope
@@ -385,6 +385,7 @@ class WordTrainViewState extends State<WordTrainView> {
       ..onTap = _onTap
       ..onGone = _onGone;
     s.addListener(_onSession);
+    s.onLeave = _leave;
     _next();
   }
 
@@ -412,11 +413,24 @@ class WordTrainViewState extends State<WordTrainView> {
 
   // ---- the flow ----
 
+  static bool _plays(GameItem it) {
+    if (!wordFishingSupports(it)) return false;
+    final r = WordFishingRound.of(it);
+    return r.places >= 2 && r.labels.length >= r.places;
+  }
+
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || s.finished) return;
+    _timer?.cancel();
+    unawaited(_stopAudio());
+    _next();
+  }
+
   void _next() {
-    for (var i = _item + 1; i < s.items.length; i++) {
-      if (!wordFishingSupports(s.items[i])) continue;
+    final i = s.next(_item, where: _plays);
+    if (i >= 0) {
       final r = WordFishingRound.of(s.items[i]);
-      if (r.places < 2 || r.labels.length < r.places) continue;
       _item = i;
       _round = r;
       _slot = 0;

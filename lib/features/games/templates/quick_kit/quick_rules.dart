@@ -63,6 +63,9 @@ class QuickDeck {
   /// The turn [n] places ahead.
   QuickTurn? peek([int n = 0]) => n < _queue.length ? _queue[n] : null;
 
+  /// Takes the questions [gone] names out (the learner hid them).
+  void drop(bool Function(int item) gone) => _queue.removeWhere((t) => gone(t.item));
+
   QuickTurn? next() => _queue.isEmpty ? null : _queue.removeAt(0);
 
   /// [t] was missed: true when it comes back. A second miss is let go.

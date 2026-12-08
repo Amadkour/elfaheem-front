@@ -107,7 +107,7 @@ Color _readable(Color c, Color paper, Color ink, double ratio) {
 /// The theme a round is played in: the level's forced age or the page's, calm for sacred text.
 AgeTheme quickTheme(BuildContext context, GameSession s) {
   final c = context.colors;
-  final calm = s.calm || s.sacred || s.items.any((i) => i.sacred);
+  final calm = s.calm || s.sacred || s.deck.drawn.any((i) => i.sacred);
   final forced = GameAge.values.where((a) => a.name == s.settings.theme).firstOrNull;
   if (forced == null) return stageThemeOf(context, calm: calm);
   return AgeTheme.build(forced, calm: calm, night: c.isDark && !calm, primary: c.primary);
@@ -270,7 +270,7 @@ class _QuickSceneState extends State<QuickScene> {
       ),
     );
     // the web fetches the Quran face on demand
-    return widget.session.items.any(quickSacred) ? quranFontGate(page) : page;
+    return widget.session.deck.drawn.any(quickSacred) ? quranFontGate(page) : page;
   }
 }
 
