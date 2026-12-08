@@ -129,7 +129,7 @@ Future<void> showChatRowActions(BuildContext context, ChatConversation conv, {bo
         ),
         if (conv.isGroup && inThread) ChatMenuAction(icon: Icons.info_outline_rounded, label: 'chat_group_info'.tr, onTap: () => showChatInfoSheet(context, conv)),
         if (!conv.isGroup && conv.peer != null && !AppConfig.disableList.contains(_kBlockingKey))
-          ChatMenuAction(icon: Icons.block_rounded, danger: true, label: 'chat_block'.tr, onTap: () => showChatBlockSheet(context, conv.peer!)),
+          ChatMenuAction(icon: Icons.block_rounded, danger: true, label: 'chat_block'.tr, onTap: () => showChatBlockSheet(context, conv.peer!, conversationId: conv.id)),
         if (!AppConfig.disableList.contains(_kReportKey))
           ChatMenuAction(icon: Icons.flag_outlined, danger: true, label: 'chat_report'.tr, onTap: () => showChatReportSheet(context, conv)),
       ],
@@ -168,10 +168,13 @@ Future<void> showChatMessageActions(BuildContext context, ChatConversation conv,
 
 // ── block ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-Future<void> showChatBlockSheet(BuildContext context, ChatPerson user) => showAppSheet<void>(context, (_) => ChatBlockSheet(user: user));
+/// [conversationId]: the chat with this person; the sheet then offers to report it too.
+Future<void> showChatBlockSheet(BuildContext context, ChatPerson user, {int? conversationId}) =>
+    showAppSheet<void>(context, (_) => ChatBlockSheet(user: user, conversationId: conversationId));
 
 class ChatBlockSheet extends StatefulWidget {
-  const ChatBlockSheet({super.key, required this.user, this.preloaded});
+  const ChatBlockSheet({super.key, required this.user, this.preloaded, this.conversationId});
+  final int? conversationId;
   final ChatPerson user;
   final ChatBlockOptions? preloaded;
 
@@ -186,6 +189,11 @@ class _ChatBlockSheetState extends State<ChatBlockSheet> {
   final _reason = TextEditingController();
   bool _busy = false;
   String? _error;
+
+  /// The picked reason and what a report calls it ('other': in the person's own words).
+  String? _why;
+  bool _report = false;
+  static const Map<String, String> _whys = {'annoying': 'harassment', 'rude': 'inappropriate', 'unknown': 'other', 'other': 'other'};
 
   @override
   void initState() {
@@ -216,7 +224,16 @@ class _ChatBlockSheetState extends State<ChatBlockSheet> {
       _error = null;
     });
     try {
-      await _api.block(userId: widget.user.id, level: _level, courseId: _courseId, reason: _reason.text.trim());
+      final words = _why == null || _why == 'other' ? _reason.text.trim() : 'chat_why_$_why'.tr;
+      await _api.block(userId: widget.user.id, level: _level, courseId: _courseId, reason: words);
+      if (_report && widget.conversationId != null) {
+        // the block stands even when the report could not be sent
+        try {
+          await _api.report(conversationId: widget.conversationId!, reason: _whys[_why] ?? 'other', note: words);
+        } catch (e) {
+          showAppNotice(chatErrorText(e), error: true);
+        }
+      }
       if (!mounted) return;
       showAppNotice('chat_blocked_done'.tr);
       Navigator.of(context).pop();
@@ -237,17 +254,21 @@ class _ChatBlockSheetState extends State<ChatBlockSheet> {
     final first = widget.user.name.split(' ').first;
     if (o == null && _error == null) return const SizedBox(height: 160, child: AppListSkeleton(items: 3, withAvatar: false));
     final levels = o?.levels ?? const ['person'];
-    return AppSheetContent(title: '${'chat_block'.tr} $first', children: [
+    return AppSheetContent(title: 'chat_block_ask'.tr.replaceAll('{name}', first), children: [
       // Stu1Comm: who it is, then what blocking does
       Row(children: [
         ChatAvatar(name: widget.user.name, url: widget.user.imageUrl, size: 56),
         const SizedBox(width: AppSpace.sm),
-        Expanded(child: Text(widget.user.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(16, w: FontWeight.w700, c: c.textDark))),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('chat_block_stop'.tr, style: appText(15, w: FontWeight.w700, c: c.textDark, h: 1.5)),
+            Text('chat_block_quiet'.tr, style: AppType.meta(context)),
+          ]),
+        ),
       ]),
-      const SizedBox(height: AppSpace.sm),
-      Text('chat_block_note'.tr, style: appText(12.5, w: FontWeight.w400, c: c.textMedium, h: 1.4)),
-      const SizedBox(height: AppSpace.sm),
-      for (final lvl in levels)
+      const SizedBox(height: AppSpace.md),
+      // where it holds: a choice only when there is one
+      if (levels.length > 1) for (final lvl in levels)
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.xs),
           child: _LevelOption(
@@ -265,16 +286,29 @@ class _ChatBlockSheetState extends State<ChatBlockSheet> {
         ]),
       ],
       const SizedBox(height: AppSpace.xs),
-      AppField(controller: _reason, label: 'chat_block_reason'.tr, hint: 'chat_block_reason_hint'.tr, maxLines: 2),
+      Text('chat_block_why'.tr, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
+      const SizedBox(height: AppSpace.xs),
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        for (final w in _whys.keys)
+          AppChoiceChip(label: 'chat_why_$w'.tr, selected: _why == w, onTap: () => setState(() => _why = _why == w ? null : w)),
+      ]),
+      if (_why == 'other') ...[
+        const SizedBox(height: AppSpace.sm),
+        AppField(controller: _reason, label: 'chat_block_reason'.tr, hint: 'chat_block_reason_hint'.tr, maxLines: 2),
+      ],
+      if (widget.conversationId != null && !AppConfig.disableList.contains(_kReportKey)) ...[
+        const SizedBox(height: AppSpace.md),
+        AppSwitchTile(title: 'chat_block_report'.tr, subtitle: 'chat_block_report_sub'.tr, value: _report, onChanged: _busy ? null : (v) => setState(() => _report = v)),
+      ],
       if (_error != null) ...[
         const SizedBox(height: AppSpace.sm),
         AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: c.danger),
       ],
       const SizedBox(height: AppSpace.md),
       Row(children: [
-        Expanded(child: AppButton.secondary(label: 'cancel'.tr, onPressed: _busy ? null : () => Navigator.of(context).pop())),
+        Expanded(flex: 2, child: AppButton.danger(label: 'chat_block_confirm'.tr, busy: _busy, onPressed: _busy ? null : _submit)),
         const SizedBox(width: AppSpace.sm),
-        Expanded(flex: 2, child: AppButton.danger(label: 'chat_block_confirm'.tr, icon: Icons.block_rounded, busy: _busy, onPressed: _busy ? null : _submit)),
+        Expanded(child: AppButton.ghost(label: 'chat_block_back'.tr, onPressed: _busy ? null : () => Navigator.of(context).pop())),
       ]),
     ]);
   }

@@ -49,20 +49,20 @@ FakeApi _api(Map<String, dynamic> chats) {
     'GET /api/v1/chat/conversations/2': (_) => conv2,
     'GET /api/v1/chat/conversations/1/messages': (_) => {
           'items': [
-            _msg(11, 7, 'فيصل', 'أستاذ، ما فهمت خطوة تحويل اللوغاريتم في السؤال ٣ من الواجب', '2026-11-25T13:12:00'),
-            _msg(12, 9, 'أ. ماجد الشهري', 'ولا يهمك يا فيصل، كتبت لك الحل خطوة بخطوة', '2026-11-25T13:20:00'),
-            _msg(14, 7, 'فيصل', 'وضحت الحين، الله يعطيك العافية', '2026-11-25T13:30:00'),
+            _msg(11, 7, 'فيصل', 'أستاذ، ما فهمت خطوة تحويل اللوغاريتم في السؤال ٣ من الواجب', _day(0, '02:12:00')),
+            _msg(12, 9, 'أ. ماجد الشهري', 'ولا يهمك يا فيصل، كتبت لك الحل خطوة بخطوة', _day(0, '02:20:00')),
+            _msg(14, 7, 'فيصل', 'وضحت الحين، الله يعطيك العافية', _day(0, '02:30:00')),
           ],
           'has_more': false,
         },
     'GET /api/v1/chat/conversations/2/messages': (_) => {
           'items': [
-            _msg(21, 9, 'أ. ماجد الشهري', 'حصة الخميس تبدأ ٧:٣٠ م بالضبط، جهّز الآلة الحاسبة', '2026-11-24T20:10:00', conv: 2),
-            _msg(22, 9, 'أ. ماجد الشهري', 'تمارين صفحة ٢٨ من ١ إلى ٦، سلّمها قبل الثلاثاء', '2026-11-25T16:15:00', conv: 2),
-            _msg(23, 9, 'أ. ماجد الشهري', 'ملخص الدوال الأسية', '2026-11-25T16:18:00', conv: 2, files: [
+            _msg(21, 9, 'أ. ماجد الشهري', 'حصة الخميس تبدأ ٧:٣٠ م بالضبط، جهّز الآلة الحاسبة', _day(-1, '09:10:00'), conv: 2),
+            _msg(22, 9, 'أ. ماجد الشهري', 'تمارين صفحة ٢٨ من ١ إلى ٦، سلّمها قبل الثلاثاء', _day(0, '05:15:00'), conv: 2),
+            _msg(23, 9, 'أ. ماجد الشهري', 'ملخص الدوال الأسية', _day(0, '05:18:00'), conv: 2, files: [
               {'id': 6, 'name': 'ملخص الدوال الأسية', 'mime': 'application/pdf', 'ext': 'pdf', 'size': 1048576, 'image': false}
             ]),
-            _msg(24, 7, 'فيصل', 'أستاذ، أقدر أسلّم التمرين ٦ بكرة؟', '2026-11-25T16:25:00', conv: 2),
+            _msg(24, 7, 'فيصل', 'أستاذ، أقدر أسلّم التمرين ٦ بكرة؟', _day(0, '05:25:00'), conv: 2),
           ],
           'has_more': false,
         },
@@ -109,6 +109,10 @@ Future<void> _openFirst(WidgetTester t, [int index = 0]) async {
   await t.pump(const Duration(milliseconds: 600));
   await t.pump(const Duration(milliseconds: 600));
 }
+
+/// [days] from today at a wall clock, so "today" and "yesterday" read as they do for a person.
+String _day(int days, String clock) =>
+    '${DateTime.now().toUtc().add(Duration(days: days)).toIso8601String().substring(0, 10)}T$clock';
 
 void main() {
   late StorageService storage;

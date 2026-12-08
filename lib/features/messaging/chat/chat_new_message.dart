@@ -15,6 +15,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:provider/provider.dart';
 
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuDashLine;
 import 'package:flutter_education_app/features/messaging/chat/chat_models.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' show chatErrorText;
 import 'package:flutter_education_app/features/messaging/chat/chat_store.dart';
@@ -89,10 +90,9 @@ class ChatReachPill extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 112),
         child: Container(
           constraints: const BoxConstraints(minHeight: 34),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs - 2),
           decoration: ShapeDecoration(shape: StadiumBorder(side: BorderSide(color: c.divider, width: AppBorder.strong))),
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w700, c: ink)),
+          child: Text('chat_nm_write'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w700, c: ink)),
         ),
       );
     }
@@ -128,7 +128,7 @@ class ChatPersonTile extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: row.user.name, style: appText(14.5, w: FontWeight.w600, c: c.textDark)),
+                      TextSpan(text: row.user.name, style: appText(14.5, w: FontWeight.w700, c: c.textDark)),
                       if (username != null) TextSpan(text: '  @$username', style: appText(12, w: FontWeight.w400, c: c.textLight)),
                     ]),
                     maxLines: 1,
@@ -184,7 +184,7 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpace.xxs, AppSpace.md, AppSpace.xxs, AppSpace.xs),
-      child: Text(text, style: AppType.section(context)),
+      child: Text(text, style: AppType.label(context).copyWith(color: context.colors.textMedium, fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -275,7 +275,10 @@ class ChatPeopleView extends StatelessWidget {
       }
       if (people.suggested.isNotEmpty) {
         children.add(_SectionTitle(learner ? 'chat_nm_your_teachers'.tr : 'chat_nm_suggested'.tr));
-        children.addAll(people.suggested.map((r) => ChatPersonTile(row: r, onTap: () => onPick(r))));
+        for (final (i, r) in people.suggested.indexed) {
+          if (i > 0) children.add(const StuDashLine());
+          children.add(ChatPersonTile(row: r, onTap: () => onPick(r)));
+        }
       }
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children);
@@ -447,10 +450,17 @@ class _ChatNewMessageSheetState extends State<ChatNewMessageSheet> {
         : LayoutBuilder(builder: (context, box) {
             final search = Padding(
               padding: EdgeInsets.fromLTRB(AppSheetContent.padding.left, 0, AppSheetContent.padding.left, AppSpace.xs),
-              child: AppSearchField(hint: 'chat_nm_search_hint'.tr, autofocus: true, onChanged: _load, debounce: const Duration(milliseconds: 280)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                const SizedBox(height: AppSpace.sm),
+                Text('chat_nm_to'.tr, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: AppSpace.xs),
+                AppSearchField(hint: 'chat_nm_search_hint'.tr, autofocus: true, onChanged: _load, debounce: const Duration(milliseconds: 280)),
+                const SizedBox(height: AppSpace.xs),
+                Text('chat_nm_to_hint'.tr, style: AppType.meta(context)),
+              ]),
             );
             // a keyboard on a short screen leaves little room: everything scrolls together then
-            if (box.maxHeight < 160) {
+            if (box.maxHeight < 240) {
               return SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [search, Padding(padding: AppSheetContent.padding, child: _list())]));
             }
             return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -31,6 +31,10 @@ Map<String, dynamic> _msg(int id, int sender, String body, String at, {Map<Strin
       'reply_to': ?reply,
     };
 
+/// [days] from today at a wall clock, so "today" and "yesterday" read as they do for a person.
+String _day(int days, String clock) =>
+    '${DateTime.now().toUtc().add(Duration(days: days)).toIso8601String().substring(0, 10)}T$clock';
+
 void main() {
   late StorageService storage;
   setUpAll(() async => storage = await kitGoldenSetUp());
@@ -45,14 +49,14 @@ void main() {
       'GET /api/v1/chat/conversations/1': (_) => first,
       'GET /api/v1/chat/conversations/1/messages': (_) => {
             'items': [
-              _msg(11, 7, _t('أستاذ، ما فهمت خطوة تحويل اللوغاريتم في السؤال ٣ من الواجب', 'Sir, I did not get the logarithm step in question 3'), '2026-11-25T13:12:00'),
-              _msg(12, 9, _t('ولا يهمك يا فيصل، كتبت لك الحل خطوة بخطوة', 'No worries Faisal, I wrote the solution step by step'), '2026-11-25T13:20:00',
+              _msg(11, 7, _t('أستاذ، ما فهمت خطوة تحويل اللوغاريتم في السؤال ٣ من الواجب', 'Sir, I did not get the logarithm step in question 3'), _day(0, '02:12:00')),
+              _msg(12, 9, _t('ولا يهمك يا فيصل، كتبت لك الحل خطوة بخطوة', 'No worries Faisal, I wrote the solution step by step'), _day(0, '02:20:00'),
                   reply: {'id': 11, 'kind': 'text', 'body': _t('ما فهمت خطوة تحويل اللوغاريتم في السؤال ٣', 'I did not get the logarithm step in question 3'), 'sender_id': 7, 'sender_name': 'فيصل'}),
-              _msg(13, 9, _t('حل تمارين صفحة ٢٨', 'Solutions page 28'), '2026-11-25T13:21:00',
+              _msg(13, 9, _t('حل تمارين صفحة ٢٨', 'Solutions page 28'), _day(0, '02:21:00'),
                   files: [
                     {'id': 5, 'name': _t('حل تمارين صفحة ٢٨', 'Solutions page 28'), 'mime': 'application/pdf', 'ext': 'pdf', 'size': 2097152, 'image': false}
                   ]),
-              _msg(14, 7, _t('وضحت الحين، الله يعطيك العافية', 'Clear now, thank you'), '2026-11-25T13:30:00'),
+              _msg(14, 7, _t('وضحت الحين، الله يعطيك العافية', 'Clear now, thank you'), _day(0, '02:30:00')),
             ],
             'has_more': false,
           },

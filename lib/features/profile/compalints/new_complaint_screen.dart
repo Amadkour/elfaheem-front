@@ -7,6 +7,8 @@
 // Colours come from the theme (context.colors), so light / dark and the admin palette follow. Logic is unchanged.
 library;
 
+import 'package:flutter_education_app/design/app_responsive.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'dart:io';
 
@@ -500,7 +502,7 @@ class _FormTab extends StatelessWidget {
 
   Widget _label(BuildContext context, String text) => Padding(
         padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.xs),
-        child: Text(text, style: AppType.bodyStrong(context)),
+        child: Text(text, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
       );
 
   Widget _studentForm(BuildContext context) {
@@ -568,22 +570,25 @@ class _FormTab extends StatelessWidget {
             MyTextField(controller: suggestionCtrl, label: 'suggested_solution_placeholder'.tr, maxLine: 3),
           ]),
         ),
-        const SizedBox(height: AppSpace.md),
         ParentComponent(
           featureKey: 'new_complaint.attachments',
-          child: _AttachmentSection(
-            attachments: pendingAttachments,
-            onPickGallery: onPickGallery,
-            onPickCamera: onPickCamera,
-            onPickFile: onPickFile,
-            onRemove: onRemoveImage,
-          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _label(context, 'stu_nc_files'.tr),
+            _AttachmentSection(
+              bare: true,
+              attachments: pendingAttachments,
+              onPickGallery: onPickGallery,
+              onPickCamera: onPickCamera,
+              onPickFile: onPickFile,
+              onRemove: onRemoveImage,
+            ),
+          ]),
         ),
+        const SizedBox(height: AppSpace.md),
         AppButton.primary(
           label: 'send_complaint_btn'.tr,
           busy: isSending,
           onPressed: isSending ? null : onSubmit,
-          icon: Icons.send_rounded,
           size: AppButtonSize.lg,
           expand: true,
         ),
@@ -595,8 +600,26 @@ class _FormTab extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: AppSpace.xxl),
         children: [
           AppHeroOverlap(
-            hero: AppHero(kicker: 'sc_nc_kicker'.tr, title: 'chub_new'.tr, wipe: false, subtitle: courseTitle),
-            body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: card),
+            hero: AppHero(
+                kicker: 'sc_nc_kicker'.tr,
+                title: 'chub_new'.tr,
+                wipe: false,
+                subtitle: courseTitle ?? (MediaQuery.sizeOf(context).width >= Breakpoints.mobile ? 'stu_nc_sub'.tr : null)),
+            body: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              child: StuTwoColumns(main: [
+                card
+              ], side: [
+                AppCard(
+                  title: 'stu_nc_faster'.tr,
+                  child: StuRules(items: [
+                    (icon: Icons.edit_outlined, text: 'stu_nc_tip_words'.tr),
+                    (icon: Icons.image_outlined, text: 'stu_nc_tip_photo'.tr),
+                    (icon: Icons.phone_android_rounded, text: 'stu_nc_tip_device'.tr),
+                  ]),
+                ),
+              ]),
+            ),
           ),
         ],
       ),
@@ -1218,7 +1241,11 @@ class _AttachmentSection extends StatelessWidget {
     required this.onPickCamera,
     required this.onPickFile,
     required this.onRemove,
+    this.bare = false,
   });
+
+  /// The tiles alone, under the form's own label (the student's form).
+  final bool bare;
 
   final List<PendingAttachment> attachments;
   final VoidCallback onPickGallery;
@@ -1232,6 +1259,11 @@ class _AttachmentSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final canAdd = attachments.length < _max;
+    final tiles = Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
+      for (final (i, a) in attachments.indexed) _AttachmentThumb(index: i, attachment: a, onRemove: onRemove),
+      if (canAdd) _AddImageButton(onPickGallery: onPickGallery, onPickCamera: onPickCamera, onPickFile: onPickFile),
+    ]);
+    if (bare) return tiles;
     return _SectionCard(
       icon: Icons.attach_file_rounded,
       gradient: c.accentGradient,
@@ -1252,21 +1284,7 @@ class _AttachmentSection extends StatelessWidget {
         ),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
-          ...attachments.asMap().entries.map(
-                (e) => _AttachmentThumb(
-              index: e.key,
-              attachment: e.value,
-              onRemove: onRemove,
-            ),
-          ),
-          if (canAdd)
-            _AddImageButton(
-              onPickGallery: onPickGallery,
-              onPickCamera: onPickCamera,
-              onPickFile: onPickFile,
-            ),
-        ]),
+        tiles,
         if (attachments.isEmpty) ...[
           const SizedBox(height: AppSpace.sm),
           Text('attachments_hint'.tr, style: AppType.meta(context).copyWith(color: c.textLight)),

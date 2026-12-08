@@ -26,6 +26,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
@@ -94,6 +95,24 @@ IconData _categoryIcon(String? cat) => switch (cat) {
       'facilities' => Icons.apartment_rounded,
       'administrative' => Icons.badge_outlined,
       _ => Icons.support_agent_rounded,
+    };
+
+IconData _studentIcon(String? cat) => switch (cat) {
+      'technical' => Icons.videocam_outlined,
+      'payment' || 'financial' => Icons.credit_card_rounded,
+      'general' || null => Icons.star_outline_rounded,
+      _ => _categoryIcon(cat),
+    };
+
+/// A platform complaint's kind in one word; null when it has none.
+String? hubKindLabel(String? cat) => switch (cat) {
+      'general' => 'category_general'.tr,
+      'technical' => 'category_technical'.tr,
+      'payment' => 'category_payment'.tr,
+      'course_content' => 'category_content'.tr,
+      'teacher' => 'category_teacher'.tr,
+      'student' => 'category_student'.tr,
+      _ => null,
     };
 
 String hubTimeLabel(DateTime at, DateTime now) => agoLabel(at, now) ?? AppTime.date(at);
@@ -343,8 +362,22 @@ class ComplaintsHubView extends StatelessWidget {
     final roomy = MediaQuery.sizeOf(context).width >= 360 && MediaQuery.textScalerOf(context).scale(10) <= 11;
     final newButton = AppButton.primary(
         key: const ValueKey('chub.new'), label: 'chub_new'.tr, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: onNew);
+    final wideHero = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final fresh = rows.where((r) => r.unread).length;
     final hero = AppHero(
+      kicker: wideHero ? 'chub_title'.tr : null,
       title: 'sc_chub_hero'.tr,
+      subtitle: !wideHero
+          ? null
+          : fresh == 0
+              ? 'stu_cmp_no_new'.tr
+              : appDigits(countText(fresh,
+                  ar1: 'وصلك رد جديد على شكوى واحدة',
+                  ar2: 'وصلك رد جديد على شكويين',
+                  arFew: 'وصلك رد جديد على {n} شكاوى',
+                  arMany: 'وصلك رد جديد على {n} شكوى',
+                  en1: 'One complaint has a new reply',
+                  en: '{n} complaints have a new reply')),
       wipe: false,
       headAction: roomy ? newButton : null,
       actions: [if (!roomy) Align(alignment: AlignmentDirectional.centerStart, child: newButton)],
@@ -358,7 +391,7 @@ class ComplaintsHubView extends StatelessWidget {
           : Align(
               alignment: AlignmentDirectional.centerEnd,
               child: Text(
-                  appDigits(countText(rows.length, ar1: 'شكوى وحدة', ar2: 'شكوتين', arFew: '{n} شكاوى', arMany: '{n} شكوى', en1: '1 complaint', en: '{n} complaints')),
+                  appDigits(countText(rows.length, ar1: 'شكوى واحدة', ar2: 'شكويان', arFew: '{n} شكاوى', arMany: '{n} شكوى', en1: '1 complaint', en: '{n} complaints')),
                   style: AppType.meta(context))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (long || filtered) ...[
@@ -391,9 +424,9 @@ class ComplaintsHubView extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
             child: split
                 ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(flex: 2, child: list),
+                    Expanded(flex: 9, child: list),
                     const SizedBox(width: AppSpace.md),
-                    Expanded(flex: 3, child: SizedBox(height: 640, child: AppCard(padding: EdgeInsets.zero, child: detail!))),
+                    Expanded(flex: 11, child: AppCard(child: detail!)),
                   ])
                 : list,
           ),
@@ -794,21 +827,17 @@ class HubStudentRow extends StatelessWidget {
     final k = c.kit;
     final r = row;
     final set = AppAreaScope.of(context);
-    final box = switch (r.category) {
-      'technical' => k.accent(AppAccent.sky),
-      'payment' || 'financial' => k.accent(AppAccent.sun),
-      'course_content' || 'academic' => k.ok,
-      _ => KitTone(c.textMedium, c.inputBg, c.textMedium),
-    };
     final status = switch (r.status) {
       HubStatus.open => k.accent(AppAccent.sun),
       HubStatus.inProgress => k.accent(AppAccent.sky),
       HubStatus.waiting => k.accent(AppAccent.grape),
       HubStatus.resolved => k.ok,
-      HubStatus.closed => KitTone(c.textMedium, c.inputBg, c.textMedium),
+      HubStatus.closed => KitTone(c.textMedium, k.track, c.textMedium),
     };
-    final place = hubPlaceLabel(r);
-    final meta = [if (place.isNotEmpty) place, hubTimeLabel(r.updatedAt, now)].join(AppConfig.lang == 'ar' ? '، ' : ', ');
+    // the box says the kind by its icon and the state by its colour (Stu1Comm)
+    final box = status;
+    final place = hubKindLabel(r.category) ?? hubPlaceLabel(r);
+    final meta = [if (place.isNotEmpty) place, stuAgo(r.updatedAt)].join(AppConfig.lang == 'ar' ? '، ' : ', ');
     final pill = Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
       decoration: BoxDecoration(color: status.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
@@ -836,14 +865,14 @@ class HubStudentRow extends StatelessWidget {
                   width: AppTouch.min,
                   height: AppTouch.min,
                   decoration: BoxDecoration(color: box.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
-                  child: Icon(_categoryIcon(r.category), size: AppIconSize.md, color: box.ink),
+                  child: Icon(_studentIcon(r.category), size: AppIconSize.md, color: box.ink),
                 ),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   flex: 3,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(r.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: AppType.bodyStrong(context).copyWith(color: r.status.active ? c.textDark : c.textMedium)),
+                        style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
                     if (r.unread) ...[
                       const SizedBox(height: AppSpace.xxs),
                       Container(

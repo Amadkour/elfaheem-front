@@ -31,6 +31,10 @@
   "s7e_upload_done": {
    "en": "Uploaded",
    "ar": "رُفع"
+  },
+  "chat_block_confirm": {
+   "en": "Block",
+   "ar": "احظره"
   }
  },
  "sc_review_sub": {
@@ -84,5 +88,153 @@
  "stu_res_review_now": {
   "en": "Go through them now",
   "ar": "راجعها الآن"
+ },
+ "chat_file_kind": {
+  "en": "{ext} file",
+  "ar": "ملف {ext}"
+ },
+ "list_comma": {
+  "en": ", ",
+  "ar": "، "
+ },
+ "chat_nm_write": {
+  "en": "Message",
+  "ar": "راسل"
+ },
+ "chat_nm_to": {
+  "en": "Who do you want to write to?",
+  "ar": "إلى من تريد أن تكتب؟"
+ },
+ "chat_nm_to_hint": {
+  "en": "Type a name or the full username",
+  "ar": "اكتب الاسم أو اسم المستخدم كاملًا"
+ },
+ "chat_block_ask": {
+  "en": "Block {name}?",
+  "ar": "هل تحظر {name}؟"
+ },
+ "chat_block_stop": {
+  "en": "You will not get their messages.",
+  "ar": "لن تصلك رسائله."
+ },
+ "chat_block_quiet": {
+  "en": "We will not tell them.",
+  "ar": "ولن نخبره أنك حظرته."
+ },
+ "chat_block_why": {
+  "en": "Reason (optional)",
+  "ar": "السبب (اختياري)"
+ },
+ "chat_why_annoying": {
+  "en": "Annoying messages",
+  "ar": "رسائل مزعجة"
+ },
+ "chat_why_rude": {
+  "en": "Rude words",
+  "ar": "كلام غير لائق"
+ },
+ "chat_why_unknown": {
+  "en": "I do not know them",
+  "ar": "لا أعرفه"
+ },
+ "chat_why_other": {
+  "en": "Something else",
+  "ar": "سبب آخر"
+ },
+ "chat_block_report": {
+  "en": "Report them too",
+  "ar": "أبلغ عنه أيضًا"
+ },
+ "chat_block_report_sub": {
+  "en": "The platform team reviews the chat",
+  "ar": "يراجع فريق المنصة المحادثة"
+ },
+ "chat_block_back": {
+  "en": "No, go back",
+  "ar": "لا، رجوع"
+ },
+ "stu_cmp_no_new": {
+  "en": "We follow your complaints and answer here",
+  "ar": "نتابع شكاواك ونرد عليك هنا"
+ },
+ "stu_cmp_sent": {
+  "en": "You sent it",
+  "ar": "أرسلت الشكوى"
+ },
+ "stu_cmp_received": {
+  "en": "The support team has it",
+  "ar": "استلمها فريق الدعم"
+ },
+ "stu_cmp_answered": {
+  "en": "{name} answered",
+  "ar": "رد عليك {name}"
+ },
+ "stu_cmp_solved": {
+  "en": "Solved",
+  "ar": "تم حلها"
+ },
+ "stu_cmp_more": {
+  "en": "More details",
+  "ar": "تفاصيل الشكوى"
+ },
+ "stu_cmp_idea": {
+  "en": "The fix you suggested:",
+  "ar": "الحل الذي اقترحته:"
+ },
+ "stu_nc_files": {
+  "en": "Photos or files (optional)",
+  "ar": "صور أو ملفات (اختياري)"
+ },
+ "stu_nc_sub": {
+  "en": "It goes to the support team; we answer as soon as we can",
+  "ar": "تصل إلى فريق الدعم، ونرد عليك في أقرب وقت"
+ },
+ "stu_nc_faster": {
+  "en": "To solve it faster",
+  "ar": "لنحلّها أسرع"
+ },
+ "stu_nc_tip_words": {
+  "en": "Write exactly what happened",
+  "ar": "اكتب ما حدث بدقة"
+ },
+ "stu_nc_tip_photo": {
+  "en": "Attach a screenshot",
+  "ar": "أرفق صورة الشاشة"
+ },
+ "stu_nc_tip_device": {
+  "en": "Say which device you use",
+  "ar": "اذكر جهازك"
+ },
+ "stu_st_contents": {
+  "en": "Contents",
+  "ar": "المحتوى"
+ },
+ "stu_st_preview": {
+  "en": "Open the preview",
+  "ar": "افتح المعاينة"
+ },
+ "stu_st_in_preview": {
+  "en": "In the preview",
+  "ar": "في المعاينة"
+ },
+ "stu_st_more": {
+  "en": "More from the store",
+  "ar": "من المتجر أيضًا"
+ },
+ "stu_st_more_owner": {
+  "en": "From this teacher and others",
+  "ar": "من المعلم نفسه وغيره"
+ },
+ "stu_st_updated": {
+  "en": "Updated {when}",
+  "ar": "آخر تحديث {when}"
+ },
+ "stu_st_all": {
+  "en": "More",
+  "ar": "المزيد"
+ },
+ "stu_st_less": {
+  "en": "Less",
+  "ar": "أقل"
  }
 }

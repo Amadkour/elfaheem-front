@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
 import 'package:flutter_education_app/design/app_refresh.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppAccent, AppAreaScope, AppButton, AppButtonSize, AppCard, AppListSkeleton, AppEmpty, KitTone, appInk, appText;
+    show AppAccent, AppAreaScope, AppCard, AppListSkeleton, AppEmpty, KitTone, appInk, appText;
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
 import 'package:flutter_education_app/design/app_tokens.dart';
@@ -33,7 +35,10 @@ class NotificationsScreen extends StatelessWidget {
 /// (N12), pull to refresh and the next page near the end. It asks for the list when it is first built (the tab's
 /// first visit) — the same one GET /notifications the old screen made on open; marking read is unchanged.
 class NotificationsTab extends StatefulWidget {
-  const NotificationsTab({super.key, this.boxed = false});
+  const NotificationsTab({super.key, this.boxed = false, this.side});
+
+  /// Boxed only: what stands beside the list (under it on a phone).
+  final Widget? side;
 
   /// The student's inbox (Stu1Comm tab=notif): the day groups in ONE card titled "Notifications" with "Mark all read"
   /// at its head, the rows flat (an unread one on the area's tint, its time and dot on the end).
@@ -74,16 +79,13 @@ class _NotificationsTabState extends State<NotificationsTab> {
         onLoadMore: provider.hasMore ? () => provider.loadMore() : null,
         gap: 0,
         children: [
+          StuTwoColumns(side: [?widget.side], main: [
           AppCard(
             title: 'notifications'.tr,
             action: canMarkAll
                 ? Align(
                     alignment: AlignmentDirectional.centerEnd,
-                    child: AppButton.ghost(
-                      label: 'sc_notif_mark_all'.tr,
-                      size: AppButtonSize.sm,
-                      onPressed: () => context.read<NotificationsProvider>().markAllAsRead(),
-                    ),
+                    child: StuLink('sc_notif_mark_all'.tr, onTap: () => context.read<NotificationsProvider>().markAllAsRead()),
                   )
                 : null,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -93,6 +95,7 @@ class _NotificationsTabState extends State<NotificationsTab> {
                 ...notificationGroupRows(provider.yesterdayNotifs, title: 'yesterday'.tr, boxed: true),
             ]),
           ),
+          ]),
         ],
       );
     }
@@ -389,12 +392,12 @@ class NotificationTile extends StatelessWidget {
                         title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: appText(15, w: isRead ? FontWeight.w500 : FontWeight.w600, c: c.textDark),
+                        style: appText(15, w: boxed ? FontWeight.w700 : (isRead ? FontWeight.w500 : FontWeight.w600), c: c.textDark),
                       ),
                       if (body.isNotEmpty) ...[
                         const SizedBox(height: AppSpace.xxs),
                         Text(
-                          body,
+                          boxed ? appDigits(body) : body,
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: appText(13, w: FontWeight.w400, c: c.textMedium, h: 1.45),

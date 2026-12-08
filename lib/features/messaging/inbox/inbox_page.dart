@@ -24,6 +24,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -413,7 +414,9 @@ class _InboxPageState extends State<InboxPage> {
   }
 
   Widget _body(InboxTab t) => switch (t) {
-        InboxTab.notifications => NotificationsTab(boxed: _role() == 'student' && !_orgScoped),
+        InboxTab.notifications => NotificationsTab(
+            boxed: _role() == 'student' && !_orgScoped,
+            side: _inbox == null ? null : InboxDoneLately(controller: _inbox!, onAll: () => setState(() => _tab = InboxTab.done))),
         _ => InboxSegmentList(
             controller: _inbox!,
             boxed: _role() == 'student' && !_orgScoped,
@@ -479,8 +482,8 @@ class _InboxPageState extends State<InboxPage> {
                               for (final t in tabs)
                                 AppTabItem(inboxTabLabel(t),
                                     count: switch (t) {
-                                      InboxTab.todo => inbox?.countOf(InboxSegment.todo),
-                                      InboxTab.notifications => unread,
+                                      InboxTab.todo => (inbox?.countOf(InboxSegment.todo) ?? 0) == 0 ? null : inbox!.countOf(InboxSegment.todo),
+                                      InboxTab.notifications => unread == 0 ? null : unread,
                                       _ => null,
                                     }),
                             ],
@@ -571,15 +574,23 @@ class ScInboxHero extends StatelessWidget {
     final title = waiting == 0
         ? 'sc_inbox_all_done'.tr
         : countText(waiting,
-                ar1: 'شي واحد ينتظرك',
-                ar2: 'شيئين ينتظرونك',
-                arFew: '{n} أشياء تنتظرك',
-                arMany: '{n} شي ينتظرك',
+                ar1: 'أمر واحد ينتظرك',
+                ar2: 'أمران ينتظرانك',
+                arFew: '{n} أمور تنتظرك',
+                arMany: '{n} أمرًا ينتظرك',
                 en1: '1 thing waits for you',
                 en: '{n} things wait for you') +
             (late == 0
                 ? ''
-                : '${(AppConfig.lang == 'ar' ? '، ' : ', ')}${countText(late, ar1: 'وحدة متأخرة', ar2: 'ثنتين متأخرة', arFew: '{n} متأخرة', en1: 'one is late', en: '{n} are late')}');
-    return AppHero(overlap: false, wipe: false, kicker: 'inbox_title'.tr, title: appDigits(title), subtitle: waiting == 0 ? null : 'sc_inbox_sub'.tr, bottom: tabs);
+                : '${(AppConfig.lang == 'ar' ? '، ' : ', ')}${countText(late, ar1: 'أحدها متأخر', ar2: 'اثنان متأخران', arFew: '{n} متأخرة', en1: 'one is late', en: '{n} are late')}');
+    // a phone keeps to the count and the tabs (Stu1Comm phone)
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    return AppHero(
+        overlap: false,
+        wipe: false,
+        kicker: wide ? 'inbox_title'.tr : null,
+        title: appDigits(title),
+        subtitle: waiting == 0 || !wide ? null : 'sc_inbox_sub'.tr,
+        bottom: tabs);
   }
 }
