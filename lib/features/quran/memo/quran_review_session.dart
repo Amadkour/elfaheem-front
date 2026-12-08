@@ -129,7 +129,6 @@ class QuranReviewView extends StatelessWidget {
             ? const []
             : [
                 AppHeroStat(value: appNumber(own.cardsTotal), label: 'hub_q_stat_cards'.tr),
-                AppHeroStat(value: appNumber(due), label: 'hub_q_stat_due'.tr),
                 AppHeroStat(value: appNumber(own.cardsWeak), label: 'hub_q_stat_weak'.tr),
               ],
       ),
@@ -217,7 +216,7 @@ class _Row extends StatelessWidget {
                 runSpacing: AppSpace.xxs,
                 children: [
                   Text(name, style: AppType.tileTitle(context).copyWith(color: c.textDark)),
-                  AppStatusBadge(label: text, tone: tone, dense: true),
+                  AppStatusBadge(label: text, tone: tone, icon: tone == AppTone.gold ? Icons.event_repeat_rounded : Icons.check_rounded, dense: true),
                 ],
               ),
               const SizedBox(height: AppSpace.xs),

@@ -183,7 +183,6 @@ class QuranTodayView extends StatelessWidget {
         stats: [
           AppHeroStat(value: appNumber(left), label: 'hub_q_stat_new'.tr),
           AppHeroStat(value: appNumber(t.learnedToday), label: 'hub_q_stat_done'.tr),
-          AppHeroStat(value: appNumber(t.dueTotal), label: 'hub_q_stat_due'.tr),
         ],
       ),
       children: [

@@ -381,7 +381,7 @@ class QuranAnswerTile extends StatelessWidget {
             AppStatusBadge(
               label: (out ? 'hub_q_left_out' : !counted ? 'hub_q_not_counted' : (right ? 'hub_q_right' : 'hub_q_again_soon')).tr,
               tone: !counted ? AppTone.neutral : (right ? AppTone.success : AppTone.gold),
-              icon: right ? Icons.check_rounded : null,
+              icon: !counted ? null : (right ? Icons.check_rounded : Icons.replay_rounded),
               dense: true,
             ),
           ],

@@ -185,32 +185,31 @@ class QuranDueCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return ClipRRect(
+    // with its radius it is a card: without, it would take the bar above the page for its own
+    return AppHeroSurface(
       borderRadius: AppRadius.cardAll,
-      child: AppHeroSurface(
-        child: Padding(
-          padding: AppSpace.card,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              padding: const EdgeInsets.all(AppSpace.sm),
-              decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.tile)),
-              child: Icon(Icons.repeat_rounded, color: c.onHero, size: AppIconSize.lg),
-            ),
-            AppSpace.gapSm,
-            Semantics(header: true, child: Text(quranDueText(due), style: AppType.pageTitle(context).copyWith(color: c.onHero))),
-            AppSpace.gapXs,
-            Text('hub_q_due_sub'.tr, style: AppType.body(context).copyWith(color: c.onHeroMuted)),
-            AppSpace.gapMd,
-            AppButton.hot(
-              key: const ValueKey('quran.due.start'),
-              label: 'hub_q_review_start'.tr,
-              icon: Icons.play_arrow_rounded,
-              expand: true,
-              size: AppButtonSize.lg,
-              onPressed: onStart,
-            ),
-          ]),
-        ),
+      child: Padding(
+        padding: AppSpace.card,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            padding: const EdgeInsets.all(AppSpace.sm),
+            decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.tile)),
+            child: Icon(Icons.repeat_rounded, color: c.onHero, size: AppIconSize.lg),
+          ),
+          AppSpace.gapSm,
+          Semantics(header: true, child: Text(quranDueText(due), style: AppType.pageTitle(context).copyWith(color: c.onHero))),
+          AppSpace.gapXs,
+          Text('hub_q_due_sub'.tr, style: AppType.body(context).copyWith(color: c.onHeroMuted)),
+          AppSpace.gapMd,
+          AppButton.hot(
+            key: const ValueKey('quran.due.start'),
+            label: 'hub_q_review_start'.tr,
+            icon: Icons.play_arrow_rounded,
+            expand: true,
+            size: AppButtonSize.lg,
+            onPressed: onStart,
+          ),
+        ]),
       ),
     );
   }
