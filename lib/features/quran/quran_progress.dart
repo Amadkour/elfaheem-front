@@ -17,7 +17,8 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
-import 'package:flutter_education_app/features/parent/parent_consent.dart' show ParentConsentRequired, isConsentRequired;
+import 'package:flutter_education_app/features/parent/pa_child_tabs.dart';
+import 'package:flutter_education_app/features/parent/parent_consent.dart' show isConsentRequired;
 import 'package:flutter_education_app/features/quran/quran_api.dart';
 import 'package:flutter_education_app/features/quran/quran_models.dart';
 import 'package:flutter_education_app/features/quran/quran_record_sheet.dart';
@@ -137,13 +138,29 @@ class _QuranProgressPageState extends State<QuranProgressPage> {
     final canRecord = !GuestState.active &&
         ((widget._source == _Source.mine && _selfLog) || widget._source == _Source.student);
     final m = _meta, p = _progress;
+    if (widget._source == _Source.child) {
+      final id = widget.personId!, name = widget.personName ?? '';
+      return PaChildTabPage(
+        childId: id,
+        childName: name,
+        tab: t('الحفظ', 'Memorization'),
+        title: paQuranTitle(p),
+        subtitle: paQuranSubtitle(m, p),
+        stats: paQuranStats(p),
+        consent: _consent,
+        onGranted: _load,
+        onRefresh: _load,
+        onSwitch: (id, name) => QuranProgressPage.child(childId: id, name: name, api: widget.api),
+        body: m == null || p == null
+            ? (_loading ? const AppListSkeleton(items: 5, padding: EdgeInsets.zero) : AppCard(child: AppErrorState(message: _error, onRetry: _load)))
+            : ParentQuranView(meta: m, progress: p),
+      );
+    }
     return SdArea(area: AppArea.quran, child: BasePage(
       width: AppWidth.reading,
       appBar: AppHeader(title: _title),
       child: SafeArea(
-        child: _consent
-            ? ParentConsentRequired(studentId: widget.personId!, childName: widget.personName, onGranted: _load)
-            : m == null || p == null
+        child: m == null || p == null
             ? (_loading ? const AppListSkeleton(items: 5) : AppErrorState(message: _error, onRetry: _load))
             : QuranProgressView(
                 meta: m,

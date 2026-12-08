@@ -24,7 +24,8 @@ import 'package:flutter_education_app/features/games/content/games_v4_api.dart';
 import 'package:flutter_education_app/features/games/games_models.dart';
 import 'package:flutter_education_app/features/learn_kit/learn_kit.dart';
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
-import 'package:flutter_education_app/features/parent/parent_consent.dart' show ParentConsentRequired, isConsentRequired;
+import 'package:flutter_education_app/features/parent/pa_child_tabs.dart';
+import 'package:flutter_education_app/features/parent/parent_consent.dart' show isConsentRequired;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
@@ -162,96 +163,25 @@ class _ParentChildGamesPageState extends State<ParentChildGamesPage> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => SdArea(area: AppArea.games, child: BasePage(
-        width: AppWidth.content,
-        // the short tab name as the title, the child under it: "ألعاب <a long name>" wrapped and was clipped at 360
-        appBar: ScreenAppBar(
-          title: gamesLabel(),
-          subtitle: widget.studentName.isEmpty ? null : widget.studentName,
-        ),
-        child: SafeArea(
-          child: _consent
-              ? ParentConsentRequired(studentId: widget.studentId, childName: widget.studentName, onGranted: _load)
-              : _hidden
-                  ? const SizedBox.shrink()
-                  : ParentGamesSummaryView(summary: _summary, loading: _loading, error: _error, onRetry: _load, onRefresh: _load),
-        ),
-      ));
-}
-
-/// The parent's light summary with plain values: time played and games finished, for the last 7 or 30 days.
-class ParentGamesSummaryView extends StatefulWidget {
-  const ParentGamesSummaryView({super.key, this.summary, this.loading = false, this.error, this.onRetry, this.onRefresh});
-
-  final V4ParentGames? summary;
-  final bool loading;
-  final String? error;
-  final VoidCallback? onRetry;
-  final Future<void> Function()? onRefresh;
-
-  @override
-  State<ParentGamesSummaryView> createState() => _ParentGamesSummaryViewState();
-}
-
-class _ParentGamesSummaryViewState extends State<ParentGamesSummaryView> {
   /// 0 = the last 7 days, 1 = the last 30 days.
   int _range = 0;
 
   @override
-  Widget build(BuildContext context) {
-    final s = widget.summary;
-    final Widget body;
-    if (widget.loading && s == null) {
-      body = const AppListSkeleton(items: 2, padding: EdgeInsets.zero);
-    } else if (widget.error != null && s == null) {
-      body = AppErrorState(message: widget.error, onRetry: widget.onRetry);
-    } else if (s == null) {
-      body = AppEmpty(
-        key: const ValueKey('games.summary.empty'),
-        icon: Icons.emoji_events_rounded,
-        title: t('لم يلعب أي لعبة بعد', 'No games played yet'),
-        message: t('تظهر هنا مدة اللعب والألعاب المنجزة.', 'Time played and games finished show here.'),
-      );
-    } else {
-      final long = _range == 1;
-      final minutes = long ? s.minutes30d : s.minutes7d;
-      final finished = long ? s.finished30d : s.finished7d;
-      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppTabs(
-          key: const ValueKey('games.summary.range'),
-          items: [AppTabItem(t('آخر 7 أيام', 'Last 7 days')), AppTabItem(t('آخر 30 يومًا', 'Last 30 days'))],
-          index: _range,
-          onChanged: (i) => setState(() => _range = i),
-          expand: true,
-        ),
-        const SizedBox(height: AppSpace.sm),
-        AppGrid(
-          minTile: 150,
-          padding: EdgeInsets.zero,
-          children: [
-            AppStatTile(
-              key: const ValueKey('games.summary.time'),
-              icon: Icons.timer_rounded,
-              label: t('وقت اللعب', 'Time played'),
-              value: gamesMinutesText(minutes),
-            ),
-            AppStatTile(
-              key: const ValueKey('games.summary.finished'),
-              icon: Icons.extension_rounded,
-              label: t('ألعاب منجزة', 'Games finished'),
-              value: finished,
-            ),
-          ],
-        ),
-      ]);
-    }
-    final list = ListView(
-      padding: const EdgeInsets.all(AppSpace.md),
-      children: [body, const SizedBox(height: AppSpace.lg)],
-    );
-    return widget.onRefresh == null ? list : AppRefresh(onRefresh: widget.onRefresh!, child: list);
-  }
+  Widget build(BuildContext context) => _hidden
+      ? BasePage(appBar: ScreenAppBar(title: gamesLabel()), child: const SizedBox.shrink())
+      : PaChildTabPage(
+          childId: widget.studentId,
+          childName: widget.studentName,
+          tab: gamesLabel(),
+          title: paGamesTitle(_summary, month: _range == 1),
+          subtitle: t('ملخص وقت اللعب وعدد الألعاب المنجزة.', 'Time played and the number of games finished.'),
+          bottom: PaGamesRange(index: _range, onChanged: (i) => setState(() => _range = i)),
+          consent: _consent,
+          onGranted: _load,
+          onRefresh: _load,
+          onSwitch: (id, name) => ParentChildGamesPage(studentId: id, studentName: name, api: widget.api),
+          body: ParentGamesSummaryView(summary: _summary, loading: _loading, error: _error, onRetry: _load, month: _range == 1),
+        );
 }
 
 /// A play time in words: "50 min" · "2 h" · "1 h 20 min" (Arabic plural forms through countText).

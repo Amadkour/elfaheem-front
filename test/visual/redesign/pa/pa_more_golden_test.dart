@@ -74,7 +74,16 @@ Map<String, FakeHandler> _payments() {
       'GET /api/v1/parent/children/${e.key}/payments': (o) {
         final st = o.uri.queryParameters['status'];
         final items = [for (final r in e.value) if (st == null || st.isEmpty || r['status'] == st) r];
-        return {'items': items, 'total': items.length};
+        return {
+          'items': items, 'total': items.length,
+          // optional (need_conf2.md)
+          'subscriptions': [
+            if (e.key == paReem) {'course_id': 3, 'course_name': 'الإنجليزي', 'ends_at': DateTime.now().toUtc().add(const Duration(days: 5, hours: 2)).toIso8601String()},
+            if (e.key == paFaisal) {'course_id': 9, 'course_name': 'الفيزياء ١، فردي', 'ends_at': DateTime.now().toUtc().add(const Duration(days: 27, hours: 2)).toIso8601String()},
+          ],
+          'methods': [{'key': 'card', 'label': 'بطاقة بنكية'}, {'key': 'wallet', 'label': 'محفظة إلكترونية'}, {'key': 'bank_transfer', 'label': 'تحويل بنكي'}],
+          'account_fee': {'amount': 49, 'currency': 'EGP', 'paid_at': '2026-09-10T09:00:00Z'},
+        };
       },
     },
     'GET /api/v1/parent/children/$paFaisal/payments/1191/invoice': (_) => {

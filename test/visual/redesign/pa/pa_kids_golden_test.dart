@@ -8,9 +8,13 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_models.dart';
+import 'package:flutter_education_app/features/games/games_progress.dart';
+import 'package:flutter_education_app/features/nahw/nahw_tab.dart';
 import 'package:flutter_education_app/features/parent/pa_child_pages.dart';
 import 'package:flutter_education_app/features/parent/parent_consent.dart';
 import 'package:flutter_education_app/features/parent/parent_dashboard_screen.dart';
+import 'package:flutter_education_app/features/parent/parent_overview.dart';
+import 'package:flutter_education_app/features/quran/quran_progress.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/redesign/pa_fakes.dart';
@@ -38,8 +42,14 @@ void main() {
         childId: paReem,
         childName: 'ريم العنزي',
         course: DlCourseBlock.fromJson((paProfile(paReem)['courses'] as List).first as Map<String, dynamic>),
+        subject: ParentOverviewData.fromJson(paOverview()).children.first.pulse!.subjects.first,
+        teachers: ParentOverviewData.fromJson(paOverview()).children.first.pulse!.teachers,
+        withdrawn: DlProfile.fromJson(paProfile(paReem)).withdrawn,
       ), storage: storage, pushed: true));
-  testWidgets('pa kids locked', (t) => paRender(t, 'kid_locked', () => ConsentRequiredView(childName: 'سارة العنزي', onGive: () {}), storage: storage, pushed: true));
+  testWidgets('pa kids locked', (t) => paRender(t, 'kid_locked', () => const ParentChildGamesPage(studentId: paSara, studentName: 'سارة العنزي'), storage: storage, pushed: true));
+  testWidgets('pa kids games', (t) => paRender(t, 'kid_games', () => const ParentChildGamesPage(studentId: paReem, studentName: 'ريم العنزي'), storage: storage, pushed: true));
+  testWidgets('pa kids quran', (t) => paRender(t, 'kid_quran', () => const QuranProgressPage.child(childId: paReem, name: 'ريم العنزي'), storage: storage, pushed: true));
+  testWidgets('pa kids nahw', (t) => paRender(t, 'kid_nahw', () => const ParentChildNahwPage(studentId: paFaisal, studentName: 'فيصل العنزي'), storage: storage, pushed: true));
   // a sheet is a route above the captured page: its content is drawn as the page
   testWidgets('pa kids consent', (t) => paRender(t, 'kid_consent', () => const ParentConsentSheet(childName: 'سارة العنزي', grade: 'الصف الرابع الابتدائي'), storage: storage, pushed: true, langs: const ['ar']));
   testWidgets('pa kids revoke', (t) => paRender(t, 'kid_revoke', () => const ParentRevokeSheet(childName: 'ريم العنزي'), storage: storage, pushed: true, langs: const ['ar']));

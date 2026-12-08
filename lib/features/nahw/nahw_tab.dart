@@ -18,7 +18,8 @@ import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
-import 'package:flutter_education_app/features/parent/parent_consent.dart' show ParentConsentRequired, isConsentRequired;
+import 'package:flutter_education_app/features/parent/pa_child_tabs.dart';
+import 'package:flutter_education_app/features/parent/parent_consent.dart' show isConsentRequired;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
@@ -551,15 +552,18 @@ class _ParentChildNahwPageState extends State<ParentChildNahwPage> {
 
   @override
   Widget build(BuildContext context) {
-    final name = widget.studentName.trim();
-    return BasePage(
-      width: AppWidth.reading,
-      appBar: ScreenAppBar(title: t('النحو', 'Arabic grammar'), subtitle: name.isEmpty ? null : name),
-      child: SafeArea(
-        child: _consent
-            ? ParentConsentRequired(studentId: widget.studentId, childName: name, onGranted: _load)
-            : NahwLevelsView(levels: _levels, error: _error, onRetry: _load),
-      ),
+    return PaChildTabPage(
+      childId: widget.studentId,
+      childName: widget.studentName.trim(),
+      tab: t('النحو', 'Arabic grammar'),
+      title: paNahwTitle(_levels),
+      subtitle: paNahwSubtitle(_levels),
+      stats: paNahwStats(_levels),
+      consent: _consent,
+      onGranted: _load,
+      onRefresh: _load,
+      onSwitch: (id, name) => ParentChildNahwPage(studentId: id, studentName: name, api: widget.api),
+      body: ParentNahwView(levels: _levels, error: _error, onRetry: _load),
     );
   }
 }

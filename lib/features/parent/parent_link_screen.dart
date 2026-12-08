@@ -283,9 +283,12 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
     );
     final form = AppCard(
       title: 'pa_link_child'.tr,
-      action: AppStatusBadge(
-        label: advanced ? 'pa_link_needs_review'.tr : (p.mode == 'external' ? 'pa_link_verified'.tr : 'pa_link_direct'.tr),
-        tone: advanced ? AppTone.warning : AppTone.success,
+      action: Flexible(
+        flex: 0,
+        child: AppStatusBadge(
+          label: advanced ? 'pa_link_needs_review'.tr : (p.mode == 'external' ? 'pa_link_verified'.tr : 'pa_link_direct'.tr),
+          tone: advanced ? AppTone.warning : AppTone.success,
+        ),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _title('pl_student_code'.tr, true),
@@ -386,7 +389,7 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
     // status, the admin's note in red, "Cancel the request" as a red link
     final requests = AppCard(
       title: 'pl_my_requests'.tr,
-      action: p.requests.isEmpty ? null : AppStatusBadge(label: appDigits('${p.requests.length}')),
+      action: p.requests.isEmpty ? null : Flexible(flex: 0, child: AppStatusBadge(label: appDigits('${p.requests.length}'))),
       child: p.requests.isEmpty
           ? Text('pl_no_requests'.tr, style: AppType.body(context).copyWith(color: c.textMedium))
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -20,6 +20,8 @@ import 'api_call_scan.dart';
 /// `METHOD template` (as the failure message prints it) → why it is allowed to have no server route today.
 /// Checked by hand (Phase 10, A05); delete an entry when its call is fixed or removed — the test says when.
 const knownMissing = <String, String>{
+  // asked of the server in design-match need_conf2; until then the calendar shows the week the overview carries
+  'GET /api/v1/parent/calendar': "the children's classes of the parent's month (pa_calendar_page.dart)",
   // fallback for an older backend: tried only after GET /api/v1/my-enrolled-courses answers 404
   'GET /api/v1/my-enrollments': 'legacy fallback route (student_analytics_api.dart fetchMyEnrollments)',
   // only called when GET /admin/settings sends `test_send: true`, which the server will do once it has the route

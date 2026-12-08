@@ -14,6 +14,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_language_switch.dart' show AppLanguageTile;
@@ -129,7 +130,10 @@ class _ParentMorePageState extends State<ParentMorePage> {
         icon: Icons.link_rounded,
         tone: grape,
         title: 'pa_link_child'.tr,
-        subtitle: pending > 0 ? paFmt('pa_link_pending', {'n': appDigits('$pending')}) : 'pa_link_sub'.tr,
+        subtitle: pending > 0
+            ? countText(pending,
+                ar1: 'طلب واحد قيد المراجعة', ar2: 'طلبان قيد المراجعة', arFew: '{n} طلبات قيد المراجعة', arMany: '{n} طلبًا قيد المراجعة', en1: '1 request in review', en: '{n} requests in review')
+            : 'pa_link_sub'.tr,
         count: pending,
         onTap: widget.onOpenLink,
       ),
@@ -183,20 +187,12 @@ class _ParentMorePageState extends State<ParentMorePage> {
         ? null
         : AppCard(
             title: 'pa_my_linked_kids'.tr,
-            action: AppButton.ghost(label: 'pa_link_child'.tr, size: AppButtonSize.sm, onPressed: widget.onOpenLink),
-            child: PaStack(gap: AppSpace.xs, children: [
-              for (final ch in kids)
-                AppTile(
-                  dense: true,
-                  leading: PaKidAvatar(id: (ch['id'] as num).toInt(), name: '${ch['name']}', size: AppDashSize.glyph),
-                  title: '${ch['name']}',
-                  subtitle: '${ch['grade_name'] ?? ''}'.isEmpty ? null : '${ch['grade_name']}',
-                  trailing: AppStatusBadge(
-                    label: ch['needs_consent'] == true ? 'pa_waiting_consent'.tr : 'pa_consent_done'.tr,
-                    tone: ch['needs_consent'] == true ? AppTone.warning : AppTone.success,
-                  ),
-                  onTap: () => paPush<void>(context, ParentChildPage(childId: (ch['id'] as num).toInt())),
-                ),
+            action: Flexible(flex: 0, child: PaTextLink(label: 'pa_link_child'.tr, onTap: widget.onOpenLink)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, ch) in kids.indexed) ...[
+                if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: context.colors.kit.line),
+                _KidRow(child: ch, onTap: () => paPush<void>(context, ParentChildPage(childId: (ch['id'] as num).toInt()))),
+              ],
             ]),
           );
   }
@@ -311,6 +307,51 @@ class _ParentMorePageState extends State<ParentMorePage> {
       ],
     );
     return AppMoreCategoryHost(groups: () => page.groups, child: page);
+  }
+}
+
+/// A linked child (Pa2More `.set-row`): the avatar, the name over the grade, the consent in words, a chevron.
+class _KidRow extends StatelessWidget {
+  const _KidRow({required this.child, required this.onTap});
+
+  final Map<String, dynamic> child;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = context.colors.kit;
+    final waiting = child['needs_consent'] == true;
+    final grade = '${child['grade_name'] ?? ''}';
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        child: Row(children: [
+          PaKidAvatar(id: (child['id'] as num).toInt(), name: '${child['name']}', size: AppTouch.min - AppSpace.xs),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${child['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
+              if (grade.isNotEmpty) Text(grade, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ]),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .34),
+            child: Text(
+              waiting ? 'pa_waiting_consent'.tr : 'pa_consent_done'.tr,
+              textAlign: TextAlign.end,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.label(context).copyWith(color: waiting ? kit.warn.ink : kit.ok.ink, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          Icon(Icons.chevron_right_rounded, size: AppIconSize.sm, color: context.colors.textMedium),
+        ]),
+      ),
+    );
   }
 }
 

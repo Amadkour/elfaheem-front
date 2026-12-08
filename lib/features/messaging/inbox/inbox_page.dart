@@ -31,6 +31,8 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
+import 'package:flutter_education_app/features/parent/pa_chat_frame.dart' show PaInboxFrame;
+import 'package:flutter_education_app/features/parent/pa_kit.dart' show paRole;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -452,14 +454,28 @@ class _InboxPageState extends State<InboxPage> {
         final student = _role() == 'student' && !_orgScoped;
         // a teacher's inbox (redesign T1, Tea1Home?screen=inbox): the teacher hero with one line, the tabs under it
         final teacher = _role() == 'teacher' && !_orgScoped;
+        // a parent's inbox (Pa2Shared?screen=inbox|notifs): the parent's hero, the tabs and the list in one card over it
+        final parent = _role() == 'parent' && !_orgScoped;
+        Widget framed(Widget child) => !parent
+            ? child
+            : ListenableBuilder(
+                listenable: inbox ?? Listenable.merge(const []),
+                child: child,
+                builder: (context, child) => PaInboxFrame(
+                  notifications: tab == InboxTab.notifications,
+                  waiting: inbox?.countOf(InboxSegment.todo) ?? 0,
+                  unread: unread,
+                  child: child!,
+                ),
+              );
         final page = BasePage(
-          useWebCard: !student && !teacher,
+          useWebCard: !student && !teacher && !parent,
           width: AppWidth.wide,
           appBar: ScreenAppBar(helpPageId: 'inbox', 
             title: widget.title ?? 'inbox_title'.tr,
             actions: [AppRefreshAction(onRefresh: () => _refresh(tab))],
           ),
-          child: Column(
+          child: framed(Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (student)
@@ -488,8 +504,8 @@ class _InboxPageState extends State<InboxPage> {
                         : null,
                   ),
                 )
-              else if (teacher) ...[
-                T1InboxHero(title: widget.title ?? 'inbox_title'.tr),
+              else if (teacher || parent) ...[
+                if (teacher) T1InboxHero(title: widget.title ?? 'inbox_title'.tr),
                 if (tabs.length > 1)
                   ListenableBuilder(
                     listenable: inbox ?? Listenable.merge(const []),
@@ -541,8 +557,9 @@ class _InboxPageState extends State<InboxPage> {
                 ),
               ),
             ],
-          ),
+          )),
         );
+        if (parent) return paRole(page);
         if (teacher) return T2Scope(child: page);
         return student ? AppAreaScope(area: AppArea.chat, child: page) : page;
       },

@@ -169,6 +169,30 @@ class PaDangerLink extends StatelessWidget {
   }
 }
 
+/// A card head's text link (Pa2 `.k-ch a`: 13 / 700 in the accent, no pill), 48 px tall to touch.
+class PaTextLink extends StatelessWidget {
+  const PaTextLink({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs, vertical: AppSpace.sm),
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.label(context).copyWith(color: AppAreaScope.of(context).ink, fontWeight: FontWeight.w700)),
+          ),
+        ),
+      );
+}
+
 /// A child's initial on the child's accent.
 class PaKidAvatar extends StatelessWidget {
   const PaKidAvatar({super.key, required this.id, required this.name, this.size = AppChip.avatar});
@@ -673,7 +697,13 @@ class PaNote extends StatelessWidget {
 
 /// Pushes a parent page with the dashboard's providers it reads (the child switcher, the children, the overview, the
 /// alerts) carried over, in the parent's accent.
-Future<T?> paPush<T>(BuildContext context, Widget page) {
+Future<T?> paPush<T>(BuildContext context, Widget page, {RouteSettings? settings}) {
+  final carried = paCarry(context, page);
+  return Navigator.of(context).push<T>(MaterialPageRoute<T>(settings: settings, builder: (_) => carried));
+}
+
+/// [page] with those providers above it, in the parent's accent (what [paPush] pushes).
+Widget paCarry(BuildContext context, Widget page) {
   final providers = <SingleChildWidget>[];
   void add<P extends ChangeNotifier>() {
     try {
@@ -687,9 +717,129 @@ Future<T?> paPush<T>(BuildContext context, Widget page) {
   add<ParentLinkProvider>();
   add<ParentOverviewProvider>();
   add<ParentAlertsProvider>();
-  return Navigator.of(context).push<T>(MaterialPageRoute<T>(
-    builder: (_) => paRole(providers.isEmpty ? page : MultiProvider(providers: providers, child: page)),
-  ));
+  return paRole(providers.isEmpty ? page : MultiProvider(providers: providers, child: page));
+}
+
+/// A card head's quiet note at the end of the row (`AppCard.action`).
+class PaCardHint extends StatelessWidget {
+  const PaCardHint(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: Text(text, textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+      );
+}
+
+/// A small outlined chip that opens something (Pa2Kids `.kd-acts .k-chip`: 12.5 / 700, the icon first); a [locked] one
+/// carries a small lock at its end. 48 px to touch with its padding.
+class PaActionChip extends StatelessWidget {
+  const PaActionChip({super.key, required this.label, required this.icon, required this.onTap, this.locked = false});
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool locked;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+            decoration: BoxDecoration(
+              color: c.cardBg,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: c.kit.line, width: AppBorder.strong),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: AppIconSize.sm, color: c.textDark),
+              const SizedBox(width: AppSpace.xxs + AppSpace.hair),
+              Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+              ),
+              if (locked) ...[
+                const SizedBox(width: AppSpace.xxs + AppSpace.hair),
+                Icon(Icons.lock_outline_rounded, size: AppIconSize.xs, color: c.textDark),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The wide dashed "+ Link another child" under the list (Pa2Kids `.kd-add`).
+class PaDashedAdd extends StatelessWidget {
+  const PaDashedAdd({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  static const double _height = 64, _radius = 22;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = AppAreaScope.of(context).ink;
+    return Semantics(
+      button: true,
+      child: CustomPaint(
+        foregroundPainter: _DashedRRect(color: context.colors.kit.fieldEdge, radius: _radius),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(_radius),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _height),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(Icons.add_rounded, size: AppIconSize.md, color: ink),
+                const SizedBox(width: AppSpace.xs),
+                Flexible(child: Text(label, style: AppType.tileTitle(context).copyWith(color: ink, fontWeight: FontWeight.w700))),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedRRect extends CustomPainter {
+  const _DashedRRect({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.focus;
+    final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(AppBorder.hairline), Radius.circular(radius)));
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += AppSpace.sm) {
+        canvas.drawPath(m.extractPath(d, d + AppSpace.xs - AppBorder.hairline), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedRRect old) => old.color != color || old.radius != radius;
 }
 
 /// One figure on the parent's hero (Pa2Today `.td-stat`): a glass tile, the label on top, the figure (rolled in by

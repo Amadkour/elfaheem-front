@@ -30,6 +30,7 @@ import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoin
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
+import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import '../pa_kit.dart';
@@ -93,15 +94,38 @@ class PaPayment {
   }
 }
 
-String _amount(double a, String currency) =>
-    appDigits('${a.toStringAsFixed(a == a.roundToDouble() ? 0 : 2)}${currency.isEmpty ? '' : ' $currency'}');
+String _amount(double a, String currency) => '${appNumber(a, decimals: a == a.roundToDouble() ? 0 : 2)}${currency.isEmpty ? '' : ' ${paCurrency(currency)}'}';
+
+/// The currency as a parent says it; the code for one we have no word for.
+String paCurrency(String code) => switch (code.toUpperCase()) {
+      'EGP' => paT('جنيه', 'EGP'),
+      'SAR' => paT('ريال', 'SAR'),
+      _ => code,
+    };
+
+/// A child's subscription that ends soon (optional `subscriptions` of the payments list).
+class PaSubscription {
+  const PaSubscription({required this.courseId, required this.name, required this.endsAt});
+
+  final int courseId;
+  final String name;
+  final DateTime endsAt;
+
+  int get daysLeft => endsAt.difference(DateTime.now().toUtc()).inHours ~/ 24;
+
+  static PaSubscription? tryParse(Object? v) {
+    if (v is! Map || v['course_id'] is! num) return null;
+    final at = _utc(v['ends_at']);
+    return at == null ? null : PaSubscription(courseId: (v['course_id'] as num).toInt(), name: '${v['course_name'] ?? ''}', endsAt: at);
+  }
+}
 
 String _money(PaPayment p) => _amount(p.amount, p.currency);
 
 AppTone _tone(String group) => switch (group) {
       'paid' => AppTone.success,
       'review' => AppTone.warning,
-      'refunded' => AppTone.info,
+      'refunded' => AppTone.neutral,
       _ => AppTone.danger,
     };
 
@@ -161,6 +185,12 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
   bool _all = false;
   List<_Row>? _items;
   _Figures _figures = const _Figures();
+
+  /// What the list may carry beside the payments (all optional): subscriptions ending soon per child, the ways to pay
+  /// and the one-time account fee.
+  final Map<int, List<PaSubscription>> _ending = {};
+  List<({String key, String label})> _methods = const [];
+  ({double amount, String currency, DateTime? at})? _fee;
   final Map<int, int> _offset = {}, _kidTotal = {};
   int _tab = 0, _seq = 0;
   bool _more = false, _notLinked = false, _off = false;
@@ -251,6 +281,7 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
       }
       anyOk = true;
       final m = r is Map ? r : const {};
+      if (!more) _extras(id, m);
       final page = [for (final x in (m['items'] as List? ?? const [])) ?PaPayment.tryParse(x)];
       _offset[id] = (more ? (_offset[id] ?? 0) : 0) + page.length;
       _kidTotal[id] = (m['total'] as num?)?.toInt() ?? _offset[id]!;
@@ -280,6 +311,15 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
       if (status == null) _figures = _Figures.of(all);
       _more = [for (final id in _scope) (_offset[id] ?? 0) < (_kidTotal[id] ?? 0)].any((x) => x);
     });
+  }
+
+  void _extras(int id, Map m) {
+    if (m['subscriptions'] is List) _ending[id] = [for (final x in m['subscriptions'] as List) ?PaSubscription.tryParse(x)];
+    if (m['methods'] is List) {
+      _methods = [for (final x in m['methods'] as List) if (x is Map) (key: '${x['key'] ?? ''}', label: '${x['label'] ?? ''}')];
+    }
+    final fee = m['account_fee'];
+    if (fee is Map && fee['amount'] is num) _fee = (amount: (fee['amount'] as num).toDouble(), currency: '${fee['currency'] ?? ''}', at: _utc(fee['paid_at']));
   }
 
   void _pick(int? id) {
@@ -327,6 +367,7 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
     } else {
       title = kid == null ? 'pa_payments'.tr : paFmt('pa_pay_child_title', {'name': kid.firstName});
     }
+    final ending = [for (final id in _scope) for (final s in _ending[id] ?? const <PaSubscription>[]) (kid: id, sub: s)]..sort((a, b) => a.sub.endsAt.compareTo(b.sub.endsAt));
     String fig(int n) => items == null && n == 0 ? '—' : appDigits('$n');
     final hero = PaHero(
       kicker: 'pa_payments'.tr,
@@ -336,7 +377,10 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
         PaHeroStat(valueFirst: true, label: 'pa_pay_fig_paid'.tr, value: paid ?? (items == null ? '—' : appDigits('0'))),
         PaHeroStat(valueFirst: true, label: 'pa_pay_fig_invoices'.tr, value: fig(f.invoices)),
         PaHeroStat(valueFirst: true, label: 'pa_pay_status_review'.tr, value: fig(f.review)),
-        PaHeroStat(valueFirst: true, label: 'pa_pay_tab_refunded'.tr, value: fig(f.refunded)),
+        if (_ending.isNotEmpty)
+          PaHeroStat(valueFirst: true, label: paT('اشتراكات تنتهي قريبًا', 'Ending soon'), value: appDigits('${ending.length}'))
+        else
+          PaHeroStat(valueFirst: true, label: 'pa_pay_tab_refunded'.tr, value: fig(f.refunded)),
       ],
     );
     final Widget list;
@@ -398,6 +442,20 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
       ]),
     );
     final side = <Widget>[
+      if (ending.isNotEmpty) _Ending(rows: ending, kidOf: _kid),
+      if (_methods.isNotEmpty) _Methods(methods: _methods),
+      if (_fee != null)
+        AppCard(
+          variant: AppCardVariant.flat,
+          title: paT('رسوم تفعيل الحساب', 'Account fee'),
+          child: Text(
+            [
+              paT('دُفعت مرة واحدة: ${_amount(_fee!.amount, _fee!.currency)}', 'Paid once: ${_amount(_fee!.amount, _fee!.currency)}'),
+              if (_fee!.at != null) AppTime.date(_fee!.at!),
+            ].join(paT('، ', ', ')),
+            style: AppType.meta(context),
+          ),
+        ),
       if (_all && items != null && items.isNotEmpty) _ByChild(kids: kids, rows: items, onPick: _pick),
       if (items != null && items.isNotEmpty) PaNote(icon: Icons.info_outline_rounded, text: 'pa_pay_invoice_note'.tr),
     ];
@@ -416,6 +474,61 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
             ),
     );
   }
+}
+
+/// "Subscriptions ending soon" (Pa2Pay `.py-sub`): the child, the course, when it ends, Renew (the first in orange).
+class _Ending extends StatelessWidget {
+  const _Ending({required this.rows, required this.kidOf});
+
+  final List<({int kid, PaSubscription sub})> rows;
+  final PaKid? Function(int id) kidOf;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        title: paT('اشتراكات تنتهي قريبًا', 'Subscriptions ending soon'),
+        child: PaStack(gap: AppSpace.sm, children: [
+          for (final (i, r) in rows.indexed)
+            Row(children: [
+              PaKidAvatar(id: r.kid, name: kidOf(r.kid)?.name ?? '', size: AppSpace.xl),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text([r.sub.name, kidOf(r.kid)?.firstName ?? ''].where((x) => x.isNotEmpty).join(paT('، ', ', ')),
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
+                  Text(
+                    '${r.sub.daysLeft <= 0 ? paT('ينتهي اليوم', 'Ends today') : countText(r.sub.daysLeft, ar1: 'ينتهي غدًا', ar2: 'ينتهي بعد يومين', arFew: 'ينتهي بعد {n} أيام', arMany: 'ينتهي بعد {n} يومًا', en1: 'Ends tomorrow', en: 'Ends in {n} days')}${paT('، ', ', ')}${AppTime.date(r.sub.endsAt, pattern: 'd MMMM')}',
+                    style: AppType.meta(context),
+                  ),
+                ]),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              i == 0
+                  ? AppButton.hot(label: paT('جدِّد', 'Renew'), size: AppButtonSize.sm, onPressed: () => AppNavigator.openCourse(r.sub.courseId))
+                  : AppButton.secondary(label: paT('جدِّد', 'Renew'), size: AppButtonSize.sm, onPressed: () => AppNavigator.openCourse(r.sub.courseId)),
+            ]),
+        ]),
+      );
+}
+
+/// The ways to pay the platform accepts (Pa2Pay `.py-m`). No cards are stored, so none is listed.
+class _Methods extends StatelessWidget {
+  const _Methods({required this.methods});
+
+  final List<({String key, String label})> methods;
+
+  static IconData _icon(String key) => key.contains('card') || key.contains('mada')
+      ? Icons.credit_card_rounded
+      : key.contains('bank') || key.contains('transfer')
+          ? Icons.account_balance_outlined
+          : key.contains('cash')
+              ? Icons.payments_outlined
+              : Icons.account_balance_wallet_outlined;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        title: paT('طرق الدفع', 'Ways to pay'),
+        child: PaStack(gap: AppSpace.sm, children: [for (final m in methods) AppTile(icon: _icon(m.key), title: m.label)]),
+      );
 }
 
 /// The table's column heads on a wide card (Pa2Pay `.py-th`).
@@ -582,7 +695,7 @@ class _ByChild extends StatelessWidget {
                       Text(k.firstName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
                       Text(
                         countText(f.invoices,
-                            ar1: 'فاتورة وحدة', ar2: 'فاتورتين', arFew: '{n} فواتير', arMany: '{n} فاتورة', en1: '1 invoice', en: '{n} invoices'),
+                            ar1: 'فاتورة واحدة', ar2: 'فاتورتان', arFew: '{n} فواتير', arMany: '{n} فاتورة', en1: '1 invoice', en: '{n} invoices'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppType.meta(context),
@@ -617,7 +730,7 @@ class PaReceiptSheet extends StatelessWidget {
       icon: Icons.receipt_long_outlined,
       children: [
         _Box(children: [
-          AppStatusBadge(label: 'pa_pay_status_${p.group}'.tr, tone: _tone(p.group)),
+          Align(alignment: AlignmentDirectional.centerStart, child: AppStatusBadge(label: 'pa_pay_status_${p.group}'.tr, tone: _tone(p.group))),
           const SizedBox(height: AppSpace.xs),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('pa_receipt_no'.tr, style: AppType.meta(context)),
@@ -692,10 +805,14 @@ class _Line extends StatelessWidget {
         ),
         const SizedBox(width: AppSpace.xs),
         Flexible(
-          child: Text(
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            heightFactor: 1,
+            child: Text(
             value,
             textAlign: TextAlign.end,
             style: total ? AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w800) : AppType.row(context).copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
         ),
       ]),
@@ -931,12 +1048,10 @@ class PaInvoiceView extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: AppSpace.sm),
-          Flexible(
-            child: AppStatusBadge(
-              key: ValueKey('pa.invoice.${inv.refunded ? 'refunded' : 'paid'}'),
-              label: (inv.refunded ? 'pa_invoice_refunded' : 'pa_pay_status_paid').tr,
-              tone: inv.refunded ? AppTone.info : AppTone.success,
-            ),
+          AppStatusBadge(
+            key: ValueKey('pa.invoice.${inv.refunded ? 'refunded' : 'paid'}'),
+            label: (inv.refunded ? 'pa_invoice_refunded' : 'pa_pay_status_paid').tr,
+            tone: inv.refunded ? AppTone.info : AppTone.success,
           ),
         ]),
       ),

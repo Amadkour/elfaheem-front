@@ -74,7 +74,7 @@ class ParentConsentBody extends StatelessWidget {
                     semanticLabel: _t('أوافق على الإقرار أعلاه', 'I agree to the statement above'),
                     onChanged: (v) => onChanged(v ?? false),
                   ),
-                  Expanded(child: Text(_t('أقرّ وأوافق', 'I confirm and agree'), style: AppType.row(context))),
+                  Expanded(child: Text(_t('أقرّ وأوافق', 'I confirm and agree'), style: AppType.row(context).copyWith(fontWeight: FontWeight.w700))),
                 ],
               ),
             ),
@@ -114,14 +114,14 @@ class ParentConsentSheetState extends State<ParentConsentSheet> {
           AppSpace.gapMd,
           ParentConsentBody(accepted: _on, onChanged: (v) => setState(() => _on = v)),
           AppSpace.gapMd,
-          AppButtonRow(
-            primary: AppButton.primary(
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            AppButton.primary(
               key: const ValueKey('consent.agree'),
               label: _t('أوافق', 'I agree'),
               onPressed: _on ? () => Navigator.of(context).pop(true) : null,
             ),
-            secondary: [AppButton.secondary(label: _t('إلغاء', 'Cancel'), onPressed: () => Navigator.of(context).pop(false))],
-          ),
+            AppButton.secondary(label: _t('إلغاء', 'Cancel'), onPressed: () => Navigator.of(context).pop(false)),
+          ]),
         ],
       ),
     );
@@ -161,7 +161,7 @@ class ConsentNeededNotice extends StatelessWidget {
             Expanded(
               child: Text(
                 first.isEmpty ? 'pa2_consent_notice_generic'.tr : paFmt('pa2_consent_notice', {'name': first}),
-                style: AppType.meta(context).copyWith(color: tone.ink),
+                style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600),
               ),
             ),
           ]),
@@ -227,14 +227,14 @@ class ConsentRequiredView extends StatelessWidget {
     final name = childName?.trim() ?? '';
     final first = name.split(' ').first;
     final c = context.colors;
-    return paRole(Center(
+    // `screen=locked`: one roomy card over the hero (PaChildTabPage)
+    return paRole(AppCard(
       key: const ValueKey('consent.required'),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpace.md),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.xxl - AppSpace.xxs),
+      child: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: AppWidth.form.max),
-          child: AppCard(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
               AppIconBox(icon: Icons.lock_outline_rounded, size: AppDashSize.disc, tone: c.kit.accent(AppAccent.grape)),
               AppSpace.gapSm,
               Text('pa2_consent_need_title'.tr, textAlign: TextAlign.center, style: AppType.pageTitle(context)),
@@ -247,7 +247,6 @@ class ConsentRequiredView extends StatelessWidget {
               AppSpace.gapMd,
               AppButton.primary(label: _t('أعطِ الموافقة', 'Give consent'), busy: busy, onPressed: busy ? null : onGive),
             ]),
-          ),
         ),
       ),
     ));
@@ -328,7 +327,7 @@ class ParentRevokeSheet extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(AppSpace.md),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AppIconBox(icon: Icons.warning_amber_rounded, size: AppDashSize.disc, tone: context.colors.kit.error),
+        AppIconBox(icon: Icons.warning_amber_rounded, size: AppTouch.min, tone: context.colors.kit.live),
         AppSpace.gapMd,
         Text(paFmt('pa2_revoke_title', {'name': first}), style: AppType.pageTitle(context)),
         AppSpace.gapXs,
@@ -337,15 +336,15 @@ class ParentRevokeSheet extends StatelessWidget {
           style: AppType.body(context).copyWith(color: context.colors.textMedium),
         ),
         AppSpace.gapMd,
-        AppButtonRow(
-          primary: AppButton.danger(
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          AppButton.danger(
             key: const ValueKey('consent.revoke.confirm'),
             label: _t('اسحب الموافقة', 'Withdraw consent'),
             dangerOutline: true,
             onPressed: () => Navigator.of(context).pop(true),
           ),
-          secondary: [AppButton.secondary(label: _t('تراجع', 'Go back'), onPressed: () => Navigator.of(context).pop(false))],
-        ),
+          AppButton.secondary(label: _t('تراجع', 'Go back'), onPressed: () => Navigator.of(context).pop(false)),
+        ]),
       ]),
     );
   }

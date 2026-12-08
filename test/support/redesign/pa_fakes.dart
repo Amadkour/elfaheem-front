@@ -2,6 +2,9 @@
 // review renders — أحمد سعد العنزي and his children ريم (الثاني المتوسط, on track), فيصل (الثاني الثانوي, watch)
 // and سارة (الرابع الابتدائي, waiting for the parent's consent). Times are relative to now, so "today" and "live"
 // hold whenever the renders run.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
@@ -129,7 +132,7 @@ Map<String, dynamic> paOverview({int kids = 3, bool pulse = true}) {
   };
   return {
     'now': _iso(today),
-    'timezone': 'Asia/Riyadh',
+    'timezone': 'Africa/Cairo',
     'children': [reem, faisal, sara].take(kids).toList(),
     'alerts_total': kids == 0 ? 0 : 4,
     'requests': [if (kids == 0) {'id': 1, 'status': 'pending'}],
@@ -148,13 +151,28 @@ Map<String, dynamic> paProfile(int id) => {
           'course': {'id': 1, 'title': 'الرياضيات، مجموعة أ'},
           'progress': 84, 'attendance': {'rate': 88, 'attended': 22, 'held': 25},
           'exams': {'avg': 92, 'items': [{'name': 'اختبار الكسور', 'best_percentage': 92, 'attempts': 1, 'passed': true}]},
-          'columns': [],
+          'columns': [
+            {'key': 'progress', 'label': 'التقدم', 'kind': 'builtin', 'value': 84, 'class_avg': 70},
+            {'key': 'attendance', 'label': 'الحضور', 'kind': 'builtin', 'value': 88, 'class_avg': 81},
+            {'key': 'exam_avg', 'label': 'الاختبارات', 'kind': 'builtin', 'value': 92, 'class_avg': 78},
+            {'key': 'c1', 'label': 'اختبار الكسور', 'kind': 'manual', 'value': 23, 'max_value': 25},
+            {'key': 'c2', 'label': 'مشاركة', 'kind': 'manual', 'value': 9, 'max_value': 10},
+          ],
+          'parent': {
+            'homework': {'done': 7, 'total': 8},
+            'enrolled_at': '2026-09-01T09:00:00Z', 'ends_at': '2026-12-31T09:00:00Z',
+          },
         },
         {
           'course': {'id': 2, 'title': 'العلوم'},
           'progress': 61, 'attendance': {'rate': 90, 'attended': 18, 'held': 20},
           'exams': {'avg': 71, 'items': []},
-          'columns': [],
+          'columns': [
+            {'key': 'progress', 'label': 'التقدم', 'kind': 'builtin', 'value': 61, 'class_avg': 66},
+            {'key': 'attendance', 'label': 'الحضور', 'kind': 'builtin', 'value': 90, 'class_avg': 80},
+            {'key': 'exam_avg', 'label': 'الاختبارات', 'kind': 'builtin', 'value': 71, 'class_avg': 74},
+            {'key': 'c3', 'label': 'اختبار قصير ٣', 'kind': 'manual', 'value': 14, 'max_value': 20},
+          ],
         },
         {
           'course': {'id': 3, 'title': 'الإنجليزي'},
@@ -163,7 +181,68 @@ Map<String, dynamic> paProfile(int id) => {
           'columns': [],
         },
       ],
+      'withdrawn': [{'name': 'الكيمياء التمهيدية', 'left_at': '2026-10-12T09:00:00Z', 'reason': 'تعارض مع موعد دورة ثانية'}],
     };
+
+/// GET /parent/children/{id}/games (with the optional day by day figures, need_conf2.md).
+Map<String, dynamic> paGames() => {
+      'student': {'id': paReem, 'name': 'ريم العنزي'},
+      'summary': {
+        'minutes_7d': 200, 'finished_7d': 14, 'minutes_30d': 730, 'finished_30d': 49, 'prev_minutes_7d': 240, 'prev_minutes_30d': 700,
+        'days': [
+          for (var i = 29; i >= 0; i--)
+            {'date': _iso(_now.subtract(Duration(days: i))).substring(0, 10), 'minutes': const [20, 35, 15, 45, 25, 40, 20][(29 - i) % 7]},
+        ],
+        'by_subject': [
+          {'name_ar': 'الرياضيات', 'name_en': 'Maths', 'finished': 6},
+          {'name_ar': 'العلوم', 'name_en': 'Science', 'finished': 5},
+          {'name_ar': 'الإنجليزي', 'name_en': 'English', 'finished': 3},
+        ],
+      },
+      'totals': {'rounds': 92, 'wins': 60, 'stars': 180},
+    };
+
+/// GET /parent/children/{id}/quran/progress: juz 28 to 30 known, half of 27.
+Map<String, dynamic> paQuran() {
+  final meta = jsonDecode(File('test/fixtures/quran_meta.json').readAsStringSync()) as Map<String, dynamic>;
+  return {
+    'surahs': [
+      for (final m in (meta['surahs'] as List).cast<Map<String, dynamic>>())
+        if ((m['number'] as int) >= 55)
+          {'surah': m['number'], 'memorized_ayahs': (m['number'] as int) >= 58 ? m['ayahs'] : (m['ayahs'] as int) ~/ 2, 'total_ayahs': m['ayahs']},
+    ],
+    'juz': [{'juz': 30, 'percent': 100}, {'juz': 29, 'percent': 100}, {'juz': 28, 'percent': 100}, {'juz': 27, 'percent': 50}],
+    'recent': [
+      {'id': 1, 'surah': 55, 'from_ayah': 1, 'to_ayah': 25, 'kind': 'new', 'grade': 5, 'recorded_at': _iso(_now.subtract(const Duration(days: 1)))},
+      {'id': 2, 'surah': 67, 'from_ayah': 1, 'to_ayah': 30, 'kind': 'review', 'grade': 4, 'recorded_at': _iso(_now.subtract(const Duration(days: 3)))},
+      {'id': 3, 'surah': 56, 'from_ayah': 1, 'to_ayah': 40, 'kind': 'new', 'grade': 4, 'recorded_at': _iso(_now.subtract(const Duration(days: 5)))},
+      {'id': 4, 'surah': 78, 'from_ayah': 1, 'to_ayah': 40, 'kind': 'review', 'grade': 5, 'recorded_at': _iso(_now.subtract(const Duration(days: 8)))},
+    ],
+    'memorized_total': 520,
+    'total_ayahs': 6236,
+  };
+}
+
+/// GET /parent/children/{id}/nahw.
+Map<String, dynamic> paNahw() {
+  Map<String, dynamic> level(int id, String ar, String en, List<(String, int)> lessons) => {
+        'id': id, 'key': 'l$id', 'title_ar': ar, 'title_en': en,
+        'lessons': [
+          for (final (i, l) in lessons.indexed)
+            {
+              'id': id * 10 + i, 'level_id': id, 'title_ar': l.$1, 'title_en': l.$1, 'exercise_count': 10,
+              'progress': l.$2 == 0 ? null : {'lesson_id': id * 10 + i, 'best_score': l.$2, 'max_score': 10, 'attempts': 2, 'completed': l.$2 >= 8},
+            },
+        ],
+      };
+  return {
+    'levels': [
+      level(1, 'المستوى الأول', 'Level one', const [('أقسام الكلمة', 10), ('الفعل وأنواعه', 9), ('المبتدأ والخبر', 8), ('الفاعل', 9)]),
+      level(2, 'المستوى الثاني', 'Level two', const [('المفعول به', 9), ('كان وأخواتها', 6), ('إن وأخواتها', 0), ('حروف الجر', 0)]),
+      level(3, 'المستوى الثالث', 'Level three', const [('الحال', 0), ('التمييز', 0), ('البدل', 0)]),
+    ],
+  };
+}
 
 Map<String, dynamic> _alert(String key, String prio, int child, String type, Duration ago, {bool unread = true}) => {
       'key': key,
@@ -199,7 +278,7 @@ Map<String, dynamic> paReport({int score = 86, String tier = 'excellent'}) => {
         'certificates_earned': 1, 'sessions_attended': 6,
       },
       'previous_summary': {
-        'study_minutes': 360, 'active_days': 4, 'exams_avg_percentage': 82, 'materials_completed': 4, 'videos_completed': 3,
+        'study_minutes': 360, 'active_days': 4, 'exams_avg_percentage': 82, 'materials_completed': 4, 'videos_completed': 3, 'score': score - 3, 'attendance_rate': 87,
       },
       'score': {
         'value': score,
@@ -213,7 +292,8 @@ Map<String, dynamic> paReport({int score = 86, String tier = 'excellent'}) => {
       },
       'attendance': {
         'rate': 92, 'scheduled': 6, 'attended': 6, 'late_count': 0, 'avg_late_minutes': 0, 'short_stays': 0,
-        'avg_presence_percentage': 96, 'missed': [],
+        'avg_presence_percentage': 96,
+        'missed': [{'session': 'النسبة والتناسب', 'course_ar': 'الرياضيات', 'course_en': 'Maths', 'course_id': 1, 'at': _iso(_now.subtract(const Duration(days: 6)))}],
       },
       'homework': {'due': 8, 'on_time': 7, 'late': 0, 'missing': 1},
       'behavior': {
@@ -223,7 +303,7 @@ Map<String, dynamic> paReport({int score = 86, String tier = 'excellent'}) => {
       },
       'trend': {
         'unit': 'day',
-        'points': [for (var i = 0; i < 7; i++) {'label': '2026-11-${22 + i}', 'minutes': 40 + i * 8, 'activities': 2 + i % 3, 'exam_avg': 80 + i}],
+        'points': [for (var i = 0; i < 7; i++) {'label': '2026-11-${22 + i}', 'minutes': 40 + i * 8, 'activities': 2 + i % 3}],
       },
       'insights': [
         {'code': 'streak', 'level': 'good', 'params': {'days': 5}},
@@ -238,7 +318,8 @@ Map<String, dynamic> paReport({int score = 86, String tier = 'excellent'}) => {
         {'exam': 'اختبار الكسور', 'course_ar': 'الرياضيات', 'course_en': 'Maths', 'course_id': 1, 'percentage': 92, 'passed': true, 'at': _iso(_now.subtract(const Duration(days: 2)))},
       ],
       'attendance_log': [
-        {'session': 'المعادلات الخطية', 'course_ar': 'الرياضيات', 'course_en': 'Maths', 'course_id': 1, 'minutes': 45, 'at': _iso(_now.subtract(const Duration(days: 3)))},
+        {'session': 'المعادلات الخطية', 'course_ar': 'الرياضيات', 'course_en': 'Maths', 'course_id': 1, 'minutes': 45, 'at': _iso(_now.subtract(const Duration(days: 1)))},
+        {'session': 'الأعداد النسبية', 'course_ar': 'الرياضيات', 'course_en': 'Maths', 'course_id': 1, 'minutes': 42, 'at': _iso(_now.subtract(const Duration(days: 8)))},
       ],
       'assignments': [
         {'title': 'واجب الخلية ووظائفها', 'at': _iso(_now.subtract(const Duration(days: 2))), 'marks': null, 'total': 10},
@@ -287,6 +368,13 @@ Map<String, FakeHandler> paRoutes({int kids = 3, bool pulse = true}) => {
       for (final id in [paReem, paFaisal, paSara]) 'GET /api/v1/parent/children/$id/report': (_) => _reportChild(id, 86, 'excellent'),
       for (final id in [paReem, paFaisal, paSara])
         'GET /api/v1/parent/children/$id/login-code': (_) => id == paSara ? {'active': true, 'expires_at': _iso(_now.add(const Duration(hours: 40))), 'seconds_left': 144000} : {'active': false},
+      for (final id in [paReem, paFaisal]) ...{
+        'GET /api/v1/parent/children/$id/games': (_) => paGames(),
+        'GET /api/v1/parent/children/$id/quran/progress': (_) => paQuran(),
+        'GET /api/v1/parent/children/$id/nahw': (_) => paNahw(),
+      },
+      'GET /api/v1/parent/children/$paSara/games': (_) => const FakeResponse(403, {'detail': {'code': 'consent_required', 'message': 'Consent required'}}),
+      'GET /api/v1/quran/meta': (_) => jsonDecode(File('test/fixtures/quran_meta.json').readAsStringSync()),
       'POST /api/v1/parent/children': (_) => {
             'child': {'id': 9, 'name': 'فيصل العنزي', 'first_name': 'فيصل', 'last_name': 'العنزي', 'username': 'faisal.alanazi', 'grade_name_ar': 'الصف الثاني الثانوي', 'grade_name_en': 'Grade 11', 'created_by_me': true, 'claimed': false},
             'login_code': {'code': '482917', 'code_display': '482 917', 'expires_at': _iso(_now.add(const Duration(hours: 48))), 'ttl_seconds': 172800, 'share_text_ar': 'كود دخول فيصل: 482 917', 'share_text_en': "Faisal's sign-in code: 482 917"},
@@ -298,9 +386,9 @@ Map<String, FakeHandler> paRoutes({int kids = 3, bool pulse = true}) => {
       'GET /api/v1/org/parent/children': (_) => {'children': []},
       'GET /api/v1/my-payments': (_) => {
             'items': [
-              {'id': 1191, 'student_id': 3, 'course_id': 1, 'amount': 449, 'status': 'completed', 'payment_method': 'mada', 'transaction_id': 'TX-88213', 'meta_data': {'currency': 'SAR'}, 'paid_at': _iso(_now.subtract(const Duration(days: 6))), 'created_at': _iso(_now.subtract(const Duration(days: 6)))},
-              {'id': 1184, 'student_id': 3, 'course_id': 3, 'amount': 199, 'status': 'completed', 'payment_method': 'card', 'meta_data': {'currency': 'SAR'}, 'paid_at': _iso(_now.subtract(const Duration(days: 11))), 'created_at': _iso(_now.subtract(const Duration(days: 11)))},
-              {'id': 1172, 'student_id': 3, 'course_id': 2, 'amount': 199, 'status': 'pending', 'payment_method': 'bank_transfer', 'meta_data': {'currency': 'SAR'}, 'created_at': _iso(_now.subtract(const Duration(days: 2)))},
+              {'id': 1191, 'student_id': 3, 'course_id': 1, 'amount': 449, 'status': 'completed', 'payment_method': 'mada', 'transaction_id': 'TX-88213', 'meta_data': {'currency': 'EGP'}, 'paid_at': _iso(_now.subtract(const Duration(days: 6))), 'created_at': _iso(_now.subtract(const Duration(days: 6)))},
+              {'id': 1184, 'student_id': 3, 'course_id': 3, 'amount': 199, 'status': 'completed', 'payment_method': 'card', 'meta_data': {'currency': 'EGP'}, 'paid_at': _iso(_now.subtract(const Duration(days: 11))), 'created_at': _iso(_now.subtract(const Duration(days: 11)))},
+              {'id': 1172, 'student_id': 3, 'course_id': 2, 'amount': 199, 'status': 'pending', 'payment_method': 'bank_transfer', 'meta_data': {'currency': 'EGP'}, 'created_at': _iso(_now.subtract(const Duration(days: 2)))},
             ],
             'total': 3,
           },
@@ -311,7 +399,7 @@ Map<String, FakeHandler> paRoutes({int kids = 3, bool pulse = true}) => {
           ],
       'GET /api/v1/booking/options': (_) => {
             'subject': {'id': 104, 'name_ar': 'الدراسات الاجتماعية', 'name_en': 'Social studies'},
-            'class_minutes': 50, 'group_size': {'min': 5, 'max': 10}, 'currency': 'SAR', 'price_period': 'month',
+            'class_minutes': 50, 'group_size': {'min': 5, 'max': 10}, 'currency': 'EGP', 'price_period': 'month',
             'modes': [{'key': 'remote', 'available': true}, {'key': 'in_person', 'available': false, 'reason': 'no_centre_here'}],
             'kinds': [{'key': 'group', 'available': true, 'prices': {'remote': 199}}, {'key': 'individual', 'available': true, 'prices': {'remote': 449}}],
           },

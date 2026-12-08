@@ -1094,7 +1094,7 @@ class InboxEntry extends StatelessWidget {
                           constraints: const BoxConstraints(minWidth: AppSpace.lg + AppSpace.xxs),
                           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs - 1),
                           decoration: BoxDecoration(color: tone.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.pill)),
-                          child: Text(actionable > 99 ? '99+' : '$actionable',
+                          child: Text(appDigits(actionable > 99 ? '99+' : '$actionable'),
                               textAlign: TextAlign.center,
                               style: appText(13, w: FontWeight.w600, c: ink).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
                         ),

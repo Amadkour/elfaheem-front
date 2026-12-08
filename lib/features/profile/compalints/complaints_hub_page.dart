@@ -11,6 +11,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/parent/pa_complaints_view.dart';
+import 'package:flutter_education_app/features/parent/pa_kit.dart' show paRole;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -253,6 +255,25 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
     // a platform admin's page wears the admin frame (redesign A2x/f, AdmSupport?screen=tickets)
     final role = context.read<MyAuthProvider>().currentUser?.role;
     if (role == 'admin' || role == 'super-admin' || role == 'developer') return _adminPage(seg, show);
+    // a parent writes the complaint in place, beside the list (Pa2Shared?screen=complaints)
+    if (role == 'parent' && !show) {
+      return paRole(Builder(
+        builder: (context) => BasePage(
+          key: const ValueKey('complaints'),
+          appBar: ScreenAppBar(title: 'chub_title'.tr, actions: [AppRefreshAction(onRefresh: _ctl.refresh)]),
+          child: PaComplaintsView(
+            rows: _ctl.mine,
+            loading: _ctl.loadingMine,
+            failed: _ctl.mineFailed,
+            onOpen: _openRow,
+            onSent: () => _ctl.refresh(quiet: true, toResolveToo: false),
+            onRefresh: _ctl.refresh,
+            onFullForm: _newPlatform,
+            onOrganization: _orgs.isEmpty ? null : _new,
+          ),
+        ),
+      ));
+    }
     final page = BasePage(
       key: const ValueKey('complaints'),
       useWebCard: !student && !teacher,
