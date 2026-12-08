@@ -17,7 +17,13 @@ class SubPlan {
         nameEn = '${j['name_en'] ?? ''}',
         price = _d(j['price']),
         currency = '${j['currency'] ?? 'EGP'}',
-        durationDays = _i(j['duration_days']);
+        durationDays = _i(j['duration_days']),
+        savingPercent = j['saving_percent'] is num ? (j['saving_percent'] as num).toInt() : null,
+        mostChosen = j['most_chosen'] == true;
+
+  /// What the plan saves against the shortest one; null when it saves nothing.
+  final int? savingPercent;
+  final bool mostChosen;
   final String code, nameAr, nameEn, currency;
   final double price;
   final int durationDays;

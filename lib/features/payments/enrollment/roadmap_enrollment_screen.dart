@@ -309,8 +309,14 @@ class _PathFees extends StatelessWidget {
           first: true,
           label: countText(quote.payableCount,
               ar1: 'دورة جديدة', ar2: 'دورتان جديدتان', arFew: '{n} دورات جديدة', arMany: '{n} دورة جديدة', en1: '1 new course', en: '{n} new courses'),
-          value: m(f.coursePrice),
+          value: m(f.coursePrice + (quote.discountAmount ?? 0)),
         ),
+        if ((quote.discountAmount ?? 0) > 0)
+          EnrollFactRow(
+            label: quote.discountPercent == null ? 'c1_en_discount'.tr : 'w3_discount_n'.tr.replaceAll('{p}', appPercent(quote.discountPercent!)),
+            value: '−${m(quote.discountAmount!)}',
+            ink: context.colors.kit.ok.ink,
+          ),
         if (f.couponDiscount > 0) EnrollFactRow(label: 'c1_en_discount'.tr, value: '−${m(f.couponDiscount)}', ink: context.colors.kit.ok.ink),
         if (f.platformFee > 0) EnrollFactRow(label: 'platform_fees'.tr, value: m(f.platformFee)),
         if (f.showVat) EnrollFactRow(label: 'VAT'.tr, value: m(f.vatOnPlatform)),
@@ -397,6 +403,8 @@ class _RoadmapItemTile extends StatelessWidget {
               Text('roadmap_current_course'.tr,
                   style: AppType.meta(context).copyWith(color: c.primary, fontWeight: FontWeight.w700)),
             Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+            if (item.teacherName != null)
+              Text(item.teacherName!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             if (owned) Text('sd2_path_owned_line'.tr, style: AppType.meta(context)),
           ]),
         ),

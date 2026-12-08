@@ -89,6 +89,9 @@ class V4Profile {
   String? get reciterKey => _s(raw['reciter_key']);
   String? get reciterEffective => _s(raw['reciter_effective']);
   bool get canReview => raw['can_review'] == true;
+
+  /// "Show me on the leaderboards" (null: an older server, the settings draw no switch).
+  bool? get boardVisible => raw['leaderboard_visible'] is bool ? raw['leaderboard_visible'] as bool : null;
 }
 
 class V4Subject {
@@ -117,6 +120,9 @@ class V4Home {
   Map<String, int> get templates => {for (final t in _l(raw['templates'])) '${t['key']}': _i(t['levels'])};
   V4Level? get continueLevel => raw['continue'] is Map ? V4Level(_m(raw['continue'])) : null;
   int get reviewDue => _i(raw['review_due']);
+
+  /// Days played in a row (top level, beside `profile`).
+  int get streakDays => _i(raw['streak_days']);
   Map<int, int> get reviewLevels => {for (final r in _l(raw['review_levels'])) _i(r['game_id']): _i(r['due'])};
   Map<String, bool> get flags => {for (final e in _m(raw['flags']).entries) e.key: e.value == true};
   bool flag(String k) => flags[k] == true;

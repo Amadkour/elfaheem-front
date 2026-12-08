@@ -50,7 +50,8 @@ Future<void> settle(WidgetTester t) async {
   }
 }
 
-FakeApi enrollApi({bool free = false}) => FakeApi({
+FakeApi enrollApi({bool free = false, bool full = false}) => FakeApi({
+      'GET /api/v1/me/notify-me': (_) => {'items': <Object>[]},
       'GET /api/v1/payments/transfer-status': (_) => <String, dynamic>{},
       'GET /api/v1/payment-methods': (_) => <Object>[],
       'GET /api/v1/config': (_) => {
@@ -65,6 +66,15 @@ FakeApi enrollApi({bool free = false}) => FakeApi({
       'GET /api/v1/payments/price-options': (_) => {
             'currency': 'EGP',
             'default_plan': 'monthly',
+            'delivery_mode': 'online',
+            'class_type': 'group',
+            'schedule': [
+              {'day': 'sunday', 'start_time': '17:00', 'end_time': '18:00', 'track': 'lecture', 'group_no': null},
+              {'day': 'tuesday', 'start_time': '17:00', 'end_time': '18:00', 'track': 'lecture', 'group_no': null},
+            ],
+            'class_minutes': 60,
+            'recorded_lessons': 48,
+            'is_full': full,
             'options': free
                 ? <Object>[]
                 : [
@@ -123,8 +133,8 @@ Map<String, dynamic> subStatus(String state) => {
       if (state == 'rejected') 'last': {'status': 'rejected', 'rejection_reason': 'صورة الإيصال لم تكن واضحة.'},
       'plans': state == 'notopen' ? <Object>[] : [
         {'code': 'm1', 'name_ar': 'شهر', 'name_en': 'One month', 'price': 49, 'currency': 'EGP', 'duration_days': 30},
-        {'code': 'q1', 'name_ar': '٣ شهور', 'name_en': '3 months', 'price': 129, 'currency': 'EGP', 'duration_days': 90},
-        {'code': 'y1', 'name_ar': 'سنة', 'name_en': 'One year', 'price': 449, 'currency': 'EGP', 'duration_days': 365},
+        {'code': 'q1', 'name_ar': '٣ شهور', 'name_en': '3 months', 'price': 129, 'currency': 'EGP', 'duration_days': 90, 'saving_percent': 12, 'most_chosen': true},
+        {'code': 'y1', 'name_ar': 'سنة', 'name_en': 'One year', 'price': 449, 'currency': 'EGP', 'duration_days': 365, 'saving_percent': 24, 'most_chosen': false},
       ],
     };
 
@@ -144,6 +154,17 @@ void main() {
       await tester.pump(const Duration(minutes: 1));
     });
   }
+
+  testWidgets('enroll full', (tester) async {
+    final api = enrollApi(full: true);
+    mockRequestPlugins();
+    api.install();
+    addTearDown(api.uninstall);
+    await kitRender(tester, 'sdf_enroll_full', () => frame(EnrollmentScreen(course: course())),
+        storage: storage, modes: const [false], langs: const ['ar'], scaffold: false, act: settle);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 1));
+  });
 
   testWidgets('enroll processing', (tester) async {
     await kitRender(tester, 'sdf_enroll_processing', () => frame(EnrollScaffold(
@@ -188,10 +209,12 @@ void main() {
           amount: enrollMoney(199, 'ج.م'),
           next: e.key != 'ok'
               ? null
-              : StuRules(items: [
-                  (icon: Icons.menu_book_outlined, text: 'c1_en_in_courses'.tr),
-                  (icon: Icons.calendar_month_outlined, text: 'c1_en_in_schedule'.tr),
-                ]),
+              : EnrollNext(
+                  first: FirstClass.maybe({'start': '2026-11-29T15:00:00', 'end': '2026-11-29T16:00:00', 'group': 1, 'minutes': 60}),
+                  teacher: tr('أ. ماجد الشهري', 'Mr Majed Alshehri'),
+                  course: tr('الرياضيات ٢ ث', 'Maths 2 secondary'),
+                  live: true,
+                ),
           facts: e.key != 'review' && e.key != 'rejected'
               ? null
               : EnrollFacts(children: [
@@ -253,14 +276,16 @@ void main() {
         quote: RoadmapQuote.fromJson({
           'items': [
             {'course_id': 1, 'name': tr('الكيمياء ٢ ث', 'Chemistry 2'), 'state': 'owned'},
-            {'course_id': 2, 'name': tr('الأحياء ٣ ث', 'Biology 3'), 'state': 'payable', 'price': 199, 'is_current': true},
-            {'course_id': 3, 'name': tr('الفيزياء ٣ ث', 'Physics 3'), 'state': 'payable', 'price': 199},
+            {'course_id': 2, 'name': tr('الأحياء ٣ ث', 'Biology 3'), 'state': 'payable', 'price': 179, 'list_price': 199, 'teacher_name': tr('أ. نورة سالم', 'Ms Noura Salem'), 'is_current': true},
+            {'course_id': 3, 'name': tr('الفيزياء ٣ ث', 'Physics 3'), 'state': 'payable', 'price': 179, 'list_price': 199, 'teacher_name': tr('أ. سامي علي', 'Mr Sami Ali')},
             {'course_id': 4, 'name': tr('اختبارات محاكية', 'Mock tests'), 'state': 'free'},
           ],
           'owned_count': 1,
           'free_count': 1,
           'payable_count': 2,
-          'fees': {'course_price': 398, 'platform_fee': 0, 'total': 398, 'gateway_label': 'Card'},
+          'discount_amount': 40,
+          'discount_percent': 10,
+          'fees': {'course_price': 358, 'platform_fee': 0, 'total': 358, 'gateway_label': 'Card'},
         }),
       )),
       storage: storage,
@@ -373,6 +398,9 @@ void main() {
 
   testWidgets('rewards invite and locked', (tester) async {
     final data = MyRewards.fromJson({
+      'saved': [{'currency': 'EGP', 'amount': 120.0}],
+      'saved_amount': 120.0,
+      'saved_currency': 'EGP',
       'coupons': [
         {'id': 1, 'code': 'CHAMP15', 'kind': 'percent', 'value': 15, 'applies_to': 'any', 'source': 'champion', 'expires_at': sdIso(DateTime.utc(2026, 11, 30))},
         {'id': 2, 'code': 'FRIEND50', 'kind': 'fixed', 'value': 50, 'currency': 'EGP', 'applies_to': 'store', 'source': 'referral', 'expires_at': sdIso(DateTime.utc(2026, 12, 15))},
@@ -411,11 +439,15 @@ void main() {
     await storage.saveUser({'id': 7, 'name': 'Faisal', 'gmail': 'f@example.com', 'role': 'student'});
     Map<String, dynamic> pay(int id, int course, String ar, String en, String status, String method, DateTime at, {num amount = 199}) => {
           'id': id,
-          'course': {'id': course, 'name_ar': ar, 'name_en': en},
+          'student_id': 7,
+          'course_id': course,
+          'course_name': ar,
+          'course_name_en': en,
+          if (status == 'completed') ...{'plan': 'monthly', 'covers_from': sdIso(at), 'covers_to': sdIso(at.add(const Duration(days: 30)))},
           'amount': amount,
           'currency': 'EGP',
           'status': status,
-          'method': method,
+          'payment_method': method,
           'created_at': sdIso(at),
           if (status == 'completed') 'paid_at': sdIso(at),
         };
@@ -426,7 +458,14 @@ void main() {
       pay(2, 3, 'القدرات الكمي', 'Quantitative aptitude', 'refunded', 'card', DateTime.utc(2026, 10, 2)),
     ];
     final api = FakeApi({
-      'GET /api/v1/entities/students/7/payments': (_) => {'items': items, 'total': items.length, 'page': 1, 'size': 20, 'pages': 1},
+      'GET /api/v1/my-payments': (_) => {
+            'items': items,
+            'total': items.length,
+            'summary': {
+              'paid': [{'currency': 'EGP', 'amount': 398.0}], 'paid_total': 398.0, 'currency': 'EGP',
+              'active_subscriptions': 2, 'pending_count': 1, 'left_count': 1,
+            },
+          },
       'GET /api/v1/entities/students/7/subscriptions': (_) => {'items': <Object>[], 'total': 0, 'page': 1, 'size': 20, 'pages': 1},
     }, fallback: (_) => const <String, dynamic>{}, latency: Duration.zero);
     mockRequestPlugins();

@@ -112,7 +112,7 @@ class AppDigitsController extends TextEditingController {
 
   @override
   TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) =>
-      TextSpan(style: style, text: _shown(text));
+      TextSpan(style: style, text: _shownText(text));
 }
 
 /// Typed or pasted Arabic-Indic digits become Latin ones; nothing is refused.

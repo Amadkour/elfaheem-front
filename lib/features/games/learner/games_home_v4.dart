@@ -399,7 +399,7 @@ class GamesHomeV4View extends StatelessWidget {
           belowTitle: _HeroChips(
             coins: coins,
             stars: subjects.fold<int>(0, (a, s) => a + s.stars),
-            streak: p.raw['streak_days'] is num ? (p.raw['streak_days'] as num).toInt() : 0,
+            streak: home.streakDays,
             onSettings: onSettings,
             onNickname: onNickname,
             help: heroHelp,
@@ -640,7 +640,7 @@ class _HeroChips extends StatelessWidget {
   /// Every star earned across the subjects (the hero's second pill, Stu2Games).
   final int stars;
 
-  /// Days played in a row (`profile.streak_days`; 0 = not sent, no pill).
+  /// Days played in a row (`streak_days`; 0 = no pill).
   final int streak;
   final VoidCallback? onSettings, onNickname;
   final Widget? help;

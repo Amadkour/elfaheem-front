@@ -66,6 +66,23 @@ abstract class PaymentFlowProvider extends BaseProvider {
   @protected
   bool get handledCheckoutError => false;
 
+  /// The student's first class, once the server told it with the paid payment.
+  FirstClass? get firstClass => _firstClass;
+  FirstClass? _firstClass;
+
+  /// The success page, then its first class (one read; without it the page simply has no ticket).
+  @protected
+  Future<void> succeed(int? paymentId) async {
+    setStep(EnrollStep.success);
+    if (paymentId == null || _firstClass != null) return;
+    try {
+      final f = FirstClass.maybe(asJsonMap(await api.get('/api/v1/payments/$paymentId'))?['first_class']);
+      if (f == null || isDisposed) return;
+      _firstClass = f;
+      safeNotify();
+    } catch (_) {}
+  }
+
   // ── Config ────────────────────────────────────────────────────────────────
 
   /// Pass [courseId] so the server applies that course's own gateway and allowed methods
@@ -180,6 +197,7 @@ abstract class PaymentFlowProvider extends BaseProvider {
         try {
           final j = asJsonMap(await api.get('/api/v1/payments/$id'));
           statuses.add(j?['status']?.toString());
+          _firstClass ??= FirstClass.maybe(j?['first_class']);
         } catch (_) {
           statuses.add(null); // unreadable now: not a success, maybe the next read
         }

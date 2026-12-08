@@ -130,5 +130,101 @@
  "w3_reviews": {
   "en": "What students say",
   "ar": "آراء الطلاب"
+ },
+ "w3_way": {
+  "en": "Study mode",
+  "ar": "طريقة الدراسة"
+ },
+ "w3_way_online": {
+  "en": "Online",
+  "ar": "عن بُعد"
+ },
+ "w3_way_onsite": {
+  "en": "In person",
+  "ar": "حضوري"
+ },
+ "w3_way_hybrid": {
+  "en": "Online and in person",
+  "ar": "عن بُعد وحضوري"
+ },
+ "w3_class_kind": {
+  "en": "Class type",
+  "ar": "نوع الحصص"
+ },
+ "w3_class_one": {
+  "en": "One to one",
+  "ar": "حصص فردية"
+ },
+ "w3_class_group": {
+  "en": "Group",
+  "ar": "مجموعة"
+ },
+ "w3_times": {
+  "en": "Times",
+  "ar": "المواعيد"
+ },
+ "w3_class_length": {
+  "en": "Each class",
+  "ar": "مدة الحصة"
+ },
+ "w3_full_title": {
+  "en": "This course is full now",
+  "ar": "اكتمل العدد في هذه الدورة"
+ },
+ "w3_full_body": {
+  "en": "We can tell you once a place opens, and nothing is paid before that.",
+  "ar": "ننبهك فور توفر مكان، ولن تدفع شيئًا قبل ذلك."
+ },
+ "w3_first_class": {
+  "en": "Your first class",
+  "ar": "حصتك الأولى"
+ },
+ "w3_discount_n": {
+  "en": "Discount {p}",
+  "ar": "خصم {p}"
+ },
+ "w3_save_n": {
+  "en": "Save {p}",
+  "ar": "وفّر {p}"
+ },
+ "w3_most_chosen": {
+  "en": "Most chosen",
+  "ar": "الأكثر اختيارًا"
+ },
+ "w3_saved": {
+  "en": "You saved",
+  "ar": "وفّرتها"
+ },
+ "w3_paid_all": {
+  "en": "Paid so far",
+  "ar": "مجموع ما دفعته"
+ },
+ "w3_active_subs": {
+  "en": "Active courses",
+  "ar": "اشتراكات نشطة"
+ },
+ "w3_under_review": {
+  "en": "Under review",
+  "ar": "قيد المراجعة"
+ },
+ "w3_left": {
+  "en": "Courses left",
+  "ar": "دورات غادرتها"
+ },
+ "w3_covers": {
+  "en": "From {a} to {b}",
+  "ar": "من {a} إلى {b}"
+ },
+ "w3_tab_left": {
+  "en": "Left",
+  "ar": "غادرتها"
+ },
+ "w3_teacher": {
+  "en": "Teacher",
+  "ar": "المعلم"
+ },
+ "w3_statement": {
+  "en": "Download the statement",
+  "ar": "نزّل كشف الحساب"
  }
 }

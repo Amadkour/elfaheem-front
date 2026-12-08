@@ -262,7 +262,11 @@ class SharesInfo {
 
 /// GET /me/rewards.
 class MyRewards {
-  const MyRewards({this.couponsOn = true, this.referralOn = true, this.coupons = const [], this.wins = const [], this.referral, this.shares});
+  const MyRewards({this.couponsOn = true, this.referralOn = true, this.coupons = const [], this.wins = const [], this.referral, this.shares, this.savedAmount, this.savedCurrency});
+
+  /// What my used coupons took off so far; null with several currencies or an older server.
+  final double? savedAmount;
+  final String? savedCurrency;
 
   final bool couponsOn, referralOn;
   final List<Coupon> coupons;
@@ -280,6 +284,8 @@ class MyRewards {
       wins: [for (final e in _l(j['wins'])) ?HomeChampion.maybe(e)],
       referral: ReferralInfo.maybe(j['referral']),
       shares: SharesInfo.maybe(j['shares']),
+      savedAmount: (j['saved_amount'] as num?)?.toDouble(),
+      savedCurrency: j['saved_currency'] as String?,
     );
   }
 }
