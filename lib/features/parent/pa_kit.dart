@@ -32,6 +32,9 @@ import 'package:provider/single_child_widget.dart';
 import 'parent_link_providers.dart';
 import 'parent_overview.dart';
 
+/// What a chip needs above and below to be a full touch target.
+const double _chipTouchGap = (AppTouch.min - AppChip.height) / 2;
+
 /// One chip of the switcher.
 @immutable
 class PaKid {
@@ -769,7 +772,7 @@ class PaActionChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.pill),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: (AppTouch.min - AppChip.height) / 2),
+          padding: const EdgeInsets.symmetric(vertical: _chipTouchGap),
           child: Container(
             constraints: const BoxConstraints(minHeight: AppChip.height),
             padding: EdgeInsets.symmetric(horizontal: paWide(context) ? AppSpace.sm : AppSpace.xs),
