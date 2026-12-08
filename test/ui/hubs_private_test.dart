@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/offline/sync/read_cache.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
@@ -31,6 +32,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../support/fake_api.dart';
 import 'hubs_private_demo.dart';
 import 'layout_harness.dart';
+
+class _KeptReads extends ReadCache {
+  final bodies = <String, Object?>{};
+
+  @override
+  Future<void> put(String key, Object? body, {String? etag}) async => bodies[key] = body;
+}
 
 Finder _k(String k) => find.byKey(ValueKey(k));
 
@@ -283,6 +291,40 @@ void main() {
       }
     });
 
+    testWidgets('a saved choice can be withdrawn whatever is switched off', (t) async {
+      AppConfig.disableList = [kReligionFeature, 'profile.study', 'profile.account', 'profile.settings'];
+      for (final api in [FakeReligion(value: 'other'), FakeReligion(value: 'other', asked: false)]) {
+        await t.pumpWidget(const SizedBox());
+        await _phone(t, ReligionWithdrawTile(api: api));
+        expect(find.text('ديانة أخرى'), findsNothing); // the row never tells the value
+        await _tap(t, _k('religion.withdraw'));
+        expect(api.calls, ['load']); // asked first
+        await _tap(t, find.text('delete'.tr));
+        expect((api.calls.last, api.value), ('withdraw', null));
+        expect(_k('religion.withdraw'), findsNothing);
+      }
+      // nothing saved, a server that refuses: no row. A failure can be tried again
+      ApiException err(int s) => ApiException(statusCode: s, message: 'x');
+      for (final api in [FakeReligion(), FakeReligion(value: 'other', loadError: err(403)), FakeReligion(value: 'other', loadError: err(404))]) {
+        await t.pumpWidget(const SizedBox());
+        await _phone(t, ReligionWithdrawTile(api: api));
+        expect(find.byType(AppSettingsTile), findsNothing);
+      }
+      final api = FakeReligion(value: 'other', loadError: err(500));
+      await t.pumpWidget(const SizedBox());
+      await _phone(t, ReligionWithdrawTile(api: api));
+      api.loadError = null;
+      await _tap(t, _k('religion.withdraw.retry'));
+      expect(_k('religion.withdraw'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      ViewAsState.instance.start(id: 5, name: 'x', role: 'student');
+      final other = FakeReligion(value: 'other');
+      await _phone(t, ReligionWithdrawTile(api: other));
+      expect((find.byType(AppSettingsTile).evaluate().length, other.calls.length), (0, 0));
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 10));
+    });
+
     testWidgets('the words of agreeing and withdrawing are never cut', (t) async {
       void whole(String key) {
         final texts = t.renderObjectList<RenderParagraph>(find.descendant(of: _k(key), matching: find.byType(RichText), matchRoot: true));
@@ -308,6 +350,7 @@ void main() {
 
     testWidgets('layout', (t) async {
       await expectNoLayoutErrors(t, () => _section(FakeReligion(value: 'prefer_not')));
+      await expectNoLayoutErrors(t, () => ReligionWithdrawTile(api: FakeReligion(value: 'prefer_not')));
       await expectNoLayoutErrors(t, () => Align(alignment: Alignment.bottomCenter, child: ReligionSheet(api: FakeReligion())), act: _agree);
       await expectNoLayoutErrors(
           t,
@@ -421,7 +464,13 @@ void main() {
       await _phone(t, page(820)); // built, but below the window
       expect(seen, isEmpty);
       await t.drag(find.byType(ListView), const Offset(0, -500));
-      await _frames(t);
+      await _frames(t, 5);
+      expect(seen, isEmpty); // not yet a second
+      await t.drag(find.byType(ListView), const Offset(0, 500)); // scrolled past: it does not count
+      await _frames(t, 15);
+      expect(seen, isEmpty);
+      await t.drag(find.byType(ListView), const Offset(0, -500));
+      await _frames(t, 15);
       expect(seen, [12]);
       await t.drag(find.byType(ListView), const Offset(0, 300));
       await _frames(t);
@@ -430,12 +479,15 @@ void main() {
       seen.clear();
       await t.pumpWidget(const SizedBox());
       await _phone(t, page(0, done: true));
+      await _frames(t, 12);
       expect(seen, isEmpty);
 
       await t.pumpWidget(const SizedBox());
       await _phone(t, page(0, front: false)); // a tab behind another one
+      await _frames(t, 12);
       expect(seen, isEmpty);
       await _phone(t, page(0));
+      await _frames(t, 12);
       expect(seen, [12]);
     });
 
@@ -455,15 +507,32 @@ void main() {
       expect(_k('home.reminder'), findsNothing);
       expect(fake.calls, isEmpty);
       await _phone(t, body(ayahReminderJson()), size: const Size(390, 3000));
-      await _frames(t);
+      expect(fake.calls, isEmpty);
+      await _frames(t, 12);
       expect(_k('home.reminder'), findsOneWidget);
       expect(fake.calls.map((c) => c.key), ['POST /api/v1/me/reminder/12/seen']);
+    });
+
+    test('/me/home is kept on the device without the reminder', () async {
+      final was = ReadCache.instance, kept = _KeptReads();
+      ReadCache.instance = kept;
+      addTearDown(() => ReadCache.instance = was);
+      final svc = MeHomeService(
+        fetch: (p, {query}) async => {'role': 'student', 'today_date': '2026-12-08', 'reminder': ayahReminderJson()},
+        token: () async => 't',
+        scope: () => const {'scope': 'personal'},
+      );
+      await svc.refresh();
+      expect(svc.home!.raw['reminder'], isNotNull); // the screen still has it
+      expect(kept.bodies.keys, ['me.home.personal:']);
+      expect(kept.bodies.values.single, {'role': 'student', 'today_date': '2026-12-08'});
     });
 
     testWidgets('the Quran page\'s slot', (t) async {
       final api = FakeReminders(HubReminderState(state: 'ready', reminder: HubReminder.from(ayahReminderJson())));
       await _phone(t, SingleChildScrollView(child: HubReminderSlot(api: api)));
       expect(_k('home.reminder'), findsOneWidget);
+      await _frames(t, 12);
       expect(api.seenIds, [12]);
       await t.pumpWidget(const SizedBox());
       await _phone(t, SingleChildScrollView(child: HubReminderSlot(api: FakeReminders())));

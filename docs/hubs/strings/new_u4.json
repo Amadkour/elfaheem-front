@@ -4,6 +4,7 @@
   "hub_rel_add": {"ar": "إضافة", "en": "Add"},
   "hub_rel_change": {"ar": "تغيير", "en": "Change"},
   "hub_rel_remove": {"ar": "حذف اختياري وسحب موافقتي", "en": "Delete and withdraw consent"},
+  "hub_rel_remove_ask": {"ar": "سيُحذف اختيارك نهائيًا وتُسحب موافقتك. لن يتغير شيء آخر في حسابك.", "en": "Your choice will be deleted for good and your consent withdrawn. Nothing else in your account changes."},
   "hub_rel_agree": {"ar": "أوافق", "en": "I agree"},
   "hub_rel_undo": {"ar": "إزالة الاختيار", "en": "Remove my choice"},
   "hub_rel_done": {"ar": "تم", "en": "Done"},

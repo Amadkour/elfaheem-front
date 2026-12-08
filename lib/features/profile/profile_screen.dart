@@ -59,6 +59,7 @@ import 'package:flutter_education_app/features/profile/privacy_export.dart' show
 import 'package:flutter_education_app/features/profile/switch_account_tile.dart' show SwitchAccountTile;
 import 'package:flutter_education_app/features/profile/profile_provider.dart' show ProfileProvider;
 import 'package:flutter_education_app/features/profile/private/quran_settings_page.dart' show QuranSettingsTile;
+import 'package:flutter_education_app/features/profile/private/religion_field.dart' show ReligionWithdrawTile;
 import 'package:flutter_education_app/features/profile/profile_hero.dart';
 import 'package:flutter_education_app/features/profile/update_account_widget.dart';
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_pages.dart' show StudyProfilePage, StudyProfileTile;
@@ -842,6 +843,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       const MfaSettingsEntry(rowsOnly: true),
       const PersonalAccountTile(),
       const SwitchAccountTile(),
+      const ReligionWithdrawTile(), // no kill switch on purpose
     ];
     List<Widget> helpOf(BuildContext cx) => <Widget>[
       AppSettingsTile(

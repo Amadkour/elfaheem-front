@@ -3,9 +3,12 @@
 //   ReligionField     plain values: nothing added → "Add"; added → the choice, "Change" and one tap to delete it. The
 //                     sign-up's study step draws it as it is
 //   ReligionSection   the student's own card on Profile › Study details: loads, saves and withdraws
+//   ReligionWithdrawTile   More > Account and security: deletes a saved choice. NO kill switch hides it (agreeing can be
+//                     switched off, taking it back cannot); it draws nothing when nothing is saved
 //
 // Rules (features/hubs/private_religion.dart): the value is in the widget's memory only. Nothing is drawn for
-// `asked: false`, the kill switch `profile.religion`, "view as", an older server, or before the server answered.
+// `asked: false`, the kill switch `profile.religion`, "view as", an older server, or before the server answered (the
+// withdraw row ignores the first two).
 library;
 
 import 'package:flutter/material.dart';
@@ -198,6 +201,79 @@ class _ReligionSectionState extends State<ReligionSection> {
     return Padding(
       padding: widget.padding,
       child: AppCard(key: const ValueKey('religion.card'), padding: const EdgeInsets.all(AppSpace.lg), child: child),
+    );
+  }
+}
+
+class ReligionWithdrawTile extends StatefulWidget {
+  const ReligionWithdrawTile({super.key, this.api});
+
+  final ReligionApi? api;
+
+  @override
+  State<ReligionWithdrawTile> createState() => _ReligionWithdrawTileState();
+}
+
+class _ReligionWithdrawTileState extends State<ReligionWithdrawTile> {
+  late final ReligionApi _api = widget.api ?? ReligionApi();
+
+  /// Only whether something is saved: the row never needs the value.
+  bool _saved = false, _failed = false, _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (ViewAsState.active) return;
+    if (_failed) setState(() => _failed = false);
+    try {
+      final c = await _api.load();
+      if (mounted) setState(() => _saved = c.value != null);
+    } catch (e) {
+      // refused (another role) or unknown to an older server: nothing to delete here; anything else can be tried again
+      final code = ApiException.from(e).statusCode;
+      if (mounted && code != 401 && code != 403 && code != 404) setState(() => _failed = true);
+    }
+  }
+
+  Future<void> _withdraw() async {
+    if (_busy || offlineBlocked()) return;
+    final ok = await appConfirm(context, message: 'hub_rel_remove_ask'.tr, confirmLabel: 'delete'.tr);
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final c = await _api.withdraw();
+      if (mounted) setState(() => _saved = c.value != null);
+      showAppNotice('hub_rel_removed'.tr);
+    } catch (e) {
+      showAppNotice(apiErrorText(ApiException.from(e)), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (ViewAsState.active) return const SizedBox.shrink();
+    if (_failed) {
+      return AppSettingsTile(
+        key: const ValueKey('religion.withdraw.retry'),
+        icon: Icons.refresh_rounded,
+        label: 'hub_rel_failed'.tr,
+        subtitle: 'retry'.tr,
+        onTap: _load,
+      );
+    }
+    if (!_saved) return const SizedBox.shrink();
+    return AppSettingsTile(
+      key: const ValueKey('religion.withdraw'),
+      icon: Icons.delete_outline_rounded,
+      label: 'hub_rel_remove'.tr,
+      subtitle: 'hub_rel_label'.tr,
+      onTap: _busy ? null : _withdraw,
     );
   }
 }
