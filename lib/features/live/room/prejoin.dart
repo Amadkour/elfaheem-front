@@ -317,9 +317,7 @@ class _PreJoinPageState extends State<PreJoinPage> {
     if (_selectedAudioDevice != null) {
       try {
         _audioTrack = await LocalAudioTrack.create(
-          AudioCaptureOptions(
-            deviceId: _selectedAudioDevice!['device_id'] as String,
-          ),
+          micCaptureFor(LiveConfig.lastKnown, deviceId: _selectedAudioDevice!['device_id'] as String),
         );
         await _audioTrack!.start();
       } catch (e) {
@@ -418,6 +416,7 @@ class _PreJoinPageState extends State<PreJoinPage> {
           dynacast: args.dynacast,
           defaultAudioOutputOptions: AudioOutputOptions(deviceId: _speakerId),
           defaultAudioPublishOptions: audioPublishFor(cfg, host: host),
+          defaultAudioCaptureOptions: micCaptureFor(cfg),
           defaultCameraCaptureOptions: cameraCaptureFor(cfg, host: host),
           // iOS (I1): LiveKit publishes the share by itself on iOS_BroadcastStarted with THESE options (no
           // per-call options then); `useiOSBroadcastExtension` picks the extension's socket ('broadcast-manual').
@@ -426,7 +425,7 @@ class _PreJoinPageState extends State<PreJoinPage> {
             useiOSBroadcastExtension: true,
             captureScreenAudio: true,
             maxFrameRate: screen.maxFps.toDouble(),
-            params: VideoParameters(dimensions: VideoDimensionsPresets.h1080_169, encoding: screenEncoding),
+            params: VideoParameters(dimensions: VideoDimensions(screen.webLongSide, screen.shortSide), encoding: screenEncoding),
           ),
           defaultVideoPublishOptions: () {
             final o = videoPublishFor(cfg, host: host, codec: codec, screenEncoding: screenEncoding);
@@ -745,6 +744,9 @@ class _PreJoinPageState extends State<PreJoinPage> {
           lessonTitle: _title,
           teacherName: args.hostName,
           userName: args.userName,
+          classLine: args.classLine == null
+              ? null
+              : '${args.classLine}${AppConfig.lang == 'ar' ? '،' : ','} ${'sb_live_live_class'.tr}',
           startedMinutes: liveStartedMinutes(args.startsAt),
           preview: _videoTrack != null && _enableVideo
               ? LiveVideoView(_videoTrack!, fit: VideoViewFit.cover, mirror: VideoViewMirrorMode.mirror)

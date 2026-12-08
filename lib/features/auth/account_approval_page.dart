@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/api_error_text.dart' show apiErrorText;
 import 'package:flutter_education_app/core/live/live_events_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/live_events.dart';
@@ -26,7 +27,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:provider/provider.dart';
 
 import '../admin/admin_common.dart' show asMap, t;
-import '../org/org_v3.dart' show orgCall, orgErrorText;
+import '../org/org_v3.dart' show orgCall, orgErrorText, orgParseUtc;
 import '../profile/about/about_and_terms_screen.dart' show AboutScreen;
 import 'account_fee_page.dart' show AccountFeePage;
 import 'auth_provider.dart';
@@ -96,8 +97,8 @@ class _AccountApprovalPageState extends State<AccountApprovalPage> with WidgetsB
     if (state != 'pending' && state != 'rejected') return _goHome();
     setState(() {
       _s = a;
-      _signedAt = DateTime.tryParse('${a['signed_at'] ?? me['created_at'] ?? ''}');
-      _decidedAt = DateTime.tryParse('${a['decided_at'] ?? ''}');
+      _signedAt = orgParseUtc(a['signed_at'] ?? me['created_at']); // UTC without a suffix
+      _decidedAt = orgParseUtc(a['decided_at']);
       _name.text = '${me['name'] ?? ''}';
       _phone.text = '${me['phone'] ?? ''}';
       _error = null;
@@ -141,9 +142,12 @@ class _AccountApprovalPageState extends State<AccountApprovalPage> with WidgetsB
         phone: _phone,
         onSend: () async {
           final r = await orgCall(
-              () => ApiClient().post('/api/v1/auth/me/resubmit', body: {'name': _name.text.trim(), 'phone': _phone.text.trim()}),
+              () => ApiClient().post('/api/v1/auth/me/resubmit', body: {
+                    'name': _name.text.trim(),
+                    if (_phone.text.trim().isNotEmpty) 'phone': _phone.text.trim(), // left out = unchanged
+                  }),
               quiet: true);
-          if (!r.ok) return orgErrorText(r.error!);
+          if (!r.ok) return apiErrorText(r.error!);
           if (ctx.mounted) Navigator.of(ctx).pop(true);
           return null;
         },

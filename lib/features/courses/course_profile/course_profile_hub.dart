@@ -256,7 +256,7 @@ List<CourseSpaceTab> courseProfileTabs({
   final showAnn = p == null ? (staff || enrolled) : !visitor && (p.caps.announce || p.announcements.isNotEmpty || p.isStudent);
   final showProgress = student && (p == null ? enrolled : p.isStudent);
   final showClass = staff && (p == null || p.isStaff);
-  final showTeam = staff && (p == null ? org : (p.caps.manageStaff || p.role == 'ta') && (org || p.assistants.isNotEmpty));
+  final showTeam = staff && (p == null ? org : p.caps.manageAssistants || (p.caps.manageStaff || p.role == 'ta') && (org || p.assistants.isNotEmpty));
   final showArchive = p == null
       ? (staff && org) || forced == kCpTabArchive
       : p.caps.manageArchive || p.caps.approveArchive || p.caps.viewVersions || (p.closed && p.isStudent);

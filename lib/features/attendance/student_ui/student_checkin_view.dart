@@ -105,9 +105,13 @@ class _CheckInHostState extends State<_CheckInHost> {
     super.dispose();
   }
 
+  /// The last code read from the teacher's QR: a typed code is another way in.
+  String? _scannedCode;
+
   void _submit({bool viaClassmate = false}) {
     setState(() => _started = true);
-    context.read<StudentCheckInProvider>().submit(_code.text, viaClassmate: viaClassmate);
+    context.read<StudentCheckInProvider>().submit(_code.text,
+        viaClassmate: viaClassmate, scanned: _scannedCode != null && _code.text.trim() == _scannedCode);
   }
 
   Future<void> _scan() async {
@@ -120,6 +124,7 @@ class _CheckInHostState extends State<_CheckInHost> {
     );
     if (code == null || !mounted) return;
     _code.text = code;
+    _scannedCode = code.trim();
     _submit();
   }
 

@@ -36,12 +36,13 @@ class DeviceSecurityProvider extends BaseProvider {
   }
   String? switchError;
 
-  Future<bool> sendSwitchRequest(int courseId) async {
+  /// [note]: why the device changed, in the student's words (500 characters at most).
+  Future<bool> sendSwitchRequest(int courseId, {String note = ''}) async {
     switchError = null;
     try {
       final r = await _api.post(
         '/api/v1/devices/switch-request',
-        body: {'course_id': courseId},
+        body: {'course_id': courseId, if (note.trim().isNotEmpty) 'note': note.trim()},
         auth: true,
       );
       if (r != null) {

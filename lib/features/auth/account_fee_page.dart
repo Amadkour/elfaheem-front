@@ -8,6 +8,7 @@
 //   GET  /api/v1/account-fee            {due, required, amount, currency, role, methods, payment, transfer_details}
 //   POST /api/v1/account-fee/checkout   {method: moyasar|paymob} → {checkout_url, token}
 //   POST /api/v1/account-fee/transfer   multipart (bank_transfer | instapay + receipt) → review by the platform
+//   PUT  /api/v1/account-fee/transfer/receipt   another picture of the receipt while it waits (`can_change_receipt`)
 //
 // The card checkout opens in the browser; coming back to the app re-reads the status (and "Check now" does too).
 // A paid or waived account (or a fee the super admin switched off) goes to its home.
@@ -21,13 +22,14 @@ import 'package:flutter_education_app/core/share/external_link.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly, AppSlap;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../admin/admin_common.dart' show asMap, asMapList, t;
 import '../../core/app_digits.dart';
 import '../../core/app_time.dart';
 import '../org/org_creation_fee.dart' show money, showFeeTransferSheet;
-import '../org/org_v3.dart' show OrgCall, orgCall, orgErrorText;
+import '../org/org_v3.dart' show OrgCall, orgCall, orgErrorText, orgParseUtc;
 import 'auth_provider.dart';
 import 'auth_gate.dart';
 import 'auth_shell.dart';
@@ -129,6 +131,21 @@ class _AccountFeePageState extends State<AccountFeePage> with WidgetsBindingObse
     if (ok == true && mounted) _load();
   }
 
+  Future<void> _changeReceipt() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80, maxWidth: 2000);
+    if (x == null || !mounted) return;
+    setState(() => _busy = true);
+    final bytes = await x.readAsBytes();
+    final r = await orgCall(
+        () => ApiClient().putMultipart('$accountFeePath/transfer/receipt', fileField: 'proof_image', fileName: x.name, fileBytes: bytes),
+        ok: t('تم تغيير الإيصال', 'The receipt was changed'),
+        quiet: true);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!r.ok) _refused(r);
+    _load();
+  }
+
   void _refused(OrgCall r) {
     if (r.code == 'account_fee_not_due') return _goHome();
     showAppNotice(r.error == null ? '' : orgErrorText(r.error!), error: true);
@@ -197,6 +214,7 @@ class _AccountFeePageState extends State<AccountFeePage> with WidgetsBindingObse
           onMethod: (m) => setState(() => _method = m),
           onPayCard: _payCard,
           onPayTransfer: _payTransfer,
+          onChangeReceipt: _changeReceipt,
           onCheck: _load,
           onSignOut: _signOut,
         );
@@ -210,6 +228,9 @@ class AccountFeeView extends StatelessWidget {
   final bool busy;
   final ValueChanged<String> onMethod;
   final VoidCallback onPayCard, onPayTransfer, onCheck, onSignOut;
+
+  /// Another picture of the receipt under review; drawn when the server says `payment.can_change_receipt`.
+  final VoidCallback? onChangeReceipt;
 
   /// The parent's page (Pa2Gate `screen=fee` / `feepending`): the price with what it opens, the ways as glyph tiles.
   final bool gate;
@@ -225,7 +246,16 @@ class AccountFeeView extends StatelessWidget {
     required this.onPayTransfer,
     required this.onCheck,
     required this.onSignOut,
+    this.onChangeReceipt,
   });
+
+  bool get _canChange => onChangeReceipt != null && asMap(status['payment'])['can_change_receipt'] == true;
+
+  /// What the amount says about tax, as the server words it; null = nothing to say.
+  Widget? _taxNote(BuildContext context) {
+    final note = '${status[AppConfig.lang == 'ar' ? 'tax_note_ar' : 'tax_note_en'] ?? ''}'.trim();
+    return note.isEmpty ? null : Text(note, key: const ValueKey('account_fee.tax'), style: AppType.meta(context).copyWith(height: 1.6));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -241,14 +271,22 @@ class AccountFeeView extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       // the price on the area's dark card, the "one time" tag slapped on it
       _PriceCard(amount: status['amount'], currency: _currency(status['currency'])),
+      if (_taxNote(context) case final note?) ...[const SizedBox(height: AppSpace.xs), note],
       gap,
-      if (st == 'review')
+      if (st == 'review') ...[
         AuthAlert(
             icon: Icons.schedule_rounded,
             tone: c.kit.warn,
             text: t('استلمنا إيصال التحويل وهو قيد المراجعة. سيفتح حسابك فور اعتماده.',
-                'We received your receipt and it is being reviewed. Your account opens once it is approved.'))
-      else ...[
+                'We received your receipt and it is being reviewed. Your account opens once it is approved.')),
+        if (_canChange) ...[
+          gap,
+          AuthGhostButton(
+              key: const ValueKey('account_fee.change_receipt'),
+              label: t('تغيير الإيصال', 'Change the receipt'),
+              onPressed: busy ? null : onChangeReceipt),
+        ],
+      ] else ...[
         if (st == 'rejected' || st == 'failed')
           Padding(
             padding: EdgeInsets.only(bottom: authGap(context)),
@@ -298,9 +336,9 @@ extension on AccountFeeView {
     final shown = review && methods.any((m) => m['id'] == sentBy) ? sentBy : method;
     final details = asMap(status['transfer_details']);
     final transfer = methods.any((m) => m['id'] == shown && m['kind'] != 'card');
-    final sentAt = DateTime.tryParse('${p['created_at'] ?? ''}');
+    final sentAt = orgParseUtc(p['created_at']);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      _GatePrice(amount: status['amount'], currency: _currency(status['currency'])),
+      _GatePrice(amount: status['amount'], currency: _currency(status['currency']), note: _taxNote(context)),
       gap,
       if (review) ...[
         AuthAlert(icon: Icons.schedule_rounded, tone: c.kit.warn, edge: true, title: 'su_pfee_review'.tr, text: 'su_pfee_review_sub'.tr),
@@ -363,6 +401,11 @@ extension on AccountFeeView {
                         : 'su_pfee_receipt_on'.tr.replaceAll('{date}', AppTime.date(sentAt, pattern: 'd MMMM')),
                     style: AppType.row(context)),
               ),
+              if (_canChange)
+                AuthLink(
+                    key: const ValueKey('account_fee.change_receipt'),
+                    label: t('تغيير', 'Change'),
+                    onTap: busy ? () {} : onChangeReceipt!),
             ]),
           ),
         ],
@@ -387,10 +430,13 @@ extension on AccountFeeView {
 
 /// The parent's price card: the amount with its green tag, and what the account opens beside it (under it on a phone).
 class _GatePrice extends StatelessWidget {
-  const _GatePrice({required this.amount, required this.currency});
+  const _GatePrice({required this.amount, required this.currency, this.note});
 
   final dynamic amount;
   final String currency;
+
+  /// The tax line under the amount.
+  final Widget? note;
 
   @override
   Widget build(BuildContext context) {
@@ -402,6 +448,7 @@ class _GatePrice extends StatelessWidget {
       FeeAmount(amount: amount, currency: currency, color: c.textDark, size: 44),
       const SizedBox(height: AppSpace.xxs),
       AppStatusBadge(label: 'su_pfee_once'.tr, tone: AppTone.success),
+      if (note != null) ...[const SizedBox(height: AppSpace.xs), note!],
     ]);
     final opens = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       for (final (i, k) in const ['su_pfee_b1', 'su_pfee_b2', 'su_pfee_b3', 'su_pfee_b4'].indexed) ...[

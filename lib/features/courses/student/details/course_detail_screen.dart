@@ -391,6 +391,7 @@ class _CoursePageState extends State<_CoursePage> {
       courseId: s.courseId != 0 ? s.courseId : (int.tryParse(p.course.id) ?? 0),
       sessionName: s.name,
       hostName: p.course.teacher?.name,
+      classLine: switch ((AppConfig.lang == 'ar' ? p.course.titleAr : p.course.titleEn) ?? p.course.titleAr ?? '') { '' => null, final s => s },
     );
   }
 

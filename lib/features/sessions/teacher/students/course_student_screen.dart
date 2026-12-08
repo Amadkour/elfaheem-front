@@ -1174,7 +1174,7 @@ class _StudentDetailsBody extends StatelessWidget {
               ),
               const SizedBox(height: AppSpace.xxs),
               AppCountUp(
-                '${pct.toStringAsFixed(0)}%',
+                appPercent(pct.round()),
                 style: AppType.figureLarge(context).copyWith(color: appInk(context, color)),
               ),
             ]),

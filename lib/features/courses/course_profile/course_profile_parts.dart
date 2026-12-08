@@ -14,6 +14,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppOdometer;
 import 'package:provider/provider.dart';
@@ -1076,6 +1077,35 @@ class CpTeamTab extends StatelessWidget {
     if (r != null) await onChanged();
   }
 
+  /// One of the three rights changed; the route takes all three.
+  Future<void> _right(Map<String, dynamic> a, String key, bool on) async {
+    final now = _map(a['rights']);
+    final r = await cpCall(
+        () => ApiClient().put('$_base/${profile.id}/assistants/${_map(a['user'])['id']}/rights', body: {
+              for (final k in const ['grade', 'attendance', 'announce']) k: k == key ? on : now[k] == true,
+            }),
+        ok: t('تم تحديث الصلاحيات', 'Permissions updated'));
+    if (r != null) await onChanged();
+  }
+
+  Future<void> _add(BuildContext context) async {
+    final added = await showAppSheet<bool>(context, (_) => CpAddAssistantSheet(courseId: profile.id));
+    if (added == true) await onChanged();
+  }
+
+  Future<void> _remove(BuildContext context, Map<String, dynamic> a) async {
+    final u = _map(a['user']);
+    final ok = await appConfirm(context,
+        danger: true,
+        confirmLabel: t('إزالة من الفريق', 'Remove from the team'),
+        message: t('إزالة ${u['name'] ?? ''} من فريق الدورة؟ تتوقف كل صلاحياته فورًا.',
+            'Remove ${u['name'] ?? ''} from the course team? All their rights stop at once.'));
+    if (!ok) return;
+    final r = await cpCall(() => ApiClient().delete('$_base/${profile.id}/assistants/${u['id']}'),
+        ok: t('تمت الإزالة من الفريق', 'Removed from the team'));
+    if (r != null) await onChanged();
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = profile;
@@ -1084,7 +1114,17 @@ class CpTeamTab extends StatelessWidget {
     final set = AppAreaScope.of(context);
     final team = AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ClHead(title: t('فريق الدورة', 'Course team')),
+        ClHead(
+          title: t('فريق الدورة', 'Course team'),
+          trailing: p.caps.manageAssistants
+              ? AppButton.primary(
+                  key: const ValueKey('team.add'),
+                  size: AppButtonSize.sm,
+                  icon: Icons.add_rounded,
+                  label: t('أضف معيدًا', 'Add an assistant'),
+                  onPressed: () => _add(context))
+              : null,
+        ),
         if (ins != null) ...[
           AppSpace.gapSm,
           Container(
@@ -1110,6 +1150,8 @@ class CpTeamTab extends StatelessWidget {
             open: i == 0,
             onEdit: p.caps.manageStaff ? (v) => _grant(a, edit: v) : null,
             onAttendance: p.caps.manageStaff ? (v) => _grant(a, att: v) : null,
+            onRight: p.caps.manageAssistants ? (k, v) => _right(a, k, v) : null,
+            onRemove: p.caps.manageAssistants && a['removable'] == true ? () => _remove(context, a) : null,
           ),
         ],
       ]),
@@ -1120,11 +1162,78 @@ class CpTeamTab extends StatelessWidget {
       ClNote(
         icon: Icons.info_outline_rounded,
         title: t('ما الذي يستطيع المعيد فعله؟', 'What can an assistant do?'),
-        text: t('يدير المعيد سكاشنه ومعامله فقط، وتصل إعلاناته إلى طلابها. امنحه صلاحيات المحاضرات عند الحاجة، وكل تعديل يُحفظ باسمه في السجل.',
-            'An assistant runs their own sections and labs, and their announcements reach those students. Grant lecture rights when needed; every edit is saved under their name in the log.'),
+        text: p.isOrg
+            ? t('يدير المعيد سكاشنه ومعامله فقط، وتصل إعلاناته إلى طلابها. امنحه صلاحيات المحاضرات عند الحاجة، وكل تعديل يُحفظ باسمه في السجل.',
+                'An assistant runs their own sections and labs, and their announcements reach those students. Grant lecture rights when needed; every edit is saved under their name in the log.')
+            : t('يبدأ المعيد الجديد بلا صلاحيات. افتح له ما يحتاج إليه: تصحيح الاختبارات أو تسجيل الحضور أو نشر الإعلانات، وتستطيع إيقافه في أي وقت.',
+                'A new assistant starts with no rights. Switch on what they need: marking exams, taking attendance or posting announcements. You can switch it off at any time.'),
       ),
     ]);
   }
+}
+
+/// "Add an assistant": the account's username. The new assistant starts with every right off.
+class CpAddAssistantSheet extends StatefulWidget {
+  const CpAddAssistantSheet({super.key, required this.courseId});
+
+  final int courseId;
+
+  @override
+  State<CpAddAssistantSheet> createState() => _CpAddAssistantSheetState();
+}
+
+class _CpAddAssistantSheetState extends State<CpAddAssistantSheet> {
+  final _name = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    var name = _name.text.trim();
+    if (name.startsWith('@')) name = name.substring(1);
+    if (name.isEmpty) return setState(() => _error = t('اكتب اسم المستخدم', 'Enter the username'));
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ApiClient().post('$_base/${widget.courseId}/assistants', body: {'username': name});
+      if (!mounted) return;
+      appToast(t('أُضيف المعيد. افتح له الصلاحيات التي يحتاج إليها.', 'Assistant added. Switch on the rights they need.'));
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = cpErrorMessage(e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AppSheetContent(title: t('أضف معيدًا', 'Add an assistant'), children: [
+        Text(t('يصله إشعار، ويبدأ بلا صلاحيات حتى تفتحها له.', 'They get a notification and start with no rights until you switch some on.'),
+            style: AppType.body(context).copyWith(color: context.colors.textMedium)),
+        AppSpace.gapSm,
+        AppField(
+          key: const ValueKey('team.username'),
+          controller: _name,
+          label: t('اسم المستخدم', 'Username'),
+          hint: '@username',
+          ltr: true,
+          autofocus: true,
+          errorText: _error,
+          onSubmitted: (_) => _busy ? null : _send(),
+        ),
+        AppSpace.gapMd,
+        AppButton.primary(key: const ValueKey('team.add.go'), label: t('إضافة', 'Add'), expand: true, busy: _busy, onPressed: _busy ? null : _send),
+      ]);
 }
 
 /// A team member's row: the avatar, the name, what they do, and what stands at its end.
@@ -1142,11 +1251,17 @@ Widget _person(BuildContext context, Map<String, dynamic> u, String meta, {Widge
 
 /// One assistant: the row opens to the rights (the open one wears the role's edge and wash).
 class _CpAssistant extends StatefulWidget {
-  const _CpAssistant({super.key, required this.assistant, required this.open, this.onEdit, this.onAttendance});
+  const _CpAssistant({super.key, required this.assistant, required this.open, this.onEdit, this.onAttendance, this.onRight, this.onRemove});
 
   final Map<String, dynamic> assistant;
   final bool open;
   final ValueChanged<bool>? onEdit, onAttendance;
+
+  /// (grade | attendance | announce, on); null = read only.
+  final void Function(String right, bool on)? onRight;
+
+  /// Takes them off the team; null for a timetable assistant.
+  final VoidCallback? onRemove;
 
   @override
   State<_CpAssistant> createState() => _CpAssistantState();
@@ -1161,6 +1276,9 @@ class _CpAssistantState extends State<_CpAssistant> {
     final set = AppAreaScope.of(context);
     final a = widget.assistant;
     final lectures = a['lecture_edit'] == true || a['lecture_attendance'] == true;
+    final rights = a['rights'] is Map ? _map(a['rights']) : null;
+    final added = a['removable'] == true; // added in this tab: no sections of the timetable
+    final on = rights == null ? 0 : rights.values.where((v) => v == true).length + (a['lecture_edit'] == true ? 1 : 0);
     return Material(
       color: _open ? Color.alphaBlend(set.tint.withValues(alpha: .3), c.cardBg) : c.cardBg,
       shape: RoundedRectangleBorder(
@@ -1179,7 +1297,11 @@ class _CpAssistantState extends State<_CpAssistant> {
               child: _person(
                 context,
                 _map(a['user']),
-                lectures ? t('معيد، السكاشن والمعامل ومحاضرات بصلاحية', 'Assistant, sections, labs and some lectures') : t('معيد، السكاشن والمعامل', 'Assistant, sections and labs'),
+                added
+                    ? (on == 0
+                        ? t('معيد، بلا صلاحيات بعد', 'Assistant, no rights yet')
+                        : '${t('معيد، ', 'Assistant, ')}${countText(on, ar1: 'صلاحية واحدة', ar2: 'صلاحيتان', arFew: '{n} صلاحيات', arMany: '{n} صلاحية', en1: '1 right', en: '{n} rights')}')
+                    : lectures ? t('معيد، السكاشن والمعامل ومحاضرات بصلاحية', 'Assistant, sections, labs and some lectures') : t('معيد، السكاشن والمعامل', 'Assistant, sections and labs'),
                 trailing: Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: AppIconSize.lg, color: c.textMedium),
               ),
             ),
@@ -1189,18 +1311,44 @@ class _CpAssistantState extends State<_CpAssistant> {
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.xs),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (rights != null)
+                for (final (key, title) in [
+                  ('grade', t('تصحيح الاختبارات', 'Mark exams')),
+                  ('attendance', t('تسجيل الحضور', 'Take attendance')),
+                  ('announce', t('نشر الإعلانات', 'Post announcements')),
+                ]) ...[
+                  AppSwitchTile(
+                    key: ValueKey('team.right.$key'),
+                    title: title,
+                    value: rights[key] == true,
+                    onChanged: widget.onRight == null ? null : (v) => widget.onRight!(key, v),
+                  ),
+                  const ClDashRule(),
+                ],
               AppSwitchTile(
                 title: t('تعديل محتوى المحاضرات', 'Edit lecture content'),
                 subtitle: t('رفع مواد المحاضرات وتعديلها وترتيبها، والإعلان لكل الطلاب', 'Upload, edit and reorder lecture material, and announce to all students'),
                 value: a['lecture_edit'] == true,
                 onChanged: widget.onEdit,
               ),
-              const ClDashRule(),
-              AppSwitchTile(
-                title: t('تسجيل حضور المحاضرات (بديل)', 'Take lecture attendance (substitute)'),
-                value: a['lecture_attendance'] == true,
-                onChanged: widget.onAttendance,
-              ),
+              // an assistant added here: "take attendance" is the lectures' too
+              if (!added) ...[
+                const ClDashRule(),
+                AppSwitchTile(
+                  title: t('تسجيل حضور المحاضرات (بديل)', 'Take lecture attendance (substitute)'),
+                  value: a['lecture_attendance'] == true,
+                  onChanged: widget.onAttendance,
+                ),
+              ],
+              if (widget.onRemove != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: AppButton.danger(
+                      key: const ValueKey('team.remove'),
+                      size: AppButtonSize.sm,
+                      label: t('إزالة من الفريق', 'Remove from the team'),
+                      onPressed: widget.onRemove),
+                ),
             ]),
           ),
       ]),

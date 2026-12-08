@@ -111,7 +111,7 @@ class CourseStudentCard extends StatelessWidget {
                 AppSpace.gapSm,
                 Semantics(
                   label: t('التقدّم', 'Progress'),
-                  value: '${s.progressPercentage.round()}%',
+                  value: appPercent(s.progressPercentage.round()),
                   child: ExcludeSemantics(child: CourseStudentBar(value: s.progressPercentage, average: classAverage, low: low)),
                 ),
                 if (reason != null || s.lastNudgedAt != null || done || bell) ...[

@@ -317,7 +317,11 @@ class _GoLiveEntryState extends State<GoLiveEntry> {
       final live = _liveSlot;
       if (live != null) {
         // a room of mine runs (I left it): straight back in — /live-sessions/start resumes it
-        await launchGoLive(context, GoLiveLaunch(sessionId: live.sessionId!, courseId: live.courseId, title: live.courseName));
+        final slot = goLiveSlotOf(live);
+        await launchGoLive(
+            context,
+            GoLiveLaunch(
+                sessionId: live.sessionId!, courseId: live.courseId, title: live.courseName, startsAt: slot.startsAt, endsAt: slot.endsAt));
       } else {
         await openGoLive(
           context,
@@ -421,6 +425,9 @@ Future<void> launchGoLive(BuildContext context, GoLiveLaunch go, {GoLiveApi? api
         userName: user?.name ?? 'Teacher',
         userId: user?.id ?? 0,
         sessionName: go.title,
+        startsAt: go.startsAt,
+        endsAt: go.endsAt,
+        classLine: go.classLine,
         apiClient: ApiClient(),
         onStart: () => a.start(go.sessionId, record: go.record),
         onEnd: () async {
@@ -557,7 +564,18 @@ class _GoLiveSheetState extends State<GoLiveSheet> {
       }
       widget.onSave?.call(widget.prefs.copyWith(courseId: courseId, camera: _camera, mic: _mic));
       if (!mounted) return;
-      Navigator.of(context).pop(GoLiveLaunch(sessionId: id, courseId: courseId, title: title, record: sendRecord, camera: _camera, mic: _mic));
+      final className = widget.courses.where((x) => x.id == courseId).firstOrNull?.title;
+      Navigator.of(context).pop(GoLiveLaunch(
+        sessionId: id,
+        courseId: courseId,
+        title: title,
+        record: sendRecord,
+        camera: _camera,
+        mic: _mic,
+        startsAt: s?.startsAt,
+        endsAt: s?.endsAt,
+        classLine: className == title ? null : className,
+      ));
     } catch (e) {
       if (!mounted) return;
       setState(() {

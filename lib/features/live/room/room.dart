@@ -101,7 +101,7 @@ import 'package:flutter_education_app/features/live/meeting_recording_sheets.dar
 import 'package:flutter_education_app/features/live/live_time_limit.dart';
 import 'package:flutter_education_app/features/live/live_config.dart';
 import 'package:flutter_education_app/features/live/live_media_plan.dart'
-    show isBoardVideoName, liveVideoBudget, wantBoardVideo;
+    show isBoardVideoName, liveVideoBudget, micCaptureFor, wantBoardVideo;
 import 'package:flutter_education_app/features/live/live_media_controller.dart';
 import 'package:flutter_education_app/features/live/live_net_pill.dart';
 import 'package:flutter_education_app/features/live/live_quality_governor.dart' show LiveVideoTier;
@@ -273,32 +273,9 @@ class QuizQuestion {
 // ─────────────────────────────────────────────────────────────────────────────
 // HD audio helpers  (unchanged from original)
 // ─────────────────────────────────────────────────────────────────────────────
-const _hdAudioCaptureOptions = AudioCaptureOptions(
-  noiseSuppression: true,
-  echoCancellation: true,
-  autoGainControl: true,
-  highPassFilter: true,
-  typingNoiseDetection: true,
-);
-
-Future<void> _enableHdAudio(LocalParticipant local) async {
+Future<void> _enableHdAudio(LocalParticipant local, LiveConfig config) async {
   try {
-    // await local.setMicrophoneEnabled(
-    //   true,
-    //   audioCaptureOptions: _hdAudioCaptureOptions,
-    // );
-    // for (final pub in local.audioTrackPublications) {
-    //   if (pub.track is LocalAudioTrack) {
-    //     await local.publishAudioTrack(
-    //       pub.track as LocalAudioTrack,
-    //       publishOptions: _hdAudioPublishOptions,
-    //     );
-    //   }
-    // }
-    await local.setMicrophoneEnabled(
-      true,
-      audioCaptureOptions: _hdAudioCaptureOptions,
-    );
+    await local.setMicrophoneEnabled(true, audioCaptureOptions: micCaptureFor(config));
   } catch (_) {}
 }
 
@@ -1632,7 +1609,7 @@ class _RoomPageState extends State<RoomPage>
       final local = widget.room.localParticipant;
       // Listen-only guests never publish: skipping this keeps their mic off (the server token would refuse anyway).
       // A person who switched the mic off on the pre-join page stays muted until they unmute themselves.
-      if (local != null && _allowed.mic && widget.enableAudio) await _enableHdAudio(local);
+      if (local != null && _allowed.mic && widget.enableAudio) await _enableHdAudio(local, widget.liveConfig);
 
       // ── Step 3: start recorder if room is already connected ────────────────
       // Handles the race where the room connected before initState() ran.

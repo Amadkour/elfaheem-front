@@ -98,8 +98,8 @@ void main() {
     expect(questionsText(5), '5 questions');
     AppConfig.lang = 'ar';
     expect(questionsText(2), 'سؤالان');
-    expect(questionsText(5), '5 أسئلة');
-    expect(questionsText(12), '12 سؤالاً');
+    expect(questionsText(5), '٥ أسئلة');
+    expect(questionsText(12), '١٢ سؤالاً');
     expect(fmtScore(2.0), '2');
     expect(fmtScore(2.5), '2.5');
   });

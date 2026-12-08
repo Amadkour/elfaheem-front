@@ -152,8 +152,9 @@ class _AdminPayoutsPageState extends State<AdminPayoutsPage> {
                 icon: Icons.download_rounded,
                 onTap: _tab == 0 && _requests.loaded && _requests.rows.isNotEmpty ? _export : null,
               ),
-              if (_tab == 0 && _selectedPending() != null)
-                AppButton.primary(label: 'a2f_approve_selected'.tr, icon: Icons.check_rounded, onPressed: _approveSelected),
+              // off, not gone, on the other tabs: a hero that shrinks under the finger takes its tabs off a phone's screen
+              if (_selectedPending() != null)
+                AppButton.primary(label: 'a2f_approve_selected'.tr, icon: Icons.check_rounded, onPressed: _tab == 0 ? _approveSelected : null),
             ],
             stats: [
               AppHeroStat(

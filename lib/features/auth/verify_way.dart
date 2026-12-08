@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_charts.dart' show appInk;
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase, AppPressScale;
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
 import 'package:flutter/services.dart';
 
 import 'package:qr_flutter/qr_flutter.dart';
@@ -576,7 +577,10 @@ class VerifyWayButton extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(way.icon, color: c.onHero, size: AppIconSize.md),
+                  if (way == VerifyWay.whatsapp)
+                    KitLineIcon('whatsapp', color: c.onHero, size: AppIconSize.md)
+                  else
+                    Icon(way.icon, color: c.onHero, size: AppIconSize.md),
                   const SizedBox(width: AppSpace.xs),
                   Flexible(
                     child: Text(

@@ -297,6 +297,7 @@ class _CodeBoxes extends StatelessWidget {
                   enabled: enabled,
                   autofocus: true,
                   maxLength: 6,
+                  buildCounter: appFieldCounter,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   onSubmitted: onSubmit,

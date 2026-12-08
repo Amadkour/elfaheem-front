@@ -46,6 +46,11 @@ void main() {
       _status(role: 'parent', methods: false),
       _status(payment: {'status': 'review'}),
       {
+        ..._status(payment: {'status': 'review', 'method': 'bank_transfer', 'created_at': '2026-11-24T09:00:00', 'can_change_receipt': true}),
+        'tax_note_ar': 'المبلغ نهائي، ولا تُضاف إليه ضريبة عند الدفع',
+        'tax_note_en': 'This is the final amount. No tax is added when you pay.',
+      },
+      {
         ..._status(payment: {'status': 'review', 'method': 'bank_transfer', 'created_at': '2026-11-24T09:00:00'}),
         'transfer_details': {
           'account_name': 'A rather long account holder name for the platform',

@@ -1907,6 +1907,19 @@ class ApiClient {
     }
   }
 
+  /// PUT with one file as multipart (replacing a file the server already holds).
+  Future<dynamic> putMultipart(String path,
+          {required String fileField, required String fileName, required Uint8List fileBytes, Map<String, String> fields = const {}}) =>
+      _execute(() => _dio.put(
+            path,
+            data: FormData.fromMap({
+              ...fields,
+              fileField: MultipartFile.fromBytes(fileBytes,
+                  filename: fileName, contentType: MediaType.parse(_fileMime(p.extension(fileName).replaceFirst('.', '').toLowerCase()))),
+            }),
+            options: _fileOpts(auth: true, headers: null),
+          ));
+
   // ── Token helpers ─────────────────────────────────────────────────────────
 
   Future<void> saveTokens({
