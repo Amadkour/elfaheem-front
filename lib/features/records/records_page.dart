@@ -677,6 +677,7 @@ class _RenameSheetState extends State<_RenameSheet> {
           controller: _ctl,
           autofocus: true,
           maxLength: 120,
+          buildCounter: appFieldCounter,
           textInputAction: TextInputAction.done,
           decoration: InputDecoration(labelText: t('اسم التسجيل', 'Recording name')),
           onSubmitted: (v) => Navigator.of(context).pop(v),
@@ -736,6 +737,7 @@ class _MergeSheetState extends State<_MergeSheet> {
             key: const ValueKey('records.merge.title'),
             controller: _title,
             maxLength: 120,
+            buildCounter: appFieldCounter,
             decoration: InputDecoration(labelText: t('اسم التسجيل الجديد', 'Name of the new recording')),
           ),
           onMove: (i, by) => setState(() {

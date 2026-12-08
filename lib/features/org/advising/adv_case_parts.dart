@@ -14,6 +14,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 
 import '../../admin/admin_common.dart' show t;
 import 'adv_models.dart';
@@ -186,7 +187,7 @@ class AdvTypedField extends StatelessWidget {
             alignLabelWithHint: true,
             filled: true,
             fillColor: c.inputBg,
-            counterText: near ? '${v.text.length} / $max' : null,
+            counterText: near ? appDigits('${v.text.length} / $max') : null,
             contentPadding: const EdgeInsets.all(AppSpace.sm),
             border: b(c.divider),
             enabledBorder: b(c.divider),

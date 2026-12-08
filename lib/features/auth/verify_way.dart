@@ -54,17 +54,12 @@ extension VerifyWayX on VerifyWay {
         VerifyWay.sms => Icons.sms_rounded,
       };
 
-  Color get brand => switch (this) {
-        VerifyWay.email => const Color(0xFF4F6BED),
+  /// A messaging app's own colour; null = our own channel (e-mail, SMS), which wears the theme's primary.
+  Color? get brand => switch (this) {
         VerifyWay.telegram => const Color(0xFF229ED9),
         VerifyWay.whatsapp => const Color(0xFF25D366),
-        VerifyWay.sms => const Color(0xFFF59E0B),
+        VerifyWay.email || VerifyWay.sms => null,
       };
-
-  Color get brandDark {
-    final hsl = HSLColor.fromColor(brand);
-    return hsl.withLightness((hsl.lightness - 0.09).clamp(0.0, 1.0)).toColor();
-  }
 
   String get titleKey => switch (this) {
         VerifyWay.email => 'verify_way_email',
@@ -109,10 +104,7 @@ List<VerifyWay> verifyWaysForChannels(MyAuthProvider a, Iterable<String> channel
 
 /// The colour a way wears in the UI: our own channels (e-mail, SMS) take the theme's primary, the messaging apps
 /// keep their brand hue so the person recognises them.
-Color _wayTone(BuildContext context, VerifyWay way) => switch (way) {
-      VerifyWay.email || VerifyWay.sms => context.colors.primary,
-      _ => way.brand,
-    };
+Color _wayTone(BuildContext context, VerifyWay way) => way.brand ?? context.colors.primary;
 
 /// [_wayTone] as readable ink on the card / canvas (AA in both modes).
 Color _wayInk(BuildContext context, VerifyWay way) => appInk(context, _wayTone(context, way));

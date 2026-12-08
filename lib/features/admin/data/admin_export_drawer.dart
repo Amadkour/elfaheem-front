@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
+import 'package:flutter_education_app/config/theme/app_theme.dart' show AppTheme;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -63,7 +64,7 @@ class AdmExportDesignBody extends StatelessWidget {
   Map<String, Color> _colors(BuildContext context) {
     final c = context.colors;
     return {
-      '#0E5E6B': c.primary,
+      '#${AppTheme.primaryHex}': c.primary,
       '#2563EB': hexColor('#2563EB', c.charcoal),
       '#7C3AED': c.purple,
       '#C98A3E': c.accent2,

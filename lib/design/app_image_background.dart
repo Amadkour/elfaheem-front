@@ -20,6 +20,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/app_theme.dart' show AppTheme;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import 'app_buttons.dart';
@@ -446,6 +447,9 @@ class ImageBackdropFill extends StatelessWidget {
       };
 }
 
+/// The picture tools' stage: near-black in both modes, a shade of the brand's deep end.
+Color imageStageColor(ThemeConfigProvider c) => Color.alphaBlend(Colors.black.withValues(alpha: 0.6), c.kit.deep);
+
 /// The usual sign of transparency. Never inside the captured area.
 class ImageCheckerboard extends StatelessWidget {
   const ImageCheckerboard({super.key});
@@ -518,7 +522,7 @@ class _ImageBackgroundWorkingState extends State<ImageBackgroundWorking> with Si
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: DecoratedBox(
-              decoration: BoxDecoration(color: _glass, borderRadius: AppRadius.cardAll),
+              decoration: BoxDecoration(color: imageStageColor(context.colors).withValues(alpha: 0.7), borderRadius: AppRadius.cardAll),
               child: Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.sm),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -536,7 +540,6 @@ class _ImageBackgroundWorkingState extends State<ImageBackgroundWorking> with Si
 
   // the cropper's stage is dark in every theme, like its app bar
   static const Color _ink = Color(0xFFFFFFFF);
-  static const Color _glass = Color(0xB3101514);
 }
 
 class _LightPainter extends CustomPainter {
@@ -752,7 +755,7 @@ class ImageBackgroundTool extends StatelessWidget {
             onTap: () => onPick(ImageBackdrop.transparent),
             child: const Stack(fit: StackFit.expand, children: [
               ImageCheckerboard(),
-              Icon(Icons.auto_fix_high_rounded, size: AppIconSize.md, color: Color(0xFF475569)),
+              Icon(Icons.auto_fix_high_rounded, size: AppIconSize.md, color: AppTheme.textMedium),
             ]),
           ),
       ]),

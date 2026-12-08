@@ -483,7 +483,7 @@ class HomeSectionTitle extends StatelessWidget {
                     style: AppType.section(context).copyWith(color: quiet ? c.textMedium : c.textDark))),
             if (count != null && count! > 0) ...[
               const SizedBox(width: AppSpace.xs),
-              Text(count! > 999 ? '999+' : '$count',
+              Text(appDigits(count! > 999 ? '999+' : '$count'),
                   style: appText(14, w: FontWeight.w500, c: c.textMedium).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
             ],
             if (onToggle != null) ...[
@@ -708,7 +708,7 @@ class HomeActionCard extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.topEnd,
-                      child: Text(count! > 999 ? '999+' : '$count',
+                      child: Text(appDigits(count! > 999 ? '999+' : '$count'),
                           style: appText(24, w: FontWeight.w600, c: hot ? appInk(context, color) : c.textLight, h: 1)),
                     ),
                   ),
@@ -1335,7 +1335,7 @@ class _StatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ink = appInk(context, s.tone ?? c.primary);
-    final value = s.value ?? (s.count > 999 ? '999+' : '${s.count}');
+    final value = s.value ?? appDigits(s.count > 999 ? '999+' : '${s.count}');
     return Semantics(
       button: s.onTap != null,
       label: '$value ${s.label}',
@@ -1382,7 +1382,7 @@ class _StatPill extends StatelessWidget {
     final c = context.colors;
     final ink = appInk(context, s.tone ?? c.primary);
     final r = BorderRadius.circular(AppRadius.pill);
-    final value = s.value ?? (s.count > 999 ? '999+' : '${s.count}');
+    final value = s.value ?? appDigits(s.count > 999 ? '999+' : '${s.count}');
     return Semantics(
       button: s.onTap != null,
       label: '$value ${s.label}',
@@ -1742,7 +1742,7 @@ class HomeShowAllRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Flexible(
-                child: Text(expanded ? 'home_show_less'.tr : 'home_show_all'.tr.replaceAll('{n}', '$count'),
+                child: Text(expanded ? 'home_show_less'.tr : 'home_show_all'.tr.replaceAll('{n}', appDigits('$count')),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w500, c: ink)),
               ),
               const SizedBox(width: AppSpace.xxs),

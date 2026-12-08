@@ -353,7 +353,7 @@ class PackagePriceText extends StatelessWidget {
       if (discounted) ...[
         Text(packagePriceLabel(price, currency),
             style: AppType.meta(context).copyWith(color: c.textLight, decoration: TextDecoration.lineThrough)),
-        AppStatusBadge(label: t('خصم $discountPercent٪', '$discountPercent% off'), tone: AppTone.warning, dense: true),
+        AppStatusBadge(label: t('خصم ${appPercent(discountPercent!)}', '$discountPercent% off'), tone: AppTone.warning, dense: true),
       ],
     ]);
   }

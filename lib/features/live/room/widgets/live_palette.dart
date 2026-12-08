@@ -46,7 +46,7 @@ class LivePalette {
   static const Color hairline = Color(0x14FFFFFF);      // dividers inside room panels
   static const Color scrimLight = Color(0x8A000000);    // pill behind a label drawn over video
   static const Color scrimHeavy = Color(0xB3000000);    // bottom fade over video
-  static const Color tooltipBg = Color(0xF0101420);     // tooltips on the bar
+  static Color get tooltipBg => surface.withValues(alpha: 0.94);   // tooltips on the bar
 
   /// Shade (black at [a]) / highlight (white at [a]) over the always-dark room and its video: scrims, shadows,
   /// hover washes. Every such tone in the room goes through these two, not Colors.black / Colors.white.

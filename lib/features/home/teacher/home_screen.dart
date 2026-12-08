@@ -1022,7 +1022,7 @@ class TeacherHomeBody extends StatelessWidget {
         T1CardHead(
           title: 't1_hm_my_courses'.tr,
           pills: [if (courses.isNotEmpty) T1CountPill(text: 't1_hm_published_n'.tr.replaceAll('{n}', '$published'), tone: c.primary)],
-          link: courses.isEmpty ? null : 't1_hm_all_courses_n'.tr.replaceAll('{n}', '${courses.length}'),
+          link: courses.isEmpty ? null : 't1_hm_all_courses_n'.tr.replaceAll('{n}', appNumber(courses.length)),
           onLink: () => onTab(1),
         ),
         const SizedBox(height: AppSpace.sm),

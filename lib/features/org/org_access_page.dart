@@ -10,6 +10,7 @@ library;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'org_institutions.dart' show orgPortfolioLabel, orgRoleTitle;
+import 'package:flutter_education_app/config/theme/app_theme.dart' show AppTheme;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_buttons.dart' show AppButton;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -161,7 +162,7 @@ class _OrgRoleEditorState extends State<OrgRoleEditor> {
   late final _en = TextEditingController(text: '${widget.role?['name_en'] ?? ''}');
   late final _desc = TextEditingController(text: '${widget.role?['description'] ?? ''}');
   late Map<String, Set<String>> _perms = permsFromJson(widget.role?['permissions']);
-  late String _color = '${widget.role?['color'] ?? '#0E5E6B'}';
+  late String _color = '${widget.role?['color'] ?? '#${AppTheme.primaryHex}'}';
   Map<String, dynamic>? _catalog;
   bool _busy = false;
 
@@ -267,7 +268,7 @@ class _OrgRoleEditorState extends State<OrgRoleEditor> {
             Field(controller: _en, label: t('الاسم بالإنجليزية', 'English name — e.g. Admission officer'), ltr: true, enabled: _editable),
             Field(controller: _desc, label: t('متى نستخدم هذا الدور؟', 'When is this role used?'), maxLines: 2, enabled: _editable),
             Wrap(spacing: AppSpace.sm, children: [
-              for (final h in const ['#0E5E6B', '#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#0891B2', '#475569'])
+              for (final h in const ['#${AppTheme.primaryHex}', '#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#0891B2', '#475569'])
                 GestureDetector(
                   onTap: _editable ? () => setState(() => _color = h) : null,
                   child: Container(

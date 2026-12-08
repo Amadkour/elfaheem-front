@@ -18,6 +18,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, asMapList, t;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/paper/omr_counts.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 
 /// Kill switches (the server's feature catalog): the identifier step + the student's dialog; the bubble-sheet parts.
 const kExamIdentifiersFeatureKey = 'exam.identifiers';
@@ -865,7 +866,7 @@ String _digitsAr(Object? v) => v is int ? omrDigitsText(v) : '${v ?? '?'} أرق
 /// "8–10 أرقام" / "14 رقمًا": the noun of the longest length.
 String _digitsRangeAr(int? lo, int? hi, String size) {
   final n = hi ?? lo;
-  return n == null ? size : omrDigitsText(n).replaceFirst('$n', size);
+  return n == null ? size : omrDigitsText(n).replaceFirst(appDigits('$n'), appDigits(size));
 }
 
 String _retryText(int seconds) {

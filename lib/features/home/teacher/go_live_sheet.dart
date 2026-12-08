@@ -353,8 +353,7 @@ class _GoLiveEntryState extends State<GoLiveEntry> {
 /// A course's students on its card: "طالب واحد" / "طالبان" / "4 طلاب" / "12 طالبًا" (compact above 999: "1.3K طالب").
 String goLiveStudentsText(int n) => countText(n,
         ar0: 'لا طلاب بعد', ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا',
-        en0: 'No students yet', en1: '1 student', en: '{n} students')
-    .replaceFirst('$n', appCompactNumber(n));
+        en0: 'No students yet', en1: '1 student', en: '{n} students', number: appCompactNumber(n));
 
 Future<GoLivePrefs> _loadPrefs(int? userId) async {
   try {

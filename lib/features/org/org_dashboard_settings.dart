@@ -12,6 +12,7 @@
 // Every sub-page opens through orgPush (the session carried along, the exit button in its bar).
 library;
 
+import 'package:flutter_education_app/config/theme/app_theme.dart' show AppTheme;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -288,7 +289,7 @@ Future<void> showOrgForm(BuildContext context, {int? parentId, Map<String, dynam
   String color = '${edit?['color'] ?? ''}';
   bool busy = false;
   // the organization's brand swatches (its own colour, not the theme's) — the hero gradient follows the pick
-  const palette = ['#1F6F5C', '#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#0891B2', '#475569'];
+  const palette = ['#${AppTheme.primaryHex}', '#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#0891B2', '#475569'];
 
   await showAdminSheet<void>(context, (ctx) => StatefulBuilder(builder: (ctx, set) {
         final c = ctx.colors;

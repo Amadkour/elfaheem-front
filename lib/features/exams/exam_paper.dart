@@ -16,6 +16,7 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:flutter_education_app/config/theme/app_theme.dart' show AppTheme;
 import 'package:flutter_education_app/design/export_layout/layout_model.dart' show LayoutDocument;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asDouble, asInt, asMap, t;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamView, fmtPoints;
@@ -173,7 +174,7 @@ class ExamCover {
 /// Everything a writer needs.
 class ExamPaperDoc {
   ExamPaperDoc({required this.institution, required this.course, required this.title, required this.dateText, required this.durationText,
-      required this.total, required this.sections, required this.instructions, required this.rtl, this.logo, this.accentHex = '0E5E6B',
+      required this.total, required this.sections, required this.instructions, required this.rtl, this.logo, this.accentHex = AppTheme.primaryHex,
       this.showPoints = true, this.seatNumber = true, this.answerKey = false, this.version, this.studentName = '', this.qrPages = const [],
       this.qrSlots = 0, this.answerTable = AnswerTablePlace.none, this.keySummary = const [], this.design, this.cover,
       this.assets = const {}, this.seat = '', this.part = PaperPart.full});
@@ -263,7 +264,7 @@ class ExamPaperDoc {
 
   /// The manager's exam view → the paper. Questions are numbered across sections; empty sections are left out.
   static ExamPaperDoc fromView(ExamView v, {required String institution, String course = '', String? dateText, required List<String> instructions,
-      required bool rtl, Uint8List? logo, String accentHex = '0E5E6B', bool showPoints = true, bool seatNumber = true, bool answerKey = false,
+      required bool rtl, Uint8List? logo, String accentHex = AppTheme.primaryHex, bool showPoints = true, bool seatNumber = true, bool answerKey = false,
       AnswerTablePlace answerTable = AnswerTablePlace.none}) {
     var n = 0;
     final sections = <PaperSection>[];
