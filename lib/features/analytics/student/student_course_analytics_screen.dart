@@ -10,6 +10,7 @@
 // own tone) holding the overall score — its ring fills and the figure rolls (the page's one orchestrated entrance) —
 // and the three figures that open the tabs; the tabs are the kit's pill track; everything under it is paper.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuDashLine, StuFramed;
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:provider/provider.dart';
@@ -85,60 +86,64 @@ class _CourseAnalyticsView extends StatefulWidget {
   State<_CourseAnalyticsView> createState() => _CourseAnalyticsViewState();
 }
 
-class _CourseAnalyticsViewState extends State<_CourseAnalyticsView>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tab;
+class _CourseAnalyticsViewState extends State<_CourseAnalyticsView> {
+  late int _tab = widget.initialTab.clamp(0, 3);
 
-  @override
-  void initState() {
-    super.initState();
-    _tab = TabController(length: 4, vsync: this, initialIndex: widget.initialTab.clamp(0, 3));
-  }
-
-  @override
-  void dispose() {
-    _tab.dispose();
-    super.dispose();
-  }
+  void _open(int i) => setState(() => _tab = i);
 
   @override
   Widget build(BuildContext context) {
     final prov = context.watch<StudentCourseAnalyticsProvider>();
-
     return Directionality(
       textDirection: pageDirection, // follows the app language (it was forced to RTL)
-      child: AppAreaScope(area: AppArea.me, child: BasePage(
-        width: AppWidth.wide,
-        appBar: AppHeader(
-          title: widget.courseTitle,
-          actions: [ChromeIconButton(icon: Icons.refresh_rounded, label: 'refresh'.tr, onTap: prov.loadAll)],
-        ),
-        child: NestedScrollView(
-          headerSliverBuilder: (ctx, _) => [
-            SliverToBoxAdapter(
-              child: _Hero(
-                courseId: widget.courseId,
-                title: widget.courseTitle,
-                prov: prov,
-                onOpenTab: (i) => _tab.animateTo(i),
-              ),
+      child: AppAreaScope(
+        area: AppArea.me,
+        child: BasePage(
+          width: AppWidth.wide,
+          appBar: AppHeader(
+            title: widget.courseTitle,
+            actions: [ChromeIconButton(icon: Icons.refresh_rounded, label: 'refresh'.tr, onTap: prov.loadAll)],
+          ),
+          // Stu2Analysis screen=course: ONE card riding up over the hero, the tabs at its head and the open tab under them
+          child: AppRefresh(
+            onRefresh: prov.loadAll,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: AppSpace.xl),
+              children: [
+                AppHeroOverlap(
+                  hero: _Hero(courseId: widget.courseId, title: widget.courseTitle, prov: prov, onOpenTab: _open),
+                  body: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: AppSpace.gutter(MediaQuery.sizeOf(context).width)),
+                    child: AppCard(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        AppTabs(
+                          expand: true,
+                          index: _tab,
+                          onChanged: _open,
+                          items: [
+                            AppTabItem('sc_an_tab_overview'.tr),
+                            AppTabItem('sc_an_tab_attendance'.tr),
+                            AppTabItem('sc_an_tab_exams'.tr),
+                            AppTabItem('sc_an_tab_marks'.tr),
+                          ],
+                        ),
+                        AppSpace.gapMd,
+                        switch (_tab) {
+                          1 => _AttendanceTab(prov: prov),
+                          2 => _ExamsTab(prov: prov),
+                          3 => _MarksTab(prov: prov, courseId: widget.courseId, courseTitle: widget.courseTitle),
+                          _ => _OverviewTab(prov: prov, onOpenTab: _open),
+                        },
+                      ]),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _TabsDelegate(controller: _tab, background: ctx.colors.pinnedBackground),
-            ),
-          ],
-          body: TabBarView(
-            controller: _tab,
-            children: [
-              _OverviewTab(prov: prov, onOpenTab: (i) => _tab.animateTo(i)),
-              _AttendanceTab(prov: prov),
-              _ExamsTab(prov: prov),
-              _MarksTab(prov: prov, courseId: widget.courseId, courseTitle: widget.courseTitle),
-            ],
           ),
         ),
-      )),
+      ),
     );
   }
 }
@@ -160,7 +165,6 @@ class _Hero extends StatelessWidget {
     final overall = prov.overall ?? 0;
     final loading = prov.loadingAtt && prov.loadingExams;
     return AppHero(
-      overlap: false,
       kicker: 'sa_report_title'.tr,
       title: title,
       subtitle: loading ? null : _level(overall),
@@ -194,7 +198,8 @@ class ScRingTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: AppSpace.md, horizontal: AppSpace.xs),
           child: Column(children: [
             AppProgressRing(value: ((value ?? 0) / 100).clamp(0.0, 1.0), size: AppDashSize.ring, stroke: AppSpace.xs, tone: tone,
-                label: value == null ? '–' : appDigits('${value!.round()}%')),
+                label: value == null ? '–' : appDigits('${value!.round()}%'),
+                labelStyle: AppType.section(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700)),
             const SizedBox(height: AppSpace.xs),
             Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600)),
           ]),
@@ -205,64 +210,8 @@ class ScRingTile extends StatelessWidget {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// Pinned tab bar: the kit's pill track on the canvas
-// ══════════════════════════════════════════════════════════════════════════════
-
-class _TabsDelegate extends SliverPersistentHeaderDelegate {
-  final TabController controller;
-  final Color background;
-  _TabsDelegate({required this.controller, required this.background});
-
-  static const double _extent = AppTouch.min + AppSpace.sm + AppSpace.xs;
-
-  @override
-  double get minExtent => _extent;
-  @override
-  double get maxExtent => _extent;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
-    return Container(
-    color: background,
-    alignment: AlignmentDirectional.centerStart,
-    padding: EdgeInsetsDirectional.fromSTEB(
-      AppSpace.gutter(MediaQuery.sizeOf(context).width),
-      AppSpace.sm,
-      AppSpace.gutter(MediaQuery.sizeOf(context).width),
-      AppSpace.xs,
-    ),
-    child: ListenableBuilder(
-      // the TabController drives the page; the track follows it (a swipe moves the pill too)
-      listenable: controller,
-      // Stu2Analysis: the four names only, no icons
-      builder: (context, _) => AppTabs(
-        expand: true,
-        index: controller.index,
-        onChanged: controller.animateTo,
-        items: [
-          AppTabItem('sc_an_tab_overview'.tr),
-          AppTabItem('sc_an_tab_attendance'.tr),
-          AppTabItem('sc_an_tab_exams'.tr),
-          AppTabItem('sc_an_tab_marks'.tr),
-        ],
-      ),
-    ),
-    );
-  }
-
-  @override
-  bool shouldRebuild(covariant _TabsDelegate old) => old.controller != controller || old.background != background;
-}
-
-// ══════════════════════════════════════════════════════════════════════════════
 // Tab 1 — Overview (parent-friendly summary)
 // ══════════════════════════════════════════════════════════════════════════════
-
-/// The list padding of every tab: the page gutter on the sides, room to breathe at the end.
-EdgeInsets _tabPadding(BuildContext context) {
-  final g = AppSpace.gutter(MediaQuery.sizeOf(context).width);
-  return EdgeInsets.fromLTRB(g, AppSpace.xs, g, AppSpace.xl);
-}
 
 class _OverviewTab extends StatelessWidget {
   final StudentCourseAnalyticsProvider prov;
@@ -326,7 +275,7 @@ class _OverviewTab extends StatelessWidget {
         Icons.route_rounded,
         p >= 75 ? success : (p >= 40 ? context.colors.primary : context.colors.warning),
         p >= 100
-            ? anTr('sa_ins_progress_done', 'You completed every lesson of the course 🎉')
+            ? anTr('sa_ins_progress_done', 'You completed every lesson of the course')
             : anFmt('sa_ins_progress', {'n': p.round()}, 'You have completed {n}% of the course content.'),
       ));
     }
@@ -346,15 +295,12 @@ class _OverviewTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (prov.loadingAtt && prov.loadingExams) {
-      return const AppListSkeleton();
+      return const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
     }
     final insights = _insights(context);
 
-    return AppRefresh(
-      onRefresh: prov.loadAll,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: _tabPadding(context),
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Builder(builder: (context) {
             final k = context.colors.kit;
@@ -403,7 +349,6 @@ class _OverviewTab extends StatelessWidget {
             }),
 
         ],
-      ),
     );
   }
 }
@@ -435,7 +380,7 @@ class _Insight extends StatelessWidget {
       Expanded(
         child: Padding(
           padding: const EdgeInsets.only(top: AppSpace.xxs),
-          child: Text(text, style: AppType.body(context).copyWith(color: context.colors.textDark)),
+          child: Text(appDigits(text), style: AppType.body(context).copyWith(color: context.colors.textDark)),
         ),
       ),
     ]),
@@ -459,7 +404,7 @@ class _AttendanceTabState extends State<_AttendanceTab> {
   @override
   Widget build(BuildContext context) {
     final prov = widget.prov;
-    if (prov.loadingAtt) return const AppListSkeleton();
+    if (prov.loadingAtt) return const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
     if (prov.attError != null) {
       return AppErrorState(message: prov.attError!, onRetry: prov.loadAttendance);
     }
@@ -467,11 +412,8 @@ class _AttendanceTabState extends State<_AttendanceTab> {
       return AppEmpty(icon: Icons.event_note_rounded, title: 'sa_no_sessions_yet'.tr, tone: AppBlockTone.sky);
     }
 
-    return AppRefresh(
-      onRefresh: prov.loadAttendance,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: _tabPadding(context),
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Stu2Analysis `.an-att`: the counts as tags, then one tile per session (name, mark, word)
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -488,7 +430,6 @@ class _AttendanceTabState extends State<_AttendanceTab> {
             ]);
           }),
         ],
-      ),
     );
   }
 }
@@ -510,7 +451,7 @@ class _ExamsTabState extends State<_ExamsTab> {
   Widget build(BuildContext context) {
     final prov = widget.prov;
     final c = context.colors;
-    if (prov.loadingExams) return const AppListSkeleton();
+    if (prov.loadingExams) return const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
     if (prov.examsError != null) {
       return AppErrorState(message: prov.examsError!, onRetry: prov.loadExams);
     }
@@ -518,18 +459,23 @@ class _ExamsTabState extends State<_ExamsTab> {
       return AppEmpty(icon: Icons.quiz_outlined, title: 'no_exams_yet'.tr);
     }
 
-    return AppRefresh(
-      onRefresh: prov.loadExams,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: _tabPadding(context),
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Stu2Analysis `.an-ex`: one card of rows, the exam, its bar, the verdict and the figure
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, e) in prov.exams.indexed) ...[
+                if (i > 0) const StuDashLine(),
+                _ExamBarRow(exam: e),
+              ],
+          ]),
           // Taking / retrying an exam happens in the exam list — one tap away.
           ParentComponent(
             featureKey: 'analytics.exams_chip',
             child: Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.md),
-              child: AppCard(
+              padding: const EdgeInsets.only(top: AppSpace.md),
+              child: StuFramed(
+                padding: AppSpace.card,
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -555,17 +501,7 @@ class _ExamsTabState extends State<_ExamsTab> {
               ),
             ),
           ),
-          // Stu2Analysis `.an-ex`: one card of rows, the exam, its bar, the verdict and the figure
-          AppCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final (i, e) in prov.exams.indexed) ...[
-                if (i > 0) Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: c.kit.line),
-                _ExamBarRow(exam: e),
-              ],
-            ]),
-          ),
         ],
-      ),
     );
   }
 }
@@ -589,44 +525,27 @@ class _MarksTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final b = prov.block;
-    if (b == null && prov.loadingBlock) return const AppListSkeleton();
+    if (b == null && prov.loadingBlock) return const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
     if (b == null) {
-      return AppRefresh(
-        onRefresh: prov.loadBlock,
-        child: ListView(physics: const AlwaysScrollableScrollPhysics(), children: [
-          AppEmpty(
+      return AppEmpty(
             icon: Icons.workspace_premium_outlined,
             title: anTr('sa_marks_unavailable', 'No marks shared yet'),
             message: anTr('sa_marks_unavailable_sub', 'When your teacher shares results for this course, they will appear here with the class average.'),
-          ),
-        ]),
       );
     }
     final marks = b.extraColumns;
-    return AppRefresh(
-      onRefresh: prov.loadBlock,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: _tabPadding(context),
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // progress + attendance at a glance
-          AppCard(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.lg, horizontal: AppSpace.xs),
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              Flexible(child: AnRing(value: prov.progress, label: anTr('an_course_progress', 'Course progress'))),
-              Flexible(child: AnRing(value: b.attendance, label: 'attendance_rate'.tr)),
-              Flexible(child: AnRing(value: b.examAvg, label: 'sa_avg_score'.tr)),
-            ]),
-          ),
           if (b.held > 0)
             Padding(
               padding: const EdgeInsets.only(top: AppSpace.sm),
               child: AnalyticsFact(
                 icon: Icons.event_available_rounded,
-                text: anFmt('an2_you_attended_of', {'a': b.attended, 'sessions': anSessionsWord(b.held)}, 'You attended {a} of {sessions} so far'), // L2
+                text: appDigits(anFmt('an2_you_attended_of', {'a': b.attended, 'sessions': anSessionsWord(b.held)}, 'You attended {a} of {sessions} so far')), // L2
               ),
             ),
-          AppSection(
+          _Section(
             title: 'dl_profile_marks'.tr,
             subtitle: 'dl_profile_marks_sub'.tr,
             child: marks.isEmpty
@@ -640,16 +559,14 @@ class _MarksTab extends StatelessWidget {
                       ),
                     ]),
                   )
-                : AppCard(
-                    child: Column(children: [
-                      for (var i = 0; i < marks.length; i++) ...[
-                        if (i > 0) Divider(color: c.divider, height: AppSpace.lg, thickness: AppBorder.hairline),
-                        AnMarkRow(col: marks[i]),
-                      ],
-                    ]),
-                  ),
+                : Column(children: [
+                    for (var i = 0; i < marks.length; i++) ...[
+                      if (i > 0) const Padding(padding: EdgeInsets.symmetric(vertical: AppSpace.sm), child: StuDashLine()),
+                      AnMarkRow(col: marks[i]),
+                    ],
+                  ]),
           ),
-          AppSection(
+          _Section(
             title: 'dl_flags_title'.tr,
             subtitle: 'dl_flags_sub'.tr,
             child: Row(children: [
@@ -694,7 +611,6 @@ class _MarksTab extends StatelessWidget {
             ),
           ),
         ],
-      ),
     );
   }
 }
@@ -707,13 +623,19 @@ class _MarksTab extends StatelessWidget {
 class _Section extends StatelessWidget {
   final String title;
   final Widget child;
-  const _Section({required this.title, required this.child});
+  final String? subtitle;
+  const _Section({required this.title, required this.child, this.subtitle});
 
   @override
-  Widget build(BuildContext context) => AppSection(
-    title: title,
-    child: AppCard(child: child),
-  );
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: AppSpace.md),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Semantics(header: true, child: Text(title, style: AppType.section(context))),
+          if (subtitle != null) Text(subtitle!, style: AppType.meta(context)),
+          AppSpace.gapSm,
+          child,
+        ]),
+      );
 }
 
 /// One session of the attendance grid (Stu2Analysis `.an-att`): its name, the mark and the word, tinted by the status.
@@ -730,7 +652,7 @@ class _SessionTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.xxs),
       decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(record.sessions.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone.ink)),
+        Text(appDigits(record.sessions.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone.ink)),
         const SizedBox(height: AppSpace.xxs),
         Icon(ok ? Icons.check_rounded : Icons.close_rounded, size: AppIconSize.sm, color: tone.ink),
         const SizedBox(height: AppSpace.xxs),
