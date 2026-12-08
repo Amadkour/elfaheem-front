@@ -7,8 +7,10 @@
 library;
 
 import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_page.dart';
+import 'package:flutter_education_app/features/messaging/chat/chat_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -32,6 +34,50 @@ void main() {
       grow: false,
     );
     // the presence poll and the typing timers end with the page
+    await tester.pump(const Duration(minutes: 2));
+  });
+
+  testWidgets('thread', (tester) async {
+    await t2bSetUp();
+    final auth = MyAuthProvider(storage: storage)..loadCachedUser();
+    await kitRender(
+      tester,
+      't2b_chat_thread',
+      () => ChangeNotifierProvider<MyAuthProvider>.value(value: auth, child: const ChatHomePage()),
+      storage: storage,
+      modes: const [false],
+      scaffold: false,
+      grow: false,
+      root: true,
+      act: (t) async {
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.byType(ChatConversationTile).at(1), warnIfMissed: false);
+        await t.pump(const Duration(milliseconds: 600));
+        await t.pump(const Duration(milliseconds: 600));
+      },
+    );
+    await tester.pump(const Duration(minutes: 2));
+  });
+
+  testWidgets('new message', (tester) async {
+    await t2bSetUp();
+    final auth = MyAuthProvider(storage: storage)..loadCachedUser();
+    await kitRender(
+      tester,
+      't2b_chat_newmsg',
+      () => ChangeNotifierProvider<MyAuthProvider>.value(value: auth, child: const ChatHomePage()),
+      storage: storage,
+      modes: const [false],
+      scaffold: false,
+      grow: false,
+      root: true,
+      act: (t) async {
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.byType(AppButton).first);
+        await t.pump(const Duration(milliseconds: 600));
+        await t.pump(const Duration(milliseconds: 600));
+      },
+    );
     await tester.pump(const Duration(minutes: 2));
   });
 }

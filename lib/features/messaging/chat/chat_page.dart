@@ -19,6 +19,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/core/offline/app_connectivity.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_shell_nav.dart' show AppShellNav;
@@ -115,6 +116,9 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
 
   bool _split = false;
 
+  /// The wide teacher page has opened its first chat once (closing it keeps it closed).
+  bool _opened = false;
+
   void _open(int id) {
     if (_split) {
       setState(() => _hub.selectedId = id);
@@ -170,6 +174,17 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
             listenable: _hub,
             builder: (context, _) {
               final selected = _hub.selectedId;
+              // a teacher's wide page opens on a chat (Tea2Chat); never on an unread one: opening it would tell its sender
+              // it was read
+              if (teacher && split && selected == null && !_opened && _hub.conversations.isNotEmpty) {
+                _opened = true;
+                final first = _hub.conversations.where((c) => c.unread == 0).firstOrNull;
+                if (first != null) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted && _hub.selectedId == null) setState(() => _hub.selectedId = first.id);
+                  });
+                }
+              }
               final list = ChatListView(
                 hub: _hub,
                 onOpen: _open,
@@ -218,8 +233,26 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
                 return !teacher
                     ? (parent ? PaChatFrame(child: body) : body)
                     : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        T2bChatHero(hub: _hub, onNewChat: _newChat),
-                        Expanded(child: body),
+                        // Tea2Chat: the list and the open chat are ONE card riding up over the hero
+                        T2bChatHero(hub: _hub, onNewChat: _newChat, ride: AppSpace.xl),
+                        Expanded(
+                          child: Transform.translate(
+                            offset: const Offset(0, -AppSpace.xl),
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(horizontal: AppSpace.gutter(box.maxWidth)),
+                              child: Container(
+                                key: const ValueKey('chat.teacher.card'),
+                                clipBehavior: Clip.antiAlias,
+                                decoration: BoxDecoration(
+                                  color: context.colors.cardBg,
+                                  borderRadius: AppRadius.blockAll,
+                                  boxShadow: AppElevation.of(context, 2),
+                                ),
+                                child: body,
+                              ),
+                            ),
+                          ),
+                        ),
                       ]);
               }
               if (!split) {
@@ -356,7 +389,10 @@ class ScChatHero extends StatelessWidget {
 /// The teacher's messages hero (Tea2Chat): how many chats wait (unread and requests), one line, New message, and the
 /// list's filters as glass pills (All, Unread, then the roles the server offers, Groups, Pinned).
 class T2bChatHero extends StatelessWidget {
-  const T2bChatHero({super.key, required this.hub, required this.onNewChat});
+  const T2bChatHero({super.key, required this.hub, required this.onNewChat, this.ride = 0});
+
+  /// How far the card under it rides up (added to the hero's bottom room).
+  final double ride;
 
   final ChatHub hub;
   final VoidCallback onNewChat;
@@ -383,18 +419,23 @@ class T2bChatHero extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= kChatSplitFrom;
     final newButton = AppButton.primary(
         key: const ValueKey('chat.hero.new'), label: 'chat_new_chat'.tr, icon: Icons.edit_outlined, onPressed: onNewChat);
-    return AppHero(
+    final hero = AppHero(
+      surface: ride == 0,
       overlap: false,
       wipe: false,
       title: unread == 0 && requests == 0 ? title : 't2_chat_waiting'.tr.replaceAll('{what}', title),
       subtitle: 't2_chat_sub'.tr,
-      trailing: wide ? Align(alignment: AlignmentDirectional.topEnd, child: newButton) : null,
+      headAction: wide ? newButton : null,
       actions: [if (!wide) Align(alignment: AlignmentDirectional.centerStart, child: newButton)],
       bottom: T2bHeroPills(
         index: index < 0 ? 0 : index,
         onChanged: (i) => pills[i].$4(),
         items: [for (final p in pills) T2bPill(p.$1, count: p.$3, key: 'chat.pill.${p.$2}')],
       ),
+    );
+    if (ride == 0) return hero;
+    return AppCarvedHead(
+      child: AppHeroSurface(child: Padding(padding: EdgeInsets.only(bottom: ride + AppCarvedHead.roomOf(context)), child: hero)),
     );
   }
 }
@@ -600,6 +641,8 @@ class ChatListView extends StatelessWidget {
           itemBuilder: (context, i) {
             final e = entries[i];
             if (e == 'requests') {
+              // Tea2Chat: the requests are answered right here, on a card of the role's tint
+              if (heroFilters) return ChatRequestsInline(hub: hub, onOpen: onOpen, onAll: () => onRequests?.call());
               final row = ChatRequestsRow(count: hub.requestCount, onTap: () => onRequests?.call());
               if (!bare) return row;
               // Stu1Comm: the requests are a sun-tinted strip on top of the list
@@ -626,6 +669,117 @@ class ChatListView extends StatelessWidget {
           },
         ),
       ),
+    );
+  }
+}
+
+/// The requests on top of a teacher's list (Tea2Chat): who writes and their first words, with Accept, Decline and
+/// Block; more than [_shown] wait behind "All".
+class ChatRequestsInline extends StatefulWidget {
+  const ChatRequestsInline({super.key, required this.hub, required this.onOpen, required this.onAll});
+
+  final ChatHub hub;
+  final void Function(int id) onOpen;
+  final VoidCallback onAll;
+
+  static const int _shown = 2;
+
+  @override
+  State<ChatRequestsInline> createState() => _ChatRequestsInlineState();
+}
+
+class _ChatRequestsInlineState extends State<ChatRequestsInline> {
+  final Set<int> _busy = {};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.hub.requests.isEmpty) widget.hub.loadRequests();
+    });
+  }
+
+  Future<void> _act(int id, Future<void> Function() action) async {
+    setState(() => _busy.add(id));
+    try {
+      await action();
+    } catch (e) {
+      showAppNotice(chatErrorText(e), error: true);
+    }
+    if (mounted) setState(() => _busy.remove(id));
+  }
+
+  Future<void> _block(ChatConversation conv) async {
+    final ok = await appConfirm(context, message: '${'chat_request_block_confirm'.tr} ${conv.title}?', danger: true, confirmLabel: 'chat_block'.tr);
+    if (ok) _act(conv.id, () => widget.hub.blockRequest(conv.id));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final items = widget.hub.requests;
+    final count = widget.hub.requestCount;
+    return Container(
+      key: const ValueKey('chat.requests.inline'),
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(
+        color: Color.lerp(c.cardBg, set.tint, .6),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: set.tone.color.withValues(alpha: .3), width: AppBorder.strong),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          onTap: widget.onAll,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.sm),
+            child: Row(children: [
+              Flexible(child: Text('${'chat_requests'.tr} (${appNumber(count)})', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700))),
+              const SizedBox(width: AppSpace.xs),
+              Expanded(
+                child: Text(count > ChatRequestsInline._shown ? (AppConfig.lang == 'ar' ? 'عرض الكل' : 'Show all') : 'chat_requests_sub'.tr,
+                    textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              ),
+            ]),
+          ),
+        ),
+        if (widget.hub.requestsLoading && items.isEmpty) const AppListSkeleton(items: 1, padding: EdgeInsets.zero),
+        for (final r in items.take(ChatRequestsInline._shown)) ...[
+          Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: set.tone.color.withValues(alpha: .2)),
+          InkWell(
+            onTap: () => widget.onOpen(r.id),
+            child: Row(children: [
+              AppAvatar(name: r.title, size: AppIconSize.xl + AppSpace.xs),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
+                  if ((r.last?.body ?? '').isNotEmpty) Text(r.last!.body, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                ]),
+              ),
+            ]),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          Row(children: [
+            Expanded(
+                child: AppButton.primary(
+              expand: true,
+              label: 'chat_request_accept'.tr,
+              size: AppButtonSize.sm,
+              busy: _busy.contains(r.id),
+              onPressed: () => _act(r.id, () async {
+                final conv = await widget.hub.acceptRequest(r.id);
+                widget.onOpen(conv.id);
+              }),
+            )),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(child: AppButton.secondary(expand: true, label: 'chat_request_decline'.tr, size: AppButtonSize.sm, onPressed: _busy.contains(r.id) ? null : () => _act(r.id, () => widget.hub.declineRequest(r.id)))),
+            const SizedBox(width: AppSpace.xs),
+            AppButton.danger(label: 'chat_block'.tr, size: AppButtonSize.sm, onPressed: _busy.contains(r.id) ? null : () => _block(r)),
+          ]),
+        ],
+      ]),
     );
   }
 }

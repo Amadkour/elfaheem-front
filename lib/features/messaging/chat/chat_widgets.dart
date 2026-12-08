@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
@@ -173,7 +174,7 @@ class ChatCountPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.pill)),
       alignment: Alignment.center,
-      child: Text(count > 99 ? '99+' : '$count', style: appText(11, w: FontWeight.w600, c: chatReadableOn(bg, c.onHero))),
+      child: Text(appDigits(count > 99 ? '99+' : '$count'), style: appText(11, w: FontWeight.w600, c: chatReadableOn(bg, c.onHero))),
     );
   }
 }
