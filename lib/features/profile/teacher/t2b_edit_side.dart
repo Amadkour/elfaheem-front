@@ -40,12 +40,7 @@ class T2bEditSide extends StatelessWidget {
                 border: Border.all(color: set.a, width: AppBorder.strong),
               ),
               child: Row(children: [
-                Container(
-                  width: AppIconSize.lg,
-                  height: AppIconSize.lg,
-                  decoration: BoxDecoration(color: set.a, shape: BoxShape.circle),
-                  child: Icon(Icons.check_rounded, size: AppIconSize.sm, color: appInkOnFill(context, set.a)),
-                ),
+                AppIconBox(icon: icon, tone: c.kit.primaryTone),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -54,7 +49,12 @@ class T2bEditSide extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(width: AppSpace.sm),
-                AppIconBox(icon: icon, tone: c.kit.primaryTone),
+                Container(
+                  width: AppIconSize.lg,
+                  height: AppIconSize.lg,
+                  decoration: BoxDecoration(color: set.a, shape: BoxShape.circle),
+                  child: Icon(Icons.check_rounded, size: AppIconSize.sm, color: appInkOnFill(context, set.a)),
+                ),
               ]),
             )
           else

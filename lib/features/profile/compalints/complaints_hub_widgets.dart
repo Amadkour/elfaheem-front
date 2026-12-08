@@ -284,13 +284,13 @@ class ComplaintsHubView extends StatelessWidget {
       title: 'chub_title'.tr,
       subtitle: 't2_chub_sub'.tr,
       wipe: false,
-      trailing: wide ? Align(alignment: AlignmentDirectional.topEnd, child: newButton) : null,
+      headAction: wide ? newButton : null,
       actions: [if (!wide) Align(alignment: AlignmentDirectional.centerStart, child: newButton)],
       bottom: T2bHeroPills(
         index: filters.indexOf(filter).clamp(0, filters.length - 1),
         onChanged: (i) => onFilter(filters[i]),
         items: [
-          for (final f in filters) T2bPill('${hubFilterLabel(f)} ${counts[f] ?? 0}', key: 'chub.filter.${f.name}'),
+          for (final f in filters) T2bPill('${hubFilterLabel(f)} ${appNumber(counts[f] ?? 0)}', key: 'chub.filter.${f.name}'),
         ],
       ),
     );
@@ -310,13 +310,16 @@ class ComplaintsHubView extends StatelessWidget {
           for (var i = 0; i < shown.length; i++)
             Padding(
               padding: i == shown.length - 1 ? EdgeInsets.zero : const EdgeInsets.only(bottom: AppSpace.sm),
-              child: HubRowCard(
-                row: shown[i],
-                now: now,
-                busy: busy.contains(shown[i].key),
-                onTap: () => onOpen(shown[i]),
-                onAction: (a) => onAction(shown[i], a),
-              ),
+              // my own complaints are short rows (Tea2Account complaints); the ones I handle keep their quick actions
+              child: seg == HubSegment.mine
+                  ? HubStudentRow(row: shown[i], now: now, selected: shown[i].key == openKey, onTap: () => onOpen(shown[i]))
+                  : HubRowCard(
+                      row: shown[i],
+                      now: now,
+                      busy: busy.contains(shown[i].key),
+                      onTap: () => onOpen(shown[i]),
+                      onAction: (a) => onAction(shown[i], a),
+                    ),
             ),
       ]),
     );
@@ -324,7 +327,7 @@ class ComplaintsHubView extends StatelessWidget {
     final split = detail != null && MediaQuery.sizeOf(context).width >= 900;
     return AppRefresh(
       onRefresh: onRefresh,
-      child: T2HeroScroll(hero: hero, width: split ? AppWidth.wide : AppWidth.content, children: [
+      child: T2HeroScroll(hero: hero, children: [
         if (split)
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(flex: 2, child: list),
