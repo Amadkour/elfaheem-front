@@ -263,7 +263,11 @@ void main() {
       answer = (b, n) => down ? const FakeResponse(500, {'detail': 'x'}) : playJson(score: 6, max: 6);
       await open(tester, page);
       await playOut(tester);
-      await spin(tester, 200);
+      // the outbox is a file
+      for (var i = 0; i < 40 && k('learn.result.retry').evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await spin(tester, 5);
+      }
       expect(k('games.mix.summary'), findsOneWidget);
       expect(k('learn.result.replay'), findsNothing, reason: 'a new mix would drop the play');
       down = false;

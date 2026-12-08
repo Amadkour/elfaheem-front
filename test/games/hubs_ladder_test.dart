@@ -180,11 +180,11 @@ void main() {
         });
         host.start();
         // quiz_rush plays a session of its own over the host's
-        final s = tester.widget<GameSessionShell>(find.byType(GameSessionShell)).session;
-        for (var i = 0; i < 200 && s.deck.current < 0; i++) {
+        for (var i = 0; i < 200 && (host.deck.current < 0 || find.byType(GameSessionShell).evaluate().isEmpty); i++) {
           if (i % 20 == 0) await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
           await tester.pump(const Duration(milliseconds: 50));
         }
+        final s = tester.widget<GameSessionShell>(find.byType(GameSessionShell)).session;
         expect(s.deck.current, greaterThanOrEqualTo(0), reason: 'no question reported');
         expect(s.onLeave, isNotNull);
         final id = s.items[s.deck.current].id, lives = s.lives;
