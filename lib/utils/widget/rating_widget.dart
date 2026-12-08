@@ -24,10 +24,10 @@ enum RateType {
   String get value => name.toUpperCase(); // 'course' | 'session' | 'material' | 'doctor'
 
   String get label => switch (this) {
-    RateType.course => 'Course',
-    RateType.session => 'Session',
-    RateType.material => 'Material',
-    RateType.doctor => 'Doctor',
+    RateType.course => _t('الدورة', 'Course'),
+    RateType.session => _t('الحصة', 'Session'),
+    RateType.material => _t('المادة', 'Material'),
+    RateType.doctor => _t('المعلم', 'Teacher'),
   };
 
   /// The GET endpoint for fetching summary + ratings list

@@ -5,7 +5,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
-import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
 
@@ -27,7 +26,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show kStuSide;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
-import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' show teacherKitSubject;
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf, courseToneKeyOf;
 import '../../design/app_async.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -82,15 +81,17 @@ class _InstructorProfileScreenState extends State<InstructorProfileScreen> {
       featureKey: 'instructor.profile_card',
       child: _InstructorHero(teacher: t),
     );
-    final about = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _BadgesRow(teacher: t, center: false),
-      _AboutSection(teacher: t),
-    ]);
+    final about = _AboutSection(teacher: t);
     final main = <Widget>[
-      InstructorCoursesBlock(controller: _courses),
+      AppCard(padding: const EdgeInsets.all(AppSpace.lg), child: InstructorCoursesBlock(controller: _courses)),
       _DocumentsSection(teacherId: t.id),
-      _RatingSection(teacher: t, studentView: widget.studentView),
-      if (widget.stats != null) ParentComponent(featureKey: 'instructor.teacher_stats', child: StatsRow(stats: widget.stats!, isFull: true)),
+      // the teacher's own preview has no rating form: nothing to show under the heading
+      if (widget.studentView) _RatingSection(teacher: t, studentView: widget.studentView),
+      if (widget.stats != null)
+        ParentComponent(
+          featureKey: 'instructor.teacher_stats',
+          child: Padding(padding: const EdgeInsets.only(top: AppSpace.md), child: StatsRow(stats: widget.stats!, isFull: true)),
+        ),
     ];
     return SdArea(
       area: AppArea.learn,
@@ -101,7 +102,7 @@ class _InstructorProfileScreenState extends State<InstructorProfileScreen> {
         child: LayoutBuilder(builder: (ctx, box) {
           final wide = box.maxWidth >= Breakpoints.desktop;
           Widget stack(List<Widget> xs) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final (i, x) in xs.indexed) ...[if (i > 0) const SizedBox(height: AppSpace.md), x],
+                for (final x in xs) x,
               ]);
           final Widget content = wide
               ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -109,7 +110,7 @@ class _InstructorProfileScreenState extends State<InstructorProfileScreen> {
                   const SizedBox(width: AppSpace.md),
                   SizedBox(width: kStuSide, child: about),
                 ])
-              : stack([about, ...main]);
+              : stack([about, const SizedBox(height: AppSpace.md), ...main]);
           return SdHeroList(hero: hero, width: AppWidth.wide, children: [content]);
         }),
       ),
@@ -134,7 +135,7 @@ class _InstructorHero extends StatelessWidget {
     final stats = !AppConfig.disableList.contains('instructor.stats')
         ? [
             if (tp != null) AppHeroStat(value: appDigits('${tp.experienceYears}'), label: 'experience'.tr),
-            if (tp != null) AppHeroStat(value: _sentence(tp.paymentType), label: 'pricing'.tr),
+            if (tp != null) AppHeroStat(value: _payment(tp.paymentType), label: 'pricing'.tr),
             AppHeroStat(value: appDigits('${teacher.createdAt.year}'), label: 'joined'.tr),
           ]
         : const <AppHeroStat>[];
@@ -150,8 +151,8 @@ class _InstructorHero extends StatelessWidget {
     );
   }
 
-  /// A server word ("free", "paid") as a figure: its first letter capitalised, never all caps.
-  static String _sentence(String s) => s.isEmpty ? s : s.characters.first.toUpperCase() + s.characters.skip(1).string;
+  /// The server's word ("free", "paid") in the app's language.
+  static String _payment(String s) => s == 'free' || s == 'paid' ? s.tr : s;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -182,7 +183,9 @@ class InstructorAvatar extends StatelessWidget {
 
   Widget _featureContent(BuildContext context) {
     final c = context.colors;
-    final sub = c.kit.subject(teacherKitSubject(teacher.teacherProfile?.specialization?.nameEn ?? ''));
+    final spec = teacher.teacherProfile?.specialization;
+    final en = courseSubjectKeyOf(spec?.nameEn ?? '');
+    final sub = c.kit.subject(courseToneKeyOf(en != 'other' ? en : courseSubjectKeyOf(spec?.nameAr ?? ''), seed: teacher.name));
     // the hero's own avatar is a rounded tile like the teachers page; a small one in a list is a circle
     final radius = canOpen ? BorderRadius.circular(size) : BorderRadius.circular(AppRadius.tile);
     final photo = (teacher.imageUrl ?? '').isNotEmpty;
@@ -273,10 +276,7 @@ class InstructorAvatar extends StatelessWidget {
 class _BadgesRow extends StatelessWidget {
   final TeacherProfileData teacher;
 
-  /// Centred (the wide column's card) or from the start (the phone's row).
-  final bool center;
-
-  const _BadgesRow({required this.teacher, this.center = false});
+  const _BadgesRow({required this.teacher});
 
   @override
   Widget build(BuildContext context) => ParentComponent(
@@ -301,7 +301,7 @@ class _BadgesRow extends StatelessWidget {
     ];
 
     return Wrap(
-      alignment: center ? WrapAlignment.center : WrapAlignment.start,
+      alignment: WrapAlignment.start,
       spacing: AppSpace.xs,
       runSpacing: AppSpace.xs,
       children: badges.map((b) => _Badge(data: b)).toList(),
@@ -361,7 +361,7 @@ class _Badge extends StatelessWidget {
 // ABOUT
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// "About" in the editorial rhythm: the heading, then the card.
+/// "About": the heading, the bio and the teacher's badges in one card.
 class _AboutSection extends StatelessWidget {
   final TeacherProfileData teacher;
 
@@ -370,23 +370,24 @@ class _AboutSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ParentComponent(
         featureKey: 'instructor.about',
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _SectionHeader(icon: Icons.info_rounded, title: 'about'.tr),
-          _AboutCard(teacher: teacher),
-        ]),
+        child: _SectionCard(
+          icon: Icons.info_rounded,
+          title: 'about'.tr,
+          children: [_AboutText(teacher: teacher), const SizedBox(height: AppSpace.md), _BadgesRow(teacher: teacher)],
+        ),
       );
 }
 
-class _AboutCard extends StatefulWidget {
+class _AboutText extends StatefulWidget {
   final TeacherProfileData teacher;
 
-  const _AboutCard({required this.teacher});
+  const _AboutText({required this.teacher});
 
   @override
-  State<_AboutCard> createState() => _AboutCardState();
+  State<_AboutText> createState() => _AboutTextState();
 }
 
-class _AboutCardState extends State<_AboutCard> {
+class _AboutTextState extends State<_AboutText> {
   bool _expanded = false;
 
   @override
@@ -401,9 +402,7 @@ class _AboutCardState extends State<_AboutCard> {
       fontStyle: hasAbout ? null : FontStyle.italic,
     );
 
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.lg),
-      child: Column(
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // the card grows from where it is to the whole text and back (interruptible)
@@ -428,7 +427,6 @@ class _AboutCardState extends State<_AboutCard> {
             ),
           ],
         ],
-      ),
     );
   }
 }
@@ -452,29 +450,18 @@ class _DocumentsSection extends StatelessWidget {
     final provider = context.watch<TeacherDocumentProvider>();
     final docs = provider.publicDocs;
 
-    if (provider.isLoadingPublic) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: AppSpace.lg),
-          child: AppLoadingIndicator(),
-        ),
-      );
-    }
+    // most teachers have none: the card appears when there is something in it, no loader gap before
+    if (provider.isLoadingPublic || docs.isEmpty) return const SizedBox.shrink();
 
-    if (docs.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // ── Section header ────────────────────────────────────────────────────
-        _SectionHeader(
-          icon: Icons.workspace_premium_rounded,
-          title: 'verified_documents'.tr,
-        ),
-
-        // ── Cards ─────────────────────────────────────────────────────────────
-        ...docs.map((doc) => _DocumentCard(doc: doc)),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.md),
+      child: _SectionCard(
+        icon: Icons.workspace_premium_rounded,
+        title: 'verified_documents'.tr,
+        children: [
+          for (final (i, doc) in docs.indexed) ...[if (i > 0) const SizedBox(height: AppSpace.sm), _DocumentCard(doc: doc)],
+        ],
+      ),
     );
   }
 }
@@ -490,7 +477,6 @@ class _DocumentCard extends StatelessWidget {
     final well = appTintOn(context, c.primary, surface: c.cardBg);
 
     return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpace.sm),
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -709,21 +695,20 @@ class _RatingSection extends StatelessWidget {
   );
 
   Widget _featureContent(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _SectionHeader(
-          icon: Icons.star_half_rounded,
-          title: 'ratings_and_reviews'.tr,
-        ),
-        if (studentView)
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.md),
+      child: _SectionCard(
+        icon: Icons.star_half_rounded,
+        title: 'ratings_and_reviews'.tr,
+        children: [
           RatingWidget(
             type: RateType.doctor,
             sourceId: teacher.id.toString(),
             canEdit: studentView,
             compact: studentView,
           ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -732,8 +717,22 @@ class _RatingSection extends StatelessWidget {
 // SECTION HEADER
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// A section heading in the editorial rhythm (32 above, 12 under): the section face in ink after a quiet glyph —
-/// no accent bar.
+/// A white card with its heading inside (Stu2Teachers `screen=profile`).
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({required this.icon, required this.title, required this.children});
+
+  final IconData icon;
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_SectionHeader(icon: icon, title: title), ...children]),
+      );
+}
+
+/// The heading inside a section card: the section face in ink after a quiet glyph.
 class _SectionHeader extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -744,7 +743,7 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: EdgeInsets.only(top: AppSpace.sectionHead.top, bottom: AppSpace.sectionHead.bottom),
+      padding: EdgeInsets.only(bottom: AppSpace.sectionHead.bottom),
       child: Row(
         children: [
           Icon(icon, color: c.textMedium, size: AppIconSize.md),
