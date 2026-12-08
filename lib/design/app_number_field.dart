@@ -29,11 +29,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-<<<<<<< HEAD
-import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
-=======
 import 'package:flutter_education_app/core/app_digits.dart';
->>>>>>> p6/kit
 
 import 'app_area.dart' show AppAreaScope;
 import 'app_buttons.dart' show appFocusRing, appKeyboardFocus;
@@ -205,11 +201,8 @@ class _AppNumberFieldState extends State<AppNumberField> {
     if (widget.initialValue != null && _controller.text.isEmpty) {
       _controller.text = appNumberText(widget.initialValue!, widget.decimals);
     }
-<<<<<<< HEAD
     if (widget.plain) (_shown ??= TextEditingController()).text = appDigits(_controller.text);
-=======
     _shownController.value = _controller.value;
->>>>>>> p6/kit
     _controller.addListener(_changed);
   }
 
@@ -230,26 +223,20 @@ class _AppNumberFieldState extends State<AppNumberField> {
   @override
   void dispose() {
     _repeat?.cancel();
-<<<<<<< HEAD
     _shown?.dispose();
-=======
     _shownController.dispose();
->>>>>>> p6/kit
     _controller.removeListener(_changed);
     if (_ownsController) _controller.dispose();
     super.dispose();
   }
 
   void _changed() {
-<<<<<<< HEAD
     final shown = _shown;
     if (shown != null && AppNumberFormatter.latin(shown.text) != _controller.text) {
       final text = appDigits(_controller.text);
       shown.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
     }
-=======
     if (_shownController.value != _controller.value) _shownController.value = _controller.value;
->>>>>>> p6/kit
     final e = _rangeError(_controller.text);
     if (e != _error && mounted) setState(() => _error = e);
     if (mounted) setState(() {}); // the buttons' enabled state
