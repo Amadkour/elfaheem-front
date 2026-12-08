@@ -653,6 +653,13 @@ class MeHomeService extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
+  /// What may stay on the device: the answer without `reminder`, which alone would tell that the student's own Quran
+  /// section is on (that choice is private; features/hubs). An offline start then simply has no reminder card.
+  static Map<String, dynamic> keptHome(Map<dynamic, dynamic> r) => {
+        for (final e in r.entries)
+          if (e.key != 'reminder') '${e.key}': e.value,
+      };
+
   Future<void> _load() async {
     String? token;
     try {
@@ -673,7 +680,7 @@ class MeHomeService extends ChangeNotifier with WidgetsBindingObserver {
       var kept = false;
       try {
         r = await _fetch(path, query: query);
-        if (r is Map) unawaited(ReadCache.instance.put('me.home.$key', r));
+        if (r is Map) unawaited(ReadCache.instance.put('me.home.$key', keptHome(r)));
       } catch (e) {
         // offline with nothing on screen: the last home kept on this device (D-1351), reloaded at the next open
         final hit = home == null && isTransportFailure(e) ? await ReadCache.instance.get('me.home.$key') : null;

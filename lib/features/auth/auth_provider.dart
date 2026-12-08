@@ -575,6 +575,8 @@ class MyAuthProvider extends BaseProvider {
     String? username,
     Map<String, dynamic>? studyProfile,
     String? invitedBy,
+    // optional private fields (religionSignUpFields): passed straight into the request, never kept here
+    Map<String, dynamic> privateFields = const {},
   }) async {
     isLoadingRegistration = true;
     usernameError = null;
@@ -602,6 +604,7 @@ class MyAuthProvider extends BaseProvider {
             'study_profile': ?studyProfile, // the student's study step (D-790)
             'ref': ?ref,
             if (inviter.isNotEmpty) 'invited_by': inviter,
+            ...privateFields,
           },
           auth: false,
         );

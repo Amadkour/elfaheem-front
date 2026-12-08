@@ -21,6 +21,7 @@ import 'package:flutter_education_app/features/quran/quran_api.dart' show QuranA
 import 'package:flutter_education_app/features/quran/quran_doors.dart';
 import 'package:flutter_education_app/features/quran/quran_models.dart' show QuranFilters, QuranMeta, QuranTeacherList;
 import 'package:flutter_education_app/features/quran/quran_progress.dart';
+import 'package:flutter_education_app/features/profile/private/quran_settings_page.dart' show quranHubChanged;
 import 'package:flutter_education_app/features/quran/quran_tab.dart';
 import 'package:flutter_education_app/features/quran/reader/quran_index_page.dart';
 import 'package:flutter_education_app/features/quran/reader/quran_place.dart';
@@ -29,6 +30,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_api.dart';
+import 'hubs_private_demo.dart' show ayahReminderJson;
 import 'layout_harness.dart';
 
 final Map<String, dynamic> _fx = jsonDecode(File('test/fixtures/hubs/quran_reader.json').readAsStringSync()) as Map<String, dynamic>;
@@ -294,6 +296,26 @@ void main() {
         expect(door('learn'), findsOneWidget);
         expect((await SharedPreferences.getInstance()).getKeys(), before);
         await _close(t);
+      });
+
+      testWidgets('the reminder sits under the doors; a change made elsewhere reads the hub again', (t) async {
+        fake.routes['GET /api/v1/me/reminder/next'] = (_) => {'state': 'ready', 'reminder': ayahReminderJson(seen: true)};
+        final hub = _Hub();
+        await _pump(t, QuranTab(api: _Teachers(), hub: hub), scaffold: false);
+        final card = find.byKey(const ValueKey('home.reminder'));
+        expect(card, findsOneWidget);
+        expect(find.byType(QuranHubOffCard), findsNothing);
+        hub.enabled = false;
+        quranHubChanged();
+        await _frames(t);
+        expect(card, findsNothing);
+        expect(find.byType(QuranHubOffCard), findsOneWidget);
+        hub.enabled = true;
+        quranHubChanged();
+        await _frames(t);
+        expect(card, findsOneWidget);
+        await _close(t);
+        quranHubChanged(); // a page that is gone does not listen
       });
 
       testWidgets('the state failed to load: the doors are there, no switch', (t) async {
