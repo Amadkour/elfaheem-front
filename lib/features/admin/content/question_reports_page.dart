@@ -22,6 +22,7 @@ import 'package:flutter_education_app/features/games/admin/v4/bank_page.dart' sh
 import 'package:flutter_education_app/features/games/admin/v4/editors/ed_kit.dart' show EdSelect, jint, jmap;
 import 'package:flutter_education_app/features/games/admin/v4/editors/item_editor.dart' show ItemEditorPage;
 import 'package:flutter_education_app/features/games/admin/v4/editors/item_preview.dart' show ItemPreviewCard;
+import 'package:flutter_education_app/features/games/admin/v4/items_api.dart' show itemLangName;
 import 'package:flutter_education_app/features/hubs/admin_content.dart';
 import 'package:flutter_education_app/features/hubs/hubs_json.dart';
 import 'package:flutter_education_app/features/hubs/question_report_api.dart';
@@ -230,7 +231,7 @@ class _QuestionReportsPageState extends State<QuestionReportsPage> {
             for (final i in items)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.xs),
-                child: AppButton.secondary(label: itemPromptText(i), expand: true, onPressed: () => Navigator.of(ctx).pop(jint(i['id']))),
+                child: AppButton.secondary(label: [?itemLangName(i['lang']), itemPromptText(i, i['lang'])].join(': '), expand: true, onPressed: () => Navigator.of(ctx).pop(jint(i['id']))),
               ),
           ]),
         );

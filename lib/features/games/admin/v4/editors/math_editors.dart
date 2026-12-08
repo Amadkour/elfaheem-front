@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -251,7 +252,7 @@ class CombineEditor extends StatelessWidget {
           onRemove: ing.length > 3 ? () => emit([...ing]..removeAt(i), {...answer}..remove('${ing[i]['key']}')) : null,
           child: Column(children: [
             EdText(
-              label: t('المكوّن ${i + 1} · عربي', 'Ingredient ${i + 1} · Arabic'),
+              label: t('المكوّن ${appNumber(i + 1)} · عربي', 'Ingredient ${i + 1} · Arabic'),
               value: jmap(ing[i]['label'])['ar']?.toString() ?? '',
               onChanged: (v) {
                 final next = [...ing];
@@ -261,7 +262,7 @@ class CombineEditor extends StatelessWidget {
             ),
             AppSpace.gapSm,
             EdText(
-              label: t('المكوّن ${i + 1} · إنجليزي', 'Ingredient ${i + 1} · English'),
+              label: t('المكوّن ${appNumber(i + 1)} · إنجليزي', 'Ingredient ${i + 1} · English'),
               value: jmap(ing[i]['label'])['en']?.toString() ?? '',
               ltr: true,
               onChanged: (v) {

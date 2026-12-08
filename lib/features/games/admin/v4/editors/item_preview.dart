@@ -23,9 +23,12 @@ class ItemPreviewCard extends StatelessWidget {
   final String? error;
   final bool checking;
 
+  /// The copy's own language (a question kept once per language); null = one row for both.
+  String? get _lang => const {'ar', 'en'}.contains(item['lang']) ? '${item['lang']}' : null;
+
   String _pick(Object? m) {
     final j = jmap(m);
-    final first = AppConfig.lang == 'ar' ? j['ar'] : j['en'];
+    final first = (_lang ?? AppConfig.lang) == 'ar' ? j['ar'] : j['en'];
     return '${first ?? j['ar'] ?? j['en'] ?? ''}';
   }
 
@@ -39,7 +42,7 @@ class ItemPreviewCard extends StatelessWidget {
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text(t('هكذا يراه الطفل', 'What the child sees'), style: AppType.overline(context))),
+          Expanded(child: Text([t('هكذا يراه الطالب', 'What the student sees'), ?itemLangName(_lang)].join(' · '), style: AppType.overline(context))),
           if (checking)
             SizedBox(width: AppIconSize.sm, height: AppIconSize.sm, child: CircularProgressIndicator(strokeWidth: AppBorder.strong))
           else if (error != null)
@@ -48,9 +51,14 @@ class ItemPreviewCard extends StatelessWidget {
             Icon(Icons.check_circle_outline_rounded, size: AppIconSize.md, color: c.success),
         ]),
         AppSpace.gapSm,
-        Text(prompt.isEmpty ? t('اكتب نص السؤال', 'Write the question') : prompt, style: AppType.section(context)),
-        AppSpace.gapSm,
-        _bodyView(context, type, body, sacred),
+        Directionality(
+          textDirection: _lang == null ? Directionality.of(context) : (_lang == 'ar' ? TextDirection.rtl : TextDirection.ltr),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(prompt.isEmpty ? t('اكتب نص السؤال', 'Write the question') : prompt, style: AppType.section(context)),
+            AppSpace.gapSm,
+            _bodyView(context, type, body, sacred),
+          ]),
+        ),
         if (error != null) ...[
           AppSpace.gapSm,
           Text(error!, style: AppType.meta(context).copyWith(color: c.danger)),
@@ -86,7 +94,8 @@ class ItemPreviewCard extends StatelessWidget {
             : {for (final a in (body['answers'] is List ? body['answers'] as List : const [])) jint(a, -1)};
         return _wrap([for (var i = 0; i < opts.length; i++) _chip(context, '${opts[i]['text'] ?? ''}', good: ans.contains(i))]);
       case 'true_false':
-        return _wrap([_chip(context, t('صح', 'True'), good: body['answer'] == true), _chip(context, t('خطأ', 'False'), good: body['answer'] == false)]);
+        final ar = (_lang ?? AppConfig.lang) == 'ar';
+        return _wrap([_chip(context, ar ? 'صح' : 'True', good: body['answer'] == true), _chip(context, ar ? 'خطأ' : 'False', good: body['answer'] == false)]);
       case 'sequence':
         final rb = jmap(resolved?['body'])['tokens'];
         final toks = rb is List ? rb : (body['tokens'] is List ? body['tokens'] as List : null);

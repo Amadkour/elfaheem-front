@@ -1,9 +1,11 @@
 // Games v4 T65: the content bank, the editors, the pickers and the reciter cards lay out at 320 and 1400 px,
 // ar + en, textScaler 1.3 (expectNoLayoutErrors); sacred text stays read-only; a body edit is a whole new map.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/games/admin/v4/bank_page.dart';
 import 'package:flutter_education_app/features/games/admin/v4/editors/item_editor.dart';
+import 'package:flutter_education_app/features/games/admin/v4/editors/item_preview.dart';
 import 'package:flutter_education_app/features/games/admin/v4/hadith_picker.dart';
 import 'package:flutter_education_app/features/games/admin/v4/items_api.dart';
 import 'package:flutter_education_app/features/games/admin/v4/quran_picker.dart';
@@ -88,6 +90,28 @@ void main() {
           onBulkEdit: () {},
           onBulkDelete: () {},
         ));
+  });
+
+  test('a bank row says the right answer, never a code', () {
+    AppConfig.lang = 'ar';
+    expect(itemAnswerLine({'type': 'mcq', 'topic': 'surah_55', 'body': {'options': [{'text': 'القاهرة'}, {'text': 'طنطا'}], 'answer': 0}}), 'الإجابة: القاهرة');
+    expect(itemAnswerLine({'type': 'sequence', 'topic': 'surah_55', 'source': {'kind': 'quran', 'ref': '55:1-3'}, 'body': {'tokens': '@quran'}}), 'السورة رقم ٥٥، الآيات من ١ إلى ٣');
+    expect(itemAnswerLine({'type': 'pair', 'topic': 'surah_55', 'body': <String, dynamic>{}}), '');
+    expect(itemAnswerLine({'type': 'pair', 'topic': 'الكسور', 'body': <String, dynamic>{}}), 'الكسور');
+  });
+
+  testWidgets('a question kept once per language: each copy in its own', (tester) async {
+    AppConfig.lang = 'ar';
+    await tester.pumpWidget(layoutHost(SingleChildScrollView(
+      child: Column(children: [
+        for (final l in ['ar', 'en'])
+          ItemPreviewCard(item: {'type': 'true_false', 'lang': l, 'prompt': {'ar': 'سؤال', 'en': 'A question'}, 'body': {'answer': true}}),
+      ]),
+    )));
+    await tester.pump();
+    for (final x in ['سؤال', 'A question', 'صح', 'True']) {
+      expect(find.text(x), findsOneWidget);
+    }
   });
 
   testWidgets('quran picker view: no layout errors', (tester) async {
