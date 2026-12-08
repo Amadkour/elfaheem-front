@@ -217,6 +217,11 @@ String apiErrorText(ApiException e) {
       return _t('أنواع الملفات المسموحة: PDF و JPG و PNG و WEBP', 'The allowed file kinds are PDF, JPG, PNG and WEBP');
     case 'not_approved':
       return _t('تُفتح الباقات بعد اعتماد ملفك كمعلم من المنصة.', 'Packages open once the platform approves your teacher profile.');
+    case 'course_full':
+      return d['paid'] == true
+          ? _t('وصل مبلغك بعد اكتمال مقاعد الدورة. سيراجع فريقنا طلبك لحجز مقعد لك أو إعادة المبلغ.',
+              'Your payment arrived after the course filled up. Our team will give you a seat or refund you.')
+          : _t('اكتملت مقاعد هذه الدورة', 'This course is full');
     case 'package_full':
       return _t('اكتملت مقاعد هذه الباقة', 'This package is full');
     case 'package_locked':
