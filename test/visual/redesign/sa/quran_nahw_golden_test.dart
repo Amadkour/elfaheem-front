@@ -9,6 +9,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/nahw/nahw_lesson_page.dart' show NahwLessonHero;
+import 'package:flutter_education_app/features/quran/quran_teacher_page.dart' show QuranTeacherView;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -24,10 +26,13 @@ import 'package:flutter_education_app/features/self_learning/sl_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../kit_golden_harness.dart';
+import 'nahw_lesson_golden_test.dart' show demoNahwLesson;
 
 late StorageService _storage;
 
 bool get _ar => AppConfig.lang == 'ar';
+
+String _ago(int days) => DateTime.now().toUtc().subtract(Duration(days: days, hours: 1)).toIso8601String();
 
 const _tabs = ['games', 'quran', 'nahw', 'store'];
 
@@ -142,8 +147,8 @@ QuranProgress demoQuranProgress(QuranMeta meta) => QuranProgress.fromJson({
       ],
       'juz': [for (var j = 1; j <= 30; j++) {'juz': j, 'percent': j >= 29 ? 100.0 : (j == 28 ? 52.0 : (j == 1 ? 6.0 : 0.0))}],
       'recent': [
-        {'id': 1, 'surah': 66, 'from_ayah': 1, 'to_ayah': 12, 'kind': 'memorization', 'grade': 5, 'recorded_at': '2026-11-24T16:00:00'},
-        {'id': 2, 'surah': 65, 'from_ayah': 1, 'to_ayah': 12, 'kind': 'revision', 'grade': 4, 'recorded_at': '2026-11-22T16:00:00'},
+        {'id': 1, 'surah': 66, 'from_ayah': 1, 'to_ayah': 12, 'kind': 'memorization', 'grade': 5, 'note': 'انتبه للمدود', 'recorded_at': _ago(0)},
+        {'id': 2, 'surah': 65, 'from_ayah': 1, 'to_ayah': 12, 'kind': 'revision', 'grade': 4, 'recorded_at': _ago(1)},
       ],
       'memorized_total': 1104,
       'total_ayahs': 6236,
@@ -205,24 +210,60 @@ void main() {
         'sa_nahw_result_$name',
         () => SdArea(
           area: AppArea.nahw,
-          child: ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
-            NahwResultCard(
-              score: score,
-              max: 4,
-              onReplay: () {},
-              onNext: score >= 3 ? () {} : null,
-              nextLabel: _ar ? 'إلى الاختبار' : 'On to the test',
-              onDone: () {},
-            ),
-          ]),
+          child: NahwStageResultView(
+            hero: NahwLessonHero(
+                lesson: demoNahwLesson(), current: 'test', kicker: _ar ? 'المستوى المبتدئ، الدرس ٤' : 'Beginner level, lesson 4'),
+            stage: 'test',
+            exercises: const [],
+            results: const [],
+            responses: const {},
+            score: score,
+            max: 4,
+            onReplay: () {},
+            onNext: score >= 3 ? () {} : null,
+            nextLabel: _ar ? 'تم، أنهيت الدرس' : 'Done: lesson finished',
+            onDone: () {},
+          ),
         ),
         storage: _storage,
-        sizes: const [Size(390, 844)],
+        sizes: [const Size(390, 844), if (name == 'high') const Size(1360, 900)],
         langs: const ['ar'],
         modes: const [false],
       );
     });
   }
+
+  testWidgets('quran teacher', (tester) async {
+    await kitRender(
+      tester,
+      'sa_quran_teacher',
+      () => SdArea(
+        area: AppArea.quran,
+        child: QuranTeacherView(
+          onBook: (_) {},
+          teacher: QuranTeacher.fromJson({
+            'user_id': 1,
+            'name': 'الشيخ فهد الدوسري',
+            'gender': 'm',
+            'bio': 'حافظ للقرآن منذ خمس عشرة سنة، ودرّس في حلقات المسجد. يبدأ مع كل طالب بخطة مراجعة واضحة.',
+            'ijazah': 'إجازة حفص عن عاصم',
+            'riwaya': 'حفص عن عاصم',
+            'goals': ['memorization', 'tajweed', 'revision'],
+            'session_types': ['individual'],
+            'verified': true,
+            'courses': [
+              {'id': 10, 'name_ar': 'حفظ جزء عمّ للمبتدئين', 'name_en': 'Juz Amma', 'fees': 220, 'currency': 'EGP', 'delivery_mode': 'online'},
+              {'id': 11, 'name_ar': 'تثبيت الحفظ والمراجعة', 'name_en': 'Revision', 'fees': 260, 'currency': 'EGP', 'delivery_mode': 'in_person'},
+              {'id': 12, 'name_ar': 'الإجازة برواية حفص', 'name_en': 'Ijazah', 'fees': 600, 'currency': 'EGP', 'delivery_mode': 'both'},
+            ],
+          }),
+        ),
+      ),
+      storage: _storage,
+      langs: const ['ar'],
+      modes: const [false],
+    );
+  });
 
   testWidgets('quran memo', (tester) async {
     final meta = QuranMeta.fromJson(jsonDecode(File('test/fixtures/quran_meta.json').readAsStringSync()));
@@ -238,8 +279,8 @@ void main() {
       ],
       'juz': [for (var j = 1; j <= 30; j++) {'juz': j, 'percent': j >= 29 ? 100.0 : (j == 28 ? 52.0 : (j == 1 ? 6.0 : 0.0))}],
       'recent': [
-        {'id': 1, 'surah': 66, 'from_ayah': 1, 'to_ayah': 12, 'kind': 'memorization', 'grade': 5, 'recorded_at': '2026-11-24T16:00:00'},
-        {'id': 2, 'surah': 65, 'from_ayah': 1, 'to_ayah': 12, 'kind': 'revision', 'grade': 4, 'recorded_at': '2026-11-22T16:00:00'},
+        {'id': 1, 'surah': 66, 'from_ayah': 1, 'to_ayah': 12, 'kind': 'memorization', 'grade': 5, 'note': 'انتبه للمدود', 'recorded_at': _ago(0)},
+        {'id': 2, 'surah': 65, 'from_ayah': 1, 'to_ayah': 12, 'kind': 'revision', 'grade': 4, 'recorded_at': _ago(1)},
       ],
       'memorized_total': 1104,
       'total_ayahs': 6236,
@@ -247,7 +288,14 @@ void main() {
     await kitRender(
       tester,
       'sa_quran_memo',
-      () => SdArea(area: AppArea.quran, child: QuranProgressView(meta: meta, progress: progress, onRecord: () {})),
+      () => SdArea(area: AppArea.quran, child: QuranProgressView(
+              meta: meta,
+              progress: progress,
+              onRecord: () {},
+              waiting: [
+                for (final (s, a, b) in [(64, 10, 18), (63, 9, 11)])
+                  QuranEntry.fromJson({'surah': s, 'from_ayah': a, 'to_ayah': b, 'kind': 'memorization', 'recorded_at': _ago(0)}),
+              ])),
       storage: _storage,
       langs: const ['ar'],
       modes: const [false],
