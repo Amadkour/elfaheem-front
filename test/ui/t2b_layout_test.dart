@@ -13,6 +13,8 @@ import 'package:flutter_education_app/features/profile/compalints/complaints_hub
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/features/profile/teacher/t2b_account.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart';
+import 'package:flutter_education_app/features/parent/pa_kit.dart' show PaKidTag;
+import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_screen.dart' show DeviceChangePath;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
@@ -62,6 +64,17 @@ void main() {
             ]),
           ),
         )));
+  });
+
+  testWidgets('device change path and the child tag', (t) async {
+    await expectNoLayoutErrors(
+      t,
+      () => const Column(children: [
+        DeviceChangePath(from: 'Samsung Galaxy S23 Ultra 5G (SM-S918B/DS)', to: 'Xiaomi Redmi Note 13 Pro Plus 5G Global'),
+        DeviceChangePath(to: 'iPhone 15'),
+        PaKidTag(id: 7, name: 'عبد الرحمن محمد عبد العزيز السيد إبراهيم'),
+      ]),
+    );
   });
 
   testWidgets('proposal card', (t) async {

@@ -21,6 +21,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitTone;
 
 import 'app_badges.dart';
 import 'app_area.dart' show AppAreaScope;
@@ -41,7 +42,11 @@ class AppSheetHeader extends StatelessWidget {
     this.icon,
     this.subtitle,
     this.closeTooltip,
+    this.iconTone,
   });
+
+  /// The icon well's colours in the kit's drawer head (default: the area's tint).
+  final KitTone? iconTone;
 
   final String title;
   final Widget? trailing;
@@ -79,8 +84,8 @@ class AppSheetHeader extends StatelessWidget {
               child: Container(
                 width: iconWell,
                 height: iconWell,
-                decoration: BoxDecoration(color: AppAreaScope.of(context).tint, borderRadius: BorderRadius.circular(AppRadius.glyph)),
-                child: Icon(icon, size: AppIconSize.md, color: AppAreaScope.of(context).ink),
+                decoration: BoxDecoration(color: iconTone?.tint ?? AppAreaScope.of(context).tint, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+                child: Icon(icon, size: AppIconSize.md, color: iconTone?.ink ?? AppAreaScope.of(context).ink),
               ),
             ),
             const SizedBox(width: kitGap),
