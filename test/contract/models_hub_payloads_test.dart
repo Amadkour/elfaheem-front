@@ -223,7 +223,7 @@ void main() {
     final part = HubStep.fromJson(hub('embedding_activate_partial')).pending!.reindex!;
     expect((part.missingChunks, part.missingQa, part.items, part.required), (200, 0, 200, true));
     expect(reindexEstimateText(part),
-        '200 items of 1230 still need vectors (200 chunks + 0 saved answers) · time not known yet — measured on this model\'s first rebuild here');
+        '200 items of 1,230 still need vectors (200 chunks + 0 saved answers) · time not known yet — measured on this model\'s first rebuild here');
     final f = failure('reindex_choice_partial');
     expect(f.reindex!.items, 200);
     expect(f.reindex!.missingChunks, 200);
