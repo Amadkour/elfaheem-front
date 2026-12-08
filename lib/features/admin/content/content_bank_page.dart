@@ -547,7 +547,7 @@ class _ContentRowPaneState extends State<ContentRowPane> {
   List<Widget> _content() {
     final b = widget.bank, r = widget.row, m = r.raw;
     String? v(String k) => hubStrN(m[k]);
-    AdmFact fact(String k, String value) => AdmFact(label: 'cm_f_$k'.tr, value: value);
+    AdmFact fact(String k, String value) => AdmFact(label: 'cm_f_$k'.tr, value: value, whole: true);
     switch (b) {
       case ContentBank.reminders:
         return [
@@ -569,7 +569,6 @@ class _ContentRowPaneState extends State<ContentRowPane> {
             fact('level', contentValueText('level', hubInt(m['level'], 1))),
             AdmFact(label: 'cm_t_nahwLessons'.tr, value: appNumber(hubInt(m['lessons']))),
             AdmFact(label: 'cm_f_items'.tr, value: appNumber(hubInt(m['items']))),
-            AdmFact(label: 'cm_f_key'.tr, value: hubStr(m['key']), ltr: true),
           ]),
           if (v('summary') != null) _text('cm_f_summary'.tr, v('summary')!),
         ];
@@ -594,8 +593,8 @@ class _ContentRowPaneState extends State<ContentRowPane> {
             AdmSecHeading(title: 'cm_f_mistakes'.tr),
             for (final e in x)
               AdmFactGrid(facts: [
-                AdmFact(label: 'cm_f_wrong'.tr, value: hubStr(e['wrong'])),
-                AdmFact(label: 'cm_f_right'.tr, value: hubStr(e['right'])),
+                AdmFact(label: 'cm_f_wrong'.tr, value: hubStr(e['wrong']), whole: true),
+                AdmFact(label: 'cm_f_right'.tr, value: hubStr(e['right']), whole: true),
               ]),
           ],
         ];
@@ -623,8 +622,8 @@ class _ContentRowPaneState extends State<ContentRowPane> {
       children: [
         if (reader) ContentReaderBanner(bank: b, live: status == 'approved'),
         ..._content(),
-        if (b.reviewed) AdmFact(label: 'cm_f_source_ref'.tr, value: r.sourceRef.isEmpty ? 'cm_no_source'.tr : r.sourceRef),
-        if (reviewNote != null) AdmFact(label: 'cm_f_review_note'.tr, value: reviewNote),
+        if (b.reviewed) AdmFact(label: 'cm_f_source_ref'.tr, value: r.sourceRef.isEmpty ? 'cm_no_source'.tr : r.sourceRef, whole: true),
+        if (reviewNote != null) AdmFact(label: 'cm_f_review_note'.tr, value: reviewNote, whole: true),
         if (status == 'pending_review')
           if (review != null)
             AdmDecision(children: [
@@ -694,7 +693,7 @@ class ContentExerciseView extends StatelessWidget {
       ],
       if (hubStr(raw['explanation']).isNotEmpty) ...[
         AppSpace.gapSm,
-        AdmFact(label: 'cm_f_explanation'.tr, value: hubStr(raw['explanation'])),
+        AdmFact(label: 'cm_f_explanation'.tr, value: hubStr(raw['explanation']), whole: true),
       ],
     ]);
   }

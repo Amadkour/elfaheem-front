@@ -328,7 +328,7 @@ class _ContentFormPageState extends State<ContentFormPage> {
       ride: true,
       body: ListView(padding: SupPage.bodyPadding(context), children: [
         AdmListCard(children: [
-          if (contentNeedsReader(b, _v)) ContentReaderBanner(bank: b),
+          if (contentNeedsReader(b, _v)) ContentReaderBanner(bank: b, live: _start['status'] == 'approved'),
           _form(context),
           if (b == ContentBank.reminders) ...[
             AdmSecHeading(title: 'cm_preview'.tr),

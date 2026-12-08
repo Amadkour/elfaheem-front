@@ -667,6 +667,7 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           colors: AdminPalette.green,
           featureKey: kPackagesFeature,
           visible: canReviewPackages(context),
+          badge: _approvalsItem(AttentionTabs.packageQueueItem),
           onTap: () => push(const PackageReviewQueuePage()),
         ),
         // V5: the teaching specialties, their badges and the documents each asks for
@@ -690,6 +691,7 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           icon: Icons.visibility_off_outlined,
           colors: AdminPalette.rose,
           featureKey: kContentManagerFeature,
+          badge: AttentionService.instance.count(AttentionTabs.adminLearning),
           onTap: () => push(const QuestionReportsPage()),
         ),
         AdminService(

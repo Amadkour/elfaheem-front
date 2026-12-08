@@ -288,13 +288,16 @@ class AdmFiltersChip extends StatelessWidget {
 
 /// A label over its value in a soft box.
 class AdmFact extends StatelessWidget {
-  const AdmFact({super.key, required this.label, required this.value, this.ltr = false, this.plain = false});
+  const AdmFact({super.key, required this.label, required this.value, this.ltr = false, this.plain = false, this.whole = false});
 
   final String label, value;
   final bool ltr;
 
   /// On the card colour (inside a tinted block) instead of the soft fill.
   final bool plain;
+
+  /// A sentence (a source, a reason): every line of it, not the first one.
+  final bool whole;
 
   @override
   Widget build(BuildContext context) {
@@ -310,8 +313,8 @@ class AdmFact extends StatelessWidget {
         Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
         Text(
           value.isEmpty ? '—' : value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          maxLines: whole ? null : 1,
+          overflow: whole ? null : TextOverflow.ellipsis,
           textDirection: ltr ? TextDirection.ltr : null,
           style: AppType.bodyStrong(context),
         ),

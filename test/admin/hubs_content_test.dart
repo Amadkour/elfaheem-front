@@ -354,6 +354,20 @@ void main() {
     }
   });
 
+  test('the history in words: what it is about, a revert, dates and platforms', () {
+    AppConfig.lang = 'ar';
+    ContentRevision rev(Map<String, dynamic> m) => ContentRevision.fromJson({'id': 1, 'row_id': '186', 'action': 'update', ...m});
+    expect(contentRevisionTitle(rev({'table': 'reminders', 'label_ar': 'سورة الشرح، الآية 5'})), endsWith('سورة الشرح، الآية ٥'));
+    expect(contentRevisionTitle(rev({'table': 'reminders'})), endsWith('١٨٦')); // an older server
+    expect(contentRevisionTitle(rev({'table': 'hub_switches', 'row_id': 'quran.reminders', 'label_ar': 'التذكير اليومي'})), allOf(endsWith('التذكير اليومي'), isNot(contains('quran'))));
+    expect(contentRevisionNote('#3 before'), 'تراجُع عن التغيير رقم ٣');
+    expect(contentRevisionNote('#3 after: النسخة الأولى'), 'رجوع إلى النسخة رقم ٣، النسخة الأولى');
+    expect(contentRevisionNote('سليم'), 'سليم');
+    expect(contentValueText('reviewed_at', '2026-12-08T09:10:11'), isNot(contains('T')));
+    expect(contentValueText('platforms_off', 'web'), 'المتصفح');
+    expect(contentHadithGrade('sahih'), 'صحيح');
+  });
+
   test('every cm_ text used in the code exists in Arabic and English', () {
     u7Strings();
     final used = <String>{};

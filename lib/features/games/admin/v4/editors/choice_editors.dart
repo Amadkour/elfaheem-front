@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/admin/v4/editors/ed_kit.dart';
@@ -85,7 +86,7 @@ class _OptionsEditor extends StatelessWidget {
                 }
               : null,
           child: EdText(
-            label: t('الخيار ${i + 1}', 'Option ${i + 1}'),
+            label: t('الخيار ${appNumber(i + 1)}', 'Option ${i + 1}'),
             value: '${opts[i]['text'] ?? ''}',
             onChanged: (v) {
               final next = [...opts];

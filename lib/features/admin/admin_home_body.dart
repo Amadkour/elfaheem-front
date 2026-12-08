@@ -288,6 +288,18 @@ class AdminHomeBody extends StatelessWidget {
 // 1. Hero
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// The queues the overview does not count: teacher packages and reported questions, a row each. Only these two open by
+/// the server's `target`; the rest of the approvals tab is already in the inbox badge.
+List<AttentionItem> adminHubQueues() => [
+      for (final tab in const [AttentionTabs.adminApprovals, AttentionTabs.adminLearning])
+        for (final i in AttentionService.instance.items(tab))
+          if (i.count > 0 && attentionTargetLink(i) != null) i,
+    ];
+
+int adminHubWaiting() => adminHubQueues().fold(0, (n, i) => n + i.count);
+
+IconData adminHubQueueIcon(AttentionItem i) => i.key == AttentionTabs.packageQueueItem ? Icons.inventory_2_outlined : Icons.visibility_off_outlined;
+
 /// The headline: how many decisions wait (the super admin's says the platform is running first).
 String adminHomeHeadline(int waiting, {required bool superAdmin}) {
   if (waiting <= 0) return superAdmin ? 'a1_home_clear_sup'.tr : 'a1_home_clear'.tr;
@@ -378,11 +390,11 @@ class _HomeHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: AppTime.version,
-      builder: (context, _, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([AppTime.version, AttentionService.instance]),
+      builder: (context, _) {
         final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
-        final waiting = data.queueTotal(pendingPayouts);
+        final waiting = data.queueTotal(pendingPayouts) + adminHubWaiting();
         final date = AppTime.date(DateTime.now().toUtc(), pattern: 'EEEE d MMMM');
         final at = updatedAt;
         final line = [date, if (at != null) appUpdatedText(at, DateTime.now())].join('، ');
@@ -651,6 +663,15 @@ class _NeedsYou extends StatelessWidget {
         final todo = svc.count(todoTabKey);
         final all = [
           ...rows,
+          for (final i in adminHubQueues())
+            AdmQueueRow(
+              icon: adminHubQueueIcon(i),
+              title: AppConfig.lang == 'ar' ? i.titleAr : i.titleEn,
+              count: i.count,
+              tone: kit.accent(AppAccent.grape),
+              review: review,
+              onTap: () => openAttentionItem(context, i),
+            ),
           if (todo > 0)
             AdmQueueRow(
               icon: Icons.task_alt_rounded,
@@ -662,7 +683,7 @@ class _NeedsYou extends StatelessWidget {
               onTap: () => showAttentionItems(context, todoTabKey),
             ),
         ];
-        final total = data.queueTotal(pendingPayouts) + todo;
+        final total = data.queueTotal(pendingPayouts) + adminHubWaiting() + todo;
         final Widget list;
         if (all.isEmpty) {
           list = AppBanner(icon: Icons.check_circle_rounded, text: 'admin_home_all_clear'.tr, color: context.colors.success);
