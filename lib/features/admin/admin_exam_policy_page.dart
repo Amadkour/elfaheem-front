@@ -139,10 +139,17 @@ class ExamPolicyBody extends StatelessWidget {
               children: _defaults(p)),
           SupPanel(title: t('خيارات', 'Options'), gap: AppSpace.xs, children: [
             SupSwitchRow(
-              title: t('خلط الأسئلة والاختيارات', 'Shuffle questions and choices'),
+              title: t('خلط ترتيب الأسئلة', 'Shuffle the questions'),
               subtitle: t('يرى كل طالب ترتيبًا مختلفًا', 'Each student sees a different order'),
               value: p.shuffle,
               onChanged: (v) => onChanged(p.copyWith(shuffle: v)),
+            ),
+            SupSwitchRow(
+              key: const ValueKey('exam.shuffle_choices'),
+              title: t('خلط الاختيارات', 'Shuffle the choices'),
+              subtitle: t('داخل كل سؤال', 'Inside each question'),
+              value: p.shuffleChoices,
+              onChanged: (v) => onChanged(p.copyWith(shuffleChoices: v)),
             ),
             SupSwitchRow(
               title: t('اختبار عالي الأهمية', 'High-stakes exam'),
@@ -255,6 +262,13 @@ class ExamPolicyBody extends StatelessWidget {
                 label: t('الإجابات الصحيحة', 'The right answers'),
                 selected: key,
                 onTap: () => onChanged(p.copyWith(resultsView: key ? 'answers' : 'answers_key'))),
+          // the explanation gives the answer away, so it goes with the key only
+          if (key)
+            AppChoiceChip(
+                key: const ValueKey('exam.show_explanations'),
+                label: t('الشرح', 'The explanation'),
+                selected: p.showExplanations,
+                onTap: () => onChanged(p.copyWith(showExplanations: !p.showExplanations))),
         ]),
       ),
     ];

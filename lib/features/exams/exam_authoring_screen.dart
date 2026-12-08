@@ -146,9 +146,9 @@ class SessionLockPicker extends StatelessWidget {
         AppDropdown<int?>(
           key: const ValueKey('exam.session_lock'),
           value: selected,
-          decoration: InputDecoration(labelText: t('اقفل الدروس بعد …', 'Lock the lessons after …'), prefixIcon: Icon(Icons.lock_clock_rounded, size: 20, color: c.primary)),
+          decoration: InputDecoration(labelText: t('اربطه بدرس (اختياري)', 'Tie it to a lesson (optional)'), prefixIcon: Icon(Icons.lock_clock_rounded, size: 20, color: c.primary)),
           items: [
-            DropdownMenuItem<int?>(value: null, child: Text(t('بدون ربط بجلسة', 'Not tied to a session'))),
+            DropdownMenuItem<int?>(value: null, child: Text(t('بدون ربط بدرس', 'Not tied to a lesson'))),
             for (final s in sessions) DropdownMenuItem<int?>(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis)),
           ],
           onChanged: onChanged,
@@ -270,6 +270,13 @@ class _ExamSettingsFormState extends State<ExamSettingsForm> with _Controllers {
       if (d.resultsPolicy != 'hidden') ...[
         ResultsViewField(value: d.resultsView, onChanged: (v) => setState(() => d.resultsView = v)),
         _gap(),
+        if (d.resultsView == 'answers_key')
+          AppSwitchTile(
+              key: const ValueKey('exam.show_explanations'),
+              title: t('إظهار الشرح مع الإجابة الصحيحة', 'Show the explanation with the right answer'),
+              subtitle: t('للأسئلة التي كُتب لها شرح', 'For questions that have one'),
+              value: d.showExplanations,
+              onChanged: (v) => setState(() => d.showExplanations = v)),
       ],
       AppSwitchTile(
           title: t('اختبار مصيري', 'High-stakes exam'),

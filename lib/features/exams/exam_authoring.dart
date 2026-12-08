@@ -620,6 +620,9 @@ class ExamDraft {
 
   /// What students see once published (`settings.results_view`): score · answers · answers_key.
   String resultsView = 'score';
+
+  /// The question's explanation beside the right answer (`settings.show_explanations`; only with `answers_key`).
+  bool showExplanations = false;
   DateTime? resultsPublishedAt;
 
   /// Every settings key as loaded (grading policy, granted retries …): a settings save never wipes them.
@@ -655,6 +658,7 @@ class ExamDraft {
       ..independentReviewer = ap['independent_reviewer'] == true
       ..sessionId = s['session_id'] == null ? null : asInt(s['session_id'])
       ..resultsView = resultsViews.contains(s['results_view']) ? '${s['results_view']}' : 'score'
+      ..showExplanations = s['show_explanations'] == true
       ..resultsPublishedAt = parseEngineUtc(e['results_published_at'])
       ..settings = s;
   }
@@ -675,6 +679,7 @@ class ExamDraft {
         'show_per_question': showPerQuestion,
         if (sessionId != null) 'session_id': sessionId else if (settings.containsKey('session_id')) 'session_id': null,
         if (resultsView != 'score' || settings.containsKey('results_view')) 'results_view': resultsView,
+        if (showExplanations || settings.containsKey('show_explanations')) 'show_explanations': showExplanations,
         'appeals': {
           ...asMap(settings['appeals']),
           'enabled': appealsEnabled,

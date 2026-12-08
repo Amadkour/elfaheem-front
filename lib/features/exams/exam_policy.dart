@@ -24,6 +24,8 @@ class ExamPolicy {
     this.durationMinutes = 30,
     this.maxAttempts = 1,
     this.shuffle = true,
+    this.shuffleChoices = true,
+    this.showExplanations = false,
     this.resultsPolicy = 'after_submit',
     this.resultsView = 'score',
     this.passingPercent = 50,
@@ -38,7 +40,12 @@ class ExamPolicy {
   // defaults
   final int durationMinutes;
   final int maxAttempts;
-  final bool shuffle;
+
+  /// The questions' order per student; [shuffleChoices] is each question's choices.
+  final bool shuffle, shuffleChoices;
+
+  /// The written explanation beside the right answer (only where the answer key shows).
+  final bool showExplanations;
   final String resultsPolicy;
   final String resultsView;
   final double passingPercent;
@@ -69,6 +76,9 @@ class ExamPolicy {
       durationMinutes: _int(d['duration_minutes'], f.durationMinutes).clamp(1, 24 * 60),
       maxAttempts: _int(d['max_attempts'], f.maxAttempts).clamp(0, 100),
       shuffle: d['shuffle'] is bool ? d['shuffle'] as bool : f.shuffle,
+      // a server with the one switch means both
+      shuffleChoices: d['shuffle_choices'] is bool ? d['shuffle_choices'] as bool : (d['shuffle'] is bool ? d['shuffle'] as bool : f.shuffleChoices),
+      showExplanations: d['show_explanations'] == true,
       resultsPolicy: pick(d['results_policy'], kResultsPolicies, f.resultsPolicy),
       resultsView: pick(d['results_view'], kResultsViews, f.resultsView),
       passingPercent: (d['passing_percent'] is num ? (d['passing_percent'] as num).toDouble() : f.passingPercent).clamp(0, 100),
@@ -85,6 +95,8 @@ class ExamPolicy {
         'duration_minutes': durationMinutes,
         'max_attempts': maxAttempts,
         'shuffle': shuffle,
+        'shuffle_choices': shuffleChoices,
+        'show_explanations': showExplanations,
         'results_policy': resultsPolicy,
         'results_view': resultsView,
         'passing_percent': passingPercent,
@@ -103,6 +115,8 @@ class ExamPolicy {
     int? durationMinutes,
     int? maxAttempts,
     bool? shuffle,
+    bool? shuffleChoices,
+    bool? showExplanations,
     String? resultsPolicy,
     String? resultsView,
     double? passingPercent,
@@ -117,6 +131,8 @@ class ExamPolicy {
         durationMinutes: durationMinutes ?? this.durationMinutes,
         maxAttempts: maxAttempts ?? this.maxAttempts,
         shuffle: shuffle ?? this.shuffle,
+        shuffleChoices: shuffleChoices ?? this.shuffleChoices,
+        showExplanations: showExplanations ?? this.showExplanations,
         resultsPolicy: resultsPolicy ?? this.resultsPolicy,
         resultsView: resultsView ?? this.resultsView,
         passingPercent: passingPercent ?? this.passingPercent,

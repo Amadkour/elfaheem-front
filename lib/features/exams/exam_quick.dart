@@ -222,6 +222,8 @@ class QuickExam {
     resultsPolicy = kind == QuickKind.quiz ? p.resultsPolicy : 'when_published';
     maxAttempts = p.clampAttempts(p.maxAttempts);
     shuffle = p.shuffle;
+    shuffleChoices = p.shuffleChoices;
+    showExplanations = p.showExplanations;
     passingPercent = p.passingPercent;
     resultsView = p.resultsView;
   }
@@ -258,6 +260,10 @@ class QuickExam {
   /// Questions each student gets drawn from the list (the section pool_size); null = all of them.
   int? poolSize;
   bool shuffle = true;
+  bool shuffleChoices = true;
+
+  /// `settings.show_explanations`: the explanation beside the right answer in the student's result.
+  bool showExplanations = false;
   late bool highStakes;
   late String resultsPolicy;
   double passingPercent = 50;
@@ -328,6 +334,8 @@ class QuickExam {
         'quick': true,
         'mode': mode == QuickMode.offline ? 'offline' : 'online',
         if (effectiveResultsView != 'score') 'results_view': effectiveResultsView,
+        // always said: an edited draft merges into what the server holds
+        'show_explanations': showExplanations,
         'schedule_slot_id': ?scheduleSlotId,
       };
     return d;
@@ -337,7 +345,7 @@ class QuickExam {
     ..title = isFile ? t('ورقة الامتحان', 'Exam paper') : t('الأسئلة', 'Questions')
     ..mode = mode == QuickMode.offline ? 'paper' : 'online'
     ..shuffleQuestions = shuffle && !isFile && mode == QuickMode.online
-    ..shuffleOptions = shuffle && !isFile && mode == QuickMode.online
+    ..shuffleOptions = shuffleChoices && !isFile && mode == QuickMode.online
     ..poolSize = isFile ? null : poolSize;
 
   /// The engine questions to create, in order.
@@ -433,6 +441,50 @@ Future<QuickResult> createQuickExam(ExamAuthoringApi api, QuickExam q, {bool pub
   final pub = await api.lifecycle(id, ExamAction.publish);
   if (!pub.ok) return QuickResult(examId: id, error: authoringError(pub));
   return QuickResult(examId: id, published: true);
+}
+
+/// [createMarksExam]'s answer: [ready] = the exam has all it needs and only its closing failed (closing again finishes it).
+class MarksExamResult extends QuickResult {
+  const MarksExamResult({super.examId, super.error, this.ready = false});
+  final bool ready;
+}
+
+/// An exam held outside the app, made to carry imported totals: one paper question worth [fullMark], published and closed
+/// at once, so nobody can sit it and the Exams page offers the import. The teacher publishes the results.
+Future<MarksExamResult> createMarksExam(ExamAuthoringApi api, {required String title, required int courseId, int? orgId, required double fullMark}) async {
+  final q = QuickExam(kind: QuickKind.quiz, courseId: courseId, orgId: orgId, title: title)
+    ..mode = QuickMode.offline
+    ..source = QuickSource.file
+    ..filePoints = fullMark
+    ..resultsPolicy = 'when_published'
+    ..resultsView = 'score'
+    ..showExplanations = false
+    ..highStakes = false;
+  if (q.orgId == null) q.orgId = (await api.resolveScope(courseId)).orgId;
+  final body = q.toExamDraft().toBody();
+  final ex = await api.createExam(body);
+  if (!ex.ok) return MarksExamResult(error: authoringError(ex));
+  final id = asInt(ex.map['id']);
+  final sec = await api.addSection(id, q.toSection().toBody());
+  if (!sec.ok) return MarksExamResult(examId: id, error: authoringError(sec));
+  final d = QuestionDraft(type: 'essay')
+    ..prompt = t('درجة الاختبار', 'The exam mark')
+    ..points = fullMark
+    ..extraAnswer = {'auto_grade': false};
+  final created = await api.createQuestion(d.toCreate(orgId: q.orgId, courseId: courseId));
+  if (!created.ok) return MarksExamResult(examId: id, error: authoringError(created));
+  final placed = await api.place(id, asInt(sec.map['id']), questionId: asInt(created.map['id']), points: fullMark);
+  if (!placed.ok) return MarksExamResult(examId: id, error: authoringError(placed));
+  return closeMarksExam(api, id);
+}
+
+/// Publishes and closes exam [id]; a draft that was published by an earlier try is only closed.
+Future<MarksExamResult> closeMarksExam(ExamAuthoringApi api, int id) async {
+  final pub = await api.lifecycle(id, ExamAction.publish);
+  if (!pub.ok && pub.code != 'exam_published') return MarksExamResult(examId: id, ready: true, error: authoringError(pub));
+  final end = await api.lifecycle(id, ExamAction.close);
+  if (!end.ok && end.code != 'exam_closed') return MarksExamResult(examId: id, ready: true, error: authoringError(end));
+  return MarksExamResult(examId: id, ready: true);
 }
 
 /// The file attached to an exam (`settings.paper_file` without the storage key), or null.

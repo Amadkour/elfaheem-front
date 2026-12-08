@@ -1151,7 +1151,7 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
   Widget _openPanel(BuildContext context, bool online) {
     Widget field(Widget w) => Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: w);
     final draws = online && !q.isFile;
-    Widget toggle(String title, String sub, bool value, ValueChanged<bool> on) => Column(mainAxisSize: MainAxisSize.min, children: [
+    Widget toggle(String title, String? sub, bool value, ValueChanged<bool> on) => Column(mainAxisSize: MainAxisSize.min, children: [
           AppSwitchTile(title: title, subtitle: sub, value: value, dense: true, onChanged: (v) => _set(() => on(v))),
           const TeaDash(),
         ]);
@@ -1171,7 +1171,10 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
         field(AppNumberField(controller: _attempts, label: t('عدد المحاولات', 'Attempts'), hint: t('0 = بلا حد', '0 = unlimited'), min: 0, onChanged: (v) => _set(() => q.maxAttempts = v?.toInt() ?? 0))),
         online ? AppField(controller: _passcode, label: t('رمز الدخول (اختياري)', 'Access code (optional)'), hint: t('بدون رمز', 'No code'), onChanged: (v) => q.passcode = v) : null,
       ),
-      if (online) toggle(t('خلط ترتيب الأسئلة والخيارات', 'Shuffle questions and choices'), t('يرى كل طالب ترتيباً مختلفاً', 'Each student sees a different order'), q.shuffle, (v) => q.shuffle = v),
+      if (online) ...[
+        toggle(t('خلط ترتيب الأسئلة', 'Shuffle the questions'), t('يرى كل طالب ترتيباً مختلفاً', 'Each student sees a different order'), q.shuffle, (v) => q.shuffle = v),
+        toggle(t('خلط الخيارات', 'Shuffle the choices'), null, q.shuffleChoices, (v) => q.shuffleChoices = v),
+      ],
       if (draws)
         toggle(t('ورقة عشوائية', 'Random paper'), t('يُسحب لكل طالب عدد من الأسئلة', 'Each student gets a draw of the questions'), q.poolSize != null, (v) {
           q.poolSize = v ? (q.questions.length > 1 ? q.questions.length - 1 : 1) : null;
@@ -1189,6 +1192,9 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
           q.resultsPolicy == 'after_submit' ? t('يراها الطالب فور تصحيحها', 'The student sees it as soon as it is graded') : t('تنشرها أنت يدوياً', 'You publish it yourself'),
           q.resultsPolicy == 'after_submit',
           (v) => q.resultsPolicy = v ? 'after_submit' : 'when_published'),
+      if (q.effectiveResultsView == 'answers_key')
+        toggle(t('اعرض الشرح مع الإجابة الصحيحة', 'Show the explanation with the right answer'), t('للأسئلة التي كُتب لها شرح', 'For questions that have one'),
+            q.showExplanations, (v) => q.showExplanations = v),
       AppSpace.gapSm,
       SessionLockPicker(sessions: widget.sessions, selected: q.sessionId, onChanged: (v) => _set(() => q.sessionId = v)),
       AppField(controller: _description, label: t('وصف (اختياري)', 'Description (optional)'), maxLines: 2, onChanged: (v) => q.description = v),
@@ -1257,10 +1263,16 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
             _when(t('ينتهي', 'Closes'), q.endsAt, (d) => q.endsAt = d),
             if (online)
               AppSwitchTile(
-                  title: t('ترتيب عشوائي للأسئلة والخيارات', 'Shuffle questions and choices'),
+                  title: t('ترتيب عشوائي للأسئلة', 'Shuffle the questions'),
                   value: q.shuffle,
                   dense: true,
                   onChanged: (v) => _set(() => q.shuffle = v)),
+            if (online)
+              AppSwitchTile(
+                  title: t('ترتيب عشوائي للخيارات', 'Shuffle the choices'),
+                  value: q.shuffleChoices,
+                  dense: true,
+                  onChanged: (v) => _set(() => q.shuffleChoices = v)),
             AppSwitchTile(
                 title: t('أراجع كل درجة قبل اعتمادها', 'I approve every grade first'),
                 subtitle: t('للامتحانات المهمة: الدرجات الآلية تنتظر موافقتك', 'For important exams: automatic grades wait for you'),

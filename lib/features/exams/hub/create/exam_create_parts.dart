@@ -312,7 +312,7 @@ IconData answerFormatIcon(AnswerFormat f) => switch (f) {
 /// How the exam is taken (Tea2Exams how): a card per way, two to a row, each glyph in its tone. An uploaded exam file is
 /// a way of its own here ([onFile]): students open it in the app and hand their answer in.
 class CreateAnswerBody extends StatelessWidget {
-  const CreateAnswerBody({super.key, required this.formats, required this.value, required this.onPick, this.lastUsed, this.file = false, this.onFile});
+  const CreateAnswerBody({super.key, required this.formats, required this.value, required this.onPick, this.lastUsed, this.file = false, this.onFile, this.onMarks});
   final List<AnswerFormat> formats;
   final AnswerFormat? value;
   final ValueChanged<AnswerFormat> onPick;
@@ -323,6 +323,9 @@ class CreateAnswerBody extends StatelessWidget {
   /// The exam is an uploaded file taken online.
   final bool file;
   final VoidCallback? onFile;
+
+  /// "Marks from Excel": an exam held outside, only its marks come in (null = no course, or its switch is off).
+  final VoidCallback? onMarks;
 
   static const double _tall = 140;
 
@@ -352,6 +355,18 @@ class CreateAnswerBody extends StatelessWidget {
           hint: t('ترفع ملفاً ويرفع الطالب إجابته', 'You upload a file and the student uploads the answer'),
           selected: file,
           onTap: onFile,
+        ),
+      if (onMarks != null)
+        TeaOption(
+          key: const ValueKey('create.answer.marks'),
+          minHeight: _tall,
+          check: false,
+          icon: Icons.table_chart_outlined,
+          tone: kit.ok,
+          title: t('درجات من Excel', 'Marks from Excel'),
+          hint: t('اختبار أُجري خارج التطبيق وتريد إدخال درجاته', 'An exam held outside the app whose marks you want to enter'),
+          selected: false,
+          onTap: onMarks,
         ),
     ]);
   }

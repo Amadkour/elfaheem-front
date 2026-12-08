@@ -16,6 +16,70 @@ import 'package:flutter_education_app/features/exams/hub/create/exam_create_logi
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_parts.dart' show CreateQuestionWay, QuestionWayCards;
 import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 
+/// The generation that is running for this course (Tea2Exams q, `.ex-job`): what is written, how far it is, on the
+/// brand's dark field. A tap opens the generator on it, to follow it or to take the questions.
+class CreateGenJobBar extends StatelessWidget {
+  const CreateGenJobBar({super.key, required this.ready, required this.total, required this.percent, this.source = '', this.running = true, this.onTap});
+  final int ready, total, percent;
+
+  /// The document the questions come from ('' = not known).
+  final String source;
+  final bool running;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final n = questionsCountText(total > 0 ? total : ready);
+    final title = !running
+        ? t('$n جاهزة لإضافتها', '$n ready to add')
+        : source.isEmpty
+            ? t('نكتب الآن $n', 'Writing $n')
+            : t('نكتب الآن $n من «$source»', 'Writing $n from "$source"');
+    final radius = BorderRadius.circular(AppRadius.nav);
+    return Semantics(
+      button: onTap != null,
+      child: Material(
+        color: Colors.transparent,
+        child: Ink(
+          decoration: BoxDecoration(gradient: c.heroGradient, borderRadius: radius),
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + AppSpace.hair, vertical: AppSpace.sm),
+              child: Row(children: [
+                Container(
+                  width: AppTouch.min,
+                  height: AppTouch.min,
+                  decoration: BoxDecoration(color: c.heroGlass, borderRadius: AppRadius.controlAll),
+                  child: Icon(Icons.auto_awesome_outlined, size: AppIconSize.md, color: c.onHero),
+                ),
+                AppSpace.gapSm,
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                    Row(children: [
+                      Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700))),
+                      AppSpace.gapXs,
+                      Text(total > 0 ? t('${appNumber(ready)} من ${appNumber(total)}', '${appNumber(ready)} of ${appNumber(total)}') : appPercent(percent),
+                          style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+                    ]),
+                    const SizedBox(height: AppSpace.xs - AppSpace.hair),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      child: LinearProgressIndicator(value: percent / 100, minHeight: AppSpace.xs, color: c.onHero, backgroundColor: c.heroGlass),
+                    ),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The sources above the list: every one appends to the end of the one list.
 class CreateSourceBar extends StatelessWidget {
   const CreateSourceBar({super.key, this.onWrite, this.onGenerate, this.onForms, this.onExcel, this.bubble = false});

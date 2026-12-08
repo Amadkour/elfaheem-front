@@ -376,6 +376,10 @@ class ResultAnswerCard extends StatelessWidget {
               _AnswerLine(label: t('إجابتك', 'Your answer'), value: answerValueText(a.yourAnswer), tone: wrong ? k.error : null, icon: wrong ? Icons.close_rounded : null),
               if (a.hasCorrect) _AnswerLine(label: t('الصح', 'Correct'), value: answerValueText(a.correctAnswer), tone: k.ok, icon: Icons.check_rounded),
             ]),
+            if (a.explanation != null) ...[
+              const SizedBox(height: AppSpace.xs),
+              Text(t('الشرح: ${a.explanation}', 'Explanation: ${a.explanation}'), style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w400, height: 1.7)),
+            ],
             ?footer,
           ]),
         ),

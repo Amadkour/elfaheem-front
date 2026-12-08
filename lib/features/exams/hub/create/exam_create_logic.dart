@@ -267,6 +267,8 @@ class ExamCreatePlan {
       ..description = o.description
       ..poolSize = o.poolSize
       ..shuffle = o.shuffle
+      ..shuffleChoices = o.shuffleChoices
+      ..showExplanations = o.showExplanations
       ..highStakes = o.highStakes
       ..resultsPolicy = o.resultsPolicy
       ..resultsView = o.resultsView

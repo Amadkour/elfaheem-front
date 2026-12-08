@@ -58,7 +58,11 @@ import 'package:flutter_education_app/features/exams/hub/create/exam_create_logi
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_parts.dart';
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_prefs.dart';
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_sync.dart';
+import 'package:flutter_education_app/features/exams/exam_gen_api.dart' show ExamGenV2Api, GenJob, genResumableOf;
+import 'package:flutter_education_app/features/exams/hub/create/marks_exam_sheet.dart' show openMarksExamSheet;
 import 'package:flutter_education_app/features/exams/hub/create/offline_steps.dart';
+import 'package:flutter_education_app/features/exams/hub/hub_degrees_import_sheet.dart' show openHubDegreesImport;
+import 'package:flutter_education_app/features/exams/hub/hub_logic.dart' show kHubImportKey;
 import 'package:flutter_education_app/features/exams/hub/create/paper_preview.dart';
 import 'package:flutter_education_app/features/exams/hub/create/question_sources.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
@@ -92,7 +96,7 @@ List<NewExamPlace> createPlaces(AllExamsData data, Map<int, String> orgs, {int? 
 typedef CreateTemplates = ({List<OmrTemplateItem>? items, String? error});
 
 class ExamCreateWizard extends StatefulWidget {
-  const ExamCreateWizard({super.key, this.orgId, this.courseId, this.sync, this.placesLoader, this.templatesLoader, this.initialPlan, this.initialStep, this.startedQuestions});
+  const ExamCreateWizard({super.key, this.orgId, this.courseId, this.sync, this.placesLoader, this.templatesLoader, this.initialPlan, this.initialStep, this.startedQuestions, this.genApi});
   final int? orgId;
   final int? courseId;
 
@@ -103,6 +107,7 @@ class ExamCreateWizard extends StatefulWidget {
   final ExamCreatePlan? initialPlan;
   final CreateStep? initialStep;
   final bool? startedQuestions;
+  final ExamGenV2Api? genApi;
 
   @override
   State<ExamCreateWizard> createState() => _ExamCreateWizardState();
@@ -155,6 +160,10 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
   late bool _started = widget.startedQuestions ?? _plan.hasContent;
   String _genNotice = '';
   bool _feedbackSent = false;
+
+  /// The course's generation that is still running, or finished and not taken (the bar above the list).
+  GenJob? _genJob;
+  bool _genLooking = false, _genOpen = false;
 
   // the end
   bool _published = false;
@@ -269,6 +278,27 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
     if (s == CreateStep.layout) _ensureLayout();
     if (s == CreateStep.template && _templates == null) _loadTemplates();
     if (s == CreateStep.publish) _loadSessions();
+    if (s == CreateStep.questions) unawaited(_followGen());
+  }
+
+  /// Finds the course's running generation and follows it while this page is open. Quiet: without it there is no bar.
+  Future<void> _followGen() async {
+    final course = _plan.exam.courseId;
+    if (course == null || !_canGenerate || _genLooking || _genOpen) return;
+    if (widget.genApi == null && widget.sync != null) return;   // a render without a server
+    final api = widget.genApi ?? ExamGenV2Api();
+    _genLooking = true;
+    final r = await api.list(course);
+    final job = r.ok ? genResumableOf(r.map, courseId: course) : null;
+    if (mounted && !_genOpen) setState(() => _genJob = job);
+    if (job != null && job.active && mounted && !_genOpen) {
+      await api.waitFor(job.id,
+          cancelled: () => !mounted || _genOpen || _plan.exam.courseId != course,
+          onJob: (j) {
+            if (mounted && !_genOpen) setState(() => _genJob = j.resumable ? j : null);
+          });
+    }
+    _genLooking = false;
   }
 
   /// Online or on paper: every other answer is kept, so a sheet chosen earlier stays chosen on the way back.
@@ -509,8 +539,15 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
 
   Future<void> _generate() async {
     final q = _plan.exam;
+    _genOpen = true;   // the generator follows the job itself while it is open
     final got = await openExamGenerator(context, courseId: q.courseId!, orgId: q.orgId, avoidPrompts: [for (final x in q.questions) x.prompt]);
-    if (got == null || got.items.isEmpty || !mounted) return;
+    _genOpen = false;
+    if (!mounted) return;
+    if (got == null || got.items.isEmpty) {
+      unawaited(_followGen());   // closed while it was still writing: the bar shows how far it is
+      return;
+    }
+    setState(() => _genJob = null);
     _review.track(got);
     setState(() {
       for (final x in got.questions) {
@@ -524,6 +561,18 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
     showAppNotice(_plan.isBubble && cant > 0
         ? t('أُضيف ${questionsCountText(got.items.length)}، منها ${questionsCountText(cant)} لا تناسب ورقة التظليل', '${questionsCountText(got.items.length)} added; ${questionsCountText(cant)} do not fit a bubble sheet')
         : t('أُضيف ${questionsCountText(got.items.length)}. راجعها قبل النشر', '${questionsCountText(got.items.length)} added. Review them before publishing'));
+  }
+
+  /// An exam held outside: make it, then the hub's one totals import. The wizard is done either way.
+  Future<void> _marksFromExcel() async {
+    final made = await openMarksExamSheet(context, api: _api, courseId: _plan.exam.courseId!, orgId: _plan.exam.orgId, title: _plan.exam.title);
+    if (made == null || !mounted) return;
+    final saved = await openHubDegreesImport(context, examId: made.id, title: made.title);
+    if (!mounted) return;
+    if (!saved) {
+      showAppNotice(t('بقي الاختبار في صفحة الاختبارات، واستورد درجاته متى شئت', 'The exam is on the Exams page; import its marks whenever you like'));
+    }
+    Navigator.of(context).pop();
   }
 
   Future<void> _pickFile() async {
@@ -822,6 +871,7 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
                       _started = true;
                       _pickMode(AnswerFormat.online);
                     }),
+            onMarks: _plan.hasCourse && !_busy && !AppConfig.disableList.contains(kHubImportKey) ? _marksFromExcel : null,
           ),
         CreateStep.questions => _questionsBody(),
         CreateStep.layout => CreateLayoutBody(
@@ -1010,12 +1060,27 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
   Widget _questionsBody() {
     final c = context.colors;
     final q = _plan.exam;
+    final job = _genJob;
+    final jobBar = job == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.md),
+            child: CreateGenJobBar(
+              key: const ValueKey('create.gen_job'),
+              ready: job.progress.readyCount,
+              total: job.progress.total,
+              percent: job.progress.percent,
+              running: job.active,
+              onTap: _busy ? null : _generate,
+            ),
+          );
     // the layout follows the questions (D-697): only an exam made the D-661 way, its bubble sheet chosen first, is held to it
     final bubble = _plan.isBubble && _plan.layout == null;
     if (!_started) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (bubble) ...[const CreateBubbleRules(), const SizedBox(height: AppSpace.md)],
         if (_plan.answerBooklet) ...[const CreateTableRules(), const SizedBox(height: AppSpace.md)],
+        ?jobBar,
         CreateQuestionWayBody(onPick: _way, hasCourse: _plan.hasCourse, canGenerate: _canGenerate, canImportForms: quickFormsAvailable, bubble: bubble),
       ]);
     }
@@ -1054,6 +1119,7 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
           onExcel: _busy ? null : _importExcel,
         ),
         const SizedBox(height: AppSpace.md),
+        ?jobBar,
         QuestionListHead(count: _plan.questionCount, total: marksCountText(_plan.totalPoints)),
         AppSpace.gapSm,
         ..._questionRows(perQ),
