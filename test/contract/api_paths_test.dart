@@ -28,6 +28,10 @@ const knownMissing = <String, String>{
   // need_sup3.md §1, §6: both sit behind a field the server does not send yet (content, can_end_others)
   'PUT /api/v1/admin/landing/content': 'landing page content editor: hidden until GET /admin/landing carries `content`',
   'DELETE /api/v1/auth/me/sessions/others': 'sign out the other devices: hidden until the sessions answer says can_end_others',
+
+  // design-match need_last.md §1, §2: hidden until the server says can_end_one / a failed job can_retry
+  'DELETE /api/v1/auth/me/sessions/{}': 'sign out one device: hidden until the sessions answer says can_end_one',
+  'POST /api/v1/admin/ops/jobs/retry': 'try failed jobs again: hidden until the overview lists jobs with can_retry',
 };
 
 void main() {

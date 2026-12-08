@@ -13,6 +13,9 @@ import 'package:flutter_education_app/design/app_data_table.dart' show AppDataTa
 import 'package:flutter_education_app/design/app_tabs.dart' show AppUnderlineTabs;
 import 'package:flutter_education_app/features/admin/admin_account_approval.dart';
 import 'package:flutter_education_app/features/admin/admin_categories_page.dart';
+import 'package:flutter_education_app/features/admin/admin_common.dart' show isSuperNow;
+import 'package:flutter_education_app/features/admin/admin_global_search.dart';
+import 'package:flutter_education_app/features/admin/admin_recents.dart';
 import 'package:flutter_education_app/features/admin/admin_courses_page.dart';
 import 'package:flutter_education_app/features/admin/admin_parent_requests_page.dart';
 import 'package:flutter_education_app/features/admin/admin_parents_page.dart';
@@ -62,22 +65,93 @@ Widget _providers(Widget child) => MultiProvider(
       child: child,
     );
 
+/// Opens the palette over an empty page once the first frame is up.
+class _SearchHost extends StatefulWidget {
+  const _SearchHost();
+  @override
+  State<_SearchHost> createState() => _SearchHostState();
+}
+
+class _SearchHostState extends State<_SearchHost> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final k in ['svc_datacenter', 'enrollment_requests']) {
+        AdminRecents.instance.record(k);
+      }
+      showAdminGlobalSearch(context,
+        pages: [
+          AdminSearchPage(label: 'مدفوعات المعلمين', group: 'المالية', desc: 'ريم', icon: Icons.send_outlined, waiting: 7, onOpen: () {}),
+          AdminSearchPage(label: 'الرسوم وسياستها', group: 'المالية', desc: 'ريم', icon: Icons.percent_rounded, onOpen: () {}),
+        ].take(isSuperNow(context) ? 2 : 0).toList(),
+        onOpenHit: (_) {},
+        search: (_) async => parseAdminSearch({
+              'groups': [
+                {
+                  'kind': 'students',
+                  'total': 3,
+                  'items': [
+                    {'id': 1, 'label': 'ريم الحلبي', 'sub': 'reem.halaby@mail.com', 'status': 'active'},
+                    {'id': 2, 'label': 'ريم عطية', 'sub': 'reem.a@mail.com', 'status': 'inactive'},
+                    {'id': 3, 'label': 'ريماس قرني', 'sub': 'rimas.q@mail.com', 'status': 'active'},
+                  ],
+                },
+                {
+                  'kind': 'teachers',
+                  'total': 1,
+                  'items': [
+                    {'id': 4, 'label': 'أ. ريم السباعي', 'sub': 'reem.s@mail.com', 'status': 'pending'},
+                  ],
+                },
+                {
+                  'kind': 'courses',
+                  'total': 1,
+                  'items': [
+                    {'id': 5, 'label': 'الكيمياء العضوية مع أ. ريم', 'sub': 'أ. ريم السباعي', 'status': 'published'},
+                  ],
+                },
+                {
+                  'kind': 'payments',
+                  'total': 9,
+                  'items': [
+                    {'id': 48213, 'label': 'دفعة #٤٨٢١٣: ريم الحلبي', 'sub': '٤٥٠ ج.م', 'status': 'pending'},
+                  ],
+                },
+              ],
+            }));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(body: SizedBox.expand());
+}
+
 void main() {
   late StorageService storage;
 
   Future<void> render(WidgetTester tester, String name, Widget Function() build,
-      {String role = 'admin', bool grow = true, List<Size> sizes = kitGoldenSizes, Map<String, FakeHandler> routes = const {}, Future<void> Function(WidgetTester)? act}) async {
+      {String role = 'admin', bool grow = true, List<Size> sizes = kitGoldenSizes, Map<String, FakeHandler> routes = const {}, bool root = false, Future<void> Function(WidgetTester)? act}) async {
     storage = await kitGoldenSetUp();
     await a1SignIn(role: role);
     mockRequestPlugins();
     final fake = FakeApi({...a1Routes(), ...p6HubRoutes(), ...routes}, latency: const Duration(milliseconds: 10))..install();
     addTearDown(fake.uninstall);
     await kitRender(tester, 'p6/$name', () => _providers(build()),
-        storage: storage, modes: const [false], langs: const ['ar'], sizes: sizes, grow: grow, scaffold: false, act: act);
+        storage: storage, modes: const [false], langs: const ['ar'], sizes: sizes, grow: grow, scaffold: false, root: root, act: act);
   }
 
   for (final g in ['people', 'learning', 'support']) {
     testWidgets('hub $g', (t) => render(t, 'hub_$g', () => AdminServicesHub(groupId: g)));
+  }
+
+  for (final role in ['admin', 'super-admin']) {
+    testWidgets('search $role', (t) => render(t, 'search_$role', () => Navigator(onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => const _SearchHost())), role: role, root: true, grow: false, sizes: const [Size(390, 844), Size(1360, 900)], act: (t) async {
+          await t.pumpAndSettle();
+          await t.enterText(find.byType(TextField).last, 'ريم');
+          await t.pump(const Duration(milliseconds: 400));
+          await t.pumpAndSettle(const Duration(milliseconds: 50));
+        }));
   }
 
   Widget nav(Widget w) => Navigator(onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => w));

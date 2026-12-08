@@ -50,7 +50,7 @@ void main() {
   testWidgets('account tab', (t) => render(t, 'account_tab', () => const AdminProfilePage(asTab: true),
       sizes: const [Size(1100, 900)], grow: true));
   testWidgets('more admin', (t) => render(t, 'more_admin', () => const AdminMorePage(),
-      langs: ['ar', 'en'], sizes: const [Size(390, 844)], grow: true, scaffold: true));
+      langs: ['ar', 'en'], sizes: const [Size(390, 844), Size(1100, 900)], grow: true, scaffold: true));
   testWidgets('more super', (t) =>
       render(t, 'more_super', () => const AdminMorePage(), role: 'super-admin', sizes: const [Size(390, 844)], scaffold: true));
 }

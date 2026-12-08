@@ -16,6 +16,8 @@
 // Layout test: test/ui/sup_home_layout_test.dart. Review renders: test/visual/redesign/a2/sup_home_golden_test.dart.
 library;
 
+import '../admin_common.dart' show asInt, asStr, t;
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appCompact, appDigits, appNumber, appPercent;
 import 'package:provider/provider.dart';
@@ -1260,69 +1262,127 @@ class _RecentChip extends StatelessWidget {
   }
 }
 
-/// "Jobs that failed in the last 24 hours" (the reference's SupHome `sheet=jobs`): one card per job kind with its
-/// failure count, the note on where the details are, and Close. The overview carries counts per kind only, so the
-/// reference's per-job retry is not offered (no endpoint yet).
-class SupJobsSheetView extends StatelessWidget {
-  const SupJobsSheetView({super.key, required this.byKind, required this.total, this.onClose});
+/// "Jobs that failed in the last 24 hours" (the reference's SupHome `sheet=jobs`): one card per failed job with its
+/// reason and Try again / Details when the server lists them ([jobs]), else one per job kind with its count.
+class SupJobsSheetView extends StatefulWidget {
+  const SupJobsSheetView({super.key, required this.byKind, required this.total, this.jobs = const [], this.onRetry, this.onClose});
 
   final Map<String, int> byKind;
   final int total;
+
+  /// `{id, kind, title, reason, failed_at, count, can_retry}`.
+  final List<Map<String, dynamic>> jobs;
+  final Future<void> Function(List<Object> ids)? onRetry;
   final VoidCallback? onClose;
+
+  @override
+  State<SupJobsSheetView> createState() => _SupJobsSheetViewState();
+}
+
+class _SupJobsSheetViewState extends State<SupJobsSheetView> {
+  final _open = <Object?>{};
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final rows = byKind.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
+    final rows = widget.byKind.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
     final sky = c.kit.accent(AppAccent.sky);
-    Widget card(String title, int n) => Container(
-          padding: const EdgeInsets.all(AppSpace.md),
-          decoration: BoxDecoration(
-            color: c.cardBg,
-            borderRadius: BorderRadius.circular(AppRadius.cardWide),
-            border: Border.all(color: c.divider, width: AppBorder.hairline),
+    final retry = widget.onRetry;
+    final retryable = [
+      for (final j in widget.jobs)
+        if (j['can_retry'] == true && j['id'] != null) j['id'] as Object,
+    ];
+
+    Widget card(String title, int n, {String detail = '', List<Widget> actions = const [], String more = ''}) => Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.sm),
+          child: Container(
+            padding: const EdgeInsets.all(AppSpace.md - AppSpace.hair),
+            decoration: BoxDecoration(
+              color: c.cardBg,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: c.divider, width: AppBorder.hairline),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
+                AppSpace.gapSm,
+                AppStatusBadge(label: 'a2h_jobs_n_failed'.tr.replaceAll('{n}', appNumber(n)), tone: AppTone.danger, dense: true),
+              ]),
+              if (detail.isNotEmpty) ...[AppSpace.gapXs, Text(detail, style: AppType.meta(context))],
+              if (more.isNotEmpty) ...[AppSpace.gapXs, SelectableText(more, style: AppType.meta(context).copyWith(color: c.textDark))],
+              if (actions.isNotEmpty) ...[AppSpace.gapSm, Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, alignment: WrapAlignment.start, children: actions)],
+            ]),
           ),
-          child: Row(children: [
-            Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark))),
-            AppSpace.gapSm,
-            AppStatusBadge(label: 'a2h_jobs_n_failed'.tr.replaceAll('{n}', appNumber(n)), tone: AppTone.danger, dense: true),
-          ]),
         );
+
+    Widget job(Map<String, dynamic> j) {
+      final at = DateTime.tryParse(asStr(j['failed_at']));
+      final detail = asStr(j['detail']);
+      final open = _open.contains(j['id']);
+      return card(
+        asStr(j['title']).isEmpty ? adminJobKindKey(asStr(j['kind'])).tr : asStr(j['title']),
+        asInt(j['count']) == 0 ? 1 : asInt(j['count']),
+        detail: [
+          if (at != null) t('آخر محاولة ${AppTime.friendly(at)}', 'Last tried ${AppTime.friendly(at)}'),
+          if (asStr(j['reason']).isNotEmpty) asStr(j['reason']),
+        ].join(t('، ', ', ')),
+        more: open ? detail : '',
+        actions: [
+          if (retry != null && j['can_retry'] == true && j['id'] != null)
+            AppButton.primary(label: t('إعادة المحاولة', 'Try again'), size: AppButtonSize.sm, onPressed: () => retry([j['id'] as Object])),
+          if (detail.isNotEmpty)
+            AppButton.secondary(
+              label: open ? t('إخفاء التفاصيل', 'Hide details') : t('التفاصيل', 'Details'),
+              size: AppButtonSize.sm,
+              onPressed: () => setState(() => open ? _open.remove(j['id']) : _open.add(j['id'])),
+            ),
+        ],
+      );
+    }
+
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppSheetHeader('a2h_jobs_24h'.tr),
       Flexible(
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, AppSpace.lg),
+          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.lg),
           children: [
-            if (rows.isEmpty) card('a2h_jobs_24h'.tr, total),
-            for (final e in rows) ...[card(adminJobKindKey(e.key).tr, e.value), AppSpace.gapSm],
-            AppSpace.gapXs,
+            if (widget.jobs.isNotEmpty)
+              for (final j in widget.jobs) job(j)
+            else if (rows.isEmpty)
+              card('a2h_jobs_24h'.tr, widget.total)
+            else
+              for (final e in rows) card(adminJobKindKey(e.key).tr, e.value),
             Container(
-              padding: const EdgeInsets.all(AppSpace.md),
+              padding: const EdgeInsets.all(AppSpace.md - AppSpace.hair),
               decoration: BoxDecoration(
                 color: sky.tint.withValues(alpha: .6),
-                borderRadius: BorderRadius.circular(AppRadius.cardWide),
+                borderRadius: BorderRadius.circular(AppRadius.card),
                 border: Border.all(color: sky.color.withValues(alpha: .3), width: AppBorder.hairline),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(Icons.help_outline_rounded, size: AppIconSize.md, color: sky.ink),
+                KitLineIcon('help', size: AppIconSize.md, color: sky.ink),
                 AppSpace.gapXs,
-                Text('admin_alert_jobs_hint'.tr, style: AppType.body(context).copyWith(color: c.textDark, height: 1.5)),
+                Text(
+                    retryable.isEmpty
+                        ? 'admin_alert_jobs_hint'.tr
+                        : t('إعادة المحاولة ترسل المهمة نفسها مرة ثانية، ولا تكرر ما نجح من قبل.', 'Trying again sends the same job once more; what already worked is not repeated.'),
+                    style: AppType.body(context).copyWith(color: sky.ink, height: 1.6)),
               ]),
             ),
           ],
         ),
       ),
-      if (onClose != null)
+      if (widget.onClose != null)
         DecoratedBox(
           decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.md),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppButton.secondary(label: 'close'.tr, onPressed: onClose),
-            ),
+            child: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
+              if (retry != null && retryable.isNotEmpty)
+                AppButton.primary(label: t('أعد الكل', 'Try them all again'), glyph: 'refresh', onPressed: () => retry(retryable)),
+              AppButton.secondary(label: 'close'.tr, onPressed: widget.onClose),
+            ]),
           ),
         ),
     ]);

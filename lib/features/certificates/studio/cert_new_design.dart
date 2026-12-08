@@ -626,32 +626,32 @@ class CertDraftSketch extends StatelessWidget {
         textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(fontSize: size, height: 1.4, color: color ?? soft, fontWeight: weight));
     Widget medal(double d) => Container(width: d, height: d, decoration: BoxDecoration(color: accent, shape: BoxShape.circle));
     Widget foot(String name, String role, {Widget? over}) => Column(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(height: 26, child: over == null ? null : Align(alignment: Alignment.bottomCenter, child: over)),
+          SizedBox(height: AppIconSize.lg + AppSpace.hair, child: over == null ? null : Align(alignment: Alignment.bottomCenter, child: over)),
           Container(width: 64, height: 1, color: soft.withValues(alpha: .4)),
-          const SizedBox(height: 3),
+          const SizedBox(height: AppSpace.xxs - AppBorder.hairline),
           text(name, 8),
           text(role, 7),
         ]);
     final body = small
         ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             medal(26),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.xs + AppSpace.hair),
             Text(t('شهادة', 'Certificate'), style: AppType.headline(context).copyWith(fontSize: 26, color: accent)),
             text(t('الاسم', 'The name'), 18, color: ink, weight: FontWeight.w700),
           ])
         : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             if ((logoUrl ?? '').isNotEmpty)
-              SizedBox(height: 34, child: Image.network(logoUrl!, fit: BoxFit.contain, excludeFromSemantics: true, errorBuilder: (_, _, _) => medal(26)))
+              SizedBox(height: AppSpace.xl + AppSpace.hair, child: Image.network(logoUrl!, fit: BoxFit.contain, excludeFromSemantics: true, errorBuilder: (_, _, _) => medal(26)))
             else
               medal(26),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.xs),
             Text(t('شهادة إتمام', 'Certificate of Completion'), maxLines: 1, style: AppType.headline(context).copyWith(fontSize: 20, color: accent)),
             text(t('نشهد بأن', 'This certifies that'), 8),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpace.hair),
             text(t('سليم المنصوري', 'Salim Mansour'), 15, color: ink, weight: FontWeight.w700),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpace.hair),
             text(t('أتمّ دورة «الرياضيات» بتقدير ممتاز', 'completed the course "Mathematics" with distinction'), 8),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.xs),
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
               Flexible(
                 child: foot(t('توقيعك', 'Your signature'), t('المعلم', 'Teacher'),
@@ -672,7 +672,7 @@ class CertDraftSketch extends StatelessWidget {
               height: h,
               child: CustomPaint(
                 painter: _Frame(style: style, paper: paper, accent: accent, theme: c.primary, rtl: Directionality.of(context) == TextDirection.rtl, landscape: landscape, bold: small),
-                child: Padding(padding: const EdgeInsets.all(24), child: body),
+                child: Padding(padding: const EdgeInsets.all(AppSpace.lg), child: body),
               ),
             ),
           ),
@@ -712,8 +712,8 @@ class _Frame extends CustomPainter {
       ..strokeWidth = w;
     final outer = (Offset.zero & s).deflate(12);
     canvas
-      ..drawRRect(RRect.fromRectAndRadius(outer, const Radius.circular(3)), rule(bold ? 4 : 2))
-      ..drawRRect(RRect.fromRectAndRadius(outer.deflate(bold ? 7 : 5), const Radius.circular(2)), rule(bold ? 1.6 : .8));
+      ..drawRRect(RRect.fromRectAndRadius(outer, const Radius.circular(AppSpace.xxs - AppBorder.hairline)), rule(bold ? 4 : 2))
+      ..drawRRect(RRect.fromRectAndRadius(outer.deflate(bold ? 7 : 5), const Radius.circular(AppSpace.hair)), rule(bold ? 1.6 : .8));
   }
 
   @override

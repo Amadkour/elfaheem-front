@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp, AppPressScale;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_models.dart';
@@ -201,7 +202,7 @@ class TodoRow extends StatelessWidget {
           Expanded(
             child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
               _Chip(text: todoPriorityLabel(x.priority), color: tone, strong: true),
-              _Chip(text: todoGroupLabel(x.group), color: c.textMedium),
+              AppStatusBadge(label: todoGroupLabel(x.group)),
             ]),
           ),
           if (age != null) ...[
@@ -210,21 +211,21 @@ class TodoRow extends StatelessWidget {
           ],
         ]),
         const SizedBox(height: AppSpace.xs),
-        Text(x.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(height: 1.35)),
+        Text(x.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark, height: 1.35)),
         if (x.why.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xxs),
-          Text(x.why, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.4)),
+          Text(x.why, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textMedium, height: 1.4)),
         ],
         if (x.students.isNotEmpty) ...[const SizedBox(height: AppSpace.sm), TodoStudentChips(students: x.students, total: x.count)],
         const SizedBox(height: AppSpace.sm),
-        // Tea1Home todo: the course at the start and "More" beside it; the one action under them at the end
+        // Tea1Home todo: the course at the start and "More" beside it; the one action under them
         Builder(builder: (context) {
           final course = Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if ((x.courseName ?? '').isNotEmpty)
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: _Chip._maxWidth),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.menu_book_outlined, size: AppIconSize.sm, color: c.textLight),
+                  KitLineIcon('book', size: AppIconSize.sm, color: c.textMedium),
                   const SizedBox(width: AppSpace.xxs),
                   Flexible(child: Text(x.courseName!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium))),
                 ]),
@@ -241,8 +242,8 @@ class TodoRow extends StatelessWidget {
             ]);
           }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [Expanded(child: course), if (more != null) ...[const SizedBox(width: AppSpace.sm), Flexible(child: more)]]),
-            if (act != null) ...[const SizedBox(height: AppSpace.sm), Align(alignment: AlignmentDirectional.centerEnd, child: act)],
+            Row(children: [Expanded(child: course), if (more != null) ...[const SizedBox(width: AppSpace.sm), more]]),
+            if (act != null) ...[const SizedBox(height: AppSpace.sm), Align(alignment: AlignmentDirectional.centerStart, child: act)],
           ]);
         }),
       ]),
@@ -345,18 +346,20 @@ class _MoreMenu extends StatelessWidget {
     final c = context.colors;
     return _MenuPopup(
       onMenu: onMenu,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppTouch.min),
+      // a small button (38) inside the 48 px touch target
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs + AppBorder.hairline),
         child: Container(
+          constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.sm + AppSpace.hair),
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(color: c.divider, width: AppBorder.hairline),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(child: Text('t1_hm_more'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600))),
-            const SizedBox(width: AppSpace.xs),
             Icon(Icons.more_horiz_rounded, size: AppIconSize.md, color: c.textMedium),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(child: Text('t1_hm_more'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600))),
           ]),
         ),
       ),

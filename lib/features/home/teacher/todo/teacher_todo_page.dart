@@ -250,10 +250,7 @@ class _TeacherTodoViewState extends State<TeacherTodoView> {
                 index: 1,
                 group: 'todo',
                 // a card that leaves (done, snoozed, dismissed) closes its gap instead of jumping
-                child: AnimatedSize(
-                  duration: AppMotion.of(context).base,
-                  curve: AppEase.out,
-                  alignment: AlignmentDirectional.topStart,
+                child: _Grow(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     for (var i = 0; i < shown.length; i++) ...[
                       if (i > 0) const SizedBox(height: AppSpace.sm),
@@ -280,10 +277,7 @@ class _TeacherTodoViewState extends State<TeacherTodoView> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               _HiddenHeader(count: hidden.length, open: open, onTap: () => setState(() => _hiddenOpen = !open)),
               // the folded list opens under its header (and closes) on the kit's ease-out, from where it is
-              AnimatedSize(
-                duration: AppMotion.of(context).base,
-                curve: AppEase.out,
-                alignment: AlignmentDirectional.topStart,
+              _Grow(
                 child: !open
                     ? const SizedBox(width: double.infinity)
                     : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -378,5 +372,19 @@ class _HiddenHeader extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Eases to its child's new height. Under Reduce motion it is the child alone: an AnimatedSize of zero length marks
+/// itself dirty while it is being laid out.
+class _Grow extends StatelessWidget {
+  const _Grow({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = AppMotion.of(context);
+    return m.off ? child : AnimatedSize(duration: m.base, curve: AppEase.out, alignment: AlignmentDirectional.topStart, child: child);
   }
 }

@@ -37,6 +37,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:flutter_education_app/design/app_hero.dart' show AppHeroOverlap;
+import 'package:flutter_education_app/design/app_kit.dart' show AppCard;
+import 'package:flutter_education_app/design/app_search_field.dart' show AppSearchField;
 import 'package:package_info_plus/package_info_plus.dart' show PackageInfo;
 
 import '../config/app_config.dart';
@@ -654,6 +657,7 @@ class AppSettingsPage extends StatefulWidget {
     this.gutter,
     this.columns = false,
     this.bleedHeader,
+    this.searchOnHero = false,
     this.drill = false,
   });
 
@@ -667,6 +671,10 @@ class AppSettingsPage extends StatefulWidget {
   /// A header drawn edge to edge over the page (the More page's hero), above [header] and outside the gutter and
   /// the content width; it runs under the status bar, so it pads for it itself. Null = none (the default).
   final Widget? bleedHeader;
+
+  /// The search is a card riding over the [bleedHeader]'s foot (an [AppHero] with its overlap); the hero then stays
+  /// while searching.
+  final bool searchOnHero;
   final List<AppSettingsGroup> groups;
   final Widget? footer;
 
@@ -737,9 +745,9 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
           final content = ContentBox(
               width: two ? AppWidth.content : null,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const SizedBox(height: AppSpace.lg),
+                SizedBox(height: searchable && widget.searchOnHero && bleed != null ? 0 : AppSpace.lg),
                 if (widget.header != null && !searching) Padding(padding: side, child: widget.header),
-                if (searchable) ...[
+                if (searchable && !(widget.searchOnHero && bleed != null)) ...[
                   if (widget.header != null && !searching) const SizedBox(height: AppSpace.lg),
                   Padding(
                     padding: side,
@@ -771,7 +779,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                     ]),
                   ),
                 // every group brings its own 32 above its heading (the editorial rhythm): nothing between them
-                if (drill && (searchable || widget.header != null)) const SizedBox(height: AppSpace.lg),
+                if (drill && (searchable || widget.header != null)) SizedBox(height: widget.searchOnHero ? AppSpace.md : AppSpace.lg),
                 if (drill)
                   Padding(
                     padding: side,
@@ -804,7 +812,22 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
             );
           return SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-            child: bleed == null || searching
+            child: bleed != null && searchable && widget.searchOnHero
+                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    AppHeroOverlap(
+                      hero: bleed,
+                      body: ContentBox(
+                        child: Padding(
+                          padding: side,
+                          child: AppCard(
+                            child: AppSearchField(controller: _query, hint: widget.searchHint ?? 'settings_search'.tr, onChanged: (_) {}),
+                          ),
+                        ),
+                      ),
+                    ),
+                    content,
+                  ])
+                : bleed == null || searching
                 ? content
                 : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [bleed, content]),
           );

@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
 import 'package:flutter_education_app/core/app_digits.dart' show appPercent;
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 
@@ -319,7 +320,7 @@ class RecsAdminView extends StatelessWidget {
                       icon: const Icon(Icons.restart_alt_rounded, size: AppIconSize.md),
                       label: Text(t('الافتراضي', 'Defaults'))),
                   if (onSave != null)
-                    AppButton.primary(label: t('حفظ', 'Save'), icon: Icons.check_rounded, busy: saving, onPressed: total > 0 && !saving ? onSave : null),
+                    AppButton.primary(label: t('حفظ', 'Save'), glyph: 'tick', busy: saving, onPressed: total > 0 && !saving ? onSave : null),
                 ],
               ),
             ]),
@@ -399,13 +400,13 @@ class RecsWeightsView extends StatelessWidget {
     final set = c.kit.role(AppAreaScope.roleOf(context) ?? AppRoleAccent.superAdmin);
     final sky = c.kit.accent(AppAccent.sky);
     final total = weights.values.fold<double>(0, (a, b) => a + b);
-    String pct(String k) => '\u2066${total <= 0 ? 0 : ((weights[k] ?? 0) / total * 100).round()}%\u2069';
+    String pct(String k) => appPercent(total <= 0 ? 0 : ((weights[k] ?? 0) / total * 100).round());
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppSheetHeader('a2a_w_title'.tr, subtitle: 'a2a_w_sub'.tr),
       Flexible(
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, AppSpace.lg),
+          padding: const EdgeInsets.all(AppSpace.lg),
           children: [
             for (final k in recWeightKeys) ...[
               Row(children: [
@@ -421,7 +422,8 @@ class RecsWeightsView extends StatelessWidget {
               SliderTheme(
                 data: SliderTheme.of(context).copyWith(
                   activeTrackColor: set.mark,
-                  thumbColor: set.mark,
+                  thumbShape: _RingThumb(fill: c.cardBg, ring: set.mark),
+                  trackShape: const _FullTrack(),
                   inactiveTrackColor: sky.tint,
                   overlayColor: set.mark.withValues(alpha: .12),
                   tickMarkShape: SliderTickMarkShape.noTickMark,
@@ -450,9 +452,9 @@ class RecsWeightsView extends StatelessWidget {
                   border: Border.all(color: sky.color.withValues(alpha: .3), width: AppBorder.hairline),
                 ),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(Icons.help_outline_rounded, size: AppIconSize.md, color: sky.ink),
+                  KitLineIcon('help', size: AppIconSize.md, color: sky.ink),
                   AppSpace.gapSm,
-                  Expanded(child: Text('a2a_w_note'.tr, style: AppType.body(context).copyWith(color: c.textDark))),
+                  Expanded(child: Text('a2a_w_note'.tr, style: AppType.label(context).copyWith(color: sky.ink, height: 1.6))),
                 ]),
               ),
             AppSpace.gapXs,
@@ -472,11 +474,51 @@ class RecsWeightsView extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.md),
           child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            AppButton.primary(label: 'save'.tr, icon: Icons.check_rounded, busy: saving, onPressed: total > 0 && !saving ? onSave : null),
+            AppButton.primary(label: 'save'.tr, glyph: 'tick', busy: saving, onPressed: total > 0 && !saving ? onSave : null),
             AppButton.secondary(label: 'cancel'.tr, onPressed: saving ? null : onCancel),
           ]),
         ),
       ),
     ]);
+  }
+}
+
+/// The weight slider's knob: the card colour inside a ring.
+class _RingThumb extends SliderComponentShape {
+  const _RingThumb({required this.fill, required this.ring});
+
+  final Color fill, ring;
+  static const double _r = AppSpace.sm - AppSpace.hair;
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size.fromRadius(_r);
+
+  @override
+  void paint(PaintingContext context, Offset center,
+      {required Animation<double> activationAnimation,
+      required Animation<double> enableAnimation,
+      required bool isDiscrete,
+      required TextPainter labelPainter,
+      required RenderBox parentBox,
+      required SliderThemeData sliderTheme,
+      required TextDirection textDirection,
+      required double value,
+      required double textScaleFactor,
+      required Size sizeWithOverflow}) {
+    context.canvas
+      ..drawCircle(center, _r, Paint()..color = ring)
+      ..drawCircle(center, _r - AppSpace.hair - AppBorder.hairline, Paint()..color = fill);
+  }
+}
+
+/// The track from edge to edge of the sheet's column (no inset for the knob's halo).
+class _FullTrack extends RoundedRectSliderTrackShape {
+  const _FullTrack();
+
+  @override
+  Rect getPreferredRect(
+      {required RenderBox parentBox, Offset offset = Offset.zero, required SliderThemeData sliderTheme, bool isEnabled = false, bool isDiscrete = false}) {
+    final h = sliderTheme.trackHeight ?? AppSpace.xs;
+    return Rect.fromLTWH(offset.dx, offset.dy + (parentBox.size.height - h) / 2, parentBox.size.width, h);
   }
 }

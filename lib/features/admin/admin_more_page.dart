@@ -19,7 +19,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_mode.dart' show AppModeController;
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppAreaScope, AppHeroSurface, AppSpace, AppType, AppDashSize;
+    show AppAreaScope, AppHero;
 import 'package:flutter_education_app/design/app_language_switch.dart' show AppLanguageTile;
 import 'package:flutter_education_app/design/app_settings.dart';
 import 'package:flutter_education_app/design/app_settings_drill.dart';
@@ -43,7 +43,6 @@ import 'admin_premium_widgets.dart' show AdminPalette;
 import 'admin_profile_page.dart';
 import 'admin_services_hub.dart';
 import 'help/admin_help_page.dart';
-import 'package:flutter_education_app/design/app_names.dart';
 
 /// The phone's More tab (see the file header).
 class AdminMorePage extends StatefulWidget {
@@ -77,6 +76,7 @@ class _AdminMorePageState extends State<AdminMorePage> {
     final page = AppSettingsPage(
       drill: true,
       searchHint: widget.showServices ? (superAdmin ? 'v8_more_search_super'.tr : 'v8_more_search_admin'.tr) : null,
+      searchOnHero: widget.showServices,
       bleedHeader: widget.showServices ? _MoreHero(name: p.name, imageUrl: p.imageUrl) : null,
       header: widget.showServices
           ? null
@@ -217,53 +217,13 @@ class _MoreHero extends StatelessWidget {
   final String name, imageUrl;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final who = name.trim();
-    final initial = who.isEmpty ? '' : who.withoutTitle.characters.first.toUpperCase();
-    final g = AppSpace.gutter(MediaQuery.sizeOf(context).width);
-    return AppAreaScope.role(
-      role: admRole(context),
-      budget: false,
-      child: AppHeroSurface(
-        borderRadius: BorderRadius.zero,
-        shapes: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(g, AppSpace.lg, g, AppSpace.lg),
-          child: Row(children: [
-            Container(
-              padding: const EdgeInsets.all(AppSpace.xxs),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: c.heroGlassBorder, width: AppSpace.xxs),
-              ),
-              child: CircleAvatar(
-                radius: AppDashSize.avatarSm / 2,
-                backgroundColor: c.heroGlass,
-                backgroundImage: imageUrl.isEmpty ? null : NetworkImage(imageUrl),
-                child: imageUrl.isEmpty
-                    ? Text(initial, style: AppType.headline(context).copyWith(color: c.onHero))
-                    : null,
-              ),
-            ),
-            AppSpace.gapMd,
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text('a1_all_services'.tr,
-                    style: AppType.headline(context).copyWith(color: c.onHero),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
-                AppSpace.gapXs,
-                Text('a1_all_services_d'.tr,
-                    style: AppType.body(context).copyWith(color: c.onHeroMuted),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis),
-              ]),
-            ),
-          ]),
+  Widget build(BuildContext context) => AppAreaScope.role(
+        role: admRole(context),
+        budget: false,
+        child: AppHero(
+          leading: AdminHeroAvatar(name: name.trim(), url: imageUrl),
+          title: 'a1_all_services'.tr,
+          subtitle: 'a1_all_services_d'.tr,
         ),
-      ),
-    );
-  }
+      );
 }
-
