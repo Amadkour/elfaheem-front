@@ -13,7 +13,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_subject_colors.dart' show kSubjectKeys;
 import 'package:flutter_education_app/features/courses/course_filters.dart' show courseCountText;
 import 'package:flutter_education_app/features/home/student/home_provider.dart';
-import 'package:flutter_education_app/features/profile/course_instractor_profile.dart';
+import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' show TeacherProfilePage;
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show UserText;
 
 class BestTeachersCard extends StatelessWidget {
@@ -49,7 +49,7 @@ class BestTeachersCard extends StatelessWidget {
                   onTap: () => onOpen != null
                       ? onOpen!(x)
                       : Navigator.of(context)
-                          .push(MaterialPageRoute<void>(builder: (_) => InstructorProfileScreen(teacher: x.teacher!))),
+                          .push(MaterialPageRoute<void>(builder: (_) => TeacherProfilePage(teacherId: x.teacher!.id))),
                 ),
               ),
           ]);

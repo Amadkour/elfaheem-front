@@ -40,6 +40,7 @@ import 'package:flutter_education_app/features/home/student/models.dart' show Te
 import 'package:flutter_education_app/features/home/teacher/teacher_home_provider.dart';
 import 'package:flutter_education_app/design/app_share_sheet.dart' show showAppShareSheet, appLinkKindLabel, AppLinkKind;
 import 'package:flutter_education_app/features/profile/course_instractor_profile.dart' show InstructorProfileScreen;
+import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' show TeacherProfilePage;
 import 'package:flutter_education_app/features/profile/update_account_widget.dart' show EditAccountScreen;
 import 'package:flutter_education_app/features/profile/public_profile/public_profile.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_view.dart';
@@ -494,7 +495,7 @@ class ProfileOwnerPanel extends StatelessWidget {
 /// (documents, ratings) when they have none or keep it private.
 Future<void> openPersonProfile(BuildContext context, TeacherProfileData teacher) {
   final name = teacher.username;
-  final older = InstructorProfileScreen(teacher: teacher);
+  final Widget older = TeacherProfilePage(teacherId: teacher.id);
   final off = AppConfig.disableList.contains(kUsernameFeatureKey) || AppConfig.disableList.contains(kPublicLinkFeatureKey);
   final direct = name == null || off;
   return Navigator.of(context).push(MaterialPageRoute(
