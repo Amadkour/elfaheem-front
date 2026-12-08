@@ -337,7 +337,7 @@ class _HowCard extends StatelessWidget {
                 height: AppSpace.lg,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: c.heroGlass, shape: BoxShape.circle),
-                child: Text('${i + 1}', style: AppType.overline(context).copyWith(color: c.onHero)),
+                child: Text(appDigits('${i + 1}'), style: AppType.overline(context).copyWith(color: c.onHero)),
               ),
               const SizedBox(width: AppSpace.sm),
               Expanded(child: Text(steps[i], style: AppType.label(context).copyWith(color: c.onHero))),
@@ -562,7 +562,7 @@ void _statement(BuildContext context, TeacherPayoutProvider p) {
 // ═════════════════════════════════════════════════════════════════════════════
 
 Future<void> _requestSheet(BuildContext context, TeacherPayoutProvider p) {
-  return showAppSheet<void>(context, (ctx) => ChangeNotifierProvider.value(value: p, child: const _RequestForm()));
+  return showAppSheet<void>(context, (ctx) => ChangeNotifierProvider.value(value: p, child: const T2Scope(child: _RequestForm())));
 }
 
 /// The request form: the available amount, the amount with quick picks, the account (one tile each), a note.
@@ -630,14 +630,14 @@ class _RequestFormState extends State<_RequestForm> {
       children: [
         // the balance on a solid success band, as the reference's (ink on fill)
         Builder(builder: (context) {
-          final onOk = appInkOnFill(context, ok.color);
+          final onOk = c.onHero;
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.md),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                   begin: AlignmentDirectional.topStart,
                   end: AlignmentDirectional.bottomEnd,
-                  colors: [ok.color, Color.lerp(ok.color, c.kit.deep, .2)!]),
+                  colors: [Color.lerp(ok.color, c.kit.deep, .15)!, Color.lerp(ok.color, c.kit.deep, .4)!]),
               borderRadius: BorderRadius.circular(AppRadius.tile),
             ),
             child: Row(children: [
@@ -709,17 +709,16 @@ class _RequestFormState extends State<_RequestForm> {
             ),
           ]),
         ),
-        const SizedBox(height: AppSpace.md),
-        _SheetFooter(
-          primary: AppButton.primary(
-            label: 'admin_send_request'.tr,
-            icon: Icons.send_rounded,
-            busy: _busy,
-            expand: true,
-            onPressed: () => _send(p, acct),
-          ),
-        ),
       ],
+      footer: _SheetFooter(
+        primary: AppButton.primary(
+          label: 'admin_send_request'.tr,
+          icon: Icons.send_rounded,
+          busy: _busy,
+          expand: true,
+          onPressed: () => _send(p, acct),
+        ),
+      ),
     );
   }
 }
@@ -751,7 +750,7 @@ Future<void> _accountSheet(BuildContext context, TeacherPayoutProvider p, {Payou
     return Future.value();
   }
   return showAppSheet<void>(
-      context, (ctx) => ChangeNotifierProvider.value(value: p, child: _AccountForm(existing: existing)));
+      context, (ctx) => ChangeNotifierProvider.value(value: p, child: T2Scope(child: _AccountForm(existing: existing))));
 }
 
 /// The label of a payout field the server names.
@@ -992,11 +991,13 @@ class _AccountFormState extends State<_AccountForm> {
               style: AppType.meta(context),
             ),
           ),
-        ..._fields(p),
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.sm),
-          child: AppField(controller: _label, label: 'admin_nickname_optional'.tr),
-        ),
+        // the last field (SWIFT) and the short name share a row (addacc)
+        ..._fields(p).take(_fields(p).length - 1),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: _fields(p).last),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(child: AppField(controller: _label, label: 'admin_nickname_optional'.tr)),
+        ]),
         if (widget.existing == null)
           AppSwitchTile(
             padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
@@ -1004,11 +1005,10 @@ class _AccountFormState extends State<_AccountForm> {
             value: _makeDefault,
             onChanged: (v) => setState(() => _makeDefault = v),
           ),
-        const SizedBox(height: AppSpace.sm),
-        _SheetFooter(
-          primary: AppButton.primary(label: 't2_pay_save_account'.tr, busy: _busy, expand: true, onPressed: () => _save(p)),
-        ),
       ],
+      footer: _SheetFooter(
+        primary: AppButton.primary(label: 't2_pay_save_account'.tr, busy: _busy, expand: true, onPressed: () => _save(p)),
+      ),
     );
   }
 }

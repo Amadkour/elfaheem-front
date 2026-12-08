@@ -118,10 +118,12 @@ class StoreItemsPaneState extends State<StoreItemsPane> {
         final open = _items.where((x) => x.id == _openId).firstOrNull;
         final published = _items.where((x) => x.status == 'published').length;
         final sold = _items.fold<int>(0, (n, x) => n + x.salesCount);
+        final newItem = AppButton.hot(label: t('عنصر جديد', 'New item'), icon: Icons.add_rounded, onPressed: () => _open(null, wide));
         final hero = AppHero(
           title: t('ملخصاتك وبنوك أسئلتك للبيع', 'Your summaries and question banks for sale'),
           subtitle: t('كتب وملخصات ومذكرات تبيعها للطلاب.', 'Books, summaries and notes you sell to students.'),
-          actions: [AppButton.hot(label: t('عنصر جديد', 'New item'), icon: Icons.add_rounded, onPressed: () => _open(null, wide))],
+          headAction: wide ? newItem : null,
+          actions: [if (!wide) newItem],
           stats: _items.isEmpty
               ? const []
               : [
