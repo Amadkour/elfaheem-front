@@ -286,6 +286,7 @@ class _GamesTabState extends State<GamesTab> {
                 onChampions: () => _openHall(_champions?.scope),
                 onUnavailable: () => setState(() => _v4Refused = true),
                 onProgress: _openProgress,
+                onQuick: () => setState(() => _classic = true),
                 viewSwitch: viewSwitch,
                 quickGames: _classic ? classic.embed() : null,
                 heroHelp: phoneBar

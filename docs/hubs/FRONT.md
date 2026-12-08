@@ -23,9 +23,12 @@ never throw on a missing field. Errors: `apiErrorText(ApiException.from(e))` has
 - Start: `mix(hub, level:, rounds:)`. Each round is a `V4Draw`: `GameSession.fromDraw(d.raw)`, play on `d.gameId`.
 - One level: `GamesV4Api.draw(id, ladder: true, level:)`; `d.ladder` (null = in order), `d.upgrades['gun']` (1-3, shooter).
 - Finish: `GamesV4Api.play(…, picked:, shownIds:)`; the result has `skill` (`levelUp`), `upgradesUnlocked`, `upgrades`.
-  `V4PlaySubmission` (game_play_page) does not pass `shown_ids` or use the ladder yet: U2.
+  `V4PlaySubmission.of(session, gameId:)` builds the whole play (`picked`, the trace counted in it, `shown_ids`, the total).
+- Which question is next is `session.deck` (`core/game_deck.dart`). A template never counts by itself: `s.next(i)` (-1 = the
+  end), `s.onLeave` (go on without an answer: the question was hidden); a game that plans ahead: `s.show(i)`, `s.replan(…)`.
+- A hub on screen: `openGameHub` (`learner/game_hubs.dart`: switch, level sheet, mix), `HubMixPage` (`learner/hub_mix_page.dart`).
 - Links: `AppNavigator.openModule('games_hub', kind: 'culture')` sets `requestedGameHub`: the games home opens it, then
-  clears it. Nobody listens yet: U2.
+  clears it.
 - The five hub templates are registered (`templates/register_all.dart`) and the app sends `v=5` (`kGamesAppVersion`).
   `quiz_rush` plays on its own `RushSession`: its clock is fractional, starts half full and stands still between questions.
 
@@ -63,7 +66,7 @@ if (canHideQuestions(context)) …                        // student, switch on
 final h = await showHideQuestion(context, QuestionRef.game(item.id)); // .nahw(id) · .quran(key) · QuestionRef(q.source, q.ref)
 if (h != null) { /* drop every h.refs from the round */ }
 ```
-In a running game wrap it in `session.heldDuring(…)`. The offline pools on the phone are updated by the call.
+In a v4 game the shell does it (pause sheet, and the bar on a wide window) through `session.hide(ids)`. The offline pools on the phone are updated by the call.
 
 ## Admin (U7)
 - `AdminContentApi().list/one/create/update/remove/check/review/template/import(ContentBank.x, …)`, `revisions()`,
