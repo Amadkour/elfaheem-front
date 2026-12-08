@@ -7,6 +7,8 @@ import 'package:flutter_education_app/core/api_client.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, asMapList, t;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
+import 'dart:typed_data';
+import 'package:flutter_education_app/core/app_digits.dart';
 
 double? _d(dynamic v) => v == null ? null : (v is num ? v.toDouble() : double.tryParse('$v'));
 
@@ -16,7 +18,10 @@ String questionText(int? position) => position == null ? t('السؤال', 'Ques
 
 class Appeal {
   Appeal({required this.id, required this.attemptId, required this.questionId, required this.state, required this.reason,
-      this.studentId, this.studentCode, this.reviewerId, this.note, this.scoreBefore, this.scoreAfter, this.createdAt, this.position, this.max});
+      this.studentId, this.studentCode, this.reviewerId, this.note, this.scoreBefore, this.scoreAfter, this.createdAt, this.position, this.max, this.hasPhoto = false});
+
+  /// The student attached a photo (`GET /exam/appeals/{id}/photo`).
+  final bool hasPhoto;
   final int id;
   final int attemptId;
   final int questionId;
@@ -45,7 +50,7 @@ class Appeal {
         reason: '${j['reason'] ?? ''}', studentId: j['student_id'] == null ? null : asInt(j['student_id']),
         studentCode: j['student_code']?.toString(), reviewerId: j['reviewer_id'] == null ? null : asInt(j['reviewer_id']),
         note: j['decision_note']?.toString(), scoreBefore: _d(j['score_before']), scoreAfter: _d(j['score_after']),
-        createdAt: j['created_at']?.toString(), position: j['position'] == null ? null : asInt(j['position']), max: _d(j['max']),
+        hasPhoto: j['has_photo'] == true, createdAt: j['created_at']?.toString(), position: j['position'] == null ? null : asInt(j['position']), max: _d(j['max']),
       );
 }
 
@@ -69,6 +74,12 @@ String appealCodeText(String? code, String fallback) => switch (code) {
       'reviewer_must_differ' => t('يقرر التظلم مراجع غير من صحح الإجابة', 'A reviewer other than the original marker must decide'),
       'note_required' => t('اكتب سبب القرار — يراه الطالب', 'Write the reason for the decision — the student sees it'),
       'score_out_of_range' => t('الدرجة خارج المدى', 'The score is out of range'),
+      'appeal_not_found' => t('لم نجد هذا التظلم', 'We could not find this appeal'),
+      'appeal_in_review' => t('بدأت مراجعة التظلم، ولا يمكن تعديله الآن', 'The review has started, the appeal cannot change now'),
+      'appeal_decided' => t('صدر القرار في هذا التظلم', 'This appeal has been decided'),
+      'bad_file_type' => t('أرفق صورة بصيغة PNG أو JPG', 'Attach a PNG or JPG photo'),
+      'file_too_large' => t('الصورة أكبر من ${appNumber(8)} ميغابايت', 'The photo is larger than 8 MB'),
+      'photo_missing' => t('لا توجد صورة مرفقة', 'There is no photo attached'),
       _ => fallback,
     };
 
@@ -186,6 +197,9 @@ class ExamInsightsApi {
   Future<EngineResult> myAppeals(int attemptId) => engineCall(() => _api.get('$base/attempts/$attemptId/appeals'));
   Future<EngineResult> appeal(int attemptId, int questionId, String reason) =>
       engineCall(() => _api.post('$base/attempts/$attemptId/appeals', body: {'question_id': questionId, 'reason': reason.trim()}));
+  Future<EngineResult> appealPhoto(int appealId, String name, Uint8List bytes) =>
+      engineCall(() => _api.postMultipart('$base/appeals/$appealId/photo', fields: const {}, fileField: 'file', fileName: name, fileBytes: bytes));
+  Future<Uint8List> getAppealPhoto(int appealId) => _api.getBytes('$base/appeals/$appealId/photo');
   Future<EngineResult> withdraw(int appealId) => engineCall(() => _api.post('$base/appeals/$appealId/withdraw'));
   Future<EngineResult> examAppeals(int examId, {String state = 'open'}) =>
       engineCall(() => _api.get('$base/exams/$examId/appeals', queryParams: {'state': state}));

@@ -1,17 +1,20 @@
 // lib/features/profile/security_devices_card.dart — the student's "where you are signed in" card (redesign
 // Stu2Profile screen=security): one row per device, a phone or laptop well, what it is, where from and when, and
 // "This device" on the one in hand. SecDeviceRow is plain values (test/ui/sd_profile_layout_test.dart);
-// SecDevicesCard loads GET /api/v1/auth/me/sessions (no request of its own to sign a device out: the server has none).
+// SecDevicesCard loads GET /api/v1/auth/me/sessions, and signs the other devices out (DELETE …/sessions/others) when the
+// answer says it can (`can_end_others`).
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asMap, asStr;
 import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 
 /// (name, is a phone) from a user agent.
 (String, bool) describeUserAgent(String ua) {
@@ -84,7 +87,11 @@ class SecDeviceRow extends StatelessWidget {
 
 /// The card with its title and rows (or the loading / empty / failed line).
 class SecDevicesView extends StatelessWidget {
-  const SecDevicesView({super.key, required this.rows, this.failed = false});
+  const SecDevicesView({super.key, required this.rows, this.failed = false, this.onEndOthers, this.ending = false});
+
+  /// "Sign out of the other devices" (null: none to sign out).
+  final VoidCallback? onEndOthers;
+  final bool ending;
 
   /// Null while loading.
   final List<SecDeviceRow>? rows;
@@ -111,6 +118,17 @@ class SecDevicesView extends StatelessWidget {
         Semantics(header: true, child: Text('a2_acc_devices'.tr, style: AppType.section(context))),
         const SizedBox(height: AppSpace.sm),
         body,
+        if (onEndOthers != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          AppButton.ghost(
+            key: const ValueKey('security.endOthers'),
+            label: 'w3_end_others'.tr,
+            icon: DirIcons.logout,
+            busy: ending,
+            expand: true,
+            onPressed: ending ? null : onEndOthers,
+          ),
+        ],
       ]),
     );
   }
@@ -125,12 +143,26 @@ class SecDevicesCard extends StatefulWidget {
 
 class _SecDevicesCardState extends State<SecDevicesCard> {
   List<SecDeviceRow>? _rows;
-  bool _failed = false;
+  bool _failed = false, _canEnd = false, _ending = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  Future<void> _endOthers() async {
+    final ok = await appConfirm(context, danger: true, confirmLabel: 'w3_end_confirm'.tr, message: 'w3_end_msg'.tr);
+    if (!ok || !mounted) return;
+    setState(() => _ending = true);
+    try {
+      await ApiClient().delete('/api/v1/auth/me/sessions/others');
+      showAppNotice('w3_end_done'.tr);
+      await _load();
+    } catch (e) {
+      showAppNotice(apiErrorText(ApiException.from(e)), error: true);
+    }
+    if (mounted) setState(() => _ending = false);
   }
 
   Future<void> _load() async {
@@ -155,12 +187,18 @@ class _SecDevicesCardState extends State<SecDevicesCard> {
         ));
         if (rows.length == 5) break;
       }
-      if (mounted) setState(() => _rows = rows);
+      final others = rows.any((r) => !r.here) && rows.length > 1;
+      if (mounted) {
+        setState(() {
+          _rows = rows;
+          _canEnd = others && raw is Map && raw['can_end_others'] == true;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
   }
 
   @override
-  Widget build(BuildContext context) => SecDevicesView(rows: _rows, failed: _failed);
+  Widget build(BuildContext context) => SecDevicesView(rows: _rows, failed: _failed, ending: _ending, onEndOthers: _canEnd ? _endOthers : null);
 }

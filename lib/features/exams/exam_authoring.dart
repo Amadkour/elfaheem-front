@@ -16,6 +16,7 @@ import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show resultsViews;
 import 'package:flutter_education_app/features/exams/exam_media.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText;
+import 'package:flutter_education_app/core/app_digits.dart';
 
 // ── vocabularies (exam_engine/models.py) ────────────────────────────────────────────────────────────────────────
 
@@ -295,6 +296,19 @@ class QuestionDraft {
   bool? tfCorrect;
   // fill blank: each blank's accepted answers, comma separated as typed
   List<TextItem> blanks = [];
+
+  /// The word bank of a completion (`body.bank`): the student picks from the first answer of each blank and these extra
+  /// words (comma separated).
+  bool bankOn = false;
+  String bankExtra = '';
+
+  List<String> get wordBank {
+    final out = <String>[];
+    for (final w in [for (final b in blanks) ?splitList(b.text).firstOrNull, ...splitList(bankExtra)]) {
+      if (!out.contains(w)) out.add(w);
+    }
+    return out;
+  }
   String blankPartial = 'per_blank';
   // matching
   List<MatchPair> pairs = [];
@@ -386,7 +400,11 @@ class QuestionDraft {
         ];
         if (d.blanks.isEmpty) d.blanks = [TextItem()];
         d.blankPartial = '${ans['partial'] ?? 'per_blank'}';
-        knownBody.add('blanks_count');
+        final words = [for (final w in (body['bank'] as List?) ?? const []) '$w'];
+        d.bankOn = words.isNotEmpty;
+        final firsts = {for (final b in d.blanks) ?splitList(b.text).firstOrNull};
+        d.bankExtra = words.where((w) => !firsts.contains(w)).join(', ');
+        knownBody.addAll({'blanks_count', 'bank'});
         knownAnswer.addAll({'blanks', 'partial'});
       case 'matching':
         final key = asMap(ans['pairs']);
@@ -434,6 +452,8 @@ class QuestionDraft {
       case 'mcq_single':
       case 'mcq_multi':
         b['options'] = [for (final o in options) {'id': o.id, 'text': o.text.trim()}];
+      case 'fill_blank':
+        if (bankOn) b['bank'] = wordBank;
       case 'matching':
         final lefts = [for (final p in pairs) p.left.trim()];
         final rights = <String>[];
@@ -519,6 +539,7 @@ class QuestionDraft {
         if (tfCorrect == null) out.add('bad_answer_key');
       case 'fill_blank':
         if (blanks.isEmpty || blanks.any((b) => splitList(b.text).isEmpty)) out.add('blank_answer_required');
+        if (bankOn && (wordBank.length < 2 || wordBank.length > 20 || wordBank.any((w) => w.length > 60))) out.add('bad_word_bank');
       case 'matching':
         final lefts = pairs.map((p) => p.left.trim()).toList();
         if (pairs.length < 2) out.add('pairs_required');
@@ -1067,6 +1088,7 @@ String authoringCodeText(String code) => switch (code) {
       'duplicate_options' => t('معرّفات الخيارات مكررة', 'Option ids are repeated'),
       'option_text_required' => t('اكتب نص كل خيار', 'Write the text of every option'),
       'bad_answer_key' => t('حدد الإجابة الصحيحة', 'Mark the correct answer'),
+      'bad_word_bank' => t('بنك الكلمات من كلمتين إلى ${appNumber(20)} كلمة مختلفة، وفيه إجابة كل فراغ', 'The word bank holds 2 to 20 different words, with the answer of every blank'),
       'blank_answer_required' => t('كل فراغ يحتاج إجابة مقبولة واحدة على الأقل', 'Every blank needs at least one accepted answer'),
       'pairs_required' => t('زوجان على الأقل للمطابقة', 'At least two pairs to match'),
       'pair_incomplete' => t('أكمل طرفي كل زوج', 'Fill both sides of every pair'),

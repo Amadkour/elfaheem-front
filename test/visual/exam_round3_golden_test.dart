@@ -237,7 +237,7 @@ void main() {
         body: AppealDecisionSheet(appeal: _appeals().first, points: 5, onSave: ({required bool accept, double? score, required String note}) async => null),
       )));
   testWidgets('appeal request', (t0) => _render(t0, 'appeal_request', () => Scaffold(
-        body: StudentAppealSheet(questions: [(3, _x('السؤال 3', 'Question 3'))], onSubmit: (_, _) async => null),
+        body: StudentAppealSheet(questions: [(3, _x('السؤال 3', 'Question 3'))], onSubmit: (_, _, _) async => null),
       )));
   testWidgets('student appeals', (t0) => _render(t0, 'student_appeals', () => _Page(title: _x('تظلماتي', 'My appeals'), children: [
         for (final a in _appeals()) AppealCard(appeal: a, onWithdraw: a.state == 'open' ? () {} : null),

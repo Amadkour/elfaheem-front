@@ -178,7 +178,7 @@ void main() {
           alignment: Alignment.bottomCenter,
           child: AppAreaScope(
             area: AppArea.exam,
-            child: Material(child: StudentAppealSheet(questions: const [(4, 'السؤال 4'), (2, 'السؤال 2'), (6, 'السؤال 6')], onSubmit: (_, _) async => null)),
+            child: Material(child: StudentAppealSheet(questions: const [(4, 'السؤال 4'), (2, 'السؤال 2'), (6, 'السؤال 6')], onSubmit: (_, _, _) async => null)),
           ),
         ), storage: storage, modes: const [false], langs: const ['ar'], grow: false);
   });

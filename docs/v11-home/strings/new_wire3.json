@@ -226,5 +226,21 @@
  "w3_statement": {
   "en": "Download the statement",
   "ar": "نزّل كشف الحساب"
+ },
+ "w3_end_others": {
+  "en": "Sign out of the other devices",
+  "ar": "الخروج من الأجهزة الأخرى"
+ },
+ "w3_end_confirm": {
+  "en": "Sign them out",
+  "ar": "تسجيل الخروج منها"
+ },
+ "w3_end_msg": {
+  "en": "Your account is signed out everywhere but here. Those devices must sign in again.",
+  "ar": "يخرج حسابك من كل جهاز غير هذا الجهاز، وتحتاج إلى تسجيل الدخول من جديد عليها."
+ },
+ "w3_end_done": {
+  "en": "The other devices are signed out",
+  "ar": "سُجّل الخروج من الأجهزة الأخرى"
  }
 }

@@ -14,6 +14,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 
 import '../admin_common.dart' show t;
 import 'landing_content.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 
 const kLandingAdminFeatureKey = 'admin.landing';
 const kLandingMaxTestimonials = 12;
@@ -231,6 +232,14 @@ String landingErrorText(Object error) {
   switch (e.code) {
     case 'bad_rate_limit':
       return t('قيمة الحد غير صالحة. اختر رقماً بين 10 و600 في الدقيقة.', 'That limit is not valid. Pick a number between 10 and 600 per minute.');
+    case 'section_required':
+      return t('الواجهة الرئيسية وأسفل الصفحة يظهران دائمًا.', 'The main hero and the footer always show.');
+    case 'bad_content':
+      final d = ApiException.asMap(ApiException.asMap(e.body)?['detail']);
+      final max = d?['max'];
+      return max is num
+          ? t('أحد النصوص أطول من المسموح (${appNumber(max)} حرفًا كحد أقصى).', 'One of the texts is too long (at most $max characters).')
+          : t('تعذّر حفظ المحتوى. راجع النصوص والأقسام ثم أعد المحاولة.', 'The content could not be saved. Check the texts and the sections, then try again.');
     case 'too_many_testimonials':
       return t('يمكن عرض $kLandingMaxTestimonials تقييماً كحد أقصى في الصفحة الرئيسية.',
           'At most $kLandingMaxTestimonials reviews can be shown on the landing page.');

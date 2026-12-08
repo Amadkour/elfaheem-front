@@ -83,7 +83,13 @@ class LandingContent {
 
   LandingContent moved(int from, int to) {
     final list = List.of(sections);
+    if (landingPinned(list[from].key)) return this;
     list.insert(to, list.removeAt(from));
+    // the hero opens the page and the footer closes it, wherever a section was dropped
+    final pinned = {for (final s in list) if (landingPinned(s.key)) s.key: s};
+    list.removeWhere((s) => landingPinned(s.key));
+    if (pinned['hero'] != null) list.insert(0, pinned['hero']!);
+    if (pinned['footer'] != null) list.add(pinned['footer']!);
     return LandingContent(hero: hero, sections: list);
   }
 
@@ -95,6 +101,12 @@ class LandingContent {
     return true;
   }
 }
+
+/// Always on show and always in their place (the server refuses to hide them: `section_required`).
+bool landingPinned(String key) => key == 'hero' || key == 'footer';
+
+/// The most characters of the hero's words (the server's own limits).
+const Map<String, int> kLandingHeroLimits = {'title': 120, 'line': 300, 'button': 40};
 
 /// A section's name and line: the hero, the known sections, or the key itself.
 (String, String) landingSectionText(String key) {
@@ -170,6 +182,7 @@ class _LandingHeroCardState extends State<LandingHeroCard> {
           controller: _ctl[f]!,
           label: label,
           maxLines: lines,
+          maxLength: kLandingHeroLimits[f],
           ltr: ltr,
           enabled: widget.enabled,
           onChanged: (v) => widget.onChanged(widget.hero.copyWith('${f}_${widget.lang}', v)),
@@ -277,6 +290,13 @@ class LandingSectionsCard extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsetsDirectional.only(end: AppSpace.sm, top: AppSpace.xxs, bottom: AppSpace.xxs),
             child: Row(children: [
+              if (landingPinned(s.key))
+                SizedBox(
+                  width: AppSpace.xl + AppSpace.xxs,
+                  height: AppTouch.min,
+                  child: Icon(Icons.push_pin_outlined, size: AppIconSize.sm, color: c.textLight, semanticLabel: t('مكانه ثابت', 'Stays in place')),
+                )
+              else
               ReorderableDragStartListener(
                 index: i,
                 enabled: enabled,
@@ -293,6 +313,9 @@ class LandingSectionsCard extends StatelessWidget {
                 ]),
               ),
               AppSpace.gapSm,
+              if (landingPinned(s.key))
+                Text(t('ظاهر دائمًا', 'Always shown'), style: AppType.meta(context))
+              else
               AppSwitch(value: s.visible, semanticLabel: title, onChanged: enabled ? (_) => onToggle(s.key) : null),
             ]),
           ),

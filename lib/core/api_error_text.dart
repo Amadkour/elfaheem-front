@@ -67,6 +67,8 @@ String? couponErrorText(String? code, [Map<String, dynamic> d = const {}]) {
   }
 
   switch (code) {
+    case 'session_unknown':
+      return _t('لم نتعرّف على جلسة هذا الجهاز. سجّل الدخول من جديد ثم أعد المحاولة.', 'We could not recognise this device\'s session. Sign in again, then retry.');
     case 'coupon_not_found':
       return _t('لا توجد قسيمة بهذا الرمز — تأكد من الأحرف', 'No coupon has this code — check the letters');
     case 'coupon_not_yours':
