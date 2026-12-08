@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
@@ -193,7 +194,7 @@ class _ChromeBar extends StatelessWidget {
         if (inList && total > 1) ...[
           if (box.maxWidth >= 400)
             ExcludeSemantics(
-            child: Text('$pos / $total',
+            child: Text(appDigits('$pos / $total'),
                 style: AppType.meta(context).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
           ),
           AppIconButton(

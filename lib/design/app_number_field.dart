@@ -82,6 +82,50 @@ class AppNumberFormatter extends TextInputFormatter {
   }
 }
 
+/// [source] drawn in the person's digits: the source keeps its Latin text, so the caller parses and sends it as before.
+/// For a numeric field that is not an [AppNumberField] (a raw `TextField`, a code, an ID); made in `build`, never
+/// disposed: it holds nothing of its own. Pair it with [AppLatinDigits] so typed Arabic-Indic digits are stored Latin.
+class AppDigitsController extends TextEditingController {
+  AppDigitsController(this.source);
+
+  static AppDigitsController? maybe(TextEditingController? source) => source == null ? null : AppDigitsController(source);
+
+  final TextEditingController source;
+
+  @override
+  TextEditingValue get value => source.value;
+
+  @override
+  set value(TextEditingValue v) => source.value = v;
+
+  @override
+  void addListener(VoidCallback listener) => source.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) => source.removeListener(listener);
+
+  @override
+  bool operator ==(Object other) => other is AppDigitsController && identical(other.source, source);
+
+  @override
+  int get hashCode => identityHashCode(source);
+
+  @override
+  TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) =>
+      TextSpan(style: style, text: _shown(text));
+}
+
+/// Typed or pasted Arabic-Indic digits become Latin ones; nothing is refused.
+class AppLatinDigits extends TextInputFormatter {
+  const AppLatinDigits();
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final text = AppNumberFormatter.latin(newValue.text);
+    return text == newValue.text ? newValue : newValue.copyWith(text: text, composing: TextRange.empty);
+  }
+}
+
 /// Holds the Latin text and draws it in the person's digits. Every character maps to one character, so the caret and the
 /// selection stay true.
 class _DigitsController extends TextEditingController {

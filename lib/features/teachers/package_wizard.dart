@@ -29,6 +29,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_image_cropper.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_picker.dart' show RecurrencePicker;
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show RecurrenceRule;
@@ -533,7 +534,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           AppButton.ghost(
             key: const ValueKey('package.cover.undo'),
             label: t('تراجع عن الصورة الجديدة', 'Undo the new image'),
-            icon: Icons.undo_rounded,
+            icon: DirIcons.undo,
             onPressed: () => _set(() {
               _d.coverBytes = null;
               _d.coverName = null;

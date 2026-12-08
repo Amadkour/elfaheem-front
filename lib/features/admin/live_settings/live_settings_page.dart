@@ -22,6 +22,7 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber, appPercent;
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase;
 
@@ -171,7 +172,7 @@ class _LiveSettingsPageState extends State<LiveSettingsPage> {
         if (info != null)
           SupHeroButton(
             key: const ValueKey('live_settings.reset'),
-            icon: Icons.undo_rounded,
+            icon: DirIcons.undo,
             label: 'a2e_sys_live_reset'.tr,
             onTap: _saving || draft?.differencesFrom(info.recommended) == 0 ? null : _reset,
           ),

@@ -18,6 +18,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import '../../admin/admin_common.dart' show t;
@@ -310,7 +311,7 @@ List<(String, String, IconData, bool)> advRequestActions(AdvRequest r) {
     if (c.resubmit) ('resubmit', t('تعديل وإعادة الإرسال', 'Edit and resubmit'), Icons.replay_rounded, false),
     if (c.close) ('close', t('إغلاق الحالة بمتابعة', 'Close the case with a follow-up'), Icons.task_alt_rounded, false),
     if (c.edit && r.draft) ('edit', t('تعديل المسودة', 'Edit the draft'), Icons.edit_outlined, false),
-    if (c.cancel) ('cancel', r.referral ? t('سحب الإحالة', 'Withdraw the referral') : t('سحب الطلب', 'Withdraw the request'), Icons.undo_rounded, true),
+    if (c.cancel) ('cancel', r.referral ? t('سحب الإحالة', 'Withdraw the referral') : t('سحب الطلب', 'Withdraw the request'), DirIcons.undo, true),
     if (c.delete && r.draft) ('delete', t('حذف المسودة', 'Delete the draft'), Icons.delete_outline_rounded, true),
   ];
 }
@@ -1280,7 +1281,7 @@ Future<AdvActionResult?> showAdvRequestNoteSheet(BuildContext context, AdvSuppor
                   : t('يتوقف الطلب عند خطوته الحالية ويُبلَّغ الطالب. لا يمكن التراجع.', 'The request stops at its current step and the student is told. This cannot be undone.'),
               label: close ? t('ملاحظة المتابعة (مطلوبة)', 'Follow-up note (required)') : t('السبب (مطلوب)', 'Why (required)'),
               action: close ? t('إغلاق الحالة', 'Close the case') : t('سحب', 'Withdraw'),
-              icon: close ? Icons.task_alt_rounded : Icons.undo_rounded,
+              icon: close ? Icons.task_alt_rounded : DirIcons.undo,
               required: true,
               danger: !close,
               busy: busy,

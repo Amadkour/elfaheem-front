@@ -69,6 +69,23 @@ const Map<String, String> kitLineGlyphs = {
   'copy': 'M9 9h11v11H9zM5 15V4h11',
   // Pa2Gate `I.wa`: the code sent on WhatsApp (AppButton(glyph: 'whatsapp'))
   'whatsapp': 'M3 21l1.6-4.6A9 9 0 1 1 8 19.6zM9 9c0 3 3 6 6 6l1.5-1.5-2-1-1 1c-1 0-2.5-1.5-2.5-2.5l1-1-1-2z',
+  // the games (Stu2Games) and the refunds (Stu2Store, Pa2Pay); `undo` points left in both directions, as drawn
+  'coin': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10M9 9.5h4.5a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3H15',
+  'trophy': 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6',
+  'star': 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z',
+  'crown': 'M3 8l4 4 5-7 5 7 4-4-2 11H5z',
+  'shirt': 'M8 3L3 6l2 4 3-1v12h8V9l3 1 2-4-5-3c0 2-2 3-4 3S8 5 8 3z',
+  'rocket': 'M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2M9 15l-3-3c1-4 4-8 10-9 0 6-4 9-8 10zM14 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
+  'sparkle': 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
+  'bolt': 'M13 2L4 14h7l-1 8 9-12h-7z',
+  'repeat': 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
+  'target': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',
+  'gear': 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1',
+  'sound': 'M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11',
+  'playtri': 'M7 4l13 8-13 8z',
+  'pause': 'M8 5v14M16 5v14',
+  'x': 'M6 6l12 12M18 6L6 18',
+  'undo': 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
 };
 
 bool hasKitLineGlyph(String? name) => name != null && kitLineGlyphs.containsKey(name);
@@ -86,6 +103,8 @@ String? kitLineGlyphForSubject(String key) => switch (key) {
 String? kitLineGlyphForIcon(IconData icon) => _iconGlyphs[icon];
 
 final Map<IconData, String> _iconGlyphs = {
+  Icons.bolt_rounded: 'bolt',
+  for (final i in [Icons.emoji_events_rounded, Icons.emoji_events_outlined]) i: 'trophy',
   for (final i in [CupertinoIcons.home, CupertinoIcons.house_fill, Icons.home_outlined, Icons.home_rounded,
     Icons.dashboard_outlined, Icons.dashboard_rounded, Icons.space_dashboard_outlined, Icons.space_dashboard_rounded])
     i: 'home',
@@ -159,7 +178,10 @@ Path _pathOf(String name) => _parsed.putIfAbsent(name, () {
     });
 
 class KitLineIcon extends StatelessWidget {
-  const KitLineIcon(this.glyph, {super.key, required this.size, required this.color, this.stroke = 1.9});
+  const KitLineIcon(this.glyph, {super.key, required this.size, required this.color, this.stroke = 1.9, this.fill = false});
+
+  /// Filled in the same colour too (a crown, a star).
+  final bool fill;
 
   final String glyph;
   final double size;
@@ -172,13 +194,14 @@ class KitLineIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!hasKitLineGlyph(glyph)) return SizedBox(width: size, height: size);
     return ExcludeSemantics(
-      child: SizedBox(width: size, height: size, child: CustomPaint(painter: _LinePainter(_pathOf(glyph), color, stroke))),
+      child: SizedBox(width: size, height: size, child: CustomPaint(painter: _LinePainter(_pathOf(glyph), color, stroke, fill))),
     );
   }
 }
 
 class _LinePainter extends CustomPainter {
-  _LinePainter(this.path, this.color, this.stroke);
+  _LinePainter(this.path, this.color, this.stroke, this.fill);
+  final bool fill;
   final Path path;
   final Color color;
   final double stroke;
@@ -187,6 +210,7 @@ class _LinePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final k = size.width / 24;
     canvas.scale(k);
+    if (fill) canvas.drawPath(path, Paint()..color = color);
     canvas.drawPath(
       path,
       Paint()
@@ -200,5 +224,5 @@ class _LinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LinePainter o) => o.path != path || o.color != color || o.stroke != stroke;
+  bool shouldRepaint(_LinePainter o) => o.path != path || o.color != color || o.stroke != stroke || o.fill != fill;
 }

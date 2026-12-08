@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -346,7 +347,7 @@ class BubbleReviewPanel extends StatelessWidget {
       AppButton.secondary(label: t('طبّق واكتشف من جديد', 'Apply and detect again'), icon: Icons.auto_fix_high_rounded, expand: true, busy: busy, onPressed: busy ? null : onDetect),
       if (data.rounds > 1) ...[
         const SizedBox(height: AppSpace.xxs),
-        AppButton.ghost(label: t('تراجع', 'Undo'), icon: Icons.undo_rounded, expand: true, onPressed: busy ? null : onUndo),
+        AppButton.ghost(label: t('تراجع', 'Undo'), icon: DirIcons.undo, expand: true, onPressed: busy ? null : onUndo),
       ],
     ]);
     final unsureCard = data.unsure.isEmpty

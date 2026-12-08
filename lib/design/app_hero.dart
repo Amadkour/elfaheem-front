@@ -720,9 +720,12 @@ class AppHero extends StatelessWidget {
       children.add(const SizedBox(height: AppSpace.md));
       children.add(wide
           ? Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: a)
-          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (var i = 0; i < a.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.xs), a[i]],
-            ]));
+          // one action keeps its own width at the start (`.k-hero .k-btn`); two stack full width
+          : a.length == 1
+              ? Align(alignment: AlignmentDirectional.centerStart, child: a.single)
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (var i = 0; i < a.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.xs), a[i]],
+                ]));
     }
 
     Widget body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children);

@@ -23,6 +23,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppChoiceChip, AppField, AppNumberField, AppSheetHeader, showAppSheet;
@@ -653,7 +654,7 @@ class OrgPartPicker extends StatelessWidget {
               Expanded(
                 child: Text(cur.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
               ),
-              Text('${index + 1}/${parts.length}', style: AppType.meta(context)),
+              Text(appDigits('${index + 1}/${parts.length}'), style: AppType.meta(context)),
               const SizedBox(width: AppSpace.xxs),
               Icon(Icons.expand_more_rounded, size: 22, color: c.textMedium),
             ]),

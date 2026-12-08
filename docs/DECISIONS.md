@@ -6451,3 +6451,7 @@ The selected `AppChip` is the accent on the teacher pages and the area ink in a 
 ## D-2251 — The bookcase's spines on a phone are a full touch target, in an ink that reads · 2026-12-08 · accepted
 
 The design draws a phone spine 28 px wide with 5 between, too narrow to tap one book and not its neighbour. A phone spine is 40 px with 8 before it (the desktop's proportions), and that gap belongs to the book's tap area: 48 px. The case holds fewer books a shelf; the "+N" spine takes the rest. The title and the progress bar keep the subject's `fg` where it reaches 4.5:1 on the spine's colour and take `appInkOnFill` where it does not (white on mint is 2.3:1).
+
+## D-2252 — Kit round p6, part two: phone gutter, link button, danger badge, undo, rings · 2026-12-08 · accepted
+
+Read from `kit.css`: the phone page gutter is 12 (`AppSpace.gutter`), `AppButton.link` is the ghost button that reads as a link, `AppTabs(onHero:)` is the glass strip on a hero, `AppEmpty(hot:)` / `AppSuccess(hot:)` take the orange button, `AppIconBox(glyph:)` and `AppSwitchTile(glyph:)` draw the line glyphs, and a lone hero action keeps its own width on a phone. Under the gradient kit a danger `AppStatusBadge` is words only, as drawn: the words carry the meaning, not the colour. `DirIcons.undo` ("take back", "refund", "take it all off") is not mirrored in RTL, as the design draws it; an editor's undo / redo PAIR keeps Material's mirroring icons. A ring's arc is darkened to 3:1 on its track (WCAG 1.4.11), a deviation from the design's pale arcs.

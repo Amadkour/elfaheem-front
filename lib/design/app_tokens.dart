@@ -24,7 +24,7 @@
 //               figure · figureLarge) mapped onto the theme's styles; display → section are EDITORIAL (Amiri /
 //               Playfair Display, AppFonts.editorial, D-611, D-631) unless the person chose "Headings: Same as text"
 //   AppWidth    the page-width roles (D-304): form 600 · reading 860 · content 1120 · wide 1440 · full, plus the
-//               responsive side gutter (AppSpace.gutter: 16 phone · 24 above); `AppWidthBox` / `BasePage(width:)` apply them
+//               responsive side gutter (AppSpace.gutter: 12 phone · 24 above); `AppWidthBox` / `BasePage(width:)` apply them
 // The whole system (gradient rules, components, examples) is described in lib/design/README.md.
 library;
 
@@ -56,8 +56,8 @@ abstract final class AppSpace {
   /// The widest step: between the big parts of a page on wide screens, above a hero on desktop.
   static const double xxxl = 64;
 
-  /// The page gutter: 16 on phones, 24 from tablet width.
-  static double gutter(double width) => width < 600 ? md : lg;
+  /// The page gutter: 12 on phones (`.k-body` in kit.css), 24 from tablet width.
+  static double gutter(double width) => width < 600 ? sm : lg;
 
   static const EdgeInsets card = EdgeInsets.all(md);
 

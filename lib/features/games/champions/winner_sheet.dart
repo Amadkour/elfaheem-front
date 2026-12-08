@@ -16,12 +16,18 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPopIn, appMotionOff;
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
+import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/champions/champions_models.dart';
 import 'package:flutter_education_app/features/games/champions/trophy.dart';
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
-import 'package:flutter_education_app/features/games/learner/coupon_unlock_card.dart';
+import 'package:flutter_education_app/features/games/learner/coupon_unlock_card.dart' show unlockProgressText;
+import 'package:flutter_education_app/features/games/learner/games_kit.dart';
+import 'package:flutter_education_app/features/games/learner/games_owl.dart';
 import 'package:flutter_education_app/main.dart' show navigatorKey;
 import 'package:flutter_education_app/features/rewards/rewards_api.dart';
 import 'package:flutter_education_app/features/rewards/rewards_models.dart';
@@ -62,8 +68,8 @@ String winnerHeadline(HomeChampion w) {
     return w.weekly ? t('ما شاء الله، أنت بطل الأسبوع', 'Masha\'Allah, you are this week\'s champion') : t('ما شاء الله، أنت بطل اليوم', 'Masha\'Allah, you are today\'s champion');
   }
   return w.weekly
-      ? t('ما شاء الله، أنت في المركز ${w.rank} هذا الأسبوع', 'Masha\'Allah, you came number ${w.rank} this week')
-      : t('ما شاء الله، أنت في المركز ${w.rank} اليوم', 'Masha\'Allah, you came number ${w.rank} today');
+      ? t('ما شاء الله، أنت في المركز ${appNumber(w.rank)} هذا الأسبوع', 'Masha\'Allah, you came number ${w.rank} this week')
+      : t('ما شاء الله، أنت في المركز ${appNumber(w.rank)} اليوم', 'Masha\'Allah, you came number ${w.rank} today');
 }
 
 /// "Everyone · 22 Nov 2026" (the period's first day; a week names its first day too).
@@ -91,6 +97,7 @@ class _WinnerSheet extends StatefulWidget {
 
 class _WinnerSheetState extends State<_WinnerSheet> {
   Coupon? _coupon;
+  String? _link;
 
   @override
   void initState() {
@@ -100,123 +107,190 @@ class _WinnerSheetState extends State<_WinnerSheet> {
       widget.api.mine().then((r) {
         if (!mounted) return;
         final c = r.coupons.where((c) => c.id == id).firstOrNull;
-        if (c != null) setState(() => _coupon = c);
+        final link = r.referralOn && !referralOff() ? r.referral?.link : null;
+        if (c != null) {
+          setState(() {
+            _coupon = c;
+            _link = link;
+          });
+        }
       }).catchError((_) {});
     }
   }
 
   @override
-  Widget build(BuildContext context) => AppSheetContent(
-        title: championTitle(widget.win),
-        icon: Icons.emoji_events_rounded,
-        tone: AppTone.gold,
-        children: [
-          WinnerSheetBody(
-            win: widget.win,
-            coupon: _coupon,
-            onUse: widget.onUse == null
-                ? null
-                : () {
-                    Navigator.of(context).pop();
-                    widget.onUse!();
-                  },
-            onHall: widget.onHall == null
-                ? null
-                : () {
-                    Navigator.of(context).pop();
-                    widget.onHall!();
-                  },
-          ),
-        ],
-      );
+  Widget build(BuildContext context) {
+    VoidCallback? leave(VoidCallback? go) => go == null
+        ? null
+        : () {
+            Navigator.of(context).pop();
+            go();
+          };
+    final use = leave(widget.onUse), hall = leave(widget.onHall);
+    return AppSheetContent(
+      title: t('جائزة البطل', 'The champion\'s prize'),
+      footer: WinnerSheetActions.any(widget.win, use, hall)
+          ? WinnerSheetActions(win: widget.win, coupon: _coupon, onUse: use, onHall: hall)
+          : null,
+      children: [WinnerSheetBody(win: widget.win, coupon: _coupon, inviteLink: _link)],
+    );
+  }
 }
 
-class WinnerSheetBody extends StatelessWidget {
-  const WinnerSheetBody({super.key, required this.win, this.coupon, this.onUse, this.onHall, this.burst = true});
+/// The sheet's pinned buttons (`.k-df`): the orange "Invite friends" (a locked coupon) or "Use it", and the hall.
+class WinnerSheetActions extends StatelessWidget {
+  const WinnerSheetActions({super.key, required this.win, this.coupon, this.onUse, this.onHall});
 
   final HomeChampion win;
   final Coupon? coupon;
   final VoidCallback? onUse, onHall;
+
+  static bool _issued(HomeChampion w) => w.rewardStatus == 'issued' && !couponsOff();
+  static bool any(HomeChampion w, VoidCallback? use, VoidCallback? hall) => hall != null || (use != null && _issued(w));
+
+  @override
+  Widget build(BuildContext context) {
+    final locked = coupon?.status == 'locked';
+    final use = _issued(win) && onUse != null
+        ? AppButton.hot(
+            key: const ValueKey('champions.winner.use'),
+            label: locked ? t('ادعُ أصدقاءك', 'Invite friends') : t('استخدمها', 'Use it'),
+            glyph: locked ? 'share' : 'gift',
+            expand: true,
+            onPressed: onUse,
+          )
+        : null;
+    final hall = onHall == null
+        ? null
+        : AppButton.ghost(
+            key: const ValueKey('champions.winner.hall'),
+            label: t('لوحة الأبطال', 'Hall of Champions'),
+            expand: use == null,
+            onPressed: onHall,
+          );
+    if (use == null || hall == null) return use ?? hall ?? const SizedBox.shrink();
+    return Row(children: [Expanded(child: use), const SizedBox(width: AppSpace.sm), Flexible(child: hall)]);
+  }
+}
+
+/// Stu2Games `sheet-win`: the crowned owl, the headline, the coupon ticket, then what opens it and my invite link.
+class WinnerSheetBody extends StatelessWidget {
+  const WinnerSheetBody({super.key, required this.win, this.coupon, this.inviteLink, this.burst = true});
+
+  final HomeChampion win;
+  final Coupon? coupon;
+
+  /// My invite link, shown while the coupon waits for friends.
+  final String? inviteLink;
   final bool burst;
+
+  static const double _owl = 120;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final gold = AppBlockColors.of(context, AppBlockTone.gold);
     final issued = win.rewardStatus == 'issued' && !couponsOff();
     final pending = win.rewardStatus == 'pending';
-    final disc = AppTouch.primary * 2;
+    final k = coupon;
+    final waits = issued && k != null && k.hasUnlock && k.status == 'locked';
+    final need = k?.unlockNeed ?? 0;
+    final have = (k?.unlockHave ?? 0).clamp(0, need);
     return Column(key: const ValueKey('champions.winner'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Center(
         child: SizedBox(
-          width: disc * 1.6,
-          height: disc * 1.2,
+          width: _owl * 1.8,
+          height: _owl * 1.15,
           child: Stack(alignment: Alignment.center, children: [
             if (burst) const Positioned.fill(child: WinnerBurst()),
-            AppPopIn(
-              child: Container(
-                width: disc,
-                height: disc,
-                decoration: BoxDecoration(
-                  color: gold.surface,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: gold.border ?? c.divider, width: AppBorder.strong),
-                ),
-                child: Icon(Icons.emoji_events_rounded, size: AppIconSize.xl * 1.5, color: appToneColor(context, AppTone.gold)),
-              ),
-            ),
+            const AppPopIn(child: GamesOwl(equipped: {'hat': 'crown', 'outfit': 'scarf'}, width: _owl, accent: AppAccent.pink)),
           ]),
         ),
       ),
-      AppSpace.gapSm,
+      AppSpace.gapMd,
       Semantics(
         header: true,
         liveRegion: true,
-        child: Text(winnerHeadline(win), textAlign: TextAlign.center, style: AppType.headline(context)),
+        child: Text(winnerHeadline(win),
+            textAlign: TextAlign.center, style: StuHomeType.cardTitle(context).copyWith(fontSize: 22, color: c.textDark)),
       ),
       AppSpace.gapXs,
       Text(winnerScopeLine(win), textAlign: TextAlign.center, style: AppType.meta(context)),
-      AppSpace.gapMd,
-      if (issued && coupon != null && coupon!.hasUnlock && coupon!.status == 'locked')
-        CouponUnlockCard(coupon: coupon!)
-      else if (issued)
-        AppCard(
-          key: const ValueKey('champions.winner.coupon'),
-          child: Row(children: [
-            Icon(Icons.local_offer_rounded, color: c.primary),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(coupon?.valueText ?? t('قسيمة خصم في مكافآتي', 'A discount coupon in My rewards'), style: AppType.bodyStrong(context)),
-                if (coupon?.expiresAt != null)
-                  Text(t('صالحة حتى ${AppTime.date(coupon!.expiresAt!)}', 'Valid until ${AppTime.date(coupon!.expiresAt!)}'),
-                      style: AppType.meta(context)),
-              ]),
-            ),
-          ]),
-        )
-      else if (pending)
+      if (issued) ...[AppSpace.gapMd, _PrizeTicket(key: const ValueKey('champions.winner.coupon'), coupon: k)],
+      if (waits) ...[
+        AppSpace.gapMd,
+        Text(
+          t('ادعُ ${countText(need, ar1: 'صديقًا واحدًا', ar2: 'صديقين', arFew: '{n} أصدقاء', arMany: '{n} صديقًا', en1: '', en: '')} لتفتحها',
+              'Invite $need friends to unlock it'),
+          style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700),
+        ),
+        AppSpace.gapSm,
+        AppProgressBar(value: need <= 0 ? 1 : have / need),
+        AppSpace.gapSm,
+        Text(unlockProgressText(have, need), style: AppType.meta(context)),
+        if (inviteLink != null) ...[AppSpace.gapMd, GmCodeBox(text: inviteLink!, small: true)],
+      ] else if (pending) ...[
+        AppSpace.gapMd,
         Text(t('مكافأتك قيد المراجعة، وتصلك عند اعتمادها.', 'Your reward is being checked; it reaches you once approved.'),
             textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium)),
-      AppSpace.gapLg,
-      if (issued && onUse != null)
-        AppButton.primary(
-          key: const ValueKey('champions.winner.use'),
-          label: coupon?.status == 'locked' ? t('ادعُ أصدقاءك لفتحها', 'Invite friends to unlock it') : t('استخدمها', 'Use it'),
-          icon: coupon?.status == 'locked' ? Icons.person_add_alt_1_rounded : Icons.local_offer_rounded,
-          expand: true,
-          onPressed: onUse,
-        ),
-      if (onHall != null) ...[
-        if (issued && onUse != null) AppSpace.gapXs,
-        AppButton.ghost(
-          key: const ValueKey('champions.winner.hall'),
-          label: t('افتح لوحة الأبطال', 'Open the Hall of Champions'),
-          expand: true,
-          onPressed: onHall,
-        ),
       ],
     ]);
+  }
+}
+
+/// `.gm-coupon`: the dashed sun ticket, the value on the stub at the start, then what it is for and its state.
+class _PrizeTicket extends StatelessWidget {
+  const _PrizeTicket({super.key, this.coupon});
+
+  final Coupon? coupon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final sun = c.kit.accent(AppAccent.sun);
+    final k = coupon;
+    final locked = k?.status == 'locked';
+    final end = k == null ? null : (locked ? k.unlockDeadline : k.expiresAt);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.tile),
+      child: CustomPaint(
+        foregroundPainter: GmDashed(color: sun.color, radius: AppRadius.tile, width: AppBorder.focus),
+        child: ColoredBox(
+          color: Color.lerp(c.cardBg, sun.tint, .5)!,
+          child: IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(
+                constraints: const BoxConstraints(minWidth: 110),
+                padding: const EdgeInsets.all(AppSpace.md),
+                decoration: BoxDecoration(gradient: gmGradient(context, sun)),
+                child: k == null
+                    ? Center(child: KitLineIcon('gift', size: AppIconSize.xl, color: sun.ink))
+                    : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Text(appDigits(k.stubValue), maxLines: 1, style: AppType.figureLarge(context).copyWith(fontSize: 30, fontWeight: FontWeight.w700, color: sun.ink)),
+                        Text(k.stubWord, style: AppType.meta(context).copyWith(color: sun.ink)),
+                      ]),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpace.md),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text(k == null || (k.courseIds ?? const []).isNotEmpty ? t('قسيمة خصم في مكافآتي', 'A discount coupon in My rewards') : t('قسيمة على أي دورة', 'A coupon for any course'),
+                        style: AppType.row(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark)),
+                    if (end != null) ...[
+                      const SizedBox(height: AppSpace.xxs),
+                      Text(t('صالحة حتى ${AppTime.date(end)}', 'Valid until ${AppTime.date(end)}'), style: AppType.meta(context)),
+                    ],
+                    if (locked) ...[
+                      const SizedBox(height: AppSpace.xxs),
+                      GmTag(text: t('مقفلة', 'Locked'), glyph: 'lock', tone: sun),
+                    ],
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 }
 

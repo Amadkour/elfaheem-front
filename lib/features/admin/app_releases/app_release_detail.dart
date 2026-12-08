@@ -19,6 +19,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 
 import '../../../config/app_config.dart';
 import '../../../config/theme/theme_config_provider.dart';
@@ -224,7 +225,7 @@ class AppReleaseDetailPageState extends State<AppReleaseDetailPage> {
     if (_ownSheets) {
       final name = releasePlatformShort(r.platform);
       final pw = await showSupConfirm(context,
-          icon: Icons.undo_rounded,
+          icon: DirIcons.undo,
           danger: true,
           title: t('ترجع في $name عن ${r.label}؟', 'Roll $name back from ${r.label}?'),
           message: t('يُسحب الإصدار ${r.label} من «الأحدث»، ويعود الإصدار المنشور قبله.',
@@ -288,7 +289,7 @@ class AppReleaseDetailPageState extends State<AppReleaseDetailPage> {
         actions: [
           if (r != null && r.canCancel) hero('cancel', t('إلغاء البناء', 'Cancel the build'), Icons.close_rounded, _cancel),
           if (r != null && r.canRetry) hero('retry', t('أعد المحاولة', 'Retry'), Icons.replay_rounded, _retry),
-          if (r != null && r.canRollback) hero('rollback', t('ارجع للإصدار السابق', 'Back to the previous version'), Icons.undo_rounded, _rollback),
+          if (r != null && r.canRollback) hero('rollback', t('ارجع للإصدار السابق', 'Back to the previous version'), DirIcons.undo, _rollback),
         ],
         heroBottom: r == null ? null : ReleaseHeroProgress(release: r),
         body: _error != null && r == null

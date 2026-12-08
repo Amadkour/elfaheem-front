@@ -980,7 +980,7 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
         padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
         child: TextField(
           key: const ValueKey('open.number'),
-          controller: _ctl('num', d.numValue),
+          inputFormatters: const [AppLatinDigits()], controller: AppDigitsController(_ctl('num', d.numValue)),
           keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
           decoration: InputDecoration(isDense: true, labelText: t('الرقم الصحيح', 'The right number')),
           onChanged: (v) {

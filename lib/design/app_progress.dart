@@ -65,26 +65,30 @@ class AppProgressRing extends StatelessWidget {
     final v = value.isNaN ? 0.0 : value.clamp(0.0, 1.0);
     final percent = '${(v * 100).round()}%';
     final cc = context.colors;
-    // the tone's ink pushed to AA (4.5) on the card and the page: a pale tone's ink read 4.3
+    // the tone's ink pushed to AA on the card and the page: a pale tone's ink read 4.3
     final style = labelStyle ??
-        AppType.overline(context).copyWith(color: ensureContrast(t.ink, [cc.cardBg, cc.background, if (!cc.isDark) AppTheme.background]), letterSpacing: 0);
+        AppType.overline(context).copyWith(color: ensureContrast(t.ink, [cc.cardBg, cc.background, if (!cc.isDark) AppTheme.background], min: kWcagAaText), letterSpacing: 0);
+    // with a centre, the node is the centre alone: the arc is a drawn part and not the text's ink or background
+    Widget node(Widget child) =>
+        Semantics(label: semanticLabel, value: appDigits(percent), excludeSemantics: true, child: child);
     final Widget? center = label != null
-        ? Text(label!, maxLines: 1, overflow: TextOverflow.ellipsis, style: style, textAlign: TextAlign.center)
+        ? node(Text(label!, maxLines: 1, overflow: TextOverflow.ellipsis, style: style, textAlign: TextAlign.center))
         : showPercent
             ? FittedBox(
                 fit: BoxFit.scaleDown,
                 // the sign sits on the left in Arabic-Indic digits (the design); Latin digits keep "38%"
-                child: AppCountUp(percent, style: style, textDirection: _percentDirection(context)),
+                child: node(AppCountUp(percent, style: style, textDirection: _percentDirection(context))),
               )
             : null;
-    return Semantics(
-      label: semanticLabel,
-      value: appDigits(percent),
-      excludeSemantics: true,
-      child: AppInkRing(
+    final ring = AppInkRing(
         value: v,
-        // the arc is part of the label's pixels (one node): AA against the page keeps "42%" readable over it
-        color: labelStyle == null ? ensureContrast(t.color, [cc.cardBg, cc.background, if (!cc.isDark) AppTheme.background]) : t.color,
+        // a drawn part, not text: 3:1 (WCAG 1.4.11) keeps the tone's own colour; 4.5 turned the orange brown
+        // (a tone a hair under AA goes to AA: the change is not seen, and the digits beside it read)
+        color: labelStyle != null
+            ? t.color
+            : passesContrast(t.color, [cc.cardBg], min: 4)
+                ? ensureContrast(t.color, [cc.cardBg, cc.background, if (!cc.isDark) AppTheme.background])
+                : ensureContrast(t.color, [cc.cardBg], min: kWcagNonText),
         track: t.tint,
         size: size,
         stroke: stroke,
@@ -92,9 +96,9 @@ class AppProgressRing extends StatelessWidget {
         mirror: mirror,
         center: center == null
             ? null
-            : Padding(padding: EdgeInsets.all(stroke + AppBorder.focus), child: center),
-      ),
+            : Padding(padding: EdgeInsets.all(stroke + AppBorder.focus), child: Center(child: center)),
     );
+    return center == null ? node(ring) : ring;
   }
 }
 

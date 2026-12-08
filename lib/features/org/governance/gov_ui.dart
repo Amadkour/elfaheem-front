@@ -7,6 +7,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import '../../admin/admin_common.dart' show Debouncer, SheetHeader, asInt, asMap, asMapList, t;
@@ -137,7 +138,7 @@ IconData govEventIcon(String kind) => switch (kind) {
       'exported' => Icons.file_download_rounded,
       'delegation' => Icons.swap_horiz_rounded,
       'reminder' => Icons.alarm_rounded,
-      'withdrawn' => Icons.undo_rounded,
+      'withdrawn' => DirIcons.undo,
       'reopened' => Icons.refresh_rounded,
       _ => Icons.circle_outlined,
     };

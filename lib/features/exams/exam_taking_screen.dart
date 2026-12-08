@@ -1103,7 +1103,7 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
               child: Semantics(
                 label: t('القيمة', 'Value'),
                 child: TextField(
-                  controller: _text,
+                  inputFormatters: const [AppLatinDigits()], controller: AppDigitsController(_text),
                   enabled: enabled,
                   textDirection: TextDirection.ltr,
                   textAlign: TextAlign.end,

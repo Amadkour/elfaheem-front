@@ -17,6 +17,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_number_field.dart' show AppDigitsController, AppLatinDigits;
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -298,12 +299,12 @@ class _StudioStepperState extends State<StudioStepper> {
             widget.enabled && widget.value > widget.min ? () => _set(widget.value - widget.step) : null),
         Expanded(
           child: TextField(
-            controller: _text,
+            controller: AppDigitsController(_text),
             focusNode: _focus,
             enabled: widget.enabled,
             textAlign: TextAlign.center,
             keyboardType: TextInputType.numberWithOptions(decimal: widget.decimals > 0),
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,\-]'))],
+            inputFormatters: [const AppLatinDigits(), FilteringTextInputFormatter.allow(RegExp(r'[0-9.,\-]'))],
             onSubmitted: _submit,
             style: appText(14, w: FontWeight.w600, c: widget.enabled ? c.textDark : c.textMedium)
                 .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),

@@ -97,7 +97,7 @@ class AgeBandChoices extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.md),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(ageBandShort(b), style: AppType.section(context).copyWith(fontWeight: FontWeight.w700)),
+                  Text(ageBandShort(b), style: AppType.section(context).copyWith(fontSize: 22, fontWeight: FontWeight.w700)),
                   const SizedBox(height: AppSpace.xxs),
                   Text('c1_gm_age_${b.startsWith('18') ? '18' : b.split('-').first}'.tr,
                       textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textMedium)),
@@ -127,9 +127,9 @@ class AgeAskBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        const Center(child: GamesOwl(width: 88)),
-        const SizedBox(height: AppSpace.sm),
-        Text('c1_gm_age_sub'.tr, textAlign: TextAlign.center, style: AppType.body(context)),
+        const Center(child: GamesOwl(width: 120, equipped: {'outfit': 'scarf'})),
+        const SizedBox(height: AppSpace.md),
+        Text('c1_gm_age_sub'.tr, textAlign: TextAlign.center, style: AppType.body(context).copyWith(fontSize: 15, height: 1.8, color: context.colors.textDark)),
         const SizedBox(height: AppSpace.md),
         AgeBandChoices(value: value, onChanged: onChanged),
       ]);
@@ -198,7 +198,8 @@ class GamesSettingsBody extends StatelessWidget {
           final sample = AppButton.ghost(
             key: ValueKey('games.v4.sample.${current!.key}'),
             label: 'c1_gm_sample'.tr,
-            icon: sampling == current.key ? Icons.graphic_eq_rounded : Icons.play_arrow_rounded,
+            glyph: sampling == current.key ? 'sound' : 'playtri',
+            size: AppButtonSize.sm,
             expand: tight,
             onPressed: () => onSample!(current!),
           );
@@ -228,7 +229,7 @@ class GamesSettingsBody extends StatelessWidget {
           builder: (context, muted, _) => AppSwitchTile(
             key: const ValueKey('games.settings.sound'),
             title: 'c1_gm_sounds'.tr,
-            icon: muted ? Icons.volume_off_outlined : Icons.volume_up_outlined,
+            glyph: 'sound',
             value: !muted,
             onChanged: (on) => fb.setMuted(!on),
             padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
@@ -240,7 +241,7 @@ class GamesSettingsBody extends StatelessWidget {
           builder: (context, on, _) => AppSwitchTile(
             key: const ValueKey('games.settings.haptics'),
             title: 'v5_game_haptics'.tr,
-            icon: Icons.vibration_rounded,
+            glyph: 'phone',
             value: on,
             onChanged: fb.setHaptics,
             padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
@@ -257,25 +258,64 @@ class GamesSettingsBody extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: AppSpace.md),
-      Text(t('عن الألعاب', 'About'), style: AppType.section(context)),
-      const SizedBox(height: AppSpace.xs),
-      _Credit(
-        icon: Icons.menu_book_rounded,
-        title: t('نص القرآن: Tanzil.net', 'Quran text: Tanzil.net'),
-        body: t('نص المصحف العثماني من tanzil.net (رخصة المشاع الإبداعي 3.0، بلا تعديل).', 'The Uthmani text from tanzil.net (Creative Commons Attribution 3.0, unchanged).'),
-        action: const TanzilCredit(),
+      const _About(),
+    ]);
+  }
+}
+
+/// "About the games" as one row; the sources and their licences unfold under it.
+class _About extends StatefulWidget {
+  const _About();
+
+  @override
+  State<_About> createState() => _AboutState();
+}
+
+class _AboutState extends State<_About> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Semantics(
+        button: true,
+        expanded: _open,
+        child: InkWell(
+          key: const ValueKey('games.settings.about'),
+          borderRadius: AppRadius.controlAll,
+          onTap: () => setState(() => _open = !_open),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.primary),
+            child: Row(children: [
+              Icon(Icons.info_outline_rounded, size: AppIconSize.md, color: c.textDark),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(child: Text(t('عن الألعاب', 'About the games'), style: AppType.row(context).copyWith(fontWeight: FontWeight.w700))),
+              Icon(_open ? Icons.expand_more_rounded : Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textDark),
+            ]),
+          ),
+        ),
       ),
-      _Credit(
-        icon: Icons.format_quote_rounded,
-        title: t('الحديث', 'Hadith'),
-        body: t('صحيح البخاري وصحيح مسلم من مشروع hadith-api (مشاع عام).', 'Sahih al-Bukhari and Sahih Muslim from the hadith-api project (public domain).'),
-      ),
-      _Credit(
-        icon: Icons.record_voice_over_rounded,
-        title: t('التلاوات', 'Recitations'),
-        body: t('مشاري العفاسي والحصري (المعلّم) من everyayah.com، ومختار الحاج من mp3quran.net. تُبثّ من مصدرها ولا تُعاد استضافتها، وحقوق التلاوة لأصحابها.',
-            'Mishary Alafasy and Al-Husary (Muallim) from everyayah.com, Mukhtar Al-Haj from mp3quran.net. Streamed from their source, never re-hosted; the rights stay with the reciters.'),
-      ),
+      if (_open) ...[
+        const SizedBox(height: AppSpace.xs),
+        _Credit(
+          icon: Icons.menu_book_rounded,
+          title: t('نص القرآن: Tanzil.net', 'Quran text: Tanzil.net'),
+          body: t('نص المصحف العثماني من tanzil.net (رخصة المشاع الإبداعي ${appDigits('3.0')}، بلا تعديل).', 'The Uthmani text from tanzil.net (Creative Commons Attribution 3.0, unchanged).'),
+          action: const TanzilCredit(),
+        ),
+        _Credit(
+          icon: Icons.format_quote_rounded,
+          title: t('الحديث', 'Hadith'),
+          body: t('صحيح البخاري وصحيح مسلم من مشروع hadith-api (مشاع عام).', 'Sahih al-Bukhari and Sahih Muslim from the hadith-api project (public domain).'),
+        ),
+        _Credit(
+          icon: Icons.record_voice_over_rounded,
+          title: t('التلاوات', 'Recitations'),
+          body: t('مشاري العفاسي والحصري (المعلّم) من everyayah.com، ومختار الحاج من mp3quran.net. تُبثّ من مصدرها ولا تُعاد استضافتها، وحقوق التلاوة لأصحابها.',
+              'Mishary Alafasy and Al-Husary (Muallim) from everyayah.com, Mukhtar Al-Haj from mp3quran.net. Streamed from their source, never re-hosted; the rights stay with the reciters.'),
+        ),
+      ],
     ]);
   }
 }
@@ -376,7 +416,6 @@ class _SettingsHostState extends State<_SettingsHost> {
     return AppSheetContent(
       title: t('إعدادات الألعاب', 'Games settings'),
       headerTrailing: const HelpInfoButton(pageId: 'games.settings'),
-      icon: Icons.tune_rounded,
       children: [
         GamesSettingsBody(
         reciters: _reciters,
@@ -415,16 +454,15 @@ Future<V4Profile?> showAgeBandAsk(BuildContext context, {GamesV4Api? api}) {
 
       return AppSheetContent(
         title: t('كم عمرك؟', 'How old are you?'),
+        footer: AppButton.primary(
+          key: const ValueKey('games.v4.age.go'),
+          label: 'c1_gm_age_go'.tr,
+          expand: true,
+          busy: busy,
+          onPressed: band == null || busy ? null : save,
+        ),
         children: [
           AgeAskBody(value: band, onChanged: (b) => set(() => band = b)),
-          const SizedBox(height: AppSpace.lg),
-          AppButton.hot(
-            key: const ValueKey('games.v4.age.go'),
-            label: 'c1_gm_age_go'.tr,
-            expand: true,
-            busy: busy,
-            onPressed: band == null || busy ? null : save,
-          ),
         ],
       );
     }),

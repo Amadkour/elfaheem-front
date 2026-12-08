@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 
 import '../admin/admin_common.dart';
 import 'org_providers.dart' show orgBase;
@@ -150,7 +151,7 @@ class OccurrenceCard extends StatelessWidget {
             ),
           ],
           if (x.canEdit && onUndo != null)
-            TextButton.icon(onPressed: busy ? null : onUndo, icon: const Icon(Icons.undo_rounded, size: AppIconSize.sm), label: Text(t('إلغاء التغيير', 'Undo the change')), style: TextButton.styleFrom(visualDensity: VisualDensity.compact)),
+            TextButton.icon(onPressed: busy ? null : onUndo, icon: const Icon(DirIcons.undo, size: AppIconSize.sm), label: Text(t('إلغاء التغيير', 'Undo the change')), style: TextButton.styleFrom(visualDensity: VisualDensity.compact)),
         ]),
       ]),
     );

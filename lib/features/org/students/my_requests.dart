@@ -21,6 +21,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show bidiIsolate, ltrIsolate;
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
@@ -346,7 +347,7 @@ class MyRequestCard extends StatelessWidget {
             child: AppButton.ghost(
               key: ValueKey('my_requests.withdraw.${r.id}'),
               label: t('اسحب الطلب', 'Withdraw'),
-              icon: Icons.undo_rounded,
+              icon: DirIcons.undo,
               busy: busy,
               onPressed: busy ? null : onWithdraw,
             ),

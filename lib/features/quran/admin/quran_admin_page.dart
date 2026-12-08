@@ -25,6 +25,7 @@ import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_bidi.dart' show AutoDirText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/features/admin/adm_frame.dart';
 import 'package:flutter_education_app/features/admin/adm_kit.dart' show AdmPage;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry, t;
@@ -361,7 +362,7 @@ class QuranAdminTeacherCard extends StatelessWidget {
                   key: ValueKey('quran.admin.draft.${p.userId}'),
                   value: 0,
                   child: Row(children: [
-                    const Icon(Icons.undo_rounded, size: AppIconSize.md),
+                    const Icon(DirIcons.undo, size: AppIconSize.md),
                     const SizedBox(width: AppSpace.sm),
                     Flexible(child: Text(t('إعادة للمسودة', 'Return to draft'))),
                   ]),

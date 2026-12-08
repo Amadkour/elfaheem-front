@@ -11,6 +11,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
@@ -389,7 +390,7 @@ class _Suggestion extends StatelessWidget {
             const SizedBox(width: AppSpace.xs),
             Expanded(child: Text(p.criterion, textDirection: _dirOf(p.criterion), style: AppType.body(context))),
             const SizedBox(width: AppSpace.xs),
-            Text('${essayNum(p.suggested)} / ${essayNum(p.points)}', style: AppType.label(context)),
+            Text(appDigits('${essayNum(p.suggested)} / ${essayNum(p.points)}'), style: AppType.label(context)),
           ]),
         ],
         if (s.found.isNotEmpty || s.missing.isNotEmpty) ...[

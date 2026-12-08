@@ -5,6 +5,7 @@ library;
 
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -173,7 +174,7 @@ class _GradeMarkTileState extends State<GradeMarkTile> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${t('سؤال', 'Q')} ${p.questionNo ?? p.fieldId}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-            Text('${markNumberText(p.value)} / ${markNumberText(p.max)}$conf',
+            Text(appDigits('${markNumberText(p.value)} / ${markNumberText(p.max)}$conf'),
                 maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.figure(context).copyWith(color: p.ok ? c.textDark : danger)),
             if (!p.ok) Text(p.status == 'above_max' ? t('أكبر من الحد الأقصى', 'Above the maximum') : t('غير مقروءة', 'Unreadable'), style: AppType.meta(context).copyWith(color: danger)),
           ]),

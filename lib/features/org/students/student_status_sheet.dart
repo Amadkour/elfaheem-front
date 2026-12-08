@@ -17,6 +17,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import '../../admin/admin_common.dart' show t;
@@ -821,7 +822,7 @@ class _UndoSheetState extends State<_UndoSheet> {
   @override
   Widget build(BuildContext context) => AppSheetContent(
         title: t('التراجع عن هذا التغيير؟', 'Undo this change?'),
-        icon: Icons.undo_rounded,
+        icon: DirIcons.undo,
         tone: AppTone.warning,
         children: [
           UndoStatusView(title: widget.title, reason: _reason, busy: _busy, error: _error, onSubmit: _submit),
@@ -872,7 +873,7 @@ class UndoStatusView extends StatelessWidget {
       AppButton.danger(
         key: const ValueKey('students.undo.save'),
         label: t('تراجع', 'Undo'),
-        icon: Icons.undo_rounded,
+        icon: DirIcons.undo,
         busy: busy,
         expand: true,
         onPressed: onSubmit,

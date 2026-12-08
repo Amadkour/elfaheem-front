@@ -324,7 +324,10 @@ class GameProgressRow {
 
 /// `GET /me/games/progress` (the student's own report).
 class GamesReport {
-  const GamesReport({this.games = const [], this.badges = const [], this.plays = 0, this.stars = 0, this.gamesPlayed = 0, this.perfect = 0});
+  const GamesReport({this.games = const [], this.badges = const [], this.plays = 0, this.stars = 0, this.gamesPlayed = 0, this.perfect = 0, this.minutes = const []});
+
+  /// Minutes played per day, oldest first (`minutes_by_day`; empty while the server does not send it).
+  final List<(DateTime day, int minutes)> minutes;
 
   final List<GameProgressRow> games;
   final List<GameBadge> badges;
@@ -351,6 +354,10 @@ class GamesReport {
       stars: _i(t['stars']),
       gamesPlayed: _i(t['games']),
       perfect: _i(t['perfect']),
+      minutes: [
+        for (final d in _l(m['minutes_by_day']))
+          if (_d(d['day']) case final DateTime day) (day, _i(d['minutes'])),
+      ],
     );
   }
 }

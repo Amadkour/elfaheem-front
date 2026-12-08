@@ -12,6 +12,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData, rootBundle
 import 'package:flutter_education_app/core/display/lazy_fonts.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/primary_button.dart';
@@ -1179,7 +1180,7 @@ class ReportItemTile extends StatelessWidget {
           ),
           IconButton(
             tooltip: removed ? t('إرجاع', 'Restore') : t('استبعاد', 'Remove'),
-            icon: Icon(removed ? Icons.undo_rounded : Icons.close_rounded, color: removed ? c.primary : c.textLight),
+            icon: Icon(removed ? DirIcons.undo : Icons.close_rounded, color: removed ? c.primary : c.textLight),
             onPressed: onToggle,
           ),
         ]),

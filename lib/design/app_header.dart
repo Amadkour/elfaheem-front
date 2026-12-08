@@ -506,8 +506,9 @@ extension on AppHeader {
       child: Material(
         color: c.background,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (color == null && tabs == null && hero == null)
-            // the owner's sketch (D-1900 v3): the bar's waves hang under it, over the page's top
+          if (color == null && tabs == null && hero == null && !c.kit.gradient)
+            // the owner's sketch (D-1900 v3): the bar's waves hang under it, over the page's top. A gradient kit's
+            // heads end straight (v11): a wave would be a second gradient, a seam under the bar
             Stack(clipBehavior: Clip.none, children: [
               bar,
               const Positioned(left: 0, right: 0, bottom: 0, child: _PhoneWave()),

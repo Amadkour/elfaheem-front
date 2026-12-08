@@ -14,6 +14,7 @@ import 'package:flutter_education_app/config/app_config.dart' show translate;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
 import 'package:flutter_education_app/features/games/core/game_input.dart' show gameTouchLikely;
 import 'package:flutter_education_app/features/games/shell/game_scene.dart' show gt;
 import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
@@ -59,6 +60,29 @@ class GamePauseSheet extends StatelessWidget {
         );
     return AppSheetContent(
       title: translate('v5_game_paused'),
+      // the design's footer: Resume wide, Leave beside it in the danger ink
+      footer: Row(children: [
+        Expanded(
+          flex: 3,
+          child: AppButton.primary(
+            key: const ValueKey('games.pause.resume'),
+            label: translate('v5_game_resume'),
+            glyph: 'playtri',
+            expand: true,
+            onPressed: () => close(GamePauseChoice.resume),
+          ),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          flex: 2,
+          child: AppButton.danger(
+            key: const ValueKey('games.pause.quit'),
+            label: translate('v5_game_quit'),
+            expand: true,
+            onPressed: () => close(GamePauseChoice.quit),
+          ),
+        ),
+      ]),
       children: [
         // the design's pause head: a 70 round mark on the primary tint, the title, the kept-score line
         Column(children: [
@@ -66,7 +90,8 @@ class GamePauseSheet extends StatelessWidget {
             width: 70,
             height: 70,
             decoration: BoxDecoration(shape: BoxShape.circle, color: tone.tint),
-            child: Icon(Icons.pause_rounded, size: AppIconSize.xl - 2, color: tone.color),
+            alignment: Alignment.center,
+            child: KitLineIcon('pause', size: AppIconSize.xl - 2, color: tone.color),
           ),
           const SizedBox(height: AppSpace.xs - AppSpace.hair),
           Text(translate('v5_game_paused'), style: AppType.bodyStrong(context).copyWith(fontSize: 18, color: c.textDark)),
@@ -82,7 +107,7 @@ class GamePauseSheet extends StatelessWidget {
             builder: (context, muted, _) => AppSwitchTile(
               key: const ValueKey('games.pause.sound'),
               title: translate('v5_game_sound'),
-              icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+              glyph: 'sound',
               value: !muted,
               onChanged: (on) => fb.setMuted(!on),
               padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
@@ -94,7 +119,7 @@ class GamePauseSheet extends StatelessWidget {
             builder: (context, on, _) => AppSwitchTile(
               key: const ValueKey('games.pause.haptics'),
               title: translate('v5_game_haptics'),
-              icon: Icons.vibration_rounded,
+              glyph: 'phone',
               value: on,
               onChanged: fb.setHaptics,
               padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
@@ -111,30 +136,6 @@ class GamePauseSheet extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.sm),
         ],
-        // the design's footer: Resume wide and forward, Leave beside it
-        Row(children: [
-          Expanded(
-            flex: 3,
-            child: AppButton.hot(
-              key: const ValueKey('games.pause.resume'),
-              label: translate('v5_game_resume'),
-              icon: Icons.play_arrow_rounded,
-              expand: true,
-              onPressed: () => close(GamePauseChoice.resume),
-            ),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            flex: 2,
-            child: AppButton.secondary(
-              key: const ValueKey('games.pause.quit'),
-              label: translate('v5_game_quit'),
-              expand: true,
-              onPressed: () => close(GamePauseChoice.quit),
-            ),
-          ),
-        ]),
-        const SizedBox(height: AppSpace.xs),
       ],
     );
   }

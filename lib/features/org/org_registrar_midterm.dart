@@ -204,7 +204,7 @@ class _MidtermCard extends StatelessWidget {
         : Semantics(
             label: t('درجة منتصف الفصل لـ ${r.shown}', 'Midterm mark for ${r.shown}'),
             child: TextField(
-              controller: controller,
+              inputFormatters: const [AppLatinDigits()], controller: AppDigitsController.maybe(controller),
               enabled: enabled,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               textAlign: TextAlign.center,

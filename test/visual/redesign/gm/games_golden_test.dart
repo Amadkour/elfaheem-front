@@ -12,14 +12,20 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_filters.dart';
 import 'package:flutter_education_app/features/games/champions/champions_models.dart';
 import 'package:flutter_education_app/features/games/champions/champions_page.dart';
+import 'package:flutter_education_app/features/games/champions/winner_sheet.dart';
 import 'package:flutter_education_app/features/games/content/games_v4_api.dart';
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
 import 'package:flutter_education_app/features/games/games_models.dart';
+import 'package:flutter_education_app/features/games/core/age_theme.dart';
+import 'package:flutter_education_app/features/games/games_progress.dart';
 import 'package:flutter_education_app/features/games/games_tab.dart';
 import 'package:flutter_education_app/features/games/learner/challenges.dart';
 import 'package:flutter_education_app/features/games/learner/games_home_v4.dart';
 import 'package:flutter_education_app/features/games/learner/games_settings_sheet.dart';
+import 'package:flutter_education_app/features/games/learner/wardrobe.dart';
+import 'package:flutter_education_app/features/games/shell/game_pause.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
+import 'package:flutter_education_app/features/rewards/rewards_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../kit_golden_harness.dart';
@@ -167,10 +173,58 @@ class _Api extends GamesV4Api {
 }
 
 /// A sheet as it stands on a phone, or a 560 dialog on the web.
-Widget _sheet(String title, Widget body) => SdArea(
+Widget _sheet(String title, Widget body, {Widget? footer}) => SdArea(
       area: AppArea.games,
-      child: Center(child: SizedBox(width: 560, child: AppSheetContent(title: title, children: [body]))),
+      child: Center(child: SizedBox(width: 560, child: AppSheetContent(title: title, footer: footer, children: [body]))),
     );
+
+GamesReport _report() => GamesReport.fromJson({
+      'totals': {'plays': 46, 'stars': 84, 'games': 12, 'perfect': 9},
+      'games': [
+        for (final (i, g) in [('ضرب العشرات', 3, 10), ('جدول الضرب', 3, 9), ('فرسان الإعراب', 2, 8), ('صاروخ الكسور', 2, 7), ('ذاكرة العناصر', 1, 6)].indexed)
+          {'game_id': i + 1, 'key': 'g$i', 'engine': const ['quiz', 'quiz', 'match', 'quiz', 'memory'][i], 'title_ar': g.$1, 'title_en': g.$1, 'best_score': g.$3, 'best_max': 10, 'stars': g.$2, 'plays': 4, 'attempts': 4},
+      ],
+      'badges': [
+        for (final (i, b) in [('أول لعبة', 'play', true), ('عشرون لعبة', 'medal', true), ('علامة كاملة', 'star', true), ('خمسون نجمة', 'star', true), ('بطل يوم', 'trophy', false), ('مئة نجمة', 'star', false)].indexed)
+          {'key': 'b$i', 'name_ar': b.$1, 'name_en': b.$1, 'icon': b.$2, 'earned_at': b.$3 ? '2026-12-01T10:00:00' : null},
+      ],
+      'minutes_by_day': [
+        for (final (i, m) in const [12, 18, 8, 22, 14, 26, 10].indexed) {'day': DateTime.utc(2026, 12, 1 + i).toIso8601String(), 'minutes': m},
+      ],
+    });
+
+Widget _wardrobe({String? pick}) {
+  final items = [
+    for (final (k, s, n, p, own, lock) in <(String, String, String, int, bool, Map<String, dynamic>?)>[
+      ('hat_explorer', 'hat', 'قبعة المستكشف', 30, true, null),
+      ('hat_crown', 'hat', 'تاج البطل', 0, false, {'type': 'champion', 'count': 1, 'have': 0}),
+      ('hat_cap', 'hat', 'قبعة رياضية', 120, false, null),
+      ('hat_helmet', 'hat', 'خوذة الفضاء', 450, false, null),
+      ('outfit_scarf', 'outfit', 'وشاح', 60, true, null),
+      ('vehicle_rocket', 'vehicle', 'صاروخ', 80, false, null),
+      ('trail_stars', 'trail', 'أثر النجوم', 40, false, null),
+    ])
+      V4CosmeticItem({'key': k, 'slot': s, 'name_ar': n, 'name_en': n, 'price_coins': p, 'owned': own, 'equipped': k == 'hat_explorer', 'locked': lock}),
+  ];
+  return SdArea(
+    area: AppArea.games,
+    child: Builder(
+      builder: (context) => WardrobeView(
+        coins: 320,
+        items: items,
+        equipped: const {'hat': 'hat_explorer'},
+        theme: AgeTheme.build(GameAge.fromBand('14-17')),
+        tryOn: pick == null ? const {} : {'hat': pick},
+        onBuy: (_) {},
+        onTry: (_) {},
+        onEquip: (_) {},
+        onTakeOffAll: () {},
+      ),
+    ),
+  );
+}
+
+const _win = HomeChampion(championId: 5, periodKind: 'daily', rank: 1, rewardStatus: 'issued', couponId: 9);
 
 void main() {
   late StorageService storage;
@@ -181,7 +235,7 @@ void main() {
 
   testWidgets('home', (t) => render(t, 'gm_home', _homePage));
   testWidgets('home quick', (t) => render(t, 'gm_home_quick', () => _homePage(quick: true)));
-  testWidgets('age', (t) => render(t, 'gm_age', () => _sheet('كم عمرك؟', AgeAskBody(value: '14-17', onChanged: (_) {}))));
+  testWidgets('age', (t) => render(t, 'gm_age', () => _sheet('كم عمرك؟', AgeAskBody(value: '14-17', onChanged: (_) {}), footer: AppButton.primary(label: 'لنبدأ', expand: true, onPressed: () {}))));
   testWidgets(
       'settings',
       (t) => render(
@@ -200,5 +254,16 @@ void main() {
               ))));
   testWidgets('champions', (t) => render(t, 'gm_champions', _champions));
   testWidgets('champions empty', (t) => render(t, 'gm_champions_empty', () => _champions(empty: true)));
+  testWidgets('progress', (t) => render(t, 'gm_progress', () => SdArea(area: AppArea.games, child: GamesProgressView(report: _report()))));
+  testWidgets('wardrobe', (t) => render(t, 'gm_wardrobe', _wardrobe));
+  testWidgets('wardrobe pick', (t) => render(t, 'gm_wardrobe_pick', () => _wardrobe(pick: 'hat_helmet')));
+  testWidgets('pause', (t) => render(t, 'gm_pause', () => const SdArea(area: AppArea.games, child: Center(child: SizedBox(width: 560, child: GamePauseSheet(score: 140, progress: '٥ من ١٠', canRestart: true, showHaptics: true))))));
+  testWidgets('rules', (t) => render(t, 'gm_rules', () => _sheet('كيف تُحسب البطولة؟', const ChampionRules(standings: ChampionStandings(period: 'daily', minGames: 3, minPlayers: 20)), footer: AppButton.primary(label: 'فهمت', expand: true, onPressed: () {}))));
+  testWidgets(
+      'win',
+      (t) => render(t, 'gm_win', () {
+            final coupon = Coupon(id: 9, code: 'K7M2PQ4X', status: 'active', kind: 'percent', value: 30, currency: 'EGP', appliesTo: 'any', source: 'champion_daily', unlockNeed: 3, unlockHave: 1, expiresAt: DateTime.now().toUtc().add(const Duration(days: 20)));
+            return _sheet('جائزة البطل', WinnerSheetBody(win: _win, coupon: coupon, burst: false), footer: WinnerSheetActions(win: _win, coupon: coupon, onUse: () {}, onHall: () {}));
+          }));
   testWidgets('challenges', (t) => render(t, 'gm_challenges', () => SdArea(area: AppArea.games, child: GamesChallengesPage(api: _Api(), showClassBoard: false))));
 }

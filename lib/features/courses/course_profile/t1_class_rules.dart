@@ -264,7 +264,7 @@ class _ClassRulesCardState extends State<ClassRulesCard> {
       SizedBox(
         width: AppTouch.primary + AppSpace.md,
         child: TextField(
-          controller: g.$2,
+          inputFormatters: const [AppLatinDigits()], controller: AppDigitsController(g.$2),
           onChanged: (_) => _touch(),
           keyboardType: TextInputType.number,
           textAlign: TextAlign.center,

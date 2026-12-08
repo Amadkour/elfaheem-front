@@ -1834,8 +1834,6 @@ double subjectOverlap({required bool phone}) => phone ? AppSpace.xxxl + AppSpace
 /// The top bar's height under the status bar (`.sp-head-in`: 64 px wide, 58 px on a phone).
 double subjectBarHeight({required bool phone}) => phone ? AppDashSize.topBarPhone : AppSpace.xxxl;
 
-/// `.sp-head`'s blur.
-const double _kBarBlur = 12;
 
 /// The subject page's top bar (`.sp-head`): back, the subject's name over its state ("مشترك", "تصفح المادة"), the
 /// page's ⋮ menu and the app's mark with its name at the end.
@@ -1919,8 +1917,7 @@ class SubjectTopBar extends StatelessWidget {
   }
 }
 
-/// The subject page (SubjectProfile): the top bar pinned over the page (`.sp-head`, the brand's top bar colour with
-/// a blur), the learn area's hero under it (`.pf-hero`, the area's three stops) and [body] riding [subjectOverlap]
+/// The subject page (SubjectProfile): the top bar pinned over the page in the hero's own colour (one block), the learn area's hero under it (`.pf-hero`, the area's three stops) and [body] riding [subjectOverlap]
 /// over the hero's foot. [hero] is the hero's content inside the page's width; [heroTop] / [heroFoot] its room
 /// above and below (the foot is added to the overlap). Under the flat kit (D-1920) the bar sits on the hero and the
 /// hero keeps its carved foot.
@@ -1981,21 +1978,13 @@ class SubjectPageFrame extends StatelessWidget {
     );
     if (onRefresh != null) scroll = AppRefresh(onRefresh: onRefresh!, edgeOffset: gradient ? top + barH : 0, child: scroll);
     if (!gradient) return scroll;
-    final head = ClipRect(
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: _kBarBlur / 2, sigmaY: _kBarBlur / 2),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: c.kit.topBar.withValues(alpha: .94),
-            border: Border(bottom: BorderSide(color: c.onHero.withValues(alpha: .1), width: AppBorder.hairline)),
-          ),
-          child: Padding(
-            padding: EdgeInsets.only(top: top),
-            child: SizedBox(
-              height: barH,
-              child: Padding(padding: EdgeInsets.symmetric(horizontal: phone ? AppSpace.sm + AppSpace.hair : gutter), child: capped(bar)),
-            ),
-          ),
+    // the owner's order over `.sp-head`: the bar and the hero are ONE block of one colour, with no line between them
+    final head = AppHeroBarFollow(
+      child: Padding(
+        padding: EdgeInsets.only(top: top),
+        child: SizedBox(
+          height: barH,
+          child: Padding(padding: EdgeInsets.symmetric(horizontal: phone ? AppSpace.sm + AppSpace.hair : gutter), child: capped(bar)),
         ),
       ),
     );

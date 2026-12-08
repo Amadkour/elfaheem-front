@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -157,7 +158,7 @@ class BubbleResultPanel extends StatelessWidget {
         AppButton.secondary(label: t('تدوير', 'Rotate'), icon: Icons.rotate_90_degrees_cw_rounded, onPressed: busy ? null : onRotate),
         AppButton.secondary(label: data.isRtl ? t('الترقيم: من اليمين', 'Numbering: right to left') : t('الترقيم: من اليسار', 'Numbering: left to right'), icon: Icons.swap_horiz_rounded, onPressed: busy ? null : onDirection),
         AppButton.secondary(label: data.isAcross ? t('الترتيب: صفًا بعد صف', 'Order: across the rows') : t('الترتيب: عمودًا بعد عمود', 'Order: down each column'), icon: Icons.format_list_numbered_rounded, onPressed: busy ? null : onOrder),
-        if (data.rounds > 1) AppButton.ghost(label: t('تراجع', 'Undo'), icon: Icons.undo_rounded, onPressed: busy ? null : onUndo),
+        if (data.rounds > 1) AppButton.ghost(label: t('تراجع', 'Undo'), icon: DirIcons.undo, onPressed: busy ? null : onUndo),
       ]),
       const SizedBox(height: AppSpace.sm),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
