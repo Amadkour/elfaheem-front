@@ -530,7 +530,7 @@ enum AppWidth {
   /// A tab or segment strip on a wide row (a few short labels side by side).
   static const double strip = 440;
 
-  /// The side gutter of a body [available] wide: the page gutter, [AppSpace.gutter] (16 on phones, 24 above).
+  /// The side gutter of a body [available] wide: the page gutter, [AppSpace.gutter] (12 on phones, 24 above).
   static double gutter(double available) => AppSpace.gutter(available);
 
   /// The width of this role's body inside [available]: the role's max (or [max] when a page still names its own),

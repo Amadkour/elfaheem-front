@@ -30,6 +30,7 @@ import 'package:flutter/material.dart';
 import '../config/app_config.dart';
 import '../config/theme/theme_config_provider.dart';
 import '../core/app_digits.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'app_badges.dart';
 import 'app_motion_kit.dart';
@@ -62,6 +63,9 @@ class AppLegendEntry {
 // ─────────────────────────────────────────────────────────────────────────────
 // Numbers and colour maths
 // ─────────────────────────────────────────────────────────────────────────────
+
+/// A percent after an Arabic label: Latin digits are isolated ("100%", not "%100"); "١٠٠٪" orders itself.
+String _legendPercent(num v) => AppDigits.arabicIndic ? appPercent(v) : ltrIsolate(appPercent(v));
 
 /// 1,284 → 1.3K · 4,200,000 → 4.2M · 12 → 12 · 3.456 → 3.5, in the app's digits (Arabic-Indic in Arabic, D-2020).
 String appCompactNumber(num v) => appDigits(_compactLatin(v));
@@ -706,7 +710,7 @@ class AppDonut extends StatelessWidget {
       for (var i = 0; i < parts.length; i++)
         AppLegendEntry(
           // the percent reads left to right in Arabic too ("ناجح · 100%", not "%100"), as everywhere else in the app
-          total > 0 ? '${parts[i].label} · ${appPercent((parts[i].value / total * 100).round())}' : parts[i].label,
+          total > 0 ? '${parts[i].label} · ${_legendPercent((parts[i].value / total * 100).round())}' : parts[i].label,
           colors[i],
         ),
     ];
