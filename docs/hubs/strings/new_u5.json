@@ -59,7 +59,7 @@
   "nh_lock_lessons": {"ar": "أكمل «{l}» ليفتح هذا المستوى.", "en": "Finish “{l}” to open this level."},
   "nh_band_kg": {"ar": "رياض الأطفال", "en": "Kindergarten"},
   "nh_band_primary": {"ar": "الابتدائية", "en": "Primary school"},
-  "nh_band_middle": {"ar": "الإعدادية (المتوسطة)", "en": "Middle school"},
+  "nh_band_middle": {"ar": "الإعدادية", "en": "Middle school"},
   "nh_band_middle_eg": {"ar": "الإعدادية", "en": "Preparatory school"},
   "nh_band_middle_gulf": {"ar": "المتوسطة", "en": "Intermediate school"},
   "nh_band_secondary": {"ar": "الثانوية", "en": "Secondary school"},
