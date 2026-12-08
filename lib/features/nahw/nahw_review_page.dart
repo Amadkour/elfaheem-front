@@ -10,6 +10,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/help/help_info_button.dart';
 import 'package:flutter_education_app/features/hubs/nahw_hub.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -116,7 +117,7 @@ class _NahwReviewPageState extends State<NahwReviewPage> {
     }
     return SdArea(
       area: AppArea.nahw,
-      child: BasePage(width: AppWidth.reading, appBar: AppHeader(title: 'nh_rev_title'.tr), child: SafeArea(child: body)),
+      child: BasePage(width: AppWidth.reading, appBar: AppHeader(title: 'nh_rev_title'.tr, actions: const [HelpInfoButton(pageId: 'nahw.review')]), child: SafeArea(child: body)),
     );
   }
 }

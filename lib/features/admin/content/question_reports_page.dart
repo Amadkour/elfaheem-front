@@ -396,6 +396,7 @@ class _QuestionReportsPageState extends State<QuestionReportsPage> {
               en1: 'One question waits for your decision',
               en: '{n} questions wait for your decision'),
       subtitle: 'cm_pl_reports'.tr.replaceAll('{share}', appPercent(_rule.share)).replaceAll('{n}', appNumber(_rule.min)),
+      helpPageId: 'admin.hidden_questions',
       width: AppWidth.full,
       ride: true,
       onRefresh: _load,

@@ -432,7 +432,7 @@ class _ContentBankPageState extends State<ContentBankPage> {
       kicker: 'cm_p_$page'.tr,
       headline: 'cm_ph_$page'.tr,
       subtitle: 'cm_pl_$page'.tr,
-      helpPageId: _nahw ? 'admin.nahw' : 'admin.quran',
+      helpPageId: _nahw ? 'admin.nahw_bank' : (b == ContentBank.reminders ? 'admin.reminders' : 'admin.quran_notes'),
       width: AppWidth.full,
       ride: true,
       onRefresh: _load,

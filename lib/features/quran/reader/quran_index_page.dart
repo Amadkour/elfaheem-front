@@ -87,7 +87,7 @@ class _QuranIndexPageState extends State<QuranIndexPage> {
       area: AppArea.quran,
       child: BasePage(
         width: AppWidth.wide,
-        appBar: ScreenAppBar(title: 'hub_q_mushaf'.tr),
+        appBar: ScreenAppBar(title: 'hub_q_mushaf'.tr, helpPageId: 'quran.reader'),
         child: SafeArea(
           child: quranOff()
               ? quranUnavailable()

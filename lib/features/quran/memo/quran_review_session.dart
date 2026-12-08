@@ -92,7 +92,7 @@ class _QuranReviewPageState extends State<QuranReviewPage> {
     }
     return SdArea(
       area: AppArea.quran,
-      child: BasePage(width: AppWidth.reading, appBar: ScreenAppBar(title: 'hub_q_review_title'.tr), child: SafeArea(child: body)),
+      child: BasePage(width: AppWidth.reading, appBar: ScreenAppBar(title: 'hub_q_review_title'.tr, helpPageId: 'quran.review'), child: SafeArea(child: body)),
     );
   }
 }

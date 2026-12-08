@@ -62,6 +62,14 @@
    "super_admin"
   ],
   [
+   "admin.content_history",
+   "super_admin"
+  ],
+  [
+   "admin.content_import",
+   "super_admin"
+  ],
+  [
    "admin.courses",
    "super_admin"
   ],
@@ -106,7 +114,15 @@
    "super_admin"
   ],
   [
+   "admin.hidden_questions",
+   "super_admin"
+  ],
+  [
    "admin.models",
+   "super_admin"
+  ],
+  [
+   "admin.nahw_bank",
    "super_admin"
   ],
   [
@@ -126,11 +142,19 @@
    "super_admin"
   ],
   [
+   "admin.quran_notes",
+   "super_admin"
+  ],
+  [
    "admin.quran",
    "super_admin"
   ],
   [
    "admin.rag_console",
+   "super_admin"
+  ],
+  [
+   "admin.reminders",
    "super_admin"
   ],
   [
@@ -502,6 +526,14 @@
    "student"
   ],
   [
+   "nahw.review",
+   "student"
+  ],
+  [
+   "nahw.test",
+   "student"
+  ],
+  [
    "org.advising",
    "org_admin"
   ],
@@ -588,6 +620,34 @@
   [
    "org.timetable",
    "org_admin"
+  ],
+  [
+   "quran.learn",
+   "student"
+  ],
+  [
+   "quran.plans",
+   "student"
+  ],
+  [
+   "quran.reader",
+   "student"
+  ],
+  [
+   "quran.review",
+   "student"
+  ],
+  [
+   "quran.settings",
+   "student"
+  ],
+  [
+   "quran.test",
+   "student"
+  ],
+  [
+   "quran.today",
+   "student"
   ],
   [
    "rag.chat",
