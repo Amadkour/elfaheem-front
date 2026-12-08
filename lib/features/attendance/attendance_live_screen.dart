@@ -75,21 +75,13 @@ class _AttendanceLiveScreenState extends State<AttendanceLiveScreen> {
   }
 
   Future<void> _confirmClose(TeacherAttendanceController t) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(attT('att_t_close_confirm')),
-        content: Text(attT('att_t_close_confirm_body', args: {'n': '${t.graceSeconds}'})),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(attT('att_cancel'))),
-          FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: context.colors.dangerBase),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(attT('att_t_close'))),
-        ],
-      ),
+    final ok = await appConfirm(
+      context,
+      message: '${attT('att_t_close_confirm')}\n${attT('att_t_close_confirm_body', args: {'n': '${t.graceSeconds}'})}',
+      danger: true,
+      confirmLabel: attT('att_t_close'),
     );
-    if (ok == true) await t.close();
+    if (ok) await t.close();
   }
 
   @override

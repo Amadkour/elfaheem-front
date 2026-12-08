@@ -354,7 +354,7 @@ class RagRenameDialog extends StatefulWidget {
   final String title;
 
   static Future<String?> show(BuildContext context, String title) =>
-      showDialog<String>(context: context, builder: (_) => RagRenameDialog(title: title));
+      showAppDialog<String>(context, title: 'rag_chat_rename'.tr, body: RagRenameDialog(title: title));
 
   @override
   State<RagRenameDialog> createState() => _RagRenameDialogState();
@@ -380,14 +380,15 @@ class _RagRenameDialogState extends State<RagRenameDialog> {
     final l = MaterialLocalizations.of(context);
     return Directionality(
       textDirection: pageDirection,
-      child: AlertDialog(
-        title: Text('rag_chat_rename'.tr),
-        content: SingleChildScrollView(child: AppField(controller: _ctrl, label: 'rag_chat_title'.tr, onSubmitted: (_) => _save())),
-        actions: [
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AppField(controller: _ctrl, label: 'rag_chat_title'.tr, onSubmitted: (_) => _save()),
+        AppSpace.gapMd,
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           AppButton.ghost(label: l.cancelButtonLabel, onPressed: () => Navigator.of(context).pop()),
+          AppSpace.gapSm,
           AppButton.primary(label: l.saveButtonLabel, onPressed: _save),
-        ],
-      ),
+        ]),
+      ]),
     );
   }
 }
