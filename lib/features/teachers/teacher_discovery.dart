@@ -3,13 +3,18 @@
 // `packages` (Join).
 //
 //   TeachersTab          the Learn hub's "Teachers": search + filters (subject, gender, delivery, price range, rating,
-//                        available) over GET /teachers, 20 a page, the next page loaded near the end of the list
-//   TeacherProfilePage   GET /teachers/{id}: bio, subjects, qualifications, packages with seats left, reviews if any
+//                        available) over GET /teachers, 20 a page, the next page loaded near the end of the list. With an
+//                        AREA picked it lists the in-person packages there (GET /packages?area_id: the teachers' list has
+//                        no area). Another tab opens it on its subject: openTeachers(context, subject: 'nahw')
+//   TeacherProfilePage   GET /teachers/{id}: bio, subjects, qualifications, packages with the server's seats left (a
+//                        learner is told the number only when few remain, else nothing), reviews if any
 //                        (TeacherProfileView: plain values, the CourseSpace slot style — the hero block, sections,
 //                        the packages beside them on wide windows)
 //   PackagePage          GET /packages/{id}: Join / Join the waiting list / Pay now, and the states full /
 //                        waitlisted (position) / pending payment (a 30 min hold, counted down) / offered (24 h to
-//                        pay, highlighted); Leave warns that a paid seat is not refunded automatically
+//                        pay, highlighted) / declined (try again) / paid without a seat (under review) / held too often
+//                        without paying (until when) / not approved yet; in person: "Agree with the teacher", the chat
+//                        or the phone through POST /packages/{id}/contact, asked on the tap only; Leave warns that a paid seat is not refunded automatically
 //                        (PackageView: plain values)
 //   MyTeachersPage       GET /me/teachers: my teachers with their active packages and the next session
 //
@@ -28,6 +33,11 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/core/api_client.dart' show ApiException;
+import 'package:flutter_education_app/core/api_error_text.dart' show apiRetryAfter;
+import 'package:flutter_education_app/design/app_shell_nav.dart' show AppShellNav;
+import 'package:flutter_education_app/features/hubs/packages_hub.dart';
+import 'package:flutter_education_app/utils/widget/view_as_state.dart' show ViewAsState;
 import 'package:flutter_education_app/features/payments/points/points_card_checkout.dart' show openPointsPaymentPage;
 import 'package:flutter_education_app/features/rewards/coupon_field.dart';
 import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponQuote, CouponTarget, couponsOff;
@@ -53,10 +63,24 @@ const int kTeachersPageSize = 20;
 
 // ── the tab ──────────────────────────────────────────────────────────────────
 
+/// Opens "find a teacher" as a page of its own on one subject's teachers (`quran`, `tajweed`, `fiqh`, `nahw`; null =
+/// every subject): the entry of the Nahw and Quran tabs. Hide the entry while `teacherDiscoveryOff()`.
+Future<void> openTeachers(BuildContext context, {String? subject}) => Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: RouteSettings(name: '/teachers', arguments: subject),
+      builder: (_) => TeachersTab(subject: subject, pushed: true),
+    ));
+
 class TeachersTab extends StatefulWidget {
-  const TeachersTab({super.key, this.api});
+  const TeachersTab({super.key, this.api, this.hubApi, this.subject, this.pushed = false});
 
   final TeachersApi? api;
+  final PackagesHubApi? hubApi;
+
+  /// The subject the list starts on ([openTeachers]).
+  final String? subject;
+
+  /// On top of another page: a Back button.
+  final bool pushed;
 
   @override
   State<TeachersTab> createState() => _TeachersTabState();
@@ -64,8 +88,13 @@ class TeachersTab extends StatefulWidget {
 
 class _TeachersTabState extends State<TeachersTab> {
   late final TeachersApi _api = widget.api ?? TeachersApi();
-  TeacherFilters _f = TeacherFilters.none;
+  late final PackagesHubApi _hub = widget.hubApi ?? PackagesHubApi();
+  late TeacherFilters _f = TeacherFilters(subject: widget.subject);
   final List<TeacherProfile> _items = [];
+
+  /// With an area: the packages there that pass the other filters, and how many of them all the server has answered.
+  final List<TeacherPackage> _packages = [];
+  int _seen = 0;
   int _page = 0, _total = 0, _gen = 0;
   bool _loading = true, _more = false;
   String? _error;
@@ -73,11 +102,11 @@ class _TeachersTabState extends State<TeachersTab> {
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    if (!teacherDiscoveryOff()) unawaited(_load());
   }
 
   Future<void> _load({bool next = false}) async {
-    if (next && (_more || _loading || _items.length >= _total)) return;
+    if (next && (_more || _loading || (_f.area == null ? _items.length : _seen) >= _total)) return;
     final gen = next ? _gen : ++_gen;
     final page = next ? _page + 1 : 1;
     setState(() {
@@ -89,10 +118,17 @@ class _TeachersTabState extends State<TeachersTab> {
       }
     });
     try {
+      if (_f.area != null) {
+        await _loadArea(gen, page);
+        return;
+      }
       final r = await _api.teachers(_f, page: page, size: kTeachersPageSize);
       if (!mounted || gen != _gen) return;
       setState(() {
-        if (!next) _items.clear();
+        if (!next) {
+          _items.clear();
+          _packages.clear();
+        }
         _items.addAll(r.items);
         _page = page;
         _total = r.items.isEmpty && next ? _items.length : r.total;
@@ -113,7 +149,45 @@ class _TeachersTabState extends State<TeachersTab> {
     }
   }
 
+  /// One more screenful of the area's packages: the filters the server does not know are applied here, so a page where
+  /// nothing fits asks for the next one.
+  Future<void> _loadArea(int gen, int from) async {
+    final f = _f;
+    final found = <TeacherPackage>[];
+    var page = from, seen = from == 1 ? 0 : _seen, total = 0;
+    while (true) {
+      final r = await _hub.find(subject: f.subject, delivery: 'offline', areaId: f.area!.id, page: page);
+      if (!mounted || gen != _gen) return;
+      seen += r.items.length;
+      total = r.items.isEmpty ? seen : r.total;
+      found.addAll(r.items.where(f.matchesPackage));
+      if (seen >= total || found.length >= kTeachersPageSize ~/ 2) break;
+      page++;
+    }
+    setState(() {
+      if (from == 1) {
+        _items.clear();
+        _packages.clear();
+      }
+      _packages.addAll(found);
+      _page = page;
+      _seen = seen;
+      _total = total;
+      _loading = false;
+      _more = false;
+    });
+  }
+
+  void _openPackage(TeacherPackage p) => Navigator.of(context).push(MaterialPageRoute<void>(
+        settings: RouteSettings(name: '/packages/${p.id}'),
+        builder: (_) => PackagePage(packageId: p.id, initial: p, api: _api, hubApi: _hub),
+      ));
+
   void _setFilters(TeacherFilters f) {
+    if ((f.area == null) != (_f.area == null)) {
+      _items.clear();
+      _packages.clear();
+    }
     _f = f;
     unawaited(_load());
   }
@@ -135,10 +209,12 @@ class _TeachersTabState extends State<TeachersTab> {
           width: AppWidth.wide,
           appBar: ScreenAppBar(
             title: 'sd_teachers_title'.tr,
-            showBack: false,
+            showBack: widget.pushed,
           ),
           child: SafeArea(
-            child: TeachersBrowseView(
+            child: teacherDiscoveryOff()
+                ? AppEmpty(icon: Icons.person_search_outlined, title: 'u6_teachers_off'.tr, message: 'u6_teachers_off_body'.tr)
+                : TeachersBrowseView(
               filters: _f,
               onFilters: _setFilters,
               items: _items,
@@ -150,6 +226,9 @@ class _TeachersTabState extends State<TeachersTab> {
               onNearEnd: () => _load(next: true),
               onOpen: _open,
               onMine: _mine,
+              packages: _f.area == null ? null : _packages,
+              onPackage: _openPackage,
+              areas: TeacherAreas.platform,
             ),
           ),
         ),
@@ -173,7 +252,17 @@ class TeachersBrowseView extends StatelessWidget {
     this.onNearEnd,
     this.onOpen,
     this.onMine,
+    this.packages,
+    this.onPackage,
+    this.areas,
   });
+
+  /// An area is picked: the in-person packages there, in place of the teachers.
+  final List<TeacherPackage>? packages;
+  final ValueChanged<TeacherPackage>? onPackage;
+
+  /// Where the filter's area picker reads from; null = no area filter.
+  final Future<TeacherAreas> Function()? areas;
 
   final TeacherFilters filters;
   final ValueChanged<TeacherFilters> onFilters;
@@ -196,7 +285,7 @@ class TeachersBrowseView extends StatelessWidget {
         title: 'sd_teachers_filters'.tr,
         icon: Icons.tune_rounded,
         tone: AppTone.neutral,
-        children: [TeacherFiltersForm(initial: filters)],
+        children: [TeacherFiltersForm(initial: filters, areas: areas)],
       ),
     );
     if (f != null) onFilters(f);
@@ -211,7 +300,7 @@ class TeachersBrowseView extends StatelessWidget {
       // the count as a glass chip on the title row (Stu2Teachers: "٣ معلم")
       headAction: onMine != null
           ? AppChip(key: const ValueKey('teachers.mine'), label: t('معلميّ', 'My teachers'), icon: Icons.groups_2_outlined, onHero: true, onTap: onMine)
-          : (loading || items.isEmpty ? null : AppChip(label: appDigits(teachersText(total)), icon: Icons.groups_2_outlined, onHero: true)),
+          : (loading || items.isEmpty || packages != null ? null : AppChip(label: appDigits(teachersText(total)), icon: Icons.groups_2_outlined, onHero: true)),
       wipe: false, // the cards are dealt in (M5): the screen's one hero move
       // the filter button sits beside the search, never at the end of the scrolling chips (off-screen in RTL, D-1654)
       bottom: LayoutBuilder(builder: (context, box) {
@@ -266,11 +355,21 @@ class TeachersBrowseView extends StatelessWidget {
           ],
         ]),
     );
+    final found = packages;
+    final empty = found == null ? items.isEmpty : found.isEmpty;
     final Widget body;
-    if (loading && items.isEmpty) {
+    if (loading && empty) {
       body = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
-    } else if (error != null && items.isEmpty) {
+    } else if (error != null && empty) {
       body = AppErrorState(message: error, onRetry: onRetry);
+    } else if (found != null && empty) {
+      body = AppEmpty(
+        icon: Icons.location_off_outlined,
+        title: 'u6_area_none'.tr,
+        message: 'u6_area_none_body'.tr,
+        actionLabel: 'u6_area_remove'.tr,
+        onAction: () => onFilters(filters.copyWith(area: null)),
+      );
     } else if (items.isEmpty) {
       final narrowed = filters.count > 0 || filters.q.isNotEmpty;
       body = AppEmpty(
@@ -284,7 +383,8 @@ class TeachersBrowseView extends StatelessWidget {
       body = LayoutBuilder(builder: (context, box) {
         final cols = box.maxWidth >= Breakpoints.desktop ? 3 : (box.maxWidth >= Breakpoints.mobile ? 2 : 1);
         final rows = <Widget>[];
-        for (var i = 0; i < items.length; i += cols) {
+        final n = found?.length ?? items.length;
+        for (var i = 0; i < n; i += cols) {
           rows.add(Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.sm),
             child: IntrinsicHeight(
@@ -292,12 +392,14 @@ class TeachersBrowseView extends StatelessWidget {
                 for (var j = 0; j < cols; j++) ...[
                   if (j > 0) const SizedBox(width: AppSpace.sm),
                   Expanded(
-                    child: i + j < items.length
+                    child: i + j < n
                         ? AppDeal(
                             index: i + j,
-                            group: 'teachers.list',
-                            child: TeacherListCard(
-                                teacher: items[i + j], onTap: onOpen == null ? null : () => onOpen!(items[i + j])),
+                            group: found == null ? 'teachers.list' : 'teachers.area',
+                            child: found == null
+                                ? TeacherListCard(teacher: items[i + j], onTap: onOpen == null ? null : () => onOpen!(items[i + j]))
+                                : PackageCard(
+                                    package: found[i + j], showTeacher: true, onTap: onPackage == null ? null : () => onPackage!(found[i + j])),
                           )
                         : const SizedBox.shrink(),
                   ),
@@ -321,6 +423,22 @@ class TeachersBrowseView extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               chips,
               const SizedBox(height: AppSpace.md),
+              if (filters.area case final a?) ...[
+                Row(children: [
+                  Expanded(
+                    child: Text('u6_area_head'.tr.replaceFirst('{n}', a.label),
+                        key: const ValueKey('teachers.area'), style: AppType.section(context).copyWith(color: context.colors.textDark)),
+                  ),
+                  IconButton(
+                    key: const ValueKey('teachers.area.remove'),
+                    tooltip: 'u6_area_remove'.tr,
+                    constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+                    icon: Icon(Icons.close_rounded, size: AppIconSize.md, color: context.colors.textMedium),
+                    onPressed: () => onFilters(filters.copyWith(area: null)),
+                  ),
+                ]),
+                const SizedBox(height: AppSpace.xs),
+              ],
               body,
               if (loadingMore) const AppListSkeleton(items: 1, padding: EdgeInsets.zero),
             ]),
@@ -333,7 +451,9 @@ class TeachersBrowseView extends StatelessWidget {
 
 /// The filter sheet's form: gender, delivery, price range, lowest rating, available now. Pops the new filters.
 class TeacherFiltersForm extends StatefulWidget {
-  const TeacherFiltersForm({super.key, required this.initial});
+  const TeacherFiltersForm({super.key, required this.initial, this.areas});
+
+  final Future<TeacherAreas> Function()? areas;
 
   final TeacherFilters initial;
 
@@ -368,7 +488,21 @@ class _TeacherFiltersFormState extends State<TeacherFiltersForm> {
         items: [AppTabItem(t('الكل', 'Anyone')), for (final g in kTeacherGenders) AppTabItem(teacherGenderLabel(g))],
       ),
       const SizedBox(height: AppSpace.md),
-      TeachersChoiceRow(
+      if (widget.areas != null) ...[
+        TeacherAreaField(
+          key: const ValueKey('teachers.f.area'),
+          areas: widget.areas!,
+          label: 'u6_area'.tr,
+          widen: true,
+          value: _f.area,
+          // an area is a place: the classes are in person, and packages carry no teacher rating
+          onChanged: (a) => setState(() => _f = _f.copyWith(
+              area: a, delivery: a == null ? (_f.area == null ? _f.delivery : null) : 'offline', minRating: a == null ? _f.minRating : null)),
+        ),
+        if (_f.area != null) Text('u6_area_hint'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
+        const SizedBox(height: AppSpace.md),
+      ],
+      if (_f.area == null) ...[TeachersChoiceRow(
         label: t('طريقة الدراسة', 'How you study'),
         keyPrefix: 'teachers.f.delivery',
         values: kTeacherDeliveryModes,
@@ -376,7 +510,7 @@ class _TeacherFiltersFormState extends State<TeacherFiltersForm> {
         labelOf: packageDeliveryLabel,
         onTap: (v) => setState(() => _f = _f.copyWith(delivery: _f.delivery == v ? null : v)),
       ),
-      const SizedBox(height: AppSpace.md),
+      const SizedBox(height: AppSpace.md)],
       TeachersChoiceRow(
         label: t('السعر الأقصى للباقة', 'Highest package price'),
         keyPrefix: 'teachers.f.pmax',
@@ -386,7 +520,7 @@ class _TeacherFiltersFormState extends State<TeacherFiltersForm> {
         onTap: (v) => setState(() => _f = _f.copyWith(priceMax: v == 'any' ? null : double.parse(v))),
       ),
       const SizedBox(height: AppSpace.md),
-      TeachersChoiceRow(
+      if (_f.area == null) TeachersChoiceRow(
         label: t('التقييم', 'Rating'),
         keyPrefix: 'teachers.f.rating',
         values: const ['4', '4.5'],
@@ -431,12 +565,22 @@ String teacherKitSubject(String s) => switch (s) {
       _ => 'other',
     };
 
-/// "From 680 EGP": the cheapest open package's price, null when the list gave no packages.
-String? _fromPrice(TeacherProfile p) {
-  final open = [for (final k in p.packages) if (k.status == 'published') k.finalPrice];
-  if (open.isEmpty) return null;
-  open.sort();
-  return '${t('من', 'From')} ${packagePriceLabel(open.first, p.packages.first.currency)}';
+/// The price the teacher's packages start from: the server's `from_price` (of the asked subject, on a list card), else
+/// the cheapest published package of the profile. Null when neither says.
+String? teacherFromLabel(TeacherProfile p, {bool word = true}) {
+  var price = p.from.price;
+  var currency = p.from.currency;
+  if (price == null) {
+    for (final k in p.packages) {
+      if (k.status == 'published' && (price == null || k.finalPrice < price)) {
+        price = k.finalPrice;
+        currency = k.currency;
+      }
+    }
+  }
+  if (price == null) return null;
+  final label = packagePriceLabel(price, currency);
+  return word && price > 0 ? '${t('من', 'From')} $label' : label;
 }
 
 /// A teacher in the list (Stu2Teachers): a card tinted in the first subject's colour, the initial on the solid
@@ -510,7 +654,7 @@ class TeacherListCard extends StatelessWidget {
         // Stu2Teachers `.tc-meta`: the rating at the start, the price from at the end
         Row(children: [
           Expanded(child: TeacherRatingLine(rating: p.rating, count: p.reviewsCount)),
-          if (_fromPrice(p) case final from?) ...[
+          if (teacherFromLabel(p) case final from?) ...[
             const SizedBox(width: AppSpace.xs),
             Flexible(child: Text(from, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700))),
           ],
@@ -590,7 +734,7 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
   Future<void> _openPackage(TeacherPackage pk) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       settings: RouteSettings(name: '/packages/${pk.id}'),
-      builder: (_) => PackagePage(packageId: pk.id, initial: pk, api: _api),
+      builder: (_) => PackagePage(packageId: pk.id, initial: pk, api: _api, fromTeacher: true),
     ));
     if (mounted) unawaited(_load());
   }
@@ -656,7 +800,7 @@ class TeacherProfileView extends StatelessWidget {
     final p = teacher;
     final sub = k.subject(teacherKitSubject(p.subjects.isEmpty ? '' : p.subjects.first));
     final initial = teacherInitialName(p.name).trim();
-    final from = _fromPrice(p);
+    final from = teacherFromLabel(p, word: false);
     final hero = AppHero(
       kicker: p.status == 'approved' ? teacherG(p.gender, 'معلم موثّق', 'معلمة موثّقة', 'sd_teacher_verified'.tr) : null,
       kickerPill: true,
@@ -703,7 +847,7 @@ class TeacherProfileView extends StatelessWidget {
         else
           AppHeroStat(value: appDigits('${p.reviewsCount}'), label: t('تقييم', 'Reviews')),
         if (p.yearsExperience > 0) AppHeroStat(value: appDigits('${p.yearsExperience}'), label: t('سنوات خبرة', 'Years of experience')),
-        if (from != null) AppHeroStat(value: from.replaceFirst('${t('من', 'From')} ', ''), label: t('تبدأ الباقات من', 'Packages from')),
+        if (from != null) AppHeroStat(value: from, label: t('تبدأ الباقات من', 'Packages from')),
       ],
     );
     final packages = AppCard(
@@ -830,21 +974,21 @@ class TeacherProfileView extends StatelessWidget {
   Widget _packageRow(BuildContext context, TeacherPackage pk, int index) {
     final k = context.colors.kit;
     final state = packageJoinState(pk);
-    final mine = packageJoinMine(state);
-    final left = pk.seatsLeft;
-    final tone = mine ? k.ok : (pk.isFull ? k.error : (left <= 2 ? k.warn : k.ok));
+    final refund = packageJoinRefund(state);
+    final mine = packageJoinMine(state) || refund;
+    final tone = refund ? k.warn : (mine ? k.ok : (pk.isClosedFull ? k.error : ((pk.seatsLeft ?? 9) <= 2 ? k.warn : k.ok)));
     final label = mine
         ? packageJoinLabel(state, position: pk.myEnrollment?.position)
         : state == PackageJoinState.joinWaitlist
             ? t('قائمة انتظار مفتوحة', 'Waiting list open')
-            : (pk.isFull ? t('اكتملت المقاعد', 'Full') : seatsLeftText(left));
+            : packageSeatsText(pk);
     return TeacherPackageRow(
       key: ValueKey('package.card.${pk.id}'),
       sessions: appDigits('${pk.sessionsCount}'),
       sessionsWord: countText(pk.sessionsCount, ar1: 'حصة', ar2: 'حصتان', arFew: 'حصص', arMany: 'حصة', en1: 'class', en: 'classes'),
       title: pk.title,
       meta: [minutesText(pk.sessionMinutes), packageDeliveryLabel(pk.delivery)].join(' · '),
-      seatsTaken: pk.seatsTaken,
+      seatsTaken: packageSeatsShown(pk),
       seatsMax: pk.maxStudents,
       leftLabel: label,
       leftTone: tone,
@@ -863,7 +1007,12 @@ class TeacherProfileView extends StatelessWidget {
 // ── a package's page ─────────────────────────────────
 
 class PackagePage extends StatefulWidget {
-  const PackagePage({super.key, required this.packageId, this.initial, this.api});
+  const PackagePage({super.key, required this.packageId, this.initial, this.api, this.hubApi, this.fromTeacher = false});
+
+  final PackagesHubApi? hubApi;
+
+  /// Opened from its teacher's page: "the other packages" is one Back away.
+  final bool fromTeacher;
 
   final int packageId;
   final TeacherPackage? initial;
@@ -875,8 +1024,15 @@ class PackagePage extends StatefulWidget {
 
 class _PackagePageState extends State<PackagePage> {
   late final TeachersApi _api = widget.api ?? TeachersApi();
+  late final PackagesHubApi _hub = widget.hubApi ?? PackagesHubApi();
   late TeacherPackage? _p = widget.initial;
-  bool _loading = true, _busy = false;
+  bool _loading = true, _busy = false, _contacting = false;
+
+  /// Back from the payment page and the bank has not answered yet.
+  bool _unconfirmed = false;
+
+  /// 429 `seat_hold_limit`: no new hold before this instant.
+  DateTime? _holdUntil;
   String? _error;
 
   @override
@@ -916,6 +1072,7 @@ class _PackagePageState extends State<PackagePage> {
   Future<void> _pay(PackageEnrollResult r) async {
     final c = StoreCheckout.fromJson({...?r.checkout, 'url': r.checkoutUrl});
     if (c == null || !c.canOpen) return;
+    unawaited(_load()); // the held seat, so a lost connection after paying never shows "pay" again
     await openPointsPaymentPage(context, c.url);
     // the webhook settles the seat: read the package again until it leaves pending_payment (30 s at most)
     for (var i = 0; i < 6 && mounted; i++) {
@@ -924,11 +1081,10 @@ class _PackagePageState extends State<PackagePage> {
       await Future<void>.delayed(const Duration(seconds: 5));
     }
     if (!mounted) return;
+    setState(() => _unconfirmed = _p?.myEnrollment?.status == 'pending_payment');
     if (_p?.myEnrollment?.status == 'active') {
       showAppNotice(t('دُفع مقعدك. أهلاً بك في الباقة', 'Your seat is paid. Welcome to the package'));
-    } else if (_p?.myEnrollment?.status == 'pending_payment') {
-      showAppNotice(t('لم يصل الدفع بعد. مقعدك محجوز حتى انتهاء المهلة.', 'The payment has not arrived yet. Your seat stays held until the time runs out.'));
-    }
+    } // every other answer (held, declined, paid without a seat) is said by the page itself
   }
 
   Future<void> _join() async {
@@ -936,7 +1092,8 @@ class _PackagePageState extends State<PackagePage> {
     if (p == null || packagesOff()) return;
     // Games v3: a paid package asks once, with the coupon box (one coupon off the price before fees)
     String? coupon;
-    if (!p.isFree && !couponsOff()) {
+    // money already here pays the seat that freed up: nothing to ask
+    if (!p.isFree && !couponsOff() && packageJoinState(p) != PackageJoinState.refundSeatFree) {
       final go = await showAppSheet<PackageJoinChoice>(context, (_) => PackageJoinSheet(package: p));
       if (go == null || !mounted) return;
       coupon = go.couponCode;
@@ -947,6 +1104,9 @@ class _PackagePageState extends State<PackagePage> {
       if (!mounted) return;
       if (r.needsPayment) {
         await _pay(r);
+      } else if (r.status == 'pending_payment') {
+        showAppNotice('u6_no_checkout'.tr, error: true);
+        await _load();
       } else {
         final pos = r.position == null ? '' : t(': رقم ${r.position}', ': number ${r.position}');
         showAppNotice(r.waitlisted
@@ -959,12 +1119,53 @@ class _PackagePageState extends State<PackagePage> {
       }
     } catch (e) {
       if (!mounted) return;
-      showAppNotice(teachersErrorText(e), error: true);
       final code = teachersErrorCode(e);
+      if (code == 'seat_hold_limit') {
+        final wait = apiRetryAfter(e as ApiException) ?? const Duration(hours: 1);
+        setState(() => _holdUntil = AppTime.now().add(wait));
+        unawaited(_load());
+        return;
+      }
+      showAppNotice(teachersErrorText(e), error: true);
       if (code == 'package_full' || code == 'already_enrolled' || code == 'package_closed') unawaited(_load());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// "Agree with the teacher": asked on the tap only (a student without a seat has ten a day). A chat and no phone opens
+  /// the chat at once; else the sheet offers what the server gave.
+  Future<void> _contact() async {
+    final p = _p;
+    if (p == null || _contacting) return;
+    setState(() => _contacting = true);
+    try {
+      final r = await _hub.contact(p.id);
+      if (!mounted) return;
+      var chat = r.canChat && r.phone == null;
+      if (!chat) {
+        chat = await showAppSheet<bool>(
+                context, (ctx) => PackageContactSheet(contact: r, teacher: p.teacher?.name ?? '', onChat: () => Navigator.of(ctx).pop(true))) ==
+            true;
+      }
+      if (chat && mounted) unawaited(AppShellNav.navigatorFor(context).pushNamed('/chat', arguments: r.conversationId));
+    } catch (e) {
+      showAppNotice(teachersErrorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _contacting = false);
+    }
+  }
+
+  void _others() {
+    if (widget.fromTeacher) {
+      Navigator.of(context).maybePop();
+      return;
+    }
+    final id = _p!.teacherId;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: RouteSettings(name: '/teachers/$id'),
+      builder: (_) => TeacherProfilePage(teacherId: id, api: _api),
+    ));
   }
 
   /// Runs after the leave sheet inside [PackageView] was confirmed.
@@ -986,6 +1187,7 @@ class _PackagePageState extends State<PackagePage> {
   @override
   Widget build(BuildContext context) {
     final p = _p;
+    final student = context.select<MyAuthProvider?, bool>((a) => a?.currentUser?.role == 'student') && !ViewAsState.active;
     return SdArea(area: AppArea.learn, child: BasePage(
       width: AppWidth.reading,
       appBar: ScreenAppBar(title: t('الباقة', 'Package')),
@@ -998,7 +1200,15 @@ class _PackagePageState extends State<PackagePage> {
                 joinOff: packagesOff(),
                 onJoin: _join,
                 onLeave: _leave,
-                onRefresh: () async => _load(),
+                onRefresh: () async {
+                  if (_holdUntil != null && !_holdUntil!.isAfter(AppTime.now())) _holdUntil = null;
+                  await _load();
+                },
+                unconfirmed: _unconfirmed,
+                holdUntil: _holdUntil,
+                onContact: student ? _contact : null,
+                contacting: _contacting,
+                onOthers: p.teacherId > 0 && !teacherDiscoveryOff() ? _others : null,
               ),
       ),
     ));
@@ -1031,6 +1241,8 @@ class _PackageJoinSheetState extends State<PackageJoinSheet> {
   Widget build(BuildContext context) {
     final p = widget.package;
     final q = _q;
+    // a seat held for me is mine to pay for although the package is full
+    final queue = packageJoinState(p) == PackageJoinState.joinWaitlist;
     return AppSheetContent(
       title: t('الانضمام إلى الباقة', 'Join the package'),
       icon: Icons.groups_rounded,
@@ -1044,7 +1256,7 @@ class _PackageJoinSheetState extends State<PackageJoinSheet> {
           key: const ValueKey('package.join.price'),
           style: AppType.section(context),
         ),
-        if (p.isFull) ...[
+        if (queue) ...[
           AppSpace.gapXs,
           Text(t('الباقة ممتلئة: تُحفظ القسيمة وتُستخدم حين يُعرض عليك مقعد.', 'The package is full: the coupon is kept and used when a seat is offered.'),
               style: AppType.meta(context)),
@@ -1060,8 +1272,8 @@ class _PackageJoinSheetState extends State<PackageJoinSheet> {
         AppSpace.gapLg,
         AppButton.primary(
           key: const ValueKey('package.join.go'),
-          label: p.isFull ? t('انضم لقائمة الانتظار', 'Join the waiting list') : t('انضم وادفع', 'Join and pay'),
-          icon: p.isFull ? Icons.hourglass_top_rounded : Icons.lock_rounded,
+          label: queue ? t('انضم لقائمة الانتظار', 'Join the waiting list') : t('انضم وادفع', 'Join and pay'),
+          icon: queue ? Icons.hourglass_top_rounded : Icons.lock_rounded,
           expand: true,
           onPressed: () => Navigator.of(context).pop(PackageJoinChoice(q?.coupon.code)),
         ),
@@ -1098,7 +1310,32 @@ List<(String, String, String)> packageClassRows(TeacherPackage p) {
 /// table at the start and the state box at the end (a phone: the box first and the pay bar pinned at the bottom).
 /// Plain values; [onLeave] runs after the student confirmed the leave sheet this view shows.
 class PackageView extends StatelessWidget {
-  const PackageView({super.key, required this.package, this.onJoin, this.onLeave, this.onRefresh, this.busy = false, this.joinOff = false});
+  const PackageView(
+      {super.key,
+      required this.package,
+      this.onJoin,
+      this.onLeave,
+      this.onRefresh,
+      this.busy = false,
+      this.joinOff = false,
+      this.unconfirmed = false,
+      this.holdUntil,
+      this.onContact,
+      this.contacting = false,
+      this.onOthers});
+
+  /// The seat is held and the student came back from the payment page: the bank has not confirmed yet.
+  final bool unconfirmed;
+
+  /// 429 `seat_hold_limit`: booking opens again at this instant.
+  final DateTime? holdUntil;
+
+  /// "Agree with the teacher" (a student; null = not offered), shown on an in-person package and to who holds a seat.
+  final VoidCallback? onContact;
+  final bool contacting;
+
+  /// The teacher's other packages, on a full one.
+  final VoidCallback? onOthers;
 
   final TeacherPackage package;
   final VoidCallback? onJoin, onLeave;
@@ -1149,8 +1386,10 @@ class PackageView extends StatelessWidget {
     final p = package;
     final state = packageJoinState(p);
     final mine = packageJoinMine(state);
-    final until = p.myEnrollment?.expiresAt;
-    final counting = until != null && (state == PackageJoinState.pendingPayment || state == PackageJoinState.offered);
+    final limited = holdUntil != null && (state == PackageJoinState.pay || state == PackageJoinState.retryPayment);
+    final until = limited ? holdUntil : p.myEnrollment?.expiresAt;
+    final counting = until != null && (limited || state == PackageJoinState.pendingPayment || state == PackageJoinState.offered);
+    final place = packagePlaceText(inPerson: p.inPerson, location: p.location, area: TeacherArea.of(p.hub), arrange: p.hub.arrangeWithStudent);
     final first = packageFirstDay(p.schedule, p.startDate);
     final teacher = (p.teacher?.name ?? '').trim();
     final price = packagePriceLabel(p.finalPrice, p.currency);
@@ -1178,10 +1417,8 @@ class PackageView extends StatelessWidget {
           t('نوع الحصص', 'Class type'),
           p.maxStudents <= 1 ? t('فردي', 'One to one') : t('مجموعة طلاب، حتى ${appDigits('${p.maxStudents}')}', 'A group, up to ${p.maxStudents}'),
         ),
-        (
-          t('طريقة الدراسة', 'How'),
-          p.location == null || p.delivery == 'online' ? packageDeliveryLabel(p.delivery) : '${packageDeliveryLabel(p.delivery)} · ${p.location}'
-        ),
+        (t('طريقة الدراسة', 'How'), packageDeliveryLabel(p.delivery)),
+        if (place != null) ('u6_place'.tr, place),
         (t('الحصص', 'Classes'), '${sessionsText(p.sessionsCount)} × ${minutesText(p.sessionMinutes)}'),
         if (p.waitlistCount > 0) (t('قائمة الانتظار', 'Waiting list'), waitingText(p.waitlistCount)),
       ],
@@ -1195,14 +1432,15 @@ class PackageView extends StatelessWidget {
 
     // ── the state box: ONE state, ONE button
     final canAct = packageJoinActionable(state) && !joinOff && state != PackageJoinState.waitlisted;
-    final payable = (state == PackageJoinState.pay || state == PackageJoinState.pendingPayment || state == PackageJoinState.offered) && !p.isFree;
+    final payable = !limited && (state == PackageJoinState.pay || state == PackageJoinState.retryPayment || state == PackageJoinState.pendingPayment || state == PackageJoinState.offered) && !p.isFree;
     final String primaryLabel = switch (state) {
       PackageJoinState.pay || PackageJoinState.pendingPayment || PackageJoinState.offered => t('أكّد وادفع $price', 'Confirm and pay $price'),
       PackageJoinState.join => t('انضم', 'Join'),
       PackageJoinState.joinWaitlist => t('انضم لقائمة الانتظار', 'Join the waiting list'),
       _ => packageJoinLabel(state, position: p.myEnrollment?.position),
     };
-    final showPrimary = state != PackageJoinState.waitlisted && state != PackageJoinState.active && !(joinOff && !mine);
+    // a state with nothing to press has no dead button: its box says what to do
+    final showPrimary = packageJoinActionable(state) && !limited && !(joinOff && !mine);
     // a seat taken: its classes are in my schedule
     final mySchedule = state == PackageJoinState.active && p.seriesId != null;
     final primary = mySchedule
@@ -1221,8 +1459,13 @@ class PackageView extends StatelessWidget {
             expand: true,
             onPressed: canAct && !busy ? onJoin : null,
           );
-    final seatsLeft = p.seatsLeft;
+    final seats = packageSeatsText(p);
     final (PackageBoxTone tone, String headline, IconData? headIcon, Color headColor, String? message) = switch (state) {
+      _ when limited => (PackageBoxTone.plain, 'u6_limit_title'.tr, Icons.timer_outlined, c.textDark, 'u6_limit_body'.tr),
+      PackageJoinState.retryPayment => (PackageBoxTone.on, 'u6_retry_title'.tr, Icons.credit_card_off_outlined, k.warmTone.ink, 'u6_retry_body'.tr),
+      PackageJoinState.refundDue => (PackageBoxTone.wait, 'u6_refund_title'.tr, Icons.verified_outlined, k.accent(AppAccent.sky).ink, 'u6_refund_body'.tr),
+      PackageJoinState.refundSeatFree => (PackageBoxTone.ok, 'u6_refund_title'.tr, Icons.verified_outlined, k.ok.ink, 'u6_refund_free_body'.tr),
+      PackageJoinState.underReview => (PackageBoxTone.wait, 'u6_review_chip'.tr, Icons.hourglass_top_rounded, k.accent(AppAccent.sky).ink, 'u6_review_body'.tr),
       PackageJoinState.active => (
           PackageBoxTone.ok,
           t('أنت مشترك', 'You are in'),
@@ -1237,12 +1480,12 @@ class PackageView extends StatelessWidget {
           k.accent(AppAccent.sky).ink,
           p.isFree ? t('سنخبرك عندما يتوفر مقعد.', 'We will tell you when a seat frees.') : t('سنخبرك عندما يتوفر مقعد، ولن تدفع قبل ذلك.', 'We will tell you when a seat frees; you pay nothing before that.'),
         ),
-      PackageJoinState.pendingPayment => (PackageBoxTone.on, t('مقعدك محجوز لك', 'Your seat is held'), null, k.warmTone.ink, null),
+      PackageJoinState.pendingPayment => (PackageBoxTone.on, t('مقعدك محجوز لك', 'Your seat is held'), null, k.warmTone.ink, (unconfirmed ? 'u6_hold_wait' : 'u6_hold_body').tr),
       PackageJoinState.offered => (PackageBoxTone.on, t('تحرر مقعد لك', 'A seat is yours'), null, k.warmTone.ink, null),
-      PackageJoinState.full => (PackageBoxTone.plain, t('اكتملت المقاعد', 'Full'), null, c.textMedium, t('اكتملت المقاعد ولا قائمة انتظار لهذه الباقة.', 'The seats are full and this package has no waiting list.')),
-      PackageJoinState.joinWaitlist => (PackageBoxTone.plain, t('اكتملت المقاعد', 'Full'), null, c.textMedium, t('انضم لقائمة الانتظار ولن تدفع إلا إذا عُرض عليك مقعد.', 'Join the waiting list: you only pay if a seat is offered.')),
+      PackageJoinState.full => (PackageBoxTone.plain, 'u6_full'.tr, null, c.textMedium, [if (p.hub.retryPayment) 'u6_full_after_decline'.tr, 'u6_full_body'.tr].join(' ')),
+      PackageJoinState.joinWaitlist => (PackageBoxTone.plain, 'u6_full'.tr, null, c.textMedium, '${p.hub.retryPayment ? '${'u6_full_after_decline'.tr} ' : ''}${t('انضم لقائمة الانتظار ولن تدفع إلا إذا عُرض عليك مقعد.', 'Join the waiting list: you only pay if a seat is offered.')}'),
       PackageJoinState.closed || PackageJoinState.notOpen => (PackageBoxTone.plain, packageJoinLabel(state), Icons.block_rounded, c.textMedium, null),
-      _ => (PackageBoxTone.on, seatsLeftText(seatsLeft), null, k.ok.ink, null),
+      _ => (PackageBoxTone.on, seats.isEmpty ? 'u6_open'.tr : seats, null, k.ok.ink, null),
     };
     final leave = mine
         ? AppButton.ghost(
@@ -1251,6 +1494,25 @@ class PackageView extends StatelessWidget {
             size: AppButtonSize.sm,
             onPressed: busy ? null : () => _confirmLeave(context),
           )
+        : state == PackageJoinState.full && onOthers != null
+            ? AppButton.ghost(key: const ValueKey('package.others'), label: 'u6_others'.tr, size: AppButtonSize.sm, onPressed: onOthers)
+            : null;
+    final check = state == PackageJoinState.pendingPayment && unconfirmed && onRefresh != null
+        ? AppButton.ghost(key: const ValueKey('package.check'), label: 'u6_hold_check'.tr, size: AppButtonSize.sm, onPressed: () => onRefresh!())
+        : null;
+    final seated = mine && state != PackageJoinState.waitlisted;
+    final contact = onContact != null && (seated || (p.inPerson && p.status == 'published' && state != PackageJoinState.underReview))
+        ? PackageContactBox(
+            icon: p.inPerson ? Icons.handshake_outlined : Icons.chat_bubble_outline_rounded,
+            title: (p.inPerson ? 'u6_agree_title' : 'u6_ask_title').tr,
+            message: [
+              (p.inPerson ? (seated ? 'u6_agree_body_mine' : 'u6_agree_body') : 'u6_ask_body').tr,
+              if (p.hub.showPhone) 'u6_agree_phone'.tr,
+            ].join(' '),
+            label: (p.inPerson ? 'u6_agree_action' : 'u6_ask_action').tr,
+            busy: contacting,
+            onTap: onContact,
+          )
         : null;
 
     return LayoutBuilder(builder: (context, box) {
@@ -1258,7 +1520,7 @@ class PackageView extends StatelessWidget {
       // a phone pins the pay bar, so the box has no button of its own there
       final bar = !wide && primary != null;
       final stateBox = PackageStateBox(
-        seatsTaken: p.seatsTaken,
+        seatsTaken: limited || packageJoinRefund(state) || state == PackageJoinState.underReview ? null : packageSeatsShown(p),
         seatsMax: p.maxStudents,
         tone: tone,
         headline: headline,
@@ -1266,13 +1528,16 @@ class PackageView extends StatelessWidget {
         headlineColor: headColor,
         message: message,
         countUntil: counting ? until : null,
-        countLabel: counting ? (state == PackageJoinState.offered ? t('ثبّته قبل أن ينتهي الوقت', 'Keep it before the time runs out') : t('أكمل الدفع خلال', 'Finish paying within')) : null,
+        countLabel: limited ? 'u6_limit_count'.tr : counting ? (state == PackageJoinState.offered ? t('ثبّته قبل أن ينتهي الوقت', 'Keep it before the time runs out') : t('أكمل الدفع خلال', 'Finish paying within')) : null,
         onCountDone: onRefresh,
         total: payable ? price : null,
         totalNote: payable && p.sessionsCount > 1 ? t('${packagePriceLabel(p.finalPrice / p.sessionsCount, p.currency)} للحصة', '${packagePriceLabel(p.finalPrice / p.sessionsCount, p.currency)} per class') : null,
         primary: bar ? null : primary,
-        link: leave,
+        link: check == null ? leave : Wrap(spacing: AppSpace.xs, children: [check, ?leave]),
       );
+      final side = contact == null
+          ? stateBox
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [stateBox, const SizedBox(height: AppSpace.md), contact]);
       final joinOffBanner = joinOff && !mine
           ? AppBanner(icon: Icons.lock_outline_rounded, color: c.warning, text: t('الانضمام للباقات متوقف الآن من إدارة المنصة.', 'Joining packages is switched off by the platform right now.'))
           : null;
@@ -1281,9 +1546,9 @@ class PackageView extends StatelessWidget {
             ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(flex: 5, child: table),
                 const SizedBox(width: AppSpace.md),
-                Expanded(flex: 3, child: stateBox),
+                Expanded(flex: 3, child: side),
               ])
-            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [stateBox, const SizedBox(height: AppSpace.md), table]),
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [side, const SizedBox(height: AppSpace.md), table]),
       );
       final list = SdHeroList(hero: hero, width: AppWidth.wide, children: [
         facts,
