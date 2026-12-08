@@ -907,6 +907,7 @@ class GamePlayView extends StatelessWidget {
               onChallenge: onChallenge,
               onNext: onNext,
               rankToday: rankToday,
+              onSignIn: guest ? () => Navigator.of(context).pushNamed('/login') : null,
             ),
             if (extras != null) ...[const SizedBox(height: AppSpace.md), Center(child: AppWidthBox(width: AppWidth.form, child: extras!))],
             if (nextLesson != null) ...[const SizedBox(height: AppSpace.md), Center(child: AppWidthBox(width: AppWidth.form, child: nextLesson!))],

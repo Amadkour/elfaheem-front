@@ -390,25 +390,22 @@ class MyChallengesView extends StatelessWidget {
         onAction: onNew,
       );
     }
-    final kit = context.colors.kit;
-    final tones = [kit.accent(AppAccent.grape), kit.accent(AppAccent.sky), kit.accent(AppAccent.pink), kit.accent(AppAccent.mint)];
     return LayoutBuilder(builder: (context, box) {
       final cols = box.maxWidth >= 560 ? 2 : 1;
       const gap = AppSpace.sm;
       final w = (box.maxWidth - gap * (cols - 1)) / cols;
       return Wrap(spacing: gap, runSpacing: gap, children: [
-        for (final (i, ch) in items.indexed)
-          SizedBox(width: w, child: _ChallengeCard(key: ValueKey('games.challenge.${ch.code}'), challenge: ch, tone: tones[i % tones.length], onOpen: onOpen)),
+        for (final ch in items)
+          SizedBox(width: w, child: _ChallengeCard(key: ValueKey('games.challenge.${ch.code}'), challenge: ch, onOpen: onOpen)),
       ]);
     });
   }
 }
 
 class _ChallengeCard extends StatelessWidget {
-  const _ChallengeCard({super.key, required this.challenge, required this.tone, this.onOpen});
+  const _ChallengeCard({super.key, required this.challenge, this.onOpen});
 
   final V4Challenge challenge;
-  final KitTone tone;
   final ValueChanged<V4Challenge>? onOpen;
 
   @override
@@ -423,7 +420,7 @@ class _ChallengeCard extends StatelessWidget {
       button: tap != null,
       label: '${_levelName(ch.game)}. ${ch.open ? t('مفتوح', 'Open') : t('انتهى', 'Closed')}',
       child: Material(
-        color: Color.alphaBlend(tone.tint.withValues(alpha: 0.6), c.cardBg),
+        color: kit.well,
         shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider, width: AppBorder.line)),
         child: InkWell(
           borderRadius: radius,
@@ -461,7 +458,7 @@ class _ChallengeCard extends StatelessWidget {
                 ),
                 if (tap != null && ch.open) ...[
                   const SizedBox(width: AppSpace.xs),
-                  AppButton.ghost(label: t('العب', 'Play'), icon: Icons.play_arrow_rounded, onPressed: tap),
+                  AppButton.ghost(label: t('العب', 'Play'), onPressed: tap),
                 ],
               ]),
             ]),
@@ -910,9 +907,7 @@ class _GamesChallengesPageState extends State<GamesChallengesPage> {
             title: t('تحدّياتي', 'My challenges'),
             trailing: open == 0
                 ? null
-                : GmTag(
-                    text: t('${appNumber(open)} مفتوحة', '$open open'),
-                    tone: kit.accent(AppAccent.mint)),
+                : Text(t('${appNumber(open)} مفتوحة', '$open open'), style: AppType.meta(context)),
           ),
           list,
         ]),

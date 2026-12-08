@@ -797,9 +797,9 @@ class _ContinueCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: radius,
             gradient: LinearGradient(
-              colors: [grape.color, grape.ink],
-              begin: AlignmentDirectional.topEnd,
-              end: AlignmentDirectional.bottomStart,
+              colors: [grape.color, grape.ink, Color.lerp(grape.ink, c.kit.accent(AppAccent.sky).color, .55)!],
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
             ),
             boxShadow: AppElevation.of(context, 2),
           ),
