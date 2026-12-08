@@ -38,9 +38,8 @@ import 'catch_basket_art.dart';
 import 'catch_basket_game.dart';
 import 'catch_basket_round.dart';
 
-/// A short (landscape phone) screen: the card sits in the bar's own band, clear of its buttons.
+/// Under this height (a phone on its side) the card is one line and the owl stays home.
 const double _kShortScene = 480;
-const double _sideClear = GameSessionShell.barHeight * 2;
 
 /// The game's colours on [theme]: its palette, the kit's accents for the fruit (the design's balloon colours; they say
 /// nothing about right or wrong). A [calm] round keeps its warnings out of red.
@@ -180,7 +179,7 @@ class CatchBasketViewState extends State<CatchBasketView> {
         child: LayoutBuilder(builder: (context, box) {
           final pad = MediaQuery.paddingOf(context);
           final short = box.maxHeight < _kShortScene, wide = box.maxWidth >= kGamePhoneWidth;
-          final cardTop = pad.top + (short ? AppSpace.xs : GameSessionShell.barHeight);
+          final cardTop = pad.top + (short ? GameSessionShell.barHeight - AppSpace.ml : GameSessionShell.barHeight);
           // the basket stands on the near hill, with room under it for the thumb
           final ground = pad.bottom + (short ? AppSpace.lg : AppSpace.xxl + AppSpace.xs);
           game.setInsets(top: cardTop + _cardH, bottom: ground, left: pad.left, right: pad.right);
@@ -222,8 +221,8 @@ class CatchBasketViewState extends State<CatchBasketView> {
             ),
             Positioned(
               top: cardTop,
-              left: short ? _sideClear : AppSpace.sm,
-              right: short ? _sideClear : AppSpace.sm,
+              left: AppSpace.sm,
+              right: AppSpace.sm,
               // the mouse steers through the card too
               child: IgnorePointer(
                 child: Center(
@@ -231,7 +230,11 @@ class CatchBasketViewState extends State<CatchBasketView> {
                     onHeight: _cardSized,
                     child: ValueListenableBuilder<CatchHud>(
                       valueListenable: game.hud,
-                      builder: (context, hud, _) => CatchBasketCard(hud: hud, look: game.look),
+                      builder: (context, hud, _) => AnimatedOpacity(
+                        opacity: hud.outcome == null ? 1 : 0,
+                        duration: AppMotion.of(context).fast,
+                        child: CatchBasketCard(hud: hud, look: game.look, compact: short),
+                      ),
                     ),
                   ),
                 ),
@@ -256,12 +259,19 @@ class CatchBasketViewState extends State<CatchBasketView> {
     if (hud.outcome != null) return CatchBasketOutro(hud: hud, look: game.look);
     final m = hud.message;
     if (m != null && m.holds) {
-      final under = hud.mode == CatchMode.one ? game.shownY + AppSpace.xxxl : top + AppSpace.md;
       return Padding(
-        padding: EdgeInsets.only(top: under),
+        padding: EdgeInsets.only(top: game.lessonY, bottom: AppSpace.xs),
+        // a screen with little room under the fruit shows it smaller, never cut
         child: Align(
           alignment: Alignment.topCenter,
-          child: CatchBasketLesson(key: ValueKey(m), message: m, mode: hud.mode, look: game.look),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: (MediaQuery.sizeOf(context).width).clamp(0.0, AppWidth.form.max * 0.7),
+              child: Center(child: CatchBasketLesson(key: ValueKey(m), message: m, mode: hud.mode, look: game.look)),
+            ),
+          ),
         ),
       );
     }
@@ -320,9 +330,12 @@ BoxDecoration _paper(CatchLook look) => BoxDecoration(
 // ─────────────────────────────────────────────────────────────────────────────
 
 class CatchBasketCard extends StatelessWidget {
-  const CatchBasketCard({super.key, required this.hud, required this.look});
+  const CatchBasketCard({super.key, required this.hud, required this.look, this.compact = false});
   final CatchHud hud;
   final CatchLook look;
+
+  /// One line: the hearts, what to catch, the points (a phone on its side).
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -331,12 +344,17 @@ class CatchBasketCard extends StatelessWidget {
     final big = hud.finale ? translate('hub_catch_finale') : (sort ? gt('hub_catch_target', {'g': hud.target}) : hud.prompt);
     final small = hud.finale ? translate('hub_catch_finale_hint') : (sort ? hud.prompt : translate(hud.mode == CatchMode.many ? 'hub_catch_many' : 'hub_catch_one'));
     final gold = Color.lerp(look.gold, look.ink, 0.35)!;
+    Widget question(double size, int lines) => Directionality(
+          textDirection: textIsRtl(big) ? TextDirection.rtl : TextDirection.ltr,
+          child: Text(big,
+              textAlign: TextAlign.center, maxLines: lines, overflow: TextOverflow.ellipsis, style: appText(size, w: FontWeight.w800, c: look.ink, h: 1.4)),
+        );
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: AppWidth.form.max),
       child: DecoratedBox(
         decoration: _paper(look),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+          padding: EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: compact ? AppSpace.xs : AppSpace.sm),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
               Semantics(
@@ -349,6 +367,7 @@ class CatchBasketCard extends StatelessWidget {
                   ]),
                 ),
               ),
+              if (compact) Expanded(flex: 4, child: Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.sm), child: question(17, 2))),
               Expanded(
                 child: Center(
                   child: FittedBox(
@@ -384,17 +403,12 @@ class CatchBasketCard extends StatelessWidget {
                 ),
               ),
             ]),
-            const SizedBox(height: AppSpace.xxs),
-            if (small.isNotEmpty)
-              Text(small, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w600, c: quiet, h: 1.4)),
-            Directionality(
-              textDirection: textIsRtl(big) ? TextDirection.rtl : TextDirection.ltr,
-              child: Text(big,
-                  textAlign: TextAlign.center,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: appText(big.length <= 22 ? 24 : (big.length <= 60 ? 19 : 17), w: FontWeight.w800, c: look.ink, h: 1.4)),
-            ),
+            if (!compact) ...[
+              const SizedBox(height: AppSpace.xxs),
+              if (small.isNotEmpty)
+                Text(small, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w600, c: quiet, h: 1.4)),
+              question(big.length <= 22 ? 24 : (big.length <= 60 ? 19 : 17), 3),
+            ],
           ]),
         ),
       ),
@@ -438,7 +452,7 @@ class CatchBasketLesson extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: AppWidth.form.max * 0.7),
+        constraints: BoxConstraints(minWidth: AppWidth.form.max * 0.5, maxWidth: AppWidth.form.max * 0.7),
         child: AppPopIn(
           child: Semantics(
             liveRegion: true,
@@ -532,7 +546,7 @@ class CatchBasketOutro extends StatelessWidget {
                     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       stat(Icons.bolt_rounded, appNumber(hud.points), translate('hub_catch_points')),
                       stat(Icons.gps_fixed_rounded, appDigits('${hud.accuracy}%'), translate('hub_catch_accuracy')),
-                      stat(Icons.local_fire_department_rounded, '×${appNumber(hud.bestCombo)}', translate('hub_catch_best')),
+                      stat(Icons.local_fire_department_rounded, appNumber(hud.bestCombo), translate('hub_catch_best')),
                     ]),
                   ]),
                 ),

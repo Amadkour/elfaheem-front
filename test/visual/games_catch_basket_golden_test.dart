@@ -146,8 +146,12 @@ void main() {
       await play(tester, g, () => g.waveIndex == 3 && g.phase == CatchPhase.play && g.combo >= 4);
       await frames(tester, 5);
       await snap('combo_$name');
+      await frames(tester, 40);
       await play(tester, g, () => g.phase == CatchPhase.play && g.fruits.where((f) => f.inAir && f.y > g.field.top + 60).length >= 2);
       await snap('wave_$name');
+      await play(tester, g, () => g.phase == CatchPhase.outro);
+      await frames(tester, 22);
+      await snap('clear_$name');
       await play(tester, g, () => g.phase == CatchPhase.finale);
       await frames(tester, 100);
       await snap('finale_$name');

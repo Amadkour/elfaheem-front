@@ -295,6 +295,7 @@ void main() {
       final narrow = g.mouth;
       await bot(tester, g, (f) => f.correct, () => g.combo == 1);
       expect(g.points, kCatchPoints);
+      await run(tester, 50);
       expect(g.particleCount, greaterThan(0));
       await bot(tester, g, (f) => f.correct, () => g.combo == 3);
       expect(g.points, greaterThanOrEqualTo(kCatchPoints * 6));

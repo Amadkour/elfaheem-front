@@ -43,7 +43,7 @@ class CatchLook {
     final p = t.palette;
     final wood = Color.lerp(p.gold, p.hair, 0.42)!;
     return CatchLook(
-      fruits: fruits,
+      fruits: [for (final f in fruits) _forWord(f, p)],
       ink: p.ink,
       paper: p.paper,
       gold: p.gold,
@@ -59,12 +59,23 @@ class CatchLook {
     );
   }
 
+  /// A fruit carries its word in white, as the design's balloons do: a little deeper where white would not read (3 : 1).
+  /// A yellow stays yellow and takes a dark word.
+  static Color _forWord(Color c, GamePalette p) {
+    if (c.computeLuminance() > 0.5) return c;
+    var out = c;
+    for (var i = 1; i <= 10 && 1.05 / (out.computeLuminance() + 0.05) < 3.1; i++) {
+      out = Color.lerp(c, p.ink, i * 0.04)!;
+    }
+    return out;
+  }
+
   final List<Color> fruits;
   final Color ink, paper, gold, ribbon, wood, woodLight, woodDark, leaf, success, danger, onSky;
   final double outline;
 
   /// The word's colour on fruit [i]: the paper where it reads, else the ink.
-  Color inkOn(int i) => 1.05 / (fruits[i % fruits.length].computeLuminance() + 0.05) >= 2.9 ? paper : ink;
+  Color inkOn(int i) => 1.05 / (fruits[i % fruits.length].computeLuminance() + 0.05) >= 3 ? paper : ink;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -255,21 +266,21 @@ List<CatchCell> catchPropCells(CatchLook look, double w, double u) {
       ..cubicTo(foot * 1.08, low - h * 0.16, half * 0.98, rim + h * 0.4, half, rim)
       ..arcTo(mouth, 0, math.pi, false)
       ..close();
-    c.drawPath(body, Paint()..color = look.woodDark);
+    c.drawPath(body, Paint()..color = Color.lerp(look.wood, look.woodDark, 0.6)!);
     c.save();
     c.clipPath(body);
     // the weave: short bars over and under, row by row
-    const cols = 9, rows = 6;
+    const cols = 11, rows = 7;
     final bw = w / cols, bh = h * 0.94 / rows;
     final bar = Paint();
     for (var r = 0; r < rows; r++) {
       for (var k = -1; k <= cols; k++) {
         final over = (r + k).isEven;
         final cx = -half + (k + 0.5) * bw, cy = rim + h * 0.04 + (r + 0.5) * bh + math.cos((cx / half).clamp(-1.0, 1.0) * math.pi / 2) * ry * 0.9;
-        final rr = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy), width: over ? bw * 1.24 : bw * 0.7, height: bh * 0.8), Radius.circular(bh * 0.4));
+        final rr = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy), width: over ? bw * 1.5 : bw * 0.9, height: bh * 0.94), Radius.circular(bh * 0.45));
         // lit from the left, like the fruit
         final shade = ((cx / half) * 0.5 + 0.5).clamp(0.0, 1.0);
-        bar.color = Color.lerp(over ? look.woodLight : look.wood, look.woodDark, (over ? 0.06 : 0.2) + shade * 0.34)!;
+        bar.color = Color.lerp(over ? look.woodLight : look.wood, look.woodDark, (over ? 0.04 : 0.1) + shade * 0.3)!;
         c.drawRRect(rr, bar);
       }
     }
@@ -326,7 +337,7 @@ List<CatchCell> catchPropCells(CatchLook look, double w, double u) {
   }
 
   void glow(Canvas c) => c.drawCircle(
-      Offset.zero, 64, Paint()..shader = ui.Gradient.radial(Offset.zero, 64, [look.gold.withValues(alpha: 0.75), look.gold.withValues(alpha: 0.26), look.gold.withValues(alpha: 0)], const [0, 0.5, 1]));
+      Offset.zero, 64, Paint()..shader = ui.Gradient.radial(Offset.zero, 64, [for (final a in const [0.8, 0.42, 0.0]) Color.lerp(look.gold, look.paper, 0.45)!.withValues(alpha: a)], const [0, 0.5, 1]));
 
   final mr = 13.0 * u;
   void mark(Canvas c, Color fill, Path p) {

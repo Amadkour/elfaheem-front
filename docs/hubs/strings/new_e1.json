@@ -7,7 +7,7 @@
   "hub_catch_got": {"ar": "{a} من {b}", "en": "{a} of {b}"},
   "hub_catch_true": {"ar": "صح", "en": "True"},
   "hub_catch_false": {"ar": "خطأ", "en": "False"},
-  "hub_catch_combo": {"ar": "سلسلة ×{n}", "en": "Combo ×{n}"},
+  "hub_catch_combo": {"ar": "سلسلة {n}", "en": "Combo {n}"},
   "hub_catch_close": {"ar": "اقتربت كثيرًا!", "en": "So close!"},
   "hub_catch_slow": {"ar": "تباطأ الوقت", "en": "Time slows"},
   "hub_catch_finale": {"ar": "مطر النجوم!", "en": "Star rain!"},

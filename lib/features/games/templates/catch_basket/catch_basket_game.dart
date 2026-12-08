@@ -354,10 +354,11 @@ class CatchBasketGame extends FlameGame with GuardedFlame {
     _basketY = _ground - _basketH / 2;
     _rimY = _basketY - catchRim(_mouth);
     _x = (_left + share * (_right - _left)).clamp(_minX, _maxX);
-    _aim = _x;
+    // a card that changes its height must not let go of the finger
+    if (!_pulled) _aim = _x;
     if (props || _mouth != oldMouth) _drawProps();
     if (_fruits.isEmpty) return;
-    if (props) _drawWords();
+    if (props || _words == null) _drawWords();
     // what is in the air keeps its place in the field
     for (final f in _fruits) {
       final lo = _left + f.w / 2, hi = math.max(lo, _right - f.w / 2);
@@ -1109,8 +1110,9 @@ class CatchBasketGame extends FlameGame with GuardedFlame {
         ..on = true
         ..kind = bars && i.isOdd ? 2 : 0
         ..ramp = ramp
-        ..x = x
-        ..y = y
+        // it starts a little out, so the burst is open from its first frame
+        ..x = x + math.cos(a) * v * 0.07
+        ..y = y + math.sin(a) * v * 0.07
         ..vx = math.cos(a) * v
         ..vy = math.sin(a) * v
         ..g = 620 * _u
@@ -1275,7 +1277,7 @@ class CatchBasketGame extends FlameGame with GuardedFlame {
     canvas.drawOval(Rect.fromCenter(center: Offset(_x, _ground + 1 * _u), width: w * 0.92, height: 14 * _u), _p);
     if (hot > 0.02) {
       final pulse = reduced ? 1.0 : 1 + 0.06 * math.sin(_time * 6);
-      _sprite(canvas, props, CatchProp.glow, _x, _basketY - _basketH * 0.1, sx: w * 1.75 / 134 * pulse, sy: w * 1.2 / 134 * pulse, alpha: hot);
+      _sprite(canvas, props, CatchProp.glow, _x, _basketY - _basketH * 0.1, sx: w * 1.5 / 134 * pulse, sy: w * 0.98 / 134 * pulse, alpha: hot);
     }
     canvas.save();
     // it stands on its foot: the lean and the squash turn around it
@@ -1308,15 +1310,20 @@ class CatchBasketGame extends FlameGame with GuardedFlame {
     final f = _shown;
     if (f == null || f.state != CatchFruitState.reveal) return;
     final k = reduced ? 1.0 : Curves.easeOutCubic.transform((f.t / 0.45).clamp(0.0, 1.0));
-    final x = f.fromX + ((_left + _right) / 2 - f.fromX) * k, y = f.fromY + (shownY - f.fromY) * k;
+    final x = f.fromX + (shownX - f.fromX) * k, y = f.fromY + (shownY - f.fromY) * k;
     final s = 1 + 0.15 * k, pulse = reduced ? 1.0 : 1 + 0.04 * math.sin(f.t * 5);
     _sprite(canvas, props, CatchProp.glow, x, y, sx: f.w * 1.9 / 134 * pulse, sy: f.h * 2.6 / 134 * pulse, alpha: k);
     _fruit(canvas, f, x, y, scale: s);
     _sprite(canvas, props, CatchProp.check, x + f.w * 0.44 * s, y - f.h * 0.4 * s, sx: 1.3, alpha: k);
   }
 
-  /// The middle of the fruit that is held up in a lesson; the view puts the words under it.
-  double get shownY => _top + 66 * _u;
+  /// A short field (a phone on its side) holds the fruit up beside the lesson, not over it.
+  bool get shownBeside => _h < 480;
+  double get shownX => shownBeside ? _left + (_right - _left) * 0.2 : (_left + _right) / 2;
+  double get shownY => shownBeside ? (_top + _rimY) / 2 : _top + (_shown?.h ?? 64) * 0.6 + 30 * _u;
+
+  /// Where the words of a lesson start: under the fruit that is held up.
+  double get lessonY => _shown == null || shownBeside ? _top + 10 * _u : shownY + _shown!.h * 0.6 + 20 * _u;
 
   void _paintBits(Canvas canvas) {
     if (_alive == 0) return;
