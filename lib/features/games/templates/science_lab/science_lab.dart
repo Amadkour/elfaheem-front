@@ -469,7 +469,7 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
     final pic = widget.imageBuilder ?? _defaultPicture;
     final result = GameText.from(item.body['result']).of(AppConfig.lang);
     final tray = [
-      for (final k in _order()) DragToken(id: k, text: _label(k), image: _image(k), used: _picked.contains(k), hint: k == _hintTok || k == _sel || (_shown && _picked.contains(k))),
+      for (final k in _order()) DragToken(id: k, text: _label(k), image: _image(k), used: _picked.contains(k), hint: k == _hintTok || (_shown && _picked.contains(k)), picked: k == _sel),
     ];
     final flask = DragSlotData(
       id: 0,
@@ -548,7 +548,7 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
           label: tk.text,
           picture: img == null ? null : pic(context, img, 40),
           lifted: lifted,
-          hint: tk.hint,
+          hint: tk.hint || tk.picked,
           thick: theme.outline,
         );
       },
@@ -606,6 +606,7 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
       ),
       StageTile(
         key: const ValueKey('lab-mix'),
+        enter: true,
         surface: sf,
         expand: false,
         minHeight: AppTouch.primary,
@@ -642,6 +643,7 @@ class _ScienceLabGameState extends State<ScienceLabGame> {
             surface: sf,
             state: st,
             badge: AppConfig.lang == 'ar' ? const ['أ', 'ب', 'ج', 'د', 'هـ', 'و'][idx.clamp(0, 5)] : String.fromCharCode(65 + idx),
+            digit: idx + 1,
             semanticsLabel: text,
             onTap: _locked ? null : () => _choose(k),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
