@@ -57,9 +57,9 @@ List<TeacherSpecialty> specialtiesFixture() => teacherSpecialtiesFromJson({
       ],
     });
 
-TeacherPackage _pkg({Map<String, dynamic>? mine, int seatsTaken = 3, String overbook = 'waitlist', String status = 'published'}) =>
+TeacherPackage _pkg({Map<String, dynamic>? mine, int seatsTaken = 3, String overbook = 'waitlist', String status = 'published', bool owner = false}) =>
     TeacherPackage.fromJson({
-      ...packageJson(mine: mine, seatsTaken: seatsTaken, overbook: overbook, status: status, price: 12345.5, discount: 15),
+      ...packageJson(owner: owner, mine: mine, seatsTaken: seatsTaken, overbook: overbook, status: status, price: 12345.5, discount: 15),
       'title': 'أحكام النون الساكنة والتنوين والميم الساكنة مع التطبيق على جزء عمّ كاملاً',
       'description': 'ثماني جلسات أسبوعية للمبتدئين. ' * 6,
     });
@@ -116,7 +116,7 @@ void main() {
 
   testWidgets('package wizard: every step with the summary', (tester) async {
     for (final step in PackageStep.values) {
-      final d = PackageDraft.of(_pkg())
+      final d = PackageDraft.of(_pkg(owner: true))
         ..overbook = 'allow'
         ..overbookLimit = 3;
       await expectNoLayoutErrors(
@@ -130,7 +130,7 @@ void main() {
     await expectNoLayoutErrors(
       tester,
       () => ListView(children: [
-        for (final s in ['draft', 'published', 'paused', 'closed']) MyPackageCard(package: _pkg(status: s), onEdit: () {}, onRoster: () {}),
+        for (final s in ['draft', 'published', 'paused', 'closed']) MyPackageCard(package: _pkg(status: s, owner: true), onEdit: () {}, onRoster: () {}),
         const MyPackagesSection(packages: []),
       ]),
     );
