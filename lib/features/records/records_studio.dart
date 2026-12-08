@@ -1465,6 +1465,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
                 key: const ValueKey('studio.title'),
                 controller: _title,
                 maxLength: 120,
+                buildCounter: appFieldCounter,
                 onChanged: (_) => _titleTouched = true,
                 decoration: InputDecoration(
                   labelText: _twoFiles
@@ -1930,6 +1931,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
               key: const ValueKey('studio.merge.title'),
               controller: _mergeTitle,
               maxLength: 120,
+              buildCounter: appFieldCounter,
               decoration: InputDecoration(labelText: t('اسم التسجيل المدموج', 'Name of the merged recording')),
             ),
             merge: true,

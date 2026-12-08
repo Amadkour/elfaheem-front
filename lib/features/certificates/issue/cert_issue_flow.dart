@@ -1156,6 +1156,7 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
           TextField(
             controller: _titleCtrl,
             maxLength: 255,
+            buildCounter: appFieldCounter,
             decoration: InputDecoration(labelText: 'ci_batch_title'.tr, hintText: widget.designName ?? 'ci_optional'.tr),
           ),
           if (course) ...[

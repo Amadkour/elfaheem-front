@@ -26,6 +26,7 @@ import 'package:flutter_education_app/design/app_hero.dart';
 import 'package:flutter_education_app/design/app_inputs.dart' show AppFieldLabel, appFieldDecoration, appFieldTextStyle;
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
+import 'package:flutter_education_app/design/app_avatar_fill.dart';
 
 /// Translation with a friendly English fallback while a key is not in the language files yet.
 String dlTr(String key, String fallback) {
@@ -311,7 +312,7 @@ class DlRing extends StatelessWidget {
   }
 }
 
-/// Round avatar with the first letter when there is no photo.
+/// Round avatar: the photo, else the first letter on the person's gradient ([appAvatarFill]).
 class DlAvatar extends StatelessWidget {
   const DlAvatar({super.key, required this.name, this.url, this.size = 40});
 
@@ -321,16 +322,15 @@ class DlAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final look = appAvatarFill(context, name, size: size);
     final fallback = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
-      // a flat sky tint (an information surface), never a gradient
-      decoration: BoxDecoration(shape: BoxShape.circle, color: c.blockSky),
+      decoration: BoxDecoration(shape: BoxShape.circle, gradient: look.fill),
       child: Text(name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase(),
           // the letter scales with the avatar it sits in
-          style: AppType.bodyStrong(context).copyWith(fontSize: size * 0.42, color: c.blockInk)),
+          style: AppType.bodyStrong(context).copyWith(fontSize: size * 0.42, fontWeight: FontWeight.w700, color: look.ink)),
     );
     if (url == null || url!.isEmpty) return fallback;
     return ClipOval(

@@ -67,11 +67,11 @@ class T1CardHead extends StatelessWidget {
         ]),
       ),
       if (link != null && onLink != null)
-        Flexible(child: TextButton(
+        Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: TextButton(
           onPressed: onLink,
           style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs)),
           child: Text(link!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: appInk(context, c.primary), fontWeight: FontWeight.w600)),
-        )),
+        ))),
     ]);
   }
 }

@@ -401,6 +401,7 @@ class _RecordShareSheetState extends State<_RecordShareSheet> {
                   key: const ValueKey('records.share.guests.message'),
                   controller: _guestMessage,
                   maxLength: recordGuestMessageMax,
+                  buildCounter: appFieldCounter,
                   minLines: 1,
                   maxLines: 3,
                   decoration: InputDecoration(labelText: t('رسالة (اختياري)', 'Message (optional)')),

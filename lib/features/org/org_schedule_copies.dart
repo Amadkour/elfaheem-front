@@ -25,7 +25,7 @@ import 'org_table_export.dart' show showTimetableTableExport;
 import 'org_ui.dart';
 import 'org_v3.dart';
 import 'package:flutter_education_app/core/app_time.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppDropdown, AppListSkeleton, AppRefresh;
+import 'package:flutter_education_app/design/app_kit.dart' show AppDropdown, AppListSkeleton, AppRefresh, appFieldCounter;
 import 'org_page_header.dart' show OrgPageRefresh;
 import 'org_schedule_planning.dart' show orgStudioPage, studioSubtitle;
 import 'package:flutter_education_app/design/app_tokens.dart';
@@ -106,7 +106,7 @@ class _CopiesPageState extends State<_CopiesPage> {
             SheetHeader(t('حفظ نسخة كاملة', 'Save a full copy')),
             Text(t('تُحفظ الحصص الحالية كما هي (الإصدار $version). النسخ السابقة لا تتغير.', 'The current sessions are kept exactly as they are (version $version). Earlier copies do not change.'),
                 style: AppType.meta(ctx).copyWith(color: ctx.colors.textMedium)),
-            TextField(controller: label, maxLength: 80, decoration: InputDecoration(labelText: t('الاسم', 'Name'))),
+            TextField(controller: label, maxLength: 80, buildCounter: appFieldCounter, decoration: InputDecoration(labelText: t('الاسم', 'Name'))),
             PrimaryButton(isLoading: false, label: t('حفظ', 'Save'), onPressed: () => Navigator.pop(ctx, true)),
           ]),
         ));

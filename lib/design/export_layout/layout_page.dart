@@ -485,6 +485,7 @@ class _TemplateNameDialogState extends State<_TemplateNameDialog> {
               controller: _name,
               autofocus: true,
               maxLength: 120,
+              buildCounter: appFieldCounter,
               decoration: InputDecoration(labelText: t('اسم القالب', 'Template name')),
               onSubmitted: (_) => _done(),
             ),

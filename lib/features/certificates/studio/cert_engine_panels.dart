@@ -371,6 +371,7 @@ Future<String?> showCertRenameDialog(BuildContext context, String current) {
           controller: ctl,
           autofocus: true,
           maxLength: 120,
+          buildCounter: appFieldCounter,
           onChanged: (_) => setState(() {}),
           onSubmitted: (v) {
             if (v.trim().isNotEmpty) Navigator.pop(ctx, v.trim());

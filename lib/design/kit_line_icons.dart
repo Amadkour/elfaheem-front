@@ -67,6 +67,8 @@ const Map<String, String> kitLineGlyphs = {
   'fingerprint': 'M12 11v3c0 3-1 5-2 7M8 9a4 4 0 0 1 8 0v3c0 2 0 4-1 6M5 12a7 7 0 0 1 14 0M5 12v2c0 2 0 4-1 6',
   'chevron': 'M9 6l6 6-6 6',
   'copy': 'M9 9h11v11H9zM5 15V4h11',
+  // Pa2Gate `I.wa`: the code sent on WhatsApp (AppButton(glyph: 'whatsapp'))
+  'whatsapp': 'M3 21l1.6-4.6A9 9 0 1 1 8 19.6zM9 9c0 3 3 6 6 6l1.5-1.5-2-1-1 1c-1 0-2.5-1.5-2.5-2.5l1-1-1-2z',
 };
 
 bool hasKitLineGlyph(String? name) => name != null && kitLineGlyphs.containsKey(name);
