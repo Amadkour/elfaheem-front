@@ -184,7 +184,7 @@ class _AppNumberFieldState extends State<AppNumberField> {
   String? _error;
 
   /// The plain field's own text: the caller's in the app's digits.
-  TextEditingController? _shown;
+  TextEditingController? _plainShown;
 
   num? get _value => num.tryParse(_controller.text.trim());
 
@@ -201,7 +201,7 @@ class _AppNumberFieldState extends State<AppNumberField> {
     if (widget.initialValue != null && _controller.text.isEmpty) {
       _controller.text = appNumberText(widget.initialValue!, widget.decimals);
     }
-    if (widget.plain) (_shown ??= TextEditingController()).text = appDigits(_controller.text);
+    if (widget.plain) (_plainShown ??= TextEditingController()).text = appDigits(_controller.text);
     _shownController.value = _controller.value;
     _controller.addListener(_changed);
   }
@@ -223,7 +223,7 @@ class _AppNumberFieldState extends State<AppNumberField> {
   @override
   void dispose() {
     _repeat?.cancel();
-    _shown?.dispose();
+    _plainShown?.dispose();
     _shownController.dispose();
     _controller.removeListener(_changed);
     if (_ownsController) _controller.dispose();
@@ -231,7 +231,7 @@ class _AppNumberFieldState extends State<AppNumberField> {
   }
 
   void _changed() {
-    final shown = _shown;
+    final shown = _plainShown;
     if (shown != null && AppNumberFormatter.latin(shown.text) != _controller.text) {
       final text = appDigits(_controller.text);
       shown.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
@@ -365,7 +365,7 @@ class _AppNumberFieldState extends State<AppNumberField> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (widget.label != null) AppFieldLabel(widget.label!, required: widget.required),
           TextFormField(
-            controller: _shown,
+            controller: _plainShown,
             focusNode: widget.focusNode,
             autofocus: widget.autofocus,
             enabled: widget.enabled,
