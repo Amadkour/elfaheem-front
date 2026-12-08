@@ -13,6 +13,8 @@
 //   TeacherDeviceRequestsProvider (GET /api/v1/devices/teacher/switch-requests)   device changes (all, for admins)
 //   GET /api/v1/admin/certificates/queue?status=pending            certificates (D-2010, admin.certificate_queue)
 //   GET /api/v1/admin/publish-queue?status=pending_review          courses to publish (admin.publish_queue)
+//   GET /api/v1/admin/packages/review?status=pending               teacher packages, new and edited (kill switch
+//                                                                  packages; only who holds packages.review)
 //   GET /api/v1/admin/parent-link/requests?status=pending          parent ⇄ student links
 //   GET /api/v1/admin/hub/approvals                                the week's decisions and the answer time (optional)
 library;
@@ -31,15 +33,20 @@ import 'package:flutter_education_app/features/payments/enrollment_request/teach
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_screen.dart';
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show PointsApi, kAdminPointsFeatureKey;
 import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_provider.dart';
+import 'package:flutter_education_app/features/teachers/package_review_admin.dart';
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kPackagesFeature, teachersErrorCode, teachersErrorText;
+import 'package:flutter_education_app/features/teachers/teachers_models.dart' show teacherSubjectLabel;
 import 'package:provider/provider.dart';
 
 import '../adm_hub.dart';
 import '../adm_kit.dart';
+import '../admin_common.dart' show isSuperNow;
 import '../admin_account_approval.dart' show AdminPendingAccountsPage;
 import '../admin_parent_requests_page.dart' show AdminParentRequestsPage;
 import '../admin_points_page.dart' show AdminPointsPage;
 import '../admin_services_hub.dart' show AdminService;
 import '../admin_subscriptions_page.dart' show AdminSubscriptionsPage;
+import '../governance/admin_perms.dart';
 import '../governance/cert_queue_page.dart' show AdminCertificateQueuePage;
 import '../governance/gov_api.dart' show GovApi, kCertQueueKey, kPublishQueueKey;
 import '../governance/publish_queue_page.dart' show AdminPublishQueuePage;
@@ -47,6 +54,7 @@ import '../sup/sup_kit.dart';
 import '../sup/sup_parts_k.dart' show showSupReason;
 import 'admin_device_requests_page.dart';
 import 'admin_request.dart';
+import 'packages_right.dart';
 
 export 'admin_request.dart';
 
@@ -152,6 +160,7 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
       _into(AdmRequestKind.points, featureKey: kAdminPointsFeatureKey, _topups),
       _into(AdmRequestKind.certificate, featureKey: kCertQueueKey, () => _certificates(gov)),
       _into(AdmRequestKind.course, featureKey: kPublishQueueKey, () => _courses(gov)),
+      _into(AdmRequestKind.package, featureKey: kPackagesFeature, _packages),
       _into(AdmRequestKind.parentLink, () async {
         final r = await api.get('/api/v1/admin/parent-link/requests', queryParams: {'status': 'pending', 'page': 1, 'size': 50});
         return [for (final x in _maps(r)) _link(api, x)];
@@ -280,6 +289,63 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
           ),
       ];
 
+  /// Whoever may not decide on packages does not get the tab (the server refuses the list as well).
+  Future<List<AdmRequest>> _packages() async {
+    if (!isSuperNow(context)) await AdminPerms.instance.load();
+    if (!mounted || !canReviewPackages(context)) return const [];
+    final api = PackageReviewApi();
+    final got = <PackageReviewItem>[];
+    for (var page = 1; page <= 3; page++) {
+      final p = await api.queue(page: page);
+      got.addAll(p.items);
+      if (!p.hasMore) break;
+    }
+    return [for (final x in got) if (x.waiting) _package(api, x)];
+  }
+
+  AdmRequest _package(PackageReviewApi api, PackageReviewItem x) {
+    final p = x.package;
+    String value(String f, Object? v, Map<String, dynamic> side) =>
+        packageFieldValue(f, v, sessions: p.sessionsCount, currency: '${side['currency'] ?? p.currency}');
+    return AdmRequest(
+      kind: AdmRequestKind.package,
+      id: p.id,
+      title: p.title.isEmpty ? '#${p.id}' : p.title,
+      subtitle: _join([p.teacher?.name, (x.isChanges ? 'cm_pkg_changes' : 'cm_pkg_new').tr]),
+      at: x.submittedAt?.toUtc(),
+      amount: p.isFree ? 'cm_pkg_free'.tr : packageFieldValue('price', p.finalPrice, currency: p.currency),
+      facts: [
+        ('ad6_teacher'.tr, p.teacher?.name ?? ''),
+        (packageFieldLabel('subject'), teacherSubjectLabel(p.subject)),
+        (packageFieldLabel('sessions_count'), packageFieldValue('sessions_count', p.sessionsCount)),
+        (packageFieldLabel('session_minutes'), packageFieldValue('session_minutes', p.sessionMinutes)),
+        (packageFieldLabel('delivery'), packageFieldValue('delivery', p.delivery)),
+        (packageFieldLabel('max_students'), packageFieldValue('max_students', p.maxStudents)),
+      ],
+      changes: [
+        if (x.isChanges)
+          for (final f in x.pending.keys) (packageFieldLabel(f), value(f, x.live[f], x.live), value(f, x.pending[f], x.pending)),
+      ],
+      approveLabel: (x.isChanges ? 'cm_pkg_approve_changes' : 'cm_pkg_approve').tr,
+      approve: () => _packageDecision(() => api.approve(p.id, submittedAt: x.submittedAtRaw)),
+      reject: (r) {
+        final bad = packageRejectReasonError(r);
+        if (bad != null) throw ApiException(statusCode: 0, message: bad);
+        return _packageDecision(() => api.reject(p.id, r, submittedAt: x.submittedAtRaw));
+      },
+    );
+  }
+
+  /// A package that changed, or was decided on, since it was read: the list is read again and the admin decides on that.
+  Future<void> _packageDecision(Future<Object?> Function() f) async {
+    try {
+      await f();
+    } catch (e) {
+      if (const {'changed_since_review', 'not_pending'}.contains(teachersErrorCode(e))) unawaited(_into(AdmRequestKind.package, _packages));
+      throw ApiException(statusCode: 0, message: teachersErrorText(e));
+    }
+  }
+
   AdmRequest _link(ApiClient api, Map<String, dynamic> r) {
     final id = _int(r['id']);
     return AdmRequest(
@@ -365,6 +431,7 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
         ),
       ...?_lists[AdmRequestKind.certificate],
       ...?_lists[AdmRequestKind.course],
+      ...?_lists[AdmRequestKind.package],
       ...?_lists[AdmRequestKind.parentLink],
     ];
   }
@@ -379,6 +446,7 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
       AdmRequestKind.certificate => const AdminCertificateQueuePage(),
       AdmRequestKind.parentLink => const AdminParentRequestsPage(),
       AdmRequestKind.course => const AdminPublishQueuePage(),
+      AdmRequestKind.package => const PackageReviewQueuePage(),
     };
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
     if (mounted) unawaited(_load());

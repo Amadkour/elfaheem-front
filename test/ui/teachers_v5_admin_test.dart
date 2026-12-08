@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/admin/governance/admin_perms.dart';
 import 'package:flutter_education_app/features/teachers/admin_doc_viewer.dart';
 import 'package:flutter_education_app/features/teachers/package_review_admin.dart';
 import 'package:flutter_education_app/features/teachers/teacher_review_admin.dart';
@@ -178,6 +179,8 @@ void main() {
 
     testWidgets('a notification past page 1 reads the package; changed_since_review reloads it', (tester) async {
       AppConfig.lang = 'en';
+      AdminPerms.instance.set({'packages.review'}); // the buttons follow the right
+      addTearDown(() => AdminPerms.instance.set(null));
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(1400, 2400);
       addTearDown(tester.view.reset);
