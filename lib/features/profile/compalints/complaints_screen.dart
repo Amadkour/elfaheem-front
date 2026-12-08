@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 library;
 
+import 'package:flutter_education_app/features/profile/components/photo_source_sheet.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppArea, AppAreaScope, AppCard, AppHeader;
 import 'package:flutter_education_app/features/profile/compalints/complaints_hub_widgets.dart' show hubKindLabel, hubStatusLabel;
 import 'package:flutter_education_app/features/profile/compalints/complaints_hub_model.dart';
@@ -11,7 +12,6 @@ import 'package:flutter_education_app/features/profile/compalints/student_compla
 import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'dart:async';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry;
 import 'package:flutter_education_app/design/app_kit.dart' show AppAreaScope, AppEmpty, AppListSkeleton, AppRefresh, AppTime, AppTone, showAppNotice;
@@ -1931,96 +1931,12 @@ class _ReplyInput extends StatelessWidget {
     );
   }
 
-  void _showImagePicker(BuildContext context) {
-    final c = context.colors;
-    showAppModalSheet(
-      useSafeArea: true,
-      context: context,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Gallery doesn't make sense as a separate concept on web —
-              // the browser's file picker (below) already covers it.
-              if (!kIsWeb)
-                ListTile(
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: c.primaryTint,
-                      borderRadius: BorderRadius.circular(AppRadius.chip),
-                    ),
-                    child: Icon(Icons.photo_library_outlined, color: c.primary),
-                  ),
-                  title: Text(
-                    'pick_from_gallery'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontWeight: FontWeight.w600,
-                      color: c.textDark,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    onPickGallery();
-                  },
-                ),
-              if (!kIsWeb)
-                ListTile(
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: c.accentTint,
-                      borderRadius: BorderRadius.circular(AppRadius.chip),
-                    ),
-                    child: Icon(Icons.camera_alt_outlined, color: c.accent),
-                  ),
-                  title: Text(
-                    'take_photo'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontWeight: FontWeight.w600,
-                      color: c.textDark,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    onPickCamera();
-                  },
-                ),
-              ListTile(
-                leading: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: c.inputBg,
-                    borderRadius: BorderRadius.circular(AppRadius.chip),
-                  ),
-                  child: Icon(Icons.folder_open_outlined, color: c.textLight),
-                ),
-                title: Text(
-                  'browse_file_pdf_or_image'.tr,
-                  style: TextStyle(
-                    fontFamily: AppFonts.display,
-                    fontWeight: FontWeight.w600,
-                    color: c.textDark,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  onPickFile();
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  void _showImagePicker(BuildContext context) => showPhotoSourceSheet(
+        context,
+        onGallery: onPickGallery,
+        onCamera: onPickCamera,
+        onFile: onPickFile,
+      );
 }
 
 // ── Pending image strip inside reply bar ──────────────────────────────────────

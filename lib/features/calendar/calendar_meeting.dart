@@ -358,16 +358,17 @@ class _AudiencePickerState extends State<_AudiencePicker> {
     final c = context.colors;
     final d = _data;
     final a = widget.aud;
-    Widget row(IconData icon, String title, String? sub, bool on, VoidCallback onTap, {Widget? avatar, String? username}) => ListTile(
-          dense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-          leading: avatar ?? CircleAvatar(radius: 17, backgroundColor: c.primaryTint, child: Icon(icon, size: 18, color: c.primary)),
-          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w600, c: c.textDark)),
-          subtitle: username != null
-              ? AppUsernameLine(username) // the search also matches @username (D-071 v2)
-              : sub == null ? null : Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(12, c: c.textLight)),
-          trailing: Icon(on ? Icons.check_circle_rounded : Icons.add_circle_outline_rounded, color: on ? c.success : c.textLight),
-          onTap: onTap,
+    Widget row(IconData icon, String title, String? sub, bool on, VoidCallback onTap, {Widget? avatar, String? username}) => Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+          child: AppTile(
+            dense: true,
+            icon: icon,
+            leading: avatar,
+            title: title,
+            subtitle: username != null ? '@$username' : sub, // the search also matches @username (D-071 v2)
+            trailing: Icon(on ? Icons.check_circle_rounded : Icons.add_circle_outline_rounded, color: on ? c.success : c.textLight),
+            onTap: () async => onTap(),
+          ),
         );
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.78,
