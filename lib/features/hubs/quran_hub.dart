@@ -544,6 +544,7 @@ class QuranTestAnswer {
     required this.kind,
     this.right = false,
     this.skipped = false,
+    this.excluded = false,
     this.correctIndex,
     this.correctOrder = const [],
     this.correctText = '',
@@ -559,6 +560,7 @@ class QuranTestAnswer {
       kind: hubStr(m['kind']),
       right: m['right'] == true,
       skipped: m['skipped'] == true,
+      excluded: m['excluded'] == true,
       correctIndex: hubIntN(c['index']),
       correctOrder: hubInts(c['order']),
       correctText: hubStr(c['word'] ?? c['text']),
@@ -570,6 +572,9 @@ class QuranTestAnswer {
 
   final String key, kind;
   final bool right, skipped;
+
+  /// Hidden by the student during the test, so it is not in `total` (api_reports.md §1.1).
+  final bool excluded;
   final int? correctIndex;
 
   /// order: the option indexes in the right order, and the ayat they are.

@@ -21,7 +21,7 @@ import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 import 'package:flutter_education_app/features/org/org_levels_pages.dart' show showEnrollBlock;
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_widgets.dart';
-import 'package:flutter_education_app/features/payments/enrollment/payment_flow_provider.dart' show EnrollStep;
+import 'package:flutter_education_app/features/payments/enrollment/payment_flow_provider.dart' show EnrollStep, SeatRefusal;
 import 'package:flutter_education_app/features/payments/enrollment/roadmap_enrollment_provider.dart';
 
 class RoadmapEnrollmentScreen extends StatelessWidget {
@@ -48,6 +48,7 @@ class _RoadmapView extends StatelessWidget {
     final count = p.quote?.activatedCount ?? 0;
     final title = (courseName ?? '').isEmpty ? 'sd_path_title'.tr : courseName!;
     Widget hero(String kicker) => enrollResultHero(kicker: kicker, course: title);
+    final full = p.seatRefusal == SeatRefusal.full; // nothing was charged, and trying again cannot help
 
     return EnrollScaffold(
       child: switch (p.step) {
@@ -57,8 +58,8 @@ class _RoadmapView extends StatelessWidget {
           key: const ValueKey('pending'),
           kind: ResultKind.pending,
           hero: hero('sc_enroll_k_pending'.tr),
-          title: 'payment_pending_title'.tr,
-          message: 'roadmap_pending_message'.tr,
+          title: (p.seatRefusal == SeatRefusal.paidInReview ? 'u6_paid_full_title' : 'payment_pending_title').tr,
+          message: (p.seatRefusal == SeatRefusal.paidInReview ? 'u6_paid_full_body' : 'roadmap_pending_message').tr,
           primaryLabel: 'back_to_home'.tr,
           onPrimary: () => popToHome(context),
         ),
@@ -78,10 +79,11 @@ class _RoadmapView extends StatelessWidget {
           key: const ValueKey('failed'),
           kind: ResultKind.failed,
           hero: hero('sc_enroll_k_pending'.tr),
-          title: 'payment_failed_title'.tr,
+          title: (full ? 'u6_course_full_title' : 'payment_failed_title').tr,
+          icon: full ? Icons.group_outlined : null,
           message: p.failureReason ?? 'payment_failed_fallback'.tr,
-          primaryLabel: 'try_again_payment'.tr,
-          onPrimary: p.backToMethod,
+          primaryLabel: (full ? 'enroll_refused_back' : 'try_again_payment').tr,
+          onPrimary: full ? () => Navigator.of(context).maybePop() : p.backToMethod,
           secondaryLabel: 'back_to_home'.tr,
           onSecondary: () => popToHome(context),
         ),

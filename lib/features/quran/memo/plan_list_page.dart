@@ -5,8 +5,8 @@
 //   QuranPlansView   plain values (test/ui/hubs_quran_layout_test.dart). Look: Stu2Quran `screen=memo`
 //   quranPlanTitle   "Surah Al-Mulk" · "Pages 1–5" · "Juz 30"
 //
-// A plan's button is today's ayat once U3b's page is there (quran_routes.dart), and until then the reader at the plan's
-// next ayah. Deleting archives the plan on the server: what was memorised stays.
+// A running plan's button is today's ayat, another's the reader at its next ayah; "test" asks about what was memorised of
+// it. Deleting archives the plan on the server: what was memorised stays.
 library;
 
 import 'package:flutter/material.dart';
@@ -21,8 +21,6 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/hubs/quran_hub.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
-import 'package:flutter_education_app/features/quran/quran_api.dart' show quranOff;
-import 'package:flutter_education_app/features/quran/quran_doors.dart' show QuranHubOffCard;
 import 'package:flutter_education_app/features/quran/quran_routes.dart';
 import 'package:flutter_education_app/features/quran/reader/quran_place.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
@@ -30,6 +28,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'plan_sheet.dart';
 import 'plan_text.dart';
+import 'session_kit.dart';
 
 class QuranPlansPage extends StatefulWidget {
   const QuranPlansPage({super.key, this.api});
@@ -47,14 +46,11 @@ class _QuranPlansPageState extends State<QuranPlansPage> {
   QuranSurahIndex? _index;
   Object? _error;
   int? _busyId;
-  bool _turningOn = false;
-
-  bool get _off => quranOff() || quranMemorizeOff();
 
   @override
   void initState() {
     super.initState();
-    if (!_off) _load();
+    if (!quranMemoUnavailable()) _load();
   }
 
   Future<void> _load() async {
@@ -76,23 +72,8 @@ class _QuranPlansPageState extends State<QuranPlansPage> {
       if (_plans == null || ApiException.from(e).code == 'quran_hub_off') {
         setState(() => _error = e);
       } else {
-        showAppNotice(isConnectionFailure(e) ? needsConnectionText() : apiErrorText(ApiException.from(e)), error: true);
+        showAppNotice(quranCallError(e), error: true);
       }
-    }
-  }
-
-  Future<void> _turnOn() async {
-    if (offlineBlocked()) return;
-    setState(() => _turningOn = true);
-    try {
-      await _api.saveHub(enabled: true);
-      if (!mounted) return;
-      showAppNotice('hub_q_on_ok'.tr);
-      await _load();
-    } catch (e) {
-      if (mounted) showAppNotice(apiErrorText(ApiException.from(e)), error: true);
-    } finally {
-      if (mounted) setState(() => _turningOn = false);
     }
   }
 
@@ -162,17 +143,9 @@ class _QuranPlansPageState extends State<QuranPlansPage> {
   @override
   Widget build(BuildContext context) {
     final p = _plans, e = _error;
-    final code = e == null ? null : ApiException.from(e).code;
     final Widget body;
-    if (_off || code == 'feature_disabled') {
-      body = AppEmpty(icon: Icons.event_busy_rounded, title: 'hub_q_memo_unavailable'.tr, message: 'hub_q_unavailable_sub'.tr);
-    } else if (code == 'quran_hub_off') {
-      body = SdHeroList(
-        hero: AppHero(title: 'hub_q_plans'.tr, subtitle: 'hub_q_plans_sub'.tr, wipe: false),
-        children: [QuranHubOffCard(onTurnOn: _turnOn, busy: _turningOn)],
-      );
-    } else if (e != null) {
-      body = isConnectionFailure(e) ? AppNeedsConnection(onRetry: _load) : AppErrorState(message: apiErrorText(ApiException.from(e)), onRetry: _load);
+    if (quranMemoUnavailable() || e != null) {
+      body = QuranMemoFailure(error: quranMemoUnavailable() ? null : e, api: _api, title: 'hub_q_plans'.tr, subtitle: 'hub_q_plans_sub'.tr, onRetry: _load);
     } else if (p == null) {
       body = const AppListSkeleton(items: 4);
     } else {
@@ -186,6 +159,7 @@ class _QuranPlansPageState extends State<QuranPlansPage> {
         onToggle: _toggle,
         onDelete: _delete,
         onOpen: _open,
+        onTest: (p) => openQuranTest(context, QuranTestScope.plan(p.id)),
         onRefresh: _load,
       );
     }
@@ -208,6 +182,7 @@ class QuranPlansView extends StatelessWidget {
     this.onToggle,
     this.onDelete,
     this.onOpen,
+    this.onTest,
     this.onRefresh,
   });
 
@@ -220,7 +195,7 @@ class QuranPlansView extends StatelessWidget {
   /// The plan a change is being saved for.
   final int? busyId;
   final VoidCallback? onNew;
-  final ValueChanged<QuranMemoPlan>? onEdit, onToggle, onDelete, onOpen;
+  final ValueChanged<QuranMemoPlan>? onEdit, onToggle, onDelete, onOpen, onTest;
   final Future<void> Function()? onRefresh;
 
   @override
@@ -287,17 +262,18 @@ class QuranPlansView extends StatelessWidget {
         onEdit: onEdit == null ? null : () => onEdit!(p),
         onToggle: onToggle == null ? null : () => onToggle!(p),
         onDelete: onDelete == null ? null : () => onDelete!(p),
+        onTest: onTest == null ? null : () => onTest!(p),
       );
 }
 
 class QuranPlanCard extends StatelessWidget {
   const QuranPlanCard(
-      {super.key, required this.plan, required this.surahName, this.today = false, this.busy = false, this.onOpen, this.onEdit, this.onToggle, this.onDelete});
+      {super.key, required this.plan, required this.surahName, this.today = false, this.busy = false, this.onOpen, this.onEdit, this.onToggle, this.onDelete, this.onTest});
 
   final QuranMemoPlan plan;
   final String Function(int surah) surahName;
   final bool today, busy;
-  final VoidCallback? onOpen, onEdit, onToggle, onDelete;
+  final VoidCallback? onOpen, onEdit, onToggle, onDelete, onTest;
 
   @override
   Widget build(BuildContext context) {
@@ -369,6 +345,13 @@ class QuranPlanCard extends StatelessWidget {
               danger: true,
               onPressed: busy ? null : onDelete),
         ]),
+        if (p.ayatLearned > 0 && onTest != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          Center(
+            child: AppButton.ghost(
+                key: ValueKey('quran.plan.test.${p.id}'), label: 'hub_q_test_plan'.tr, icon: Icons.quiz_outlined, onPressed: busy ? null : onTest),
+          ),
+        ],
       ]),
     );
   }

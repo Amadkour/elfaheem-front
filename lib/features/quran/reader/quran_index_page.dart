@@ -1,5 +1,5 @@
 // lib/features/quran/reader/quran_index_page.dart — the mushaf's contents: by surah (with a search), by page and by juz,
-// with "continue reading" while the app still knows where the person stopped (quran_place.dart).
+// with "continue reading" where the person stopped (quran_place.dart).
 //
 //   QuranIndexPage   GET /quran/surahs; opens the reader, or with [pick] answers the place chosen (the reader's
 //                    "Contents" button, so switching never piles readers up)
@@ -61,8 +61,10 @@ class _QuranIndexPageState extends State<QuranIndexPage> {
 
   Future<void> _load() async {
     if (_error != null) setState(() => _error = null);
+    final kept = widget.pick ? null : QuranReading.restore(QuranReading.ownerOf(context));
     try {
       final r = await _api.surahs();
+      await kept;
       if (mounted) setState(() => _index = r);
     } catch (e) {
       if (mounted) setState(() => _error = e);

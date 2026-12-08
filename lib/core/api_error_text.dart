@@ -327,6 +327,9 @@ String apiErrorText(ApiException e) {
           : _t('اكتملت مقاعد هذه الدورة', 'This course is full');
     case 'package_full':
       return _t('اكتملت مقاعد هذه الباقة', 'This package is full');
+    case 'seat_hold_limit':
+      return _t('حجزت مقعداً في هذه الباقة عدة مرات دون إتمام الدفع. لم يُخصم منك شيء، ويمكنك الحجز مرة أخرى بعد انتهاء المهلة.',
+          'You held a seat in this package several times without paying. You were not charged, and you can book again when the wait is over.');
     case 'package_locked':
       return _t('انضم طلاب لهذه الباقة، فلا يتغير عدد الجلسات ولا الجدول ولا تاريخ البدء.',
           'Students have joined this package, so the sessions, the schedule and the start date can no longer change.');

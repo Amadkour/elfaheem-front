@@ -316,7 +316,7 @@ class NahwRoleTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.hair),
         decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(AppRadius.chip)),
         child: Text(
           role,

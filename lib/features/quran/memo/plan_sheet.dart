@@ -19,8 +19,7 @@ import 'package:flutter_education_app/features/hubs/quran_hub.dart';
 import 'package:flutter_education_app/features/quran/reader/quran_place.dart';
 
 import 'plan_text.dart';
-
-const List<String> kQuranPlanScopes = ['surah', 'pages', 'juz'];
+import 'range_fields.dart';
 
 /// The server's limit of a daily goal.
 const int kQuranGoalMax = 50;
@@ -57,42 +56,22 @@ class QuranPlanForm extends StatefulWidget {
 }
 
 class _QuranPlanFormState extends State<QuranPlanForm> {
-  late String _scope = widget.initialScope;
-
-  // the short surahs at the end are where most people start
-  int _fromSurah = 114, _toSurah = 114;
-  int _fromJuz = 30, _toJuz = 30;
-  late final _fromPage = TextEditingController(text: '${widget.index.pages}');
-  late final _toPage = TextEditingController(text: '${widget.index.pages}');
+  late final _range = QuranRange(widget.index, scope: widget.initialScope);
   late final _goal = TextEditingController(text: '${widget.plan?.dailyGoal ?? 3}');
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
-    _fromPage.dispose();
-    _toPage.dispose();
+    _range.dispose();
     _goal.dispose();
     super.dispose();
   }
 
-  static int? _n(TextEditingController c) => int.tryParse(latinDigits(c.text.trim()));
-
-  (int, int)? get _range => switch (_scope) {
-        'pages' => switch ((_n(_fromPage), _n(_toPage))) { (final int a, final int b) => (a, b), _ => null },
-        'juz' => (_fromJuz, _toJuz),
-        _ => (_fromSurah, _toSurah),
-      };
-
   String? _check() {
-    if (widget.plan == null) {
-      final r = _range, last = widget.index.pages;
-      if (_scope == 'pages' && (r == null || r.$1 < 1 || r.$2 < 1 || r.$1 > last || r.$2 > last)) {
-        return 'hub_q_page_range'.tr.replaceAll('{a}', appDigits('1')).replaceAll('{b}', appDigits('$last'));
-      }
-      if (r == null || r.$1 > r.$2) return 'hub_q_range_bad'.tr;
-    }
-    final g = _n(_goal);
+    final bad = widget.plan == null ? _range.check() : null;
+    if (bad != null) return bad;
+    final g = QuranRange.number(_goal);
     if (g == null || g < 1 || g > kQuranGoalMax) {
       return 'hub_q_goal_bad'.tr.replaceAll('{a}', appDigits('1')).replaceAll('{b}', appDigits('$kQuranGoalMax'));
     }
@@ -101,10 +80,10 @@ class _QuranPlanFormState extends State<QuranPlanForm> {
 
   /// "15 ayat, finished in 5 days": only for surahs, whose ayat the index counts.
   String? get _estimate {
-    final g = _n(_goal);
-    if (widget.plan != null || _scope != 'surah' || _fromSurah > _toSurah || g == null || g < 1 || g > kQuranGoalMax) return null;
+    final g = QuranRange.number(_goal);
+    if (widget.plan != null || _range.scope != 'surah' || _range.fromSurah > _range.toSurah || g == null || g < 1 || g > kQuranGoalMax) return null;
     var ayat = 0;
-    for (var s = _fromSurah; s <= _toSurah; s++) {
+    for (var s = _range.fromSurah; s <= _range.toSurah; s++) {
       final n = widget.index.surah(s)?.ayat ?? 0;
       if (n == 0) return null;
       ayat += n;
@@ -122,9 +101,9 @@ class _QuranPlanFormState extends State<QuranPlanForm> {
       _busy = true;
       _error = null;
     });
-    final r = _range;
+    final r = _range.value;
     try {
-      final saved = await widget.onSave((scope: _scope, fromNo: r?.$1 ?? 1, toNo: r?.$2 ?? 1, dailyGoal: _n(_goal)!));
+      final saved = await widget.onSave((scope: _range.scope, fromNo: r?.$1 ?? 1, toNo: r?.$2 ?? 1, dailyGoal: QuranRange.number(_goal)!));
       if (mounted) Navigator.of(context).pop(saved);
     } catch (e) {
       if (!mounted) return;
@@ -139,71 +118,6 @@ class _QuranPlanFormState extends State<QuranPlanForm> {
         f();
         _error = null;
       });
-
-  Widget _surah(String key, String label, int value, ValueChanged<int> set) => AppDropdown<int>(
-        key: ValueKey(key),
-        decoration: InputDecoration(labelText: label),
-        value: value,
-        items: [
-          for (final s in widget.index.surahs)
-            DropdownMenuItem(value: s.number, child: Text('${appDigits('${s.number}')}. ${s.name.text}', overflow: TextOverflow.ellipsis)),
-        ],
-        onChanged: (v) => v == null ? null : _changed(() => set(v)),
-      );
-
-  Widget _juz(String key, String label, int value, ValueChanged<int> set) => AppDropdown<int>(
-        key: ValueKey(key),
-        decoration: InputDecoration(labelText: label),
-        value: value,
-        items: [
-          for (var j = 1; j <= widget.index.juz; j++)
-            DropdownMenuItem(value: j, child: Text('hub_q_juz_n'.tr.replaceAll('{n}', appDigits('$j')), overflow: TextOverflow.ellipsis)),
-        ],
-        onChanged: (v) => v == null ? null : _changed(() => set(v)),
-      );
-
-  // picking a start past the end moves the end with it
-  List<Widget> _fields() => switch (_scope) {
-        'pages' => [
-            AppNumberField(
-                key: const ValueKey('quran.plan.from.page'),
-                controller: _fromPage,
-                label: 'hub_q_from_page'.tr,
-                min: 1,
-                max: widget.index.pages,
-                onChanged: (_) => _changed(() {})),
-            const SizedBox(height: AppSpace.sm),
-            AppNumberField(
-                key: const ValueKey('quran.plan.to.page'),
-                controller: _toPage,
-                label: 'hub_q_to_page'.tr,
-                min: 1,
-                max: widget.index.pages,
-                onChanged: (_) => _changed(() {})),
-          ],
-        'juz' => [
-            _juz('quran.plan.from.juz', 'hub_q_from_juz'.tr, _fromJuz, (v) {
-              _fromJuz = v;
-              if (_toJuz < v) _toJuz = v;
-            }),
-            const SizedBox(height: AppSpace.sm),
-            _juz('quran.plan.to.juz', 'hub_q_to_juz'.tr, _toJuz, (v) {
-              _toJuz = v;
-              if (_fromJuz > v) _fromJuz = v;
-            }),
-          ],
-        _ => [
-            _surah('quran.plan.from.surah', 'hub_q_from_surah'.tr, _fromSurah, (v) {
-              _fromSurah = v;
-              if (_toSurah < v) _toSurah = v;
-            }),
-            const SizedBox(height: AppSpace.sm),
-            _surah('quran.plan.to.surah', 'hub_q_to_surah'.tr, _toSurah, (v) {
-              _toSurah = v;
-              if (_fromSurah > v) _fromSurah = v;
-            }),
-          ],
-      };
 
   @override
   Widget build(BuildContext context) {
@@ -228,15 +142,7 @@ class _QuranPlanFormState extends State<QuranPlanForm> {
       children: [
         if (plan == null) ...[
           AppFieldLabel('hub_q_plan_what'.tr),
-          AppTabs(
-            key: const ValueKey('quran.plan.scope'),
-            expand: true,
-            index: kQuranPlanScopes.indexOf(_scope).clamp(0, 2),
-            onChanged: (i) => _changed(() => _scope = kQuranPlanScopes[i]),
-            items: [for (final s in kQuranPlanScopes) AppTabItem('hub_q_scope_$s'.tr)],
-          ),
-          const SizedBox(height: AppSpace.md),
-          ..._fields(),
+          QuranRangeFields(range: _range, onChanged: () => _changed(() {})),
         ] else ...[
           AppFieldLabel('hub_q_plan_covers'.tr),
           Text(quranPlanTitle(plan, quranNames(widget.index)), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),

@@ -15,6 +15,8 @@ import 'package:flutter_education_app/features/hubs/sources_page.dart' show Qura
 import 'package:flutter_education_app/features/quran/memo/plan_list_page.dart';
 import 'package:flutter_education_app/features/quran/memo/plan_sheet.dart';
 import 'package:flutter_education_app/features/quran/memo/plan_text.dart';
+import 'package:flutter_education_app/features/quran/memo/quran_today_session.dart' show kQuranMemoSteps;
+import 'package:flutter_education_app/features/quran/memo/range_fields.dart';
 import 'package:flutter_education_app/features/quran/quran_api.dart' show QuranApi;
 import 'package:flutter_education_app/features/quran/quran_doors.dart';
 import 'package:flutter_education_app/features/quran/quran_models.dart' show QuranFilters, QuranMeta, QuranTeacherList;
@@ -187,8 +189,10 @@ void main() {
 
   setUpAll(() {
     // the strings move into assets/translation.json at the merge
-    final f = File('docs/hubs/strings/new_u3a.json');
-    mine = f.existsSync() ? jsonDecode(f.readAsStringSync()) as Map<String, dynamic> : {};
+    mine = {
+      for (final f in [File('docs/hubs/strings/new_u3a.json'), File('docs/hubs/strings/new_u3b.json')])
+        if (f.existsSync()) ...jsonDecode(f.readAsStringSync()) as Map<String, dynamic>,
+    };
     translation = {...jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>, ...mine};
   });
   setUp(() {
@@ -211,6 +215,12 @@ void main() {
     }
     for (var b = 1; b <= 5; b++) {
       used.add('hub_q_box_$b');
+    }
+    for (var s = 0; s < kQuranMemoSteps.length; s++) {
+      used.addAll(['hub_q_step_$s', 'hub_q_step_${s}_sub']);
+    }
+    for (final k in ['missing_word', 'next_ayah', 'order', 'which_surah']) {
+      used.addAll(['hub_q_kind_$k', 'hub_q_ask_$k']);
     }
     for (final d in ['read', 'memo', 'review', 'learn', 'games', 'teachers']) {
       used.add('hub_q_$d');
@@ -280,7 +290,8 @@ void main() {
         expect(find.byType(QuranHubOffCard), findsNothing);
         expect(door('memo'), findsOneWidget);
         expect(door('games'), findsOneWidget);
-        expect(door('review'), findsNothing, reason: 'U3b has no page behind it yet');
+        expect(door('review'), findsOneWidget);
+        expect(door('learn'), findsOneWidget);
         expect((await SharedPreferences.getInstance()).getKeys(), before);
         await _close(t);
       });
@@ -445,7 +456,7 @@ void main() {
       expect(const QuranPlace.juz(29).neighbour(1), const QuranPlace.juz(30));
     });
 
-    test('where a person stopped: theirs alone, in memory, never on the device', () async {
+    test('where a person stopped: theirs alone, never in the preferences', () async {
       QuranReading.stoppedAt('1', const QuranPlace.surah(67, ayah: 5));
       QuranReading.keepSize('1', 3);
       expect(QuranReading.placeOf('1'), const QuranPlace.surah(67, ayah: 5));

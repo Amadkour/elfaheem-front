@@ -29,11 +29,12 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' show openSelfLearning;
 import 'package:flutter_education_app/features/self_learning/sl_daily_cards.dart';
 import 'package:flutter_education_app/features/self_learning/sl_models.dart' show SlState;
-import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart' show StuLearnHero, StuPhoneTools, stuOpenLearnTab;
+import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart' show StuLearnHero, StuPhoneTools;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 
 import 'package:flutter_education_app/features/hubs/nahw_hub.dart';
+import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' show openTeachers;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show teacherDiscoveryOff;
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 
@@ -203,9 +204,8 @@ class _NahwTabState extends State<NahwTab> {
   }
 }
 
-/// The Teachers door. At the merge with hubs/u6 this line becomes `openTeachers(context, subject: 'nahw')` (its
-/// teacher_discovery.dart), which starts the search on the subject; until then it is the Teachers tab itself.
-void nahwOpenTeachers(BuildContext context) => stuOpenLearnTab('teachers');
+/// The Teachers door: the teacher search, opened on grammar.
+void nahwOpenTeachers(BuildContext context) => openTeachers(context, subject: 'nahw');
 
 /// The levels (Stu2Nahw `screen=nahw`): with [hero] (the student's tab) the hero with the play-and-learn switch
 /// ("النحو", on wide the kicker line and four figures), the dark "Today's grammar lesson" card riding up over it,

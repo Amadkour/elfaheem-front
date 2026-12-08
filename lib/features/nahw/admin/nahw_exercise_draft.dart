@@ -72,6 +72,7 @@ class NahwExerciseDraft {
     this.explanation = '',
     this.sort = 0,
     this.stage = 'practice',
+    this.difficulty = 1,
     this.text = '',
     this.sentence = '',
     this.word = '',
@@ -97,6 +98,9 @@ class NahwExerciseDraft {
 
   /// `example` | `practice` | `test`.
   String stage;
+
+  /// 1 (easy) to 5.
+  int difficulty;
 
   /// fill: the sentence, `___` where the answer goes.
   String text;
@@ -172,6 +176,7 @@ class NahwExerciseDraft {
       explanation: '${m['explanation'] ?? ''}',
       sort: m['sort'] is num ? (m['sort'] as num).toInt() : 0,
       stage: const ['example', 'practice', 'test'].contains(m['stage']) ? '${m['stage']}' : 'practice',
+      difficulty: m['difficulty'] is num ? (m['difficulty'] as num).toInt().clamp(1, 5) : 1,
       text: '${data['text'] ?? ''}',
       sentence: sentence,
       word: '${data['word'] ?? ''}',
@@ -294,6 +299,7 @@ class NahwExerciseDraft {
       'explanation': explanation.trim(),
       'sort': sort,
       'stage': stage,
+      'difficulty': difficulty,
     };
   }
 

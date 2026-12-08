@@ -8,7 +8,8 @@
 //   GET    /api/v1/admin/nahw/lessons/{id}              the lesson with body_ar and every exercise (any kind)
 //   POST   /api/v1/admin/nahw/lessons                   {level_id, title_ar, title_en, body_ar?, sort?, active?}
 //   PUT    /api/v1/admin/nahw/lessons/{id} · DELETE …
-//   POST   /api/v1/admin/nahw/lessons/{id}/exercises    {kind, prompt, data, answer, explanation, sort?, stage?}
+//   POST   /api/v1/admin/nahw/lessons/{id}/exercises    {kind, prompt, data, answer, explanation, sort?, stage?,
+//                                                       difficulty?}
 //   PUT    /api/v1/admin/nahw/exercises/{id} · DELETE …
 //
 // Server codes: 409 nahw_key_taken · 400 explanation_required · 422 nahw_bad_kind | nahw_bad_exercise |
