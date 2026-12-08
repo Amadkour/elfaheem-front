@@ -134,11 +134,20 @@ class _HubSwitchesCardState extends State<HubSwitchesCard> {
           badges: [if (s.partial) SupTag('cm_hub_partial'.tr.replaceAll('{x}', s.platformsOff.map((p) => contentWord('cm_pf_$p', p)).join('، ')), tone: kit.warn)],
           onChanged: widget.busy.contains(s.key) ? null : (v) => widget.onSet(s, v),
         );
-    return SupPanel(
-      title: main.isEmpty ? g.title.text : null,
-      trailing: main.isEmpty ? AdmGlyph(icon, tone, size: AppTouch.min - AppSpace.sm) : null,
-      gap: 0,
-      children: [
+    // the same box as the module cards above it
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: SupPanel.pad - AppSpace.xxs, vertical: AppSpace.xs),
+      decoration: BoxDecoration(
+        color: context.colors.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.cardWide),
+        border: Border.all(color: context.colors.divider, width: AppBorder.strong),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        if (main.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+            child: Row(children: [AdmGlyph(icon, tone), AppSpace.gapSm, Expanded(child: Text(g.title.text, style: AppType.bodyStrong(context)))]),
+          ),
         for (final s in main) row(s, last: rest.isEmpty, leading: AdmGlyph(icon, tone)),
         for (final (i, s) in shown.indexed) row(s, last: i == shown.length - 1),
         if (rest.length > _few + 1)
@@ -151,7 +160,7 @@ class _HubSwitchesCardState extends State<HubSwitchesCard> {
               onTap: () => setState(() => _all = !_all),
             ),
           ),
-      ],
+      ]),
     );
   }
 }

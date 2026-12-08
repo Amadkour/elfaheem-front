@@ -361,13 +361,24 @@ class _ContentBankPageState extends State<ContentBankPage> {
           ? null
           : AppTabs(
               key: const ValueKey('content.tabs'),
-              items: [for (final x in widget.banks) AppTabItem('cm_t_${x.name}'.tr)],
+              items: [for (final x in widget.banks) AppTabItem('cm_t_${x.name}'.tr, count: x == b && t.loaded ? t.total : null)],
               index: _at,
               expand: true,
               onChanged: (i) {
                 setState(() => _at = i);
                 _enter();
               },
+            ),
+      bar: !_nahw || !contentCanEdit() || nahwAdminOff()
+          ? null
+          : Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AdmLink(
+                label: 'cm_levels'.tr,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NahwAdminPage())).then((_) {
+                  if (mounted) _load();
+                }),
+              ),
             ),
       searchHint: 'cm_s_${b.name}'.tr,
       onSearch: _search,
@@ -426,21 +437,13 @@ class _ContentBankPageState extends State<ContentBankPage> {
       ride: true,
       onRefresh: _load,
       stats: [
-        AppHeroStat(value: t.loaded ? appNumber(t.total) : '—', label: 'cm_stat_shown'.tr),
+        if (b.reviewed) AppHeroStat(value: t.loaded ? appNumber(t.total) : '—', label: 'cm_stat_shown'.tr),
         if (b.reviewed && waiting != null)
           AppHeroStat(value: appNumber(waiting), label: 'cm_stat_waiting'.tr, onTap: () => _filter('status', 'pending_review')),
       ],
       actions: [
         SupHeroButton(label: 'cm_history'.tr, icon: Icons.history_rounded, onTap: () => _history(context)),
         if (can) SupHeroButton(key: const ValueKey('content.import'), label: 'cm_import'.tr, icon: Icons.upload_file_rounded, onTap: _import),
-        if (_nahw && can && !nahwAdminOff())
-          SupHeroButton(
-            label: 'cm_levels'.tr,
-            icon: Icons.account_tree_outlined,
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NahwAdminPage())).then((_) {
-              if (mounted) _load();
-            }),
-          ),
       ],
       primaryAction: can
           ? SupHeroButton(key: const ValueKey('content.add'), hot: true, label: 'cm_new_${b.name}'.tr, icon: Icons.add_rounded, onTap: () => _edit(context))
@@ -555,7 +558,8 @@ class _ContentRowPaneState extends State<ContentRowPane> {
         ];
       case ContentBank.quranNotes:
         return [
-          AdmFactGrid(facts: [fact('place', contentNotePlace(r, widget.names)), fact('lang', contentValueText('lang', m['lang']))]),
+          fact('place', contentNotePlace(r, widget.names)),
+          fact('lang', contentValueText('lang', m['lang'])),
           _text('cm_f_body'.tr, hubStr(m['body'])),
         ];
       case ContentBank.nahwRules:
@@ -636,12 +640,14 @@ class _ContentRowPaneState extends State<ContentRowPane> {
                   ),
                 ),
                 AppSpace.gapXs,
-                AppButton.danger(
-                  key: const ValueKey('content.reject'),
-                  label: 'cm_reject'.tr,
-                  icon: Icons.close_rounded,
-                  dangerOutline: true,
-                  onPressed: _busy ? null : () => _run(() => review(false)),
+                Expanded(
+                  child: AppButton.danger(
+                    key: const ValueKey('content.reject'),
+                    label: 'cm_reject'.tr,
+                    dangerOutline: true,
+                    expand: true,
+                    onPressed: _busy ? null : () => _run(() => review(false)),
+                  ),
                 ),
               ]),
             ])

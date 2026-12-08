@@ -587,28 +587,21 @@ class _QuestionReportPaneState extends State<QuestionReportPane> {
                 expand: true,
                 onPressed: _busy ? null : () => _run(edit),
               ),
-            Row(children: [
-              Expanded(
-                child: AppButton.secondary(
-                  key: const ValueKey('report.keep'),
-                  label: (r.decision == 'hidden' ? 'cm_q_show_again' : 'cm_q_keep').tr,
-                  icon: Icons.check_rounded,
-                  expand: true,
-                  onPressed: _busy || r.decision == 'kept' && r.status == 'decided' ? null : () => _run(() => decide('kept')),
-                ),
-              ),
-              AppSpace.gapXs,
-              Expanded(
-                child: AppButton.danger(
-                  key: const ValueKey('report.hide'),
-                  label: 'cm_q_hide'.tr,
-                  icon: Icons.visibility_off_outlined,
-                  dangerOutline: true,
-                  expand: true,
-                  onPressed: _busy || r.decision == 'hidden' ? null : () => _run(() => decide('hidden')),
-                ),
-              ),
-            ]),
+            AppButton.secondary(
+              key: const ValueKey('report.keep'),
+              label: (r.decision == 'hidden' ? 'cm_q_show_again' : 'cm_q_keep').tr,
+              icon: Icons.check_rounded,
+              expand: true,
+              onPressed: _busy || r.decision == 'kept' && r.status == 'decided' ? null : () => _run(() => decide('kept')),
+            ),
+            AppButton.danger(
+              key: const ValueKey('report.hide'),
+              label: 'cm_q_hide'.tr,
+              icon: Icons.visibility_off_outlined,
+              dangerOutline: true,
+              expand: true,
+              onPressed: _busy || r.decision == 'hidden' ? null : () => _run(() => decide('hidden')),
+            ),
           ])
         else
           Text('cm_403'.tr, style: AppType.meta(context)),

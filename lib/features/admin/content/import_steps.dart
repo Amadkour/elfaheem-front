@@ -222,7 +222,7 @@ class ImportFileStep extends StatelessWidget {
   Widget build(BuildContext context) => ImportStepCard(
         n: n,
         title: 'cm_imp_upload'.tr,
-        note: note ?? 'cm_imp_upload_d'.tr,
+        note: note ?? appDigits('cm_imp_upload_d'.tr),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           AppButton.secondary(
             key: const ValueKey('import.pick'),

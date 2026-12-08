@@ -118,7 +118,7 @@ String contentRowTitle(ContentBank b, ContentRow r) {
   return t.trim().isNotEmpty ? t : '#${appDigits('${r.id ?? ''}')}';
 }
 
-String _join(List<String?> x) => [for (final p in x) if (p != null && p.trim().isNotEmpty) p.trim()].join(AppConfig.lang == 'ar' ? '، ' : ', ');
+String _join(List<String?> x) => [for (final p in x) if (p != null && p.trim().isNotEmpty) p.trim().replaceFirst(RegExp(r'[.،,]$'), '')].join(AppConfig.lang == 'ar' ? '، ' : ', ');
 
 String contentRowLine(ContentBank b, ContentRow r, ContentLookups? names) {
   final m = r.raw;
