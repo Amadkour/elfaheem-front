@@ -171,10 +171,10 @@ void main() {
       AppNavigator.requestedTab.value = null;
       expect(await landing(tester, () => AppNavigator.openFromPush({'type': 'quran_reminder', 'reminder_id': '12'})), isEmpty);
       expect(AppNavigator.requestedTab.value, 'quran');
-      // the list for anyone but an admin, and for an admin until the content manager's page exists. Called directly: a
-      // second deferred part never finishes loading under this file's fake clock
-      for (final role in ['student', 'admin']) {
-        expect(await landing(tester, () => openQuestionReport(navigatorKey.currentState!, 41, role: role)), ['/notifications'], reason: role);
+      // the list for anyone but an admin. Called directly: a second deferred part never finishes loading under this
+      // file's fake clock
+      for (final (role, route) in [('student', '/notifications'), ('admin', '/admin/content/reports/41')]) {
+        expect(await landing(tester, () => openQuestionReport(navigatorKey.currentState!, 41, role: role)), [route], reason: role);
       }
     });
 
