@@ -718,6 +718,7 @@ class _GamePlayPageState extends State<GamePlayPage> {
     final kept = sub != null && sub.queued && !sub.done;
     final board = !GuestState.active && !gamesLeaderboardOff();
     return SdArea(area: AppArea.games, child: BasePage(
+      useWebCard: !(_isV4 && _session != null),
       appBar: ScreenAppBar(
         title: _game.title,
         compact: true,
@@ -962,17 +963,15 @@ class GamePlayView extends StatelessWidget {
       );
     } else if (v4Session != null && kGameTemplates[game.engine] != null) {
       // a template fills the space it is given (a Flame stage, a board): bounded height, never inside a ListView
-      return AppWidthBox(
-        width: AppWidth.content,
-        child: GameGuard(
-          key: ValueKey('games.v4.$round'),
-          session: v4Session,
-          name: game.engine,
-          onRetry: onRestart,
-          onLeave: onDone,
-          // a Builder: the template's own widget is created (and may throw) under the guard
-          child: Builder(builder: (context) => templateWithProfile(kGameTemplates[game.engine]!, profile).play(v4Session!)),
-        ),
+      // and the whole width: the painted scene runs to both edges, the cards on it keep their own widths
+      return GameGuard(
+        key: ValueKey('games.v4.$round'),
+        session: v4Session,
+        name: game.engine,
+        onRetry: onRestart,
+        onLeave: onDone,
+        // a Builder: the template's own widget is created (and may throw) under the guard
+        child: Builder(builder: (context) => templateWithProfile(kGameTemplates[game.engine]!, profile).play(v4Session!)),
       );
     } else if (v4Session == null && kGameTemplates.containsKey(game.engine)) {
       // a v4 level with no round, not loading and no error: never an endless skeleton, offer to start again

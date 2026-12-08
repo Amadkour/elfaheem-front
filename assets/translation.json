@@ -31320,6 +31320,7 @@
   "hub_mix_start": {"en": "Start", "ar": "ابدأ"},
   "hub_mix_bar": {"en": "{h}, round {n} of {t}", "ar": "{h}، الجولة {n} من {t}"},
   "hub_mix_got": {"en": "You got {n} of {t}", "ar": "أحسنت، نتيجتك {n} من {t}"},
+  "hub_mix_got_low": {"en": "You got {n} of {t}. The next one is a new chance", "ar": "نتيجتك {n} من {t}، والجولة التالية فرصة جديدة"},
   "hub_mix_skipped_step": {"en": "You skipped this round", "ar": "تخطّيت هذه الجولة"},
   "hub_mix_failed_step": {"en": "This round could not be played. Your earlier results are kept.", "ar": "تعذّر تشغيل هذه الجولة، ونتائجك السابقة محفوظة"},
   "hub_mix_next": {"en": "Next: round {n} of {t}", "ar": "التالية: الجولة {n} من {t}"},

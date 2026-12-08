@@ -1,7 +1,9 @@
 // Hubs U2: the play page with a ladder, the hubs on the Games home, the level sheet, the mix page (rounds, step, summary,
 // failures) and their layout.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/game_play_page.dart';
 import 'package:flutter_education_app/features/games/games_models.dart';
@@ -421,6 +423,16 @@ void main() {
         await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: HubLevelBody(hubs: g, hub: g.hubs.first, value: 'easy', onChanged: (_) {})));
       }
       await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: GameHubsCard(error: true, onRetry: () {})));
+    });
+
+    testWidgets('the step: Enter goes on; a round with no star is not praised', (tester) async {
+      var went = 0;
+      final low = (template: rows.first.template, state: HubRoundState.done, score: 1, max: 19);
+      await tester.pumpWidget(layoutHost(HubMixStepView(last: low, next: 'jump_runner', number: 2, total: 5, onStart: () => went++)));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(went, 1);
+      expect(find.text(appDigits('hub_mix_got_low'.tr.replaceAll('{n}', '1').replaceAll('{t}', '19'))), findsOneWidget);
     });
 
     testWidgets('the step and the summary', (tester) async {

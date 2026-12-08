@@ -814,7 +814,7 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
     super.dispose();
   }
 
-  String _clock(int sec) => '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')}';
+  String _clock(int sec) => appDigits('${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')}');
 
   /// Opens the pause sheet over a held round. Only Resume (or closing the sheet) lets the round go on: ending it
   /// finishes the paused session as it stands, and Start again hands over to the page.

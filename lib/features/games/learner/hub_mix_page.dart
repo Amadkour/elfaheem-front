@@ -16,6 +16,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -419,6 +420,7 @@ class _HubMixPageState extends State<HubMixPage> {
           if (!didPop && _onStep) _stop();
         },
         child: BasePage(
+          useWebCard: !playing,
           appBar: ScreenAppBar(
             title: playing
                 ? appDigits('hub_mix_bar'.tr.replaceAll('{h}', widget.title).replaceAll('{n}', '${_at + 1}').replaceAll('{t}', '${_rounds.length}'))
@@ -484,7 +486,11 @@ class HubMixStepView extends StatelessWidget {
     final c = context.colors;
     final tone = c.kit.accent(AppAccent.grape);
     final done = last.state == HubRoundState.done;
-    return _OnScene(
+    // after a round played on the keyboard, Enter goes on (a focused button keeps its own Enter)
+    return CallbackShortcuts(bindings: {
+      if (onStart != null) const SingleActivator(LogicalKeyboardKey.enter): onStart!,
+      if (onStart != null) const SingleActivator(LogicalKeyboardKey.numpadEnter): onStart!,
+    }, child: Focus(autofocus: true, child: _OnScene(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: GameFinishView.cardMaxWidth),
         child: AppCard(
@@ -499,7 +505,7 @@ class HubMixStepView extends StatelessWidget {
               liveRegion: true,
               child: Text(
                 done
-                    ? appDigits('hub_mix_got'.tr.replaceAll('{n}', '${last.score}').replaceAll('{t}', '${last.max}'))
+                    ? appDigits((learnStars(last.score, last.max) > 0 ? 'hub_mix_got' : 'hub_mix_got_low').tr.replaceAll('{n}', '${last.score}').replaceAll('{t}', '${last.max}'))
                     : (last.state == HubRoundState.failed ? 'hub_mix_failed_step' : 'hub_mix_skipped_step').tr,
                 textAlign: TextAlign.center,
                 style: AppType.pageTitle(context),
@@ -530,7 +536,7 @@ class HubMixStepView extends StatelessWidget {
           ]),
         ),
       ),
-    );
+    )));
   }
 }
 
