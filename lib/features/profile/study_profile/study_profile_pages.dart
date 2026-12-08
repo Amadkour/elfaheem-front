@@ -3,10 +3,12 @@
 // Where a student meets their study data (D-790 – D-796), every surface behind the kill switch `profile.study`:
 //
 //   StudyProfileStepPage   the sign-up's ONE extra step (students, when the super admin keeps it on): stage + grade,
-//                          the rest folded under "Add school and governorate"; its button creates the account
+//                          the rest folded under "Add school and governorate"; its button creates the account. Under
+//                          the form the optional, private religion field (profile/private/, hubs U4)
 //   StudyProfilePage       Profile › Study details: the same form, loaded from and saved to /me/study-profile;
 //                          offline the edit waits in the outbox, and a `sync_stale` answer puts the server's copy
-//                          back in the form (StudyProfileSync, D-1352)
+//                          back in the form (StudyProfileSync, D-1352). The private religion card under it
+//                          (ReligionSection) is a call of its own: never in the study profile, its cache or its outbox
 //   StudyProfileTile       the Account page's row into it
 //   StudyPromptCard        the student home's dismissible "Complete your profile" card (plain values; the home shows it
 //                          while /me/home says `study_prompt`, never a blocking wall)
@@ -32,6 +34,9 @@ import 'package:flutter_education_app/features/auth/register_levels_step.dart' s
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
 import 'package:flutter_education_app/core/edu/edu_countries.dart';
+import 'package:flutter_education_app/features/hubs/private_religion.dart' show religionOff;
+import 'package:flutter_education_app/features/profile/private/religion_field.dart';
+import 'package:flutter_education_app/features/profile/private/religion_sheet.dart';
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_form.dart';
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart';
 
@@ -74,7 +79,14 @@ class StudyProfileStepPage extends StatefulWidget {
     required this.onSubmit,
     required this.busy,
     this.onChanged,
+    this.religion,
+    this.onReligion,
   });
+
+  /// The optional private choice, kept by the register screen while the student goes back to the form ([onReligion]:
+  /// null = none). No callback = no field.
+  final ReligionPick? religion;
+  final ValueChanged<ReligionPick?>? onReligion;
 
   final StudyProfile initial;
   final StudySettings settings;
@@ -88,6 +100,18 @@ class StudyProfileStepPage extends StatefulWidget {
 
 class _StudyProfileStepPageState extends State<StudyProfileStepPage> {
   late StudyProfile _value = widget.initial;
+  late ReligionPick? _religion = widget.religion;
+
+  void _setReligion(ReligionPick? v) {
+    setState(() => _religion = v);
+    widget.onReligion?.call(v);
+  }
+
+  Future<void> _pickReligion() async {
+    final v = await showReligionSheet(context, current: _religion?.value, agreedVersion: _religion?.consent.version);
+    if (v != null && mounted) _setReligion(v);
+  }
+
   bool _showErrors = false;
   StudyEduData? _edu;
   List<(int, String)> _interests = const [];
@@ -130,7 +154,8 @@ class _StudyProfileStepPageState extends State<StudyProfileStepPage> {
     if (!mounted) await offerContactWhatsapp(country, stage);
   }
 
-  /// "Skip": the account is made with the stage and grade only (what the server needs); the rest stays empty.
+  /// "Skip": the account is made with the stage and grade only (what the server needs); the rest stays empty, the
+  /// private choice too.
   Future<void> _skip() async {
     final v = StudyProfile(
       stage: _value.stage,
@@ -152,6 +177,7 @@ class _StudyProfileStepPageState extends State<StudyProfileStepPage> {
       return;
     }
     setState(() => _value = v);
+    if (_religion != null) _setReligion(null);
     await _submit();
   }
 
@@ -190,6 +216,16 @@ class _StudyProfileStepPageState extends State<StudyProfileStepPage> {
               widget.onChanged?.call(v);
             },
           ),
+          if (widget.onReligion != null && !religionOff()) ...[
+            SizedBox(height: authGap(context)),
+            ReligionField(
+              filled: _religion != null,
+              valueLabel: _religion?.label ?? '',
+              removeLabel: 'hub_rel_undo'.tr, // nothing is saved before the account is made
+              onEdit: _pickReligion,
+              onRemove: () => _setReligion(null),
+            ),
+          ],
           SizedBox(height: authGap(context)),
           ValueListenableBuilder<bool>(
             valueListenable: widget.busy,
@@ -385,7 +421,10 @@ class _StudyProfilePageState extends State<StudyProfilePage> {
         child: SdHeroList(
           width: AppWidth.form,
           hero: AppHero(title: 'sd_h_study'.tr, subtitle: 'sd_h_study_d'.tr),
-          children: [AppCard(padding: const EdgeInsets.all(AppSpace.lg), child: body)],
+          children: [
+            AppCard(padding: const EdgeInsets.all(AppSpace.lg), child: body),
+            const ReligionSection(padding: EdgeInsets.only(top: AppSpace.md)),
+          ],
         ),
       ),
     ));

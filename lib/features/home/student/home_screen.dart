@@ -22,6 +22,7 @@
 //                 next course, a slow light sweep (HomeJourneyCard, D-120 / D-309) → the whole path (JourneyPage,
 //                 drawn from the same block); no journey yet + the server's `journey_hint` → "Plan your learning
 //                 path" · Pick your interests (HomeJourneyInvite)
+//     reminder    the daily ayah / hadith (HubReminderCard, hubs U4) from /me/home's `reminder`; none sent = no card
 //     my library  the newest books I own (≤ 8, /me/home's `library`) on a shelf (StoreBookShelf, D-1925) · All my
 //                 library → StoreLibraryPage; empty = the bare shelf + Browse the store; hidden with the store off
 //     inbox       ONE slim entry (InboxEntry: "3 to do · 2 unread · 1 overdue", the actionable count = to-dos +
@@ -82,6 +83,10 @@ import 'package:flutter_education_app/features/games/champions/champions_models.
 import 'package:flutter_education_app/features/games/champions/champions_page.dart' show HallOfChampionsPage;
 import 'package:flutter_education_app/features/games/champions/winner_sheet.dart' show HomeChampionLine;
 import 'package:flutter_education_app/features/home/home_application_card.dart';
+import 'package:flutter_education_app/features/hubs/reminder_card.dart';
+import 'package:flutter_education_app/features/profile/private/quran_settings_page.dart' show openQuranSettings;
+import 'package:flutter_education_app/features/quran/quran_routes.dart' show openQuranReader;
+import 'package:flutter_education_app/features/quran/reader/quran_place.dart' show QuranPlace;
 import 'package:flutter_education_app/features/home/student/home_live.dart';
 import 'package:flutter_education_app/features/home/student/home_provider.dart';
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart' show StudyProfileApi, kStudyProfileFeatureKey;
@@ -829,6 +834,17 @@ class _Sections extends StatelessWidget {
                     settings: const RouteSettings(name: '/store/library'), builder: (_) => const StoreLibraryPage())),
           );
 
+    // the daily ayah / hadith, from /me/home's `reminder` block (no request of its own; "seen" once it was on screen)
+    final daily = hubReminderOf(home, now);
+    final reminder = daily == null
+        ? null
+        : HubReminderCard(
+            reminder: daily,
+            onSeen: hubReminderSeen,
+            onRead: (a) => openQuranReader(context, QuranPlace.surah(a.surah, ayah: a.from)),
+            onSettings: () => openQuranSettings(context),
+          );
+
     final liveCard = live.isEmpty
         ? null
         : HelpTourTarget(pageId: 'home.student', id: 'live_card', child: StudentLiveNow(rooms: live, now: now, today: home.today));
@@ -863,7 +879,7 @@ class _Sections extends StatelessWidget {
     // StuHome: the gap between blocks is 18 (phone 14)
     final gap = wide ? StuHome.gapWide : StuHome.gapPhone;
     final Widget work = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final (i, w) in [?cont, ?courses, ?shelf, ?inbox, ?champion, ...main.where((w) => w != cont && w != courses && w != shelf)].indexed) ...[
+      for (final (i, w) in [?cont, ?courses, ?reminder, ?shelf, ?inbox, ?champion, ...main.where((w) => w != cont && w != courses && w != shelf)].indexed) ...[
         if (i > 0) SizedBox(height: gap),
         if (i < 2) HomeEntrance(index: i + 1, child: w) else w,
       ],

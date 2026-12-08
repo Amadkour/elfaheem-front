@@ -58,6 +58,7 @@ import 'package:flutter_education_app/features/profile/compalints/complaints_hub
 import 'package:flutter_education_app/features/profile/privacy_export.dart' show DataExportPage, dataExportEntryLabel;
 import 'package:flutter_education_app/features/profile/switch_account_tile.dart' show SwitchAccountTile;
 import 'package:flutter_education_app/features/profile/profile_provider.dart' show ProfileProvider;
+import 'package:flutter_education_app/features/profile/private/quran_settings_page.dart' show QuranSettingsTile;
 import 'package:flutter_education_app/features/profile/profile_hero.dart';
 import 'package:flutter_education_app/features/profile/update_account_widget.dart';
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_pages.dart' show StudyProfilePage, StudyProfileTile;
@@ -817,6 +818,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       ),
       // V5 E4c: "Reminders to come back and play" (kill switch engage.nudges hides the row)
       const EngagementNudgesTile(),
+      const QuranSettingsTile(),
       const AppLanguageTile(),
       AppSettingsTile(
         featureKey: 'profile.dark_mode',

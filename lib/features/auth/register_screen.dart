@@ -25,8 +25,10 @@ import 'package:provider/provider.dart';
 import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/features/profile/legal/legal_links.dart' show LegalLinksRow, openLegalPage;
+import 'package:flutter_education_app/features/hubs/private_religion.dart' show religionOff, religionSignUpFields;
 import 'package:flutter_education_app/features/profile/about/about_terms_model.dart';
 import 'package:flutter_education_app/features/profile/about/about_terms_provider.dart';
+import 'package:flutter_education_app/features/profile/private/religion_sheet.dart' show ReligionPick;
 import 'auth_provider.dart';
 import '../../utils/helpers.dart';
 import 'auth_gate.dart';
@@ -101,6 +103,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   /// The study step's values (D-790), kept when the student goes back to the form; and the submit's busy state the
   /// step page shows.
   StudyProfile _study = StudyProfile.empty;
+
+  /// The optional, private choice of the study step (hubs U4): in this page's memory until the account is made.
+  ReligionPick? _religion;
   final _busy = ValueNotifier<bool>(false);
 
   /// The optional photo (D-2231): kept on the device until the first sign-in uploads it.
@@ -254,6 +259,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
           settings: authProvider.studySettings,
           busy: _busy,
           onChanged: (v) => _study = v,
+          religion: _religion,
+          onReligion: (v) => _religion = v,
           onSubmit: (v) => _submit(authProvider, pickedWay, study: v),
         ),
       ));
@@ -275,7 +282,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       username: _usernameOn ? _usernameController.text : null,
       studyProfile: study?.toJson(withDob: false),
       invitedBy: _invitedByController.text,
+      privateFields: study == null || religionOff() ? const {} : religionSignUpFields(_religion?.value, _religion?.consent),
     );
+    if (success) _religion = null;
     _busy.value = false;
     if (success && _photo != null) await PendingSignupPhoto.save(_emailController.text.trim(), _photo!);
     if (!mounted) return;
