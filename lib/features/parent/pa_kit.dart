@@ -672,16 +672,19 @@ class PaStep extends StatelessWidget {
 
 /// A sheet header row: an icon box, the title (and an optional line under it).
 class PaSheetHead extends StatelessWidget {
-  const PaSheetHead({super.key, required this.icon, required this.title, this.subtitle, this.tone});
+  const PaSheetHead({super.key, this.icon, this.glyph, required this.title, this.subtitle, this.tone}) : assert(icon != null || glyph != null);
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// A kit line icon by name, instead of [icon].
+  final String? glyph;
   final String title;
   final String? subtitle;
   final KitTone? tone;
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        paIconBox(icon, tone: tone),
+        glyph != null ? AppIconBox(glyph: glyph!, tone: tone, size: AppDashSize.glyph) : paIconBox(icon!, tone: tone),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -692,11 +695,37 @@ class PaSheetHead extends StatelessWidget {
       ]);
 }
 
+/// Which child a row is about (Pa2Shared `.pa-tag`): the first name in the child's own tone.
+class PaKidTag extends StatelessWidget {
+  const PaKidTag({super.key, required this.id, required this.name});
+
+  final int id;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = paKidTone(context, id);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+      decoration: BoxDecoration(
+        color: tone.tint,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: tone.color, width: AppBorder.hairline),
+      ),
+      child: Text(name.trim().split(RegExp(r'\s+')).first,
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
 /// A soft info line (an icon and a sentence on the well).
 class PaNote extends StatelessWidget {
-  const PaNote({super.key, required this.text, this.icon = Icons.info_outline_rounded});
+  const PaNote({super.key, required this.text, this.icon = Icons.info_outline_rounded, this.glyph});
 
   final String text;
+
+  /// A kit line icon by name, instead of [icon].
+  final String? glyph;
   final IconData icon;
 
   @override
@@ -707,7 +736,7 @@ class PaNote extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(color: c.kit.well, borderRadius: BorderRadius.circular(AppRadius.tile)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        paIcon(icon, size: AppIconSize.md, color: set.ink),
+        glyph != null ? KitLineIcon(glyph!, size: AppIconSize.md, color: set.ink) : paIcon(icon, size: AppIconSize.md, color: set.ink),
         const SizedBox(width: AppSpace.xs),
         Expanded(child: Text(text, style: AppType.meta(context).copyWith(color: c.textMedium))),
       ]),

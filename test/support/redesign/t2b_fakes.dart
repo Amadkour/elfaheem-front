@@ -276,7 +276,12 @@ Map<String, dynamic> t2bThread() {
 /// Who the teacher can write to (New message).
 Map<String, dynamic> t2bContacts() => {
       'suggested': [
-        for (final (id, name, role) in [(101, 'راكان الحربي', 'student'), (102, 'نواف القحطاني', 'student'), (103, 'أم راكان', 'parent'), (21, 'أ. خالد العتيبي', 'teacher')])
-          {'user': {'id': id, 'name': name, 'role': role}, 'relation': role, 'reach': {'state': 'open'}},
+        for (final (id, name, role, reach) in [
+          (101, 'راكان الحربي', 'student', 'direct'),
+          (102, 'نواف القحطاني', 'student', 'direct'),
+          (103, 'أم راكان', 'parent', 'direct'),
+          (21, 'أ. خالد العتيبي', 'teacher', 'request'),
+        ])
+          {'user': {'id': id, 'name': name, 'role': role}, 'relation': role, 'reach': {'state': reach}},
       ],
     };

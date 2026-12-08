@@ -296,7 +296,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
         Icons.link_rounded,
         'pl_tab_link',
         () => _refresh('link'),
-        _lazy('link', _ParentTab(titleKey: 'pl_tab_link', epoch: _epochs['link'], width: AppWidth.full, child: const ParentLinkPage())),
+        _lazy('link', _ParentTab(titleKey: 'pl_tab_link', band: true, onAdd: _addChild, epoch: _epochs['link'], width: AppWidth.full, child: const ParentLinkPage())),
         attentionKeys: const [AttentionTabs.parentLink],
         section: 'shell_section_children',
         glyph: 'link',
@@ -313,7 +313,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
       ),
     };
     // the wide top bar carries the child chips on the pages about the children (Pa2Today); the page drops its band
-    for (final k in const ['today', 'children', 'reports', 'alerts']) {
+    for (final k in const ['today', 'children', 'reports', 'alerts', 'link']) {
       _byKey[k]!.barAccessory = _kidChips;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {

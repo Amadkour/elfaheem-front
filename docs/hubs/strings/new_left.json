@@ -1,0 +1,20 @@
+{
+  "left_dev_sub": {"ar": "يفتح الطالب دوراتك من جهاز واحد. إذا غيّر هاتفه طلب موافقتك هنا.", "en": "A student opens your courses on one device. When they change phones, they ask you here."},
+  "left_dev_approved": {"ar": "وافقت عليها هذا الشهر", "en": "Approved this month"},
+  "left_dev_rejected": {"ar": "رفضتها", "en": "Rejected"},
+  "left_dev_course": {"ar": "الدورة: {name}", "en": "Course: {name}"},
+  "left_dev_student": {"ar": "ملف الطالب", "en": "The student"},
+  "left_dev_reason": {"ar": "سبب الرفض (اختياري)", "en": "Why not (optional)"},
+  "left_dev_reject_confirm": {"ar": "تأكيد الرفض", "en": "Confirm"},
+  "left_dev_reject_back": {"ar": "تراجع", "en": "Go back"},
+  "left_dev_path": {"ar": "من {from} إلى {to}", "en": "From {from} to {to}"},
+  "left_chat_about": {"ar": "عن هذا الشخص", "en": "About this person"},
+  "left_cert_requests": {"ar": "الطلبات", "en": "Requests"},
+  "left_cmp_send": {"ar": "إرسال", "en": "Send"},
+  "left_cmp_course": {"ar": "الدورة المرتبطة (اختياري)", "en": "Related course (optional)"},
+  "left_cmp_course_none": {"ar": "اختر دورة", "en": "Pick a course"},
+  "left_cmp_more": {"ar": "تفاصيل أكثر", "en": "More details"},
+  "left_cmp_less": {"ar": "تفاصيل أقل", "en": "Fewer details"},
+  "left_cmp_drop": {"ar": "اضغط لاختيار صورة أو ملف", "en": "Press to pick a picture or a file"},
+  "left_cmp_drop_web": {"ar": "اضغط لاختيار الملفات", "en": "Press to pick files"}
+}

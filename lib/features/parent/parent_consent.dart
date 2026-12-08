@@ -20,6 +20,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode, appSheetIsSide;
 import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/features/parent/pa_kit.dart';
 
@@ -111,7 +112,7 @@ class ParentConsentSheetState extends State<ParentConsentSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PaSheetHead(icon: Icons.shield_outlined, title: _t('موافقة ولي الأمر', 'Parent consent'), subtitle: sub),
+          PaSheetHead(glyph: 'shieldplain', title: _t('موافقة ولي الأمر', 'Parent consent'), subtitle: sub),
           AppSpace.gapMd,
           ParentConsentBody(accepted: _on, onChanged: (v) => setState(() => _on = v)),
           AppSpace.gapMd,
@@ -129,9 +130,12 @@ class ParentConsentSheetState extends State<ParentConsentSheet> {
   }
 }
 
+/// Pa2Kids: the consent is a small dialog on a wide window, a bottom sheet on a phone.
+AppSheetMode _place(BuildContext context) => appSheetIsSide(context) ? AppSheetMode.dialog : AppSheetMode.bottom;
+
 /// Ask for the consent (a sheet). True only when the box is ticked and "I agree" is pressed.
 Future<bool> showParentConsentDialog(BuildContext context, {String? childName, String? grade}) async {
-  final r = await showAppSheet<bool>(context, (_) => paRole(ParentConsentSheet(childName: childName, grade: grade)));
+  final r = await showAppSheet<bool>(context, (_) => paRole(ParentConsentSheet(childName: childName, grade: grade)), mode: _place(context));
   return r == true;
 }
 
@@ -157,7 +161,7 @@ class ConsentNeededNotice extends StatelessWidget {
         decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            KitLineIcon('shield', size: AppIconSize.md, color: tone.ink),
+            KitLineIcon('shieldplain', size: AppIconSize.md, color: tone.ink),
             AppSpace.gapXs,
             Expanded(
               child: Text(
@@ -307,7 +311,7 @@ Future<bool> revokeParentConsentFlow(BuildContext context, int studentId, String
       return false;
     }
     if (!context.mounted) return false;
-    final ok = await showAppSheet<bool>(context, (_) => paRole(ParentRevokeSheet(childName: childName))) == true;
+    final ok = await showAppSheet<bool>(context, (_) => paRole(ParentRevokeSheet(childName: childName)), mode: _place(context)) == true;
     if (!ok) return false;
     await client.delete('/api/v1/parent/children/$studentId/consent');
     showAppNotice(_t('سُحبت موافقتك', 'Your consent was revoked'));

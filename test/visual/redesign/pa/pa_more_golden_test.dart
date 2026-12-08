@@ -24,7 +24,6 @@ import 'package:provider/provider.dart';
 
 import '../../../support/fake_api.dart';
 import '../../../support/redesign/pa_fakes.dart';
-import '../../../support/redesign/t2b_fakes.dart' show t2bChats;
 import '../kit_golden_harness.dart';
 import 'pa_golden_harness.dart';
 
@@ -105,6 +104,11 @@ void main() {
   setUp(() async => storage = await kitGoldenSetUp());
 
   testWidgets('pa more', (t) => paRender(t, 'more', () => const ParentDashboardScreen(), storage: storage, act: (t) => _tab(t, 'المزيد', 'More')));
+  // the tab itself: the child chips are the shell's (the band on a phone, the top bar on a wide window)
+  testWidgets('pa link tab', (t) => paRender(t, 'link_tab', () => const ParentDashboardScreen(), storage: storage, langs: const ['ar'], act: (t) async {
+        if (find.byKey(const ValueKey('app.shell.side')).evaluate().isEmpty) await _tab(t, 'المزيد', 'More');
+        await _tab(t, 'ربط ابن', 'Link a child');
+      }));
   testWidgets('pa link', (t) => paRender(t, 'link', _link, storage: storage, pushed: true));
   testWidgets('pa link advanced', (t) => paRender(t, 'link_adv', _link, storage: storage, pushed: true, langs: const ['ar'],
       api: paApi(extra: {
@@ -163,8 +167,8 @@ void main() {
         code: PaLoginCode(code: '482917', display: '482 917', ttlSeconds: 172800, expiresAt: DateTime.utc(2026, 11, 29)),
       ), storage: storage, pushed: true));
   testWidgets('pa chats', (t) async {
-    await paRender(t, 'chats', () => const ChatHomePage(), storage: storage, grow: false,
-        api: paApi(extra: {'GET /api/v1/chat/conversations': (_) => t2bChats()}));
+    await paRender(t, 'chats', () => const ChatHomePage(), storage: storage, grow: false, pushed: true,
+        api: paApi(extra: {'GET /api/v1/chat/conversations': (_) => paChats()}));
     await t.pump(const Duration(minutes: 2)); // the presence poll and the typing timers end with the page
   });
   testWidgets('pa add child', (t) => paRender(t, 'add_child', () => const ParentAddChildPage(), storage: storage, pushed: true));

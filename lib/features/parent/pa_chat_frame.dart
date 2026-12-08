@@ -12,18 +12,27 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/utils/widget/app_bar.dart';
 
 import 'pa_kit.dart';
 
 class PaChatFrame extends StatelessWidget {
-  const PaChatFrame({super.key, required this.child});
+  const PaChatFrame({super.key, required this.child, this.onBack});
+
+  /// The page was opened over another one: the bar with Back over the switcher.
+  final VoidCallback? onBack;
 
   /// The list, or the list and the open chat side by side.
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      _PaFrame(kicker: 'pa_msgs_kicker'.tr, title: 'pa_msgs_title'.tr, subtitle: 'pa_msgs_sub'.tr, child: child);
+  Widget build(BuildContext context) => _PaFrame(
+        bar: onBack == null ? null : ScreenAppBar(title: 'chat_title'.tr),
+        kicker: 'pa_msgs_kicker'.tr,
+        title: 'pa_msgs_title'.tr,
+        subtitle: 'pa_msgs_sub'.tr,
+        child: child,
+      );
 }
 
 class PaInboxFrame extends StatelessWidget {
@@ -55,8 +64,9 @@ class PaInboxFrame extends StatelessWidget {
 }
 
 class _PaFrame extends StatelessWidget {
-  const _PaFrame({required this.kicker, required this.title, required this.subtitle, required this.child});
+  const _PaFrame({required this.kicker, required this.title, required this.subtitle, required this.child, this.bar});
 
+  final Widget? bar;
   final String kicker, title, subtitle;
   final Widget child;
 
@@ -65,9 +75,13 @@ class _PaFrame extends StatelessWidget {
     final wide = paWide(context);
     final overlap = AppHeroOverlap.defaultOverlap(context);
     final gutter = wide ? AppSpace.lg : AppSpace.md;
+    // the children (Pa2Shared): a picked child leaves what is about the others out of the list
+    final band = (PaKids.maybeOf(context)?.kids.length ?? 0) > 1;
     return paRole(Builder(builder: (context) {
       final c = context.colors;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ?bar,
+        if (band) const PaSwitcherBand(),
         PaHero(kicker: kicker, title: title, subtitle: subtitle),
         Expanded(
           // the card rides up over the hero's carved bottom, as every parent page's body does
