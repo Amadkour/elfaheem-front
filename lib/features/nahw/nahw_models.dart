@@ -379,6 +379,32 @@ class NahwLesson {
   /// The first open stage not passed yet (null = every stage done).
   NahwStage? get nextStage => visibleStages.where((s) => !s.passed && !s.locked).firstOrNull;
 
+  /// The lesson without the exercises the student hid: an emptied stage is skipped, the rest of the path stays.
+  NahwLesson without(Set<int> ids) {
+    final left = [for (final e in exercises) if (!ids.contains(e.id)) e];
+    final counts = {for (final k in nahwStageKeys) k: left.where((e) => e.stage == k).length};
+    final old = {for (final s in stages) s.key: s};
+    var reached = stageReached;
+    while (left.isNotEmpty && reached < nahwStageKeys.length && (counts[nahwStageKeys[reached]] ?? 0) == 0) {
+      reached++;
+    }
+    return NahwLesson(
+      id: id,
+      levelId: levelId,
+      titleAr: titleAr,
+      titleEn: titleEn,
+      bodyAr: bodyAr,
+      exercises: left,
+      progress: progress,
+      stageReached: reached,
+      stages: [
+        for (final s in NahwStage.derive(counts, reached))
+          NahwStage(stage: s.stage, key: s.key, count: s.count, skipped: s.skipped, locked: s.locked, passed: s.passed, stars: old[s.key]?.stars ?? 0),
+      ],
+      extras: extras,
+    );
+  }
+
   /// The same lesson with the path the server answered after a stage.
   NahwLesson withStages(int reached, List<NahwStage> next, {NahwProgress? progress}) => NahwLesson(
         id: id,
@@ -607,7 +633,11 @@ class NahwResult {
     this.correct = false,
     this.expected,
     this.explanation = '',
+    this.graded = true,
   });
+
+  /// False: no verdict came for it (the question was changed meanwhile): neither right nor wrong, and not in the score.
+  final bool graded;
 
   final int exerciseId;
   final String kind;
@@ -624,6 +654,7 @@ class NahwResult {
         kind: '${m['kind'] ?? ''}',
         answered: m['answered'] != false,
         correct: m['correct'] == true,
+        graded: m['correct'] is bool,
         expected: m['expected'],
         explanation: '${m['explanation'] ?? ''}',
       );

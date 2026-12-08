@@ -1,13 +1,16 @@
 // lib/features/nahw/nahw_tab.dart — the student's Arabic grammar (nahw) tab (Learning Hub Phase 6, D-1349; kill
 // switch `student_tab_nahw`): levels beginner → advanced, each with its lessons and the student's progress.
 //
-//   NahwTab               GET /api/v1/nahw/levels, for the student's remembered stage / grade ("My grade") or every
-//                         level; loads nothing until the tab opens (LazyTabStack). A guest is asked to sign in.
+//   NahwTab               GET /api/v1/nahw/path (hubs B5) for the stage the student chose (remembered on the device) or
+//                         their own: the levels with their locks, tests and the rules due; the doors to the review, the
+//                         games and the teachers. Loads nothing until the tab opens (LazyTabStack). A guest signs in.
 //   NahwLevelsView        the levels with progress per level and per lesson, plain values (read-only for a parent):
 //                         Stu2Nahw `screen=nahw`
 //   NahwGuestView         a guest (Stu2Nahw `state=guest`)
 //   ParentChildNahwPage   GET /api/v1/parent/children/{id}/nahw: the same view of a linked child
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -26,18 +29,26 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' show openSelfLearning;
 import 'package:flutter_education_app/features/self_learning/sl_daily_cards.dart';
 import 'package:flutter_education_app/features/self_learning/sl_models.dart' show SlState;
-import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart' show StuLearnHero, StuPhoneTools;
+import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart' show StuLearnHero, StuPhoneTools, stuOpenLearnTab;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 
+import 'package:flutter_education_app/features/hubs/nahw_hub.dart';
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show teacherDiscoveryOff;
+import 'package:flutter_education_app/utils/widget/app_navigator.dart';
+
 import 'nahw_api.dart';
+import 'nahw_home_parts.dart';
 import 'nahw_lesson_page.dart';
 import 'nahw_models.dart';
+import 'nahw_review_page.dart';
+import 'nahw_test_page.dart';
 
 class NahwTab extends StatefulWidget {
-  const NahwTab({super.key, this.api});
+  const NahwTab({super.key, this.api, this.hubApi});
 
   final NahwApi? api;
+  final NahwHubApi? hubApi;
 
   @override
   State<NahwTab> createState() => _NahwTabState();
@@ -45,10 +56,16 @@ class NahwTab extends StatefulWidget {
 
 class _NahwTabState extends State<NahwTab> {
   late final NahwApi _api = widget.api ?? NahwApi();
-  List<NahwLevel>? _levels;
+  late final NahwHubApi _hub = widget.hubApi ?? NahwHubApi();
+  NahwPath? _path;
   String? _error;
-  int? _stageId;
-  int? _gradeId;
+
+  /// The stage the student chose (null = the server's: the study profile, or the age) and the country that names it.
+  String? _band;
+  String? _country;
+  String _user = 'guest';
+
+  /// The stage's levels only, or every level.
   bool _mine = true;
   int _seq = 0;
 
@@ -67,10 +84,9 @@ class _NahwTabState extends State<NahwTab> {
 
   Future<void> _start() async {
     try {
-      final u = await CourseFilterStore.user();
-      final f = await CourseFilterStore.initial(u.id);
-      _stageId = f.stageId;
-      _gradeId = f.gradeId;
+      _user = (await CourseFilterStore.user()).id;
+      _country = (await CourseFilterStore.initial(_user)).country?.trim().toUpperCase();
+      _band = await NahwBandStore.read(_user);
     } catch (_) {}
     _load();
   }
@@ -79,25 +95,58 @@ class _NahwTabState extends State<NahwTab> {
     if (!mounted) return;
     final seq = ++_seq;
     setState(() => _error = null);
-    final mine = _mine && _stageId != null;
     try {
-      final l = await _api.levels(stageId: mine ? _stageId : null, gradeId: mine ? _gradeId : null);
-      if (mounted && seq == _seq) setState(() => _levels = l);
+      final p = await _hub.path(band: _band);
+      if (mounted && seq == _seq) setState(() => _path = p);
     } catch (e) {
-      if (mounted && seq == _seq) setState(() => _error = nahwErrorText(e));
+      if (!mounted || seq != _seq) return;
+      setState(() => _error = nahwErrorText(e));
+      // the old path stays on screen: say that it was not renewed
+      if (_path != null) showAppNotice(_error!, error: true);
     }
   }
 
-  void _open(NahwLessonRef l) => Navigator.of(context).push(MaterialPageRoute<void>(
-        settings: RouteSettings(name: '/nahw/lessons/${l.id}'),
-        builder: (_) => NahwLessonPage(lessonId: l.id, title: l.title, api: _api, kicker: _kicker(l)),
-      ));
+  Future<void> _pickStage() async {
+    final p = _path;
+    if (p == null) return;
+    final b = await showNahwStageSheet(context, bands: p.bands, value: p.band, mine: p.myBand, country: _country);
+    if (b == null || !mounted || b == p.band) return;
+    unawaited(NahwBandStore.save(_user, b));
+    setState(() {
+      _band = b;
+      _mine = true;
+      _path = null;
+    });
+    unawaited(_load());
+  }
+
+  void _push(String name, Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(settings: RouteSettings(name: name), builder: (_) => page));
+
+  void _open(NahwLessonRef l) =>
+      _push('/nahw/lessons/${l.id}', NahwLessonPage(lessonId: l.id, title: l.title, api: _api, kicker: _kicker(l), lockedWhy: _lockedWhy));
+
+  void _test(NahwPathLevel l) => _push('/nahw/levels/${l.id}/test', NahwTestPage(level: l, band: _path?.band, api: _hub, onReview: _review));
+
+  void _review() => _push('/nahw/review', NahwReviewPage(api: _hub));
+
+  /// Why the lesson's level is locked now (null = open, or not on the path).
+  String? _lockedWhy(int lessonId) {
+    final p = _path;
+    if (p == null) return null;
+    for (final l in p.levels) {
+      if (l.lessons.any((x) => x.id == lessonId) || l.rules.any((r) => r.lessons.any((x) => x.id == lessonId))) return nahwLockWhy(p, l);
+    }
+    return null;
+  }
 
   /// "Level Beginner, lesson 4" for the lesson's hero (from the list already loaded).
   String? _kicker(NahwLessonRef l) {
-    for (final level in _levels ?? const <NahwLevel>[]) {
+    final p = _path;
+    if (p == null) return null;
+    for (final level in nahwLevelsOf(p)) {
       final i = level.lessons.indexWhere((x) => x.id == l.id);
-      if (i >= 0) return appDigits(t('المستوى ${level.title}، الدرس ${i + 1}', '${level.title} level, lesson ${i + 1}'));
+      if (i >= 0) return appDigits('nh_kicker'.tr.replaceAll('{l}', level.title).replaceAll('{n}', '${i + 1}'));
     }
     return null;
   }
@@ -109,22 +158,38 @@ class _NahwTabState extends State<NahwTab> {
       // Stu2Nahw `state=guest`: sign in, or create an account
       body = NahwGuestView(onSignIn: () => GuestGuard.ensure(context), onRegister: GuestGuard.goToRegister);
     } else {
+      final p = _path;
+      final levels = p == null ? null : nahwLevelsOf(p);
+      final inBand = {for (final l in p?.levels ?? const <NahwPathLevel>[]) if (l.inBand) l.id};
+      // a stage with all of the levels (or none) leaves nothing to choose between
+      final choice = p != null && inBand.isNotEmpty && inBand.length < p.levels.length;
       body = SlStoreBuilder(
         builder: (context, daily) => NahwLevelsView(
-        levels: _levels,
-        error: _error,
-        onRetry: _load,
-        onOpen: _open,
-        // today's grammar progress; the lesson and the reviews are on the daily page (D-1603)
-        daily: daily,
-        onDaily: () => openSelfLearning(context),
-        hero: true,
-        mine: _stageId == null ? null : _mine,
-        onMine: (v) {
-          setState(() => _mine = v);
-          _load();
-        },
-      ),
+          levels: levels == null || !choice || !_mine ? levels : [for (final l in levels) if (inBand.contains(l.id)) l],
+          all: levels,
+          path: p,
+          error: _error,
+          onRetry: _load,
+          onOpen: _open,
+          onTest: nahwTestsOff() ? null : _test,
+          // today's grammar progress; the lesson and the reviews are on the daily page (D-1603)
+          daily: daily,
+          onDaily: () => openSelfLearning(context),
+          hero: true,
+          mine: choice ? _mine : null,
+          onMine: (v) => setState(() => _mine = v),
+          stage: p == null || p.bands.length < 2
+              ? null
+              : NahwStageButton(name: p.band == null ? null : nahwBandName(p.band!, country: _country), onTap: _pickStage),
+          doors: p == null
+              ? null
+              : NahwDoors(
+                  review: p.review,
+                  onReview: nahwReviewOff() ? null : _review,
+                  onGames: AppConfig.disableList.contains('student_tab_games') ? null : () => AppNavigator.openModule('games_hub', kind: 'nahw'),
+                  onTeachers: AppConfig.disableList.contains('student_tab_teachers') || teacherDiscoveryOff() ? null : () => nahwOpenTeachers(context),
+                ),
+        ),
       );
     }
     return SdArea(
@@ -137,6 +202,10 @@ class _NahwTabState extends State<NahwTab> {
     );
   }
 }
+
+/// The Teachers door. At the merge with hubs/u6 this line becomes `openTeachers(context, subject: 'nahw')` (its
+/// teacher_discovery.dart), which starts the search on the subject; until then it is the Teachers tab itself.
+void nahwOpenTeachers(BuildContext context) => stuOpenLearnTab('teachers');
 
 /// The levels (Stu2Nahw `screen=nahw`): with [hero] (the student's tab) the hero with the play-and-learn switch
 /// ("النحو", on wide the kicker line and four figures), the dark "Today's grammar lesson" card riding up over it,
@@ -158,7 +227,24 @@ class NahwLevelsView extends StatelessWidget {
     this.onDaily,
     this.learnTabs,
     this.onLearnTab,
+    this.path,
+    this.all,
+    this.onTest,
+    this.stage,
+    this.doors,
   });
+
+  /// The locks, the tests and the rules' mastery of [levels] (null: a parent's view, no locks).
+  final NahwPath? path;
+
+  /// Every level, for the hero's figures when [levels] is the stage's part of them.
+  final List<NahwLevel>? all;
+
+  /// Opens a level's test (null: the tests are off).
+  final ValueChanged<NahwPathLevel>? onTest;
+
+  /// The stage picker's button, under the heading; the doors, under the daily card.
+  final Widget? stage, doors;
 
   /// Drawn first (before the daily card).
   final Widget? top;
@@ -202,12 +288,13 @@ class NahwLevelsView extends StatelessWidget {
     }
     final d = daily;
     final on = d != null && d.on;
-    final due = on ? (d.progress.perSubject['nahw']?.due ?? 0) : 0;
+    // what waits: the rules due when the path tells them, else the daily lessons'
+    final due = path?.review?.due ?? (on ? (d.progress.perSubject['nahw']?.due ?? 0) : null);
     return [
       AppHeroStat(
           value: 's7q_of'.tr.replaceAll('{n}', appDigits('$done')).replaceAll('{t}', appDigits('$total')), label: 's7q_stat_done'.tr),
       if (tried > 0) AppHeroStat(value: appDigits('${(sum / tried).round()}%'), label: 's7q_stat_avg'.tr),
-      if (on) AppHeroStat(value: appDigits('$due'), label: 's7q_stat_due'.tr),
+      if (due != null) AppHeroStat(value: appDigits('$due'), label: 's7q_stat_due'.tr),
       if (on && d.progress.streakDays > 0) AppHeroStat(value: slDaysText(d.progress.streakDays), label: 's7q_stat_streak'.tr),
     ];
   }
@@ -222,10 +309,11 @@ class NahwLevelsView extends StatelessWidget {
         AppTabs(
           key: const ValueKey('nahw.mine'),
           hug: true,
-          items: [AppTabItem(t('لصفّي', 'For my grade')), AppTabItem(t('كل المستويات', 'Every level'))],
+          items: [AppTabItem(path == null ? t('لصفّي', 'For my grade') : 'nh_my_stage'.tr), AppTabItem(t('كل المستويات', 'Every level'))],
           index: mine! ? 0 : 1,
           onChanged: (i) => onMine?.call(i == 0),
         ),
+      ?stage,
     ]);
     final List<Widget> body;
     if (list == null) {
@@ -242,8 +330,10 @@ class NahwLevelsView extends StatelessWidget {
       ];
     } else {
       // ONE lesson to do next on the page: the first not done, level by level (the design's single "Now")
-      int? nextId;
+      final info = {for (final l in path?.levels ?? const <NahwPathLevel>[]) l.id: l};
+      int? nextId = path?.next?.lessonId;
       for (final l in list) {
+        if (info[l.id]?.locked ?? false) continue;
         for (final r in l.lessons) {
           if (nextId == null && r.progress?.completed != true) nextId = r.id;
         }
@@ -251,7 +341,15 @@ class NahwLevelsView extends StatelessWidget {
       body = [
         for (var i = 0; i < list.length; i++) ...[
           if (i > 0) AppSpace.gapMd,
-          _LevelCard(level: list[i], step: i + 1, nextId: nextId, onOpen: onOpen),
+          _LevelCard(
+            level: list[i],
+            step: info[list[i].id]?.number ?? i + 1,
+            nextId: nextId,
+            onOpen: onOpen,
+            info: info[list[i].id],
+            lockedWhy: info[list[i].id] == null ? null : nahwLockWhy(path!, info[list[i].id]!),
+            onTest: onTest,
+          ),
         ],
       ];
     }
@@ -259,7 +357,8 @@ class NahwLevelsView extends StatelessWidget {
     final dailyCard = hero && d != null && (d.on || slInviteCard(d, onDaily) != null) ? SlNahwTodayCard(state: d, onOpen: onDaily) : null;
     final children = <Widget>[
       if (top != null) ...[top!, AppSpace.gapLg],
-      if (dailyCard != null) ...[dailyCard, AppSpace.gapLg],
+      if (dailyCard != null) ...[dailyCard, AppSpace.gapMd],
+      if (doors != null) ...[doors!, AppSpace.gapLg] else if (dailyCard != null) AppSpace.gapXs,
       head,
       AppSpace.gapSm,
       ...body,
@@ -277,7 +376,7 @@ class NahwLevelsView extends StatelessWidget {
             kicker: wide ? 's7q_nahw_kicker'.tr : null,
             title: t('النحو', 'Arabic grammar'),
             subtitle: 'sd_nahw_sub'.tr,
-            stats: list == null || list.isEmpty ? const [] : _stats(list),
+            stats: list == null || list.isEmpty ? const [] : _stats(all ?? list),
           ),
         ),
         children: children,
@@ -336,7 +435,13 @@ class NahwGuestView extends StatelessWidget {
 }
 
 class _LevelCard extends StatelessWidget {
-  const _LevelCard({required this.level, required this.step, this.nextId, this.onOpen});
+  const _LevelCard({required this.level, required this.step, this.nextId, this.onOpen, this.info, this.lockedWhy, this.onTest});
+
+  final NahwPathLevel? info;
+
+  /// What opens the level (null = it is open).
+  final String? lockedWhy;
+  final ValueChanged<NahwPathLevel>? onTest;
 
   final NahwLevel level;
   final int step;
@@ -349,9 +454,21 @@ class _LevelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final set = AppAreaScope.of(context);
     final c = context.colors;
+    final locked = lockedWhy != null;
+    final states = {for (final r in info?.rules ?? const <NahwRule>[]) for (final l in r.lessons) l.id: r.mastery};
     final rows = [
-      for (final (i, l) in level.lessons.indexed) _LessonRow(lesson: l, number: i + 1, next: l.id == nextId, onOpen: onOpen),
+      for (final (i, l) in level.lessons.indexed)
+        _LessonRow(
+          lesson: l,
+          number: i + 1,
+          next: !locked && l.id == nextId,
+          weak: states[l.id]?.state == 'weak' || (states[l.id]?.due ?? false),
+          locked: locked,
+          // a locked lesson says what opens it
+          onOpen: locked && onOpen != null ? (_) => showAppNotice(lockedWhy!) : onOpen,
+        ),
     ];
+    final x = info;
     return AppCard(
       key: ValueKey('nahw.level.${level.id}'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -360,8 +477,12 @@ class _LevelCard extends StatelessWidget {
             width: AppTouch.min,
             height: AppTouch.min,
             alignment: Alignment.center,
-            decoration: BoxDecoration(gradient: set.button, borderRadius: BorderRadius.circular(AppRadius.tile)),
-            child: Text(appDigits('$step'), style: AppType.section(context).copyWith(color: set.btnFg)),
+            decoration: locked
+                ? BoxDecoration(color: c.kit.track, borderRadius: BorderRadius.circular(AppRadius.tile))
+                : BoxDecoration(gradient: set.button, borderRadius: BorderRadius.circular(AppRadius.tile)),
+            child: locked
+                ? Icon(Icons.lock_outline_rounded, color: c.textMedium, semanticLabel: 'nh_locked'.tr)
+                : Text(appDigits('$step'), style: AppType.section(context).copyWith(color: set.btnFg)),
           ),
           const SizedBox(width: AppSpace.sm),
           Expanded(
@@ -384,6 +505,10 @@ class _LevelCard extends StatelessWidget {
           ),
         ]),
         AppSpace.gapMd,
+        if (locked) ...[
+          Text(lockedWhy!, key: ValueKey('nahw.level.${level.id}.locked'), style: AppType.body(context).copyWith(color: c.textDark, height: 1.6)),
+          AppSpace.gapSm,
+        ],
         if (rows.isNotEmpty)
           LayoutBuilder(builder: (context, box) {
             final two = box.maxWidth >= Breakpoints.mobile;
@@ -405,6 +530,10 @@ class _LevelCard extends StatelessWidget {
               ],
             ]);
           }),
+        if (x != null && onTest != null && (x.test.available || x.test.passed)) ...[
+          AppSpace.gapSm,
+          NahwLevelTestRow(level: x, onTap: () => onTest!(x)),
+        ],
         if (level.lessons.isEmpty) Text(t('لا توجد دروس بعد', 'No lessons yet'), style: AppType.meta(context).copyWith(color: c.textMedium)),
       ]),
     );
@@ -412,7 +541,10 @@ class _LevelCard extends StatelessWidget {
 }
 
 class _LessonRow extends StatelessWidget {
-  const _LessonRow({required this.lesson, required this.number, required this.next, this.onOpen});
+  const _LessonRow({required this.lesson, required this.number, required this.next, this.onOpen, this.weak = false, this.locked = false});
+
+  /// Its rule needs a review; its level is not open yet.
+  final bool weak, locked;
 
   final NahwLessonRef lesson;
   final int number;
@@ -445,7 +577,7 @@ class _LessonRow extends StatelessWidget {
                 : null;
     final parts = [?first, ?minutes];
     final String? status = parts.isEmpty ? null : parts.join(AppConfig.lang == 'ar' ? '، ' : ', ');
-    final String? tag = done ? null : (next ? 's7q_now'.tr : (tried ? null : 's7q_new'.tr));
+    final String? tag = locked ? null : (weak ? 'nh_state_weak'.tr : (done ? null : (next ? 's7q_now'.tr : (tried ? null : 's7q_new'.tr))));
     const mark = AppIconSize.xl;
     final Widget badge = done
         ? Container(
@@ -463,7 +595,9 @@ class _LessonRow extends StatelessWidget {
               shape: BoxShape.circle,
               boxShadow: next ? [BoxShadow(color: lime.tint, spreadRadius: AppSpace.xxs)] : null,
             ),
-            child: Text(appDigits('$number'),
+            child: locked
+                ? Icon(Icons.lock_outline_rounded, size: AppIconSize.sm, color: c.textMedium)
+                : Text(appDigits('$number'),
                 style: AppType.label(context)
                     .copyWith(color: next ? appInkOnFill(context, lime.color) : c.textMedium, fontWeight: FontWeight.w700)),
           );
@@ -472,7 +606,7 @@ class _LessonRow extends StatelessWidget {
       key: ValueKey('nahw.lesson.${lesson.id}'),
       button: onOpen != null,
       selected: next,
-      label: [lesson.title, ?status, ?tag].join('، '),
+      label: [lesson.title, ?status, ?tag, if (locked) 'nh_locked'.tr].join('، '),
       excludeSemantics: true,
       child: Material(
         color: kit.well,
@@ -500,7 +634,7 @@ class _LessonRow extends StatelessWidget {
                 ),
                 if (tag != null) ...[
                   const SizedBox(width: AppSpace.xs),
-                  AppStatusBadge(label: tag, accent: next ? AppAccent.sun : AppAccent.mint, dense: true),
+                  AppStatusBadge(label: tag, accent: next || weak ? AppAccent.sun : AppAccent.mint, dense: true),
                 ],
               ]),
             ),
