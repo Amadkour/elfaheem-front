@@ -212,11 +212,11 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: AppTime.version,
-      builder: (context, _, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([AppTime.version, AttentionService.instance]),
+      builder: (context, _) {
         final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
-        final waiting = data.queueTotal(pendingPayouts);
+        final waiting = data.queueTotal(pendingPayouts) + adminHubWaiting();
         final at = updatedAt;
         final events = data.eventsLast24h;
         final line = [
@@ -600,6 +600,14 @@ class _NeedsCard extends StatelessWidget {
         final todo = svc.count(todoTabKey);
         final all = [
           ...rows,
+          for (final i in adminHubQueues())
+            _QueueTile(
+              icon: adminHubQueueIcon(i),
+              tone: kit.accent(AppAccent.grape),
+              title: t2(i.titleAr, i.titleEn),
+              count: i.count,
+              onTap: () => openAttentionItem(context, i),
+            ),
           if (todo > 0)
             _QueueTile(
               icon: Icons.task_alt_rounded,
@@ -610,7 +618,7 @@ class _NeedsCard extends StatelessWidget {
               onTap: () => showAttentionItems(context, todoTabKey),
             ),
         ];
-        final total = data.queueTotal(pendingPayouts) + todo;
+        final total = data.queueTotal(pendingPayouts) + adminHubWaiting() + todo;
         final o = otp;
         return AppSectionCard(
           title: 'a2h_needs'.tr,

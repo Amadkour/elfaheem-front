@@ -91,13 +91,17 @@ class AttentionTabs {
   static const adminUsers = 'admin.users';
 
   /// Courses waiting for publish review + certificate requests late on their teacher (platform admins, D-2010).
-  /// Item keys: [publishQueueItem], [certQueueItem].
+  /// Item keys: [publishQueueItem], [certQueueItem], [packageQueueItem].
   static const adminApprovals = 'admin.approvals';
   static const publishQueueItem = 'courses:review';
   static const certQueueItem = 'certificates:late';
+  static const packageQueueItem = 'packages:review';
+
+  /// Questions students asked to hide, waiting for a decision (admins who manage the learning content).
+  static const adminLearning = 'admin.learning';
 
   static const all = [home, profile, parentLink, parentAlerts, adminSupport, adminFinance, orgPeople, orgAcademics,
-    orgTimetable, orgServices, orgSettings, orgOnboarding, teacherTodo, chat, adminUsers, adminApprovals];
+    orgTimetable, orgServices, orgSettings, orgOnboarding, teacherTodo, chat, adminUsers, adminApprovals, adminLearning];
 }
 
 class AttentionItem {

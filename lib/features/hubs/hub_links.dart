@@ -6,16 +6,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/admin/content/question_reports_page.dart';
 import 'package:flutter_education_app/features/hubs/admin_content.dart' show contentManagerOff;
 
-/// The hidden-question queue opened on one reported question ([id] = ReportedQuestion.id).
-Widget? questionReportPage(int id) => QuestionReportsPage(openId: id);
+/// The hidden-question queue, opened on one reported question when [id] (ReportedQuestion.id) names it.
+Widget? questionReportPage(int? id) => QuestionReportsPage(openId: id);
 
-/// `question_report`: admins only, everyone else (and a link without its report) → the notifications list.
+/// `question_report`: admins only, everyone else → the notifications list.
 Future<void> openQuestionReport(NavigatorState nav, int? id, {String? role}) async {
   final admin = const {'admin', 'super-admin', 'developer'}.contains(role);
-  final page = id == null || !admin || contentManagerOff() ? null : questionReportPage(id);
+  final page = !admin || contentManagerOff() ? null : questionReportPage(id);
   if (page == null) {
     await nav.pushNamed('/notifications');
     return;
   }
-  await nav.push(MaterialPageRoute<void>(settings: RouteSettings(name: '/admin/content/reports/$id'), builder: (_) => page));
+  await nav.push(MaterialPageRoute<void>(settings: RouteSettings(name: id == null ? '/admin/content/reports' : '/admin/content/reports/$id'), builder: (_) => page));
 }

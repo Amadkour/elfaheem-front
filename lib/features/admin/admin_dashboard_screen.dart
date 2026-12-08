@@ -266,7 +266,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           titleKey: _moreLabel,
           child: AdminMorePage(),
         ),
-        attentionKeys: const [AttentionTabs.adminFinance, AttentionTabs.adminSupport, AttentionTabs.adminUsers, AttentionTabs.adminApprovals],
+        attentionKeys: const [AttentionTabs.adminFinance, AttentionTabs.adminSupport, AttentionTabs.adminUsers, AttentionTabs.adminApprovals,
+          AttentionTabs.adminLearning],
         glyph: 'grid',
       ),
     ];
@@ -297,6 +298,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             'people' => const [AttentionTabs.adminUsers],
             'approvals' => const [AttentionTabs.adminUsers, AttentionTabs.adminFinance, AttentionTabs.adminApprovals],
             'support' => const [AttentionTabs.adminSupport],
+            'learning' => const [AttentionTabs.adminLearning],
             _ => const [],
           },
         );
