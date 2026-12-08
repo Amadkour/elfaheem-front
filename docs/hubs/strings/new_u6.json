@@ -6,6 +6,7 @@
   "u6_open": {"ar": "التسجيل مفتوح", "en": "Open for joining"},
   "u6_hold_body": {"ar": "أكمل الدفع قبل انتهاء الوقت ليثبت مقعدك. إن انتهى الوقت ذهب المقعد لغيرك.", "en": "Finish paying before the time runs out to keep the seat. After that it goes to someone else."},
   "u6_hold_wait": {"ar": "ننتظر تأكيد الدفع من البنك. إن كنت قد دفعت فلا تدفع مرة أخرى: سيظهر اشتراكك هنا فور التأكيد.", "en": "We are waiting for the bank to confirm. If you have paid, do not pay again: your seat appears here once it is confirmed."},
+  "u6_hold_unpaid": {"ar": "لم أدفع بعد، أكمل الدفع", "en": "I have not paid yet, pay now"},
   "u6_hold_check": {"ar": "تحقق من الدفع", "en": "Check the payment"},
   "u6_retry_title": {"ar": "لم تكتمل عملية الدفع", "en": "The payment did not go through"},
   "u6_retry_body": {"ar": "رفض البنك البطاقة، فأُلغي حجز المقعد. جرّب مرة أخرى أو استخدم بطاقة أخرى ما دام هناك مقعد متاح.", "en": "The bank declined the card, so the seat was released. Try again or use another card while a seat is free."},
@@ -74,6 +75,6 @@
   "u6_paid_full_title": {"ar": "وصلتنا دفعتك", "en": "We received your payment"},
   "u6_paid_full_body": {"ar": "وصلت بعد اكتمال مقاعد الدورة، ويراجعها فريقنا الآن ليحجز لك مقعداً أو يردّ المبلغ كاملاً. لا تدفع مرة أخرى، وسنرسل لك إشعاراً بالنتيجة.", "en": "It arrived after the course filled up. Our team is reviewing it now to give you a seat or return the full amount. Do not pay again; we will notify you."},
   "u6_course_full_title": {"ar": "اكتملت مقاعد الدورة", "en": "The course is full"},
-  "u6_course_full_body": {"ar": "لا يوجد مقعد متاح الآن، ولم يُخصم منك أي مبلغ. يمكننا تنبيهك فور توفر مكان.", "en": "There is no free seat now, and you were not charged. We can tell you once a place opens."},
+  "u6_course_full_body": {"ar": "لا يوجد مقعد متاح الآن، ولم يُخصم منك أي مبلغ.", "en": "There is no free seat now, and you were not charged."},
   "u6_course_full_path": {"ar": "اكتملت مقاعد إحدى دورات المسار قبل إتمام طلبك. لم يُخصم منك أي مبلغ.", "en": "One of the path's courses filled up before your order was finished. You were not charged."}
 }

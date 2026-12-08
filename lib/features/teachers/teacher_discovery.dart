@@ -317,7 +317,7 @@ class TeachersBrowseView extends StatelessWidget {
           onPressed: () => _more(context),
         );
         // a narrow phone stacks the button under the search
-        if (box.maxWidth < _sideBySide) {
+        if (box.maxWidth < MediaQuery.textScalerOf(context).scale(_sideBySide)) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             search,
             const SizedBox(height: AppSpace.xs),
@@ -329,7 +329,7 @@ class TeachersBrowseView extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: AppWidth.form.max),
-            child: Row(children: [Expanded(flex: 2, child: search), const SizedBox(width: AppSpace.xs), Flexible(child: button)]),
+            child: Row(children: [Expanded(child: search), const SizedBox(width: AppSpace.xs), ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth / 2), child: button)]),
           ),
         );
       }),
@@ -370,7 +370,7 @@ class TeachersBrowseView extends StatelessWidget {
         actionLabel: 'u6_area_remove'.tr,
         onAction: () => onFilters(filters.copyWith(area: null)),
       );
-    } else if (items.isEmpty) {
+    } else if (found == null && items.isEmpty) {
       final narrowed = filters.count > 0 || filters.q.isNotEmpty;
       body = AppEmpty(
         icon: Icons.person_search_outlined,
@@ -1443,7 +1443,11 @@ class PackageView extends StatelessWidget {
     final showPrimary = packageJoinActionable(state) && !limited && !(joinOff && !mine);
     // a seat taken: its classes are in my schedule
     final mySchedule = state == PackageJoinState.active && p.seriesId != null;
-    final primary = mySchedule
+    // back from the payment page with no word from the bank: checking comes first, paying again is the small button
+    final checkFirst = state == PackageJoinState.pendingPayment && unconfirmed && onRefresh != null;
+    final primary = checkFirst
+        ? AppButton.hot(key: const ValueKey('package.check'), label: 'u6_hold_check'.tr, expand: true, onPressed: busy ? null : () => onRefresh!())
+        : mySchedule
         ? AppButton.hot(
             key: const ValueKey('package.schedule'),
             label: t('افتح جدولي', 'Open my schedule'),
@@ -1497,8 +1501,8 @@ class PackageView extends StatelessWidget {
         : state == PackageJoinState.full && onOthers != null
             ? AppButton.ghost(key: const ValueKey('package.others'), label: 'u6_others'.tr, size: AppButtonSize.sm, onPressed: onOthers)
             : null;
-    final check = state == PackageJoinState.pendingPayment && unconfirmed && onRefresh != null
-        ? AppButton.ghost(key: const ValueKey('package.check'), label: 'u6_hold_check'.tr, size: AppButtonSize.sm, onPressed: () => onRefresh!())
+    final payAgain = checkFirst
+        ? AppButton.ghost(key: const ValueKey('package.join.pendingPayment'), label: 'u6_hold_unpaid'.tr, size: AppButtonSize.sm, onPressed: canAct && !busy ? onJoin : null)
         : null;
     final seated = mine && state != PackageJoinState.waitlisted;
     final contact = onContact != null && (seated || (p.inPerson && p.status == 'published' && state != PackageJoinState.underReview))
@@ -1533,7 +1537,7 @@ class PackageView extends StatelessWidget {
         total: payable ? price : null,
         totalNote: payable && p.sessionsCount > 1 ? t('${packagePriceLabel(p.finalPrice / p.sessionsCount, p.currency)} للحصة', '${packagePriceLabel(p.finalPrice / p.sessionsCount, p.currency)} per class') : null,
         primary: bar ? null : primary,
-        link: check == null ? leave : Wrap(spacing: AppSpace.xs, children: [check, ?leave]),
+        link: payAgain == null ? leave : Wrap(spacing: AppSpace.xs, children: [payAgain, ?leave]),
       );
       final side = contact == null
           ? stateBox

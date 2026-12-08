@@ -89,8 +89,9 @@ class PackageFactsTable extends StatelessWidget {
         children.add(Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
           child: Row(children: [
-            Expanded(flex: 2, child: Text(day, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
-            Expanded(flex: 4, child: Text(what, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium))),
+            Expanded(flex: 3, child: Text(day, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(flex: 5, child: Text(what, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium))),
             if (time.isNotEmpty) ...[const SizedBox(width: AppSpace.xs), AppStatusBadge(label: time, tone: AppTone.neutral, dense: true)],
           ]),
         ));
