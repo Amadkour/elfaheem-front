@@ -13,6 +13,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/core/notify_me.dart';
 import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
@@ -206,6 +207,7 @@ class _StoreItemPageState extends State<StoreItemPage> {
                 onOpenMore: _openOther,
                 inCart: StoreCart.instance.contains(it.id),
                 buyOff: storeBuyOff(),
+                notify: NotifyMeButton(kind: NotifyMeKind.storeBuying, label: 'w3_notify_store'.tr, expand: true),
                 onBuy: _onBuy,
                 onToggleCart: _toggleCart,
                 onPreview: it.previewUrl == null || it.previewIsImage ? null : _preview,
@@ -227,10 +229,14 @@ class StoreItemView extends StatelessWidget {
     this.onOpenMore,
     this.inCart = false,
     this.buyOff = false,
+    this.notify,
     this.onBuy,
     this.onToggleCart,
     this.onPreview,
   });
+
+  /// "Tell me when buying is open", under the "buying is off" line (core/notify_me.dart).
+  final Widget? notify;
 
   /// Other items beside it (the same subject first).
   final List<StoreItem> more;
@@ -449,12 +455,15 @@ class StoreItemView extends StatelessWidget {
       );
     }
     if (buyOff) {
-      return AppBanner(
-        key: const ValueKey('store.item.off'),
-        icon: Icons.warning_amber_rounded,
-        text: 's7m_item_off'.tr,
-        color: c.warning,
-      );
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        AppBanner(
+          key: const ValueKey('store.item.off'),
+          icon: Icons.warning_amber_rounded,
+          text: 's7m_item_off'.tr,
+          color: c.warning,
+        ),
+        ?notify,
+      ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppButton.hot(

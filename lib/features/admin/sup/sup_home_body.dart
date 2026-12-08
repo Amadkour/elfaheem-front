@@ -105,8 +105,12 @@ class SupHomeBody extends StatelessWidget {
         final income = data.hasSeries ? _IncomeCard(data: data, actions: actions) : null;
         final chart = data.hasSeries ? _ActivityChart(data: data) : null;
         final health = data.hasRealtime || data.hasAlerts || data.hasSeries ? _HealthCard(data: data, actions: actions) : null;
-        final ai = showAi
-            ? _AssistantCard(health: assistant!, onOpen: AppConfig.disableList.contains('rag.admin') ? null : actions.openAssistant)
+        final ai = showAi || data.liveNow != null
+            ? _AssistantCard(
+                health: showAi ? assistant : null,
+                live: data.liveNow,
+                activeToday: data.activeToday,
+                onOpen: !showAi || AppConfig.disableList.contains('rag.admin') ? null : actions.openAssistant)
             : null;
         final sources = _SourcesCard.has(data) ? _SourcesCard(data: data, onTap: actions.openIncome) : null;
         final roles = _RolesCard(data: data, onAnalytics: actions.openAnalytics);
@@ -171,7 +175,7 @@ class _Hero extends StatelessWidget {
   List<AppHeroStat> _stats() {
     final main = data.mainCurrency;
     final users = AppHeroStat(
-      value: supMoney(data.users + data.admins),
+      value: supMoney(data.users + data.admins + (data.parents ?? 0)),
       label: 'a2h_all_users'.tr,
       delta: data.hasSeries && data.signups30 > 0 ? '+${'a2h_new_signups'.tr.replaceAll('{n}', supMoney(data.signups30))}' : null,
       onTap: actions.openStudents,
@@ -517,6 +521,9 @@ class _NeedsCard extends StatelessWidget {
       'jobs_failed_24h' => (Icons.warning_amber_rounded, kit.live),
       'teacher_documents_pending' => (Icons.fact_check_outlined, kit.accent(AppAccent.grape)),
       'orgs_pending_approval' => (Icons.domain_verification_rounded, kit.ok),
+      'ads_pending' => (adminAlertIcon(a.key), kit.accent(AppAccent.grape)),
+      'store_refunds_pending' => (adminAlertIcon(a.key), kit.warmTone),
+      'release_ready' => (adminAlertIcon(a.key), kit.ok),
       _ => (adminAlertIcon(a.key), a.isDanger ? kit.live : (a.isWarning ? kit.warn : kit.accent(AppAccent.sky))),
     };
   }
@@ -916,16 +923,21 @@ class _HealthCard extends StatelessWidget {
 /// The assistant now: the dark hero-coloured card (the reference's "Live now"), questions today with the answered
 /// share, the window's questions and the median answer time, then the daily bars.
 class _AssistantCard extends StatelessWidget {
-  const _AssistantCard({required this.health, this.onOpen});
-  final AdminAssistantHealth health;
+  const _AssistantCard({this.health, this.live, this.activeToday, this.onOpen});
+  final AdminAssistantHealth? health;
+
+  /// The rooms open now and today's active people: with them the card is the reference's "Live now".
+  final AdminLiveNow? live;
+  final int? activeToday;
   final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final h = health;
-    final today = h.daily.isEmpty ? 0 : h.daily.last;
-    final answered = h.noAnswerRate == null ? null : ((1 - h.noAnswerRate!) * 100).round();
+    final l = live;
+    final today = h == null || h.daily.isEmpty ? 0 : h.daily.last;
+    final answered = h?.noAnswerRate == null ? null : ((1 - h!.noAnswerRate!) * 100).round();
     final gold = c.kit.warmOnDark;
     Widget row(String label, String sub, String value) => Container(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
@@ -952,7 +964,7 @@ class _AssistantCard extends StatelessWidget {
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text('a2h_ai_now'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
+                child: Text(l == null ? 'a2h_ai_now'.tr : 'w3_live_now'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
               ),
             ),
             if (onOpen != null)
@@ -964,10 +976,17 @@ class _AssistantCard extends StatelessWidget {
                 ),
               ),
           ]),
-          row('a2h_ai_today'.tr, answered == null ? '' : 'a2h_ai_answered'.tr.replaceAll('{n}', appNumber(answered)), supMoney(today)),
-          row('a2h_ai_window'.tr.replaceAll('{n}', appNumber(h.days)), '', supMoney(h.questions)),
-          row('admin_home_ai_p50'.tr, '', appDigits(h.p50Text)),
-          if (h.questions > 0) ...[
+          if (l != null) ...[
+            row('w3_live_sessions'.tr, l.topTitle.isEmpty ? '' : 'w3_live_newest'.tr.replaceAll('{t}', l.topTitle), supMoney(l.sessions)),
+            if (l.meetings > 0) row('w3_live_meetings'.tr, '', supMoney(l.meetings)),
+            if (activeToday != null) row('w3_active_today'.tr, '', supMoney(activeToday!)),
+          ],
+          if (h != null) ...[
+            row('a2h_ai_today'.tr, answered == null ? '' : 'a2h_ai_answered'.tr.replaceAll('{n}', appNumber(answered)), supMoney(today)),
+            if (l == null) row('a2h_ai_window'.tr.replaceAll('{n}', appNumber(h.days)), '', supMoney(h.questions)),
+            row('admin_home_ai_p50'.tr, '', appDigits(h.p50Text)),
+          ],
+          if (h != null && h.questions > 0) ...[
             AppSpace.gapMd,
             _MiniBars(values: h.spark, color: gold, height: AppSpace.xxl, label: 'admin_home_ai_questions'.tr),
             AppSpace.gapXs,
@@ -986,19 +1005,23 @@ class _SourcesCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   static String? currency(AdminHomeData d) {
-    final all = {...d.incomeByCurrency.keys, ...d.subscriptionIncomeByCurrency.keys};
+    final all = {for (final m in _maps(d)) ...m.keys};
     if (all.isEmpty) return null;
     final main = d.mainCurrency;
     if (main != null && all.contains(main)) return main;
     return (all.toList()
-          ..sort((a, b) => ((d.incomeByCurrency[b] ?? 0) + (d.subscriptionIncomeByCurrency[b] ?? 0))
-              .compareTo((d.incomeByCurrency[a] ?? 0) + (d.subscriptionIncomeByCurrency[a] ?? 0))))
+          ..sort((a, b) => _sum(d, b).compareTo(_sum(d, a))))
         .first;
   }
 
+  static List<Map<String, double>> _maps(AdminHomeData d) =>
+      [d.incomeByCurrency, d.subscriptionIncomeByCurrency, d.storeIncomeByCurrency, d.adsIncomeByCurrency];
+
+  static double _sum(AdminHomeData d, String cur) => _maps(d).fold(0, (s, m) => s + (m[cur] ?? 0));
+
   static bool has(AdminHomeData d) {
     final cur = currency(d);
-    return cur != null && (d.incomeByCurrency[cur] ?? 0) + (d.subscriptionIncomeByCurrency[cur] ?? 0) > 0;
+    return cur != null && _sum(d, cur) > 0;
   }
 
   @override
@@ -1009,6 +1032,8 @@ class _SourcesCard extends StatelessWidget {
     final parts = [
       AppChartPart('a2h_src_courses'.tr, data.incomeByCurrency[cur] ?? 0, color: c.kit.warmTone.color),
       AppChartPart('a2h_src_subs'.tr, data.subscriptionIncomeByCurrency[cur] ?? 0, color: palette.first),
+      AppChartPart('w3_src_store'.tr, data.storeIncomeByCurrency[cur] ?? 0, color: c.kit.ok.color),
+      AppChartPart('w3_src_ads'.tr, data.adsIncomeByCurrency[cur] ?? 0, color: c.kit.accent(AppAccent.grape).color),
     ].where((p) => p.value > 0).toList();
     final total = parts.fold<double>(0, (s, p) => s + p.value);
     final donut = AppDonut(
@@ -1066,6 +1091,7 @@ class _RolesCard extends StatelessWidget {
     final roles = <(String, int, Color)>[
       ('a2h_role_students'.tr, data.students, kit.warmTone.color),
       ('a2h_role_teachers'.tr, data.teachers, kit.ok.color),
+      if ((data.parents ?? 0) > 0) ('w3_role_parents'.tr, data.parents!, kit.accent(AppAccent.sky).color),
       if (data.admins > 0) ('a2h_role_admins'.tr, data.admins, kit.live.color),
     ];
     final total = roles.fold<int>(0, (s, r) => s + r.$2);

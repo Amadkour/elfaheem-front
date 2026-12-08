@@ -19,6 +19,11 @@ Map<String, dynamic> a2Overview() => {
       'income_by_currency': {'SAR': 3310000.0},
       'collected_by_currency': {'SAR': 3480000.0},
       'subscription_income_by_currency': {'SAR': 920000.0},
+      'store_income_by_currency': {'SAR': 310000.0},
+      'ads_income_by_currency': {'SAR': 96000.0},
+      'parents': 4120,
+      'active_today': 5230,
+      'live_now': {'sessions': 14, 'meetings': 3, 'top_session_title': 'الفيزياء: قوانين نيوتن'},
       'organizations': null,
       'series': [
         for (var i = 0; i < 30; i++)
@@ -35,6 +40,9 @@ Map<String, dynamic> a2Overview() => {
         {'key': 'transfers_pending', 'severity': 'warning', 'count': 12, 'deep_link': '/admin/transfers'},
         {'key': 'teacher_documents_pending', 'severity': 'info', 'count': 4, 'deep_link': '/admin/teachers/documents'},
         {'key': 'jobs_failed_24h', 'severity': 'danger', 'count': 3, 'deep_link': '/admin/ops/jobs', 'by_kind': {'outbox': 2, 'schedule_run': 1}},
+        {'key': 'ads_pending', 'severity': 'info', 'count': 4, 'deep_link': '/admin/ads', 'oldest_at': '2026-11-28T08:00:00', 'amount': 1200.0, 'currency': 'EGP'},
+        {'key': 'store_refunds_pending', 'severity': 'warning', 'count': 2, 'deep_link': '/admin/store/orders', 'oldest_at': null, 'amount': null, 'currency': null},
+        {'key': 'release_ready', 'severity': 'info', 'count': 1, 'deep_link': '/admin/app-releases', 'oldest_at': null, 'version': '3.8.0', 'platform': 'android'},
         {'key': 'otp_provider_unconfigured', 'severity': 'warning', 'count': 1, 'deep_link': '/admin/settings/otp'},
       ],
       'realtime': {'events_24h': 28410},

@@ -22,7 +22,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart';
-import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuDashLine, kStuSide;
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show kStuSide;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
@@ -45,6 +45,9 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
+import 'anon_reviews.dart';
+import 'package:provider/provider.dart';
+import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 
 const int kTeachersPageSize = 20;
 
@@ -592,16 +595,38 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
     if (mounted) unawaited(_load());
   }
 
+  /// What the heart shows while the server's answer is not in yet (and after it).
+  bool? _fav;
+  bool _favBusy = false;
+
+  Future<void> _toggleFavorite() async {
+    if (_favBusy) return;
+    final was = _fav ?? _p?.isFavorite ?? false;
+    _favBusy = true;
+    setState(() => _fav = !was);
+    try {
+      final on = await _api.setFavorite(widget.teacherId, !was);
+      if (mounted) setState(() => _fav = on);
+      showAppNotice((on ? 'w3_fav_on' : 'w3_fav_off').tr);
+    } catch (e) {
+      if (mounted) setState(() => _fav = was);
+      showAppNotice(teachersErrorText(e), error: true);
+    }
+    _favBusy = false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = _p;
+    final student = context.select<MyAuthProvider?, bool>((a) => a?.currentUser?.role == 'student');
     return SdArea(area: AppArea.learn, child: BasePage(
       width: AppWidth.content,
       appBar: ScreenAppBar(title: p?.name.isNotEmpty == true ? p!.name : t('المعلم', 'Teacher')),
       child: SafeArea(
         child: p == null
             ? (_loading ? const AppListSkeleton(items: 4) : AppErrorState(message: _error, onRetry: _load))
-            : TeacherProfileView(teacher: p, packagesLoading: _loading && p.packages.isEmpty, onPackage: _openPackage, onRefresh: _load, onMessage: () => openChatWith(context, peerId: p.userId)),
+            : TeacherProfileView(teacher: p, packagesLoading: _loading && p.packages.isEmpty, onPackage: _openPackage, onRefresh: _load, onMessage: () => openChatWith(context, peerId: p.userId),
+                favorite: _fav ?? p.isFavorite, onFavorite: student && p.isFavorite != null ? _toggleFavorite : null),
       ),
     ));
   }
@@ -611,7 +636,12 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
 /// "verified", message, the figures as glass tiles), then the packages and the reviews at the start and "About" with
 /// the qualifications at the end (one column on a phone).
 class TeacherProfileView extends StatelessWidget {
-  const TeacherProfileView({super.key, required this.teacher, this.onPackage, this.onRefresh, this.onMessage, this.packagesLoading = false});
+  const TeacherProfileView(
+      {super.key, required this.teacher, this.onPackage, this.onRefresh, this.onMessage, this.packagesLoading = false, this.favorite, this.onFavorite});
+
+  /// The heart beside "Message": in my favorites or not; null [onFavorite] = no heart (not a student).
+  final bool? favorite;
+  final VoidCallback? onFavorite;
 
   final TeacherProfile teacher;
   final ValueChanged<TeacherPackage>? onPackage;
@@ -644,12 +674,34 @@ class TeacherProfileView extends StatelessWidget {
             ),
       leadingWide: AppDashSize.avatar + AppSpace.lg,
       icon: Icons.person_outline_rounded,
-      headAction: onMessage == null
+      headAction: onMessage == null && onFavorite == null
           ? null
-          : AppChip(key: const ValueKey('teacher.message'), label: t('راسله', 'Message'), icon: Icons.chat_bubble_outline_rounded, onHero: true, onTap: onMessage),
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              if (onMessage != null)
+                Flexible(child: AppChip(key: const ValueKey('teacher.message'), label: t('راسله', 'Message'), icon: Icons.chat_bubble_outline_rounded, onHero: true, onTap: onMessage)),
+              if (onMessage != null && onFavorite != null) const SizedBox(width: AppSpace.xs),
+              if (onFavorite != null)
+                Semantics(
+                  toggled: favorite ?? false,
+                  child: IconButton(
+                    key: const ValueKey('teacher.favorite'),
+                    tooltip: 'w3_fav'.tr,
+                    onPressed: onFavorite,
+                    style: IconButton.styleFrom(
+                        minimumSize: const Size.square(AppTouch.min),
+                        backgroundColor: c.heroGlass,
+                        foregroundColor: c.onHero,
+                        side: BorderSide(color: c.heroGlassBorder, width: AppBorder.strong)),
+                    icon: Icon(favorite ?? false ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: AppIconSize.sm),
+                  ),
+                ),
+            ]),
       stats: [
         if (p.rating != null && p.reviewsCount > 0) AppHeroStat(value: appDigits(p.rating!.toStringAsFixed(1)), label: t('تقييمه', 'Rating')),
-        AppHeroStat(value: appDigits('${p.reviewsCount}'), label: t('تقييم', 'Reviews')),
+        if (p.studentsCount != null)
+          AppHeroStat(value: appNumber(p.studentsCount!), label: 'w3_students_taught'.tr)
+        else
+          AppHeroStat(value: appDigits('${p.reviewsCount}'), label: t('تقييم', 'Reviews')),
         if (p.yearsExperience > 0) AppHeroStat(value: appDigits('${p.yearsExperience}'), label: t('سنوات خبرة', 'Years of experience')),
         if (from != null) AppHeroStat(value: from.replaceFirst('${t('من', 'From')} ', ''), label: t('تبدأ الباقات من', 'Packages from')),
       ],
@@ -690,26 +742,7 @@ class TeacherProfileView extends StatelessWidget {
                     tone: AppTone.gold,
                     icon: Icons.star_rounded,
                     dense: true)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final (i, r) in p.reviews.take(10).indexed) ...[
-                if (i > 0) const Padding(padding: EdgeInsets.symmetric(vertical: AppSpace.sm), child: StuDashLine()),
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  AppAvatar(name: r.name, size: AppIconSize.xl),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Row(children: [
-                        Flexible(child: UserText(block: false, r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
-                        const SizedBox(width: AppSpace.xs),
-                        Icon(Icons.star_rounded, size: AppIconSize.sm, color: c.accent2),
-                        Text(appDigits(r.rating.toStringAsFixed(1)), style: AppType.meta(context).copyWith(color: c.textMedium)),
-                      ]),
-                      if ((r.comment ?? '').isNotEmpty) UserText(r.comment!, style: AppType.body(context).copyWith(color: c.textDark)),
-                    ]),
-                  ),
-                ]),
-              ],
-            ]),
+            child: AnonReviewList(p.reviews),
           );
     final quals = [for (final l in p.qualifications.split('\n')) if (l.trim().isNotEmpty) l.trim()];
     final about = AppCard(

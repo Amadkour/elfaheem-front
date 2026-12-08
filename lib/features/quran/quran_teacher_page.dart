@@ -27,6 +27,7 @@ import 'package:flutter_education_app/features/teachers/teachers_parts.dart' sho
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
+import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show packageDayLabel;
 
 /// One teacher identity (D-1664): a Quran teacher's Learning Hub v2 packages are shown and linked from the Quran
 /// card and page while teacher discovery is on and some are published.
@@ -136,7 +137,14 @@ class QuranTeacherView extends StatelessWidget {
       subtitle: MediaQuery.sizeOf(context).width < Breakpoints.mobile ? null : quranGenderLabel(tr.gender),
       leading: AppAvatar(name: teacherInitialName(tr.name), url: tr.avatarUrl, size: AppHero.leadingSize(false)),
       icon: Icons.menu_book_outlined,
+      stats: [
+        if ((tr.yearsExperience ?? 0) > 0) AppHeroStat(value: appNumber(tr.yearsExperience!), label: 'w3_years'.tr),
+        if (tr.studentsCount != null) AppHeroStat(value: appNumber(tr.studentsCount!), label: 'w3_students'.tr),
+        if (tr.rating != null && tr.reviewsCount > 0) AppHeroStat(value: appNumber(tr.rating!, decimals: 1), label: 'w3_rating'.tr),
+        if (tr.courses.isNotEmpty) AppHeroStat(value: appNumber(tr.courses.length), label: 'w3_programs'.tr),
+      ],
     );
+    final next = tr.nextFree;
     final programs = AppCard(
       title: t('البرامج', 'Programs'),
       action: tr.courses.isEmpty
@@ -155,6 +163,14 @@ class QuranTeacherView extends StatelessWidget {
               message: t('عد لاحقاً، فالمعلم يفتح برامج جديدة.', 'Come back later: the teacher opens new programs.'),
             )
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (next != null) ...[
+                AppInfoRow(
+                    Icons.event_available_outlined,
+                    tr.nextFreeIsDay
+                        ? '${'w3_starts'.tr}: ${packageDayLabel(next)}'
+                        : '${'w3_next_free'.tr}: ${AppTime.date(next, pattern: 'EEEE')} ${AppTime.time(next)}'),
+                AppSpace.gapXs,
+              ],
               for (final (i, p) in tr.courses.indexed) ...[
                 if (i > 0) AppSpace.gapSm,
                 _ProgramRow(course: p, first: i == 0, blocked: blocked, onBook: onBook == null ? null : () => onBook!(p)),
@@ -270,6 +286,12 @@ class _ProgramRow extends StatelessWidget {
               Text(course.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
               AppStatusBadge(label: how, accent: inPerson ? AppAccent.mint : AppAccent.sky, dense: true),
             ]),
+            if (course.startDate != null)
+              AppInfoRow(
+                  Icons.calendar_today_outlined,
+                  course.endDate == null
+                      ? '${'w3_starts'.tr}: ${packageDayLabel(course.startDate!)}'
+                      : 'w3_start_end'.tr.replaceAll('{a}', packageDayLabel(course.startDate!)).replaceAll('{b}', packageDayLabel(course.endDate!))),
             const SizedBox(height: AppSpace.sm),
             Row(children: [
               Expanded(

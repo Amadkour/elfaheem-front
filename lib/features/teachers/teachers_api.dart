@@ -125,6 +125,13 @@ class TeachersApi {
 
   Future<TeacherProfile> teacher(int userId) async => TeacherProfile.fromJson(await _api.get('/api/v1/teachers/$userId'));
 
+  /// PUT / DELETE /teachers/{id}/favorite (students only).
+  Future<bool> setFavorite(int userId, bool on) async {
+    final path = '/api/v1/teachers/$userId/favorite';
+    final r = on ? await _api.put(path) : await _api.delete(path);
+    return r is Map ? r['is_favorite'] == true : on;
+  }
+
   Future<List<MyTeacher>> myTeachers() async => myTeachersFromJson(await _api.get('/api/v1/me/teachers'));
 
   // ── admin queue ────────────────────────────────────────────────────────────

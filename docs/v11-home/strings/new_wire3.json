@@ -1,0 +1,134 @@
+{
+ "w3_alert_ads": {
+  "en": "Teacher ads to review",
+  "ar": "إعلانات معلمين للمراجعة"
+ },
+ "w3_alert_refunds": {
+  "en": "Store orders that need a refund",
+  "ar": "طلبات متجر تحتاج إلى استرداد"
+ },
+ "w3_alert_release": {
+  "en": "A version ready to publish",
+  "ar": "إصدار جاهز للنشر"
+ },
+ "w3_alert_release_hint": {
+  "en": "{p} version {v}, built and checked",
+  "ar": "إصدار {p} {v}، اكتمل بناؤه وفحصه"
+ },
+ "w3_alert_oldest": {
+  "en": "Oldest: {ago}",
+  "ar": "أقدمها {ago}"
+ },
+ "w3_live_now": {
+  "en": "Live now",
+  "ar": "مباشر الآن"
+ },
+ "w3_live_sessions": {
+  "en": "Live classes running",
+  "ar": "حصص مباشرة تعمل الآن"
+ },
+ "w3_live_newest": {
+  "en": "Newest: {t}",
+  "ar": "أحدثها: {t}"
+ },
+ "w3_live_meetings": {
+  "en": "Online meetings open",
+  "ar": "اجتماعات مفتوحة عبر الإنترنت"
+ },
+ "w3_active_today": {
+  "en": "People active today",
+  "ar": "مستخدمون نشطون اليوم"
+ },
+ "w3_src_store": {
+  "en": "Store",
+  "ar": "المتجر"
+ },
+ "w3_src_ads": {
+  "en": "Ads",
+  "ar": "الإعلانات"
+ },
+ "w3_role_parents": {
+  "en": "Parents",
+  "ar": "أولياء الأمور"
+ },
+ "w3_notify_on": {
+  "en": "We will tell you",
+  "ar": "سننبهك فور توفره"
+ },
+ "w3_notify_on_note": {
+  "en": "You will get one notification when it opens.",
+  "ar": "سيصلك تنبيه واحد فور توفره."
+ },
+ "w3_notify_stop": {
+  "en": "Stop this alert",
+  "ar": "أوقف هذا التنبيه"
+ },
+ "w3_notify_stopped": {
+  "en": "The alert is stopped.",
+  "ar": "أُوقف التنبيه."
+ },
+ "w3_notify_store": {
+  "en": "Tell me when buying is open",
+  "ar": "نبّهني عند عودة الشراء"
+ },
+ "w3_notify_quran": {
+  "en": "Tell me when a teacher is available",
+  "ar": "نبّهني عند توفر معلم"
+ },
+ "w3_notify_seat": {
+  "en": "Tell me when a place frees up",
+  "ar": "نبّهني عند توفر مكان"
+ },
+ "w3_review_stars": {
+  "en": "{n} of 5 stars",
+  "ar": "{n} من 5 نجوم"
+ },
+ "w3_fav": {
+  "en": "Favorite",
+  "ar": "المفضلة"
+ },
+ "w3_fav_on": {
+  "en": "Added to your favorites",
+  "ar": "أُضيف إلى المفضلة"
+ },
+ "w3_fav_off": {
+  "en": "Removed from your favorites",
+  "ar": "أُزيل من المفضلة"
+ },
+ "w3_students_taught": {
+  "en": "Students taught",
+  "ar": "طالب درّسهم"
+ },
+ "w3_students": {
+  "en": "Students",
+  "ar": "طالب"
+ },
+ "w3_years": {
+  "en": "Years of experience",
+  "ar": "سنوات خبرة"
+ },
+ "w3_rating": {
+  "en": "Rating",
+  "ar": "تقييم"
+ },
+ "w3_programs": {
+  "en": "Programs",
+  "ar": "برامج"
+ },
+ "w3_next_free": {
+  "en": "Next opening",
+  "ar": "أقرب موعد"
+ },
+ "w3_starts": {
+  "en": "Starts",
+  "ar": "تبدأ"
+ },
+ "w3_start_end": {
+  "en": "{a} to {b}",
+  "ar": "من {a} إلى {b}"
+ },
+ "w3_reviews": {
+  "en": "What students say",
+  "ar": "آراء الطلاب"
+ }
+}

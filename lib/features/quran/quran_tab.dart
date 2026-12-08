@@ -13,6 +13,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuFramed;
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/notify_me.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -35,6 +36,7 @@ import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoin
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show packagesText, teacherInitialName;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
+import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show TeacherRatingLine;
 
 /// [gender] `f` = the list is filtered to women teachers: the Arabic counts them in the feminine.
 String quranTeacherCountText(int n, {String? gender}) => gender == 'f'
@@ -169,6 +171,7 @@ class _QuranTabState extends State<QuranTab> {
             onRetry: _load,
             onRefresh: _load,
             onProgress: _openProgress,
+            notify: NotifyMeButton(kind: NotifyMeKind.quranTeachers, label: 'w3_notify_quran'.tr, onOpen: _load),
             // today's Quran / tajweed / fiqh progress; the lesson and the reviews are on the daily page (D-1603)
             progress: _progress,
             daily: daily,
@@ -202,6 +205,7 @@ class QuranBrowseView extends StatelessWidget {
     this.progress,
     this.top,
     this.daily,
+    this.notify,
     this.onDaily,
     this.learnTabs,
     this.onLearnTab,
@@ -212,6 +216,9 @@ class QuranBrowseView extends StatelessWidget {
 
   /// Drawn under the memorization card, before the daily lessons.
   final Widget? top;
+
+  /// "Tell me when a teacher is available", under the empty list (core/notify_me.dart).
+  final Widget? notify;
 
   /// The daily lessons (null: off, a guest, or not loaded: no card).
   final SlState? daily;
@@ -264,7 +271,7 @@ class QuranBrowseView extends StatelessWidget {
     } else if (error != null) {
       body = AppErrorState(message: error, onRetry: onRetry);
     } else if (items.isEmpty) {
-      body = AppEmpty(
+      final empty = AppEmpty(
         key: const ValueKey('quran.empty'),
         icon: Icons.menu_book_outlined,
         title: filters.isEmpty ? 'sd_quran_empty_title'.tr : t('لا يوجد معلمون لهذه الاختيارات', 'No teachers for these choices'),
@@ -272,6 +279,11 @@ class QuranBrowseView extends StatelessWidget {
         actionLabel: filters.isEmpty ? null : t('امسح التصفية', 'Clear the filters'),
         onAction: filters.isEmpty ? null : () => onFilters(QuranFilters.empty),
       );
+      if (filters.isEmpty && notify != null) {
+        body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [empty, Center(child: notify)]);
+      } else {
+        body = empty;
+      }
     } else {
       body = LayoutBuilder(builder: (context, box) {
         // the design's three columns on a wide page, one on a phone
@@ -802,6 +814,10 @@ class QuranTeacherCard extends StatelessWidget {
             ),
         ]),
         const SizedBox(height: AppSpace.sm),
+        if (tr.rating != null && tr.reviewsCount > 0) ...[
+          TeacherRatingLine(rating: tr.rating, count: tr.reviewsCount),
+          const SizedBox(height: AppSpace.xs),
+        ],
         Row(children: [
           Expanded(
             child: price == null
