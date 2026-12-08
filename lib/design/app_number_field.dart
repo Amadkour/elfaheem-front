@@ -87,7 +87,7 @@ class AppNumberFormatter extends TextInputFormatter {
 class _DigitsController extends TextEditingController {
   @override
   TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) =>
-      TextSpan(style: style, text: _shown(text));
+      TextSpan(style: style, text: _shownText(text));
 }
 
 /// A Latin number as it is drawn: Arabic-Indic digits and decimal mark when that is the person's choice.
