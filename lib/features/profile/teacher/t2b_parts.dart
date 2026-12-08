@@ -29,7 +29,7 @@ class T2bPill {
 
 /// The hero's view switch: a row of glass pills, the chosen one in the card colour with the text ink. It scrolls
 /// sideways when the pills do not fit (a phone with five filters).
-class T2bHeroPills extends StatelessWidget {
+class T2bHeroPills extends StatefulWidget {
   const T2bHeroPills({super.key, required this.items, required this.index, required this.onChanged});
 
   final List<T2bPill> items;
@@ -37,18 +37,46 @@ class T2bHeroPills extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final pills = [
-      for (var i = 0; i < items.length; i++) _HeroPill(item: items[i], selected: i == index, onTap: () => onChanged(i)),
-    ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
-      child: Row(children: [
-        for (var i = 0; i < pills.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.xs), pills[i]],
-      ]),
-    );
+  State<T2bHeroPills> createState() => _T2bHeroPillsState();
+}
+
+class _T2bHeroPillsState extends State<T2bHeroPills> {
+  final _selected = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
   }
+
+  @override
+  void didUpdateWidget(T2bHeroPills old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) _reveal();
+  }
+
+  /// On a phone the row is wider than the screen: the selected pill is scrolled into view (only this row moves, never
+  /// the page around it).
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _selected.currentContext;
+        if (!mounted || ctx == null) return;
+        Scrollable.of(ctx).position.ensureVisible(ctx.findRenderObject()!, alignment: .5);
+      });
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: Row(children: [
+          for (final (i, item) in widget.items.indexed) ...[
+            if (i > 0) const SizedBox(width: AppSpace.xs),
+            KeyedSubtree(
+              key: i == widget.index ? _selected : null,
+              child: _HeroPill(item: item, selected: i == widget.index, onTap: () => widget.onChanged(i)),
+            ),
+          ],
+        ]),
+      );
 }
 
 /// One glass chip that toggles on its own (a section shown or hidden), drawn like a hero pill; null [onTap] = busy.
