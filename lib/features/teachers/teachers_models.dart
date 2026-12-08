@@ -583,7 +583,7 @@ List<TeacherSpecialty> teacherDefaultSpecialties() => [
     ];
 
 String _arSubject(String k) => switch (k) { 'quran' => 'القرآن الكريم', 'tajweed' => 'التجويد', 'fiqh' => 'الفقه', 'nahw' => 'النحو', _ => k };
-String _enSubject(String k) => switch (k) { 'quran' => 'Quran', 'tajweed' => 'Tajweed', 'fiqh' => 'Fiqh', 'nahw' => 'Nahw', _ => k };
+String _enSubject(String k) => switch (k) { 'quran' => 'Quran', 'tajweed' => 'Tajweed', 'fiqh' => 'Fiqh', 'nahw' => 'Grammar', _ => k };
 
 /// A verified specialty on a card (`verified_specialties[]`).
 class TeacherBadge {

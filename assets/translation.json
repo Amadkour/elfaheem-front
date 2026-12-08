@@ -2134,7 +2134,7 @@
     "ar": "القرآن"
   },
   "v5_path_tab_nahw": {
-    "en": "Nahw",
+    "en": "Grammar",
     "ar": "النحو"
   },
   "v5_path_card_quran": {
@@ -2146,7 +2146,7 @@
     "ar": "استمع واحفظ وسمِّع وأتقِن، سورةً بعد سورة"
   },
   "v5_path_card_nahw": {
-    "en": "Nahw path",
+    "en": "Grammar path",
     "ar": "مسار النحو"
   },
   "v5_path_card_nahw_hint": {
@@ -2166,7 +2166,7 @@
     "ar": "ستظهر المقاطع هنا بعد إضافتها."
   },
   "v5_path_nahw_empty": {
-    "en": "No Nahw lessons yet",
+    "en": "No grammar lessons yet",
     "ar": "لا توجد دروس نحو بعد"
   },
   "v5_path_nahw_hint": {
@@ -28749,7 +28749,7 @@
   "sc2_chat_new": {"en": "New message", "ar": "رسالة جديدة"},
   "stu_learn_games": {"en": "Games", "ar": "الألعاب"},
   "stu_learn_quran": {"en": "Quran", "ar": "القرآن"},
-  "stu_learn_nahw": {"en": "Nahw", "ar": "النحو"},
+  "stu_learn_nahw": {"en": "Grammar", "ar": "النحو"},
   "stu_learn_store": {"en": "Store", "ar": "المتجر"},
   "s7d_explore_title": {"en": "Explore", "ar": "استكشف"},
   "s7d_explore_courses": {"en": "New courses for you", "ar": "دورات جديدة لك"},
@@ -28815,7 +28815,7 @@
   "s7m_wallet_plan_on": {"en": "Turn the plan on", "ar": "فعّل الباقة"},
   "s7m_wallet_plan_manage": {"en": "Your plan", "ar": "باقتك"},
   "s7m_led_store": {"en": "Bought from the store", "ar": "اشتريت من المتجر"},
-  "s7m_led_games": {"en": "From games and Nahw", "ar": "من الألعاب والنحو"},
+  "s7m_led_games": {"en": "From games and grammar", "ar": "من الألعاب والنحو"},
   "s7m_led_reward": {"en": "A reward", "ar": "مكافأة"},
   "s7m_led_grant": {"en": "A grant for you", "ar": "منحة لك"},
   "s7m_led_refund": {"en": "Back to you", "ar": "مُستردّ إليك"},

@@ -2306,20 +2306,26 @@ class _TopBar extends StatelessWidget {
                 ),
           child: LayoutBuilder(builder: (context, box) {
             final search = palette == null ? 0.0 : _ShellMetrics.searchIn(box.maxWidth);
+            // no room for the title's own minimum (a squeezed window): the gaps go too
+            final tight = box.maxWidth < search + AppTouch.primary * 2;
             return Row(children: [
               if (accessory == null)
                 Expanded(child: heading)
-              else ...[
-                Flexible(child: heading),
-                const Flexible(child: SizedBox(width: AppSpace.md)),
-                Expanded(flex: 3, child: Align(alignment: AlignmentDirectional.centerStart, child: accessory)),
-              ],
+              else
+                Expanded(
+                  child: Row(children: [
+                    Flexible(child: heading),
+                    SizedBox(width: tight ? 0 : AppSpace.md),
+                    Expanded(flex: 3, child: Align(alignment: AlignmentDirectional.centerStart, child: accessory)),
+                  ]),
+                ),
+              // the gaps are fixed: a Flexible one would keep a share of the free room and push the tools off the edge
               if (palette != null) ...[
-                const Flexible(child: SizedBox(width: AppSpace.md)),
+                SizedBox(width: tight ? 0 : AppSpace.md),
                 SizedBox(width: search, child: _TopSearch(onTap: palette, glass: onHero, role: _shellRole(user))),
               ],
               // design: 14 between the search and the first tool (the tool's plate sits 3 inside its 48 target)
-              Flexible(child: SizedBox(width: c.kit.gradient ? 11 : AppSpace.xxs)),
+              SizedBox(width: tight ? 0 : (c.kit.gradient ? 11 : AppSpace.xxs)),
               // the buttons keep their size: the title and the search give way first; only a row too narrow for them
               // at all (a squeezed window) scales them down
               ConstrainedBox(
