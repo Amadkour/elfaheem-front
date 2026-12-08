@@ -562,9 +562,9 @@ class GameStarsFill extends StatelessWidget {
     Widget star(int i) {
       final on = i < stars;
       final size = sizes != null && i < sizes!.length ? sizes![i] : this.size;
-      final icon = Icon(on ? Icons.star_rounded : Icons.star_outline_rounded,
+      final icon = Icon(Icons.star_rounded,
           size: size,
-          color: on ? gold : c.textLight,
+          color: on ? gold : c.kit.track,
           shadows: on && lift ? [Shadow(color: gold.withValues(alpha: 0.45), blurRadius: 8, offset: const Offset(0, 6))] : null);
       if (!on || still) return icon;
       return TweenAnimationBuilder<double>(
@@ -576,7 +576,7 @@ class GameStarsFill extends StatelessWidget {
           final start = (150 * i) / (320 + 150 * i);
           final k = v <= start ? 0.0 : ((v - start) / (1 - start)).clamp(0.0, 1.2);
           return Stack(alignment: Alignment.center, children: [
-            Icon(Icons.star_outline_rounded, size: size, color: c.textLight),
+            Icon(Icons.star_rounded, size: size, color: c.kit.track),
             Transform.scale(scale: k, child: child),
           ]);
         },

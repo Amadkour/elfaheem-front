@@ -23,6 +23,10 @@ import '../kit_golden_harness.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
+/// [days] from today at a wall clock, so "today" and "yesterday" read as they do for a person.
+String _day(int days, String clock) =>
+    '${DateTime.now().toUtc().add(Duration(days: days)).toIso8601String().substring(0, 10)}T$clock';
+
 void main() {
   late StorageService storage;
   setUpAll(() async {
@@ -44,8 +48,8 @@ void main() {
             'priority': 'high',
             'status': 'in_progress',
             'course_title': _t('الرياضيات ٢ ثانوي', 'Maths 2'),
-            'created_at': '2026-11-24T09:40:00',
-            'updated_at': '2026-11-25T10:05:00',
+            'created_at': _day(-1, '00:40:00'),
+            'updated_at': _day(0, '00:05:00'),
             'replies_count': 1,
             'replies': [
               {
@@ -55,7 +59,7 @@ void main() {
                 'sender_name': _t('سلمان من فريق الفهيم', 'Salman from the support team'),
                 'message': _t('هلا فيصل، شكرًا على التفاصيل. لقينا المشكلة وصلحناها. جرّب الحين وطلّعنا.', 'Hi Faisal, thanks. We found the problem and fixed it. Please try again.'),
                 'is_admin': true,
-                'created_at': '2026-11-25T10:05:00',
+                'created_at': _day(0, '00:05:00'),
               }
             ],
             'attachments': [],
@@ -65,7 +69,7 @@ void main() {
     addTearDown(api.uninstall);
     final search = TextEditingController();
     addTearDown(search.dispose);
-    final now = DateTime.utc(2026, 11, 25, 12);
+    final now = DateTime.now().toUtc();
     final auth = MyAuthProvider(storage: storage)..loadCachedUser();
     final mine = [
       HubRow(source: HubSource.platform, id: 41, ref: 'C-000041', title: _t('الفيديو يوقف في درس الدوال', 'The video stops in the functions lesson'),

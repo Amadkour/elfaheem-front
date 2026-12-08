@@ -4,6 +4,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 library;
 
+import 'package:flutter_education_app/design/app_kit.dart' show AppArea, AppAreaScope, AppCard, AppHeader;
+import 'package:flutter_education_app/features/profile/compalints/complaints_hub_widgets.dart' show hubKindLabel, hubStatusLabel;
+import 'package:flutter_education_app/features/profile/compalints/complaints_hub_model.dart';
+import 'package:flutter_education_app/features/profile/compalints/student_complaint_view.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'dart:async';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
@@ -1369,8 +1373,52 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
         ],
       ),
     );
+    if (auth.isStudent) return _student(context, p, auth, complaint);
     if (widget.embedded) return body;
     return BasePage(appBar: ScreenAppBar(title: 'complaint_details_title'.tr), child: body);
+  }
+
+  /// The student reads it as a talk (Stu1Comm): in the card beside his list, or on a page of its own on a phone.
+  Widget _student(BuildContext context, ComplaintProvider p, MyAuthProvider auth, ComplaintModel? x) {
+    final Widget view;
+    if (p.isLoadingDetail) {
+      view = const AppListSkeleton(items: 3, withAvatar: false, padding: EdgeInsets.zero);
+    } else if (x == null) {
+      view = AppEmpty(
+          icon: Icons.search_off_rounded, title: 'complaint_not_found'.tr, actionLabel: 'retry'.tr, onAction: () => p.loadDetail(widget.complaintId));
+    } else {
+      view = StudentComplaintView(
+        complaint: x,
+        myId: auth.currentUser?.id ?? 0,
+        statusLabel: hubStatusLabel(HubStatus.parse(x.status.toJson()), mine: true),
+        categoryLabel: hubKindLabel(x.category.toJson()) ?? '',
+        files: (all) => Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [for (final a in all) NetworkAttachmentTile(attachment: a, size: AppTouch.min * 1.5)]),
+        input: x.status == ComplaintStatus.closed || AppConfig.disableList.contains('complaint_detail.reply_input')
+            ? null
+            : _ReplyInput(
+                flat: true,
+                controller: _replyCtrl,
+                mentions: MentionApi.source('complaint', ref: widget.complaintId),
+                isSending: p.isSending,
+                pendingAttachments: p.pendingReplyAttachments,
+                onSend: _sendReply,
+                onPickGallery: () => p.pickReplyImage(),
+                onPickCamera: () => p.pickReplyImageFromCamera(),
+                onPickFile: () => p.pickReplyFile(),
+                onRemoveImage: (i) => p.removeReplyImage(i),
+              ),
+      );
+    }
+    if (widget.embedded) return view;
+    return AppAreaScope(
+      area: AppArea.chat,
+      child: BasePage(
+        useWebCard: false,
+        width: AppWidth.content,
+        appBar: AppHeader(title: 'complaint_details_title'.tr),
+        child: ListView(controller: _scrollCtrl, padding: const EdgeInsets.all(AppSpace.md), children: [AppCard(child: view)]),
+      ),
+    );
   }
 }
 
@@ -1748,7 +1796,11 @@ class _ReplyInput extends StatelessWidget {
     required this.onPickFile,
     required this.onRemoveImage,
     this.mentions,
+    this.flat = false,
   });
+
+  /// Inside the student's card: no bar of its own, the line sits on the card.
+  final bool flat;
 
   final TextEditingController controller;
 
@@ -1772,10 +1824,12 @@ class _ReplyInput extends StatelessWidget {
     final c = context.colors;
     const tap = AppTouch.min;
     return Container(
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline)),
-      ),
+      decoration: flat
+          ? null
+          : BoxDecoration(
+              color: c.cardBg,
+              border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline)),
+            ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1788,7 +1842,7 @@ class _ReplyInput extends StatelessWidget {
 
           // ── Text input row ─────────────────────────────────────────────────
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.sm),
+            padding: flat ? EdgeInsets.zero : const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.sm),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end, // the @mention list grows above the field
               children: [
@@ -1807,8 +1861,9 @@ class _ReplyInput extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: tap),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: c.inputBg,
-                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      color: flat ? c.cardBg : c.inputBg,
+                      border: flat ? Border.all(color: c.kit.line, width: AppBorder.strong) : null,
+                      borderRadius: BorderRadius.circular(flat ? AppRadius.pill : AppRadius.control),
                     ),
                     child: TextField(
                       controller: controller,

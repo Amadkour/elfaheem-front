@@ -2,8 +2,9 @@
 // parsers: a missing field is a default, never a crash.
 library;
 
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show currencySymbolFor;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/champions/champions_models.dart' show HomeChampion, championsUtc;
 
@@ -42,9 +43,9 @@ final RegExp kCouponCodeShape = RegExp(r'^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$
 
 /// An amount in major units: `30`, `12.50`. Display only: the person's digits.
 String rewardsMoney(double v, [String? currency]) {
-  final n = v == v.truncateToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+  final n = appNumber(v, decimals: v == v.truncateToDouble() ? 0 : 2);
   final c = (currency ?? '').trim();
-  return c.isEmpty ? appDigits(n) : '${appDigits(n)} $c';
+  return c.isEmpty ? n : '$n ${currencySymbolFor(c)}';
 }
 
 class Coupon {

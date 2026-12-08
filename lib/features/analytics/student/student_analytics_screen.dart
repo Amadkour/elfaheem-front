@@ -15,6 +15,7 @@
 //
 // Uses the dashboard's StudentAnalyticsProvider when there is one (so the dashboard's refresh button refreshes what
 // you see), otherwise creates its own.
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuDashLine, StuLink;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppFlipIn, AppReveal;
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
@@ -310,10 +311,11 @@ class _StudentAnalyticsViewState extends State<_StudentAnalyticsView> with Autom
           ? AppButton.ghost(label: anFmt('an2_all_courses', {'n': facts.length}, 'All courses ({n})'), size: AppButtonSize.sm, onPressed: _openAll)
           : ParentComponent(
               featureKey: 'data_lab.my_profile',
-              child: AppButton.ghost(
-                  label: 'sc_an_full_profile'.tr,
-                  size: AppButtonSize.sm,
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentAnalyticsProfileScreen.forStudent()))),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: StuLink('sc_an_full_profile'.tr,
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentAnalyticsProfileScreen.forStudent()))),
+              ),
             ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final (i, f) in rows.indexed) ...[
@@ -341,11 +343,13 @@ class _StudentAnalyticsViewState extends State<_StudentAnalyticsView> with Autom
         : AppCard(
             title: 'sc_an_latest_results'.tr,
             action: allExams.length > shown.length
-                ? AppButton.ghost(label: 'sc_an_all_results'.tr, size: AppButtonSize.sm, onPressed: () => _openCourse(shown.first.$1.id, 2))
+                ? Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: StuLink('sc_an_all_results'.tr, onTap: () => _openCourse(shown.first.$1.id, 2)))
                 : null,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final (i, x) in shown.indexed) ...[
-                if (i > 0) Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: k.line),
+                if (i > 0) const Padding(padding: EdgeInsets.symmetric(vertical: AppSpace.xs), child: StuDashLine()),
                 ScResultRow(name: x.$2.name, course: x.$1.title, score: x.$2.best, passed: x.$2.passed, onTap: () => _openCourse(x.$1.id, 2)),
               ],
             ]),

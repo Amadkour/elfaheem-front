@@ -10,6 +10,7 @@
 // so existing imports keep working.
 library;
 
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuDashLine;
 import 'package:flutter_education_app/design/app_refresh.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter/material.dart';
@@ -200,7 +201,6 @@ class _State extends State<StudentAnalyticsProfileScreen> {
     final overall = anOverall(progress: prog, attendance: att, exams: ex);
     return AppHero(
       wipe: false,
-      statsOnPhone: true,
       stats: [
         if (prog != null) AppHeroStat(chip: true, icon: Icons.trending_up_rounded, value: appDigits('${prog.round()}%'), label: 'dl_progress'.tr),
         if (att != null) AppHeroStat(chip: true, icon: Icons.event_available_outlined, value: appDigits('${att.round()}%'), label: 'dl_attendance'.tr),
@@ -295,7 +295,7 @@ class _CourseDetail extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (block.exams.isEmpty) Text('dl_not_attempted'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
         for (final (i, e) in block.exams.indexed) ...[
-          if (i > 0) Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: c.kit.line),
+          if (i > 0) const StuDashLine(),
           _ProfileBarRow(label: e.name, value: e.best, text: e.best == null ? 'dl_not_attempted'.tr : appDigits('${e.best!.round()}%')),
         ],
       ]),
@@ -306,7 +306,7 @@ class _CourseDetail extends StatelessWidget {
             title: 'dl_profile_marks'.tr,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final (i, m) in extra.indexed) ...[
-                if (i > 0) Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: c.kit.line),
+                if (i > 0) const StuDashLine(),
                 _ProfileBarRow(
                   label: m.label,
                   value: m.value is num && m.maxValue > 0 ? (m.value as num).toDouble() / m.maxValue * 100 : null,

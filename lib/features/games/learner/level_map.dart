@@ -569,7 +569,7 @@ class _NodeViewState extends State<_NodeView> {
                 if (!locked)
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     for (var i = 0; i < 3; i++)
-                      Icon(i < d.data.stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                      Icon(Icons.star_rounded,
                           size: AppIconSize.sm, color: i < d.data.stars ? starOn : starIdle),
                   ]),
                 Row(mainAxisSize: MainAxisSize.min, children: [

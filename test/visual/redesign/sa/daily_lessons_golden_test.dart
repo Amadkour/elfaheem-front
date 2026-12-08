@@ -39,7 +39,9 @@ SlState demoDaily() => SlState.from({
             'kind': 'lesson',
             'title': 'الإخفاء الحقيقي',
             'body': 'إذا جاء بعد النون الساكنة أو التنوين حرف من حروف الإخفاء، ننطق النون مخفاة مع غنّة بمقدار حركتين.\n'
-                'مثال: «مِن شَرِّ مَا خَلَقَ»: النون في «مِن» جاء بعدها الشين، فنخفيها مع غنّة.',
+                '«مِن شَرِّ مَا خَلَقَ»\n'
+                'مثال: النون في «مِن» جاء بعدها الشين، فنخفيها مع غنّة.\n'
+                '«الَّذِينَ هُمْ عَن صَلَاتِهِمْ سَاهُونَ»',
             'published': true,
           },
         ],
@@ -85,6 +87,11 @@ void main() {
 
   testWidgets('daily', (tester) async {
     await kitRender(tester, 'sa_daily', _daily, storage: _storage, modes: const [false]);
+  });
+
+  testWidgets('daily lesson', (tester) async {
+    await kitRender(tester, 'sa_daily_lesson', _daily,
+        storage: _storage, langs: const ['ar'], modes: const [false], act: (tester) => _tapKey(tester, 'sl.lesson.11'));
   });
 
   testWidgets('daily review', (tester) async {

@@ -2,6 +2,7 @@
 // answers are still open" sheet, the published banner, cancel / restore a question, the per-option bars of the item
 // analysis, one answer of the student's result and one row of the grade log. The screens own the API calls.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/exams/stu_exam_sit.dart' show ExamRichText;
 import 'package:flutter_education_app/features/exams/exam_words.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -286,7 +287,7 @@ IconData examVerdictIcon(ExamVerdict v) => switch (v) {
       ExamVerdict.correct => Icons.check_rounded,
       ExamVerdict.wrong => Icons.close_rounded,
       ExamVerdict.partial => Icons.contrast_rounded,
-      ExamVerdict.pending => Icons.hourglass_top_rounded,
+      ExamVerdict.pending => Icons.schedule_rounded,
       ExamVerdict.cancelled => Icons.block_rounded,
     };
 
@@ -307,8 +308,13 @@ class ExamVerdictMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final col = examVerdictColor(context, verdict);
-    final tint = appTintOn(context, col);
+    final c = context.colors;
+    final tone = switch (verdict) {
+      ExamVerdict.correct => c.kit.ok,
+      ExamVerdict.wrong => c.kit.live,
+      ExamVerdict.partial || ExamVerdict.pending => c.kit.accent(AppAccent.sun),
+      ExamVerdict.cancelled => null,
+    };
     return Semantics(
       label: examVerdictLabel(verdict),
       excludeSemantics: true,
@@ -316,8 +322,8 @@ class ExamVerdictMark extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-        child: Icon(examVerdictIcon(verdict), size: AppIconSize.md, color: appInkOn(context, col, tint)),
+        decoration: BoxDecoration(color: tone?.tint ?? c.kit.track, borderRadius: BorderRadius.circular(AppRadius.glyph - 2)),
+        child: Icon(examVerdictIcon(verdict), size: AppIconSize.sm, color: tone?.ink ?? c.textMedium),
       ),
     );
   }
@@ -350,8 +356,8 @@ class ResultAnswerCard extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(top: AppSpace.xxs),
-                  child: Text(appDigits('${a.position}. ${a.prompt.isEmpty ? t('السؤال ${a.position}', 'Question ${a.position}') : a.prompt}'),
-                      maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+                  child: ExamRichText('${a.position}. ${a.prompt.isEmpty ? t('السؤال ${a.position}', 'Question ${a.position}') : a.prompt}',
+                      maxLines: 4, style: AppType.bodyStrong(context).copyWith(height: 1.7, fontWeight: FontWeight.w700)),
                 ),
               ),
               if (a.score != null) ...[
@@ -373,8 +379,8 @@ class ResultAnswerCard extends StatelessWidget {
             ],
             const SizedBox(height: AppSpace.xs),
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              _AnswerLine(label: t('إجابتك', 'Your answer'), value: answerValueText(a.yourAnswer), tone: wrong ? k.error : null, icon: wrong ? Icons.close_rounded : null),
-              if (a.hasCorrect) _AnswerLine(label: t('الصح', 'Correct'), value: answerValueText(a.correctAnswer), tone: k.ok, icon: Icons.check_rounded),
+              _AnswerLine(label: t('إجابتك', 'Your answer'), value: answerValueText(a.yourAnswer), tone: wrong ? k.live : null),
+              if (a.hasCorrect) _AnswerLine(label: t('الصح', 'Correct'), value: answerValueText(a.correctAnswer), tone: k.ok),
             ]),
             if (a.explanation != null) ...[
               const SizedBox(height: AppSpace.xs),
@@ -390,13 +396,10 @@ class ResultAnswerCard extends StatelessWidget {
 
 /// An answer as a pill ("Your answer: 8"): calm grey, the error tint when it was wrong, the ok tint for the right one.
 class _AnswerLine extends StatelessWidget {
-  const _AnswerLine({required this.label, required this.value, this.tone, this.icon});
+  const _AnswerLine({required this.label, required this.value, this.tone});
   final String label;
   final String value;
   final KitTone? tone;
-
-  /// A cross on a wrong answer, a check on the key: the tint is never the only sign.
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -406,16 +409,8 @@ class _AnswerLine extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
       decoration: BoxDecoration(color: fill, borderRadius: AppRadius.controlAll),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[
-          ExcludeSemantics(child: Icon(icon, size: AppIconSize.sm, color: ink)),
-          const SizedBox(width: AppSpace.xxs),
-        ],
-        Flexible(
-          child: Text(appDigits('$label: $value'),
-              maxLines: 6, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
-        ),
-      ]),
+      // the words ("Your answer" / "Correct") carry the meaning, the tint only helps
+      child: ExamRichText('$label: $value', maxLines: 6, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
     );
   }
 }

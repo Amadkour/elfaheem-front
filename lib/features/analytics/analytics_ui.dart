@@ -32,7 +32,7 @@ String anTr(String key, String fallback) {
 String anFmt(String key, Map<String, Object?> params, [String? fallback]) {
   var out = fallback == null ? key.tr : anTr(key, fallback);
   params.forEach((k, v) => out = out.replaceAll('{$k}', v is num ? appNumber(v) : '$v'));
-  return out;
+  return appDigits(out);
 }
 
 /// Green / amber / red for a 0–100 value.
@@ -52,7 +52,7 @@ String anLevel(double v) => v >= 85
     ? 'sa_level_good'.tr
     : 'sa_level_needs_follow_up'.tr;
 
-String anPct(double? v) => v == null ? '–' : '${v.round()}%';
+String anPct(double? v) => v == null ? '–' : appDigits('${v.round()}%');
 
 /// One warm sentence about the strongest / weakest area (progress, attendance, exams).
 String anInsightSentence(double? prog, double? att, double? ex, {required bool mine}) {
@@ -459,8 +459,8 @@ class AnMarkRow extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(end: 8),
             child: Tooltip(message: 'dl_hidden_from_student'.tr, child: Icon(Icons.visibility_off_rounded, size: AppIconSize.sm, color: c.textLight)),
           ),
-        Text(dlFmt(col.value), style: AppType.figure(context).copyWith(color: col.isNumber ? appInk(context, anScoreColor(context, pct)) : c.textDark)),
-        if (col.isNumber && n != null) Text(' / ${dlFmt(mx)}', style: AppType.meta(context)),
+        Text(appDigits(dlFmt(col.value)), style: AppType.figure(context).copyWith(color: col.isNumber ? appInk(context, anScoreColor(context, pct)) : c.textDark)),
+        if (col.isNumber && n != null) Text(appDigits(' / ${dlFmt(mx)}'), style: AppType.meta(context)),
       ]),
       if (col.isNumber && n != null) ...[
         AppSpace.gapXs,
@@ -469,7 +469,7 @@ class AnMarkRow extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xxs),
             child: Row(children: [
-              Flexible(child: Text('${'dl_class_avg'.tr}: ${dlFmt(avg)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+              Flexible(child: Text(appDigits('${'dl_class_avg'.tr}: ${dlFmt(avg)}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
               AppSpace.gapXs,
               if (diff != null && diff.abs() >= 0.5) ...[
                 const Spacer(),
@@ -479,8 +479,8 @@ class AnMarkRow extends StatelessWidget {
                 Flexible(
                   child: Text(
                     diff > 0
-                        ? '${dlFmt(diff)} ${anTr('an_above_avg', 'above average')}'
-                        : '${dlFmt(-diff)} ${anTr('an_below_avg', 'below average')}',
+                        ? '${appDigits(dlFmt(diff))} ${anTr('an_above_avg', 'above average')}'
+                        : '${appDigits(dlFmt(-diff))} ${anTr('an_below_avg', 'below average')}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: appInk(context, diff > 0 ? c.success : c.warning)),
@@ -517,7 +517,7 @@ class AnVsClassCard extends StatelessWidget {
           above == 0 && below == 0
               ? anTr('an_vs_all_level', 'Level with the class average — keep going.')
               : above == shown.length
-              ? anTr('an_vs_all_above', 'Above the class average everywhere — wonderful work! 🌟')
+              ? anTr('an_vs_all_above', 'Above the class average everywhere — wonderful work!')
               : above == 0
               ? anTr('an_vs_all_below', 'Below the class average for now — a little extra effort will close the gap.')
               : anTr('an_vs_mixed', 'Ahead of the class in some areas, with room to grow in others.'),
@@ -528,7 +528,11 @@ class AnVsClassCard extends StatelessWidget {
           Row(children: [
             Expanded(child: Text(r.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
             Text(anPct(r.$2), style: AppType.bodyStrong(context).copyWith(color: appInk(context, anScoreColor(context, r.$2)))),
-            Text('  ·  ${anTr('an_class', 'class')} ${anIsolate(anPct(r.$3))}', style: AppType.meta(context)),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(
+              child: Text('${anTr('an_class', 'class')} ${anIsolate(anPct(r.$3))}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ),
           ]),
           const SizedBox(height: AppSpace.xxs + AppSpace.xxs / 2),
           AnBar(value: r.$2, marker: r.$3, height: AppSpace.xs),
@@ -569,7 +573,7 @@ class AnFlagTile extends StatelessWidget {
             AppSpace.gapSm,
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('$value', style: AppType.figure(context).copyWith(color: ink)),
+                Text(appNumber(value), style: AppType.figure(context).copyWith(color: ink)),
                 Text(label, style: AppType.meta(context)),
               ]),
             ),

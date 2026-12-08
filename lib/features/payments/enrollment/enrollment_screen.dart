@@ -1,19 +1,18 @@
 /// enrollment_screen.dart — single-course enrollment / payment.
 ///
-/// Works on Flutter Mobile (full screen) and Web (centred, max 560 px).
+/// Full width under the course's hero; on the wide layout the card has two columns.
 /// STC Pay and bank transfer are gone; what's left is saved cards (Moyasar),
 /// a new card, and free enrollment.
 library;
 
 import 'package:flutter_education_app/design/app_badges.dart' show AppStatusBadge, AppTone, appInkOn, appTintOn;
-import 'package:flutter_education_app/design/app_blocks.dart';
 import 'package:flutter_education_app/design/app_tabs.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppCard, AppListSkeleton, AppNeedsConnection;
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart' show offlineReadsOnline;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase, AppPressScale;
 import 'package:flutter_education_app/design/app_tokens.dart';
-import 'package:flutter_education_app/features/courses/course_list_card.dart' show coursePrimaryInk;
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuRules;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/design/app_hero.dart' show AppHero;
@@ -29,7 +28,6 @@ import 'package:flutter_education_app/features/payments/enrollment/enrollment_pr
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_widgets.dart';
 import 'package:flutter_education_app/features/rewards/coupon_field.dart';
 import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponTarget;
-import 'package:flutter_education_app/core/app_digits.dart';
 
 
 class EnrollmentScreen extends StatelessWidget {
@@ -76,8 +74,9 @@ class _EnrollView extends StatelessWidget {
             ])
           : switch (enroll.step) {
               EnrollStep.method => const _MethodStep(key: ValueKey('method')),
-              EnrollStep.verifying => const PaymentVerifyingView(
-                key: ValueKey('verifying'),
+              EnrollStep.verifying => PaymentVerifyingView(
+                key: const ValueKey('verifying'),
+                hero: hero('sd_enroll_kicker'.tr),
               ),
               EnrollStep.pending => PaymentResultView(
                 key: const ValueKey('pending'),
@@ -89,7 +88,10 @@ class _EnrollView extends StatelessWidget {
                 message: enroll.pendingIsManualReview
                     ? ResultCopy.pendingReviewMessage
                     : ResultCopy.pendingMessage,
-                steps: enroll.pendingIsManualReview ? const ReceiptReviewSteps() : null,
+                steps: enroll.pendingIsManualReview ? const ReceiptReviewSteps(bare: true) : null,
+                heading: 'c1_en_got_receipt'.tr,
+                facts: enroll.pendingIsManualReview ? EnrollReviewFacts(enroll: enroll, readOnly: true) : null,
+                amount: enrollAmountText(enroll),
                 primaryLabel: 'back_to_home'.tr,
                 onPrimary: () => popToHome(context),
                 // Manual-transfer review only: let the student withdraw the
@@ -111,6 +113,10 @@ class _EnrollView extends StatelessWidget {
                 hero: hero('sc_enroll_k_ok'.tr),
                 title: 'enroll_success_title'.tr,
                 message: 'enroll_success_message'.tr,
+                next: StuRules(items: [
+                  (icon: Icons.menu_book_outlined, text: 'c1_en_in_courses'.tr),
+                  if (enroll.course.type == 'live') (icon: Icons.calendar_month_outlined, text: 'c1_en_in_schedule'.tr),
+                ]),
                 primaryLabel: 'start_learning_now'.tr,
                 onPrimary: () => popToHome(context),
               ),
@@ -123,6 +129,9 @@ class _EnrollView extends StatelessWidget {
                     : enroll.manualTransferRejected
                         ? ResultCopy.rejectedTitle
                         : ResultCopy.failedTitle,
+                icon: enroll.refused ? Icons.group_outlined : null,
+                facts: enroll.manualTransferRejected && !enroll.refused ? EnrollReviewFacts(enroll: enroll, readOnly: true) : null,
+                amount: enrollAmountText(enroll),
                 message: enroll.failureReason ?? ResultCopy.failedFallback,
                 // a refusal (403) can never succeed on retry: back to the course instead
                 primaryLabel: enroll.refused
@@ -152,11 +161,13 @@ class _MethodStep extends StatelessWidget {
     final enroll = context.watch<EnrollmentProvider>();
     final quote = enroll.quote;
 
-    final label = enroll.isFree
-        ? 'enroll_free_now'.tr
-        : quote == null
-        ? 'continue'.tr
-        : '${'pay_action'.tr} ${quote.fmt(quote.total)} ${enroll.currencySymbol}';
+    final label = enroll.isFree ? 'enroll_free_now'.tr : (quote == null ? 'continue'.tr : 'c1_en_confirm_pay'.tr);
+    final onConfirm = enroll.canConfirm ? () => enroll.confirm(context) : null;
+    final action = EnrollInlineAction(
+      label: enroll.isFree || quote == null ? label : '$label ${enrollMoney(quote.total, enroll.currencySymbol)}',
+      loading: enroll.isLoading,
+      onTap: onConfirm,
+    );
 
     return Center(
       child: Column(
@@ -174,8 +185,9 @@ class _MethodStep extends StatelessWidget {
                 kicker: 'sd_enroll_kicker'.tr,
                 title: (AppConfig.lang == 'ar' ? enroll.course.titleAr : enroll.course.titleEn) ?? '',
                 subtitle: enroll.course.teacher == null ? null : 'sd13_enroll_with'.tr.replaceAll('{teacher}', enroll.course.teacher!.name),
-                icon: Icons.menu_book_outlined,
+                leading: EnrollBook(name: (AppConfig.lang == 'ar' ? enroll.course.titleAr : enroll.course.titleEn) ?? ''),
               ),
+              width: AppWidth.wide,
                 children: [
                   if (!enroll.optionsLoaded)
                     const Padding(
@@ -183,16 +195,18 @@ class _MethodStep extends StatelessWidget {
                       child: AppListSkeleton(items: 3, padding: EdgeInsets.zero),
                     )
                   else if (enroll.isFree)
-                    const _FreeCourseBanner()
+                    _FreeCard(enroll: enroll, action: action)
                   else
-                    const _CheckoutCard(),
+                    _CheckoutCard(action: action),
                 ],
             ),
           ),
           EnrollConfirmBar(
             label: label,
             loading: enroll.isLoading,
-            onTap: enroll.canConfirm ? () => enroll.confirm(context) : null,
+            onTap: onConfirm,
+            amountLabel: enroll.isFree ? (AppConfig.lang == 'ar' ? enroll.course.titleAr : enroll.course.titleEn) : 'sd13_kv_amount'.tr,
+            amount: enroll.isFree ? 'c1_en_no_fees'.tr : enrollAmountText(enroll),
           ),
         ],
       ),
@@ -202,47 +216,36 @@ class _MethodStep extends StatelessWidget {
 
 // ── Shared helpers ────────────────────────────────────────────────────────────
 
-String _fmtMoney(double v, String symbol) =>
-    appDigits('${v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2)} $symbol'); // platform_settings.digits
+/// What this enrolment costs, in the app's digits; null before the price is known.
+String? enrollAmountText(EnrollmentProvider enroll) {
+  final v = enroll.quote?.total ?? enroll.selectedOption?.finalPrice;
+  return v == null ? null : enrollMoney(v, enroll.currencySymbol);
+}
 
-/// A free course: an emerald block (nothing to pay — it is already "yours"), the gift on a paper plate.
-class _FreeCourseBanner extends StatelessWidget {
-  const _FreeCourseBanner();
+/// A free course (Stu2Money state=free): the facts with "No fees", and the mint note beside them.
+class _FreeCard extends StatelessWidget {
+  const _FreeCard({required this.enroll, required this.action});
+
+  final EnrollmentProvider enroll;
+  final Widget action;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.lg),
-      child: AppBlock(
-        tone: AppBlockTone.emerald,
-        child: Builder(builder: (context) {
-          final b = AppBlock.colorsOf(context);
-          return Row(
-            children: [
-              Container(
-                width: AppTouch.primary,
-                height: AppTouch.primary,
-                decoration: BoxDecoration(color: c.cardBg, borderRadius: AppRadius.cardAll),
-                child: Icon(Icons.card_giftcard_rounded, color: b.accentInk(c.success), size: AppIconSize.lg),
-              ),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('free_course_banner_title'.tr, style: AppType.section(context).copyWith(color: b.ink)),
-                    const SizedBox(height: AppSpace.xxs),
-                    Text('free_banner_subtitle'.tr, style: AppType.body(context).copyWith(color: b.muted)),
-                  ],
-                ),
-              ),
-            ],
-          );
-        }),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('c1_en_free_head'.tr, style: AppType.pageTitle(context)),
+          const SizedBox(height: AppSpace.md),
+          EnrollColumns(
+            main: EnrollReviewFacts(enroll: enroll, readOnly: true),
+            side: EnrollNote(
+              icon: Icons.card_giftcard_rounded,
+              tone: context.colors.kit.ok,
+              title: 'free_course_banner_title'.tr,
+              message: 'free_banner_subtitle'.tr,
+            ),
+          ),
+          action,
+        ]),
+      );
 }
 
 class _RadioDot extends StatelessWidget {
@@ -261,9 +264,9 @@ class _RadioDot extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: selected ? c.primary : c.divider, width: AppBorder.focus),
+        border: Border.all(color: selected ? c.kit.hotB : c.divider, width: AppBorder.focus),
       ),
-      child: selected ? Container(width: AppSpace.sm, height: AppSpace.sm, decoration: BoxDecoration(shape: BoxShape.circle, color: c.primary)) : null,
+      child: selected ? Container(width: AppSpace.sm, height: AppSpace.sm, decoration: BoxDecoration(shape: BoxShape.circle, color: c.kit.hotB)) : null,
     );
   }
 }
@@ -274,12 +277,14 @@ class _RadioDot extends StatelessWidget {
 /// Stu2Money `screen=enroll`: "راجع اشتراكك" — the plan pill, the rows of what is bought, the amount with its
 /// "التفاصيل" chip, then the payment card (wide: beside it) and the coupon.
 class _CheckoutCard extends StatelessWidget {
-  const _CheckoutCard();
+  const _CheckoutCard({required this.action});
+
+  final Widget action;
 
   @override
   Widget build(BuildContext context) {
     final enroll = context.watch<EnrollmentProvider>();
-    final review = _ReviewCard(enroll: enroll);
+    final review = EnrollReviewFacts(enroll: enroll);
     const pay = _PaymentCard();
     final coupon = enroll.selectedManualMethod == null
         // Games v3: one coupon off the plan price (card / wallet; a transfer goes without one)
@@ -293,122 +298,99 @@ class _CheckoutCard extends StatelessWidget {
           )
         : null;
     return AppCard(
-      child: LayoutBuilder(builder: (context, box) {
-        final wide = box.maxWidth >= AppWidth.reading.max;
-        final left = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          review,
-          if (coupon != null) ...[const SizedBox(height: AppSpace.md), coupon],
-        ]);
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('sd13_review_title'.tr, style: AppType.pageTitle(context)),
-          const SizedBox(height: AppSpace.md),
-          if (wide)
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: left),
-              const SizedBox(width: AppSpace.md),
-              const SizedBox(width: AppWidth.control, child: pay),
-            ])
-          else ...[
-            left,
-            const SizedBox(height: AppSpace.md),
-            pay,
-          ],
-        ]);
-      }),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('sd13_review_title'.tr, style: AppType.pageTitle(context)),
+        const SizedBox(height: AppSpace.md),
+        EnrollColumns(
+          main: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            review,
+            if (coupon != null) ...[const SizedBox(height: AppSpace.md), coupon],
+          ]),
+          side: pay,
+        ),
+        action,
+      ]),
     );
   }
 }
 
-class _ReviewCard extends StatefulWidget {
+/// The frame of what is bought: the plan switch, the facts, the amount with its "Details" chip. [readOnly]: no switch
+/// and no details (a receipt that waits or came back, a free course).
+class EnrollReviewFacts extends StatefulWidget {
   final EnrollmentProvider enroll;
+  final bool readOnly;
 
-  const _ReviewCard({required this.enroll});
+  const EnrollReviewFacts({super.key, required this.enroll, this.readOnly = false});
 
   @override
-  State<_ReviewCard> createState() => _ReviewCardState();
+  State<EnrollReviewFacts> createState() => _EnrollReviewFactsState();
 }
 
-class _ReviewCardState extends State<_ReviewCard> {
+class _EnrollReviewFactsState extends State<EnrollReviewFacts> {
   /// null = the default: open when the quote carries VAT (the tax line is always on show), closed otherwise.
   bool? _openDetails;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final kit = c.kit;
     final enroll = widget.enroll;
-    final details = _openDetails ?? (enroll.quote?.showVat ?? false);
-    final options = enroll.priceOptions;
+    final details = !widget.readOnly && (_openDetails ?? (enroll.quote?.showVat ?? false));
+    final options = widget.readOnly ? const <PriceOption>[] : enroll.priceOptions;
     final course = enroll.course;
     final sel = enroll.selectedOption;
     final index = options.indexWhere((o) => o.plan == enroll.selectedPlan);
-    Widget row(String label, String value) => Container(
-          constraints: const BoxConstraints(minHeight: AppTouch.primary),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-          decoration: BoxDecoration(border: Border(top: BorderSide(color: kit.line, width: AppBorder.hairline))),
-          child: Row(children: [
-            Flexible(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(child: Text(value, textAlign: TextAlign.end, style: AppType.bodyStrong(context))),
-          ]),
-        );
-    final total = enroll.quote?.total ?? sel?.finalPrice;
-    final shape = BorderRadius.circular(AppRadius.tile);
-    final box = Container(
-      key: const ValueKey('enroll.review'),
-      decoration: BoxDecoration(color: c.cardBg, borderRadius: shape, border: Border.all(color: kit.line, width: AppBorder.strong)),
-      clipBehavior: Clip.antiAlias,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (options.length > 1)
-          Padding(
-            padding: const EdgeInsets.all(AppSpace.xs),
-            child: AppTabs(
-              expand: true,
-              index: index < 0 ? 0 : index,
-              onChanged: (i) => enroll.selectPlan(options[i].plan),
-              items: [for (final o in options) AppTabItem(PlanKeys.titleKey(o.plan).tr)],
-            ),
+    final facts = [
+      ('sd13_kv_type'.tr, course.type == 'live' ? 'sd13_type_live'.tr : 'sd13_type_recorded'.tr),
+      if (sel != null && !enroll.isFree) ('sd13_kv_access'.tr, PlanKeys.accessKey(sel.plan).tr),
+      if (course.teacher != null) ('teacher'.tr, course.teacher!.name),
+    ];
+    final amount = enroll.isFree ? 'c1_en_no_fees'.tr : enrollAmountText(enroll);
+    final hot = c.kit.hotTone;
+    final box = EnrollFacts(key: const ValueKey('enroll.review'), children: [
+      if (options.length > 1)
+        Padding(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          child: AppTabs(
+            expand: true,
+            index: index < 0 ? 0 : index,
+            onChanged: (i) => enroll.selectPlan(options[i].plan),
+            items: [for (final o in options) AppTabItem(PlanKeys.titleKey(o.plan).tr)],
           ),
-        if (course.teacher != null) row('teacher'.tr, course.teacher!.name),
-        row('sd13_kv_type'.tr, course.type == 'live' ? 'sd13_type_live'.tr : 'sd13_type_recorded'.tr),
-        if (sel != null) row('sd13_kv_access'.tr, PlanKeys.accessKey(sel.plan).tr),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-          decoration: BoxDecoration(border: Border(top: BorderSide(color: kit.line, width: AppBorder.hairline))),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('sd13_kv_amount'.tr, style: AppType.meta(context)),
-                Text('sd13_vat_included'.tr, style: AppType.meta(context)),
-              ]),
-            ),
-            Flexible(
-              flex: 2,
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                if (total != null)
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(_fmtMoney(total, enroll.currencySymbol), style: AppType.figure(context).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-                  ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: AppButton.ghost(
-                  key: const ValueKey('enroll.details'),
-                  label: 'sd13_details'.tr,
-                  icon: details ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                  size: AppButtonSize.sm,
-                  onPressed: () => setState(() => _openDetails = !details),
-                ),
-                ),
-              ]),
-              ),
-            ),
-          ]),
         ),
-      ]),
-    );
+      for (final (i, f) in facts.indexed) EnrollFactRow(label: f.$1, value: f.$2, first: i == 0 && options.length < 2),
+      if (amount != null)
+        EnrollTotalRow(
+          label: 'sd13_kv_amount'.tr,
+          note: enroll.isFree ? null : 'sd13_vat_included'.tr,
+          value: amount,
+          end: widget.readOnly
+              ? null
+              : Semantics(
+                  button: true,
+                  expanded: details,
+                  child: Material(
+                    color: hot.tint,
+                    shape: const StadiumBorder(),
+                    child: InkWell(
+                      key: const ValueKey('enroll.details'),
+                      customBorder: const StadiumBorder(),
+                      onTap: () => setState(() => _openDetails = !details),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: AppTouch.min),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Text('sd13_details'.tr, style: AppType.label(context).copyWith(color: hot.ink)),
+                            const SizedBox(width: AppSpace.xxs),
+                            Icon(details ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: AppIconSize.sm, color: hot.ink),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+    ]);
     return details
         ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [box, const SizedBox(height: AppSpace.xs), FeeBreakdownCard(quote: enroll.quote, currencySymbol: enroll.currencySymbol)])
         : box;
@@ -461,8 +443,8 @@ class _PaymentMethodPicker extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.xs),
-          child: Text('payment_method'.tr, style: AppType.section(context)),
+          padding: const EdgeInsets.only(bottom: AppSpace.sm),
+          child: Text('payment_method'.tr, style: AppType.bodyStrong(context)),
         ),
         if (g == null || !g.anyMethodEnabled)
           _NoMethodsNotice(onRetry: enroll.prepareMethodStep)
@@ -488,7 +470,6 @@ class _PaymentMethodPicker extends StatelessWidget {
               // "مدى" only where the payer's country has it (RULES §3)
               title: (g.madaOffered ? 'new_card_title' : 'intl_new_card_title').tr,
               subtitle: (g.madaOffered ? 'new_card_subtitle' : 'intl_new_card_subtitle').tr,
-              customBadge: const _SecureBadge(),
               onTap: enroll.selectNewCard,
             ),
           // Apple Pay / Google Pay — only the ones the admin opened AND this device/gateway can use.
@@ -507,7 +488,6 @@ class _PaymentMethodPicker extends StatelessWidget {
               subtitle: AppConfig.lang == 'ar'
                   ? 'ادفع بسرعة وأمان'
                   : 'Pay fast and securely',
-              customBadge: const _SecureBadge(),
               onTap: () => enroll.selectWallet(w.type),
             ),
           if (g.bankTransferEnabled)
@@ -578,14 +558,6 @@ class _NoMethodsNotice extends StatelessWidget {
   }
 }
 
-class _SecureBadge extends StatelessWidget {
-  const _SecureBadge();
-
-  @override
-  Widget build(BuildContext context) =>
-      AppStatusBadge(label: 'secure_badge'.tr, tone: AppTone.success, icon: Icons.lock_rounded, dense: true);
-}
-
 /// One way to pay: paper on a warm hairline, its mark in a tinted well; the chosen one carries the primary ring
 /// and tint and a filled check at the end.
 class _MethodTile extends StatelessWidget {
@@ -594,7 +566,6 @@ class _MethodTile extends StatelessWidget {
   final Color iconColor;
   final String title, subtitle;
   final String? badge;
-  final Widget? customBadge;
   final VoidCallback onTap;
 
   const _MethodTile({
@@ -605,7 +576,6 @@ class _MethodTile extends StatelessWidget {
     required this.subtitle,
     required this.onTap,
     this.badge,
-    this.customBadge,
   });
 
   @override
@@ -628,22 +598,22 @@ class _MethodTile extends StatelessWidget {
             child: AnimatedContainer(
               duration: motion.base,
               curve: AppEase.out,
-              padding: const EdgeInsets.all(AppSpace.sm),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
               decoration: BoxDecoration(
-                color: selected ? c.primaryTint : c.cardBg,
+                color: selected ? c.kit.hotTone.tint.withValues(alpha: .6) : c.cardBg,
                 borderRadius: AppRadius.cardAll,
                 border: Border.all(
-                  color: selected ? c.primaryFill : c.divider,
+                  color: selected ? c.kit.hotB : c.kit.line,
                   width: selected ? AppBorder.focus : AppBorder.hairline,
                 ),
               ),
               child: Row(
                 children: [
                   Container(
-                    width: AppTouch.min,
-                    height: AppTouch.min,
+                    width: AppIconSize.hero,
+                    height: AppIconSize.xl,
                     decoration: BoxDecoration(color: well, borderRadius: AppRadius.controlAll),
-                    child: Icon(icon, color: appInkOn(context, iconColor, well), size: AppIconSize.lg),
+                    child: Icon(icon, color: appInkOn(context, iconColor, well), size: AppIconSize.md),
                   ),
                   const SizedBox(width: AppSpace.sm),
                   Expanded(
@@ -659,15 +629,14 @@ class _MethodTile extends StatelessWidget {
                               title,
                               style: AppType.row(context).copyWith(
                                 fontWeight: FontWeight.w600,
-                                color: selected ? coursePrimaryInk(context) : c.textDark,
+                                color: c.textDark,
                               ),
                             ),
                             if (badge != null) AppStatusBadge(label: badge!, tone: AppTone.brand, dense: true),
-                            ?customBadge,
                           ],
                         ),
-                        const SizedBox(height: AppSpace.xxs / 2),
-                        Text(subtitle, style: AppType.meta(context)),
+                        // the chosen one says what comes next; the others stay one line
+                        if (selected || badge != null) Text(subtitle, style: AppType.meta(context)),
                       ],
                     ),
                   ),

@@ -1,7 +1,7 @@
 // lib/features/games/learner/coupon_unlock_card.dart — the daily winner's coupon that waits for friends (Games v4 T74,
 // CONTRACT §11).
 //
-//   CouponUnlockCard   locked: a progress ring "1 of 3 friends joined", the Share-my-link button and a live countdown
+//   CouponUnlockCard   locked: a progress bar "1 of 3 friends joined", the Share-my-link button and a live countdown
 //                      to the deadline. Unlocked: the code, a countdown to the expiry and "Choose your course"
 //                      (any course, or one of the allowed list). Plain values in, callbacks out (no provider)
 //   unlockCountdownText  "6 days 22 hours" / "3 hours 12 min" / "12 min 05 s", the units through countText
@@ -17,6 +17,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_education_app/config/app_config.dart' show pageDirection;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
@@ -44,7 +45,7 @@ String unlockCountdownText(Duration d) {
 
 /// "1 of 3 friends joined".
 String unlockProgressText(int have, int need) => t(
-      'انضم ${countText(have, ar1: 'صديق واحد', ar2: 'صديقان', arFew: '$have أصدقاء', arMany: '$have صديقًا', en1: '1 friend', en: '$have friends', ar0: 'لم ينضم أحد بعد', en0: 'No friends yet')} من $need',
+      'انضم ${countText(have, ar1: 'صديق واحد', ar2: 'صديقان', arFew: '${appNumber(have)} أصدقاء', arMany: '${appNumber(have)} صديقًا', en1: '1 friend', en: '$have friends', ar0: 'لم ينضم أحد بعد', en0: 'No friends yet')} من ${appNumber(need)}',
       '$have of $need friends joined',
     );
 
@@ -111,40 +112,28 @@ class _CouponUnlockCardState extends State<CouponUnlockCard> {
     final gold = AppBlockColors.of(context, AppBlockTone.gold);
     final end = locked ? k.unlockDeadline : k.expiresAt;
     final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: AppTouch.min,
-            height: AppTouch.min,
-            decoration: BoxDecoration(color: gold.surface, shape: BoxShape.circle),
-            child: Icon(locked ? Icons.lock_rounded : Icons.lock_open_rounded, color: gold.ink),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(k.valueText, style: AppType.bodyStrong(context)),
-              const SizedBox(height: AppSpace.xxs),
-              Text('${k.sourceText} · ${_scopeText(k)}', style: AppType.meta(context)),
-            ]),
-          ),
-        ]),
-        const SizedBox(height: AppSpace.md),
+        Text(locked ? k.sourceText : k.valueText, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+        const SizedBox(height: AppSpace.xxs),
         if (locked) ...[
-          Row(children: [
-            UnlockRing(key: const ValueKey('unlock.ring'), have: have, need: need, done: false),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(unlockProgressText(have, need), key: const ValueKey('unlock.progress'), style: AppType.bodyStrong(context)),
-                const SizedBox(height: AppSpace.xxs),
-                Text(
-                  t('ادعُ أصدقاءك للتسجيل برابطك لتفتح القسيمة${k.validHours == null ? '' : '، وتبقى صالحة ${_hoursUnit(k.validHours!)} بعد الفتح'}.',
-                      'Friends who sign up with your link unlock it${k.validHours == null ? '' : ', then it stays valid ${_hoursUnit(k.validHours!)}'}.'),
-                  style: AppType.meta(context),
-                ),
-              ]),
-            ),
-          ]),
+          // Stu2Money `.mn-lock`: what opens it, the bar, how far and how long
+          Text(
+            t('تنفتح حين يسجّل ${countText(need, ar1: 'صديق واحد', ar2: 'صديقان', arFew: '{n} أصدقاء', arMany: '{n} صديقًا', en1: '', en: '')} برابطك، ${_scopeText(k)}${k.validHours == null ? '' : '، وتبقى صالحة ${_hoursUnit(k.validHours!)} بعدها'}',
+                'Opens when $need friends sign up with your link. ${_scopeText(k)}${k.validHours == null ? '' : ', then valid ${_hoursUnit(k.validHours!)}'}'),
+            style: AppType.meta(context),
+          ),
           const SizedBox(height: AppSpace.sm),
+          // not AppProgressBar: the ticket measures itself (IntrinsicHeight) and that bar cannot be measured
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: LinearProgressIndicator(
+              value: need <= 0 ? 1 : have / need,
+              minHeight: AppSpace.xs,
+              color: c.kit.accent(AppAccent.sun).color,
+              backgroundColor: c.kit.track,
+            ),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          Text(unlockProgressText(have, need), key: const ValueKey('unlock.progress'), style: AppType.label(context)),
         ] else ...[
           Row(children: [
             UnlockRing(key: const ValueKey('unlock.ring'), have: need, need: need, done: true),
@@ -153,7 +142,7 @@ class _CouponUnlockCardState extends State<CouponUnlockCard> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t('انفتحت قسيمتك', 'Your coupon is unlocked'), style: AppType.bodyStrong(context)),
                 const SizedBox(height: AppSpace.xxs),
-                Text(t('اختر الدورة التي تريده وخذ الخصم.', 'Choose the course you want and take the discount.'), style: AppType.meta(context)),
+                Text(t('اختر الدورة التي تريدها واحصل على الخصم.', 'Choose the course you want and take the discount.'), style: AppType.meta(context)),
               ]),
             ),
           ]),
@@ -162,14 +151,17 @@ class _CouponUnlockCardState extends State<CouponUnlockCard> {
           const SizedBox(height: AppSpace.sm),
         ],
         if (end != null) _Countdown(clock: _clock, end: end, locked: locked),
-        const SizedBox(height: AppSpace.sm),
+        if (!locked || widget.onShare != null) const SizedBox(height: AppSpace.xs),
         if (locked && widget.onShare != null)
-          AppButton.primary(
-            key: ValueKey('rewards.coupon.${k.id}.share'),
-            label: t('شارك رابط دعوتك', 'Share my invite link'),
-            icon: Icons.share_rounded,
-            expand: true,
-            onPressed: widget.onShare,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.secondary(
+              key: ValueKey('rewards.coupon.${k.id}.share'),
+              label: t('شارك رابط دعوتك', 'Share my invite link'),
+              icon: Icons.share_rounded,
+              size: AppButtonSize.sm,
+              onPressed: widget.onShare,
+            ),
           ),
         if (!locked && widget.onChooseCourse != null)
           AppButton.primary(
@@ -194,14 +186,14 @@ class _CouponUnlockCardState extends State<CouponUnlockCard> {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(appDigits(k.stubValue), textDirection: TextDirection.ltr, maxLines: 1, style: AppType.display(context).copyWith(color: c.kit.accent(AppAccent.sun).ink)),
+          child: Text(appDigits(k.stubValue), textDirection: pageDirection, maxLines: 1, style: AppType.display(context).copyWith(color: c.kit.accent(AppAccent.sun).ink)),
         ),
         Text(locked ? t('مقفلة', 'Locked') : t('مفتوحة', 'Unlocked'), style: AppType.label(context).copyWith(color: c.kit.accent(AppAccent.sun).ink)),
       ]),
     );
     return Container(
       key: ValueKey('rewards.coupon.${k.id}.unlock'),
-      foregroundDecoration: ShapeDecoration(shape: _DashedEdge(color: locked ? gold.ink : c.success, radius: AppRadius.tile)),
+      foregroundDecoration: ShapeDecoration(shape: _DashedEdge(color: locked ? c.kit.accent(AppAccent.sun).color : c.success, radius: AppRadius.tile)),
       decoration: BoxDecoration(
         color: locked ? gold.surface.withValues(alpha: .35) : c.cardBg,
         borderRadius: BorderRadius.circular(AppRadius.tile),
@@ -218,12 +210,12 @@ class _CouponUnlockCardState extends State<CouponUnlockCard> {
 
   String _scopeText(Coupon k) {
     final ids = k.courseIds;
-    if (ids == null || ids.isEmpty) return t('لدورة واحدة تختاره', 'For one course you choose');
+    if (ids == null || ids.isEmpty) return t('لدورة واحدة تختارها', 'For one course you choose');
     if (ids.length == 1) {
       final title = widget.courseTitles[ids.first];
       return title == null ? t('لدورة محددة', 'For one set course') : t('لدورة $title', 'For $title');
     }
-    return t('لدورة واحدة من ${ids.length}', 'For one of ${ids.length} courses');
+    return t('لدورة واحدة من ${appNumber(ids.length)}', 'For one of ${ids.length} courses');
   }
 }
 
@@ -240,11 +232,11 @@ class _Countdown extends StatelessWidget {
     final c = context.colors;
     final gold = AppBlockColors.of(context, AppBlockTone.gold);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-      decoration: BoxDecoration(color: gold.surface, borderRadius: AppRadius.controlAll),
+      padding: locked ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+      decoration: locked ? null : BoxDecoration(color: gold.surface, borderRadius: AppRadius.controlAll),
       child: Row(children: [
-        Icon(Icons.timer_outlined, size: AppIconSize.md, color: gold.ink),
-        const SizedBox(width: AppSpace.xs),
+        if (!locked) Icon(Icons.timer_outlined, size: AppIconSize.md, color: gold.ink),
+        if (!locked) const SizedBox(width: AppSpace.xs),
         Expanded(
           child: ValueListenableBuilder<DateTime>(
             valueListenable: clock,
@@ -258,9 +250,9 @@ class _Countdown extends StatelessWidget {
                   Text(
                     '${locked ? t('يتبقى لفتحها', 'Time left to unlock') : t('تنتهي بعد', 'Expires in')}: ${unlockCountdownText(left)}',
                     key: const ValueKey('unlock.countdown'),
-                    style: AppType.bodyStrong(context).copyWith(color: gold.ink),
+                    style: locked ? AppType.meta(context).copyWith(color: gold.ink) : AppType.bodyStrong(context).copyWith(color: gold.ink),
                   ),
-                  Text(
+                  if (!locked) Text(
                     locked ? t('الموعد النهائي ${AppTime.dateTime(end)}', 'Deadline ${AppTime.dateTime(end)}') : t('صالحة حتى ${AppTime.dateTime(end)}', 'Valid until ${AppTime.dateTime(end)}'),
                     style: AppType.meta(context).copyWith(color: c.textMedium),
                   ),

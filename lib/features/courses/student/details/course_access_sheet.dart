@@ -302,8 +302,8 @@ class CourseCodeBoxes extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
-  static const double boxWidth = AppTouch.min + AppSpace.xxs;
-  static const double boxHeight = AppTouch.primary + AppSpace.xs;
+  static const double boxWidth = 52;
+  static const double boxHeight = 62;
 
   @override
   Widget build(BuildContext context) {

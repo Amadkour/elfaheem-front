@@ -21,6 +21,8 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuDashLine, kStuSide;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
@@ -634,7 +636,10 @@ class TeacherProfileView extends StatelessWidget {
           ? AppAvatar(name: initial, url: p.avatarUrl, size: AppHero.leadingSize(false))
           : Container(
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: sub.tone.color, borderRadius: BorderRadius.circular(AppRadius.tile)),
+              decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [sub.tone.color.withValues(alpha: .75), sub.tone.color]),
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
+                  border: Border.all(color: c.heroGlassBorder, width: AppBorder.focus)),
               child: Text(initial.isEmpty ? '؟' : initial.characters.first, style: AppType.headline(context).copyWith(color: sub.fg)),
             ),
       leadingWide: AppDashSize.avatar + AppSpace.lg,
@@ -651,7 +656,9 @@ class TeacherProfileView extends StatelessWidget {
     );
     final packages = AppCard(
       title: t('باقاته', 'Packages'),
-      action: Text(t('المقاعد محدودة', 'Seats are limited'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+      action: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Text(t('المقاعد محدودة', 'Seats are limited'), style: AppType.meta(context).copyWith(color: c.textMedium))),
       child: packagesLoading
           ? const AppListSkeleton(items: 2, withAvatar: false, padding: EdgeInsets.zero)
           : p.packages.isEmpty
@@ -665,7 +672,7 @@ class TeacherProfileView extends StatelessWidget {
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   for (final (i, pk) in p.packages.indexed) ...[
                     if (i > 0) const SizedBox(height: AppSpace.sm),
-                    AppDeal(index: i, group: 'teacher.packs', child: _packageRow(context, pk)),
+                    AppDeal(index: i, group: 'teacher.packs', child: _packageRow(context, pk, i)),
                   ],
                 ]),
     );
@@ -675,15 +682,17 @@ class TeacherProfileView extends StatelessWidget {
             title: t('آراء الطلاب', 'Reviews'),
             action: p.rating == null
                 ? null
-                : AppStatusBadge(
+                : Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: AppStatusBadge(
                     label: t('${appDigits(p.rating!.toStringAsFixed(1))} من ${appDigits('${p.reviewsCount}')} تقييم',
                         '${p.rating!.toStringAsFixed(1)} from ${p.reviewsCount} reviews'),
                     tone: AppTone.gold,
                     icon: Icons.star_rounded,
-                    dense: true),
+                    dense: true)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final (i, r) in p.reviews.take(10).indexed) ...[
-                if (i > 0) Divider(height: AppSpace.lg, thickness: AppBorder.hairline, color: k.line),
+                if (i > 0) const Padding(padding: EdgeInsets.symmetric(vertical: AppSpace.sm), child: StuDashLine()),
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   AppAvatar(name: r.name, size: AppIconSize.xl),
                   const SizedBox(width: AppSpace.sm),
@@ -730,9 +739,9 @@ class TeacherProfileView extends StatelessWidget {
       final wide = box.maxWidth >= Breakpoints.desktop;
       final Widget content = wide
           ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(flex: 3, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [packages, if (reviews != null) ...[const SizedBox(height: AppSpace.md), reviews]])),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [packages, if (reviews != null) ...[const SizedBox(height: AppSpace.md), reviews]])),
               const SizedBox(width: AppSpace.md),
-              Expanded(flex: 2, child: about),
+              SizedBox(width: kStuSide, child: about),
             ])
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               packages,
@@ -740,12 +749,52 @@ class TeacherProfileView extends StatelessWidget {
               const SizedBox(height: AppSpace.md),
               about,
             ]);
-      final list = SdHeroList(hero: hero, width: AppWidth.wide, children: [content]);
+      final ways = packagesLoading || onPackage == null ? const <(TeacherStudyOption, TeacherPackage)>[] : _ways();
+      final list = SdHeroList(hero: hero, width: AppWidth.wide, children: [
+        if (ways.length > 1) ...[
+          TeacherStudyChooser(
+            title: t('كيف تريد أن تدرس معه؟', 'How would you like to study?'),
+            subject: p.subjects.isEmpty ? null : teacherSubjectLabel(p.subjects.first),
+            bookLabel: teacherG(p.gender, 'احجز معه', 'احجز معها', 'Book'),
+            options: [for (final w in ways) w.$1],
+            onBook: (i) => onPackage!(ways[i].$2),
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
+        content,
+      ]);
       return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
     });
   }
 
-  Widget _packageRow(BuildContext context, TeacherPackage pk) {
+  /// The group and the one-to-one way to study, each from its cheapest package with a free seat.
+  List<(TeacherStudyOption, TeacherPackage)> _ways() {
+    (TeacherStudyOption, TeacherPackage)? way(bool group) {
+      TeacherPackage? low;
+      for (final p in teacher.packages) {
+        if ((p.maxStudents > 1) != group || p.isFull || p.sessionsCount < 1) continue;
+        if (low == null || p.finalPrice / p.sessionsCount < low.finalPrice / low.sessionsCount) low = p;
+      }
+      if (low == null) return null;
+      return (
+        TeacherStudyOption(
+          icon: group ? Icons.groups_outlined : Icons.person_outline_rounded,
+          title: group ? t('مع مجموعة طلاب', 'With a group') : teacherG(teacher.gender, 'فردي معه', 'فردي معها', 'One to one'),
+          line: group
+              ? t('حتى ${appDigits('${low.maxStudents}')} طلاب، بمواعيد ثابتة.', 'Up to ${low.maxStudents} students, at fixed times.')
+              : t('الشرح على مستواك، وتختار مواعيدك.', 'At your own pace, at times you choose.'),
+          price: packagePriceLabel(low.finalPrice / low.sessionsCount, low.currency),
+          priceNote: low.isFree ? '' : t('للحصة', 'per class'),
+          tag: t('الحصة ${minutesText(low.sessionMinutes)}', '${minutesText(low.sessionMinutes)} a class'),
+        ),
+        low,
+      );
+    }
+
+    return [?way(true), ?way(false)];
+  }
+
+  Widget _packageRow(BuildContext context, TeacherPackage pk, int index) {
     final k = context.colors.kit;
     final state = packageJoinState(pk);
     final mine = packageJoinMine(state);
@@ -767,7 +816,12 @@ class TeacherProfileView extends StatelessWidget {
       leftLabel: label,
       leftTone: tone,
       price: packagePriceLabel(pk.finalPrice, pk.currency),
-      priceNote: pk.isFree ? null : (pk.sessionsCount == 1 ? t('للحصة', 'per class') : t('للباقة', 'per pack')),
+      tone: k.accent(const [AppAccent.sun, AppAccent.sky, AppAccent.grape][index % 3]),
+      priceNote: pk.isFree
+          ? null
+          : pk.sessionsCount == 1
+              ? t('للحصة', 'per class')
+              : t('${packagePriceLabel(pk.finalPrice / pk.sessionsCount, pk.currency)} للحصة', '${packagePriceLabel(pk.finalPrice / pk.sessionsCount, pk.currency)} per class'),
       onTap: onPackage == null ? null : () => onPackage!(pk),
     );
   }
@@ -983,6 +1037,30 @@ class _PackageJoinSheetState extends State<PackageJoinSheet> {
   }
 }
 
+/// The first three classes of a package with a weekly rule: the day, the outline's title for it and the time, then
+/// "and 5 more". Empty without a rule or a start time.
+List<(String, String, String)> packageClassRows(TeacherPackage p) {
+  final r = RecurrenceRule.fromJson(p.schedule);
+  final first = r?.firstDate();
+  if (r == null || first == null) return const [];
+  final out = <(String, String, String)>[];
+  final m = r.startTime;
+  for (var i = 0; i < 70 && out.length < 3 && out.length < p.sessionsCount; i++) {
+    final d = DateTime(first.year, first.month, first.day + i);
+    if (!r.matches(d)) continue;
+    final n = out.length + 1;
+    final topic = p.outline.length >= n ? p.outline[n - 1].title : '';
+    out.add((
+      AppTime.date(DateTime.utc(d.year, d.month, d.day, 12), pattern: 'EEEE'),
+      appDigits(topic.isEmpty ? t('الحصة $n', 'Class $n') : t('الحصة $n: $topic', 'Class $n: $topic')),
+      m == null ? '' : appDigits(AppTime.clockMinutes(m)),
+    ));
+  }
+  final more = p.sessionsCount - out.length;
+  if (out.isNotEmpty && more > 0) out.add(('…', appDigits(t('ثم ${sessionsText(more)} في المواعيد نفسها', 'then ${sessionsText(more)} at the same times')), ''));
+  return out;
+}
+
 /// A package (Stu2Teachers `screen=pack`, every join state): the package on the learn hero, ONE card with the facts
 /// table at the start and the state box at the end (a phone: the box first and the pay bar pinned at the bottom).
 /// Plain values; [onLeave] runs after the student confirmed the leave sheet this view shows.
@@ -1056,6 +1134,8 @@ class PackageView extends StatelessWidget {
       icon: Icons.inventory_2_outlined,
     );
 
+    final classes = packageClassRows(p);
+
     // ── the facts: the teacher, the subject, who it is for, how, how long, then the days and times
     final table = PackageFactsTable(
       rows: [
@@ -1074,7 +1154,10 @@ class PackageView extends StatelessWidget {
       ],
       scheduleTitle: t('المواعيد', 'Schedule'),
       scheduleNote: p.schedule == null ? null : t('ثابتة طوال الباقة', 'Fixed for the whole package'),
-      schedule: packageScheduleText(p.schedule, p.sessionsCount) ?? t('المواعيد يتفق عليها المعلم مع الطلاب', 'The teacher agrees the times with the students'),
+      classes: classes,
+      schedule: classes.isNotEmpty
+          ? null
+          : packageScheduleText(p.schedule, p.sessionsCount) ?? t('المواعيد يتفق عليها المعلم مع الطلاب', 'The teacher agrees the times with the students'),
     );
 
     // ── the state box: ONE state, ONE button
@@ -1087,7 +1170,15 @@ class PackageView extends StatelessWidget {
       _ => packageJoinLabel(state, position: p.myEnrollment?.position),
     };
     final showPrimary = state != PackageJoinState.waitlisted && state != PackageJoinState.active && !(joinOff && !mine);
-    final primary = !showPrimary
+    // a seat taken: its classes are in my schedule
+    final mySchedule = state == PackageJoinState.active && p.seriesId != null;
+    final primary = mySchedule
+        ? AppButton.hot(
+            key: const ValueKey('package.schedule'),
+            label: t('افتح جدولي', 'Open my schedule'),
+            expand: true,
+            onPressed: () => Navigator.of(context).pushNamed('/calendar'))
+        : !showPrimary
         ? null
         : AppButton.hot(
             key: ValueKey('package.join.${state.name}'),
@@ -1110,11 +1201,11 @@ class PackageView extends StatelessWidget {
           PackageBoxTone.wait,
           packageJoinLabel(state, position: p.myEnrollment?.position),
           Icons.hourglass_top_rounded,
-          k.partnerTone.ink,
+          k.accent(AppAccent.sky).ink,
           p.isFree ? t('سنخبرك عندما يتوفر مقعد.', 'We will tell you when a seat frees.') : t('سنخبرك عندما يتوفر مقعد، ولن تدفع قبل ذلك.', 'We will tell you when a seat frees; you pay nothing before that.'),
         ),
-      PackageJoinState.pendingPayment => (PackageBoxTone.on, t('مقعدك محجوز لك', 'Your seat is held'), null, k.warn.ink, null),
-      PackageJoinState.offered => (PackageBoxTone.on, t('تحرر مقعد لك', 'A seat is yours'), null, k.warn.ink, null),
+      PackageJoinState.pendingPayment => (PackageBoxTone.on, t('مقعدك محجوز لك', 'Your seat is held'), null, k.warmTone.ink, null),
+      PackageJoinState.offered => (PackageBoxTone.on, t('تحرر مقعد لك', 'A seat is yours'), null, k.warmTone.ink, null),
       PackageJoinState.full => (PackageBoxTone.plain, t('اكتملت المقاعد', 'Full'), null, c.textMedium, t('اكتملت المقاعد ولا قائمة انتظار لهذه الباقة.', 'The seats are full and this package has no waiting list.')),
       PackageJoinState.joinWaitlist => (PackageBoxTone.plain, t('اكتملت المقاعد', 'Full'), null, c.textMedium, t('انضم لقائمة الانتظار ولن تدفع إلا إذا عُرض عليك مقعد.', 'Join the waiting list: you only pay if a seat is offered.')),
       PackageJoinState.closed || PackageJoinState.notOpen => (PackageBoxTone.plain, packageJoinLabel(state), Icons.block_rounded, c.textMedium, null),
@@ -1178,13 +1269,13 @@ class PackageView extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.md),
           decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: k.line, width: AppBorder.hairline))),
           child: Row(children: [
-            if (payable)
+            if (payable || mySchedule)
               Flexible(
                 child: Padding(
                   padding: const EdgeInsetsDirectional.only(end: AppSpace.md),
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(packageAmountLabel(), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-                    Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
+                    Text(mySchedule ? t('مشترك', 'Joined') : packageAmountLabel(), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                    Text(mySchedule ? sessionsText(p.sessionsCount) : price, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
                   ]),
                 ),
               ),
@@ -1308,7 +1399,11 @@ class MyTeachersView extends StatelessWidget {
               packageTitle: m.activePackages.isEmpty
                   ? t('بلا باقة فعّالة', 'No active package')
                   : '${m.activePackages.first.title}${m.activePackages.length > 1 ? ' +${appDigits('${m.activePackages.length - 1}')}' : ''}',
-              nextText: m.nextSession == null ? t('لا جلسة قادمة محددة', 'No next session set') : '${t('الجلسة القادمة', 'Next session')}: ${AppTime.dateTime(m.nextSession!)}',
+              nextText: m.nextSession == null
+                  ? t('لا حصة قادمة محددة', 'No next class set')
+                  : '${t('الحصة القادمة', 'Next class')}: ${appDigits('${AppTime.date(m.nextSession!, pattern: 'EEEE')} ${AppTime.time(m.nextSession!)}')}',
+              usedText: m.sessionsTotal > 0 ? t('${appDigits('${m.sessionsDone}')} من ${appDigits(sessionsText(m.sessionsTotal))}', '${m.sessionsDone} of ${sessionsText(m.sessionsTotal)}') : null,
+              progress: m.sessionsTotal > 0 ? m.sessionsDone / m.sessionsTotal : null,
               messageLabel: t('راسل', 'Message'),
               onTap: m.activePackages.isNotEmpty && onPackage != null ? () => onPackage!(m.activePackages.first) : (onTeacher == null ? null : () => onTeacher!(m)),
               onMessage: onMessage == null ? null : () => onMessage!(m),

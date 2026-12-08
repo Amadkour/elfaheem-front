@@ -78,6 +78,19 @@ class NahwExerciseView extends StatelessWidget {
     final e = exercise;
     switch (e.kind) {
       case 'choose':
+        final w = nahwWordChoice(e);
+        if (w != null) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(w, style: AppType.section(context)),
+            AppSpace.gapSm,
+            NahwWordBoard(
+              words: e.options,
+              marks: nahwPickMarks(e.options.length, response.choice, (e.answer['index'] as num).toInt(), checked),
+              keyPrefix: 'nahw.word.${e.id}',
+              onTap: checked ? null : (i) => onChanged(response.withChoice(i)),
+            ),
+          ]);
+        }
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           LearnPrompt(text: e.title, icon: Icons.help_outline_rounded),
           AppSpace.gapSm,
@@ -238,6 +251,52 @@ class NahwPiece extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "Where is the subject in the sentence: …?" whose options ARE the sentence's words in order: the question without
+/// the sentence (it is drawn as the board), else null.
+String? nahwWordChoice(NahwExercise e) {
+  if (e.kind != 'choose' || e.options.length < 2) return null;
+  final at = e.title.indexOf(':');
+  if (at < 0) return null;
+  String bare(String s) => nahwNorm(s.replaceAll(RegExp(r'[.؟?!«»]'), ''), marks: false).replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (bare(e.title.substring(at + 1)) != bare(e.options.join(' '))) return null;
+  return '${e.title.substring(0, at).trim()}؟';
+}
+
+/// A sentence word by word on the warm board (Stu2Nahw step=ex): read only, or tapped ([onTap]) and marked.
+class NahwWordBoard extends StatelessWidget {
+  const NahwWordBoard({super.key, required this.words, this.marks = const [], this.onTap, this.keyPrefix = 'nahw.board'});
+
+  final List<String> words;
+  final List<LearnMark> marks;
+  final ValueChanged<int>? onTap;
+  final String keyPrefix;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.kit.warmTone.tint.withValues(alpha: .4),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.kit.line, width: AppBorder.strong),
+      ),
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          for (final (i, w) in words.indexed)
+            NahwPiece(
+              key: ValueKey('$keyPrefix.$i'),
+              label: w,
+              mark: i < marks.length ? marks[i] : LearnMark.idle,
+              onTap: onTap == null ? null : () => onTap!(i),
+            ),
+        ]),
       ),
     );
   }

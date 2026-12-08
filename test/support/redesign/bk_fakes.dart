@@ -346,7 +346,7 @@ Widget demoBotPanel({bool on = true}) => AppAreaScope(
     );
 
 /// The schedule panel in December 2026: maths on Sundays and Tuesdays, physics and English on other days.
-Widget demoSchedulePanel() {
+Widget demoSchedulePanel({bool others = false}) {
   final items = <BkCalItem>[];
   for (var d = 1; d <= 31; d++) {
     final day = DateTime.utc(2026, 12, d);
@@ -371,6 +371,7 @@ Widget demoSchedulePanel() {
         subjectKey: 'math',
         items: items,
         month: DateTime(2026, 12),
+        others: others,
       ),
     ),
   );

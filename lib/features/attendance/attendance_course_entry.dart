@@ -26,6 +26,7 @@ import 'package:flutter_education_app/features/attendance/attendance_widgets.dar
 import 'package:flutter_education_app/features/attendance/teacher_attendance_controller.dart';
 import 'package:flutter_education_app/features/attendance/teacher_attendance_launcher.dart';
 import 'package:flutter_education_app/features/attendance/attendance_ui.dart';
+import 'package:flutter_education_app/features/attendance/student_ui/student_attend_view.dart';
 import 'package:flutter_education_app/features/attendance/student_ui/student_checkin_view.dart' show showStudentAttendCheckIn;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
@@ -74,27 +75,16 @@ class _EntryText extends StatelessWidget {
   }
 }
 
-/// The "live" tag: the breathing dot and the word, in the block's accent ink.
-class _LiveTag extends StatelessWidget {
-  const _LiveTag();
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = AppBlock.colorsOf(context).accentInk(context.colors.success);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      AttLiveDot(color: ink),
-      Text(attT('att_btn_live'), maxLines: 1, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
-    ]);
-  }
-}
-
 // ════════════════════════════════════════════════════════════════════════════
 //  Student
 // ════════════════════════════════════════════════════════════════════════════
 
 class AttendanceCourseEntry extends StatefulWidget {
-  const AttendanceCourseEntry({super.key, required this.courseId, this.title});
+  const AttendanceCourseEntry({super.key, required this.courseId, this.title, this.lesson});
   final int courseId;
+
+  /// The class happening now ("الدوال الأسية"), on the card's line.
+  final String? lesson;
   final String? title;
 
   @override
@@ -164,34 +154,19 @@ class _AttendanceCourseEntryState extends State<AttendanceCourseEntry> {
     if (kIsWeb && !(w?.allowWeb ?? false)) return const SizedBox.shrink();
     // Shown ONLY while an attendance is open for this course.
     if (!_checked || w == null || w.isOver) return const SizedBox.shrink();
-    final c = context.colors;
-
-    return ValueListenableBuilder<bool>(
-      valueListenable: AppConnectivity.instance.online,
-      builder: (_, online, _) => _EntrySurface(
-        live: true,
-        onTap: () async {
-          await showStudentAttendCheckIn(context, courseId: widget.courseId, title: widget.title);
-          if (mounted) _refresh();
-        },
-        child: Builder(builder: (context) {
-          final b = AppBlock.colorsOf(context);
-          return Row(children: [
-            // O-6 (redesign S-B): the offline path through a classmate stays, but the student never sees it named
-            AttIconWell(icon: Icons.how_to_reg_rounded, color: c.primary, fill: true),
-            AppSpace.gapSm,
-            Expanded(
-              child: _EntryText(
-                title: attT('att_btn_checkin_now'),
-                subtitle: _checked ? attT('att_entry_open') : null,
-              ),
-            ),
-            AppSpace.gapXs,
-            const _LiveTag(),
-            Icon(Icons.chevron_right_rounded, color: b.muted, size: AppIconSize.lg),
-          ]);
-        }),
+    final end = DateTime.tryParse('${w.expiresAt}Z');
+    final left = end?.difference(DateTime.now().toUtc());
+    // `.l1-att` (O-6: the offline path through a classmate stays, but the student never sees it named)
+    return StudentAttendOpenCard(
+      compact: true,
+      open: StudentAttendOpen(
+        lesson: widget.lesson,
+        minutesLeft: left == null || left.isNegative ? null : (left.inSeconds / 60).ceil(),
       ),
+      onCheckIn: () async {
+        await showStudentAttendCheckIn(context, courseId: widget.courseId, title: widget.title);
+        if (mounted) _refresh();
+      },
     );
   }
 }

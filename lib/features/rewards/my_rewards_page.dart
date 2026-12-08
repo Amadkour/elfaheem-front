@@ -19,6 +19,7 @@ import '../../design/app_settings_drill.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuTwoColumns;
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter/services.dart';
@@ -280,9 +281,9 @@ class MyRewardsView extends StatelessWidget {
       if (couponsShown) ...[
         AppTabs(
           items: [
-            AppTabItem('${t('فعّالة', 'Active')} (${sections['active']!.length})'),
-            AppTabItem('${t('مستخدمة', 'Used')} (${sections['used']!.length})'),
-            AppTabItem('${t('منتهية', 'Expired')} (${sections['expired']!.length})'),
+            AppTabItem('${t('فعّالة', 'Active')} (${appNumber(sections['active']!.length)})'),
+            AppTabItem('${t('مستخدمة', 'Used')} (${appNumber(sections['used']!.length)})'),
+            AppTabItem('${t('منتهية', 'Expired')} (${appNumber(sections['expired']!.length)})'),
           ],
           index: tab.clamp(0, 2),
           onChanged: (i) => onTab?.call(i),
@@ -312,16 +313,16 @@ class MyRewardsView extends StatelessWidget {
               )
             else
               CouponCard(coupon: c, now: now, focused: c.id == focusCouponId, onUse: onUse == null ? null : () => onUse!(c)),
-            const SizedBox(height: AppSpace.xs),
+            const SizedBox(height: AppSpace.sm),
           ],
-        const SizedBox(height: AppSpace.lg),
       ],
-      if (data.wins.isNotEmpty && !championsOff()) ...[
-        Text(t('انتصاراتي', 'My wins'), style: AppType.section(context)),
-        const SizedBox(height: AppSpace.xs),
-        AppCard(
-          key: const ValueKey('rewards.wins'),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    ];
+    final wins = data.wins.isEmpty || championsOff()
+        ? null
+        : AppCard(
+            key: const ValueKey('rewards.wins'),
+            title: t('انتصاراتي', 'My wins'),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final w in data.wins.take(5))
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
@@ -338,29 +339,42 @@ class MyRewardsView extends StatelessWidget {
                   _RewardStatus(status: w.rewardStatus),
                 ]),
               ),
-          ]),
-        ),
-        const SizedBox(height: AppSpace.lg),
-      ],
-      if (referral != null)
-        InviteCard(key: inviteKey, referral: referral, shares: shares, onShare: onShare == null ? null : () => onShare!(referral.link)),
-      if (referral != null) const SizedBox(height: AppSpace.lg),
+            ]),
+          );
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    // Stu2Money screen=rewards: the coupons in ONE card riding up over the hero, the invite card and the wins beside it
+    final side = <Widget>[
+      if (referral != null) InviteCard(key: inviteKey, referral: referral, shares: shares, onShare: onShare == null ? null : () => onShare!(referral.link)),
+      ?wins,
       HowRewardsWork(coupons: couponsShown, referral: referral != null),
     ];
-    // redesign S-D: the hero, then the coupons in ONE card riding up over it, the wins, the invite card
-    final cut = couponsShown ? children.indexWhere((w) => w is SizedBox && w.height == AppSpace.lg) : -1;
     final list = KeyedSubtree(
       key: const ValueKey('rewards.mine'),
       child: SdHeroList(
-        hero: AppHero(title: t('مكافآتي', 'My rewards'), subtitle: 'sd_rewards_sub'.tr, icon: Icons.card_giftcard_rounded),
-        width: AppWidth.content,
+        hero: AppHero(
+          title: t('مكافآتي', 'My rewards'),
+          subtitle: 'sd_rewards_sub'.tr,
+          statsOnPhone: false,
+          stats: !wide
+              ? const []
+              : [
+                  if (couponsShown) AppHeroStat(value: appNumber(sections['active']!.where((c) => !c.lockedAt(now)).length), label: 'c1_rw_usable'.tr),
+                  if (referral != null) AppHeroStat(value: appNumber(referral.qualified), label: 'c1_rw_friends'.tr),
+                  if (!championsOff()) AppHeroStat(value: appNumber(data.wins.length), label: 'c1_rw_wins'.tr),
+                ],
+        ),
+        width: AppWidth.wide,
         children: [
-          if (cut > 0) ...[
-            // a tighter card: the kit's 3-slot pill rounds 0.3 px over at 316 px (reported to the lead)
-            AppCard(padding: const EdgeInsets.all(AppSpace.sm), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children.sublist(0, cut))),
-            ...children.sublist(cut),
-          ] else
-            ...children,
+          StuTwoColumns(
+            main: [
+              if (couponsShown)
+                // a tighter card: the kit's 3-slot pill rounds 0.3 px over at 316 px (reported to the lead)
+                AppCard(padding: const EdgeInsets.all(AppSpace.sm), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children))
+              else
+                side.first,
+            ],
+            side: couponsShown ? side : side.skip(1).toList(),
+          ),
         ],
       ),
     );
@@ -424,7 +438,7 @@ class CouponCard extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(appDigits(coupon.stubValue),
-              textDirection: TextDirection.ltr, maxLines: 1, style: AppType.display(context).copyWith(color: stubInk)),
+              textDirection: pageDirection, maxLines: 1, style: AppType.display(context).copyWith(color: stubInk)),
         ),
         Text(coupon.stubWord, style: AppType.label(context).copyWith(color: stubInk)),
       ]),
@@ -446,7 +460,7 @@ class CouponCard extends StatelessWidget {
           Text(t('على مشتريات من ${rewardsMoney(coupon.minOrder, coupon.currency)} فأكثر', 'On purchases of ${rewardsMoney(coupon.minOrder, coupon.currency)} or more'),
               style: AppType.meta(context)),
         const SizedBox(height: AppSpace.sm),
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Wrap(alignment: WrapAlignment.spaceBetween, spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Semantics(
             label: t('رمز القسيمة ${coupon.code}', 'Coupon code ${coupon.code}'),
             child: Material(
@@ -568,7 +582,7 @@ class InviteCard extends StatelessWidget {
           [
             t('انضم ${friendsCountText(r.qualified)}', '${friendsCountText(r.qualified)} joined'),
             if (r.pending > 0) t('${friendsCountText(r.pending)} في الانتظار', '${friendsCountText(r.pending)} waiting'),
-          ].join(' · '),
+          ].join(t('، ', ', ')),
           key: const ValueKey('rewards.invite.counts'),
           style: AppType.body(context).copyWith(color: muted),
         ),
@@ -603,13 +617,8 @@ class InviteCard extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: AppSpace.sm),
-        for (final tier in r.tiers) ...[
-          _TierRow(
-            tier: tier,
-            dark: true,
-            label: t('${tier.count} من ${friendsCountText(tier.threshold)}${tier.window == 'month' ? ' هذا الشهر' : ''}',
-                '${tier.count} of ${friendsCountText(tier.threshold)}${tier.window == 'month' ? ' this month' : ''}'),
-          ),
+        if (r.tiers.isNotEmpty) ...[
+          _TierSteps(tiers: r.tiers),
           const SizedBox(height: AppSpace.xs),
         ],
         if (s != null && s.tiers.isNotEmpty) ...[
@@ -621,14 +630,14 @@ class InviteCard extends StatelessWidget {
             _TierRow(
               tier: tier,
               dark: true,
-              label: t('${tier.count} من ${opensCountText(tier.threshold)}', '${tier.count} of ${opensCountText(tier.threshold)}'),
+              label: t('${appNumber(tier.count)} من ${opensCountText(tier.threshold)}', '${tier.count} of ${opensCountText(tier.threshold)}'),
             ),
             const SizedBox(height: AppSpace.xs),
           ],
         ],
         const SizedBox(height: AppSpace.xs),
         if (onShare != null && !AppConfig.disableList.contains(kShareLinksKey))
-          AppButton.primary(
+          AppButton.secondary(
             key: const ValueKey('rewards.invite.share'),
             label: t('شارك رابط الدعوة', 'Share your invite link'),
             icon: Icons.share_rounded,
@@ -637,6 +646,42 @@ class InviteCard extends StatelessWidget {
           ),
       ]),
     );
+  }
+}
+
+/// The invite tiers as steps in a row (Stu2Money `.mn-steps`): a bar each, filled as far as it is, how many friends
+/// and what they bring under it.
+class _TierSteps extends StatelessWidget {
+  const _TierSteps({required this.tiers});
+
+  final List<RewardTier> tiers;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final sun = c.kit.accent(AppAccent.sun).color;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (final (i, tier) in tiers.indexed) ...[
+        if (i > 0) const SizedBox(width: AppSpace.xs),
+        Expanded(
+          child: Semantics(
+            label: '${friendsCountText(tier.threshold)}${tier.window == 'month' ? t(' هذا الشهر', ' this month') : ''}, ${tier.rewardText}, '
+                '${tier.issued ? t('وصلتك', 'received') : t('${tier.count} من ${tier.threshold}', '${tier.count} of ${tier.threshold}')}',
+            excludeSemantics: true,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              AppFill(value: tier.issued ? 1 : tier.progress, builder: (context, v) => AppProgressBar(value: v * 100, color: sun)),
+              const SizedBox(height: AppSpace.xxs),
+              Text(friendsCountText(tier.threshold),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: AppType.label(context).copyWith(color: tier.issued || tier.progress >= 1 ? sun : c.onHero)),
+              Text(tier.rewardText, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+            ]),
+          ),
+        ),
+      ],
+    ]);
   }
 }
 

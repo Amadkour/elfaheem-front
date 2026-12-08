@@ -395,6 +395,148 @@ class VodFullMenu extends StatelessWidget {
   }
 }
 
+/// The controls of the lesson page's player (`.l1-ctl`): the timeline over ONE row — play, back and forward ten
+/// seconds, the time, then the speed, listen only, the settings (everything else) and full screen at the end.
+class VodPageBar extends StatelessWidget {
+  const VodPageBar({
+    super.key,
+    required this.playing,
+    required this.time,
+    required this.speed,
+    required this.seek,
+    required this.onPlay,
+    required this.onBack,
+    required this.onForward,
+    required this.onSpeed,
+    required this.onSettings,
+    required this.onFullScreen,
+    this.onListen,
+    this.finished = false,
+    this.buffering = false,
+  });
+
+  final bool playing, finished, buffering;
+
+  /// "18:24 / 38:10".
+  final String time;
+  final String speed;
+  final Widget seek;
+  final VoidCallback onPlay, onBack, onForward, onSpeed, onSettings, onFullScreen;
+
+  /// Null: the lesson cannot be listened to.
+  final VoidCallback? onListen;
+
+  static const double line = 6;
+
+  /// What the bar covers of the picture (captions stand above it).
+  static double heightFor(double width) => width < Breakpoints.mobile ? 92 : 104;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final wide = box.maxWidth >= Breakpoints.mobile;
+        final disc = wide ? 46.0 : 40.0;
+        // seven controls and the time on a 320 px phone: the hit areas give a little, never the time
+        final cell = wide ? AppTouch.min : ((box.maxWidth - disc - 132) / 6).clamp(26.0, 38.0).toDouble();
+        Widget tool(IconData icon, String tip, VoidCallback onTap) => Tooltip(
+              message: tip,
+              child: Semantics(
+                button: true,
+                label: tip,
+                child: InkWell(
+                  onTap: onTap,
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  child: SizedBox(
+                    width: cell,
+                    height: AppTouch.min,
+                    child: Icon(icon, color: VodInk.textHigh, size: wide ? AppIconSize.lg - 2 : AppIconSize.md),
+                  ),
+                ),
+              ),
+            );
+        final small = vodText(AppType.meta(context), VodInk.textHigh)
+            .copyWith(fontSize: wide ? 13 : 11.5, fontWeight: FontWeight.w600, fontFeatures: vodTabular);
+        return Material(
+          type: MaterialType.transparency,
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [VodInk.shade(0.85), VodInk.shade(0)],
+              ),
+            ),
+            padding: EdgeInsets.fromLTRB(wide ? AppSpace.md : AppSpace.xs, wide ? AppSpace.ml : AppSpace.xs,
+                wide ? AppSpace.md : AppSpace.xs, wide ? AppSpace.xs : AppSpace.hair),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              seek,
+              Row(children: [
+                Semantics(
+                  button: true,
+                  label: finished ? 'vod_replay'.tr : (playing ? 'vod_pause'.tr : 'vod_play'.tr),
+                  child: Material(
+                    color: VodInk.textHigh,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: onPlay,
+                      child: SizedBox.square(
+                        dimension: disc,
+                        child: buffering
+                            ? const Padding(
+                                padding: EdgeInsets.all(AppSpace.sm),
+                                child: CircularProgressIndicator(strokeWidth: 2.5),
+                              )
+                            : Icon(
+                                finished ? Icons.replay_rounded : (playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                                color: context.colors.kit.deep,
+                                size: AppIconSize.lg,
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+                tool(Icons.replay_10_rounded, 'vod_back10'.tr, onBack),
+                tool(Icons.forward_10_rounded, 'vod_fwd10'.tr, onForward),
+                const SizedBox(width: AppSpace.xxs),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(time, textDirection: TextDirection.ltr, style: small),
+                  ),
+                ),
+                Semantics(
+                  button: true,
+                  label: 'vod_speed'.tr,
+                  value: speed,
+                  excludeSemantics: true,
+                  onTap: onSpeed,
+                  child: InkWell(
+                    onTap: onSpeed,
+                    borderRadius: BorderRadius.circular(AppRadius.control),
+                    child: SizedBox(
+                      width: cell + AppSpace.xxs,
+                      height: AppTouch.min,
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(appDigits(speed), textDirection: TextDirection.ltr,
+                              style: small.copyWith(fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (onListen != null) tool(Icons.headphones_outlined, 'vod_audio_only_title'.tr, onListen!),
+                tool(Icons.settings_outlined, 'vod_settings'.tr, onSettings),
+                tool(Icons.fullscreen_rounded, 'vod_fullscreen'.tr, onFullScreen),
+              ]),
+            ]),
+          ),
+        );
+      });
+}
+
 /// The timeline: the buffered part, the played part and the thumb, with the time under the finger while scrubbing.
 class VodSeekBar extends StatelessWidget {
   const VodSeekBar({

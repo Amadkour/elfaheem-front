@@ -403,6 +403,7 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
     final test = l.stage('test');
     final toTest = _resStage == 'practice' && passed && test != null && !test.skipped && !test.locked;
     return NahwStageResultView(
+      hero: _hero(l),
       stage: _resStage,
       score: _resScore,
       max: _resMax,
@@ -493,7 +494,7 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
 
   /// The explanation and the round ride up over the hero inside their own scroll; the other steps (examples, a
   /// locked stage, the result) keep their lists under it.
-  bool get _framed => _step == kNahwExplainStep || (_inRound && !_showResult && _step != 'example');
+  bool get _framed => _step == kNahwExplainStep || ((_inRound || _showResult) && _step != 'example');
 
   @override
   Widget build(BuildContext context) {
@@ -622,7 +623,7 @@ class _HeroStep extends StatelessWidget {
     final state = (s?.locked ?? false)
         ? t('مقفول', 'Locked')
         : (s?.passed ?? false)
-            ? t('خلص', 'Done')
+            ? t('أُنجزت', 'Done')
             : current
                 ? t('مفتوح الآن', 'Open now')
                 : t('متاح', 'Open');
@@ -681,6 +682,22 @@ class NahwReadingView extends StatelessWidget {
   /// The lesson's hero the card rides up over (the page gives it).
   final Widget? hero;
 
+  /// One paragraph (Stu2Nahw step=explain): the first is the rule, "Example: …" is its sentence word by word on a warm
+  /// board with what follows as ticked lines, and a short line after it is one of them.
+  List<Widget> _part(BuildContext context, String text, int at) {
+    final m = RegExp(r'^(?:مثال|مثل)\s*:\s*(.+)$').firstMatch(text);
+    if (m != null) {
+      final bits = [for (final s in m.group(1)!.split(RegExp(r'(?<=[.؟!])\s+'))) if (s.trim().isNotEmpty) s.trim()];
+      final words = bits.first.replaceAll(RegExp(r'[.؟!«»]'), '').split(RegExp(r'\s+'));
+      return [
+        NahwWordBoard(words: words),
+        for (final b in bits.skip(1)) ...[AppSpace.gapXs, _NahwPoint(text: b)],
+      ];
+    }
+    if (at > 0 && text.length < 60) return [_NahwPoint(text: text)];
+    return [Text(text, style: AppType.section(context).copyWith(fontWeight: FontWeight.w400, height: 1.9, color: context.colors.textDark))];
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -699,8 +716,8 @@ class NahwReadingView extends StatelessWidget {
               container: true,
               excludeSemantics: true,
               label: p.completed
-                  ? t('خلّصته · أحسن نتيجة ${p.percent}%', 'Completed · best ${p.percent}%')
-                  : t('أحسن نتيجة ${p.percent}% · ${p.attempts} محاولة', 'Best ${p.percent}% · ${p.attempts} attempts'),
+                  ? t('أتممته، أفضل نتيجة ${p.percent}%', 'Completed · best ${p.percent}%')
+                  : t('أفضل نتيجة ${p.percent}%، المحاولات ${p.attempts}', 'Best ${p.percent}% · ${p.attempts} attempts'),
               child: Row(children: [
                 Expanded(
                   child: ClipRRect(
@@ -724,7 +741,7 @@ class NahwReadingView extends StatelessWidget {
                 const SizedBox(width: AppSpace.sm),
                 Flexible(
                   child: Text(
-                    p.completed ? t('خلّصته · ${p.percent}%', 'Completed · ${p.percent}%') : t('أحسن نتيجة ${p.percent}%', 'Best ${p.percent}%'),
+                    p.completed ? t('أتممته، ${p.percent}%', 'Completed · ${p.percent}%') : t('أفضل نتيجة ${p.percent}%', 'Best ${p.percent}%'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppType.meta(context),
@@ -740,7 +757,7 @@ class NahwReadingView extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (var i = 0; i < paragraphs.length; i++) ...[
                 if (i > 0) AppSpace.gapSm,
-                Text(paragraphs[i], style: AppType.section(context).copyWith(fontWeight: FontWeight.w400, height: 1.9, color: c.textDark)),
+                ..._part(context, paragraphs[i], i),
               ],
             ]),
           ),
@@ -766,9 +783,10 @@ class NahwReadingView extends StatelessWidget {
 
 /// What the student does on an exercise of [kind], as the pill on the round's card.
 String nahwKindHint(String kind) => switch (kind) {
+      'word' => t('اضغط على الكلمة', 'Tap the word'),
       'choose' => t('اختر الإجابة', 'Pick the answer'),
       'case_ending' => t('اختر الحركة', 'Pick the ending'),
-      'fill' => t('كمّل الجملة', 'Fill the gap'),
+      'fill' => t('أكمل الجملة', 'Fill the gap'),
       'classify' => t('اضغط على الكلمة ثم على مجموعتها', 'Tap a word, then its group'),
       'fix' => t('اضغط على الكلمة الخاطئة', 'Tap the wrong word'),
       _ => t('أجب', 'Answer'),
@@ -839,7 +857,7 @@ class NahwRoundView extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                   decoration: BoxDecoration(color: k.ok.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                  child: Text(nahwKindHint(exercise.kind),
+                  child: Text(nahwKindHint(nahwWordChoice(exercise) == null ? exercise.kind : 'word'),
                       style: AppType.meta(context).copyWith(color: k.ok.ink, fontWeight: FontWeight.w600)),
                 ),
               ],
@@ -859,7 +877,7 @@ class NahwRoundView extends StatelessWidget {
         ),
         if (!reveal) ...[
           AppSpace.gapXs,
-          Text(t('الإجابات هتظهر لما تخلّص الاختبار.', 'The answers show once you finish the test.'), style: AppType.meta(context)),
+          Text(t('تظهر الإجابات بعد إنهاء الاختبار.', 'The answers show once you finish the test.'), style: AppType.meta(context)),
         ],
         AppSpace.gapMd,
         NahwExerciseView(exercise: exercise, response: response, checked: checked, onChanged: onChanged),
@@ -867,7 +885,7 @@ class NahwRoundView extends StatelessWidget {
         if (!reveal)
           AppButton.hot(
             key: const ValueKey('nahw.next'),
-            label: last ? t('خلّص الاختبار', 'Finish the test') : t('التالي', 'Next'),
+            label: last ? t('أنهِ الاختبار', 'Finish the test') : t('التالي', 'Next'),
             trailingIcon: last ? Icons.flag_rounded : Icons.chevron_right_rounded,
             size: AppButtonSize.lg,
             expand: true,
@@ -917,5 +935,27 @@ class NahwRoundView extends StatelessWidget {
       ]),
     );
     return _nahwFramed(hero, card);
+  }
+}
+
+/// A short line of the explanation with its toned glyph: a question, an answer, a sign.
+class _NahwPoint extends StatelessWidget {
+  const _NahwPoint({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    return Row(children: [
+      Container(
+        width: AppIconSize.xl,
+        height: AppIconSize.xl,
+        decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
+        child: Icon(text.contains('؟') ? Icons.help_outline_rounded : Icons.check_rounded, size: AppIconSize.sm, color: set.ink),
+      ),
+      const SizedBox(width: AppSpace.sm),
+      Expanded(child: Text(text, style: AppType.bodyStrong(context).copyWith(color: context.colors.textDark, height: 1.7))),
+    ]);
   }
 }

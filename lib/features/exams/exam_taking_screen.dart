@@ -35,6 +35,7 @@ import 'package:flutter_education_app/features/exams/exam_media.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/stu_exam_parts.dart';
+import 'package:flutter_education_app/features/exams/stu_exam_sit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistant;
 import 'package:flutter_education_app/core/api_error_text.dart';
@@ -93,6 +94,9 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   late String _session;
   late Paper _paper;
   late ServerClock _clock;
+
+  /// The whole sitting in seconds (from its start to its deadline), for the timer's ring; null: the ring stays full.
+  int? _totalSeconds;
   final _queue = AutosaveQueue();
   final _events = EventBuffer();
   late final ExamIntegrity _integrity;
@@ -117,6 +121,8 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     _session = '${widget.startReply['exam_session']}';
     _paper = Paper.fromJson(asMap(attempt['paper']));
     _clock = ServerClock.fromAttempt(attempt, DateTime.now(), elapsed: ServerClock.monotonic())!;
+    final from = DateTime.tryParse('${attempt['started_at'] ?? ''}'), to = DateTime.tryParse('${attempt['deadline_at'] ?? ''}');
+    if (from != null && to != null && to.isAfter(from)) _totalSeconds = to.difference(from).inSeconds;
     _locked = attempt['locked'] == true;
     _lockReason = attempt['lock_reason'] as String?;
     _integrity = ExamIntegrity((kind, meta) {
@@ -444,17 +450,24 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       },
       child: AppAreaScope(area: AppArea.exam, child: BasePage(
         key: const ValueKey('exam.taking'),
-        appBar: AppHeader(
+        appBar: ExamSitBar(
           title: widget.examTitle,
           // Stu2Exams: where the student is under the title, a close button (the same "leave?" question as Back)
           subtitle: q == null ? null : appDigits(t('${_index + 1} من ${all.length}', '${_index + 1} of ${all.length}')),
-          leading: AppIconButton(onPressed: () => Navigator.maybePop(context), icon: Icons.close_rounded, tooltip: t('خروج', 'Leave')),
-          compact: true,
           actions: [
-            const HelpInfoButton(pageId: 'exam.taking'),
+            const HelpInfoButton(pageId: 'exam.taking', onHero: true),
             if (widget.hasPaperFile && widget.examId != null)
-              AppIconButton(onPressed: _downloadPaper, icon: Icons.file_download_rounded, tooltip: t('ملف الامتحان', 'Exam file')),
-            ExamTimerChip(remainingSeconds: left, timed: _clock.timed),
+              AppIconButton(onHero: true, onPressed: _downloadPaper, icon: Icons.file_download_rounded, tooltip: t('ملف الامتحان', 'Exam file')),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: AppSpace.xxs),
+              child: Icon(_queue.isEmpty ? Icons.cloud_done_rounded : Icons.cloud_upload_rounded,
+                  size: AppIconSize.sm,
+                  color: context.colors.onHero.withValues(alpha: _queue.isEmpty ? .85 : .6),
+                  semanticLabel: _queue.isEmpty
+                      ? t('كل الإجابات محفوظة', 'All answers saved')
+                      : t('جارٍ حفظ ${_queue.length} إجابة', 'Saving ${_queue.length} answers')),
+            ),
+            ExamTimerChip(remainingSeconds: left, timed: _clock.timed, totalSeconds: _totalSeconds),
           ],
         ),
         child: q == null
@@ -488,7 +501,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
                 );
                 final progress = ExamProgressBar(index: _index, total: all.length, answered: _paper.answeredCount, locked: _locked, lockReason: _lockReason,
                     warning: _warning, pendingSaves: _queue.length, answeredFlags: [for (final x in all) x.answered],
-                    savedFlags: [for (final x in all) _flagged.contains(x.questionId)], showHead: false, onOpenGrid: wide ? null : openGrid,
+                    savedFlags: [for (final x in all) _flagged.contains(x.questionId)], showHead: false, line: wide, onOpenGrid: wide ? null : openGrid,
                     width: wide ? AppWidth.content : AppWidth.reading);
                 final nav = ExamNavBar(
                   index: _index,
@@ -550,12 +563,17 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
 
 // ═══════════════════════════ presentational pieces (plain values; under the layout harness) ═══════════════════════
 
-/// The time left: a paper pill in the header with tabular digits; the last five minutes on the warning tint, the last
+/// The time left (`.ex-timer`): a glass pill on the band with the digits and a ring that empties; the last five minutes on the warning tint, the last
 /// minute on the danger tint, each with its own glyph so the colour is never the only signal.
 class ExamTimerChip extends StatelessWidget {
-  const ExamTimerChip({super.key, required this.remainingSeconds, required this.timed});
+  const ExamTimerChip({super.key, required this.remainingSeconds, required this.timed, this.totalSeconds});
   final int? remainingSeconds;
+
+  /// The whole sitting: the ring shows the share that is left (null: a full ring).
+  final int? totalSeconds;
   final bool timed;
+
+  static const double _ring = 32;
 
   @override
   Widget build(BuildContext context) {
@@ -565,8 +583,10 @@ class ExamTimerChip extends StatelessWidget {
     final last = remainingSeconds! <= 60;
     final mins = (remainingSeconds! / 60).ceil();
     final tone = last ? c.danger : (urgent ? c.warning : null);
-    final fill = tone == null ? c.cardBg : appTintOn(context, tone);
-    final ink = tone == null ? c.textDark : appInkOn(context, tone, fill);
+    final fill = tone == null ? c.onHero.withValues(alpha: .1) : appTintOn(context, tone);
+    final ink = tone == null ? c.onHero : appInkOn(context, tone, fill);
+    final sun = c.kit.accent(AppAccent.sun).color;
+    final share = totalSeconds == null || totalSeconds! <= 0 ? 1.0 : (remainingSeconds! / totalSeconds!).clamp(0.0, 1.0);
     // screen readers hear the time left once a minute (the label changes per minute), not every second
     return Semantics(
       label: t('الوقت المتبقي $mins دقيقة', '$mins minutes left'),
@@ -579,21 +599,38 @@ class ExamTimerChip extends StatelessWidget {
             duration: AppMotion.of(context).base,
             curve: AppEase.out,
             constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.sm),
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xxs, AppSpace.xxs, AppSpace.xxs),
             decoration: BoxDecoration(
               color: fill,
               borderRadius: BorderRadius.circular(AppRadius.pill),
-              border: Border.all(color: tone == null ? c.divider : fill, width: AppBorder.hairline),
+              border: Border.all(color: tone == null ? c.onHero.withValues(alpha: .2) : fill, width: AppBorder.hairline),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(last ? Icons.hourglass_bottom_rounded : (urgent ? Icons.hourglass_top_rounded : Icons.timer_outlined),
-                  size: AppIconSize.sm, color: ink),
-              const SizedBox(width: AppSpace.xs),
-              Text(clockText(remainingSeconds!),
+              Text(appDigits(clockText(remainingSeconds!)),
                   key: const ValueKey('exam.timer'),
                   textDirection: TextDirection.ltr,
-                  style: AppType.label(context).copyWith(
-                      color: ink, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()])),
+                  style: AppType.bodyStrong(context).copyWith(
+                      color: ink, fontWeight: FontWeight.w700, height: 1.2, fontFeatures: const [FontFeature.tabularFigures()])),
+              const SizedBox(width: AppSpace.xs),
+              ExcludeSemantics(
+                child: SizedBox(
+                  width: _ring,
+                  height: _ring,
+                  child: Stack(alignment: Alignment.center, children: [
+                    Positioned.fill(
+                      child: CircularProgressIndicator(
+                        value: share,
+                        strokeWidth: 4,
+                        strokeCap: StrokeCap.round,
+                        color: tone == null ? sun : ink,
+                        backgroundColor: ink.withValues(alpha: .18),
+                      ),
+                    ),
+                    Icon(last ? Icons.hourglass_bottom_rounded : (urgent ? Icons.hourglass_top_rounded : Icons.schedule_rounded),
+                        size: AppIconSize.xs, color: ink),
+                  ]),
+                ),
+              ),
             ]),
           ),
         ),
@@ -606,7 +643,7 @@ class ExamTimerChip extends StatelessWidget {
 /// strip with one segment per question (answered filled, the open one ringed) — or one bar on a very long paper.
 class ExamProgressBar extends StatelessWidget {
   const ExamProgressBar({super.key, required this.index, required this.total, required this.answered, required this.locked, this.lockReason,
-      this.warning, required this.pendingSaves, this.answeredFlags, this.savedFlags, this.onOpenGrid, this.showHead = true,
+      this.warning, required this.pendingSaves, this.answeredFlags, this.savedFlags, this.onOpenGrid, this.showHead = true, this.line = false,
       this.width = AppWidth.reading});
   final int index;
   final int total;
@@ -628,6 +665,9 @@ class ExamProgressBar extends StatelessWidget {
   /// "Question 3 of 7 · 2 answered" above the strip; off where the header says where the student is.
   final bool showHead;
 
+  /// A wide page (`.ex-prog`): one thin line across the page, right under the band.
+  final bool line;
+
   /// The page's width role: the strip lines up with the page under it.
   final AppWidth width;
 
@@ -642,8 +682,10 @@ class ExamProgressBar extends StatelessWidget {
     final c = context.colors;
     final saved = pendingSaves == 0;
     final flags = answeredFlags;
+    final note = locked || warning != null;
+    if (line && !note) return _line(context);
     return ExamPageWidth(width: width, builder: (side) => Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(side, showHead ? AppSpace.sm : AppSpace.md, side, 0),
+      padding: EdgeInsetsDirectional.fromSTEB(side, showHead ? AppSpace.sm : AppSpace.xxs, side, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (showHead) Row(children: [
           Expanded(
@@ -670,25 +712,18 @@ class ExamProgressBar extends StatelessWidget {
                   ),
           );
           if (showHead) return strip;
-          // the strip alone (Stu2Exams): a tap opens the questions, the saved state rides at its end
-          return Row(children: [
-            Expanded(
-              child: onOpenGrid == null
-                  ? strip
-                  : Semantics(
-                      button: true,
-                      label: '${t('الأسئلة', 'Questions')}، ${t('أُجيب $answered من $total', '$answered of $total answered')}',
-                      child: InkWell(
-                        onTap: onOpenGrid,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        child: Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.sm), child: strip),
-                      ),
-                    ),
-            ),
-            const SizedBox(width: AppSpace.xs),
-            Icon(saved ? Icons.cloud_done_rounded : Icons.cloud_upload_rounded, size: AppIconSize.sm, color: saved ? c.success : c.textLight,
-                semanticLabel: saved ? t('كل الإجابات محفوظة', 'All answers saved') : t('جارٍ حفظ $pendingSaves إجابة', 'Saving $pendingSaves answers')),
-          ]);
+          // the strip alone (Stu2Exams): a tap opens the questions (the saved state rides in the band)
+          return onOpenGrid == null
+              ? Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: strip)
+              : Semantics(
+                  button: true,
+                  label: '${t('الأسئلة', 'Questions')}، ${t('أُجيب $answered من $total', '$answered of $total answered')}',
+                  child: InkWell(
+                    onTap: onOpenGrid,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    child: Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.sm), child: strip),
+                  ),
+                );
         }),
         if (locked)
           Padding(
@@ -699,6 +734,34 @@ class ExamProgressBar extends StatelessWidget {
           Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: AppBanner(icon: Icons.warning_amber_rounded, color: c.warning, text: warning!)),
       ]),
     ));
+  }
+
+  Widget _line(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: 5,
+        child: ColoredBox(
+          color: set.tint,
+          child: AppFill(
+            value: total == 0 ? 0 : (index + 1) / total,
+            builder: (_, v) => Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FractionallySizedBox(
+                widthFactor: v.clamp(0.0, 1.0),
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: [set.a, set.b]),
+                    borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(3)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -836,8 +899,14 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
   /// An ordering list taller than this many rows scrolls inside the sheet.
   static const double _orderRowsShown = 6.5;
 
+  /// The question's number at the start of its row (`.ex-qk b`).
+  static const double _numberBox = 34;
+
   /// The unit picker beside a numeric answer.
   static const double _unitWidth = AppTouch.min * 2.5;
+
+  /// A number's box never grows past this (`.ex-num`).
+  static const double _numberWidth = 360;
 
   late TextEditingController _text;
   late List<TextEditingController> _blanks;
@@ -870,6 +939,8 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
     final q = widget.question;
     final a = q.answer ?? const {};
     final points = q.points == q.points.roundToDouble() ? q.points.toInt().toString() : q.points.toString();
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.desktop;
+    final inline = q.type == 'fill_blank' && ExamBlankLine.fits(q.prompt, _blanks.length);
     return ExamPageWidth(
       width: AppWidth.reading,
       builder: (side) => ListView(padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, AppSpace.xl), children: [
@@ -889,13 +960,13 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
           ),
         // the question on its own raised sheet of paper (Stu2Exams): the number, what to do and the marks, "Save for
         // review" at the end, then the prompt
-        AppCard(
-            padding: AppSpace.block,
+        ExamDeck(child: AppCard(
+            padding: EdgeInsets.all(wide ? AppSpace.lg : AppSpace.md + 2),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                 ExcludeSemantics(
                   child: Container(
-                    constraints: const BoxConstraints(minWidth: AppDashSize.glyph, minHeight: AppDashSize.glyph),
+                    constraints: const BoxConstraints(minWidth: _numberBox, minHeight: _numberBox),
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
                     decoration: BoxDecoration(color: AppAreaScope.of(context).tint, borderRadius: BorderRadius.circular(AppRadius.glyph)),
@@ -903,7 +974,7 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
                         style: AppType.label(context).copyWith(color: AppAreaScope.of(context).ink, fontWeight: FontWeight.w600)),
                   ),
                 ),
-                const SizedBox(width: AppSpace.sm),
+                const SizedBox(width: AppSpace.xs),
                 Expanded(
                   child: Text(examTypeHint(q.type, points),
                       maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -917,8 +988,10 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
                   ),
                 ],
               ]),
-              const SizedBox(height: AppSpace.md),
-              Text(q.prompt, style: AppType.section(context).copyWith(fontFamilyFallback: AppFonts.fallback)),
+              const SizedBox(height: AppSpace.sm + 2),
+              if (!inline)
+                ExamRichText(q.prompt,
+                    style: AppType.section(context).copyWith(fontFamilyFallback: AppFonts.fallback, fontSize: wide ? 20 : 17.5, height: 1.75, fontWeight: FontWeight.w700)),
               if (q.image != null && widget.attemptId != null) ...[
                 const SizedBox(height: AppSpace.md),
                 Center(child: QuestionImage.attempt(attemptId: widget.attemptId!, media: QuestionMedia(q.image!.id, q.image!.alt), api: widget.mediaApi)),
@@ -927,10 +1000,10 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
                 const SizedBox(height: AppSpace.md),
                 Center(child: _InlineQuestionImage(bytes: widget.imageBytes, alt: q.image!.alt)),
               ],
-              const SizedBox(height: AppSpace.lg),
+              if (!inline) const SizedBox(height: AppSpace.sm + 2),
               ..._body(context, q, a),
             ]),
-        ),
+        )),
       ]),
     );
   }
@@ -941,14 +1014,14 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
       case 'mcq_single':
         return [
           for (final (i, o) in q.options.indexed)
-            ExamOptionTile(text: '${o['text'] ?? o['id']}', mark: examOptionMark(i), selected: '${a['option'] ?? ''}' == '${o['id']}',
+            ExamOptionTile(text: '${o['text'] ?? o['id']}', mark: examOptionMark(i), selected: '${a['option'] ?? ''}' == '${o['id']}', last: i == q.options.length - 1,
                 onTap: enabled ? () => widget.onAnswer(encodeSingle('${o['id']}')) : null),
         ];
       case 'mcq_multi':
         final chosen = ((a['options'] as List?) ?? const []).map((e) => '$e').toSet();
         return [
           for (final (i, o) in q.options.indexed)
-            ExamOptionTile(text: '${o['text'] ?? o['id']}', mark: examOptionMark(i), selected: chosen.contains('${o['id']}'), multi: true,
+            ExamOptionTile(text: '${o['text'] ?? o['id']}', mark: examOptionMark(i), selected: chosen.contains('${o['id']}'), multi: true, last: i == q.options.length - 1,
                 onTap: enabled ? () {
                   final next = Set<String>.from(chosen);
                   next.contains('${o['id']}') ? next.remove('${o['id']}') : next.add('${o['id']}');
@@ -956,14 +1029,22 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
                 } : null),
         ];
       case 'true_false':
-        return [Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: ExamOptionTile(text: t('صح', 'True'), markIcon: Icons.check_rounded, selected: a['value'] == true,
-              onTap: enabled ? () => widget.onAnswer(encodeTrueFalse(true)) : null)),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(child: ExamOptionTile(text: t('خطأ', 'False'), markIcon: Icons.close_rounded, selected: a['value'] == false,
-              onTap: enabled ? () => widget.onAnswer(encodeTrueFalse(false)) : null)),
-        ])];
+        return [
+          ExamTrueFalse(
+              value: a['value'] is bool ? a['value'] as bool : null, onPick: enabled ? (v) => widget.onAnswer(encodeTrueFalse(v)) : null),
+        ];
       case 'fill_blank':
+        if (ExamBlankLine.fits(q.prompt, _blanks.length)) {
+          return [
+            ExamBlankLine(
+              prompt: q.prompt,
+              blanks: _blanks,
+              enabled: enabled,
+              bank: ((q.body['bank'] as List?) ?? const []).map((e) => '$e').toList(),
+              onChanged: () => widget.onAnswer(encodeBlanks([for (final b in _blanks) b.text])),
+            ),
+          ];
+        }
         return [
           for (var i = 0; i < _blanks.length; i++)
             Padding(
@@ -1010,11 +1091,50 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
         )];
       case 'numeric':
         final units = ((q.body['units'] as List?) ?? const []).map((e) => '$e').toList();
-        return [Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: AppField(controller: _text, enabled: enabled, label: t('القيمة', 'Value'), ltr: true,
-              keyboard: const TextInputType.numberWithOptions(decimal: true, signed: true),
-              onChanged: (v) => widget.onAnswer(encodeNumeric(v, unit: _unit.text)))),
-          if (units.isNotEmpty) ...[
+        final set = AppAreaScope.of(context);
+        final only = units.length == 1 ? units.first : null;
+        final edge = OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppRadius.tile), borderSide: BorderSide(color: Color.lerp(set.tint, set.a, .35)!, width: AppBorder.focus));
+        // `.ex-num`: one large box, the unit beside it
+        return [Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _numberWidth),
+              child: Semantics(
+                label: t('القيمة', 'Value'),
+                child: TextField(
+                  controller: _text,
+                  enabled: enabled,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.end,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                  style: appFieldTextStyle(context).copyWith(fontSize: 22, fontWeight: FontWeight.w700),
+                  decoration: appFieldDecoration(context, enabled: enabled).copyWith(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+                    enabledBorder: edge,
+                    border: edge,
+                    disabledBorder: edge,
+                    focusedBorder: edge.copyWith(borderSide: BorderSide(color: set.a, width: AppBorder.focus)),
+                  ),
+                  onChanged: (v) => widget.onAnswer(encodeNumeric(v, unit: only ?? _unit.text)),
+                ),
+              ),
+            ),
+          ),
+          if (only != null) ...[
+            const SizedBox(width: AppSpace.xs),
+            Container(
+              constraints: const BoxConstraints(minHeight: AppTouch.primary + AppSpace.xxs, maxWidth: _unitWidth),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(only,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: set.ink, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ] else if (units.isNotEmpty) ...[
             const SizedBox(width: AppSpace.sm),
             SizedBox(width: _unitWidth, child: AppDropdown<String>(
               value: _unit.text.isEmpty ? null : _unit.text,
@@ -1052,8 +1172,11 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
 /// and the ring fills with a check that pops in (M3), so the choice reads by shape as well as colour (a square ring
 /// for a multi-choice question). A press squashes (M9).
 class ExamOptionTile extends StatelessWidget {
-  const ExamOptionTile({super.key, required this.text, required this.selected, this.mark, this.markIcon, this.multi = false, this.onTap});
+  const ExamOptionTile({super.key, required this.text, required this.selected, this.mark, this.markIcon, this.multi = false, this.last = false, this.onTap});
   final String text;
+
+  /// The last choice keeps no room under it.
+  final bool last;
   final bool selected;
   final String? mark;
   final IconData? markIcon;
@@ -1079,7 +1202,7 @@ class ExamOptionTile extends StatelessWidget {
       width: _markSize,
       height: _markSize,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: selected ? set.a : set.tint, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+      decoration: BoxDecoration(color: selected ? set.a : Color.lerp(c.cardBg, set.tint, .8), borderRadius: BorderRadius.circular(AppRadius.glyph)),
       child: markIcon != null
           ? Icon(markIcon, size: AppIconSize.md, color: selected ? c.onHero : set.ink)
           : Text(mark ?? '', style: AppType.bodyStrong(context).copyWith(color: selected ? c.onHero : set.ink)),
@@ -1104,12 +1227,12 @@ class ExamOptionTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: selected ? set.a : c.cardBg,
         borderRadius: ringRadius,
-        border: Border.all(color: selected ? set.a : set.tint, width: AppBorder.focus),
+        border: Border.all(color: selected ? set.a : Color.lerp(set.tint, set.a, .2)!, width: AppBorder.focus),
       ),
       child: selected ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero) : null,
     );
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
+      padding: EdgeInsets.only(bottom: last ? 0 : AppSpace.sm - 2),
       child: Semantics(
         container: true,
         button: true,
@@ -1136,18 +1259,18 @@ class ExamOptionTile extends StatelessWidget {
                 onTap: onTap,
                 borderRadius: BorderRadius.circular(AppRadius.tile),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: AppTouch.primary),
+                  constraints: const BoxConstraints(minHeight: 56),
                   child: Padding(
-                    padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+                    padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.sm + 2, vertical: AppSpace.xs),
                     child: LayoutBuilder(builder: (context, box) {
                       final narrow = box.maxWidth < _wideFrom;
                       return Row(children: [
                         markFor(narrow),
                         const SizedBox(width: AppSpace.sm),
                         Expanded(
-                          child: Text(text,
-                              style: AppType.row(context).copyWith(
-                                  color: enabled || selected ? c.textDark : c.textMedium, fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
+                          child: ExamRichText(text,
+                              style: AppType.bodyStrong(context).copyWith(
+                                  fontFamilyFallback: AppFonts.fallback, fontSize: 16.5, color: enabled || selected ? c.textDark : c.textMedium, fontWeight: FontWeight.w700)),
                         ),
                         if (!narrow) ...[
                           const SizedBox(width: AppSpace.sm),
@@ -1180,7 +1303,7 @@ class _OrderRow extends StatelessWidget {
       padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.xs),
       decoration: BoxDecoration(color: c.inputBg, borderRadius: AppRadius.controlAll, border: Border.all(color: c.divider, width: AppBorder.hairline)),
       child: Row(children: [
-        Text('$position', style: AppType.figure(context).copyWith(color: c.textMedium, fontFeatures: const [FontFeature.tabularFigures()])),
+        Text(appDigits('$position'), style: AppType.figure(context).copyWith(color: c.textMedium, fontFeatures: const [FontFeature.tabularFigures()])),
         const SizedBox(width: AppSpace.sm),
         Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
         Icon(Icons.drag_handle_rounded, color: c.textLight),
@@ -1456,11 +1579,11 @@ class ExamSubmitSheet extends StatelessWidget {
       // Stu2Exams: "Yes, hand in" fills the row, "Back to the questions" beside it (under it on a narrow sheet)
       LayoutBuilder(builder: (context, box) {
         final yes = AppButton.hot(key: const ValueKey('exam.submit.confirm'), label: t('نعم، سلّم', 'Yes, hand in'), expand: true, onPressed: () => Navigator.pop(context, true));
-        final back = AppButton.secondary(label: t('العودة إلى الأسئلة', 'Back to the questions'), expand: true, onPressed: () => Navigator.pop(context, false));
+        final back = AppButton.secondary(label: t('ارجع إلى الأسئلة', 'Back to the questions'), onPressed: () => Navigator.pop(context, false));
         if (box.maxWidth < AppTouch.min * 5.5 * MediaQuery.textScalerOf(context).scale(1)) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [yes, AppSpace.gapXs, back]);
         }
-        return Row(children: [Expanded(flex: 3, child: yes), const SizedBox(width: AppSpace.sm), Expanded(flex: 2, child: back)]);
+        return Row(children: [Expanded(child: yes), const SizedBox(width: AppSpace.sm), ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .5), child: back)]);
       }),
     ]);
   }

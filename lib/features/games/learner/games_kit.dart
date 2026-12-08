@@ -29,7 +29,7 @@ class GmCard extends StatelessWidget {
   /// The tint at the top start, fading to the card colour (the design's `linear-gradient(160deg, tint, #fff)`).
   final Color? wash;
 
-  /// A 1.5 px accent border instead of the kit line.
+  /// A 1.5 px accent border; without one the card stands on its shadow.
   final Color? edge;
   final EdgeInsetsGeometry? padding;
 
@@ -45,7 +45,8 @@ class GmCard extends StatelessWidget {
             ? null
             : LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [wash!, c.cardBg]),
         borderRadius: BorderRadius.circular(AppRadius.cardFor(w)),
-        border: Border.all(color: edge ?? c.divider, width: edge == null ? AppBorder.line : AppBorder.strong),
+        border: edge == null ? (c.isDark ? Border.all(color: c.divider, width: AppBorder.hairline) : null) : Border.all(color: edge!, width: AppBorder.strong),
+        boxShadow: AppElevation.of(context, 1),
       ),
       child: child,
     );
@@ -102,8 +103,10 @@ class GmTag extends StatelessWidget {
 }
 
 class GmHeroSeg extends StatelessWidget {
-  const GmHeroSeg({super.key, required this.labels, required this.index, this.onChanged, this.keys});
+  const GmHeroSeg({super.key, required this.labels, required this.index, this.onChanged, this.keys, this.expand = false});
 
+  /// The track over the whole row, its options sharing it (a phone).
+  final bool expand;
   final List<String> labels;
   final int index;
   final ValueChanged<int>? onChanged;
@@ -114,17 +117,19 @@ class GmHeroSeg extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Container(
+    Widget fit(Widget child) => expand ? child : FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: child);
+    Widget share(Widget child) => expand ? Expanded(child: child) : child;
+    return fit(Container(
       padding: const EdgeInsets.all(AppSpace.xxs),
       decoration: BoxDecoration(
         color: c.heroGlass,
         borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
+      child: Row(mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, children: [
         for (final (i, l) in labels.indexed)
-          KeyedSubtree(
-            child: Semantics(
+          share(
+            Semantics(
               button: true,
               selected: i == index,
               child: InkWell(
@@ -134,7 +139,7 @@ class GmHeroSeg extends StatelessWidget {
                 child: Container(
                   constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
                   alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                  padding: EdgeInsets.symmetric(horizontal: expand ? AppSpace.xxs : AppSpace.md),
                   decoration: BoxDecoration(
                     color: i == index ? c.cardBg : null,
                     borderRadius: BorderRadius.circular(AppRadius.pill),

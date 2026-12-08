@@ -1321,7 +1321,7 @@ class _ChatHeader extends StatelessWidget {
                   const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(conv?.announceOnly == true ? 'sc_chat_ann_title'.tr.replaceAll('{course}', conv!.title) : (conv?.title ?? ''),
+                      Text(conv?.announceOnly == true && !conv!.title.startsWith('إعلانات') ? 'sc_chat_ann_title'.tr.replaceAll('{course}', conv.title) : (conv?.title ?? ''),
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(16, w: FontWeight.w700, c: c.textDark)),
                       if (sub.isNotEmpty)
                         Padding(

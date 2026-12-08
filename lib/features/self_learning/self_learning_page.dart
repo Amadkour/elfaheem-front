@@ -372,6 +372,9 @@ class _SlDailyViewState extends State<SlDailyView> {
   /// The subject tab: null = every subject.
   String? _subject;
 
+  /// The lesson open on the page (Stu2Quran mode=lesson).
+  int? _lesson;
+
   /// The review round is open (Start pressed).
   bool _reviewing = false;
 
@@ -409,7 +412,7 @@ class _SlDailyViewState extends State<SlDailyView> {
       kicker: s.progress.streakDays > 0 ? slStreakText(s.progress.streakDays) : null,
       kickerPill: true,
       wipe: false,
-      headAction: Semantics(
+      leading: Semantics(
         label: t('تعلّمتَ $pct', 'Learned $pct'),
         child: ExcludeSemantics(
           child: SizedBox.square(
@@ -421,7 +424,7 @@ class _SlDailyViewState extends State<SlDailyView> {
                   value: v,
                   strokeWidth: AppSpace.xxs + AppSpace.xxs,
                   strokeCap: StrokeCap.round,
-                  color: c.kit.warmOnDark,
+                  color: c.kit.accent(AppAccent.sun).color,
                   backgroundColor: c.heroGlass,
                 ),
               ),
@@ -438,12 +441,21 @@ class _SlDailyViewState extends State<SlDailyView> {
       ),
       bottom: subjects.length < 2
           ? null
-          : AppTabs(
+          : Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AppWidth.strip),
+                child: AppTabs(
               key: const ValueKey('sl.subjects'),
               expand: true,
               items: [for (final x in subjects) AppTabItem(slSubjectLabel(x))],
               index: subjects.indexOf(_effective(s, subjects) ?? subjects.first),
-              onChanged: (i) => setState(() => _subject = subjects[i]),
+              onChanged: (i) => setState(() {
+                _subject = subjects[i];
+                _lesson = null;
+              }),
+            ),
+              ),
             ),
     );
   }
@@ -591,6 +603,27 @@ class _SlDailyViewState extends State<SlDailyView> {
     final eff = _effective(s, subjects);
     final view = s.forSubjects(eff == null ? null : {eff});
     final reviews = [for (final r in view.reviews) if (r.question?.valid == true) r];
+    final open = view.lessons.where((l) => l.id == _lesson).firstOrNull;
+    if (open != null && !_reviewing) {
+      return _framed(_hero(context, s, subjects), [
+        AppWidthBox(
+          width: AppWidth.reading,
+          gutters: false,
+          child: SlLessonCard(
+            item: open,
+            page: true,
+            busy: widget.busyLessons.contains(open.id),
+            onGotIt: widget.onGotIt == null
+                ? null
+                : () {
+                    widget.onGotIt!(open);
+                    setState(() => _lesson = null);
+                  },
+            onClose: () => setState(() => _lesson = null),
+          ),
+        ),
+      ]);
+    }
     if (_reviewing) {
       cards.add(SlReviewRunner(
           items: _round,
@@ -628,12 +661,7 @@ class _SlDailyViewState extends State<SlDailyView> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (var i = 0; i < view.lessons.length; i++) ...[
               if (i > 0) AppSpace.gapSm,
-              SlLessonCard(
-                item: view.lessons[i],
-                index: i,
-                busy: widget.busyLessons.contains(view.lessons[i].id),
-                onGotIt: widget.onGotIt == null ? null : () => widget.onGotIt!(view.lessons[i]),
-              ),
+              SlLessonTile(item: view.lessons[i], index: i, onTap: () => setState(() => _lesson = view.lessons[i].id)),
             ],
           ]),
         ));
@@ -661,13 +689,13 @@ class _SlDailyViewState extends State<SlDailyView> {
       ]),
     ));
     cards.add(settings);
-    // Stu2Quran mode=review: the round stands alone on the page, no hero
+    // Stu2Quran mode=review / done: the round alone under the hero
     if (_reviewing) {
-      return ListView(padding: const EdgeInsets.symmetric(vertical: AppSpace.xl), children: [AppWidthBox(width: AppWidth.reading, child: cards.first)]);
+      return _framed(_hero(context, s, subjects), [AppWidthBox(width: AppWidth.reading, gutters: false, child: cards.first)]);
     }
     return _framed(_hero(context, s, subjects), cards);
   }
 }
 
 String slLessonsText(int n) =>
-    countText(n, ar1: 'درس واحد', ar2: 'درسين', arFew: '$n دروس', arMany: '$n درس', en1: '1 lesson', en: '$n lessons');
+    countText(n, ar1: 'درس واحد', ar2: 'درسان', arFew: '$n دروس', arMany: '$n درساً', en1: '1 lesson', en: '$n lessons');

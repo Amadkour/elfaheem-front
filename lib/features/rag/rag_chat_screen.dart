@@ -109,8 +109,8 @@ class _RagChatScreenState extends State<RagChatScreen> {
       key: const ValueKey('rag.assistant'),
       appBar: student
           ? AppHeader(title: title, actions: [
-              if (_sessions) AppIconButton(tooltip: 'rag_chats'.tr, icon: Icons.history_rounded, onPressed: () => _chat.currentState?.showSessions()),
-              if (_sessions) AppIconButton(tooltip: 'rag_new_chat'.tr, icon: Icons.add_rounded, onPressed: () => _chat.currentState?.newChat()),
+              if (_sessions) AppIconButton(onHero: true, tooltip: 'rag_chats'.tr, icon: Icons.history_rounded, onPressed: () => _chat.currentState?.showSessions()),
+              if (_sessions) AppIconButton(onHero: true, tooltip: 'rag_new_chat'.tr, icon: Icons.add_rounded, onPressed: () => _chat.currentState?.newChat()),
             ])
           : ScreenAppBar(helpPageId: 'rag.chat', title: title,
           actions: [

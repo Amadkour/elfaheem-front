@@ -11,6 +11,8 @@ library;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_widgets.dart' show enrollMoney;
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show currencySymbolFor;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
@@ -92,6 +94,45 @@ EntityListConfig<GradeRow> studentGradesList(int studentId) => EntityListConfig<
 
 // ── Payments and subscriptions ───────────────────────────────────────────────
 
+String _payMoney(PaymentRow r) => enrollMoney(r.amount!, currencySymbolFor(r.currency));
+
+/// "How it was paid" in words; an unknown method as the server names it.
+String _payMethod(String m) => switch (m.toLowerCase()) {
+      'card' || 'paymob' || 'moyasar' => 'c1_hs_card'.tr,
+      'bank_transfer' || 'bank' => 'c1_hs_bank'.tr,
+      'instapay' => 'c1_hs_instapay'.tr,
+      _ => mdHumanize(m),
+    };
+
+Widget _payTitle(BuildContext context, PaymentRow r) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(r.course?.ref.name ?? '—', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+      if (r.method != null) Text(_payMethod(r.method!), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+    ]);
+
+/// A row of the history on a phone: the title, the date, then the figure with the state at the end.
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({required this.title, required this.meta, this.value, this.badge});
+
+  final Widget title;
+  final String meta;
+  final String? value;
+  final Widget? badge;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          title,
+          Text(meta, style: AppType.meta(context)),
+          if (value != null || badge != null)
+            Row(children: [
+              Expanded(child: Text(value ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context))),
+              ?badge,
+            ]),
+        ]),
+      );
+}
+
 EntityListConfig<PaymentRow> studentPaymentsList(int studentId) => EntityListConfig<PaymentRow>(
       id: 'student_payments',
       title: 'md_sec_payments'.tr,
@@ -101,14 +142,15 @@ EntityListConfig<PaymentRow> studentPaymentsList(int studentId) => EntityListCon
       refOf: (r) => r.course?.ref,
       searchable: false,
       savedViews: false,
+      plain: true,
       empty: EntityListEmpty(Icons.payments_outlined, 'md_empty_section'.tr),
       columns: [
-        AppTableColumn(key: 'course', label: 'md_kind_course'.tr, primary: true, flex: 3, cell: (context, r) => _courseCell(r.course)),
+        AppTableColumn(key: 'course', label: 'md_kind_course'.tr, primary: true, flex: 3, cell: (context, r) => _payTitle(context, r)),
         AppTableColumn.text(
             key: 'amount',
             label: 'md_p7_amount'.tr,
             numeric: true,
-            text: (r) => r.amount == null ? '—' : mdMoney(EntityMoney(r.amount!, r.currency))),
+            text: (r) => r.amount == null ? '—' : _payMoney(r)),
         AppTableColumn(
           key: 'status',
           label: 'md_p7_status'.tr,
@@ -116,7 +158,13 @@ EntityListConfig<PaymentRow> studentPaymentsList(int studentId) => EntityListCon
         ),
         AppTableColumn.text(key: 'at', label: 'md_p7_date'.tr, text: (r) => mdDate(r.paidAt ?? r.createdAt)),
       ],
-      card: (context, r) => IgnorePointer(child: entityRowFor(context, r)),
+      // a phone row (Stu2Money screen=history): the course, how and when, then the amount with its state at the end
+      card: (context, r) => _HistoryRow(
+        title: _payTitle(context, r),
+        meta: mdDate(r.paidAt ?? r.createdAt),
+        value: r.amount == null ? null : _payMoney(r),
+        badge: AppStatusBadge(label: mdPaymentStatus(r.status), tone: mdPaymentTone(r.status), dense: true),
+      ),
     );
 
 EntityListConfig<SubscriptionRow> studentSubscriptionsList(int studentId) => EntityListConfig<SubscriptionRow>(
@@ -128,13 +176,18 @@ EntityListConfig<SubscriptionRow> studentSubscriptionsList(int studentId) => Ent
       refOf: (r) => r.course?.ref,
       searchable: false,
       savedViews: false,
+      plain: true,
       empty: EntityListEmpty(Icons.receipt_long_outlined, 'md_empty_section'.tr),
       columns: [
         AppTableColumn.text(key: 'type', label: 'md_p7_status'.tr, primary: true, flex: 2, text: (r) => mdSubscriptionText(r.type)),
         AppTableColumn(key: 'course', label: 'md_kind_course'.tr, flex: 3, cell: (context, r) => _courseCell(r.course)),
         AppTableColumn.text(key: 'at', label: 'md_p7_date'.tr, text: (r) => mdDateTime(r.occurredAt)),
       ],
-      card: (context, r) => IgnorePointer(child: entityRowFor(context, r)),
+      card: (context, r) => _HistoryRow(
+        title: Text(r.course?.ref.name ?? mdSubscriptionText(r.type), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+        meta: mdDateTime(r.occurredAt),
+        value: r.course == null ? null : mdSubscriptionText(r.type),
+      ),
     );
 
 // ── Courses I left ───────────────────────────────────────────────────────────
@@ -206,7 +259,7 @@ class _TwoListsPageState extends State<_TwoListsPage> {
                   valueListenable: widget.stats ?? _noStats,
                   builder: (context, stats, _) => AppHero(
                     title: widget.title,
-                    subtitle: widget.pageKey.contains('money') ? 'sd_h_payments_d'.tr : 'sd_h_grades_d'.tr,
+                    subtitle: widget.pageKey.contains('payments') ? 'sd_h_payments_d'.tr : 'sd_h_grades_d'.tr,
                     stats: stats,
                   ),
                 ),
@@ -235,6 +288,7 @@ class _TwoListsPageState extends State<_TwoListsPage> {
                               ),
                             ),
                           ),
+                          const SizedBox(height: AppSpace.sm),
                           Expanded(
                             child: KeyedSubtree(key: ValueKey('${widget.pageKey}.$_tab'), child: widget.builder(context, _tab, me)),
                           ),

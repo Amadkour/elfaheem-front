@@ -505,7 +505,7 @@ class NahwResultCard extends StatelessWidget {
             Text(saveError!, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.danger)),
             if (onRetrySave != null)
               Center(
-                child: AppButton.secondary(
+                child: AppButton.ghost(
                   key: const ValueKey('learn.result.retry'),
                   label: t('أعد محاولة الحفظ', 'Try saving again'),
                   icon: Icons.refresh_rounded,
@@ -541,7 +541,11 @@ class NahwStageResultView extends StatelessWidget {
     this.onNext,
     this.nextLabel,
     this.onDone,
+    this.hero,
   });
+
+  /// The lesson's hero the card rides up over (the page gives it).
+  final Widget? hero;
 
   /// `practice` | `test`.
   final String stage;
@@ -564,7 +568,7 @@ class NahwStageResultView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final byId = {for (final e in exercises) e.id: e};
-    return ListView(padding: AppSpace.card, children: [
+    final rows = <Widget>[
       NahwResultCard(
         score: score,
         max: max,
@@ -577,9 +581,11 @@ class NahwStageResultView extends StatelessWidget {
         nextLabel: nextLabel,
         onDone: onDone,
       ),
-      AppSpace.gapLg,
-      Text(t('إجاباتك واحدة واحدة', 'Your answers, one by one'), style: AppType.section(context)),
-      AppSpace.gapSm,
+      if (results.isNotEmpty) ...[
+        AppSpace.gapLg,
+        Text(t('إجاباتك واحدة واحدة', 'Your answers, one by one'), style: AppType.section(context)),
+        AppSpace.gapSm,
+      ],
       for (var i = 0; i < results.length; i++)
         if (byId[results[i].exerciseId] != null) ...[
           NahwResultTile(
@@ -591,6 +597,18 @@ class NahwStageResultView extends StatelessWidget {
           ),
           AppSpace.gapSm,
         ],
+    ];
+    final h = hero;
+    if (h == null) return ListView(padding: AppSpace.card, children: rows);
+    return ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
+      AppHeroOverlap(
+        hero: h,
+        body: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+          child: AppWidthBox(
+              width: AppWidth.reading, gutters: false, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows)),
+        ),
+      ),
     ]);
   }
 }

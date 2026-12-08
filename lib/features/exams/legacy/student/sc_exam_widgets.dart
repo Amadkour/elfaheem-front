@@ -14,6 +14,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/design/home_kit.dart' show HomePulseDot;
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 
 /// The first word of a person's name, or [fallback].
 String scFirstName(String? name, String fallback) {
@@ -97,7 +98,7 @@ class ScExamCard extends StatelessWidget {
         const SizedBox(width: AppSpace.md),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontSize: 15.5, fontWeight: FontWeight.w700)),
             if (subtitle != null) ...[
               const SizedBox(height: AppSpace.xxs),
               DefaultTextStyle.merge(style: AppType.meta(context), child: subtitle!),
@@ -115,7 +116,7 @@ class ScExamCard extends StatelessWidget {
           const SizedBox(width: AppSpace.md),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: AppWidth.strip / 2),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
               if (foot != null) _footLine(context, footColor),
               if (foot != null && button != null) const SizedBox(height: AppSpace.xs),
               ?button,
@@ -130,7 +131,7 @@ class ScExamCard extends StatelessWidget {
       if (below != null) ...[const SizedBox(height: AppSpace.sm), below!],
       if (!wide && (foot != null || button != null)) ...[
         const SizedBox(height: AppSpace.sm),
-        Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
+        const StuDashLine(),
         const SizedBox(height: AppSpace.sm),
         LayoutBuilder(builder: (context, box) {
           final footText = foot == null ? null : _footLine(context, footColor);
@@ -144,7 +145,7 @@ class ScExamCard extends StatelessWidget {
           }
           return Row(children: [
             if (footText != null) Expanded(child: footText) else const Spacer(),
-            if (button != null) ...[const SizedBox(width: AppSpace.sm), Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: button))],
+            if (button != null) ...[const SizedBox(width: AppSpace.sm), ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .55), child: FittedBox(fit: BoxFit.scaleDown, child: button))],
           ]);
         }),
       ],
@@ -220,26 +221,22 @@ class ScReviewSummary extends StatelessWidget {
     final k = context.colors.kit;
     Widget figure(int n, String label, KitTone tone) => Expanded(
           child: Container(
-            padding: const EdgeInsets.all(AppSpace.md),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + 2, vertical: AppSpace.sm),
             decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AppOdometer(appDigits('$n'), memoryKey: 'sc.review.$label', style: AppType.statFigure(context, wide: false).copyWith(color: tone.ink)),
-              const SizedBox(height: AppSpace.xxs),
-              Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone.ink)),
+              AppOdometer(appDigits('$n'), memoryKey: 'sc.review.$label', style: AppType.statFigure(context, wide: false).copyWith(color: tone.ink, fontSize: 26, height: 1.35, fontWeight: FontWeight.w700)),
+              Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700)),
             ]),
           ),
         );
     return AppCard(
       title: 'sc_review_title'.tr,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
+      action: onOpen == null ? null : StuLink('sc_review_open'.tr, onTap: onOpen),
+      child: Row(children: [
           figure(saved, 'sc_review_saved_self'.tr, k.accent(AppAccent.sun)),
           const SizedBox(width: AppSpace.sm),
           figure(wrong, 'sc_review_got_wrong'.tr, k.accent(AppAccent.grape)),
         ]),
-        if (onOpen != null)
-          Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(onPressed: onOpen, child: Text('sc_review_open'.tr))),
-      ]),
     );
   }
 }

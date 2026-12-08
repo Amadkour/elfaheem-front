@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/games/admin/v4/admin_grid.dart';
 
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
@@ -186,10 +187,10 @@ void main() {
       final want = {1: '+1 عملة واحدة', 2: '+2 عملتان', 5: '+5 عملات', 11: '+11 عملة'};
       for (final e in want.entries) {
         await tester.pumpWidget(layoutHost(GameResultExtras(coinsAwarded: e.key), scale: 1));
-        expect(line(tester), e.value);
+        expect(line(tester), appDigits(e.value));
       }
       await tester.pumpWidget(layoutHost(const GameResultExtras(coinsAwarded: 2, coins: 40), scale: 1));
-      expect(line(tester), '+2 عملتان · رصيدك 40');
+      expect(line(tester), appDigits('+2 عملتان · رصيدك 40'));
       AppConfig.lang = 'en';
       await tester.pumpWidget(layoutHost(const GameResultExtras(coinsAwarded: 1), scale: 1));
       expect(line(tester), '+1 coin');

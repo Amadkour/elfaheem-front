@@ -8,6 +8,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_responsive.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuFramed, StuTwoColumns;
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -79,8 +84,8 @@ class _QuranTeacherPageState extends State<QuranTeacherPage> {
   Widget build(BuildContext context) {
     final tr = _teacher;
     return SdArea(area: AppArea.quran, child: BasePage(
-      width: AppWidth.content,
-      appBar: ScreenAppBar(title: t('معلم القرآن', 'Quran teacher')),
+      width: AppWidth.wide,
+      appBar: ScreenAppBar(title: t('ملف المعلم', 'Teacher profile')),
       child: SafeArea(
         child: tr == null
             ? (_loading ? const AppListSkeleton(items: 4) : AppErrorState(message: _error, onRetry: _load))
@@ -118,85 +123,123 @@ class QuranTeacherView extends StatelessWidget {
     final blocked = genderOk == false;
     // Stu2Quran `screen=teacher`: the teacher on the calm Quran hero, the rest in one card riding up over it
     final hero = AppHero(
-      kicker: tr.verified ? t('موثّق من المنصة', 'Verified by the platform') : null,
+      aboveTitle: tr.verified || (tr.ijazah ?? '').isNotEmpty
+          ? Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+              child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+                if (tr.verified) AppStatusBadge(label: 's7q_verified'.tr, icon: Icons.verified_user_outlined, tone: AppTone.success, dense: true),
+                if ((tr.ijazah ?? '').isNotEmpty) AppStatusBadge(label: tr.ijazah!, accent: AppAccent.sun, dense: true),
+              ]),
+            )
+          : null,
       title: tr.name,
-      subtitle: quranGenderLabel(tr.gender),
+      subtitle: MediaQuery.sizeOf(context).width < Breakpoints.mobile ? null : quranGenderLabel(tr.gender),
       leading: AppAvatar(name: teacherInitialName(tr.name), url: tr.avatarUrl, size: AppHero.leadingSize(false)),
       icon: Icons.menu_book_outlined,
     );
+    final programs = AppCard(
+      title: t('البرامج', 'Programs'),
+      action: tr.courses.isEmpty
+          ? null
+          : Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                  countText(tr.courses.length,
+                      ar1: 'برنامج واحد', ar2: 'برنامجان', arFew: '${appNumber(tr.courses.length)} برامج', arMany: '${appNumber(tr.courses.length)} برنامجاً',
+                      en1: '1 program', en: '${tr.courses.length} programs'),
+                  style: AppType.meta(context))),
+      child: tr.courses.isEmpty
+          ? AppEmpty(
+              icon: Icons.event_busy_rounded,
+              title: t('لا برامج متاحة الآن', 'No programs open now'),
+              message: t('عد لاحقاً، فالمعلم يفتح برامج جديدة.', 'Come back later: the teacher opens new programs.'),
+            )
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, p) in tr.courses.indexed) ...[
+                if (i > 0) AppSpace.gapSm,
+                _ProgramRow(course: p, first: i == 0, blocked: blocked, onBook: onBook == null ? null : () => onBook!(p)),
+              ],
+            ]),
+    );
+    final about = AppCard(
+      title: t('نبذة', 'About'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr.bio.trim().isNotEmpty ? tr.bio : t('لم يكتب المعلم نبذة بعد.', 'The teacher has not written an introduction yet.'),
+            style: AppType.body(context).copyWith(color: tr.bio.trim().isNotEmpty ? c.textDark : c.textMedium, height: 1.8)),
+        const SizedBox(height: AppSpace.sm),
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          for (final g in tr.goals) AppStatusBadge(label: quranGoalLabel(g), tone: AppTone.success, dense: true),
+          for (final s in tr.sessionTypes) AppStatusBadge(label: quranSessionLabel(s), tone: AppTone.neutral, dense: true),
+        ]),
+      ]),
+    );
+    // the ijazah and its riwaya, as far as the server knows them
+    final ijazah = (tr.ijazah ?? '').isEmpty
+        ? null
+        : AppCard(
+            title: t('الإجازة والسند', 'The ijazah'),
+            child: Row(children: [
+              AppIconBox(icon: Icons.workspace_premium_outlined, tone: c.kit.accent(AppAccent.sun)),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr.ijazah!, style: AppType.bodyStrong(context)),
+                  Text(
+                      [
+                        if ((tr.riwaya ?? '').isNotEmpty) '${t('رواية', 'Riwaya')} ${tr.riwaya}',
+                        if (tr.verified) t('تحققت منها المنصة', 'checked by the platform'),
+                      ].join('، '),
+                      style: AppType.meta(context)),
+                ]),
+              ),
+            ]),
+          );
+    final packages = !quranShowsPackages(tr)
+        ? null
+        : AppCard(
+            title: t('الباقات', 'Packages'),
+            child: AppActionCard(
+              key: const ValueKey('quran.teacher.see_packages'),
+              icon: Icons.inventory_2_outlined,
+              title: '${t('اعرض الباقات', 'See the packages')} · ${packagesText(tr.packagesCount)}',
+              subtitle: t('جلسات بمواعيد ومقاعد وسعر: انضم من صفحة المعلم.',
+                  "Sessions with set times, seats and a price: join from the teacher's page."),
+              onTap: onPackages,
+            ),
+          );
     final children = <Widget>[
       if (blocked) ...[
-        const SizedBox(height: AppSpace.md),
-        AppBanner(
-          icon: Icons.info_outline_rounded,
-          color: c.warning,
-          text: t('الحجز مع هذا المعلم غير متاح لك: البرنامج يشترط أن يكون المعلم من نفس جنس الطالب.',
-              'Booking with this teacher is not open to you: the program needs a teacher of the student\'s gender.'),
-        ),
-      ],
-      AppSection(
-        title: t('عن المعلم', 'About'),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if ((tr.ijazah ?? '').isNotEmpty) ...[
-            AppInfoRow(Icons.workspace_premium_rounded, '${t('الإجازة', 'Ijazah')}: ${tr.ijazah!}'),
-            const SizedBox(height: AppSpace.xs),
-          ],
-          if (tr.bio.trim().isNotEmpty)
-            Text(tr.bio, style: AppType.body(context).copyWith(color: c.textDark))
-          else
-            Text(t('لم يكتب المعلم نبذة بعد.', 'The teacher has not written an introduction yet.'),
-                style: AppType.body(context).copyWith(color: c.textMedium)),
-          const SizedBox(height: AppSpace.sm),
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            for (final g in tr.goals) AppStatusBadge(label: quranGoalLabel(g), tone: AppTone.brand, dense: true),
-            for (final s in tr.sessionTypes) AppStatusBadge(label: quranSessionLabel(s), icon: Icons.groups_rounded, dense: true),
-          ]),
-        ]),
-      ),
-      if (quranShowsPackages(tr))
-        AppSection(
-          title: t('الباقات', 'Packages'),
-          child: AppActionCard(
-            key: const ValueKey('quran.teacher.see_packages'),
-            icon: Icons.inventory_2_outlined,
-            title: '${t('اعرض الباقات', 'See the packages')} · ${packagesText(tr.packagesCount)}',
-            subtitle: t('جلسات بمواعيد ومقاعد وسعر: انضم من صفحة المعلم.',
-                "Sessions with set times, seats and a price: join from the teacher's page."),
-            onTap: onPackages,
+        AppCard(
+          child: AppBanner(
+            icon: Icons.info_outline_rounded,
+            color: c.warning,
+            text: t('الحجز مع هذا المعلم غير متاح لك: البرنامج يشترط أن يكون المعلم من نفس جنس الطالب.',
+                'Booking with this teacher is not open to you: the program needs a teacher of the student\'s gender.'),
           ),
         ),
-      if (tr.courses.isNotEmpty || !quranShowsPackages(tr))
-      AppSection(
-        title: t('البرامج', 'Programs'),
-        subtitle: t('كل برنامج دورة: احجزه من صفحتها.', 'Each program is a course: book it from its page.'),
-        child: tr.courses.isEmpty
-            ? AppEmpty(
-                icon: Icons.event_busy_rounded,
-                title: t('لا برامج متاحة الآن', 'No programs open now'),
-                message: t('عد لاحقاً، فالمعلم يفتح برامج جديدة.', 'Come back later: the teacher opens new programs.'),
-              )
-            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final p in tr.courses) ...[
-                  _ProgramRow(course: p, blocked: blocked, onBook: onBook == null ? null : () => onBook!(p)),
-                  const SizedBox(height: AppSpace.sm),
-                ],
-              ]),
+        AppSpace.gapMd,
+      ],
+      StuTwoColumns(
+        main: [if (tr.courses.isNotEmpty || packages == null) programs, ?packages],
+        side: [about, ?ijazah],
       ),
-      const SizedBox(height: AppSpace.lg),
     ];
     // The body is its own semantics container with explicit child nodes, so a screen reader reaches every row and
     // the Book buttons (QA_PHASE6 4.4: on the web the body was missing from the tree).
     final list = Semantics(
       container: true,
       explicitChildNodes: true,
-      child: SdHeroList(hero: hero, width: AppWidth.content, children: [AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children))]),
+      child: SdHeroList(hero: hero, width: AppWidth.wide, children: children),
     );
     return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
   }
 }
 
 class _ProgramRow extends StatelessWidget {
-  const _ProgramRow({required this.course, required this.blocked, this.onBook});
+  const _ProgramRow({required this.course, required this.blocked, this.onBook, this.first = false});
+
+  /// The first program carries the filled button.
+  final bool first;
 
   final QuranCourse course;
   final bool blocked;
@@ -211,32 +254,40 @@ class _ProgramRow extends StatelessWidget {
       'both' => t('أونلاين وحضوري', 'Online and in person'),
       _ => t('أونلاين', 'Online'),
     };
-    return AppCard(
+    final inPerson = course.deliveryMode == 'in_person';
+    // Stu2Quran `.qr-prg`: a toned glyph, the name with how it is taught, then the price and Book
+    return StuFramed(
       key: ValueKey('quran.program.${course.id}'),
-      child: Wrap(
-        spacing: AppSpace.sm,
-        runSpacing: AppSpace.sm,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        alignment: WrapAlignment.spaceBetween,
-        children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: AppTouch.min * 3),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      padding: AppSpace.card,
+      color: c.kit.well,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        AppIconBox(
+            icon: inPerson ? Icons.place_outlined : Icons.videocam_outlined, tone: c.kit.accent(inPerson ? AppAccent.mint : AppAccent.sky)),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text(course.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
-              const SizedBox(height: AppSpace.xxs),
-              Text('$price · $how', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+              AppStatusBadge(label: how, accent: inPerson ? AppAccent.mint : AppAccent.sky, dense: true),
             ]),
-          ),
-          AppButton(
-            key: ValueKey('quran.book.${course.id}'),
-            tooltip: blocked ? t('غير متاح لك', 'Not open to you') : '${t('احجز', 'Book')}: ${course.name}',
-            label: t('احجز', 'Book'),
-            icon: Icons.event_available_rounded,
-            size: AppButtonSize.sm,
-            onPressed: blocked ? null : onBook,
-          ),
-        ],
-      ),
+            const SizedBox(height: AppSpace.sm),
+            Row(children: [
+              Expanded(
+                child: Text(price, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              AppButton(
+                key: ValueKey('quran.book.${course.id}'),
+                tooltip: blocked ? t('غير متاح لك', 'Not open to you') : '${t('احجز', 'Book')}: ${course.name}',
+                label: t('احجز', 'Book'),
+                variant: first ? AppButtonVariant.primary : AppButtonVariant.secondary,
+                size: AppButtonSize.sm,
+                onPressed: blocked ? null : onBook,
+              ),
+            ]),
+          ]),
+        ),
+      ]),
     );
   }
 }

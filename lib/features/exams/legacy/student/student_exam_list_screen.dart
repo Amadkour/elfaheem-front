@@ -11,6 +11,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
@@ -186,9 +187,10 @@ class _StudentExamListScreenState extends State<StudentExamListScreen> {
       final gutter = wide ? AppSpace.lg : AppSpace.md;
       final content = wide
           ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(flex: 2, child: listCard),
-              const SizedBox(width: AppSpace.lg),
-              Expanded(
+              Expanded(child: listCard),
+              const SizedBox(width: AppSpace.lg - AppSpace.xxs),
+              SizedBox(
+                width: kStuSide,
                 child: Column(children: [
                   for (final w in side) ...[w, const SizedBox(height: AppSpace.md)],
                 ]),
@@ -271,7 +273,7 @@ class _StageList extends StatelessWidget {
     final facts = <String>[
       if ((e.duration ?? 0) > 0) countText(e.duration!, ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes'),
       countText(e.questionCount, ar1: 'سؤال واحد', ar2: 'سؤالان', arFew: '{n} أسئلة', arMany: '{n} سؤال', en1: '1 question', en: '{n} questions'),
-      if (stage == ScExamStage.handedIn && e.percentage != null)
+      if ((stage == ScExamStage.handedIn || e.submissionCount > 0 && !ongoing) && e.percentage != null)
         'sc_exam_best_score'.tr.replaceAll('{n}', e.percentage!.toStringAsFixed(0))
       else if ((e.maxSubmissions ?? 0) > 1 && e.submissionCount > 0)
         'sc_exam_attempt_of'.tr.replaceAll('{n}', '${e.submissionCount + (ongoing ? 0 : 1)}').replaceAll('{m}', '${e.maxSubmissions}')
@@ -281,7 +283,7 @@ class _StageList extends StatelessWidget {
     final (foot, tone) = _foot(e);
     final (label, action) = switch (stage) {
       ScExamStage.open when ongoing => ('sc_exam_continue'.tr, forward ? ScExamAction.hot : ScExamAction.ghost),
-      ScExamStage.open => ('sc_exam_start'.tr, ScExamAction.ghost),
+      ScExamStage.open => (e.submissionCount > 0 ? 'sc_exam_try_again'.tr : 'sc_exam_start'.tr, ScExamAction.ghost),
       ScExamStage.handedIn when e.canRetry => ('sc_exam_try_again'.tr, ScExamAction.ghost),
       ScExamStage.handedIn => ('sc_exam_see_result'.tr, ScExamAction.link),
       ScExamStage.closed => ('sc_exam_details'.tr, ScExamAction.link),
@@ -304,7 +306,7 @@ class _StageList extends StatelessWidget {
           : EntityLink(
               EntityRef(EntityKind.course, e.courseId, label: e.courseName!),
               key: ValueKey('md.exam.course.${e.id}'),
-              child: Text(e.courseName!, maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text([e.courseName!, ?e.teacherName].join('، '), maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
       facts: facts,
       foot: foot,
@@ -321,7 +323,7 @@ class _StageList extends StatelessWidget {
     final now = DateTime.now();
     switch (stage) {
       case ScExamStage.coming:
-        return ('sc_exam_opens_at'.tr.replaceAll('{t}', AppTime.dateTime(e.startDate!.toUtc())), ScFootTone.muted);
+        return ('sc_exam_opens_at'.tr.replaceAll('{t}', stuWhen(e.startDate!, time: true)), ScFootTone.muted);
       case ScExamStage.closed:
         return (e.isSubmissionsFrozen ? 'sc_exam_no_attempts_left'.tr : 'sc_exam_time_over'.tr, ScFootTone.muted);
       case ScExamStage.handedIn:
@@ -335,8 +337,8 @@ class _StageList extends StatelessWidget {
           return (countText(left.inMinutes.clamp(1, 59), ar1: 'باقي دقيقة', ar2: 'باقي دقيقتين', arFew: 'باقي {n} دقائق', arMany: 'باقي {n} دقيقة', en1: '1 minute left', en: '{n} minutes left'),
               ScFootTone.live);
         }
-        if (left.inHours < 48) return ('sc_exam_closes_at'.tr.replaceAll('{t}', AppTime.dateTime(end.toUtc())), ScFootTone.warn);
-        return ('sc_exam_closes_on'.tr.replaceAll('{t}', AppTime.date(end.toUtc())), ScFootTone.muted);
+        if (left.inHours < 48) return ('sc_exam_closes_at'.tr.replaceAll('{t}', stuWhen(end)), ScFootTone.warn);
+        return ('sc_exam_closes_on'.tr.replaceAll('{t}', stuWhen(end)), ScFootTone.muted);
     }
   }
 }

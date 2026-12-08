@@ -7,6 +7,8 @@ library;
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_education_app/features/live/room/student/student_live_parts.dart' show liveInitial;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_bidi.dart';
@@ -51,8 +53,8 @@ String chatRowTime(DateTime utc, {DateTime? now}) {
   final days = DateTime(today.year, today.month, today.day).difference(DateTime(local.year, local.month, local.day)).inDays;
   if (days <= 0) return AppTime.time(utc);
   if (days == 1) return 'chat_yesterday'.tr;
-  if (days < 7) return AppTime.date(utc, pattern: 'EEE');
-  return AppTime.date(utc, pattern: 'd/M/yy');
+  if (days < 7) return AppTime.date(utc, pattern: 'EEEE');
+  return AppTime.date(utc, pattern: local.year == today.year ? 'd MMM' : 'd/M/yy');
 }
 
 /// A date separator's words.
@@ -151,8 +153,11 @@ class _ToneAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: bg),
-      child: Text(name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase(),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color.lerp(bg, c.onHero, .14)!, bg]),
+      ),
+      child: Text(liveInitial(name),
           style: appText(size * 0.42, w: FontWeight.w700, c: fg)),
     );
   }
@@ -173,7 +178,7 @@ class ChatCountPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.pill)),
       alignment: Alignment.center,
-      child: Text(count > 99 ? '99+' : '$count', style: appText(11, w: FontWeight.w600, c: chatReadableOn(bg, c.onHero))),
+      child: Text(appDigits(count > 99 ? '99+' : '$count'), style: appText(11, w: FontWeight.w600, c: chatReadableOn(bg, c.onHero))),
     );
   }
 }
@@ -944,32 +949,34 @@ class ChatRequestsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final sun = c.kit.accent(AppAccent.sun);
+    // `.c1-req`: one sun strip, the words and the count
     return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(AppRadius.chip + 2),
+      color: sun.tint,
+      borderRadius: BorderRadius.circular(AppRadius.tile),
       child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.chip + 2),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + 2, vertical: 10),
-          child: Row(children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(color: c.primaryTint, shape: BoxShape.circle),
-              child: Icon(Icons.mark_email_unread_outlined, size: AppIconSize.lg, color: chatInk(c)),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text('chat_requests'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14.5, w: FontWeight.w600, c: c.textDark)),
-                const SizedBox(height: 2),
-                Text('chat_requests_sub'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w400, c: c.textMedium)),
-              ]),
-            ),
-            const SizedBox(width: AppSpace.xs),
-            ChatCountPill(count: count),
-          ]),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppTouch.min),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+            child: Row(children: [
+              Icon(Icons.mark_chat_unread_outlined, size: AppIconSize.md, color: c.textDark),
+              const SizedBox(width: AppSpace.xs),
+              Expanded(
+                child: Text('chat_requests'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w700, c: c.textDark)),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              Container(
+                constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: sun.color, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                child: Text(appDigits('$count'), style: appText(11.5, w: FontWeight.w700, c: chatReadableOn(sun.color, c.textDark))),
+              ),
+            ]),
+          ),
         ),
       ),
     );

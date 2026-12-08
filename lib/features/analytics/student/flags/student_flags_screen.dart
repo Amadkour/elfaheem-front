@@ -8,6 +8,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_responsive.dart';
+import 'package:flutter_education_app/features/exams/stu_exam_sit.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -67,6 +70,9 @@ class _View extends StatefulWidget {
 
 class _ViewState extends State<_View> {
   late int _tab = widget.initialTab.clamp(0, 1);
+
+  /// The tabs' share of a wide card's head (`.ex-rseg`).
+  static const double _tabsWide = 380;
   int? _course;
 
   void _practice(List<FlaggedQuestion> items) {
@@ -83,6 +89,10 @@ class _ViewState extends State<_View> {
     final total = p.review.length + p.read.length;
     final empty = !p.loading && p.error == null && total == 0;
 
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.desktop;
+    final start = empty || all.isEmpty
+        ? null
+        : AppButton.hot(label: 'sc_review_start'.tr, icon: Icons.play_arrow_rounded, onPressed: () => _practice(shown));
     final hero = AppHero(
       wipe: false,
       title: empty
@@ -94,12 +104,10 @@ class _ViewState extends State<_View> {
               arMany: '{n} سؤال تستاهل نظرة',
               en1: '1 question worth a look',
               en: '{n} questions worth a look')),
-      subtitle: empty ? 'sc_review_empty_sub'.tr : widget.courseTitle,
-      actions: [
-        if (!empty && all.isNotEmpty)
-          AppButton.hot(
-              label: 'sc_review_start'.tr, icon: Icons.play_arrow_rounded, onPressed: () => _practice(shown)),
-      ],
+      subtitle: empty ? 'sc_review_empty_sub'.tr : (widget.courseTitle ?? (wide ? 'sc_review_sub'.tr : null)),
+      // the button under the title on a phone, at the hero's end on a wide page
+      headAction: wide ? start : null,
+      actions: [if (!wide && start != null) start],
     );
 
     Widget card;
@@ -118,20 +126,18 @@ class _ViewState extends State<_View> {
         ),
       );
     } else {
-      card = AppCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AppTabs(
-            expand: true,
-            index: _tab,
-            onChanged: (i) => setState(() => _tab = i),
-            items: [
-              AppTabItem('sc_review_tab_saved'.tr, count: p.review.length),
-              AppTabItem('sc_review_tab_wrong'.tr, count: p.read.length),
-            ],
-          ),
-          if (courses.length > 1) ...[
-            const SizedBox(height: AppSpace.sm),
-            SingleChildScrollView(
+      final tabs = AppTabs(
+        expand: true,
+        index: _tab,
+        onChanged: (i) => setState(() => _tab = i),
+        items: [
+          AppTabItem(appDigits('${'sc_review_tab_saved'.tr}، ${p.review.length}')),
+          AppTabItem(appDigits('${'sc_review_tab_wrong'.tr}، ${p.read.length}')),
+        ],
+      );
+      final filter = courses.length < 2
+          ? null
+          : SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [
                 AppChip(label: 'sc_all'.tr, selected: _course == null, onTap: () => setState(() => _course = null)),
@@ -145,7 +151,18 @@ class _ViewState extends State<_View> {
                   ),
                 ],
               ]),
-            ),
+            );
+      card = AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (wide && filter != null)
+            Row(children: [
+              SizedBox(width: _tabsWide, child: tabs),
+              const SizedBox(width: AppSpace.md),
+              Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: filter)),
+            ])
+          else ...[
+            tabs,
+            if (filter != null) ...[const SizedBox(height: AppSpace.sm), filter],
           ],
           const SizedBox(height: AppSpace.md),
           AppWipeSwitcher(
@@ -164,7 +181,7 @@ class _ViewState extends State<_View> {
 
     return BasePage(
       appBar: AppHeader(title: 'sc_review_page_title'.tr),
-      width: AppWidth.reading,
+      width: AppWidth.wide,
       child: AppRefresh(
         onRefresh: p.load,
         child: ListView(
@@ -173,7 +190,7 @@ class _ViewState extends State<_View> {
           children: [
             AppHeroOverlap(
               hero: hero,
-              body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: card),
+              body: Padding(padding: EdgeInsets.symmetric(horizontal: wide ? AppSpace.lg : AppSpace.md), child: card),
             ),
           ],
         ),
@@ -220,10 +237,7 @@ class _Bank extends StatelessWidget {
         title: !enabled ? 'flag_disabled'.tr : (wrong ? 'flag_empty_read'.tr : 'flag_empty_review'.tr),
       );
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (var i = 0; i < items.length; i++) ...[
-        if (i > 0) const SizedBox(height: AppSpace.sm),
-        AppDeal(
+    Widget one(int i) => AppDeal(
           index: i,
           group: 'sc.review',
           child: ScFlaggedCard(
@@ -233,11 +247,27 @@ class _Bank extends StatelessWidget {
             question: items[i].title,
             yourAnswer: wrong ? items[i].lastWrongAnswer : null,
             rightAnswer: wrong ? items[i].correctAnswer : null,
+            note: items[i].at == null ? null : (wrong ? 'sc_review_wrong_at' : 'sc_review_saved_at').tr.replaceAll('{t}', stuAgo(items[i].at!)),
             onGotIt: onGotIt == null ? null : () => onGotIt!(items[i]),
           ),
-        ),
-      ],
-    ]);
+        );
+    // `.ex-rg`: two cards in a row on a wide page
+    return LayoutBuilder(builder: (context, box) {
+      final two = box.maxWidth >= Breakpoints.mobile;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < items.length; i += two ? 2 : 1) ...[
+          if (i > 0) const SizedBox(height: AppSpace.sm),
+          if (!two)
+            one(i)
+          else
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: one(i)),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(child: i + 1 < items.length ? one(i + 1) : const SizedBox.shrink()),
+            ]),
+        ],
+      ]);
+    });
   }
 }
 
@@ -251,6 +281,7 @@ class ScFlaggedCard extends StatelessWidget {
     required this.question,
     this.yourAnswer,
     this.rightAnswer,
+    this.note,
     this.onGotIt,
   });
 
@@ -259,6 +290,9 @@ class ScFlaggedCard extends StatelessWidget {
   final String question;
   final String? yourAnswer;
   final String? rightAnswer;
+
+  /// "Saved yesterday".
+  final String? note;
   final VoidCallback? onGotIt;
 
   @override
@@ -267,10 +301,9 @@ class ScFlaggedCard extends StatelessWidget {
     final sub = subjectColors(context, course);
     Widget answer(String label, String text, KitTone tone) => Container(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-          decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
-          child: Text('$label: $text',
-              textDirection: Helpers.textDirOf(text),
-              style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600)),
+          decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
+          // the label leads in the page's direction whatever the answer's own letters
+          child: ExamRichText('$label: \u2068$text\u2069', style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700)),
         );
     final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -290,7 +323,7 @@ class ScFlaggedCard extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: AppSpace.xs),
-        Text(question, textDirection: Helpers.textDirOf(question), style: AppType.tileTitle(context)),
+        ExamRichText(question, style: AppType.tileTitle(context).copyWith(fontSize: 16, height: 1.75, fontWeight: FontWeight.w700)),
         if (yourAnswer != null || rightAnswer != null) ...[
           const SizedBox(height: AppSpace.sm),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -298,12 +331,17 @@ class ScFlaggedCard extends StatelessWidget {
             if ((rightAnswer ?? '').isNotEmpty) answer('sc_review_right_answer'.tr, rightAnswer!, c.kit.ok),
           ]),
         ],
-        if (onGotIt != null) ...[
+        if (onGotIt != null || note != null) ...[
           const SizedBox(height: AppSpace.xs),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppButton.ghost(label: 'sc_review_got_it'.tr, icon: Icons.check_rounded, onPressed: onGotIt, size: AppButtonSize.sm),
-          ),
+          // `.ex-rcf`: when it was saved, "Got it" at the end
+          Row(children: [
+            Expanded(child: note == null ? const SizedBox.shrink() : Text(note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+            if (onGotIt != null)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AppTile.wideTrailing),
+                child: StuLink('sc_review_got_it'.tr, icon: Icons.check_rounded, ink: c.textDark, onTap: onGotIt),
+              ),
+          ]),
         ],
       ]);
     // Stu2Exams: a framed card with a tinted corner in the subject's colour
@@ -311,7 +349,7 @@ class ScFlaggedCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: c.cardBg,
-        borderRadius: BorderRadius.circular(AppRadius.cardWide),
+        borderRadius: BorderRadius.circular(AppRadius.tile + 2),
         border: Border.all(color: c.kit.line, width: AppBorder.strong),
       ),
       child: Stack(children: [
@@ -321,7 +359,7 @@ class ScFlaggedCard extends StatelessWidget {
           child: ExcludeSemantics(
             child: ClipPath(
               clipper: _CornerClip(Directionality.of(context)),
-              child: SizedBox(width: AppSpace.xxl + AppSpace.md, height: AppSpace.xxl + AppSpace.md, child: ColoredBox(color: sub.tone.tint)),
+              child: SizedBox(width: 56, height: 56, child: ColoredBox(color: sub.tone.tint)),
             ),
           ),
         ),

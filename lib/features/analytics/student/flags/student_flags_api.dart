@@ -68,6 +68,9 @@ class FlaggedQuestion {
   final double score;
   final String? lastWrongAnswer;
 
+  /// When it was saved (or last got wrong).
+  final DateTime? at;
+
   const FlaggedQuestion({
     required this.questionId,
     required this.examId,
@@ -80,6 +83,7 @@ class FlaggedQuestion {
     this.wrongCount = 0,
     this.score = 0,
     this.lastWrongAnswer,
+    this.at,
   });
 
   factory FlaggedQuestion.fromJson(Map<String, dynamic> j) => FlaggedQuestion(
@@ -94,6 +98,7 @@ class FlaggedQuestion {
     wrongCount: (j['wrong_count'] as num?)?.toInt() ?? 0,
     score: (j['score'] as num?)?.toDouble() ?? 0,
     lastWrongAnswer: j['last_wrong_answer'] as String?,
+    at: DateTime.tryParse('${j['updated_at'] ?? j['created_at'] ?? ''}'),
   );
 }
 

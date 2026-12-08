@@ -12,6 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
@@ -47,7 +48,11 @@ class GameFinishView extends StatelessWidget {
     this.onChallenge,
     this.onNext,
     this.rankToday,
+    this.onSignIn,
   });
+
+  /// A guest's way to keep the stars: the forward button, Play again moves to the links.
+  final VoidCallback? onSignIn;
 
   /// The next level or game when the play's data names one (an unlocked level): the forward button. Null = none, and
   /// Play again is the button.
@@ -206,7 +211,14 @@ class GameFinishView extends StatelessWidget {
               _GuestNote(text: gt('s9_guest_note')),
             ],
             const SizedBox(height: AppSpace.md),
-            if (onNext != null)
+            if (onSignIn != null)
+              AppButton.hot(
+                key: const ValueKey('games.finish.signin'),
+                label: 'c1_gm_signin'.tr,
+                expand: true,
+                onPressed: onSignIn,
+              )
+            else if (onNext != null)
               AppButton.hot(
                 key: const ValueKey('games.finish.next'),
                 label: gt('s9_next_level'),
@@ -258,7 +270,7 @@ class GameFinishView extends StatelessWidget {
 
   List<Widget> _links(BuildContext context) {
     final entries = <(String, String, VoidCallback)>[
-      if (onNext != null && onReplay != null) ('learn.result.replay', gt('s9_play_again'), onReplay!),
+      if ((onNext != null || onSignIn != null) && onReplay != null) ('learn.result.replay', gt('s9_play_again'), onReplay!),
       if (onReplay != null && onDone != null) ('learn.result.done', gt('s9_back'), onDone!),
       if (onBoard != null) ('games.finish.board', gt('s9_board_title'), onBoard!),
       if (onChallenge != null) ('games.finish.challenge', gt('s9_challenge'), onChallenge!),

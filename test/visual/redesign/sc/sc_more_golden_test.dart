@@ -10,6 +10,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/live/meeting_links.dart';
+import 'package:flutter_education_app/features/live/meeting_links_page.dart' show MeetingLinksPage;
+import 'package:flutter_education_app/features/payments/points/points_api.dart' show LivePlan;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/core/api_client.dart' show ApiErrorType, ApiException;
@@ -182,11 +185,30 @@ void main() {
         act: (t) async {
           final f = tap();
           // the invitation sits below the next card now: scroll to it first
-          if (name == 'sc_schedule_sheet_meeting') await t.dragUntilVisible(find.text(_t('مذاكرة الفيزياء', 'Physics revision')), find.byType(ListView).first, const Offset(0, -200));
+          if (name == 'sc_schedule_sheet_meeting') {
+            await t.ensureVisible(f);
+            await t.pump();
+          }
           await t.tap(f);
         },
       );
     }
+  });
+
+  testWidgets('meeting links', (tester) async {
+    await kitRender(
+      tester,
+      'sc_schedule_links',
+      () => MeetingLinksPage(
+        key: UniqueKey(),
+        role: 'student',
+        api: const _LinksApi(),
+        plan: () async => LivePlan.fromJson(const {'active': false, 'price_points': 100, 'days': 30, 'free_minutes': 15, 'balance': 40, 'daily_free_minutes': 60, 'daily_free_left': 25}),
+      ),
+      storage: storage,
+      modes: const [false],
+      langs: const ['ar'],
+    );
   });
 
   testWidgets('analysis', (tester) async {
@@ -216,4 +238,20 @@ void main() {
       grow: false,
     );
   });
+}
+
+class _LinksApi extends MeetingLinksApi {
+  const _LinksApi();
+
+  @override
+  Future<MeetingLinksData> load() async {
+    String at(int days, int hour) => DateTime.utc(DateTime.now().year, DateTime.now().month, DateTime.now().day + days, hour).toIso8601String();
+    return MeetingLinksData.fromJson({
+      'items': [
+        {'kind': 'meeting', 'ref_id': 1, 'title': 'غرفة المذاكرة', 'status': 'scheduled', 'starts_at': at(1, 16), 'ends_at': at(1, 17), 'is_host': true},
+        {'kind': 'meeting', 'ref_id': 2, 'title': 'مشروع العلوم', 'status': 'scheduled', 'starts_at': at(3, 17), 'ends_at': at(3, 18), 'is_host': true},
+        {'kind': 'session', 'ref_id': 3, 'title': 'مراجعة القدرات', 'status': 'scheduled', 'starts_at': at(5, 15), 'ends_at': at(5, 16), 'course_id': 4, 'subtitle': 'أ. خالد إبراهيم'},
+      ],
+    });
+  }
 }

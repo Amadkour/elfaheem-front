@@ -302,7 +302,7 @@ void main() {
     testWidgets('not enough points', (tester) async {
       await expectNoLayoutErrors(tester,
           () => sheet(LivePlanView(plan: plan(), nowUtc: now, insufficient: true, onSubscribe: () {}, onWallet: () {})),
-          act: (t) async => expect(find.byIcon(Icons.add_card_rounded), findsOneWidget));
+          act: (t) async => expect(find.textContaining(AppConfig.lang == 'ar' ? 'اشحن نقاط' : 'Buy points'), findsOneWidget));
     });
 
     testWidgets('active (extend) while busy', (tester) async {

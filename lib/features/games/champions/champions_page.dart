@@ -16,6 +16,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
@@ -51,9 +52,9 @@ String championsDaysText(int n) => countText(n,
 String championsCountdownText(Duration left) {
   if (left <= Duration.zero) return t('انتهت الفترة', 'This period has ended');
   final d = left.inDays, h = left.inHours % 24, m = left.inMinutes % 60;
-  if (d > 0) return t('تنتهي بعد $d ي $h س', 'Ends in $d d $h h');
-  if (h > 0) return t('تنتهي بعد $h س $m د', 'Ends in $h h $m min');
-  return t('تنتهي بعد ${m < 1 ? 1 : m} د', 'Ends in ${m < 1 ? 1 : m} min');
+  if (d > 0) return appDigits(t('تنتهي بعد $d ي $h س', 'Ends in $d d $h h'));
+  if (h > 0) return appDigits(t('تنتهي بعد $h س $m د', 'Ends in $h h $m min'));
+  return appDigits(t('تنتهي بعد ${m < 1 ? 1 : m} د', 'Ends in ${m < 1 ? 1 : m} min'));
 }
 
 /// What I still lack to enter, in one sentence (null = nothing).
@@ -201,7 +202,8 @@ class _HallOfChampionsPageState extends State<HallOfChampionsPage> {
   @override
   Widget build(BuildContext context) {
     final board = _tab == 2 ? null : _boards[_boardKey];
-    final past = _tab == 2 ? _past[_pastKey] : null;
+    // on a running board the last days' winners stand at the end (the daily page the chips came with)
+    final past = _tab == 2 ? _past[_pastKey] : _past['${_scope.id}|daily'];
     return SdArea(area: AppArea.games, child: BasePage(
       key: const ValueKey(kGamesChampionsKey),
       width: AppWidth.wide,
@@ -234,7 +236,7 @@ class _HallOfChampionsPageState extends State<HallOfChampionsPage> {
           error: (_tab == 2 ? past == null : board == null) ? _error : null,
           onRetry: _load,
           onRefresh: _refresh,
-          onMore: past != null && past.hasMore && !_loadingMore ? () => _loadPast(more: true) : null,
+          onMore: _tab == 2 && past != null && past.hasMore && !_loadingMore ? () => _loadPast(more: true) : null,
           now: DateTime.now().toUtc(),
           onPlay: () => Navigator.maybePop(context),
         ),
@@ -300,16 +302,18 @@ class HallOfChampionsView extends StatelessWidget {
       keys: const [ValueKey('champions.tab.0'), ValueKey('champions.tab.1'), ValueKey('champions.tab.2')],
       index: tab,
       onChanged: onTab,
+      expand: !wide,
     );
     final Widget? countdown = end == null || !end.isAfter(now)
         ? null
-        : Column(
+        : Wrap(
             key: const ValueKey('champions.countdown'),
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.xxs,
             children: [
               Text(t('تنتهي بعد', 'Ends in'), style: AppType.label(context).copyWith(color: context.colors.onHeroMuted, fontWeight: FontWeight.w700)),
-              const SizedBox(height: AppSpace.xxs),
               AppCountdown(until: end, onHero: true),
             ],
           );
@@ -349,7 +353,7 @@ class HallOfChampionsView extends StatelessWidget {
           : null,
       bottom: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         if (!wide) ...[
-          Align(alignment: AlignmentDirectional.centerStart, child: seg),
+          seg,
           if (countdown != null) ...[const SizedBox(height: AppSpace.sm), countdown],
           if (chips != null) const SizedBox(height: AppSpace.sm),
         ],
@@ -368,7 +372,11 @@ class HallOfChampionsView extends StatelessWidget {
       body = const [];
     } else {
       final main = ChampionStandingsView(standings: s, now: now, onPlay: onPlay);
-      final side = _RulesCard(standings: s);
+      final past = history?.items.take(4).toList() ?? const <ChampionPeriod>[];
+      final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        _RulesCard(standings: s),
+        if (past.isNotEmpty) ...[SizedBox(height: gap), _LastChampions(items: past)],
+      ]);
       body = [
         if (wide)
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -381,6 +389,51 @@ class HallOfChampionsView extends StatelessWidget {
     }
     final list = SdHeroList(hero: hero, width: AppWidth.wide, children: body);
     return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
+  }
+}
+
+/// `أبطال سابقون`: the last periods' first places, one line each.
+class _LastChampions extends StatelessWidget {
+  const _LastChampions({required this.items});
+
+  final List<ChampionPeriod> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final kit = c.kit;
+    return GmCard(
+      key: const ValueKey('champions.last'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        GmCardHead(title: t('الأبطال السابقون', 'Past winners')),
+        for (final p in items)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+            child: Row(children: [
+              Icon(Icons.workspace_premium_rounded, size: AppIconSize.md, color: p.winners.isEmpty ? c.textLight : kit.accent(AppAccent.sun).color),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(p.winners.isEmpty ? 'c1_gm_no_champ'.tr : (p.winners.first.isMe ? t('أنت', 'You') : p.winners.first.name),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                  Text(
+                    [
+                      if (p.start != null) AppTime.date(p.start!),
+                      if (p.winners.isEmpty) 'c1_gm_few'.tr else championsPointsText(p.winners.first.points),
+                    ].join(t('، ', ', ')),
+                    style: AppType.meta(context),
+                  ),
+                ]),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              GmTag(
+                text: p.kind == 'weekly' ? t('أسبوعي', 'Weekly') : t('يومي', 'Daily'),
+                tone: p.winners.isEmpty ? KitTone(c.textMedium, kit.track, c.textMedium) : kit.accent(p.kind == 'weekly' ? AppAccent.grape : AppAccent.sky),
+              ),
+            ]),
+          ),
+      ]),
+    );
   }
 }
 
@@ -508,16 +561,17 @@ class ChampionStandingsView extends StatelessWidget {
             icon: Icons.emoji_events_rounded,
             tone: AppBlockTone.gold,
             title: weekly ? t('لا بطل لهذا الأسبوع بعد', 'No champion this week yet') : t('لا بطل لليوم بعد', 'No champion today yet'),
-            message: t('ما اكتمل عدد اللاعبين بعد. العب الآن وكن أول من يدخل اللوحة.', 'Not enough players yet. Play now and be the first on the board.'),
+            message: s.minPlayers > 0
+                ? 'c1_gm_need_players'.tr.replaceAll('{n}', appNumber(s.minPlayers))
+                : t('العب الآن وكن أول من يدخل اللوحة.', 'Play now and be the first on the board.'),
             actionLabel: onPlay == null ? null : t('العب الآن', 'Play now'),
-            actionIcon: Icons.play_arrow_rounded,
             onAction: onPlay,
           ),
         )
       else
         GmCard(wash: pink.tint, child: ChampionsPodium(rows: s.podium)),
-      SizedBox(height: gap),
-      GmCard(
+      // nobody on the board and nothing of mine: the empty card says it all
+      if (s.items.isNotEmpty || me != null || !s.visible) ...[SizedBox(height: gap), GmCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           if (me != null)
             KeyedSubtree(
@@ -564,7 +618,7 @@ class ChampionStandingsView extends StatelessWidget {
                 me: r.isMe,
               ),
         ]),
-      ),
+      )],
     ]);
   }
 }
@@ -662,7 +716,7 @@ class _PodiumStep extends StatelessWidget {
     final first = place == 1;
     final phone = gmPhone(context);
     final name = row.name.isEmpty ? t('طالب', 'Student') : row.name;
-    final h = _heights[place]! * (phone ? 0.8 : 1);
+    final h = _heights[place]!;
     return Semantics(
       label: [t('المركز ${appNumber(place)}', 'Rank $place'), if (row.isMe) t('أنت', 'You') else name, championsPointsText(row.points)].join(', '),
       excludeSemantics: true,

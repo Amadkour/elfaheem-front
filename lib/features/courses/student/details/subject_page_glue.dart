@@ -210,6 +210,8 @@ Future<void> pushSubjectLessonsPage(
   required List<SubjectStep> Function(BuildContext context) steps,
   required int Function() done,
   required int Function() total,
+  Widget? attendance,
+  List<SubjectTool> tools = const [],
 }) {
   final p = context.read<CourseDetailProvider>();
   return Navigator.of(context).push(MaterialPageRoute<void>(
@@ -229,6 +231,8 @@ Future<void> pushSubjectLessonsPage(
             onNearEnd: prov.hasMoreSessions ? prov.loadMoreSessions : null,
             onBack: () => Navigator.of(ctx).maybePop(),
             onRefresh: prov.refresh,
+            attendance: attendance,
+            tools: tools,
           ),
         ),
       ),

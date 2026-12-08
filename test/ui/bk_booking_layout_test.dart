@@ -63,6 +63,7 @@ void main() {
     testWidgets('assistant on', (t) async => expectNoLayoutErrors(t, () => demoBotPanel()));
     testWidgets('assistant locked', (t) async => expectNoLayoutErrors(t, () => demoBotPanel(on: false)));
     testWidgets('schedule', (t) async => expectNoLayoutErrors(t, () => demoSchedulePanel()));
+    testWidgets('schedule, every subject', (t) async => expectNoLayoutErrors(t, () => demoSchedulePanel(others: true)));
   });
 
   testWidgets('the client wording: no subtitle under the question, فردي, عن بعد, never a count of classes', (t) async {

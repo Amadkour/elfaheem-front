@@ -4,7 +4,14 @@
 // ask (`needs_age`). Plain-values widgets (`GamesSettingsBody`, `AgeBandChoices`) + `show…` functions that wire them.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/games/core/game_input.dart';
+import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
+import 'package:flutter_education_app/features/games/learner/games_owl.dart';
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import 'package:flutter_education_app/core/share/external_link.dart';
@@ -57,7 +64,10 @@ class TanzilCredit extends StatelessWidget {
   }
 }
 
-/// The age-band choices (the once-only ask and the settings row).
+/// The band alone ("14–17"), for the settings' track.
+String ageBandShort(String band) => appDigits(band.replaceAll('-', '–'));
+
+/// The once-only ask's choices (Stu2Games `sheet-age`): four tiles two by two, the band over what it gives.
 class AgeBandChoices extends StatelessWidget {
   const AgeBandChoices({super.key, required this.value, required this.onChanged});
 
@@ -65,9 +75,63 @@ class AgeBandChoices extends StatelessWidget {
   final ValueChanged<String>? onChanged;
 
   @override
-  Widget build(BuildContext context) => Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        for (final b in kAgeBands)
-          AppChoiceChip(key: ValueKey('games.v4.age.$b'), label: ageBandLabel(b), selected: value == b, onTap: () => onChanged?.call(b)),
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final grape = c.kit.accent(AppAccent.grape);
+    Widget tile(String b) {
+      final on = value == b;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: Material(
+            color: on ? Color.alphaBlend(grape.tint.withValues(alpha: .4), c.cardBg) : c.cardBg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              side: BorderSide(color: on ? grape.color : c.kit.line, width: AppBorder.focus),
+            ),
+            child: InkWell(
+              key: ValueKey('games.v4.age.$b'),
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              onTap: () => onChanged?.call(b),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.md),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(ageBandShort(b), style: AppType.section(context).copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: AppSpace.xxs),
+                  Text('c1_gm_age_${b.startsWith('18') ? '18' : b.split('-').first}'.tr,
+                      textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textMedium)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < kAgeBands.length; i += 2) ...[
+        if (i > 0) const SizedBox(height: AppSpace.sm),
+        Row(children: [tile(kAgeBands[i]), const SizedBox(width: AppSpace.sm), tile(kAgeBands[i + 1])]),
+      ],
+    ]);
+  }
+}
+
+/// The ask's body with plain values: the owl, one line, the four bands.
+class AgeAskBody extends StatelessWidget {
+  const AgeAskBody({super.key, this.value, this.onChanged});
+
+  final String? value;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        const Center(child: GamesOwl(width: 88)),
+        const SizedBox(height: AppSpace.sm),
+        Text('c1_gm_age_sub'.tr, textAlign: TextAlign.center, style: AppType.body(context)),
+        const SizedBox(height: AppSpace.md),
+        AgeBandChoices(value: value, onChanged: onChanged),
       ]);
 }
 
@@ -99,38 +163,99 @@ class GamesSettingsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final list = reciters;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(t('القارئ', 'Reciter'), style: AppType.section(context)),
-      const SizedBox(height: AppSpace.xxs),
-      Text(t('بصوته تسمع الآيات في ألعاب القرآن. اضغط زر التشغيل لتسمع ٣ ثوانٍ.', 'You hear the ayat in the Quran games in this voice. Tap play for a 3 second sample.'),
-          style: AppType.meta(context)),
-      const SizedBox(height: AppSpace.sm),
+    final fb = GameFeedback.instance;
+    final sky = c.kit.accent(AppAccent.sky);
+    final label = AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark);
+    GameReciter? current;
+    for (final r in list ?? const <GameReciter>[]) {
+      if (r.key == selectedReciter) current = r;
+    }
+    String nameOf(GameReciter r) => t(r.nameAr.isEmpty ? r.nameEn : r.nameAr, r.nameEn.isEmpty ? r.nameAr : r.nameEn);
+    Widget ruled(Widget child) => DecoratedBox(
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
+          child: child,
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Text('c1_gm_reciter'.tr, style: label),
+      const SizedBox(height: AppSpace.xs),
       if (list == null)
-        const AppListSkeleton(items: 3, padding: EdgeInsets.zero)
+        const AppListSkeleton(items: 1, padding: EdgeInsets.zero)
       else if (list.isEmpty)
         Text(reciterError ?? t('لا قرّاء متاحون الآن', 'No reciters available now'), style: AppType.body(context))
-      else
-        for (final r in list)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.xs),
-            child: _ReciterRow(
-              key: ValueKey('games.v4.reciter.${r.key}'),
-              r: r,
-              selected: r.key == selectedReciter,
-              playing: sampling == r.key,
-              onTap: onReciter == null ? null : () => onReciter!(r),
-              onSample: r.sample == null || onSample == null ? null : () => onSample!(r),
-            ),
-          ),
+      else ...[
+        LayoutBuilder(builder: (context, box) {
+          final picker = AppDropdown<String>(
+            key: const ValueKey('games.v4.reciter'),
+            value: current?.key,
+            items: [for (final r in list) DropdownMenuItem(value: r.key, child: Text(nameOf(r)))],
+            onChanged: onReciter == null ? null : (k) => onReciter!(list.firstWhere((r) => r.key == k)),
+          );
+          if (current?.sample == null || onSample == null) return picker;
+          // a small phone with large text: the sample goes under the picker
+          final tight = box.maxWidth < MediaQuery.textScalerOf(context).scale(AppWidth.form.max / 2);
+          final sample = AppButton.ghost(
+            key: ValueKey('games.v4.sample.${current!.key}'),
+            label: 'c1_gm_sample'.tr,
+            icon: sampling == current.key ? Icons.graphic_eq_rounded : Icons.play_arrow_rounded,
+            expand: tight,
+            onPressed: () => onSample!(current!),
+          );
+          return tight
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [picker, const SizedBox(height: AppSpace.xs), sample])
+              : Row(children: [Expanded(child: picker), const SizedBox(width: AppSpace.xs), sample]);
+        }),
+      ],
       const SizedBox(height: AppSpace.md),
-      Text(t('الفئة العمرية', 'Age group'), style: AppType.section(context)),
+      Text(t('الفئة العمرية', 'Age group'), style: label),
       const SizedBox(height: AppSpace.xs),
       if (ageEditable)
-        AgeBandChoices(value: ageBand, onChanged: onAge)
+        AppTabs(
+          key: const ValueKey('games.v4.age.tabs'),
+          expand: true,
+          items: [for (final b in kAgeBands) AppTabItem(ageBandShort(b))],
+          index: math.max(0, kAgeBands.indexOf(ageBand ?? '')),
+          onChanged: (i) => onAge?.call(kAgeBands[i]),
+        )
       else
-        Text(ageBand == null ? t('غير محددة', 'Not set') : '${ageBandLabel(ageBand!)} · ${t('من بيانات حسابك', 'from your account')}',
+        Text(ageBand == null ? t('غير محددة', 'Not set') : '${ageBandLabel(ageBand!)}${t('، ', ', ')}${t('من بيانات حسابك', 'from your account')}',
             key: const ValueKey('games.v4.age.fixed'), style: AppType.body(context)),
+      const SizedBox(height: AppSpace.sm),
+      if (!gameSoundsOff())
+        ruled(ValueListenableBuilder<bool>(
+          valueListenable: fb.muted,
+          builder: (context, muted, _) => AppSwitchTile(
+            key: const ValueKey('games.settings.sound'),
+            title: 'c1_gm_sounds'.tr,
+            icon: muted ? Icons.volume_off_outlined : Icons.volume_up_outlined,
+            value: !muted,
+            onChanged: (on) => fb.setMuted(!on),
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+          ),
+        )),
+      if (gameTouchLikely())
+        ruled(ValueListenableBuilder<bool>(
+          valueListenable: fb.hapticsOn,
+          builder: (context, on, _) => AppSwitchTile(
+            key: const ValueKey('games.settings.haptics'),
+            title: 'v5_game_haptics'.tr,
+            icon: Icons.vibration_rounded,
+            value: on,
+            onChanged: fb.setHaptics,
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+          ),
+        )),
+      const SizedBox(height: AppSpace.sm),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+        decoration: BoxDecoration(color: sky.tint, borderRadius: AppRadius.controlAll),
+        child: Row(children: [
+          Icon(Icons.info_outline_rounded, size: AppIconSize.sm, color: sky.ink),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(child: Text('c1_gm_quran_quiet'.tr, style: AppType.label(context).copyWith(color: sky.ink))),
+        ]),
+      ),
       const SizedBox(height: AppSpace.md),
       Text(t('عن الألعاب', 'About'), style: AppType.section(context)),
       const SizedBox(height: AppSpace.xs),
@@ -177,56 +302,6 @@ class _Credit extends StatelessWidget {
           ),
         ]),
       );
-}
-
-class _ReciterRow extends StatelessWidget {
-  const _ReciterRow({super.key, required this.r, required this.selected, required this.playing, this.onTap, this.onSample});
-
-  final GameReciter r;
-  final bool selected, playing;
-  final VoidCallback? onTap, onSample;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final name = t(r.nameAr.isEmpty ? r.nameEn : r.nameAr, r.nameEn.isEmpty ? r.nameAr : r.nameEn);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: name,
-      excludeSemantics: true,
-      child: Material(
-        color: selected ? Color.alphaBlend(c.primary.withValues(alpha: 0.10), c.cardBg) : c.cardBg,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.cardAll,
-          side: BorderSide(color: selected ? c.primary : c.divider, width: selected ? AppBorder.strong : AppBorder.hairline),
-        ),
-        child: InkWell(
-          borderRadius: AppRadius.cardAll,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppTouch.primary),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(start: AppSpace.sm),
-              child: Row(children: [
-                Icon(selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: selected ? c.primary : c.textLight, size: AppIconSize.lg),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(child: Text(name, style: AppType.row(context))),
-                if (onSample != null)
-                  IconButton(
-                    key: ValueKey('games.v4.sample.${r.key}'),
-                    tooltip: t('اسمع عيّنة', 'Hear a sample'),
-                    constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-                    icon: Icon(playing ? Icons.graphic_eq_rounded : Icons.play_circle_rounded, color: c.primary),
-                    onPressed: onSample,
-                  ),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// The settings sheet: loads the reciters, saves the picks through [api].
@@ -322,26 +397,36 @@ class _SettingsHostState extends State<_SettingsHost> {
 /// The once-only age ask (`needs_age`): the band only. Returns the saved profile, or null when dismissed.
 Future<V4Profile?> showAgeBandAsk(BuildContext context, {GamesV4Api? api}) {
   final a = api ?? GamesV4Api();
-  return showAppSheet<V4Profile>(context, (ctx) {
-    return AppSheetContent(
-      title: t('كم عمرك؟', 'How old are you?'),
-      icon: Icons.cake_rounded,
-      children: [Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(t('نختار لك ألعابًا ومظهرًا يناسبان عمرك. نسألك مرة واحدة فقط.', 'We pick games and a look that fit your age. We ask only once.'),
-            style: AppType.body(ctx)),
-        const SizedBox(height: AppSpace.md),
-        AgeBandChoices(
-          value: null,
-          onChanged: (b) async {
-            try {
-              final p = await a.saveProfile(ageBand: b);
-              if (ctx.mounted) Navigator.of(ctx).pop(p);
-            } catch (e) {
-              showAppNotice(gamesErrorText(e), error: true);
-            }
-          },
-        ),
-      ])],
-    );
-  });
+  String? band;
+  var busy = false;
+  return showAppSheet<V4Profile>(
+    context,
+    (ctx) => StatefulBuilder(builder: (ctx, set) {
+      Future<void> save() async {
+        set(() => busy = true);
+        try {
+          final p = await a.saveProfile(ageBand: band);
+          if (ctx.mounted) Navigator.of(ctx).pop(p);
+        } catch (e) {
+          if (ctx.mounted) set(() => busy = false);
+          showAppNotice(gamesErrorText(e), error: true);
+        }
+      }
+
+      return AppSheetContent(
+        title: t('كم عمرك؟', 'How old are you?'),
+        children: [
+          AgeAskBody(value: band, onChanged: (b) => set(() => band = b)),
+          const SizedBox(height: AppSpace.lg),
+          AppButton.hot(
+            key: const ValueKey('games.v4.age.go'),
+            label: 'c1_gm_age_go'.tr,
+            expand: true,
+            busy: busy,
+            onPressed: band == null || busy ? null : save,
+          ),
+        ],
+      );
+    }),
+  );
 }

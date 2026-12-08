@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuFramed;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -25,7 +26,7 @@ class TeacherSeatDots extends StatelessWidget {
     final k = context.colors.kit;
     final shown = max.clamp(0, kMax);
     final filled = max <= 0 ? 0 : (shown * (taken / max)).round().clamp(0, shown);
-    final fill = color ?? k.warn.color;
+    final fill = color ?? k.warm;
     return ExcludeSemantics(
       child: Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
         for (var i = 0; i < shown; i++)
@@ -41,7 +42,10 @@ class TeacherSeatDots extends StatelessWidget {
 
 /// `.tc-sum`: label at the start, value at the end, a hairline between rows; [rows] first, then the schedule block.
 class PackageFactsTable extends StatelessWidget {
-  const PackageFactsTable({super.key, required this.rows, this.scheduleTitle, this.scheduleNote, this.schedule});
+  const PackageFactsTable({super.key, required this.rows, this.scheduleTitle, this.scheduleNote, this.schedule, this.classes = const []});
+
+  /// The first classes: the day, what it is about, the time. Drawn in place of the [schedule] sentence.
+  final List<(String, String, String)> classes;
 
   final List<(String, String)> rows;
 
@@ -77,6 +81,16 @@ class PackageFactsTable extends StatelessWidget {
         Text(scheduleNote ?? '', textAlign: TextAlign.end, style: AppType.meta(context).copyWith(color: c.textMedium)),
         fill: c.background,
       ));
+      for (final (day, what, time) in classes) {
+        children.add(Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+          child: Row(children: [
+            Expanded(flex: 2, child: Text(day, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
+            Expanded(flex: 4, child: Text(what, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium))),
+            if (time.isNotEmpty) ...[const SizedBox(width: AppSpace.xs), AppStatusBadge(label: time, tone: AppTone.neutral, dense: true)],
+          ]),
+        ));
+      }
       if (schedule != null) {
         children.add(line);
         children.add(Padding(
@@ -147,9 +161,9 @@ class PackageStateBox extends StatelessWidget {
     final c = context.colors;
     final k = c.kit;
     final KitTone accent = switch (tone) {
-      PackageBoxTone.on => k.warn,
+      PackageBoxTone.on => k.warmTone,
       PackageBoxTone.ok => k.ok,
-      PackageBoxTone.wait => k.partnerTone,
+      PackageBoxTone.wait => k.accent(AppAccent.sky),
       PackageBoxTone.plain => KitTone(c.textMedium, c.background, c.textMedium),
     };
     final tinted = tone != PackageBoxTone.plain;
@@ -199,7 +213,12 @@ class PackageStateBox extends StatelessWidget {
                 if (totalNote != null) Text(totalNote!, style: AppType.meta(context).copyWith(color: c.textMedium)),
               ]),
             ),
-            Flexible(child: Text(total!, textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.headline(context).copyWith(color: c.textDark))),
+            Flexible(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(total!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.headline(context).copyWith(color: c.textDark)),
+              ),
+            ),
           ]),
         ],
         if (primary != null) ...[const SizedBox(height: AppSpace.md), primary!],
@@ -229,7 +248,11 @@ class TeacherPackageRow extends StatelessWidget {
     required this.price,
     this.priceNote,
     this.onTap,
+    this.tone,
   });
+
+  /// The box of the sessions count; default the area's own tone.
+  final KitTone? tone;
 
   final String sessions, sessionsWord, title, meta, leftLabel, price;
   final String? priceNote;
@@ -241,7 +264,7 @@ class TeacherPackageRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final k = c.kit;
-    final scope = AppAreaScope.of(context).tone;
+    final scope = tone ?? AppAreaScope.of(context).tone;
     return Material(
       color: c.cardBg,
       borderRadius: BorderRadius.circular(AppRadius.tile),
@@ -330,7 +353,8 @@ class MyTeacherCard extends StatelessWidget {
         width: AppDashSize.avatarSm,
         height: AppDashSize.avatarSm,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: tone.color, borderRadius: BorderRadius.circular(AppRadius.tile)),
+        decoration: BoxDecoration(
+            color: tone.color, borderRadius: BorderRadius.circular(AppRadius.tile), boxShadow: AppShadow.button(context, tone.color)),
         child: Text(initial, style: AppType.section(context).copyWith(color: fg)),
       ),
       const SizedBox(width: AppSpace.sm),
@@ -355,9 +379,10 @@ class MyTeacherCard extends StatelessWidget {
         Text(nextText!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
       ],
     ]);
-    final message = onMessage == null
+    Widget? message(bool wide) => onMessage == null
         ? null
-        : AppButton.secondary(label: messageLabel ?? '', size: AppButtonSize.sm, icon: Icons.chat_bubble_outline_rounded, onPressed: onMessage);
+        : AppButton.secondary(
+            label: messageLabel ?? '', size: AppButtonSize.sm, icon: Icons.chat_bubble_outline_rounded, expand: !wide, onPressed: onMessage);
     return AppCard(
       onTap: onTap,
       child: LayoutBuilder(builder: (context, box) {
@@ -366,14 +391,106 @@ class MyTeacherCard extends StatelessWidget {
             Expanded(flex: 5, child: who),
             const SizedBox(width: AppSpace.md),
             Expanded(flex: 6, child: pack),
-            if (message != null) ...[const SizedBox(width: AppSpace.md), message],
+            if (message(true) case final m?) ...[const SizedBox(width: AppSpace.md), m],
           ]);
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           who,
           const SizedBox(height: AppSpace.sm),
           pack,
-          if (message != null) ...[const SizedBox(height: AppSpace.sm), Align(alignment: AlignmentDirectional.centerStart, child: message)],
+          if (message(false) case final m?) ...[const SizedBox(height: AppSpace.sm), m],
+        ]);
+      }),
+    );
+  }
+}
+
+/// "How would you like to study with him?" (Stu2Teachers `.tc-how`): with a group or one to one, each with the price of
+/// its cheapest open package, then Book. Plain values; drawn when the teacher has packages of at least one kind.
+class TeacherStudyChooser extends StatefulWidget {
+  const TeacherStudyChooser({super.key, required this.options, required this.onBook, this.subject, this.bookLabel = '', this.title = ''});
+
+  final List<TeacherStudyOption> options;
+  final ValueChanged<int> onBook;
+  final String? subject;
+  final String title, bookLabel;
+
+  @override
+  State<TeacherStudyChooser> createState() => _TeacherStudyChooserState();
+}
+
+class TeacherStudyOption {
+  const TeacherStudyOption({required this.icon, required this.title, required this.line, required this.price, this.priceNote = '', this.tag = ''});
+
+  final IconData icon;
+  final String title, line, price, priceNote, tag;
+}
+
+class _TeacherStudyChooserState extends State<TeacherStudyChooser> {
+  int _at = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = c.kit;
+    Widget option(int i) {
+      final o = widget.options[i];
+      final on = i == _at;
+      return Semantics(
+        button: true,
+        selected: on,
+        child: StuFramed(
+          key: ValueKey('teacher.study.$i'),
+          padding: AppSpace.card,
+          color: on ? k.warmTone.tint.withValues(alpha: .4) : null,
+          edge: on ? k.warm : null,
+          onTap: () => setState(() => _at = i),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              AppIconBox(icon: o.icon, tone: k.accent(i == 0 ? AppAccent.sky : AppAccent.grape)),
+              const Spacer(),
+              Icon(on ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: on ? k.warm : k.line),
+            ]),
+            AppSpace.gapXs,
+            Text(o.title, style: AppType.section(context)),
+            Text(o.line, style: AppType.meta(context).copyWith(color: c.textMedium)),
+            AppSpace.gapXs,
+            Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.end, children: [
+              Text(o.price, style: AppType.headline(context)),
+              if (o.priceNote.isNotEmpty) Text(o.priceNote, style: AppType.meta(context)),
+            ]),
+            if (o.tag.isNotEmpty) ...[AppSpace.gapXs, AppStatusBadge(label: o.tag, tone: AppTone.neutral, dense: true)],
+          ]),
+        ),
+      );
+    }
+
+    return AppCard(
+      title: widget.title,
+      action: widget.subject == null
+          ? null
+          : Align(alignment: AlignmentDirectional.centerEnd, child: AppStatusBadge(label: widget.subject!, tone: AppTone.gold, dense: true)),
+      child: LayoutBuilder(builder: (context, box) {
+        final wide = box.maxWidth >= 560;
+        final n = widget.options.length;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (wide && n > 1)
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = 0; i < n; i++) ...[if (i > 0) const SizedBox(width: AppSpace.md), Expanded(child: option(i))],
+              ]),
+            )
+          else
+            for (var i = 0; i < n; i++) ...[if (i > 0) AppSpace.gapSm, option(i)],
+          AppSpace.gapMd,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: wide ? 260 : double.infinity),
+              child: AppButton.hot(
+                  key: const ValueKey('teacher.study.book'), label: widget.bookLabel, expand: true, onPressed: () => widget.onBook(_at)),
+            ),
+          ),
         ]);
       }),
     );

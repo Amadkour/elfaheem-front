@@ -10,6 +10,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -55,6 +57,7 @@ class _QuranProgressPageState extends State<QuranProgressPage> {
   QuranMeta? _meta;
   QuranProgress? _progress;
   bool _selfLog = false;
+  List<QuranEntry> _waiting = const [];
   bool _loading = true;
   String? _error;
 
@@ -97,11 +100,13 @@ class _QuranProgressPageState extends State<QuranProgressPage> {
       final progress = _read();
       final settings = widget._source == _Source.mine ? _api.settings().then<bool>((s) => s.selfLog).catchError((_) => false) : Future.value(false);
       final m = await meta, p = await progress, self = await settings;
+      final waiting = widget._source == _Source.mine ? [for (final e in await QuranOutbox.pending()) QuranEntry.fromJson(e)] : const <QuranEntry>[];
       if (!mounted) return;
       setState(() {
         _meta = m;
         _progress = p;
         _selfLog = self;
+        _waiting = waiting;
         _loading = false;
       });
     } catch (e) {
@@ -151,6 +156,7 @@ class _QuranProgressPageState extends State<QuranProgressPage> {
                 mine: widget._source == _Source.mine,
                 title: _title,
                 onRecord: canRecord ? _record : null,
+                waiting: _waiting,
                 onRefresh: _load,
               ),
       ),
@@ -168,7 +174,10 @@ String quranDate(String? iso) {
 
 class QuranProgressView extends StatefulWidget {
   const QuranProgressView(
-      {super.key, required this.meta, required this.progress, this.mine = true, this.onRecord, this.onRefresh, this.title});
+      {super.key, required this.meta, required this.progress, this.mine = true, this.onRecord, this.onRefresh, this.title, this.waiting = const []});
+
+  /// The entries still on the device (no connection yet): the note on the hero and the first rows of the list.
+  final List<QuranEntry> waiting;
 
   /// The hero's title ("My memorization", or the student's name); null: the own page's words.
   final String? title;
@@ -236,7 +245,7 @@ class _QuranProgressViewState extends State<QuranProgressView> {
             for (var j = 1; j <= 30; j++)
               SizedBox(
                 width: side,
-                height: side.clamp(AppTouch.min, AppTouch.primary * 2),
+                height: side.clamp(AppTouch.min, AppTouch.primary),
                 child: _JuzTile(juz: j, percent: p.juz[j] ?? 0, selected: j == _juz, onTap: () => setState(() => _juz = j)),
               ),
           ]);
@@ -262,7 +271,7 @@ class _QuranProgressViewState extends State<QuranProgressView> {
         ]),
         const SizedBox(height: AppSpace.xs),
         for (var i = 0; i < juzSurahs.length; i++) ...[
-          if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: k.line),
+          if (i > 0) const StuDashLine(),
           _JuzSurahRow(surah: juzSurahs[i], progress: p.surahs[juzSurahs[i].number], mine: widget.mine),
         ],
       ]),
@@ -271,16 +280,26 @@ class _QuranProgressViewState extends State<QuranProgressView> {
       juzCard,
       AppCard(
         title: t('آخر ما سُجّل', 'Recent entries'),
-        child: p.recent.isEmpty
+        child: p.recent.isEmpty && widget.waiting.isEmpty
             ? Text(t('لا تسجيلات بعد.', 'No entries yet.'), style: AppType.body(context).copyWith(color: c.textMedium))
             : Column(children: [
+                for (final w in widget.waiting) ...[QuranEntryRow(entry: w, meta: m, pending: true), AppSpace.gapXs],
                 for (var i = 0; i < p.recent.length; i++) ...[
-                  if (i > 0) Divider(height: AppBorder.hairline, color: c.divider),
+                  if (i > 0) AppSpace.gapXs,
                   QuranEntryRow(entry: p.recent[i], meta: m),
                 ],
               ]),
       ),
     ];
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final record = widget.onRecord == null
+        ? null
+        : AppButton.hot(
+            key: const ValueKey('quran.record'),
+            label: widget.mine ? t('سجّل ما حفظت', 'Log what I memorized') : t('سجّل تسميعاً', 'Record a recitation'),
+            icon: Icons.add_rounded,
+            onPressed: widget.onRecord,
+          );
     final hero = AppHero(
       title: widget.title ?? t('تقدّمي في الحفظ', 'My memorization'),
       wipe: false,
@@ -296,18 +315,12 @@ class _QuranProgressViewState extends State<QuranProgressView> {
       ],
       subtitle: appDigits(t('${p.memorizedTotal} من ${p.totalAyahs} آية، ${p.juzDone} من 30 جزء كامل',
           '${p.memorizedTotal} of ${p.totalAyahs} ayahs, ${p.juzDone} of 30 juz complete')),
-      actions: [
-        if (widget.onRecord != null)
-          AppButton.hot(
-            key: const ValueKey('quran.record'),
-            label: widget.mine ? t('سجّل ما حفظت', 'Log what I memorized') : t('سجّل تسميعاً', 'Record a recitation'),
-            icon: Icons.add_rounded,
-            onPressed: widget.onRecord,
-          ),
-      ],
+      // beside the title on a wide page, under it on a phone
+      headAction: wide ? record : null,
+      actions: [if (!wide && record != null) record],
+      bottom: widget.waiting.isEmpty ? null : _WaitingNote(count: widget.waiting.length),
     );
-    final wideCols = MediaQuery.sizeOf(context).width >= Breakpoints.contentMax;
-    final ordered = wideCols ? [Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 3, child: cards[0]), const SizedBox(width: AppSpace.md), Expanded(flex: 2, child: cards[1])])] : cards;
+    final ordered = [StuTwoColumns(main: [cards[0]], side: [cards[1]])];
     final list = ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
       AppHeroOverlap(
         hero: hero,
@@ -320,6 +333,38 @@ class _QuranProgressViewState extends State<QuranProgressView> {
       ),
     ]);
     return widget.onRefresh == null ? list : AppRefresh(onRefresh: widget.onRefresh!, child: list);
+  }
+}
+
+/// "Two entries wait for the network" on the hero.
+class _WaitingNote extends StatelessWidget {
+  const _WaitingNote({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final sun = context.colors.kit.accent(AppAccent.sun);
+    return Container(
+      key: const ValueKey('quran.waiting'),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+      decoration: BoxDecoration(color: sun.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: Row(children: [
+        Icon(Icons.wifi_off_rounded, size: AppIconSize.sm, color: sun.ink),
+        AppSpace.gapXs,
+        Expanded(
+          child: Text(
+              countText(count,
+                  ar1: 'تسجيل واحد بانتظار الاتصال. نرسله فور عودته.',
+                  ar2: 'تسجيلان بانتظار الاتصال. نرسلهما فور عودته.',
+                  arFew: '${appNumber(count)} تسجيلات بانتظار الاتصال. نرسلها فور عودته.',
+                  arMany: '${appNumber(count)} تسجيلاً بانتظار الاتصال. نرسلها فور عودته.',
+                  en1: '1 entry waits for the network. We send it as soon as it is back.',
+                  en: '${appNumber(count)} entries wait for the network. We send them as soon as it is back.'),
+              style: AppType.label(context).copyWith(color: sun.ink, fontWeight: FontWeight.w700)),
+        ),
+      ]),
+    );
   }
 }
 
@@ -377,8 +422,8 @@ class _JuzSurahRow extends StatelessWidget {
     final (label, tone) = done
         ? (t('كاملة', 'Complete'), k.ok)
         : mem > 0
-            ? (mine ? t('بدأت فيها', 'Begun') : t('بدأ فيها', 'Begun'), k.accent(AppAccent.sun))
-            : (mine ? t('ما بدأت', 'Not begun') : t('ما بدأ', 'Not begun'), KitTone(c.textMedium, c.inputBg, c.textMedium));
+            ? (appPercent(mem * 100 / total, decimals: 0), k.accent(AppAccent.sun))
+            : (mine ? t('ما بدأت', 'Not begun') : t('ما بدأ', 'Not begun'), KitTone(c.textMedium, k.track, c.textMedium));
     return Semantics(
       label: '${surah.name}: $mem / $total',
       child: ExcludeSemantics(
@@ -432,7 +477,7 @@ class _JuzTile extends StatelessWidget {
     final k = c.kit;
     final done = percent >= 100;
     final f = (percent / 100).clamp(0.0, 1.0);
-    final r = BorderRadius.circular(AppRadius.card);
+    final r = BorderRadius.circular(AppRadius.control);
     // Stu2Quran memo: a whole juz is filled in the ok tone, a begun one fills from the bottom in its tint, the picked
     // one wears a heavy edge
     return Semantics(
@@ -483,27 +528,38 @@ class QuranEntryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final e = entry;
-    final range = '${t('الآيات', 'Ayahs')} ${appNumber(e.fromAyah)}–${appNumber(e.toAyah)}';
-    final day = quranDate(e.recordedAt);
+    final k = c.kit;
+    final raw = e.recordedAt ?? '';
+    final at = DateTime.tryParse(raw.isEmpty || RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(raw) ? raw : '${raw}Z');
+    final whole = e.fromAyah == 1 && e.toAyah == (meta.surah(e.surah)?.ayahs ?? -1);
+    final title =
+        '${quranGoalLabel(e.kind)}: ${meta.surahName(e.surah)} ${whole ? t('كاملة', '(whole)') : '${appNumber(e.fromAyah)}–${appNumber(e.toAyah)}'}';
+    final sub = pending
+        ? t('نرسله فور عودة الاتصال', 'Sent as soon as the network is back')
+        : [if (at != null) stuAgo(at), if ((e.note ?? '').isNotEmpty) e.note!].join('، ');
+    final tone = pending ? k.accent(AppAccent.sun) : (e.kind == 'revision' ? k.warmTone : k.accent(AppAccent.mint));
+    // Stu2Quran memo: a toned box, what was logged, when, and the grade at the end
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          Expanded(
-            child: Text(meta.surahName(e.surah), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+      child: Row(children: [
+        AppIconBox(
+            icon: pending ? Icons.wifi_off_rounded : (e.kind == 'revision' ? Icons.mic_none_rounded : Icons.add_rounded), tone: tone),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+            if (sub.isNotEmpty) Text(sub, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+          ]),
+        ),
+        if (pending || e.grade != null) ...[
+          const SizedBox(width: AppSpace.xs),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppTile.wideTrailing),
+            child: AppStatusBadge(
+                label: pending ? t('بانتظار الاتصال', 'Waiting') : quranGradeLabel(e.grade!),
+                tone: pending ? AppTone.warning : (e.grade! >= 4 ? AppTone.success : AppTone.neutral),
+                dense: true),
           ),
-          if (day.isNotEmpty) Text(day, style: AppType.meta(context).copyWith(color: c.textMedium)),
-        ]),
-        const SizedBox(height: AppSpace.xxs),
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text(range, style: AppType.meta(context).copyWith(color: c.textMedium)),
-          AppStatusBadge(label: quranGoalLabel(e.kind), tone: AppTone.brand, dense: true),
-          if (e.grade != null) AppStatusBadge(label: quranGradeLabel(e.grade!), tone: e.grade! >= 4 ? AppTone.success : AppTone.neutral, dense: true),
-          if (pending) AppStatusBadge(label: t('بانتظار الاتصال', 'Waiting to send'), tone: AppTone.warning, icon: Icons.cloud_upload_rounded, dense: true),
-        ]),
-        if ((e.note ?? '').isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xxs),
-          Text(e.note!, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
         ],
       ]),
     );

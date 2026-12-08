@@ -482,6 +482,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
         plan: _plan,
         amount: fees.total,
         currencySymbol: currencySymbol,
+        courseTitle: AppConfig.lang == 'ar' ? course.titleAr : course.titleEn,
       ),
     ));
     if (result == true) setStep(EnrollStep.pending); // never instantly confirmed — a teacher must review it
