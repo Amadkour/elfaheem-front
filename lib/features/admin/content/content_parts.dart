@@ -19,6 +19,7 @@ import 'package:flutter_education_app/features/hubs/sources_page.dart' show Qura
 import 'package:flutter_education_app/features/nahw/admin/nahw_exercise_draft.dart' show nahwKindName, nahwStageName;
 
 import '../adm_kit.dart';
+import '../admin_common.dart' show t;
 import 'bank_frame.dart';
 import 'content_words.dart';
 
@@ -99,7 +100,7 @@ class ContentSacredText extends StatelessWidget {
           Text(hadith!.text, textDirection: TextDirection.rtl, textAlign: TextAlign.right, style: AppType.body(context).copyWith(color: c.textDark)),
         if ((hadith?.grade ?? '').isNotEmpty) ...[
           AppSpace.gapXs,
-          Text(hadith!.grade, style: AppType.meta(context)),
+          Text('${t('الدرجة', 'Grade')}: ${contentHadithGrade(hadith!.grade)}', style: AppType.meta(context)),
         ],
         if (ayah != null) QuranSourceLine(source: ayah.attribution),
       ]),

@@ -35,9 +35,14 @@ const kContentActions = ['create', 'update', 'delete', 'restore', 'review', 'rev
 
 String _table(String t) => contentWord('cm_tb_$t', t);
 
-/// "Edited: Reminder 12".
-String contentRevisionTitle(ContentRevision r) =>
-    '${contentWord('cm_a_${r.action}', r.action)}: ${contentWord('cm_tb1_${r.table}', _table(r.table))} ${r.table == 'hub_switches' ? '' : appDigits(r.rowId)}'.trim();
+/// "Edited: Reminder, Surah Ash-Sharh, ayah 5"; its number when the server does not say what it is about.
+String contentRevisionTitle(ContentRevision r) {
+  final what = contentWord('cm_tb1_${r.table}', _table(r.table)), about = r.label.text;
+  // a reference's numbers follow the app; a question or a title keeps its own
+  final own = const {'reminders', 'quran_notes'}.contains(r.table) ? appDigits(about) : about;
+  return '${contentWord('cm_a_${r.action}', r.action)}: '
+      '${about.isNotEmpty ? '$what${AppConfig.lang == 'ar' ? '، ' : ', '}$own' : r.table == 'hub_switches' ? what : '$what ${appDigits(r.rowId)}'}';
+}
 
 class ContentHistoryPage extends StatefulWidget {
   const ContentHistoryPage({super.key, this.table, this.rowId, this.api});
@@ -167,7 +172,7 @@ class _ContentHistoryPageState extends State<ContentHistoryPage> {
       title: contentRevisionTitle(r),
       line: [
         r.actorName.isEmpty ? 'cm_by_system'.tr : r.actorName,
-        if (r.table == 'hub_switches') r.rowId else if (r.action == 'update' && fields.isNotEmpty) fields.take(4).join(sep),
+        if (r.table != 'hub_switches' && r.action == 'update' && fields.isNotEmpty) fields.take(4).join(sep),
       ].join(sep),
       end: r.at == null ? null : Text(mdAgo(r.at), style: AppType.meta(context)),
       selected: split && r.id == open,
@@ -259,7 +264,8 @@ class ContentRevisionPane extends StatefulWidget {
 
 class _ContentRevisionPaneState extends State<ContentRevisionPane> {
   /// Columns that say nothing to a person.
-  static const _quiet = {'id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'rev', 'content_hash', 'seed_key'};
+  static const _quiet = {'id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'rev', 'content_hash', 'seed_key', 'edited_by_admin',
+    'reviewed_by', 'ref', 'source_key'};
 
   bool _busy = false;
 
@@ -288,9 +294,8 @@ class _ContentRevisionPaneState extends State<ContentRevisionPane> {
         AdmFactGrid(facts: [
           AdmFact(label: 'cm_f_who'.tr, value: r.actorName.isEmpty ? 'cm_by_system'.tr : r.actorName),
           AdmFact(label: 'cm_f_version'.tr, value: appNumber(r.rev)),
-          if (r.table == 'hub_switches') AdmFact(label: 'cm_f_key'.tr, value: r.rowId, ltr: true),
         ]),
-        if ((r.note ?? '').isNotEmpty) AdmFact(label: 'cm_f_note'.tr, value: r.note!),
+        if ((r.note ?? '').isNotEmpty) AdmFact(label: 'cm_f_note'.tr, value: contentRevisionNote(r.note!), whole: true),
         if (changes.isNotEmpty) AdmSecHeading(title: 'cm_what_changed'.tr),
         for (final e in changes)
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [

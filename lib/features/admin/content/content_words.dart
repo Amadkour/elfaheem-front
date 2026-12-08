@@ -8,6 +8,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/features/hubs/admin_content.dart';
 import 'package:flutter_education_app/features/hubs/hubs_json.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_education_app/features/hubs/quran_hub.dart' show QuranHu
 import 'package:flutter_education_app/features/nahw/admin/nahw_admin_api.dart' show NahwAdminApi, nahwAdminErrorText;
 import 'package:flutter_education_app/features/nahw/admin/nahw_exercise_draft.dart' show kNahwEditableKinds, nahwKindName, nahwStageName;
 
+import '../admin_common.dart' show t;
 import '../governance/admin_perms.dart';
 
 /// The right of the whole content manager. The server checks it too.
@@ -49,6 +51,13 @@ String contentTable(ContentBank b) => switch (b) {
 
 /// 'cm_x' in words, or [fallback] when a newer server names something this app does not know.
 String contentWord(String key, String fallback) => translation.containsKey(key) ? key.tr : fallback;
+
+/// The bank stores the grade as a word of the hadith sciences in Latin letters.
+String contentHadithGrade(String g) => switch (g.trim().toLowerCase()) {
+      'sahih' => t('صحيح', 'Sahih'),
+      'hasan' => t('حسن', 'Hasan'),
+      _ => g,
+    };
 
 String contentStatusName(String s) => contentWord('cm_v_status_$s', s);
 
@@ -251,5 +260,26 @@ String contentValueText(String field, Object? v) {
     final t = HubText(hubStr(v['ar']), hubStr(v['en']));
     return t.isEmpty ? [for (final e in v.entries) if (e.value is! Map && e.value is! List) '${e.value}'].join('، ') : t.text;
   }
+  if (field.endsWith('_at')) {
+    final at = hubUtc(v);
+    if (at != null) return appDigits(AppTime.dateTime(at));
+  }
+  if (field == 'platforms_off') {
+    return switch ('$v') {
+      'android' => t('أندرويد', 'Android'),
+      'ios' => t('آيفون', 'iPhone'),
+      'web' => t('المتصفح', 'Web'),
+      _ => '$v',
+    };
+  }
   return contentWord('cm_v_${field}_$v', '$v');
+}
+
+/// The server's note on a revert ("#3 before: why") in words; any other note as it is.
+String contentRevisionNote(String note) {
+  final m = RegExp(r'^#(\d+) (before|after)(?:: ([\s\S]*))?$').firstMatch(note.trim());
+  if (m == null) return note;
+  final n = appDigits(m[1]!);
+  final what = m[2] == 'before' ? t('تراجُع عن التغيير رقم $n', 'Change $n was undone') : t('رجوع إلى النسخة رقم $n', 'Version $n was brought back');
+  return [what, if ((m[3] ?? '').trim().isNotEmpty) m[3]!.trim()].join(AppConfig.lang == 'ar' ? '، ' : ', ');
 }

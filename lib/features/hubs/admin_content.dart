@@ -105,6 +105,7 @@ class ContentRevision {
     this.note,
     this.actorId,
     this.actorName = '',
+    this.label = const HubText('', ''),
     this.revertible = false,
     this.changes = const {},
     this.before,
@@ -123,6 +124,7 @@ class ContentRevision {
       note: hubStrN(m['note']),
       actorId: hubIntN(actor['id']),
       actorName: hubStr(actor['name']),
+      label: HubText.fields(m, 'label'),
       revertible: m['revertible'] == true,
       changes: {for (final e in hubMap(m['changes']).entries) e.key: (before: hubMap(e.value)['before'], after: hubMap(e.value)['after'])},
       before: m['before'] is Map ? hubMap(m['before']) : null,
@@ -132,6 +134,9 @@ class ContentRevision {
 
   final int id, rev;
   final String table, rowId;
+
+  /// What the change is about: the question, a title, an ayah by its reference ('' from an older server).
+  final HubText label;
 
   /// `create` | `update` | `delete` | `restore` | `review` | `revert` | `import`.
   final String action;
