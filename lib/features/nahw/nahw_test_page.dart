@@ -136,7 +136,7 @@ NahwResultCard nahwTestCard(NahwHubResult r, {VoidCallback? onAgain, VoidCallbac
         ? 'nh_test_opened'.tr.replaceAll('{l}', next.title.text)
         : r.passed
             ? (next == null ? 'nh_test_last' : 's7q_res_high_msg').tr
-            : 'nh_test_need'.tr.replaceAll('{p}', appDigits('${r.passPercent}')),
+            : appDigits('nh_test_need'.tr.replaceAll('{p}', '${r.passPercent}')),
     againLabel: 'nh_test_again'.tr,
     onReplay: r.passed ? null : onAgain,
     onNext: opened ? onLeave : null,
@@ -176,7 +176,7 @@ class NahwTestIntro extends StatelessWidget {
         padding: AppSpace.card,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           line(Icons.quiz_outlined, nahwQuestionsText(x.questions)),
-          line(Icons.flag_outlined, 'nh_test_pass'.tr.replaceAll('{p}', appDigits('${x.passPercent}'))),
+          line(Icons.flag_outlined, appDigits('nh_test_pass'.tr.replaceAll('{p}', '${x.passPercent}'))),
           line(Icons.fact_check_outlined, 'nh_test_end'.tr),
           if (x.bestPercent != null) line(Icons.emoji_events_outlined, 'sd_nahw_best'.tr.replaceAll('{n}', appDigits('${x.bestPercent}'))),
           if (error != null) ...[

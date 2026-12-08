@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/hubs/nahw_hub.dart';
@@ -218,11 +219,11 @@ class _RuleRow extends StatelessWidget {
           ],
         ),
         if (rule.summary.trim().isNotEmpty)
-          Text(rule.summary, textDirection: TextDirection.rtl, style: AppType.meta(context).copyWith(color: c.textMedium, height: 1.8)),
+          Text(rule.summary, textDirection: TextDirection.rtl, style: AppType.meta(context).copyWith(color: c.textMedium, height: 1.8, fontFamilyFallback: AppFonts.fallback)),
         Row(children: [
           Expanded(
             child: Semantics(
-              label: 'nh_mastery'.tr.replaceAll('{p}', appDigits('${m.percent}')),
+              label: appDigits('nh_mastery'.tr.replaceAll('{p}', '${m.percent}')),
               child: AppProgressBar(value: m.percent / 100, max: 1),
             ),
           ),

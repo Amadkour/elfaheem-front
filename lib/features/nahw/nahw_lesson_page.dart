@@ -23,6 +23,7 @@ import 'package:flutter_education_app/core/offline/sync/outbox.dart';
 import 'package:flutter_education_app/core/offline/sync/sync_engine.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show AppWidthBox, Breakpoints;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -1068,7 +1069,7 @@ class NahwRoundView extends StatelessWidget {
                         : t('ليست هذه، وإليك السبب', 'Not this one: here is why'),
                 explanation: g.correct
                     ? why
-                    : [t('الإجابة الصح: ${nahwAnswerText(exercise)}', 'The right answer: ${nahwAnswerText(exercise)}'), if (why.isNotEmpty) why]
+                    : [t('الإجابة الصحيحة: ${nahwAnswerText(exercise)}', 'The right answer: ${nahwAnswerText(exercise)}'), if (why.isNotEmpty) why]
                         .join('\n'),
               ),
               if (g.correct) const Positioned.fill(child: SlCelebration()),
@@ -1123,7 +1124,7 @@ class _NahwPoint extends StatelessWidget {
         child: Icon(text.contains('؟') ? Icons.help_outline_rounded : Icons.check_rounded, size: AppIconSize.sm, color: set.ink),
       ),
       const SizedBox(width: AppSpace.sm),
-      Expanded(child: Text(text, style: AppType.bodyStrong(context).copyWith(color: context.colors.textDark, height: 1.7))),
+      Expanded(child: Text(text, style: AppType.bodyStrong(context).copyWith(color: context.colors.textDark, height: 1.8, fontFamilyFallback: AppFonts.fallback))),
     ]);
   }
 }

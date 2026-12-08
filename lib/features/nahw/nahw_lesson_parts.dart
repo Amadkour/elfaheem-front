@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show AutoDirText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/games/bases/stage_kit.dart' show quranFontGate, quranTextStyle;
@@ -27,7 +28,7 @@ Widget _rule(BuildContext context) => Padding(
       child: Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: context.colors.divider),
     );
 
-TextStyle _noteStyle(BuildContext context) => AppType.body(context).copyWith(color: context.colors.textDark, height: 1.9);
+TextStyle _noteStyle(BuildContext context) => AppType.body(context).copyWith(color: context.colors.textDark, height: 1.9, fontFamilyFallback: AppFonts.fallback);
 
 class NahwExamplesCard extends StatelessWidget {
   const NahwExamplesCard({super.key, required this.examples, this.attribution});
@@ -109,6 +110,8 @@ class NahwAyahExample extends StatelessWidget {
                       ),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Text(w, style: quranTextStyle(size, color: appInkOn(context, c.textDark, tone.tint))),
+                        // a kasra of the Quran font hangs below its line
+                        const SizedBox(height: AppSpace.sm),
                         NahwRoleTag(role: e.role, fill: tone.ink),
                       ]),
                     )

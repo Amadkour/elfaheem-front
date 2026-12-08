@@ -305,15 +305,18 @@ class NahwLevelsView extends StatelessWidget {
     // a narrow phone puts the pill under the heading
     final head = Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
       Semantics(header: true, child: Text('sd_nahw_lessons'.tr, style: AppType.section(context))),
-      if (mine != null)
-        AppTabs(
-          key: const ValueKey('nahw.mine'),
-          hug: true,
-          items: [AppTabItem(path == null ? t('لصفّي', 'For my grade') : 'nh_my_stage'.tr), AppTabItem(t('كل المستويات', 'Every level'))],
-          index: mine! ? 0 : 1,
-          onChanged: (i) => onMine?.call(i == 0),
-        ),
-      ?stage,
+      // the pill and the stage stay together at the end of a wide row
+      Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
+        if (mine != null)
+          AppTabs(
+            key: const ValueKey('nahw.mine'),
+            hug: true,
+            items: [AppTabItem(path == null ? t('لصفّي', 'For my grade') : 'nh_my_stage'.tr), AppTabItem(t('كل المستويات', 'Every level'))],
+            index: mine! ? 0 : 1,
+            onChanged: (i) => onMine?.call(i == 0),
+          ),
+        ?stage,
+      ]),
     ]);
     final List<Widget> body;
     if (list == null) {

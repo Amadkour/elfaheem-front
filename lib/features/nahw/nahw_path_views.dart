@@ -16,6 +16,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show AutoDirText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
@@ -273,7 +274,7 @@ class _Why extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(t('لماذا؟', 'Why?'), style: AppType.label(context).copyWith(color: c.textDark)),
-            AutoDirText(text, style: AppType.body(context).copyWith(color: c.textDark, height: 1.9)),
+            AutoDirText(text, style: AppType.body(context).copyWith(color: c.textDark, height: 1.9, fontFamilyFallback: AppFonts.fallback)),
           ]),
         ),
       ]),
@@ -747,7 +748,7 @@ class _NahwResultTileState extends State<NahwResultTile> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(
-                        '${t('التمرين ${widget.number}', 'Exercise ${widget.number}')} · ${_kindName(e.kind)} · $verdict',
+                        '${appDigits(t('التمرين ${widget.number}', 'Exercise ${widget.number}'))} · ${_kindName(e.kind)} · $verdict',
                         style: AppType.meta(context),
                       ),
                       // a tall line: an ellipsis clips what stands outside the line box, harakat first
@@ -791,7 +792,7 @@ class _NahwResultTileState extends State<NahwResultTile> {
                         decoration: BoxDecoration(color: c.primaryWash, borderRadius: AppRadius.cardAll),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           Text(t('الشرح', 'Explanation'), style: AppType.label(context).copyWith(color: c.textDark)),
-                          AutoDirText(why, style: AppType.body(context).copyWith(color: c.textDark, height: 1.9)),
+                          AutoDirText(why, style: AppType.body(context).copyWith(color: c.textDark, height: 1.9, fontFamilyFallback: AppFonts.fallback)),
                         ]),
                       ),
                     ],

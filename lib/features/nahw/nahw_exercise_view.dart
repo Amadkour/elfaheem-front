@@ -10,7 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitTone;
+import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show AutoDirText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale, appMotionOff;
@@ -322,7 +322,7 @@ class NahwRoleTag extends StatelessWidget {
           role,
           textAlign: TextAlign.center,
           textDirection: TextDirection.rtl,
-          style: AppType.meta(context).copyWith(color: appInkOnFill(context, fill), fontWeight: FontWeight.w700, height: 1.5),
+          style: AppType.meta(context).copyWith(color: appInkOnFill(context, fill), fontWeight: FontWeight.w700, height: 1.5, fontFamilyFallback: AppFonts.fallback),
         ),
       );
 }
@@ -499,7 +499,7 @@ class NahwCaseEndingView extends StatelessWidget {
               ],
             ]),
             ),
-            if (role != null) NahwRoleTag(role: role, fill: c.kit.accent(nahwRoleAccent(role)).ink),
+            if (role != null) NahwRoleTag(role: '$word: $role', fill: c.kit.accent(nahwRoleAccent(role)).ink),
           ]),
         ),
       ),

@@ -302,7 +302,12 @@ class NahwRuleMovesCard extends StatelessWidget {
                 ]),
               ),
               const SizedBox(width: AppSpace.sm),
-              Flexible(child: AppStatusBadge(label: nahwStateText(r.after.state), accent: nahwStateAccent(r.after.state))),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: AppStatusBadge(label: nahwStateText(r.after.state), accent: nahwStateAccent(r.after.state)),
+                ),
+              ),
             ]),
           ),
         ],

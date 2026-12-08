@@ -290,7 +290,7 @@ class NahwLevelTestRow extends StatelessWidget {
     final best = x.bestPercent == null ? null : 'sd_nahw_best'.tr.replaceAll('{n}', appDigits('${x.bestPercent}'));
     final sub = x.passed
         ? (best ?? '')
-        : [nahwQuestionsText(x.questions), best ?? 'nh_test_pass'.tr.replaceAll('{p}', appDigits('${x.passPercent}'))].join(sep);
+        : [nahwQuestionsText(x.questions), best ?? appDigits('nh_test_pass'.tr.replaceAll('{p}', '${x.passPercent}'))].join(sep);
     final tone = x.passed ? kit.ok : AppAreaScope.of(context).tone;
     final r = BorderRadius.circular(AppRadius.tile);
     return Semantics(
