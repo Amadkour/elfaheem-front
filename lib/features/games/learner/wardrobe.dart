@@ -515,7 +515,7 @@ class WardrobeView extends StatelessWidget {
                     width: w,
                     child: _ItemCard(
                       item: i,
-                      worn: equipped[i.slot] == i.key,
+                      worn: equipped[i.slot] == i.key, other: tryOn[i.slot] != null && tryOn[i.slot] != i.key,
                       tried: tryOn[i.slot] == i.key,
                       coins: coins,
                       onTry: () => onTry?.call(i),
@@ -636,11 +636,15 @@ class _ItemCard extends StatelessWidget {
     required this.item,
     required this.worn,
     required this.tried,
+    this.other = false,
     required this.coins,
     this.onTry,
   });
   final V4CosmeticItem item;
   final bool worn, tried;
+
+  /// Another piece of this slot is on the owl now: this one, worn or not, is not the picked tile.
+  final bool other;
   final int coins;
   final VoidCallback? onTry;
 
@@ -651,7 +655,7 @@ class _ItemCard extends StatelessWidget {
     final grape = kit.accent(AppAccent.grape);
     final lock = item.locked;
     final locked = lock != null && !item.owned;
-    final on = worn || tried;
+    final on = tried || (worn && !other);
     final phone = gmPhone(context);
     final box = phone ? 50.0 : 64.0;
     final (glyph, tone) = cosmeticGlyph(context, item);

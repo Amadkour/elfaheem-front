@@ -97,7 +97,7 @@ class AgeBandChoices extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.md),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(ageBandShort(b), style: AppType.section(context).copyWith(fontWeight: FontWeight.w700)),
+                  Text(ageBandShort(b), style: AppType.section(context).copyWith(fontSize: 22, fontWeight: FontWeight.w700)),
                   const SizedBox(height: AppSpace.xxs),
                   Text('c1_gm_age_${b.startsWith('18') ? '18' : b.split('-').first}'.tr,
                       textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textMedium)),

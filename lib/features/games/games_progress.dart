@@ -370,7 +370,7 @@ class _BestResults extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         GmCardHead(title: t('أفضل نتائجي', 'My best results'), trailing: Text(t('لكل لعبة', 'Per game'), style: AppType.meta(context))),
         for (final (i, g) in games.indexed) ...[
-          if (i > 0) const SizedBox(height: AppSpace.md),
+          if (i > 0) const SizedBox(height: AppSpace.lg),
           _GameRow(row: g, tone: tones[i % tones.length]),
         ],
       ]),
