@@ -15,15 +15,18 @@ import 'package:flutter_education_app/features/hubs/sources_page.dart' show Qura
 import 'package:flutter_education_app/features/quran/memo/plan_list_page.dart';
 import 'package:flutter_education_app/features/quran/memo/plan_sheet.dart';
 import 'package:flutter_education_app/features/quran/memo/plan_text.dart';
+import 'package:flutter_education_app/features/quran/quran_api.dart' show QuranApi;
 import 'package:flutter_education_app/features/quran/quran_doors.dart';
-import 'package:flutter_education_app/features/quran/quran_models.dart' show QuranMeta;
+import 'package:flutter_education_app/features/quran/quran_models.dart' show QuranFilters, QuranMeta, QuranTeacherList;
 import 'package:flutter_education_app/features/quran/quran_progress.dart';
+import 'package:flutter_education_app/features/quran/quran_tab.dart';
 import 'package:flutter_education_app/features/quran/reader/quran_index_page.dart';
 import 'package:flutter_education_app/features/quran/reader/quran_place.dart';
 import 'package:flutter_education_app/features/quran/reader/quran_reader_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/fake_api.dart';
 import 'layout_harness.dart';
 
 final Map<String, dynamic> _fx = jsonDecode(File('test/fixtures/hubs/quran_reader.json').readAsStringSync()) as Map<String, dynamic>;
@@ -51,6 +54,11 @@ QuranMemoPlan _plan(int id, {String scope = 'surah', int from = 112, int to = 11
       daysLeft: state == 'active' ? 6 : null,
     );
 
+class _Teachers extends QuranApi {
+  @override
+  Future<QuranTeacherList> teachers(QuranFilters f) async => const QuranTeacherList(items: [], total: 0);
+}
+
 /// The server in memory.
 class _Hub extends QuranHubApi {
   _Hub({List<QuranMemoPlan>? plans}) : items = plans ?? [];
@@ -60,6 +68,12 @@ class _Hub extends QuranHubApi {
   List<QuranMemoPlan> items;
   final log = <String>[];
   bool enabled = true;
+  bool hubFails = false;
+
+  @override
+  Future<QuranHubState> hub() async => hubFails ? throw ApiException(statusCode: 500, message: 'x') : QuranHubState(enabled: enabled);
+  @override
+  Future<QuranHubProgress> progress() async => QuranHubProgress.fromJson(const {'surahs': [], 'juz': [], 'recent': [], 'total_ayahs': 6236});
 
   T _answer<T>(String call, T Function() f) {
     log.add(call);
@@ -240,6 +254,53 @@ void main() {
       await _pump(t, ListView(children: [QuranHubOffCard(onTurnOn: () => on++)]));
       await _tap(t, 'quran.hub.switch');
       expect(on, 1);
+    });
+
+    group('the tab', () {
+      late FakeApi fake;
+      setUp(() {
+        mockRequestPlugins();
+        fake = FakeApi({}, latency: Duration.zero)..install();
+      });
+      tearDown(() => fake.uninstall());
+
+      Finder door(String d) => find.byKey(ValueKey('quran.door.$d'));
+
+      testWidgets('off: reading and teachers stay, the switch brings the rest, nothing is written down', (t) async {
+        final hub = _Hub()..enabled = false;
+        await _pump(t, QuranTab(api: _Teachers(), hub: hub), scaffold: false);
+        expect(find.byType(QuranHubOffCard), findsOneWidget);
+        expect(door('read'), findsOneWidget);
+        expect(door('teachers'), findsOneWidget);
+        expect(door('memo'), findsNothing);
+        expect(door('games'), findsNothing);
+        final before = (await SharedPreferences.getInstance()).getKeys();
+        await _tap(t, 'quran.hub.switch');
+        expect(hub.log, ['hub true']);
+        expect(find.byType(QuranHubOffCard), findsNothing);
+        expect(door('memo'), findsOneWidget);
+        expect(door('games'), findsOneWidget);
+        expect(door('review'), findsNothing, reason: 'U3b has no page behind it yet');
+        expect((await SharedPreferences.getInstance()).getKeys(), before);
+        await _close(t);
+      });
+
+      testWidgets('the state failed to load: the doors are there, no switch', (t) async {
+        await _pump(t, QuranTab(api: _Teachers(), hub: _Hub()..hubFails = true), scaffold: false);
+        expect(find.byType(QuranHubOffCard), findsNothing);
+        expect(door('memo'), findsOneWidget);
+        await _close(t);
+      });
+
+      testWidgets('a platform switch hides its door', (t) async {
+        AppConfig.disableList = ['quran.memorize', 'student_tab_games'];
+        addTearDown(() => AppConfig.disableList = []);
+        await _pump(t, QuranTab(api: _Teachers(), hub: _Hub()), scaffold: false);
+        expect(door('read'), findsOneWidget);
+        expect(door('memo'), findsNothing);
+        expect(door('games'), findsNothing);
+        await _close(t);
+      });
     });
   });
 

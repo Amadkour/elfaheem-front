@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/chrome_button.dart' show ChromeIconButton;
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
 import 'package:flutter_education_app/features/games/paths/path_player.dart';
 import 'package:flutter_education_app/features/hubs/quran_hub.dart';
@@ -133,7 +134,7 @@ class _ReaderState extends State<_Reader> {
 Widget _reader(QuranPlace place, String key) => _area(
       _Reader(place, QuranPassage.fromJson(_fx[key])),
       quranPlaceTitle(place, _index),
-      actions: [AppIconButton(icon: Icons.toc_rounded, tooltip: 'hub_q_index'.tr, onPressed: () {})],
+      actions: [ChromeIconButton(icon: Icons.toc_rounded, label: 'hub_q_index'.tr, onTap: () {})],
     );
 
 void main() {
@@ -213,7 +214,7 @@ void main() {
               onSurah: (_) {},
               onRecord: _f,
             ),
-            translate('quran_my_progress'));
+            AppConfig.lang == 'ar' ? 'تقدّمي في الحفظ' : 'My memorization');
       },
       storage: _storage,
     );

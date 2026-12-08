@@ -23,6 +23,7 @@ import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/chrome_button.dart' show ChromeIconButton;
 import 'package:flutter_education_app/features/games/bases/stage_kit.dart' show quranFontGate;
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
 import 'package:flutter_education_app/features/games/paths/path_kit.dart';
@@ -207,7 +208,7 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
           title: quranPlaceTitle(_place, _index),
           actions: [
             if (!off)
-              AppIconButton(key: const ValueKey('quran.read.contents'), icon: Icons.toc_rounded, tooltip: 'hub_q_index'.tr, onPressed: _contents),
+              ChromeIconButton(key: const ValueKey('quran.read.contents'), icon: Icons.toc_rounded, label: 'hub_q_index'.tr, onTap: _contents),
           ],
         ),
         child: SafeArea(
