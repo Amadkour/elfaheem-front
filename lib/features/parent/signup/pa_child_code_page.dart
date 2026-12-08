@@ -206,7 +206,7 @@ class _PaChildCodeBlockState extends State<PaChildCodeBlock> {
           child: AppButton.secondary(
             key: ValueKey('pa.code.new.${widget.childId}'),
             label: 'pa_code_new'.tr,
-            icon: Icons.refresh_rounded,
+            glyph: 'refresh',
             busy: _busy,
             onPressed: _busy ? null : _newCode,
           ),

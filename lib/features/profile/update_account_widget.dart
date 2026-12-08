@@ -386,7 +386,7 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
         children: [
           if (!changed) Text('no_changes_yet'.tr, style: AppType.meta(context)),
           AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.of(context).maybePop()),
-          AppButton.primary(label: 'save_changes'.tr, icon: Icons.check_rounded, busy: _saving, onPressed: changed ? _save : null),
+          AppButton.primary(label: 'save_changes'.tr, glyph: 'tick', busy: _saving, onPressed: changed ? _save : null),
         ],
       ),
     );
@@ -643,7 +643,7 @@ class _DocumentsTabView extends StatelessWidget {
                 // a browser's own file picker already offers the camera and the photos
                 if (!kIsWeb) ...[
                   Expanded(
-                    child: _DropTile(
+                    child: T2bDropZone(
                       icon: Icons.photo_camera_outlined,
                       label: ar ? 'الكاميرا' : 'Camera',
                       onTap: () => docs.pickAndUploadRequired(requiredTypeId: next.typeId, source: ImageSource.camera, email: email),
@@ -651,7 +651,7 @@ class _DocumentsTabView extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpace.xs),
                   Expanded(
-                    child: _DropTile(
+                    child: T2bDropZone(
                       icon: Icons.image_outlined,
                       label: ar ? 'الصور' : 'Photos',
                       onTap: () => docs.pickAndUploadRequired(requiredTypeId: next.typeId, source: ImageSource.gallery, email: email),
@@ -660,7 +660,7 @@ class _DocumentsTabView extends StatelessWidget {
                   const SizedBox(width: AppSpace.xs),
                 ],
                 Expanded(
-                  child: _DropTile(
+                  child: T2bDropZone(
                     icon: Icons.description_outlined,
                     label: ar ? 'ملف' : 'File',
                     onTap: () => docs.pickAndUploadRequiredFile(next.typeId, email: email),
@@ -687,66 +687,6 @@ class _DocumentsTabView extends StatelessWidget {
 }
 
 /// A dashed tile that takes a file (Tea2Account docs): a glyph, its name, an optional quiet line.
-class _DropTile extends StatelessWidget {
-  const _DropTile({required this.icon, required this.label, required this.onTap, this.line});
-
-  final IconData icon;
-  final String label;
-  final String? line;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Semantics(
-      button: true,
-      child: CustomPaint(
-        foregroundPainter: _DashEdge(c.textLight.withValues(alpha: .6)),
-        child: Material(
-          color: c.kit.well,
-          borderRadius: BorderRadius.circular(AppRadius.tile),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.md),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, size: AppIconSize.md, color: c.textDark),
-                const SizedBox(height: AppSpace.xxs),
-                Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
-                if (line != null) Text(line!, textAlign: TextAlign.center, style: AppType.meta(context)),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DashEdge extends CustomPainter {
-  _DashEdge(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final pen = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = AppBorder.strong;
-    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(AppRadius.tile)));
-    for (final m in path.computeMetrics()) {
-      for (double at = 0; at < m.length; at += AppSpace.xs + AppSpace.xxs) {
-        canvas.drawPath(m.extractPath(at, at + AppSpace.xs), pen);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashEdge old) => old.color != color;
-}
-
 // ═════════════════════════════════════════════════════════════════════════════
 // _FormCard — the actual fields + save button (used in both layouts)
 // ═════════════════════════════════════════════════════════════════════════════
@@ -952,7 +892,7 @@ class _TeacherDocumentsManagerState extends State<_TeacherDocumentsManager> {
         ),
 
         const SizedBox(height: 10),
-        _DropTile(
+        T2bDropZone(
           icon: Icons.add_rounded,
           label: 'add_custom_document'.tr,
           line: Helpers.AppConfig.lang == 'ar' ? 'PDF أو صورة' : 'PDF or a picture',
@@ -1010,7 +950,7 @@ class _ManagedRequirementRow extends StatelessWidget {
         key: ValueKey('edit.doc.${requirement.typeId}.upload'),
         size: AppButtonSize.sm,
         label: doc == null ? 'upload_document'.tr : 't3_doc_upload_new'.tr,
-        icon: Icons.upload_rounded,
+        glyph: 'uploadup',
         onPressed: () => _showPicker(context),
       );
     } else if (doc.isApproved) {
@@ -1018,7 +958,7 @@ class _ManagedRequirementRow extends StatelessWidget {
         key: ValueKey('edit.doc.${requirement.typeId}.view'),
         size: AppButtonSize.sm,
         label: 't3_doc_view'.tr,
-        icon: Icons.visibility_outlined,
+        glyph: 'eye',
         onPressed: () => openExternalLink(doc.fileUrl, webOnlyWindowName: '_blank'),
       );
     } else {
@@ -1026,7 +966,7 @@ class _ManagedRequirementRow extends StatelessWidget {
         key: ValueKey('edit.doc.${requirement.typeId}.replace'),
         size: AppButtonSize.sm,
         label: 't3_doc_replace'.tr,
-        icon: Icons.upload_rounded,
+        glyph: 'uploadup',
         onPressed: () => _showPicker(context),
       );
     }
@@ -1073,7 +1013,7 @@ class _ManagedRequirementRow extends StatelessWidget {
           if (doc != null && !uploading)
             AppIconButton(
               key: ValueKey('edit.doc.${requirement.typeId}.delete'),
-              icon: Icons.delete_outline_rounded,
+              glyph: 'trash',
               tooltip: 'delete_document'.tr,
               onPressed: () => docs.deleteDocument(doc.id, email: email),
             ),
@@ -1547,7 +1487,7 @@ class _TeacherPhotoRow extends StatelessWidget {
                 key: const ValueKey('edit.photo.change'),
                 size: AppButtonSize.sm,
                 label: 'change'.tr,
-                icon: Icons.photo_camera_outlined,
+                glyph: 'camera',
                 onPressed: () => _pick(context),
               ),
               if (onRemove != null && _hasPicture)

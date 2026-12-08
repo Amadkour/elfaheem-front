@@ -312,7 +312,7 @@ class ParentPulseHero extends StatelessWidget {
     final report = AppButton.hot(
       key: const ValueKey('pa.today.report'),
       label: 'pa_full_report'.tr,
-      icon: Icons.bar_chart_rounded,
+      glyph: 'chart',
       expand: !wide,
       onPressed: onOpenReport,
     );
@@ -382,7 +382,7 @@ class ParentInsightsCard extends StatelessWidget {
       title: 'pa_needs_title'.tr,
       action: insights.isEmpty ? null : Flexible(flex: 0, child: AppStatusBadge(label: appDigits('${insights.length}'), tone: AppTone.warning)),
       child: insights.isEmpty
-          ? AppTile(icon: Icons.check_rounded, tone: context.colors.kit.ok, title: 'pa_all_clear'.tr)
+          ? AppTile(glyph: 'tick', tone: context.colors.kit.ok, title: 'pa_all_clear'.tr)
           : PaStack(gap: AppSpace.sm, children: [
               for (final i in insights)
                 _InsightTile(
@@ -422,7 +422,7 @@ class _InsightTile extends StatelessWidget {
       child: LayoutBuilder(builder: (context, box) {
         final inline = box.maxWidth >= Breakpoints.mobile * .6;
         return Row(crossAxisAlignment: inline ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
-          AppIconBox(icon: _insightIcon(insight), tone: parentInsightTone(context, insight)),
+          paIconBox(_insightIcon(insight), tone: parentInsightTone(context, insight)),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: inline || button == null
@@ -841,7 +841,7 @@ class _SubjectRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
       child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        AppIconBox(icon: parentSubjectIcon(s.name), tone: tone),
+        paIconBox(parentSubjectIcon(s.name), tone: tone),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

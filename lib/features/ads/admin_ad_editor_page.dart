@@ -201,7 +201,7 @@ class _AdminAdEditorPageState extends State<AdminAdEditorPage> {
           AppButton.primary(
             key: const ValueKey('sup_ad_editor.approve'),
             label: 'a2e_ads_approve_publish'.tr,
-            icon: Icons.check_rounded,
+            glyph: 'tick',
             busy: _busy,
             onPressed: _busy ? null : _approve,
           ),
@@ -209,7 +209,7 @@ class _AdminAdEditorPageState extends State<AdminAdEditorPage> {
           AppButton.primary(
             key: const ValueKey('sup_ad_editor.save'),
             label: _ad == null ? 'a2e_ads_publish'.tr : 'save'.tr,
-            icon: Icons.check_rounded,
+            glyph: 'tick',
             busy: _busy,
             onPressed: _busy ? null : _save,
           ),

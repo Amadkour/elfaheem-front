@@ -22,6 +22,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/messaging/notification/notifications_provider.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
@@ -50,6 +51,9 @@ class PaKid {
 
 /// The children of the switcher and the one picked (null = all).
 class PaKids extends ChangeNotifier {
+  /// "Add a child" for a pushed page's switcher (the dashboard sets it; null = off).
+  VoidCallback? onAdd;
+
   List<PaKid> _kids = const [];
   int? _selected;
 
@@ -115,6 +119,15 @@ Color? paStatusDot(BuildContext context, String? status) {
     'quiet' => kit.lock,
     _ => null,
   };
+}
+
+/// The kit's line drawing of [icon] when there is one (the design's `.k-ic`), else the icon itself.
+Widget paIcon(IconData icon, {required double size, required Color color}) => kitIcon(icon, size: size, color: color);
+
+/// [AppIconBox] with the line drawing of [icon] when there is one.
+Widget paIconBox(IconData icon, {KitTone? tone, double size = AppDashSize.glyph}) {
+  final glyph = kitGlyphOf(icon);
+  return glyph == null ? AppIconBox(icon: icon, tone: tone, size: size) : AppIconBox(glyph: glyph, tone: tone, size: size);
 }
 
 /// Wraps a pushed page in the parent's accent (the hero, tiles and buttons follow it).
@@ -195,7 +208,10 @@ class PaTextLink extends StatelessWidget {
 
 /// A child's initial on the child's accent.
 class PaKidAvatar extends StatelessWidget {
-  const PaKidAvatar({super.key, required this.id, required this.name, this.size = AppChip.avatar});
+  const PaKidAvatar({super.key, required this.id, required this.name, this.size = AppChip.avatar, this.ring = false});
+
+  /// The glass ring around it on a hero.
+  final bool ring;
 
   final int id;
   final String name;
@@ -212,6 +228,7 @@ class PaKidAvatar extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
+          boxShadow: ring ? [BoxShadow(color: context.colors.heroGlassBorder, spreadRadius: AppSpace.xxs)] : null,
           gradient: LinearGradient(
             begin: AlignmentDirectional.topStart,
             end: AlignmentDirectional.bottomEnd,
@@ -520,7 +537,7 @@ class PaSwitcherBand extends StatelessWidget {
       kids: list,
       selected: allSelected ? null : (selectedId ?? (kids == null ? shared?.selected : null)),
       showAll: showAll && list.isNotEmpty,
-      onAdd: onAdd,
+      onAdd: onAdd ?? shared?.onAdd,
       onHero: !wide,
       onSelect: onSelect ?? (id) => shared?.select(id),
     );
@@ -635,8 +652,8 @@ class PaStep extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(
-          width: AppTouch.min - AppSpace.xs,
-          height: AppTouch.min - AppSpace.xs,
+          width: AppSpace.xl,
+          height: AppSpace.xl,
           alignment: Alignment.center,
           decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [set.btnA, set.btnB])),
           child: Text(appDigits('$n'), style: appText(AppIconSize.sm, w: FontWeight.w700, c: set.btnFg)),
@@ -661,7 +678,7 @@ class PaSheetHead extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        AppIconBox(icon: icon, tone: tone),
+        paIconBox(icon, tone: tone),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -687,7 +704,7 @@ class PaNote extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(color: c.kit.well, borderRadius: BorderRadius.circular(AppRadius.tile)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: AppIconSize.md, color: set.ink),
+        paIcon(icon, size: AppIconSize.md, color: set.ink),
         const SizedBox(width: AppSpace.xs),
         Expanded(child: Text(text, style: AppType.meta(context).copyWith(color: c.textMedium))),
       ]),
@@ -752,18 +769,18 @@ class PaActionChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.pill),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+          padding: const EdgeInsets.symmetric(vertical: (AppTouch.min - AppChip.height) / 2),
           child: Container(
-            constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+            constraints: const BoxConstraints(minHeight: AppChip.height),
+            padding: EdgeInsets.symmetric(horizontal: paWide(context) ? AppSpace.sm : AppSpace.xs),
             decoration: BoxDecoration(
               color: c.cardBg,
               borderRadius: BorderRadius.circular(AppRadius.pill),
               border: Border.all(color: c.kit.line, width: AppBorder.strong),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: AppIconSize.sm, color: c.textDark),
-              const SizedBox(width: AppSpace.xxs + AppSpace.hair),
+              paIcon(icon, size: AppIconSize.sm, color: c.textDark),
+              const SizedBox(width: AppSpace.xxs),
               Flexible(
                 child: Text(label,
                     maxLines: 1,
@@ -772,7 +789,7 @@ class PaActionChip extends StatelessWidget {
               ),
               if (locked) ...[
                 const SizedBox(width: AppSpace.xxs + AppSpace.hair),
-                Icon(Icons.lock_outline_rounded, size: AppIconSize.xs, color: c.textDark),
+                KitLineIcon('lock', size: AppIconSize.xs, color: c.textDark),
               ],
             ]),
           ),
@@ -816,6 +833,20 @@ class PaDashedAdd extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A dashed frame around an optional pick (Pa2More `.cp-att`).
+class PaDashedBox extends StatelessWidget {
+  const PaDashedBox({super.key, required this.color, required this.child});
+
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        foregroundPainter: _DashedRRect(color: color, radius: AppRadius.tile),
+        child: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs), child: child),
+      );
 }
 
 class _DashedRRect extends CustomPainter {
@@ -967,7 +998,7 @@ class PaGlassButton extends StatelessWidget {
                   mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    if (i != null) ...[Icon(i, size: AppIconSize.md, color: c.onHero), const SizedBox(width: AppSpace.xs)],
+                    if (i != null) ...[paIcon(i, size: AppIconSize.md, color: c.onHero), const SizedBox(width: AppSpace.xs)],
                     Flexible(
                       child: Text(label,
                           maxLines: 1,
@@ -1104,7 +1135,7 @@ class PaRoundIconButton extends StatelessWidget {
                   color: c.cardBg,
                   border: Border.all(color: c.kit.line, width: AppBorder.strong),
                 ),
-                child: Icon(icon, size: AppIconSize.sm, color: set.ink),
+                child: paIcon(icon, size: AppIconSize.sm, color: set.ink),
               ),
             ),
           ),

@@ -9,7 +9,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_progress.dart' show AppProgressRing;
 import 'package:flutter_education_app/core/plural.dart';
 
@@ -442,7 +442,7 @@ class IssueColumnChips extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.chip),
             ),
             child: Text(
-              '${i + 1}. ${columns[i].label}${columns[i].required ? '' : ' (${'ci_optional'.tr})'}',
+              '${appNumber(i + 1)}. ${columns[i].label}${columns[i].required ? '' : ' (${'ci_optional'.tr})'}',
               style: AppType.label(context).copyWith(color: AppAreaScope.of(context).tone.color, fontWeight: FontWeight.w600),
             ),
           ),
@@ -555,15 +555,17 @@ class IssueUploadPanel extends StatelessWidget {
       Text('ci_sample_sub'.tr, style: AppType.meta(context)),
       const SizedBox(height: AppSpace.xs),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        OutlinedButton.icon(
+        AppButton.secondary(
+          size: AppButtonSize.sm,
           onPressed: onSample == null ? null : () => onSample!('xlsx'),
-          icon: const Icon(Icons.table_chart_outlined, size: AppIconSize.md),
-          label: Text('ci_sample_xlsx'.tr),
+          icon: Icons.table_chart_outlined,
+          label: 'ci_sample_xlsx'.tr,
         ),
-        OutlinedButton.icon(
+        AppButton.secondary(
+          size: AppButtonSize.sm,
           onPressed: onSample == null ? null : () => onSample!('csv'),
-          icon: const Icon(Icons.description_outlined, size: AppIconSize.md),
-          label: Text('ci_sample_csv'.tr),
+          glyph: 'doc',
+          label: 'ci_sample_csv'.tr,
         ),
       ]),
       const SizedBox(height: AppSpace.md),
@@ -1040,11 +1042,10 @@ class IssuePreviewPanel extends StatelessWidget {
       Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
         Text('ci_preview_title'.tr, style: AppType.section(context)),
         if (langs.length > 1)
-          SegmentedButton<String>(
-            showSelectedIcon: false,
-            segments: [for (final l in langs) ButtonSegment(value: l, label: Text(certLangLabel(l)))],
-            selected: {lang},
-            onSelectionChanged: (s) => onLang(s.first),
+          AppTabs(
+            items: [for (final l in langs) AppTabItem(certLangLabel(l))],
+            index: langs.indexOf(lang).clamp(0, langs.length - 1),
+            onChanged: (i) => onLang(langs[i]),
           ),
       ]),
       if (recipientName != null && recipientName!.isNotEmpty) ...[
@@ -1141,7 +1142,15 @@ class IssueBatchProgressCard extends StatelessWidget {
                 child: Icon(failed ? Icons.error_outline_rounded : Icons.check_rounded, color: col, size: AppIconSize.hero),
               )
             else
-              AppProgressRing(value: batch.progress, size: AppDashSize.ring * 1.8, stroke: AppSpace.sm, tone: AppAreaScope.of(context).tone, semanticLabel: title),
+              AppProgressRing(
+                value: batch.progress,
+                size: AppDashSize.ring * 1.8,
+                stroke: AppSpace.sm,
+                tone: AppAreaScope.of(context).tone,
+                label: appPercent((batch.progress * 100).round()),
+                labelStyle: AppType.headline(context).copyWith(fontWeight: FontWeight.w800),
+                semanticLabel: title,
+              ),
             AppSpace.gapMd,
             Text(title, textAlign: TextAlign.center, style: AppType.headline(context)),
             if (batch.title != null) Text(batch.title!, textAlign: TextAlign.center, style: AppType.meta(context), maxLines: 1, overflow: TextOverflow.ellipsis),

@@ -65,11 +65,10 @@ class ParentMessageTeacherSheet extends StatelessWidget {
         const SizedBox(height: AppSpace.sm),
         for (final t in teachers) ...[
           AppTile(
-            leading: AppAvatar(name: t.name, url: t.imageUrl.isEmpty ? null : t.imageUrl, size: AppDashSize.glyph),
+            leading: t.imageUrl.isEmpty ? PaKidAvatar(id: t.id, name: t.name, size: AppDashSize.glyph) : AppAvatar(name: t.name, url: t.imageUrl, size: AppDashSize.glyph),
             title: t.name,
             subtitle: t.course,
             trailing: const Icon(Icons.chevron_right_rounded),
-            selected: t.courseId == courseId,
             onTap: () => Navigator.of(context).pop(t),
           ),
           const SizedBox(height: AppSpace.sm),

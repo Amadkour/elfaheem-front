@@ -307,7 +307,7 @@ class PaRings extends StatelessWidget {
               tone: own != null && v != null ? own : tone(v),
               label: v == null ? '—' : appPercent(v.round()),
               stroke: AppSpace.xs - AppBorder.hairline,
-              labelStyle: AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w700),
+              labelStyle: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w800),
               semanticLabel: '$label ${v == null ? '—' : '${v.round()}%'}',
             ),
             const SizedBox(height: AppSpace.xxs),
@@ -410,7 +410,7 @@ class ParentChildFollowList extends StatelessWidget {
       if (!gamesOff())
         AppTile(
           key: ValueKey('parent.games.$id'),
-          icon: Icons.sports_esports_outlined,
+          glyph: 'play',
           tone: kit.warmTone,
           title: gamesLabel(),
           subtitle: 'pa_follow_games_sub'.tr,
@@ -420,7 +420,7 @@ class ParentChildFollowList extends StatelessWidget {
       if (!quranOff())
         AppTile(
           key: ValueKey('parent.quran.$id'),
-          icon: Icons.menu_book_rounded,
+          glyph: 'quran',
           tone: kit.ok,
           title: t('القرآن', 'Quran'),
           subtitle: 'pa_follow_quran_sub'.tr,
@@ -430,7 +430,7 @@ class ParentChildFollowList extends StatelessWidget {
       if (!nahwOff())
         AppTile(
           key: ValueKey('parent.nahw.$id'),
-          icon: Icons.short_text_rounded,
+          glyph: 'nahw',
           tone: kit.accent(AppAccent.grape),
           title: nahwLabel(),
           subtitle: 'pa_follow_nahw_sub'.tr,
@@ -440,7 +440,7 @@ class ParentChildFollowList extends StatelessWidget {
       if (book != null)
         AppTile(
           key: ValueKey('pa.child.follow.book.$id'),
-          icon: Icons.calendar_month_outlined,
+          glyph: 'schedule',
           tone: kit.primaryTone,
           title: 'pa_follow_book'.tr,
           subtitle: 'pa_follow_book_sub'.tr,

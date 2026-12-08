@@ -28,6 +28,7 @@ import '../org/org_providers.dart';
 import '../org/org_ui.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart' show T2bDropZone;
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_e.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_e_ads.dart';
@@ -454,23 +455,25 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
               onChanged: (i) => set(() => mediaType = kinds[i]),
             ),
             AppSpace.gapSm,
-            Field(controller: title, label: t('العنوان', 'Title')),
-            Field(controller: body, label: t('وصف قصير', 'Short text'), maxLines: 2),
+            AppField(controller: title, label: t('العنوان', 'Title')),
+            AppSpace.gapSm,
+            AppField(controller: body, label: t('وصف قصير', 'Short text'), maxLines: 2),
+            AppSpace.gapSm,
             if (teacher)
               ListenableBuilder(
                 listenable: Listenable.merge([title, body]),
                 builder: (context, _) => _AdPreview(title: title.text, body: body.text),
               ),
             if (mediaType == 'image')
-              AppButton.secondary(
-                expand: true,
-                onPressed: () async {
+              T2bDropZone(
+                onTap: () async {
                   final r = await orgPickAndUpload('/api/v1/ads/media', extensions: const ['png', 'jpg', 'jpeg', 'webp'],
                       context: ctx, cropShape: CropShape.wide, allowTransparent: false); // the server stores a JPEG
                   if (r != null) set(() => media.text = '${r['url']}');
                 },
-                icon: media.text.isEmpty ? Icons.add_photo_alternate_rounded : Icons.check_circle_rounded,
+                icon: media.text.isEmpty ? Icons.image_outlined : Icons.check_circle_rounded,
                 label: media.text.isEmpty ? t('رفع صورة الإعلان', 'Upload the ad image') : t('تغيير الصورة', 'Change image'),
+                line: t('JPG أو PNG', 'JPG or PNG'),
               ),
             if (mediaType == 'video') ...[
               // a link (YouTube / Vimeo / file URL) OR a video from this device (mp4 / webm / mov, up to 60 MB)
@@ -491,12 +494,19 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
               ),
             ],
             AppSpace.gapXs,
-            ChoiceRow<String>(label: t('عند الضغط', 'On tap'),
-                options: {'none': t('لا شيء', 'Nothing'), 'url': t('رابط خارجي', 'External link'), 'course': t('كورس', 'Course'), 'page': t('صفحة في التطبيق', 'App page')},
-                value: targetType, onChanged: (v) => set(() {
-                  targetType = v;
-                  target.clear();
-                })),
+            AppFieldLabel(t('عند الضغط', 'On tap')),
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+              for (final e in {'course': t('يفتح دورة', 'Opens a course'), 'page': t('صفحة في التطبيق', 'App page'), 'url': t('رابط خارجي', 'External link'), 'none': t('لا شيء', 'Nothing')}.entries)
+                AppChoiceChip(
+                  label: e.value,
+                  selected: targetType == e.key,
+                  onTap: () => set(() {
+                    targetType = e.key;
+                    target.clear();
+                  }),
+                ),
+            ]),
+            AppSpace.gapSm,
             if (targetType == 'url') Field(controller: target, label: 'https://…', ltr: true),
             if (targetType == 'course')
               OrgPickField<String>(
@@ -678,7 +688,7 @@ class _AdDuration extends StatelessWidget {
           child: Text('${appNumber(days)} ${countText(days, ar1: 'يوم', ar2: 'يومان', arFew: 'أيام', arMany: 'يومًا', en1: 'day', en: 'days')}',
               textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
         ),
-        AppIconButton(icon: Icons.add_rounded, tooltip: 'ads_dur_more'.tr, onPressed: days < 90 ? () => onChanged(days + 1) : null),
+        AppIconButton(glyph: 'addline', tooltip: 'ads_dur_more'.tr, onPressed: days < 90 ? () => onChanged(days + 1) : null),
       ]),
     );
   }
@@ -870,7 +880,7 @@ class _AdminAdsViewState extends State<_AdminAdsView> {
         AppButton.primary(
           key: const ValueKey('sup_ads.new'),
           label: t('إعلان جديد', 'New ad'),
-          icon: Icons.add_rounded,
+          glyph: 'addline',
           onPressed: () => _edit(p),
         ),
       ],
@@ -1089,7 +1099,7 @@ class _TeacherAdsPageState extends State<TeacherAdsPage> {
         }).length;
 
     final newAd = ready && items.isNotEmpty
-        ? AppButton.hot(key: const ValueKey('teacher_ads.new'), label: t('إعلان جديد', 'New ad'), icon: Icons.add_rounded, onPressed: _create)
+        ? AppButton.hot(key: const ValueKey('teacher_ads.new'), label: t('إعلان جديد', 'New ad'), glyph: 'addline', onPressed: _create)
         : null;
     // the states sit beside "All ads" on a wide page (Tea2Money ads)
     final wide = context.isDesktop;
@@ -1223,8 +1233,8 @@ class _TeacherAdTile extends StatelessWidget {
       figure(ctr is num ? appPercent(ctr, decimals: 1) : '—', t('نسبة النقر', 'Click rate')),
     ]);
     final actions = Row(mainAxisSize: MainAxisSize.min, children: [
-      AppIconButton(icon: Icons.edit_outlined, tooltip: t('تعديل', 'Edit'), onPressed: onEdit),
-      AppIconButton(icon: Icons.delete_outline_rounded, tooltip: t('حذف', 'Delete'), onPressed: onDelete),
+      AppIconButton(glyph: 'edit', tooltip: t('تعديل', 'Edit'), onPressed: onEdit),
+      AppIconButton(glyph: 'trash', danger: true, tooltip: t('حذف', 'Delete'), onPressed: onDelete),
     ]);
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [

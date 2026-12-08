@@ -425,15 +425,15 @@ class CertListBody extends StatelessWidget {
       Text('ci_people_n'.tr.replaceAll('{n}', appDigits('${rows.isEmpty ? (list?.count ?? 0) : rows.length}')), style: AppType.meta(context)),
       const SizedBox(height: AppSpace.sm),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        FilledButton.icon(
+        AppButton.primary(
           onPressed: busy ? null : onAddPerson,
-          icon: const Icon(Icons.person_add_alt_1_rounded, size: AppIconSize.md),
-          label: Text('ci_add_person'.tr),
+          icon: Icons.person_add_alt_1_rounded,
+          label: 'ci_add_person'.tr,
         ),
-        OutlinedButton.icon(
+        AppButton.secondary(
           onPressed: busy || !canIssue || rows.isEmpty ? null : onIssueAll,
-          icon: const Icon(Icons.workspace_premium_outlined, size: AppIconSize.md),
-          label: Text('ci_issue_list'.tr),
+          glyph: 'cert',
+          label: 'ci_issue_list'.tr,
         ),
       ]),
       if (!canIssue) ...[

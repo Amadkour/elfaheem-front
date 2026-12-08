@@ -96,7 +96,10 @@ class _ParentMorePageState extends State<ParentMorePage> {
         padding: EdgeInsets.fromLTRB(gutter, wide ? AppSpace.lg : AppSpace.md, gutter, AppHeroMetrics.padBottom(ride)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            AppAvatar(name: name, url: p.imageUrl.isEmpty ? null : p.imageUrl, size: AppHero.leadingSize(wide)),
+            DecoratedBox(
+              decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: c.heroGlassBorder, spreadRadius: AppSpace.xxs)]),
+              child: AppAvatar(name: name, url: p.imageUrl.isEmpty ? null : p.imageUrl, size: AppHero.leadingSize(wide)),
+            ),
             const SizedBox(width: AppSpace.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -375,7 +378,7 @@ class _MoreShortcut extends StatelessWidget {
         label: count > 0 ? '$title ${appDigits('$count')}' : title,
         child: ExcludeSemantics(
           child: Row(children: [
-            AppIconBox(icon: icon, tone: tone),
+            paIconBox(icon, tone: tone),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

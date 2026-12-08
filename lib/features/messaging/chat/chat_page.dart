@@ -327,7 +327,7 @@ class ScChatHero extends StatelessWidget {
     final c = context.colors;
     final wide = MediaQuery.sizeOf(context).width >= kChatSplitFrom;
     final newButton = AppButton.primary(
-        key: const ValueKey('chat.hero.new'), label: 'sc2_chat_new'.tr, icon: Icons.add_rounded, onPressed: onNewChat);
+        key: const ValueKey('chat.hero.new'), label: 'sc2_chat_new'.tr, glyph: 'addline', onPressed: onNewChat);
     final side = wide ? AppSpace.lg : AppSpace.md;
     final roomy = MediaQuery.sizeOf(context).width >= _kRoomyPhone && MediaQuery.textScalerOf(context).scale(10) <= 11;
     final headRow = onBack == null && onBlocked == null
@@ -347,7 +347,7 @@ class ScChatHero extends StatelessWidget {
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
               ),
               if (onBlocked != null)
-                AppIconButton(icon: Icons.shield_outlined, tooltip: 'chat_blocked_people'.tr, onHero: true, onPressed: onBlocked),
+                AppIconButton(glyph: 'shield', tooltip: 'chat_blocked_people'.tr, onHero: true, onPressed: onBlocked),
             ]),
           );
     final hero = AppHero(
@@ -418,7 +418,7 @@ class T2bChatHero extends StatelessWidget {
     final index = pills.indexWhere((p) => p.$2 == current);
     final wide = MediaQuery.sizeOf(context).width >= kChatSplitFrom;
     final newButton = AppButton.primary(
-        key: const ValueKey('chat.hero.new'), label: 'chat_new_chat'.tr, icon: Icons.edit_outlined, onPressed: onNewChat);
+        key: const ValueKey('chat.hero.new'), label: 'chat_new_chat'.tr, glyph: 'edit', onPressed: onNewChat);
     final hero = AppHero(
       surface: ride == 0,
       overlap: false,
@@ -469,7 +469,7 @@ class _NoChatSelected extends StatelessWidget {
                 child: Text('chat_empty_detail_body'.tr, style: appText(13.5, c: c.textMedium, h: 1.45), textAlign: TextAlign.center),
               ),
               const SizedBox(height: AppSpace.md),
-              AppButton(label: 'chat_new_chat'.tr, icon: Icons.edit_outlined, onPressed: onNewChat),
+              AppButton(label: 'chat_new_chat'.tr, glyph: 'edit', onPressed: onNewChat),
             ]),
           ),
         ),

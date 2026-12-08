@@ -746,9 +746,9 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
               width: two ? AppWidth.content : null,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 SizedBox(height: searchable && widget.searchOnHero && bleed != null ? 0 : AppSpace.lg),
-                if (widget.header != null && !searching) Padding(padding: side, child: widget.header),
+                if (bleed == null && widget.header != null && !searching) Padding(padding: side, child: widget.header),
                 if (searchable && !(widget.searchOnHero && bleed != null)) ...[
-                  if (widget.header != null && !searching) const SizedBox(height: AppSpace.lg),
+                  if (bleed == null && widget.header != null && !searching) const SizedBox(height: AppSpace.lg),
                   Padding(
                     padding: side,
                     child: TextField(
@@ -768,6 +768,11 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                       ),
                     ),
                   ),
+                ],
+                // under a hero the search comes first (the More pages' order)
+                if (bleed != null && widget.header != null && !searching) ...[
+                  if (searchable && !widget.searchOnHero) const SizedBox(height: AppSpace.md),
+                  Padding(padding: side, child: widget.header),
                 ],
                 if (groups.isEmpty)
                   Padding(

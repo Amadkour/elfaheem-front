@@ -50,8 +50,8 @@ String earningsMonthName(DateTime month) => AppTime.wall(month, pattern: 'MMMM')
 /// The compact figure above a bar: "7.6 ألف" in Arabic, "7.6K" in English.
 String earningsCompact(double v) {
   if (AppConfig.lang != 'ar' || v.abs() < 1000) return appCompactNumber(v);
-  final k = appCompactNumber(v / 1000);
-  return v.abs() >= 1e6 ? '${appCompactNumber(v / 1e6)} مليون' : '$k ألف';
+  String k(double x) => appNumber(x, decimals: x.abs() >= 10 || (x * 10).round() % 10 == 0 ? 0 : 1);
+  return v.abs() >= 1e6 ? '${k(v / 1e6)} مليون' : '${k(v / 1000)} ألف';
 }
 
 class TeacherEarningsCard extends StatefulWidget {

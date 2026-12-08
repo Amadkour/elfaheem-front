@@ -141,7 +141,7 @@ class CertPrimaryAction extends StatelessWidget {
       return AppButton.hot(
         key: const ValueKey('cert-issue'),
         label: t('إصدار', 'Issue'),
-        icon: Icons.workspace_premium_outlined,
+        glyph: 'cert',
         size: AppButtonSize.sm,
         onPressed: onIssue,
       );

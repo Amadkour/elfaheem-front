@@ -33,6 +33,7 @@ import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/inbox_badge.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/courses/student/details/course_detail_screen.dart';
@@ -139,10 +140,12 @@ List<InboxItem> sortInbox(List<InboxItem> items, DateTime now) {
 /// "3 min" · "5 h" · "2 d" (translated units).
 String inboxSpan(Duration d) {
   final m = d.inMinutes.abs();
-  if (m < 60) return 'inbox_unit_m'.tr.replaceAll('{n}', '${m < 1 ? 1 : m}');
+  if (m < 60) {
+    return countText(m < 1 ? 1 : m, ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 min', en: '{n} min');
+  }
   final h = d.inHours.abs();
-  if (h < 48) return 'inbox_unit_h'.tr.replaceAll('{n}', '$h');
-  return 'inbox_unit_d'.tr.replaceAll('{n}', '${d.inDays.abs()}');
+  if (h < 48) return countText(h, ar1: 'ساعة', ar2: 'ساعتان', arFew: '{n} ساعات', arMany: '{n} ساعة', en1: '1 h', en: '{n} h');
+  return countText(d.inDays.abs(), ar1: 'يوم', ar2: 'يومان', arFew: '{n} أيام', arMany: '{n} يومًا', en1: '1 d', en: '{n} d');
 }
 
 /// "Due in 5 h" / "Overdue by 2 d" / "Ends in 3 d" — null when there is no deadline.
@@ -1055,7 +1058,7 @@ class InboxEntry extends StatelessWidget {
                         height: AppIconSize.hero,
                         // tonal, never a solid emerald tile (D-630): the count pill says that something waits
                         decoration: BoxDecoration(color: c.blockEmerald, borderRadius: BorderRadius.circular(AppRadius.control)),
-                        child: Icon(Icons.inbox_rounded, size: AppIconSize.md, color: c.blockAccentInk(c.primary, c.blockEmerald)),
+                        child: kitIcon(Icons.inbox_outlined, size: AppIconSize.md, color: c.blockAccentInk(c.primary, c.blockEmerald)),
                       ),
                       const SizedBox(width: AppSpace.sm),
                       Expanded(

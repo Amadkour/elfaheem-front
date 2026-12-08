@@ -86,13 +86,13 @@ class TeacherPayoutsView extends StatelessWidget {
       final request = AppButton.hot(
         key: const ValueKey('teacher_payouts.request'),
         label: 't2_pay_request'.tr,
-        icon: Icons.payments_outlined,
+        glyph: 'money',
         onPressed: canRequest ? () => _requestSheet(context, p) : null,
       );
       final statement = AppButton.onHero(
         key: const ValueKey('teacher_payouts.statement'),
         label: 't2_pay_statement'.tr,
-        icon: Icons.download_rounded,
+        glyph: 'download',
         onPressed: p.earnings.isEmpty ? null : () => _statement(context, p),
       );
       // the three running totals side by side on every width (the reference's one row)
@@ -247,7 +247,7 @@ class _AccountsCard extends StatelessWidget {
           key: const ValueKey('teacher_payouts.add_account'),
           size: AppButtonSize.sm,
           label: 't2_pay_add'.tr,
-          icon: Icons.add_rounded,
+          glyph: 'addline',
           onPressed: p.allowed ? () => _accountSheet(context, p) : null,
         ),
         child: p.accounts.isEmpty
@@ -675,7 +675,7 @@ class _RequestFormState extends State<_RequestForm> {
       footer: _SheetFooter(
         primary: AppButton.primary(
           label: 'admin_send_request'.tr,
-          icon: Icons.send_rounded,
+          glyph: 'send',
           busy: _busy,
           expand: true,
           onPressed: () => _send(p, acct),

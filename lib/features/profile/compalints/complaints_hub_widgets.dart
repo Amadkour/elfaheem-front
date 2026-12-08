@@ -298,7 +298,7 @@ class ComplaintsHubView extends StatelessWidget {
       Map<HubFilter, int> counts, bool filtered) {
     final wide = MediaQuery.sizeOf(context).width >= 720;
     final newButton = AppButton.primary(
-        key: const ValueKey('chub.new'), label: 'chub_new'.tr, icon: Icons.add_rounded, onPressed: onNew);
+        key: const ValueKey('chub.new'), label: 'chub_new'.tr, glyph: 'addline', onPressed: onNew);
     final hero = AppHero(
       title: 'chub_title'.tr,
       subtitle: 't2_chub_sub'.tr,
@@ -331,7 +331,7 @@ class ComplaintsHubView extends StatelessWidget {
               padding: i == shown.length - 1 ? EdgeInsets.zero : const EdgeInsets.only(bottom: AppSpace.sm),
               // my own complaints are short rows (Tea2Account complaints); the ones I handle keep their quick actions
               child: seg == HubSegment.mine
-                  ? HubStudentRow(row: shown[i], now: now, selected: shown[i].key == openKey, onTap: () => onOpen(shown[i]))
+                  ? HubStudentRow(row: shown[i], now: now, numbered: true, selected: shown[i].key == openKey, onTap: () => onOpen(shown[i]))
                   : HubRowCard(
                       row: shown[i],
                       now: now,
@@ -364,7 +364,7 @@ class ComplaintsHubView extends StatelessWidget {
     // beside the title when there is room; under it on a narrow phone or large text (the head row would overflow)
     final roomy = MediaQuery.sizeOf(context).width >= 360 && MediaQuery.textScalerOf(context).scale(10) <= 11;
     final newButton = AppButton.primary(
-        key: const ValueKey('chub.new'), label: 'chub_new'.tr, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: onNew);
+        key: const ValueKey('chub.new'), label: 'chub_new'.tr, glyph: 'addline', size: AppButtonSize.sm, onPressed: onNew);
     final wideHero = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
     final fresh = rows.where((r) => r.unread).length;
     final hero = AppHero(
@@ -709,7 +709,7 @@ class HubSegmentedControl extends StatelessWidget {
                     constraints: const BoxConstraints(minWidth: AppIconSize.md + AppSpace.xxs),
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs - AppSpace.hair),
                     decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                    child: Text('$count',
+                    child: Text(appNumber(count),
                         textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
                   ),
                 ],
@@ -816,7 +816,10 @@ class HubFilterChips extends StatelessWidget {
 /// A student's complaint row (Stu1Comm screen=complaints): the category in a tinted box, the title, a "New reply"
 /// pill, "kind, date", and the status as a pill on the end; a row with an unread reply wears the area's edge.
 class HubStudentRow extends StatelessWidget {
-  const HubStudentRow({super.key, required this.row, required this.now, required this.onTap, this.selected = false});
+  const HubStudentRow({super.key, required this.row, required this.now, required this.onTap, this.selected = false, this.numbered = false});
+
+  /// The number and the status on top, then the title and the line (the teacher's rows, Tea2Account complaints).
+  final bool numbered;
 
   /// The complaint open beside the list (the wide split): the area's ring.
   final bool selected;
@@ -863,7 +866,7 @@ class HubStudentRow extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.all(AppSpace.md),
-              child: Row(children: [
+              child: numbered ? _numbered(context, status, meta) : Row(children: [
                 Container(
                   width: AppTouch.min,
                   height: AppTouch.min,
@@ -897,6 +900,35 @@ class HubStudentRow extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _numbered(BuildContext context, KitTone status, String meta) {
+    final k = context.colors.kit;
+    Widget pill(String text, KitTone tone) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+          decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          child: Text(text,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600)),
+        );
+    final number = row.ref ?? '#${row.id}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(
+          child: Text(appDigits(number),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+        ),
+        const SizedBox(width: AppSpace.xs),
+        // an unread answer says so instead of the state
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppWidth.chip * .8),
+          child: row.unread ? pill('sc_chub_new_reply'.tr, k.error) : pill(hubStatusLabel(row.status, mine: true), status),
+        ),
+      ]),
+      const SizedBox(height: AppSpace.xxs),
+      Text(row.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
+      const SizedBox(height: AppSpace.xxs),
+      Text(appDigits(meta), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+    ]);
   }
 }
 

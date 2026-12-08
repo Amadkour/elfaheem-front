@@ -241,6 +241,14 @@ class TodoRow extends StatelessWidget {
               if (act != null) ...[const SizedBox(width: AppSpace.xs), act],
             ]);
           }
+          // a very narrow card or large text: "More" goes under the course instead of squeezing it
+          if (MediaQuery.sizeOf(context).width / MediaQuery.textScalerOf(context).scale(1) < 330) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              course,
+              if (more != null) ...[const SizedBox(height: AppSpace.xs), more],
+              if (act != null) ...[const SizedBox(height: AppSpace.xs), act],
+            ]);
+          }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [Expanded(child: course), if (more != null) ...[const SizedBox(width: AppSpace.sm), more]]),
             if (act != null) ...[const SizedBox(height: AppSpace.sm), Align(alignment: AlignmentDirectional.centerStart, child: act)],

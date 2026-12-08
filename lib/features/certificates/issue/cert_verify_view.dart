@@ -154,7 +154,7 @@ class CertVerifyView extends StatelessWidget {
           AppButton.secondary(
             key: const ValueKey('cv.another'),
             onPressed: onAnother,
-            icon: Icons.refresh_rounded,
+            glyph: 'refresh',
             label: 'cv_another'.tr,
             expand: true,
           ),

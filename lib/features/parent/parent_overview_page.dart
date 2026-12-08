@@ -22,6 +22,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/offline/app_connectivity.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/boot_splash.dart' show SplashState;
 import 'package:flutter_education_app/design/home_kit.dart' show HomeHeader;
@@ -302,7 +303,7 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
     ];
     final link = AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Center(child: AppIconBox(icon: Icons.link_rounded, size: AppDashSize.disc)),
+        const Center(child: AppIconBox(glyph: 'link', size: AppDashSize.disc)),
         const SizedBox(height: AppSpace.sm),
         Text('pa_my_kids_day'.tr, textAlign: TextAlign.center, style: AppType.section(context)),
         const SizedBox(height: AppSpace.xs),
@@ -322,7 +323,7 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
           child: AppButton.primary(
             key: const ValueKey('pa.today.link'),
             label: pending > 0 ? 'pa_my_requests'.tr : 'pa_link_child'.tr,
-            icon: Icons.link_rounded,
+            glyph: 'link',
             onPressed: widget.onOpenLink,
           ),
         ),
@@ -333,7 +334,7 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
     final noAccount = AppCard(
       variant: AppCardVariant.tint,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AppIconBox(icon: Icons.person_outline_rounded, tone: c.kit.warmTone),
+        AppIconBox(glyph: 'profile', tone: c.kit.warmTone),
         const SizedBox(height: AppSpace.sm),
         Text('pa_no_account_title'.tr, style: AppType.section(context)),
         const SizedBox(height: AppSpace.xxs),
@@ -517,7 +518,7 @@ class ParentBookPromo extends StatelessWidget {
           width: AppDashSize.glyph,
           height: AppDashSize.glyph,
           decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.glyph)),
-          child: Icon(Icons.edit_calendar_outlined, size: AppIconSize.md, color: c.onHero),
+          child: KitLineIcon('schedule', size: AppIconSize.md, color: c.onHero),
         ),
         const SizedBox(width: AppSpace.sm),
         Expanded(
@@ -603,7 +604,7 @@ class _Shortcut extends StatelessWidget {
         label: count > 0 ? '$label ${appDigits('$count')}' : label,
         child: ExcludeSemantics(
           child: Row(children: [
-            AppIconBox(icon: icon, tone: tone),
+            paIconBox(icon, tone: tone),
             SizedBox(width: wide ? AppSpace.sm : AppSpace.xs),
             Expanded(
               child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis,
@@ -742,7 +743,7 @@ class _NoExam extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(color: warn.tint, borderRadius: BorderRadius.circular(AppRadius.glyph)),
       child: Row(children: [
-        Icon(Icons.calendar_today_rounded, size: AppIconSize.sm, color: warn.ink),
+        KitLineIcon('schedule', size: AppIconSize.sm, color: warn.ink),
         const SizedBox(width: AppSpace.xs),
         Expanded(child: Text('pl_ov_no_exam'.tr, style: AppType.label(context).copyWith(color: warn.ink, fontWeight: FontWeight.w700))),
       ]),
@@ -762,7 +763,7 @@ class _NextExam extends StatelessWidget {
     final warn = c.kit.warn;
     final at = exam.startsAt;
     final line = Row(children: [
-      Icon(Icons.calendar_today_rounded, size: AppIconSize.sm, color: warn.ink),
+      KitLineIcon('schedule', size: AppIconSize.sm, color: warn.ink),
       const SizedBox(width: AppSpace.xs),
       Expanded(
         child: Text(

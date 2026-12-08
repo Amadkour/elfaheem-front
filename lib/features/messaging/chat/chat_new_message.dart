@@ -328,7 +328,7 @@ class ChatRequestComposer extends StatelessWidget {
         AppBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
       ],
       const SizedBox(height: AppSpace.md),
-      AppButton.primary(label: 'chat_nm_request_send'.tr, icon: Icons.send_rounded, busy: busy, expand: true, onPressed: busy ? null : onSend),
+      AppButton.primary(label: 'chat_nm_request_send'.tr, glyph: 'send', busy: busy, expand: true, onPressed: busy ? null : onSend),
     ]);
   }
 }

@@ -277,7 +277,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   bottom: m == null
                       ? Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: AppButton.primary(label: t('تعديل الملف', 'Edit profile'), icon: Icons.edit_outlined, onPressed: _edit),
+                          child: AppButton.primary(label: t('تعديل الملف', 'Edit profile'), glyph: 'edit', onPressed: _edit),
                         )
                       : T3PublicHeroPanel(
                           isPublic: m.isPublic,
@@ -357,7 +357,7 @@ class StudentMyProfileFrame extends StatelessWidget {
                       AppButton.hot(
                         key: const ValueKey('profile.my.edit'),
                         label: t('عدّل ملفك', 'Edit profile'),
-                        icon: Icons.edit_outlined,
+                        glyph: 'edit',
                         onPressed: onEdit,
                       ),
                     if (onShare != null)
@@ -476,7 +476,7 @@ class ProfileOwnerPanel extends StatelessWidget {
           const SizedBox(height: AppSpace.md),
           Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
             if (onEdit != null)
-              AppButton.primary(label: t('تعديل الملف', 'Edit profile'), icon: Icons.edit_rounded, onPressed: onEdit, size: AppButtonSize.sm),
+              AppButton.primary(label: t('تعديل الملف', 'Edit profile'), glyph: 'edit', onPressed: onEdit, size: AppButtonSize.sm),
             if (onShare != null)
               AppButton.secondary(label: t('مشاركة', 'Share'), icon: Icons.ios_share_rounded, onPressed: onShare, size: AppButtonSize.sm),
             if (onDocuments != null)

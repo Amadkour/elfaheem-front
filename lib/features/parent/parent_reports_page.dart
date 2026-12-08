@@ -27,6 +27,7 @@ import 'parent_link_providers.dart';
 import 'parent_overview.dart';
 import 'parent_widgets.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppOdometer;
 import '../../design/app_async.dart';
@@ -160,7 +161,7 @@ class _ReportsBodyState extends State<_ReportsBody> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: AppTouch.min),
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(Icons.calendar_today_rounded, size: AppIconSize.sm, color: c.onHero),
+                    KitLineIcon('schedule', size: AppIconSize.sm, color: c.onHero),
                     const SizedBox(width: AppSpace.xs),
                     Flexible(
                       child: Text(_range(p), maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -562,7 +563,7 @@ class _ChildSummaryCard extends StatelessWidget {
             stroke: AppSpace.xs,
             tone: kid,
             label: appDigits('${_n(score, 'value').round()}'),
-            labelStyle: (phone ? AppType.section(context) : AppType.headline(context)).copyWith(fontWeight: FontWeight.w800),
+            labelStyle: (phone ? AppType.pageTitle(context) : AppType.headline(context)).copyWith(fontWeight: FontWeight.w800),
             semanticLabel: paFmt('pa_score_of', {'n': appDigits('${_n(score, 'value').round()}')}),
           ),
           const SizedBox(width: AppSpace.md),

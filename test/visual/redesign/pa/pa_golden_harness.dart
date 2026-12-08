@@ -64,7 +64,7 @@ class PaFamily extends StatefulWidget {
 }
 
 class _PaFamilyState extends State<PaFamily> {
-  final _kids = PaKids(), _links = ParentLinkProvider(), _overview = ParentOverviewProvider();
+  final _kids = PaKids()..onAdd = () {}, _links = ParentLinkProvider(), _overview = ParentOverviewProvider();
 
   @override
   void initState() {

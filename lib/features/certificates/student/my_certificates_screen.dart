@@ -355,7 +355,7 @@ class _Actions extends StatelessWidget {
         // early is an option, not the card's main move, so it is tonal rather than the solid primary (D-752)
         return AppButton.tonal(
           label: 'request_certificate'.tr,
-          icon: Icons.send_rounded,
+          glyph: 'send',
           expand: true,
           onPressed: () => _askAndRequest(context, p),
         );
@@ -383,7 +383,7 @@ class _Actions extends StatelessWidget {
         ]),
         actions: [
           AppButton.ghost(label: 'cancel'.tr, onPressed: () => Navigator.pop(ctx, false)),
-          AppButton.primary(label: 'send_btn'.tr, icon: Icons.send_rounded, onPressed: () => Navigator.pop(ctx, true)),
+          AppButton.primary(label: 'send_btn'.tr, glyph: 'send', onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -424,7 +424,7 @@ class _DownloadButton extends StatelessWidget {
     // the button keeps its width while the file is fetched (its spinner sits over the label)
     final download = AppButton.primary(
       label: 'download_certificate'.tr,
-      icon: Icons.download_rounded,
+      glyph: 'download',
       busy: downloading,
       expand: true,
       onPressed: downloading ? null : () => go(cert.hasArabic ? _isArabic(context) : false),

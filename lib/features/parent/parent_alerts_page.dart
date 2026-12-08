@@ -152,7 +152,7 @@ class _ParentAlertsPageState extends State<ParentAlertsPage> {
     final readAll = AppButton.secondary(
       key: const ValueKey('pa.alerts.read_all'),
       label: 'pa_mark_all_read'.tr,
-      icon: Icons.done_rounded,
+      glyph: 'tick',
       size: AppButtonSize.sm,
       onPressed: unread == 0 ? null : p.readAll,
     );
@@ -187,7 +187,7 @@ class _ParentAlertsPageState extends State<ParentAlertsPage> {
                 ? Padding(
                     padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
                     child: Column(children: [
-                      AppIconBox(icon: Icons.check_rounded, size: AppDashSize.disc, tone: kit.ok),
+                      AppIconBox(glyph: 'tick', size: AppDashSize.disc, tone: kit.ok),
                       const SizedBox(height: AppSpace.sm),
                       Text(p.items.isEmpty || p.priority.isEmpty ? 'pa_alerts_empty'.tr : 'pl_alerts_empty_filter'.tr,
                           textAlign: TextAlign.center, style: AppType.section(context)),
@@ -286,7 +286,7 @@ class _AlertCard extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          AppIconBox(icon: _typeIcon('${alert['type']}'), tone: tone),
+          paIconBox(_typeIcon('${alert['type']}'), tone: tone),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

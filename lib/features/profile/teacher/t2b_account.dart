@@ -16,6 +16,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/listenable_selector.dart';
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_settings_drill.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
@@ -89,7 +90,7 @@ class T2bAccountHero extends StatelessWidget {
     final edit = onEdit == null
         ? null
         : AppButton.primary(
-            key: const ValueKey('profile.edit'), label: 'update_account'.tr, icon: Icons.edit_outlined, onPressed: onEdit);
+            key: const ValueKey('profile.edit'), label: 'update_account'.tr, glyph: 'edit', onPressed: onEdit);
     final share = onShare == null
         ? null
         : T2bHeroButton(key: const ValueKey('profile.share'), label: 'profile_share'.tr, icon: Icons.share_outlined, onTap: onShare);
@@ -213,7 +214,7 @@ class _HeroChip extends StatelessWidget {
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[
-          Icon(icon, size: AppIconSize.xs, color: c.onHero),
+          kitIcon(icon!, size: AppIconSize.xs, color: c.onHero),
           const SizedBox(width: AppSpace.xxs),
         ],
         Flexible(
@@ -281,7 +282,7 @@ class T2bShortcutCard extends StatelessWidget {
                       width: AppTouch.min,
                       height: AppTouch.min,
                       decoration: BoxDecoration(color: ink.withValues(alpha: .2), borderRadius: BorderRadius.circular(AppRadius.tile)),
-                      child: Icon(item.icon, size: AppIconSize.md, color: ink),
+                      child: kitIcon(item.icon, size: AppIconSize.md, color: ink),
                     ),
                     const Spacer(),
                     if (item.badge != null || item.badgeTab != null)

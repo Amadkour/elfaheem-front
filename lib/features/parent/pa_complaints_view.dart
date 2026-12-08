@@ -242,12 +242,8 @@ class _PaComplaintFormState extends State<PaComplaintForm> {
           onChanged: (_) => _tried ? setState(() {}) : null,
         ),
         const SizedBox(height: AppSpace.md),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.tile),
-            border: Border.all(color: kit.line, width: AppBorder.strong),
-          ),
+        PaDashedBox(
+          color: kit.fieldEdge,
           child: Row(children: [
             Icon(Icons.attach_file_rounded, size: AppIconSize.md, color: context.colors.textMedium),
             const SizedBox(width: AppSpace.xs),

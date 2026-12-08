@@ -12,6 +12,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_progress.dart' show AppProgressRing;
 import 'package:flutter_education_app/design/master_detail/entity_chip.dart';
@@ -83,6 +84,8 @@ class _CertificateRequestCardState extends State<CertificateRequestCard> {
       size: AppDashSize.avatarSm,
       stroke: 6,
       tone: done ? c.kit.ok : c.kit.warn,
+      label: appPercent(widget.progress.round()),
+      labelStyle: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w800),
       semanticLabel: widget.studentName,
     );
     final who = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -128,7 +131,7 @@ class _CertificateRequestCardState extends State<CertificateRequestCard> {
       final approve = AppButton.primary(
         key: const ValueKey('cert_request.approve'),
         busy: widget.busy,
-        icon: Icons.send_outlined,
+        glyph: 'send',
         label: 'approve_and_send'.tr,
         expand: !wide,
         onPressed: widget.busy ? null : widget.onApprove,
