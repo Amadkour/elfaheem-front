@@ -11,6 +11,8 @@ library;
 
 import 'package:flutter/material.dart';
 
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -336,12 +338,12 @@ class StuLinkRow extends StatelessWidget {
     final when = [
       if (i.startsAt != null) meetingLinkDayLabel(i.startsAt!, now),
       meetingLinkTimeRange(i),
-    ].where((s) => s.isNotEmpty).join(' · ');
+    ].where((s) => s.isNotEmpty).join(AppConfig.lang == 'ar' ? '، ' : ', ');
     final facts = [
       if (live) t('مباشر الآن', 'Live now') else if (ended) t('انتهى', 'Ended') else ?meetingLinkStartsIn(i, now),
       if (when.isNotEmpty) when,
       ?i.subtitle,
-    ].join(' · ');
+    ].join(AppConfig.lang == 'ar' ? '، ' : ', ');
     Widget round(String key, String tip, String glyph, VoidCallback f) => Tooltip(
           message: tip,
           child: InkResponse(
@@ -359,7 +361,7 @@ class StuLinkRow extends StatelessWidget {
     return Opacity(
       opacity: ended ? .62 : 1,
       child: Material(
-        color: c.kit.track,
+        color: c.kit.well,
         shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: c.kit.line)),
         child: InkWell(
           borderRadius: AppRadius.cardAll,
@@ -397,4 +399,46 @@ class StuLinkRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Your minutes today" beside a student's links (Stu2Schedule links): the free minutes left as a ring, and the way to
+/// more.
+class StuMinutesCard extends StatelessWidget {
+  const StuMinutesCard({super.key, required this.left, required this.of, this.onMore});
+
+  final int left, of;
+  final VoidCallback? onMore;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        title: 'c1_lk_minutes'.tr,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            AppProgressRing(
+              value: of <= 0 ? 0 : (left / of).clamp(0, 1).toDouble(),
+              size: AppSpace.xxxl * 2,
+              stroke: AppSpace.sm - AppBorder.focus,
+              showPercent: false,
+              semanticLabel: '$left ${'c1_lk_left'.tr}',
+              label: appNumber(left),
+              tone: context.colors.kit.accent(AppAccent.sky),
+              labelStyle: AppType.figureLarge(context),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('c1_lk_left'.tr, style: AppType.meta(context)),
+                const SizedBox(height: AppSpace.xxs),
+                Text(appDigits('c1_lk_of'.tr.replaceAll('{n}', '$of')), style: AppType.bodyStrong(context)),
+                const SizedBox(height: AppSpace.xxs),
+                Text('c1_lk_renew'.tr, style: AppType.meta(context)),
+              ]),
+            ),
+          ]),
+          if (onMore != null) ...[
+            const SizedBox(height: AppSpace.md),
+            AppButton.ghost(label: 'c1_lk_more'.tr, size: AppButtonSize.sm, expand: true, onPressed: onMore),
+          ],
+        ]),
+      );
 }

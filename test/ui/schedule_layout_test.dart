@@ -352,14 +352,16 @@ void main() {
       await _pumpPage(tester, SchedulePage(api: api, store: CalendarStore(), now: _now, liveKeys: const {}, role: 'student', weeklyGet: (_) async => {'all_courses': []}));
       expect(api.feeds.length, 1);
       await tester.dragUntilVisible(find.byKey(const ValueKey('cal.agenda.more')), find.byType(ListView).first, const Offset(0, -200));
+      await tester.ensureVisible(find.byKey(const ValueKey('cal.agenda.more')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('cal.agenda.more')));
       await tester.pump(const Duration(milliseconds: 400));
       expect(api.feeds.length, 2);
     });
 
-    testWidgets('the next card shows with its one action while a class is on', (tester) async {
+    testWidgets('a class that is on has its Join on the hero', (tester) async {
       await _pumpPage(tester, SchedulePage(api: _Api(), store: CalendarStore(), now: _now, liveKeys: const {'session:5'}, role: 'student', weeklyGet: (_) async => {'all_courses': []}));
-      expect(find.byKey(const ValueKey('stu.sch.next')), findsOneWidget);
+      expect(find.byKey(const ValueKey('stu.sch.next')), findsNothing);
       expect(find.byKey(const ValueKey('stu.sch.next.action')), findsOneWidget);
     });
 
@@ -394,8 +396,7 @@ void main() {
           },
         ),
       );
-      await tester.dragUntilVisible(find.text('Business English'), find.byType(ListView).first, const Offset(0, -200));
-      expect(find.text('Business English'), findsWidgets);
+            expect(find.text('Business English'), findsWidgets);
     });
 
     testWidgets('a failed feed shows the error with a retry, never a spinner', (tester) async {

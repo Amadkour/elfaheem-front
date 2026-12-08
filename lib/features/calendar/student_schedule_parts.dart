@@ -1,15 +1,17 @@
 // lib/features/calendar/student_schedule_parts.dart — a student's own schedule: a list-only agenda (D-2200, no calendar
 // grid), in plain values: the page (schedule_page.dart) turns its events into these and keeps every action.
 //
-//   StuSchHero        the date, today's count ("You have 2 appointments today") and on the lower edge "New meeting"
-//                     with the page's More menu; no filled button, no tabs
-//   StuNextCard       the ONE card with the next (or live) appointment: countdown, when, one action
+//   StuSchHero        the date, the class that is on with its hot "Join", else today's count, and on the lower edge "New
+//                     meeting" with the page's More menu; no tabs
+//   StuNextCard       the ONE card with the next appointment (nothing is on): countdown, when, one action
+//   StuInviteCard, StuKindsCard   a wide page's side column: the invitation to answer, what shows
 //   StuDayHead        "Today  Tuesday 24 November  2 appointments" with a hairline to the end
 //   StuSchRow         one appointment: a big time, the kind chip, the title, the teacher and one state or action
 //   StuFreeDay        the dashed "Nothing today" plate
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
@@ -65,31 +67,57 @@ String stuSchCountdown(CalEvent e, DateTime nowUtc, {required bool live}) {
 /// The state shown at a row's end.
 enum StuSchState { none, ended, live, waiting, cancelled }
 
-/// A student's schedule hero (plain values).
+/// A student's schedule hero (plain values): the date, what is on now or how many appointments today, the hot "Join"
+/// while something is on ([onJoin]), and on the lower edge "New meeting" with the page's More menu.
 class StuSchHero extends StatelessWidget {
-  const StuSchHero({super.key, required this.date, required this.title, this.onNew, this.menu, this.bare = false});
-
-  /// The page could not load: no hero, only "New meeting" and the menu on the page.
-  final bool bare;
+  const StuSchHero({super.key, required this.date, required this.title, this.line, this.joinLabel, this.onJoin, this.onNew, this.menu, this.overlap = false});
 
   final String date, title;
-  final VoidCallback? onNew;
+
+  /// "Then the functions exam, closes 9:00": under the title on a wide page.
+  final String? line;
+  final String? joinLabel;
+  final VoidCallback? onJoin, onNew;
 
   /// The page's More menu, drawn on the hero.
   final Widget? menu;
 
+  /// The page's card rides up over the hero's lower edge.
+  final bool overlap;
+
   @override
   Widget build(BuildContext context) {
-    final row = Row(children: [
-      Expanded(
-        child: onNew == null
-            ? const SizedBox.shrink()
-            : Align(alignment: AlignmentDirectional.centerStart, child: _NewButton(onTap: onNew!)),
-      ),
-      ?menu,
-    ]);
-    if (bare) return Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xl, AppSpace.md, 0), child: row);
-    return AppHero(overlap: false, wipe: false, kicker: date, title: title, bottom: row);
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final join = onJoin == null
+        ? null
+        : AppBreathe(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: AppButton.hot(
+                key: const ValueKey('stu.sch.next.action'),
+                label: joinLabel ?? 'p5s_join_class'.tr,
+                icon: Icons.play_arrow_rounded,
+                expand: false,
+                onPressed: onJoin),
+          );
+    return AppHero(
+      overlap: overlap,
+      wipe: false,
+      kicker: date,
+      title: title,
+      subtitle: wide ? line : null,
+      headAction: wide ? join : null,
+      belowTitle: wide || join == null
+          ? null
+          : Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: Align(alignment: AlignmentDirectional.centerStart, child: join)),
+      bottom: Row(children: [
+        Expanded(
+          child: onNew == null
+              ? const SizedBox.shrink()
+              : Align(alignment: AlignmentDirectional.centerStart, child: _NewButton(onTap: onNew!)),
+        ),
+        ?menu,
+      ]),
+    );
   }
 }
 
@@ -149,18 +177,25 @@ class StuDayHead extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ink = today ? appInk(context, AppAreaScope.of(context).tone.color) : c.textDark;
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.sm),
       child: Row(children: [
-        Semantics(header: true, child: Text(label, style: AppType.section(context).copyWith(color: ink))),
+        // on a phone the words share the line before the rule does
+        Flexible(
+          flex: wide ? 1 : 4,
+          child: Semantics(
+              header: true,
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: ink))),
+        ),
         const SizedBox(width: AppSpace.xs),
-        Flexible(child: Text(date, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+        Flexible(flex: wide ? 1 : 4, child: Text(date, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
         if (count != null) ...[
           const SizedBox(width: AppSpace.xs),
-          Flexible(child: _Chip(label: count!, fg: c.textMedium, bg: c.background)),
+          Flexible(flex: wide ? 1 : 3, child: _Chip(label: count!, fg: c.textMedium, bg: c.background)),
         ],
         const SizedBox(width: AppSpace.sm),
-        Expanded(child: Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider)),
+        Expanded(flex: wide ? 3 : 1, child: Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider)),
       ]),
     );
   }
@@ -470,29 +505,26 @@ class _LiveChip extends StatelessWidget {
     return Semantics(
       button: onJoin != null,
       label: 'sc_sch_join'.tr,
-      child: Material(
-        color: Color.lerp(live.tint, live.color, .12),
+      child: InkWell(
         borderRadius: shape,
-        child: InkWell(
-          borderRadius: shape,
-          onTap: onJoin,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppTouch.min, minWidth: AppTouch.min),
-            child: Center(
-              widthFactor: 1,
-              child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + AppBorder.focus, vertical: AppSpace.xxs),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              HomePulseDot(color: live.color),
-              const SizedBox(width: AppSpace.xxs),
-              Flexible(
-                child: Text('sc2_live'.tr,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.overline(context).copyWith(color: live.ink, fontWeight: FontWeight.w800, letterSpacing: 0)),
-              ),
-            ]),
-          ),
+        onTap: onJoin,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppTouch.min, minWidth: AppTouch.min),
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + AppBorder.focus, vertical: AppSpace.xxs),
+              decoration: BoxDecoration(color: Color.lerp(live.tint, live.color, .12), borderRadius: shape),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                HomePulseDot(color: live.color),
+                const SizedBox(width: AppSpace.xxs),
+                Flexible(
+                  child: Text('sc2_live'.tr,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.overline(context).copyWith(color: live.ink, fontWeight: FontWeight.w800, letterSpacing: 0)),
+                ),
+              ]),
             ),
           ),
         ),
@@ -550,6 +582,72 @@ class _Dashed extends CustomPainter {
   bool shouldRepaint(_Dashed old) => old.color != color || old.radius != radius;
 }
 
+/// The invitation still to answer, in a wide page's side column (Stu2Schedule `.sd-inv`).
+class StuInviteCard extends StatelessWidget {
+  const StuInviteCard({super.key, required this.count, required this.title, required this.when, this.from, required this.onOpen});
+
+  final int count;
+  final String title, when;
+  final String? from;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final pink = c.kit.accent(AppAccent.pink);
+    return AppCard(
+      title: 'sc2_invite_title'.tr,
+      action: Align(alignment: AlignmentDirectional.centerEnd, child: _Chip(label: appNumber(count), fg: pink.ink, bg: pink.tint)),
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.md),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [pink.tint, c.cardBg], stops: const [0, .7], begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd),
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          border: Border.all(color: Color.lerp(pink.tint, pink.color, .15)!, width: AppBorder.strong),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+          if (from != null && from!.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(from!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+          ],
+          const SizedBox(height: AppSpace.xs),
+          Text(when, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+          const SizedBox(height: AppSpace.sm),
+          AppButton.primary(label: 'sc2_invite_open'.tr, onPressed: onOpen, size: AppButtonSize.sm, expand: false),
+        ]),
+      ),
+    );
+  }
+}
+
+/// One switch of [StuKindsCard].
+typedef StuKind = ({String keyName, String label, KitTone tone, IconData icon, bool on, ValueChanged<bool> onChanged});
+
+/// "What shows in your schedule": one switch per kind, in a wide page's side column.
+class StuKindsCard extends StatelessWidget {
+  const StuKindsCard({super.key, required this.kinds});
+
+  final List<StuKind> kinds;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        title: 'sp_sch_kinds_title'.tr,
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          for (final k in kinds)
+            Row(key: ValueKey('cal.filter.${k.keyName}'), children: [
+              AppIconBox(icon: k.icon, tone: k.tone, size: AppSpace.xl),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                  child: Text(k.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700))),
+              AppSwitch(value: k.on, onChanged: k.onChanged, semanticLabel: k.label),
+            ]),
+        ]),
+      );
+}
+
 /// The values of one row, from the page's event.
 typedef StuSchRowValues = ({
   String time,
@@ -604,7 +702,7 @@ StuSchRowValues stuSchRowOf(BuildContext context, CalEvent e, DateTime nowUtc, {
   };
   return (
     time: AppTime.time(e.start),
-    length: exam ? 'sc2_closes'.tr : (minutes > 0 ? 'sa_home_minutes'.tr.replaceAll('{n}', '$minutes') : ''),
+    length: exam ? 'sc2_closes'.tr : (minutes > 0 ? appDigits('sa_home_minutes'.tr.replaceAll('{n}', '$minutes')) : ''),
     kind: exam ? 'sa_home_tag_exam'.tr : meeting ? 'sc2_tag_meeting'.tr : 'sc2_tag_class'.tr,
     kindTone: exam ? kit.accent(AppAccent.sun) : meeting ? pink : kit.accent(AppAccent.sky),
     bar: meeting ? pink.color : exam ? sun.color : subject.color,

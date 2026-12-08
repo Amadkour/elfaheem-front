@@ -1,6 +1,8 @@
 // The student pages of the v7 redesign pass (Stu2Schedule list, Stu1Comm chat): their plain-value pieces at 320x640
 // and 1400x900, Arabic and English, text x1.3 (layout_harness.dart).
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/live/meeting_links_parts.dart' show StuMinutesCard;
+import 'package:flutter_education_app/features/calendar/calendar_meeting.dart' show StuMeetingTime;
 import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitTone;
 import 'package:flutter_education_app/features/calendar/student_schedule_parts.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' show ScChatHero;
@@ -46,7 +48,11 @@ void main() {
       tester,
       () => ListView(children: [
         StuSchHero(date: 'Tuesday 24 November', title: _long, onNew: () {}),
-        StuSchHero(date: 'Tuesday 24 November', title: _long, onNew: () {}, bare: true),
+        StuSchHero(date: 'Tuesday 24 November', title: _long, onNew: () {}, line: _long, onJoin: () {}, overlap: true),
+        StuInviteCard(count: 2, title: _long, from: _long, when: _long, onOpen: () {}),
+        StuKindsCard(kinds: [(keyName: 'live', label: _long, tone: tone, icon: Icons.videocam_outlined, on: true, onChanged: (_) {})]),
+        StuMinutesCard(left: 25, of: 60, onMore: () {}),
+        StuMeetingTime(start: DateTime(2026, 11, 26, 21), end: DateTime(2026, 11, 26, 21, 40), onChanged: (_, _) {}),
         next(StuNextAction.join, live: true),
         next(StuNextAction.primary),
         next(StuNextAction.calm),

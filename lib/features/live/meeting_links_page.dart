@@ -17,6 +17,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:flutter_education_app/features/payments/points/points_api.dart' show LivePlan, PointsApi, kPointsFeatureKey;
+import 'package:flutter_education_app/features/payments/points/live_plan_sheet.dart' show showLivePlanSheet;
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuTwoColumns;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
@@ -74,8 +78,16 @@ Widget _wrap(bool inset, EdgeInsets pad, List<Widget> children) =>
     inset ? ListView(padding: pad, children: children) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
 
 class MeetingLinksPage extends StatefulWidget {
-  const MeetingLinksPage({super.key, this.api = const MeetingLinksApi()});
+  const MeetingLinksPage({super.key, this.api = const MeetingLinksApi(), this.plan = _livePlan, this.role});
   final MeetingLinksApi api;
+
+  /// The student's live plan (today's free minutes); a test gives its own.
+  final Future<LivePlan> Function() plan;
+
+  /// Null = the signed-in person's.
+  final String? role;
+
+  static Future<LivePlan> _livePlan() => const PointsApi().livePlan();
 
   @override
   State<MeetingLinksPage> createState() => _MeetingLinksPageState();
@@ -89,10 +101,23 @@ class _MeetingLinksPageState extends State<MeetingLinksPage> {
   String _query = '';
   StreamSubscription<LiveEvent>? _sub;
 
+  /// A student's free minutes of today (the side card); null = not a student, or points are off.
+  LivePlan? _plan;
+
+  Future<void> _loadPlan() async {
+    try {
+      final p = await widget.plan();
+      if (mounted) setState(() => _plan = p);
+    } catch (_) {
+      // the card just stays away
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _load();
+    if (_student && !AppConfig.disableList.contains(kPointsFeatureKey)) _loadPlan();
     _sub = LiveEvents.instance.listen({LiveEvents.meetingLive, LiveEvents.sessionLive, LiveEvents.calendarUpdated}, (_) => _load());
   }
 
@@ -116,6 +141,9 @@ class _MeetingLinksPageState extends State<MeetingLinksPage> {
       setState(() => _error = appErrorMessage(e));
     }
   }
+
+  String? get _role => widget.role ?? Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.role;
+  bool get _student => _role == 'student';
 
   // ── actions ────────────────────────────────────────────────────────────────
   Future<void> _copy(String url) async {
@@ -184,8 +212,8 @@ class _MeetingLinksPageState extends State<MeetingLinksPage> {
   Widget build(BuildContext context) {
     final d = _data;
     // a student's links page is the schedule area (redesign S-C, Stu2Schedule?screen=links)
-    final role = Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.role;
-    final student = role == 'student';
+    final role = _role;
+    final student = _student;
     if (role == 'teacher') return _teacherPage(context, d);
     if (student) return AppAreaScope(area: AppArea.sched, child: _studentPage(context, d));
     final page = AdminPage(
@@ -296,29 +324,42 @@ class _MeetingLinksPageState extends State<MeetingLinksPage> {
     return T2HeroPage(
       title: t('روابط الاجتماعات', 'Meeting links'),
       onRefresh: _load,
-      width: AppWidth.content,
       hero: AppHero(
-        kicker: t('اجتماعاتك', 'Your meetings'),
+        kicker: t('اجتماعاتك الخاصة', 'Your private meetings'),
         title: t('روابط غرفك', 'Your room links'),
-        subtitle: t('كل غرفة لها رابط ثابت، وأنت تسمح لمن يدخل.', 'Every room has a steady link, and you decide who joins.'),
+        subtitle: t('كل غرفة لها رابط ثابت، وأنت تسمح لمن يدخل', 'Every room has a steady link, and you decide who joins'),
         actions: [
           if (meetOn)
-            AppButton.hot(key: const ValueKey('links.meet_now'), label: t('رابط جديد', 'New link'), icon: Icons.add_rounded, onPressed: _meetNow),
+            AppButton.primary(key: const ValueKey('links.meet_now'), label: t('رابط جديد', 'New link'), icon: Icons.add_rounded, onPressed: _meetNow),
         ],
       ),
       children: [
-        AppCard(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(child: Semantics(header: true, child: Text(t('روابطك', 'Your links'), style: AppType.section(context)))),
-              if (d != null && d.items.isNotEmpty)
-                Text(countText(d.items.length, ar1: 'رابط واحد', ar2: 'رابطان', arFew: '{n} روابط', arMany: '{n} رابطاً', en1: '1 link', en: '{n} links'),
-                    style: AppType.meta(context)),
-            ]),
-            const SizedBox(height: AppSpace.sm),
-            body,
-          ]),
+        StuTwoColumns(
+          main: [
+            AppCard(
+              title: t('روابطك', 'Your links'),
+              action: d == null || d.items.isEmpty
+                  ? null
+                  : Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Text(
+                          appDigits(countText(d.items.length,
+                              ar1: 'رابط واحد', ar2: 'رابطان', arFew: '{n} روابط', arMany: '{n} رابطًا', en1: '1 link', en: '{n} links')),
+                          style: AppType.meta(context)),
+                    ),
+              child: body,
+            ),
+          ],
+          side: [
+            if (_plan case final p? when p.hasDailyCap && !p.active)
+              StuMinutesCard(
+                left: p.dailyLeft,
+                of: p.dailyFreeMinutes,
+                onMore: () async {
+                  if (await showLivePlanSheet(context) && mounted) unawaited(_loadPlan());
+                },
+              ),
+          ],
         ),
       ],
     );

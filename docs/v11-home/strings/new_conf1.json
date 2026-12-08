@@ -500,5 +500,65 @@
   "c1_hs_instapay": {
     "en": "InstaPay",
     "ar": "إنستاباي"
+  },
+  "c1_sb_book_open": {
+    "en": "Open the lesson book",
+    "ar": "افتح كتاب الدرس"
+  },
+  "c1_gm_reciter": {
+    "en": "Reciter in the Quran games",
+    "ar": "القارئ في ألعاب القرآن"
+  },
+  "c1_gm_sample": {
+    "en": "Hear a sample",
+    "ar": "استمع لعيّنة"
+  },
+  "c1_gm_sounds": {
+    "en": "Game sounds",
+    "ar": "أصوات الألعاب"
+  },
+  "c1_gm_quran_quiet": {
+    "en": "Quran games never have music or sound effects.",
+    "ar": "ألعاب القرآن بلا موسيقى ولا مؤثرات صوتية دائماً."
+  },
+  "c1_gm_age_sub": {
+    "en": "We pick the games and drawings that fit your age. We ask only once.",
+    "ar": "نختار لك الألعاب والرسومات التي تناسب عمرك. نسألك مرة واحدة فقط."
+  },
+  "c1_gm_age_6": {
+    "en": "Bigger drawings",
+    "ar": "رسومات أكبر"
+  },
+  "c1_gm_age_10": {
+    "en": "Challenges and levels",
+    "ar": "تحديات ومستويات"
+  },
+  "c1_gm_age_14": {
+    "en": "Speed and accuracy",
+    "ar": "سرعة ودقة"
+  },
+  "c1_gm_age_18": {
+    "en": "A simpler look",
+    "ar": "شكل أبسط"
+  },
+  "c1_gm_age_go": {
+    "en": "Let's play",
+    "ar": "هيا نلعب"
+  },
+  "c1_gm_no_champ": {
+    "en": "No champion",
+    "ar": "لا بطل"
+  },
+  "c1_gm_few": {
+    "en": "Not enough players",
+    "ar": "لم يكتمل العدد"
+  },
+  "c1_gm_need_players": {
+    "en": "We need at least {n} players. Play now and be the first.",
+    "ar": "نحتاج إلى {n} لاعبين على الأقل. العب الآن وكن أولهم."
+  },
+  "c1_gm_signin": {
+    "en": "Sign in",
+    "ar": "سجّل دخولك"
   }
 }
