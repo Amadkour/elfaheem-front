@@ -386,12 +386,12 @@ class PaMonthGrid extends StatelessWidget {
                   width: double.infinity,
                   margin: const EdgeInsets.only(bottom: AppSpace.xxs),
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs, vertical: AppSpace.hair),
-                  decoration: BoxDecoration(color: set.a, borderRadius: BorderRadius.circular(AppRadius.chip / 2)),
+                  decoration: BoxDecoration(color: c.kit.deep, borderRadius: BorderRadius.circular(AppRadius.chip / 2)),
                   child: Text(e.title,
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AppType.overline(context).copyWith(color: appInkOnFill(context, set.a), letterSpacing: 0)),
+                      style: AppType.overline(context).copyWith(color: c.onHero, letterSpacing: 0)),
                 ),
             Wrap(spacing: AppSpace.hair, runSpacing: AppSpace.hair, children: [
               if (own.length > (roomy ? 1 : 0)) dot(set.a),
@@ -472,8 +472,8 @@ class _NextRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final set = AppAreaScope.of(context);
-    final on = appInkOnFill(context, set.a);
+    final kit = context.colors.kit;
+    final on = context.colors.onHero;
     final line = [
       if ((event.subtitle ?? '').isNotEmpty) event.subtitle!,
       '${AppTime.date(event.start, pattern: 'EEEE')} ${AppTime.time(event.start)}',
@@ -483,7 +483,10 @@ class _NextRow extends StatelessWidget {
       Container(
         constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs, vertical: AppSpace.xxs),
-        decoration: BoxDecoration(color: set.a, borderRadius: BorderRadius.circular(AppRadius.control)),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kit.primary, kit.deep]),
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(AppTime.date(event.start, pattern: 'd'), style: AppType.section(context).copyWith(color: on)),
           Text(AppTime.date(event.start, pattern: 'MMMM'), style: AppType.overline(context).copyWith(color: on, letterSpacing: 0)),

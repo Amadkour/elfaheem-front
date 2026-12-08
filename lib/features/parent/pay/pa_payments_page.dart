@@ -1048,10 +1048,12 @@ class PaInvoiceView extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: AppSpace.sm),
-          AppStatusBadge(
-            key: ValueKey('pa.invoice.${inv.refunded ? 'refunded' : 'paid'}'),
-            label: (inv.refunded ? 'pa_invoice_refunded' : 'pa_pay_status_paid').tr,
-            tone: inv.refunded ? AppTone.info : AppTone.success,
+          Flexible(
+            child: AppStatusBadge(
+              key: ValueKey('pa.invoice.${inv.refunded ? 'refunded' : 'paid'}'),
+              label: (inv.refunded ? 'pa_invoice_refunded' : 'pa_pay_status_paid').tr,
+              tone: inv.refunded ? AppTone.info : AppTone.success,
+            ),
           ),
         ]),
       ),
