@@ -75,10 +75,10 @@ void main() {
           alignment: Alignment.bottomCenter,
           child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: Material(color: c.colors.cardBg, borderRadius: BorderRadius.circular(AppRadius.hero), child: const SingleChildScrollView(child: GamesSettingsBody(reciters: [], selectedReciter: null))))),
+              child: Material(color: c.colors.cardBg, borderRadius: BorderRadius.circular(AppRadius.hero), child: const SingleChildScrollView(padding: EdgeInsets.all(AppSpace.lg), child: GamesSettingsBody(reciters: [], selectedReciter: null))))),
     ),
     'pause': (const [], (_) => const Center(child: SizedBox(width: 390, child: GamePauseSheet(canHide: true, canRestart: true, score: 3, progress: '4 / 6')))),
-    'result': (const [], (_) => const SingleChildScrollView(child: GameFinishView(score: 3, max: 3, points: 30))),
+    'result': (const [], (_) => const Center(child: SingleChildScrollView(padding: EdgeInsets.all(AppSpace.xxl), child: GameFinishView(score: 3, max: 3, points: 30)))),
   };
 
   for (final (w, size) in const [('390', Size(390, 844)), ('1360', Size(1360, 850))]) {

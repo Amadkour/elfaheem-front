@@ -271,7 +271,7 @@ class GamesSettingsBody extends StatelessWidget {
           builder: (context, muted, _) => AppSwitchTile(
             key: const ValueKey('games.settings.sound'),
             title: 'hub_games_effects'.tr,
-            glyph: 'sound',
+            glyph: 'sparkle',
             value: !muted,
             onChanged: (on) => fb.setMuted(!on),
             padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
@@ -282,7 +282,7 @@ class GamesSettingsBody extends StatelessWidget {
           builder: (context, on, _) => AppSwitchTile(
             key: const ValueKey('games.settings.music'),
             title: 'hub_games_music'.tr,
-            icon: Icons.music_note_rounded,
+            glyph: 'sound',
             value: on,
             onChanged: fb.setMusic,
             padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
