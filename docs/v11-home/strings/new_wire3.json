@@ -242,5 +242,29 @@
  "w3_end_done": {
   "en": "The other devices are signed out",
   "ar": "سُجّل الخروج من الأجهزة الأخرى"
+ },
+ "w3_cmp_close": {
+  "en": "It is solved, close it",
+  "ar": "حُلّت، أغلقها"
+ },
+ "w3_cmp_close_msg": {
+  "en": "The complaint is closed. You can always send a new one.",
+  "ar": "تُغلق الشكوى، ويمكنك إرسال شكوى جديدة في أي وقت."
+ },
+ "w3_cmp_closed": {
+  "en": "The complaint is closed",
+  "ar": "أُغلقت الشكوى"
+ },
+ "w3_sl_today": {
+  "en": "Done today: {n}",
+  "ar": "أنجزت اليوم {n}"
+ },
+ "w3_next_lesson": {
+  "en": "Next lesson: {name}",
+  "ar": "الدرس التالي: {name}"
+ },
+ "w3_new_badge": {
+  "en": "A new badge",
+  "ar": "شارة جديدة"
  }
 }

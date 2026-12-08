@@ -119,6 +119,14 @@ class PaComplaintRow extends StatelessWidget {
           [PaComplaintForm.kindLabel(row.category), AppTime.date(row.createdAt, pattern: 'd MMMM')].where((x) => x.isNotEmpty).join(paT('، ', ', ')),
           style: AppType.meta(context),
         ),
+        if (row.lastReply != null)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(top: AppSpace.xs),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+            decoration: BoxDecoration(color: context.colors.kit.well, borderRadius: AppRadius.controlAll),
+            child: Text('${paT('رد الدعم: ', 'Support: ')}${row.lastReply}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+          ),
       ]),
     );
   }

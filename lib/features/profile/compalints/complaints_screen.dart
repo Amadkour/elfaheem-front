@@ -35,8 +35,9 @@ import 'package:flutter_education_app/utils/widget/paged_progress.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_mentions.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppSheetContent, AppBlock, AppBlockTone;
+import 'package:flutter_education_app/design/app_kit.dart' show AppSheetContent, appConfirm, AppBlock, AppBlockTone;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
+import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
@@ -1392,6 +1393,18 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
         myId: auth.currentUser?.id ?? 0,
         statusLabel: hubStatusLabel(HubStatus.parse(x.status.toJson()), mine: true),
         categoryLabel: hubKindLabel(x.category.toJson()) ?? '',
+        onClose: !x.canClose
+            ? null
+            : () async {
+                final ok = await appConfirm(context, message: 'w3_cmp_close_msg'.tr, confirmLabel: 'w3_cmp_close'.tr);
+                if (!ok) return;
+                try {
+                  await p.closeMine(x.id);
+                  showAppNotice('w3_cmp_closed'.tr);
+                } catch (e) {
+                  showAppNotice(ApiException.from(e).message, error: true);
+                }
+              },
         files: (all) => Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [for (final a in all) NetworkAttachmentTile(attachment: a, size: AppTouch.min * 1.5)]),
         input: x.status == ComplaintStatus.closed || AppConfig.disableList.contains('complaint_detail.reply_input')
             ? null

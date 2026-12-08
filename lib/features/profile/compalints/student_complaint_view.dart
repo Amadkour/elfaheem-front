@@ -26,7 +26,10 @@ KitTone complaintTone(BuildContext context, ComplaintStatus s) {
 String _at(DateTime d) => '${stuAgo(d)} ${AppTime.time(d.toUtc())}';
 
 class StudentComplaintView extends StatefulWidget {
-  const StudentComplaintView({super.key, required this.complaint, required this.myId, this.statusLabel = '', this.categoryLabel = '', this.files, this.input});
+  const StudentComplaintView({super.key, required this.complaint, required this.myId, this.statusLabel = '', this.categoryLabel = '', this.files, this.input, this.onClose});
+
+  /// "It is solved, close it" (null: not mine to close, or closed already).
+  final VoidCallback? onClose;
 
   final ComplaintModel complaint;
   final int myId;
@@ -59,8 +62,8 @@ class _StudentComplaintViewState extends State<StudentComplaintView> {
     final answered = [for (final r in x.replies) if (r.isAdmin) r];
     final steps = <(String, String?, Color)>[
       ('stu_cmp_sent'.tr, _at(x.createdAt), context.colors.kit.line),
-      if (x.isReadByAdmin || x.status != ComplaintStatus.open || answered.isNotEmpty)
-        ('stu_cmp_received'.tr, null, context.colors.kit.accent(AppAccent.sky).color),
+      if (x.receivedAt != null || x.isReadByAdmin || x.status != ComplaintStatus.open || answered.isNotEmpty)
+        ('stu_cmp_received'.tr, x.receivedAt == null ? null : _at(x.receivedAt!), context.colors.kit.accent(AppAccent.sky).color),
       if (answered.isNotEmpty)
         ('stu_cmp_answered'.tr.replaceAll('{name}', answered.last.senderName.trim()), _at(answered.last.createdAt), AppAreaScope.of(context).a),
       if (x.resolvedAt != null) ('stu_cmp_solved'.tr, _at(x.resolvedAt!), context.colors.kit.ok.color),
@@ -109,6 +112,14 @@ class _StudentComplaintViewState extends State<StudentComplaintView> {
             padding: const EdgeInsets.only(top: AppSpace.xs),
             child: Text('${'stu_cmp_idea'.tr} $idea', textDirection: contentDirection(idea), style: AppType.body(context)),
           ),
+      ],
+      if (widget.onClose != null && answered.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.sm),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.secondary(
+              key: const ValueKey('complaint.close'), label: 'w3_cmp_close'.tr, icon: Icons.check_rounded, size: AppButtonSize.sm, onPressed: widget.onClose),
+        ),
       ],
       if (widget.input != null) ...[const SizedBox(height: AppSpace.md), widget.input!],
     ]);

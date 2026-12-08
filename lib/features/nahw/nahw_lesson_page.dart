@@ -36,6 +36,8 @@ import 'nahw_api.dart';
 import 'nahw_exercise_view.dart';
 import 'nahw_models.dart';
 import 'nahw_path_views.dart';
+import 'package:flutter_education_app/features/games/games_models.dart' show GameBadge;
+import 'package:flutter_education_app/config/app_config.dart';
 
 /// Bumped after a saved attempt so the levels list reloads its progress.
 class NahwBus {
@@ -131,6 +133,8 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
   bool _saving = false;
   String? _saveError;
   NahwProgress? _saved;
+  ({int id, String name})? _nextLesson;
+  GameBadge? _badge;
 
   bool _exampleBusy = false;
   String? _exampleError;
@@ -280,7 +284,13 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
     if (stage != null && stage.stars > 0) _resStars = stage.stars;
     _lesson = l.withStages(a.stageReached ?? l.stageReached, a.stages, progress: a.progress);
     _saved = a.progress ?? _saved;
+    _nextLesson = a.next ?? _nextLesson;
+    _badge = a.badge;
   }
+
+  /// On to the next lesson, in this page's place.
+  void _openNext() => Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => NahwLessonPage(lessonId: _nextLesson!.id, title: _nextLesson!.name, api: widget.api)));
 
   Future<void> _tellExampleDone() async {
     if (!_exampleOwed) return;
@@ -420,8 +430,15 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
           ? null
           : toTest
               ? () => _open('test')
-              : () => Navigator.of(context).maybePop(),
-      nextLabel: toTest ? t('إلى الاختبار', 'On to the test') : t('تم، أنهيت الدرس', 'Done: lesson finished'),
+              : _nextLesson != null
+                  ? _openNext
+                  : () => Navigator.of(context).maybePop(),
+      nextLabel: toTest
+          ? t('إلى الاختبار', 'On to the test')
+          : _nextLesson != null
+              ? 'w3_next_lesson'.tr.replaceAll('{name}', _nextLesson!.name)
+              : t('تم، أنهيت الدرس', 'Done: lesson finished'),
+      badge: _badge == null ? null : LearnBadgeChip(icon: _badge!.iconData, label: _badge!.name, caption: 'w3_new_badge'.tr),
       onDone: _saving ? null : () => Navigator.of(context).maybePop(),
     );
   }

@@ -27,6 +27,8 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:uuid/uuid.dart';
 
 import 'nahw_models.dart';
+import 'package:flutter_education_app/features/games/games_models.dart' show GameBadge;
+import 'package:flutter_education_app/features/learn_kit/learn_kit.dart' show learnText;
 
 const String kNahwTabKey = 'student_tab_nahw';
 
@@ -72,7 +74,13 @@ class NahwStageAnswer {
     this.results = const [],
     this.stageReached,
     this.stages = const [],
+    this.next,
+    this.badge,
   });
+
+  /// The lesson after this one (null: the last), and the badge this attempt has just earned.
+  final ({int id, String name})? next;
+  final GameBadge? badge;
 
   final NahwProgress? progress;
   final bool duplicate;
@@ -96,6 +104,11 @@ class NahwStageAnswer {
       results: NahwResult.listFrom(m['results']),
       stageReached: n(m['stage_reached']),
       stages: NahwStage.listFrom(m['stages']),
+      next: switch (m['next_lesson']) {
+        {'id': final num id, 'name': final Object name} && final Map n => (id: id.toInt(), name: learnText('$name', '${n['name_en'] ?? ''}')),
+        _ => null,
+      },
+      badge: m['badge'] is Map ? GameBadge.fromJson(m['badge']) : null,
     );
   }
 }

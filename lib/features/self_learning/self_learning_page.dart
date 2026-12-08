@@ -28,6 +28,7 @@ import 'sl_models.dart';
 import 'sl_review_session.dart';
 import 'sl_store.dart';
 import 'sl_widgets.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 
 String slReviewsText(int n) => countText(n,
     ar1: 'سؤال مراجعة واحد',
@@ -409,6 +410,7 @@ class _SlDailyViewState extends State<SlDailyView> {
     final pct = appPercent((v * 100).round());
     return AppHero(
       title: t('دروسك اليومية', 'Your daily lessons'),
+      subtitle: s.progress.doneToday > 0 ? 'w3_sl_today'.tr.replaceAll('{n}', appNumber(s.progress.doneToday)) : null,
       kicker: s.progress.streakDays > 0 ? slStreakText(s.progress.streakDays) : null,
       kickerPill: true,
       wipe: false,

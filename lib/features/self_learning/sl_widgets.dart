@@ -318,7 +318,13 @@ class SlLessonTile extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(item.title, textDirection: slTextDirection(item.title), style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
-                Text(slSubjectLabel(item.subject), style: AppType.meta(context)),
+                Text(
+                    [
+                      slSubjectLabel(item.subject),
+                      if (item.minutes > 0)
+                        countText(item.minutes, ar1: 'دقيقة واحدة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes'),
+                    ].join(t('، ', ', ')),
+                    style: AppType.meta(context)),
               ]),
             ),
             const SizedBox(width: AppSpace.xs),
