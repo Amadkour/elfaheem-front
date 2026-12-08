@@ -202,9 +202,7 @@ class _DragBoardState extends State<DragBoard> {
     bool gone(List<DragToken> l, int id) => l.any((t) => t.id == id && t.used);
     if (widget.tray.any((t) => t.used && !gone(old.tray, t.id))) {
       // the marked piece left the tray (it was placed straight away): the mark goes to the next one
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && keys.mounted && keys.idle) keys.markFirst();
-      });
+      keys.markNext();
     }
   }
 

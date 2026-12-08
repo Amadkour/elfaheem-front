@@ -98,6 +98,7 @@ class StageKeysState extends State<StageKeys> {
   /// The focus fell on nothing (the marked tile went away, a sheet closed): the round takes it back.
   void _onFocus() {
     final p = FocusManager.instance.primaryFocus;
+    if (_wantNext && p == _node) return _next();
     if (!mounted || !(_route?.isCurrent ?? true) || (p != null && p is! FocusScopeNode)) return;
     if (p == null || _node.ancestors.contains(p)) _node.requestFocus();
   }
@@ -121,6 +122,26 @@ class StageKeysState extends State<StageKeys> {
     });
   }
 
+  /// The marked thing is leaving (a piece went to its place): the next numbered one is marked once the focus has come back
+  /// here, which can be a frame later. With none left nothing is marked.
+  void markNext() {
+    if (!_byKey) return;
+    _wantNext = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _wantNext && idle) _next();
+    });
+  }
+
+  bool _wantNext = false;
+
+  void _next() {
+    _wantNext = false;
+    for (var d = 1; d <= 9; d++) {
+      final t = _at(d);
+      if (t != null) return t.mark();
+    }
+  }
+
   _StageFocusState? _first() {
     for (var d = 1; d <= 9; d++) {
       final t = _at(d);
@@ -134,6 +155,7 @@ class StageKeysState extends State<StageKeys> {
 
   KeyEventResult _key(FocusNode node, KeyEvent e) {
     if (e is KeyUpEvent || gameTypingNow() || _chord() || !(widget.session?.running ?? true)) return KeyEventResult.ignored;
+    _wantNext = false;
     final dir = _arrow(e);
     if (dir != null) {
       _byKey = true;
@@ -165,7 +187,7 @@ class StageKeysState extends State<StageKeys> {
           onKeyEvent: _key,
           child: Listener(
             behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => _byKey = false,
+            onPointerDown: (_) => _byKey = _wantNext = false,
             child: widget.child,
           ),
         ),

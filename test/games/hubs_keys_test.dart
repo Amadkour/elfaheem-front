@@ -36,7 +36,7 @@ import 'v4_stage_test.dart' show mcq, phone, selectAll, seq, spin, tf;
 
 const _left = LogicalKeyboardKey.arrowLeft, _right = LogicalKeyboardKey.arrowRight, _down = LogicalKeyboardKey.arrowDown, _up = LogicalKeyboardKey.arrowUp;
 const _enter = LogicalKeyboardKey.enter, _space = LogicalKeyboardKey.space;
-const _1 = LogicalKeyboardKey.digit1, _2 = LogicalKeyboardKey.digit2, _3 = LogicalKeyboardKey.digit3, _4 = LogicalKeyboardKey.digit4;
+const _k1 = LogicalKeyboardKey.digit1, _k2 = LogicalKeyboardKey.digit2, _k3 = LogicalKeyboardKey.digit3, _k4 = LogicalKeyboardKey.digit4;
 
 GameSession round(List<GameItem> items, {String key = 'x'}) => GameSession(items: items, templateKey: key)..start();
 
@@ -85,13 +85,13 @@ void main() {
       expect(s.trace.single['a'], 1);
       await spin(t, 2000);
       expect(ring(), findsNothing, reason: 'a new question starts unmarked');
-      await keys(t, [_1]); // True
+      await keys(t, [_k1]); // True
       await spin(t, 2000);
       // select all: 1 and 3 by number, Enter = Check
-      await keys(t, [_1, _3, _enter]);
+      await keys(t, [_k1, _k3, _enter]);
       expect(s.trace.last['a'], [0, 2]);
       await spin(t, 2400);
-      await keys(t, [_2]);
+      await keys(t, [_k2]);
       await spin(t, 2000);
       expect(s.finished, isTrue);
       expect(s.score, s.maxScore);
@@ -128,11 +128,11 @@ void main() {
       await keys(t, [LogicalKeyboardKey.escape]);
       await spin(t, 600);
       expect(s.paused, isTrue);
-      await keys(t, [_2]);
+      await keys(t, [_k2]);
       expect(s.trace.length, 1, reason: 'the pause sheet is over the round');
       await t.tap(find.byKey(const ValueKey('games.pause.resume')));
       await spin(t, 600);
-      await keys(t, [_2]);
+      await keys(t, [_k2]);
       expect(s.trace.length, 2, reason: 'the keys come back after the sheet');
       await spin(t, 2000);
       expect(s.finished, isTrue);
@@ -152,7 +152,7 @@ void main() {
       expect(marked(t, const ValueKey('tray-1')), isTrue, reason: 'the mark goes on to the next piece');
       await keys(t, [_enter, _enter]);
       await spin(t, 900);
-      await keys(t, [_2, _1]);
+      await keys(t, [_k2, _k1]);
       await spin(t, 900);
       expect(s.finished, isTrue);
       expect(s.score, s.maxScore);
@@ -162,15 +162,15 @@ void main() {
       final s = round([place.pair(0)], key: 'drag_place');
       await open(t, DragPlaceGame(session: s, silent: true, advanceMs: 100));
       // the tray shows Tunis, Cairo, Amman; the places Egypt, Jordan, Tunisia
-      await keys(t, [_1]);
+      await keys(t, [_k1]);
       expect(marked(t, const ValueKey('slot-0')), isTrue);
       await keys(t, [_down, _down]);
       expect(marked(t, const ValueKey('slot-2')), isTrue);
       await keys(t, [_enter]);
       expect(s.trace.single['a'], [2, 2]);
       expect(marked(t, const ValueKey('tray-0')), isTrue);
-      await keys(t, [_enter, _1]); // Cairo, then the first open place
-      await keys(t, [_3, _1]); // Amman, and the first place still open
+      await keys(t, [_enter, _k1]); // Cairo, then the first open place
+      await keys(t, [_k3, _k1]); // Amman, and the first place still open
       await spin(t, 900);
       expect(s.finished, isTrue);
       expect(s.score, s.maxScore);
@@ -194,18 +194,18 @@ void main() {
       final s = irab.irabSession([irab.irabItem(0)]);
       await open(t, IrabHunterGame(session: s, silent: true, advanceMs: 100));
       // the tray: 3 (noun, jar) · 1 (noun, raf) · 0 (verb) · 2 (particle)
-      await keys(t, [_3]);
+      await keys(t, [_k3]);
       expect(marked(t, const ValueKey('pick-0')), isTrue, reason: 'the basket row takes the mark');
-      await keys(t, [_2]); // verb
-      await keys(t, [_4, _3]); // particle
-      await keys(t, [_2, _1]); // noun, then its case
+      await keys(t, [_k2]); // verb
+      await keys(t, [_k4, _k3]); // particle
+      await keys(t, [_k2, _k1]); // noun, then its case
       await spin(t, 300);
       final cases = find.byKey(const ValueKey('case-panel'));
       expect(cases, findsOneWidget);
-      await keys(t, [_1]);
-      await keys(t, [_1, _1]);
+      await keys(t, [_k1]);
+      await keys(t, [_k1, _k1]);
       await spin(t, 300);
-      for (final k in [_1, _2, _3, _4]) {
+      for (final k in [_k1, _k2, _k3, _k4]) {
         if (cases.evaluate().isEmpty) break;
         await keys(t, [k]);
         await spin(t, 900);
@@ -219,9 +219,9 @@ void main() {
     final s = lab.session([lab.combine(0), lab.mcq(1)]);
     await open(t, ScienceLabGame(session: s, silent: true));
     // the shelf: salt, soda, oil, vinegar
-    await keys(t, [_2]);
+    await keys(t, [_k2]);
     expect(marked(t, const ValueKey('lab-flask')), isTrue);
-    await keys(t, [_enter, _4, _1]);
+    await keys(t, [_enter, _k4, _k1]);
     for (var i = 0; i < 6 && !marked(t, const ValueKey('lab-mix')); i++) {
       await keys(t, [i.isEven ? _up : _right]);
     }
@@ -229,7 +229,7 @@ void main() {
     await keys(t, [_enter]);
     expect(s.trace.length, 1);
     await spin(t, 6000);
-    await keys(t, [_2]);
+    await keys(t, [_k2]);
     await spin(t, 4000);
     expect(s.finished, isTrue);
     expect(s.score, s.maxScore);
@@ -238,7 +238,7 @@ void main() {
   testWidgets('Fractions Farm: the parts by number and by arrow, the steppers, Enter checks', (t) async {
     final s = farm.farmSession([farm.shapeItem(0, shape: 'bar', num: 3, d: 4), farm.opItem(1)]);
     await open(t, FractionsFarmGame(session: s, silent: true));
-    await keys(t, [_1, _2, _right]);
+    await keys(t, [_k1, _k2, _right]);
     expect(ring(), findsOneWidget);
     await keys(t, [_right, _right, _space]);
     for (var i = 0; i < 4 && !marked(t, const ValueKey('ff-check')); i++) {
@@ -262,7 +262,7 @@ void main() {
   testWidgets('Robot Coding: the blocks by number, Enter runs, Enter goes on', (t) async {
     final s = round([robot.item(0)], key: 'robot_coding');
     await open(t, RobotCodingView(session: s, silent: true, advanceMs: 0));
-    await keys(t, [_1, _1, _3, _1, _1, _enter]);
+    await keys(t, [_k1, _k1, _k3, _k1, _k1, _enter]);
     await spin(t, 4000);
     expect(s.trace.single['a'], ['F', 'F', 'R', 'F', 'F']);
     await keys(t, [_enter]);
