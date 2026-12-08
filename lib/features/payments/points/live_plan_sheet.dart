@@ -12,6 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -212,29 +213,29 @@ class LivePlanView extends StatelessWidget {
       else
         PlanHeroMark(plan: p),
       AppSpace.gapMd,
-      PlanFactRow(label: t('السعر', 'Price'), value: t('${p.pricePoints} نقطة كل ${p.days} يوماً', '${p.pricePoints} points for ${p.days} days')),
+      PlanFactRow(label: t('السعر', 'Price'), value: t('${appNumber(p.pricePoints)} نقطة كل ${appNumber(p.days)} يوماً', '${appNumber(p.pricePoints)} points for ${appNumber(p.days)} days')),
       PlanFactRow(
           label: t('رصيدك', 'Your balance'),
-          value: t('${p.balance} نقطة', '${p.balance} points'),
+          value: t('${appNumber(p.balance)} نقطة', '${appNumber(p.balance)} points'),
           color: p.canAfford ? null : appInk(context, c.danger)),
       PlanFactRow(
           label: t('مجاني بدونها', 'Free without it'),
-          value: t('${p.freeMinutes} دقيقة لكل اجتماع', '${p.freeMinutes} min per meeting'),
+          value: t('${appNumber(p.freeMinutes)} دقيقة لكل اجتماع', '${appNumber(p.freeMinutes)} min per meeting'),
           last: !p.hasDailyCap && onAutoRenew == null),
       if (p.hasDailyCap)
         PlanFactRow(
             key: const ValueKey('live_plan.daily_left'),
             label: t('متبقي اليوم', 'Left today'),
-            value: t('${p.dailyLeft} من ${p.dailyFreeMinutes} دقيقة', '${p.dailyLeft} of ${p.dailyFreeMinutes} min'),
+            value: t('${appNumber(p.dailyLeft)} من ${appNumber(p.dailyFreeMinutes)} دقيقة', '${appNumber(p.dailyLeft)} of ${appNumber(p.dailyFreeMinutes)} min'),
             color: p.dailyLeft > 0 ? null : appInk(context, c.warning),
             last: onAutoRenew == null),
       AppSpace.gapMd,
       Text(
         p.dailyFreeMinutes > 0
-            ? t('بدون الباقة يكون كل اجتماع تنشئه مجانياً لأول ${p.freeMinutes} دقيقة من البث، وبحد ${p.dailyFreeMinutes} دقيقة مجانية في اليوم لكل اجتماعاتك، ثم يتوقف. مع الباقة تصبح اجتماعاتك بلا حد زمني لمدة ${p.days} يوماً.',
-                'Without the plan each meeting you create is free for its first ${p.freeMinutes} live minutes, up to ${p.dailyFreeMinutes} free minutes a day over all your meetings, then it stops. With the plan your meetings have no time limit for ${p.days} days.')
-            : t('بدون الباقة يكون كل اجتماع تنشئه مجانياً لأول ${p.freeMinutes} دقيقة من البث، ثم يتوقف. مع الباقة تصبح اجتماعاتك بلا حد زمني لمدة ${p.days} يوماً.',
-                'Without the plan each meeting you create is free for its first ${p.freeMinutes} live minutes, then it stops. With the plan your meetings have no time limit for ${p.days} days.'),
+            ? t('بدون الباقة يكون كل اجتماع تنشئه مجانياً لأول ${appNumber(p.freeMinutes)} دقيقة من البث، وبحد ${appNumber(p.dailyFreeMinutes)} دقيقة مجانية في اليوم لكل اجتماعاتك، ثم يتوقف. مع الباقة تصبح اجتماعاتك بلا حد زمني لمدة ${appNumber(p.days)} يوماً.',
+                'Without the plan each meeting you create is free for its first ${appNumber(p.freeMinutes)} live minutes, up to ${appNumber(p.dailyFreeMinutes)} free minutes a day over all your meetings, then it stops. With the plan your meetings have no time limit for ${appNumber(p.days)} days.')
+            : t('بدون الباقة يكون كل اجتماع تنشئه مجانياً لأول ${appNumber(p.freeMinutes)} دقيقة من البث، ثم يتوقف. مع الباقة تصبح اجتماعاتك بلا حد زمني لمدة ${appNumber(p.days)} يوماً.',
+                'Without the plan each meeting you create is free for its first ${appNumber(p.freeMinutes)} live minutes, then it stops. With the plan your meetings have no time limit for ${appNumber(p.days)} days.'),
         style: AppType.meta(context),
       ),
       if (p.hasDailyCap) ...[
@@ -253,8 +254,8 @@ class LivePlanView extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t('تجديد تلقائي', 'Renew automatically'), style: AppType.bodyStrong(context)),
                 Text(
-                    t('عند انتهاء الباقة تُخصم ${p.pricePoints} نقطة لتمديدها ${p.days} يوماً، إن كفى رصيدك.',
-                        'When the plan ends, ${p.pricePoints} points renew it for ${p.days} days, if your balance covers it.'),
+                    t('عند انتهاء الباقة تُخصم ${appNumber(p.pricePoints)} نقطة لتمديدها ${appNumber(p.days)} يوماً، إن كفى رصيدك.',
+                        'When the plan ends, ${appNumber(p.pricePoints)} points renew it for ${appNumber(p.days)} days, if your balance covers it.'),
                     style: AppType.meta(context)),
               ]),
             ),
@@ -268,7 +269,7 @@ class LivePlanView extends StatelessWidget {
       ],
       if (insufficient) ...[
         AppSpace.gapSm,
-        PlanShortPill(text: t('ينقصك ${p.shortfall} نقطة', 'You need ${p.shortfall} more points')),
+        PlanShortPill(text: t('ينقصك ${appNumber(p.shortfall)} نقطة', 'You need ${appNumber(p.shortfall)} more points')),
       ],
       if (error != null) ...[
         AppSpace.gapSm,
@@ -276,13 +277,13 @@ class LivePlanView extends StatelessWidget {
       ],
       AppSpace.gapLg,
       if (insufficient && onWallet != null)
-        AppButton.primary(expand: true, label: t('اشحن نقاطاً', 'Buy points'), icon: Icons.add_card_rounded, onPressed: onWallet)
+        AppButton.hot(expand: true, label: t('اشحن نقاطاً', 'Buy points'), onPressed: onWallet)
       else
-        AppButton.primary(
+        AppButton.hot(
           expand: true,
           label: p.active
-              ? t('مدّد ${p.days} يوماً · ${p.pricePoints} نقطة', 'Extend ${p.days} days · ${p.pricePoints} points')
-              : t('فعّلها بـ ${p.pricePoints} نقطة', 'Activate for ${p.pricePoints} points'),
+              ? t('مدّد ${appNumber(p.days)} يوماً · ${appNumber(p.pricePoints)} نقطة', 'Extend ${appNumber(p.days)} days · ${appNumber(p.pricePoints)} points')
+              : t('فعّلها بـ ${appNumber(p.pricePoints)} نقطة', 'Activate for ${appNumber(p.pricePoints)} points'),
           busy: busy,
           onPressed: busy ? null : onSubscribe,
         ),
@@ -304,12 +305,12 @@ class PlanHeroMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final kit = context.colors.kit;
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      AppIconBox(icon: Icons.videocam_outlined, tone: kit.accent(AppAccent.pink), solid: true, size: AppIconSize.hero),
+      AppIconBox(icon: Icons.videocam_outlined, tone: kit.accent(AppAccent.pink), solid: true, size: AppTouch.primary + AppSpace.sm),
       AppSpace.gapSm,
       Text(t('اجتماعات خاصة مع أصحابك', 'Private meetings with your friends'),
           textAlign: TextAlign.center, style: AppType.section(context)),
       const SizedBox(height: AppSpace.xxs),
-      Text(t('بلا حد زمني لمدة ${plan.days} يوماً', 'No time limit for ${plan.days} days'),
+      Text(t('بلا حد زمني لمدة ${appNumber(plan.days)} يوماً', 'No time limit for ${appNumber(plan.days)} days'),
           textAlign: TextAlign.center, style: AppType.meta(context)),
     ]);
   }
@@ -329,10 +330,11 @@ class PlanFactRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
       decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
-      child: Row(children: [
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         Flexible(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium))),
         AppSpace.gapSm,
-        Expanded(
+        Flexible(
+          flex: 2,
           child: Text(value,
               textAlign: TextAlign.end,
               maxLines: 2,
@@ -395,8 +397,8 @@ class LivePlanSummary extends StatelessWidget {
                 if (p.autoRenew) t('يتجدد تلقائياً', 'Renews automatically'),
               ].join(' · ')
             : [
-                t('${p.freeMinutes} دقيقة مجانية لكل اجتماع · ${p.pricePoints} نقطة لـ ${p.days} يوماً',
-                    '${p.freeMinutes} free minutes per meeting · ${p.pricePoints} points for ${p.days} days'),
+                t('${appNumber(p.freeMinutes)} دقيقة مجانية لكل اجتماع · ${appNumber(p.pricePoints)} نقطة لـ ${appNumber(p.days)} يوماً',
+                    '${appNumber(p.freeMinutes)} free minutes per meeting · ${appNumber(p.pricePoints)} points for ${appNumber(p.days)} days'),
                 if (p.hasDailyCap) dailyFreeLeftText(p.dailyLeft, p.dailyFreeMinutes),
               ].join(' · ');
     final col = active ? c.success : c.primary;

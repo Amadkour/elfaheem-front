@@ -28,6 +28,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuRules;
 import '../../../support/fake_api.dart';
 import '../kit_golden_harness.dart';
 import 'sd_demo.dart';
@@ -113,14 +114,14 @@ LivePlan livePlan({int balance = 1240}) =>
     LivePlan.fromJson({'active': false, 'needed': true, 'price_points': 300, 'days': 30, 'free_minutes': 15, 'balance': balance});
 
 Map<String, dynamic> subStatus(String state) => {
-      'required': state != 'notopen',
+      'required': true,
       'has_access': state == 'active',
       'platform_required': true,
       'reason': 'platform',
       if (state == 'active') 'active': {'ends_at': '2027-02-25T00:00:00'},
       if (state == 'review') 'pending': {'id': 4, 'plan_code': 'q1'},
-      if (state == 'rejected') 'last': {'status': 'rejected', 'rejection_reason': 'The receipt is not clear'},
-      'plans': [
+      if (state == 'rejected') 'last': {'status': 'rejected', 'rejection_reason': 'صورة الإيصال لم تكن واضحة.'},
+      'plans': state == 'notopen' ? <Object>[] : [
         {'code': 'm1', 'name_ar': 'شهر', 'name_en': 'One month', 'price': 49, 'currency': 'EGP', 'duration_days': 30},
         {'code': 'q1', 'name_ar': '٣ شهور', 'name_en': '3 months', 'price': 129, 'currency': 'EGP', 'duration_days': 90},
         {'code': 'y1', 'name_ar': 'سنة', 'name_en': 'One year', 'price': 449, 'currency': 'EGP', 'duration_days': 365},
@@ -145,7 +146,9 @@ void main() {
   }
 
   testWidgets('enroll processing', (tester) async {
-    await kitRender(tester, 'sdf_enroll_processing', () => frame(const EnrollScaffold(child: PaymentVerifyingView())),
+    await kitRender(tester, 'sdf_enroll_processing', () => frame(EnrollScaffold(
+                child: PaymentVerifyingView(
+                    hero: enrollResultHero(kicker: 'sd_enroll_kicker'.tr, course: sdT('الرياضيات ٢ ث', 'Maths 2'), teacher: sdT('أ. ماجد الشهري', 'Mr Majed'))))),
         storage: storage, modes: const [false], langs: const ['ar'], scaffold: false);
   });
 
@@ -177,9 +180,25 @@ void main() {
                   : tr('لم يُسحب منك أي مبلغ.', 'Nothing was charged.'),
           primaryLabel: tr(r.$4, r.$4),
           onPrimary: () {},
-          steps: r.$6 ? const ReceiptReviewSteps() : null,
+          steps: r.$6 ? const ReceiptReviewSteps(bare: true) : null,
           secondaryLabel: r.$5 == null ? null : tr(r.$5!, 'Home'),
           onSecondary: () {},
+          icon: e.key == 'refused' ? Icons.group_outlined : null,
+          heading: e.key == 'review' ? 'c1_en_got_receipt'.tr : null,
+          amount: enrollMoney(199, 'ج.م'),
+          next: e.key != 'ok'
+              ? null
+              : StuRules(items: [
+                  (icon: Icons.menu_book_outlined, text: 'c1_en_in_courses'.tr),
+                  (icon: Icons.calendar_month_outlined, text: 'c1_en_in_schedule'.tr),
+                ]),
+          facts: e.key != 'review' && e.key != 'rejected'
+              ? null
+              : EnrollFacts(children: [
+                  EnrollFactRow(first: true, label: 'sd13_kv_type'.tr, value: 'sd13_type_live'.tr),
+                  EnrollFactRow(label: 'teacher'.tr, value: tr('أ. ماجد الشهري', 'Mr Majed')),
+                  EnrollTotalRow(label: 'sd13_kv_amount'.tr, note: 'sd13_vat_included'.tr, value: enrollMoney(199, 'ج.م')),
+                ]),
         )),
         storage: storage,
         modes: const [false],
@@ -256,8 +275,15 @@ void main() {
       () => frame(PaymentResultView(
         kind: ResultKind.success,
         hero: enrollResultHero(kicker: 'sc_enroll_k_ok'.tr, course: tr('مسار الثانوية العامة العلمي', 'The science path')),
-        title: tr('تمّ، المسار صار لك', 'Done, the path is yours'),
+        title: tr('تم، المسار أصبح لك', 'Done, the path is yours'),
         message: tr('فتحنا لك الدورات الثلاث.', 'We opened the three courses for you.'),
+        next: RoadmapOpened(items: RoadmapQuote.fromJson({
+          'items': [
+            {'course_id': 2, 'name': tr('الأحياء ٣ ث', 'Biology 3'), 'state': 'payable', 'price': 199},
+            {'course_id': 3, 'name': tr('الفيزياء ٣ ث', 'Physics 3'), 'state': 'payable', 'price': 199},
+            {'course_id': 4, 'name': tr('اختبارات محاكية', 'Mock tests'), 'state': 'free'},
+          ],
+        }).items),
         primaryLabel: tr('افتح المسار', 'Open the path'),
         onPrimary: () {},
       )),
@@ -283,7 +309,13 @@ void main() {
       fake.install();
       addTearDown(fake.uninstall);
       await kitRender(tester, 'sdf_subscribe_$state', () => frame(const SubscriptionScreen()),
-          storage: storage, modes: const [false], langs: const ['ar'], scaffold: false, act: settle);
+          storage: storage, modes: const [false], langs: const ['ar'], scaffold: false, act: (t) async {
+        await settle(t);
+        if (state == 'choose' || state == 'rejected') {
+          await t.tap(find.text('٣ شهور').first);
+          await settle(t);
+        }
+      });
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(minutes: 1));
     });
@@ -321,13 +353,13 @@ void main() {
             child: Material(
               color: context.colors.cardBg,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
-              child: LivePlanView(
+              child: Padding(padding: AppSpace.card, child: LivePlanView(
                 plan: livePlan(balance: short ? 120 : 1240),
                 nowUtc: sdNow,
                 insufficient: short,
                 onSubscribe: () {},
                 onWallet: () {},
-              ),
+              )),
             ),
           ),
         )),

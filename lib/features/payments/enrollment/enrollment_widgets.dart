@@ -4,7 +4,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_area.dart' show AppArea;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppAreaScope, AppCard, AppCardVariant, AppHero, AppHeroOverlap, AppSuccess;
+import 'package:flutter_education_app/design/app_kit.dart' show AppCard, AppCardVariant, AppHero, AppSuccess, KitTone;
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseBookCover, courseSubjectKeyOf;
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuDashLine, kStuSide;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show BurstMoment;
 import 'package:flutter_education_app/design/app_badges.dart' show appInkOn, appTintOn;
 import 'package:flutter_education_app/design/app_buttons.dart';
@@ -45,27 +47,231 @@ class SoftOutlineButton extends StatelessWidget {
       AppButton.secondary(label: label, onPressed: onTap, size: AppButtonSize.lg, expand: true);
 }
 
-/// Sticky bottom bar with the main action.
+/// The checkout's wide layout: two columns in the card and the main action inside it, no bar under the page.
+bool enrollWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 1000;
+
+/// An amount with the app's digits: "199 ج.م"; the piasters only when there are some.
+String enrollMoney(double v, String symbol) => '${appNumber(v, decimals: v == v.roundToDouble() ? 0 : 2)} $symbol';
+
+/// Sticky bottom bar with the main action (Stu2Money `.mn-bar`): the amount with its label at the start, the hot
+/// button at the end. On the wide layout the action is inside the card ([EnrollInlineAction]) and the bar is gone.
 class EnrollConfirmBar extends StatelessWidget {
   final String label;
   final bool loading;
   final VoidCallback? onTap;
+  final String? amountLabel, amount;
 
   const EnrollConfirmBar({
     super.key,
     required this.label,
     required this.loading,
     required this.onTap,
+    this.amountLabel,
+    this.amount,
   });
 
-  /// The kit's primary button at the phone hero size (56), across the width; busy keeps its width.
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.sm, AppSpace.xs, AppSpace.xs),
-      child: AppButton.primary(label: label, onPressed: onTap, busy: loading, size: AppButtonSize.lg, expand: true),
+    if (enrollWide(context)) return const SizedBox.shrink();
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+      decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+      child: Row(children: [
+        if (amount != null) ...[
+          Expanded(
+            flex: 2,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              if (amountLabel != null) Text(amountLabel!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(amount!, style: AppType.section(context))),
+            ]),
+          ),
+          const SizedBox(width: AppSpace.sm),
+        ],
+        Expanded(flex: 4, child: AppButton.hot(label: label, onPressed: onTap, busy: loading, size: AppButtonSize.lg, expand: true)),
+      ]),
     );
   }
+}
+
+/// The main action inside the card on the wide layout (nothing on a phone: the bar has it).
+class EnrollInlineAction extends StatelessWidget {
+  const EnrollInlineAction({super.key, required this.label, this.loading = false, this.onTap});
+
+  final String label;
+  final bool loading;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => !enrollWide(context)
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: AppSpace.lg),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.hot(label: label, onPressed: onTap, busy: loading, size: AppButtonSize.lg),
+          ),
+        );
+}
+
+/// The two columns of a checkout card: beside each other on the wide layout, else under each other.
+class EnrollColumns extends StatelessWidget {
+  const EnrollColumns({super.key, required this.main, required this.side});
+
+  final Widget main, side;
+
+  @override
+  Widget build(BuildContext context) => enrollWide(context)
+      ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: main),
+          const SizedBox(width: AppSpace.md),
+          SizedBox(width: kStuSide, child: side),
+        ])
+      : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [main, const SizedBox(height: AppSpace.md), side]);
+}
+
+/// "label … value" inside the review's frame, a hairline above all but the first.
+class EnrollFactRow extends StatelessWidget {
+  const EnrollFactRow({super.key, required this.label, required this.value, this.first = false, this.ink});
+
+  final String label, value;
+  final bool first;
+  final Color? ink;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        constraints: const BoxConstraints(minHeight: AppTouch.min),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+        decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: context.colors.kit.line, width: AppBorder.hairline))),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Flexible(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+          const SizedBox(width: AppSpace.sm),
+          Flexible(flex: 2, child: Text(value, textAlign: TextAlign.end, style: AppType.bodyStrong(context).copyWith(color: ink))),
+        ]),
+      );
+}
+
+/// The last line of the frame: what is paid in the large face, under a dashed line; [end] stands after the figure.
+class EnrollTotalRow extends StatelessWidget {
+  const EnrollTotalRow({super.key, required this.label, required this.value, this.note, this.end});
+
+  final String label, value;
+  final String? note;
+  final Widget? end;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        const StuDashLine(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, style: AppType.meta(context)),
+                if (note != null) Text(note!, style: AppType.meta(context)),
+              ]),
+            ),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(
+              flex: 2,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(value, style: AppType.figure(context).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                  if (end != null) ...[const SizedBox(width: AppSpace.sm), end!],
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ]);
+}
+
+/// The frame the fact rows stand in.
+class EnrollFacts extends StatelessWidget {
+  const EnrollFacts({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          color: context.colors.cardBg,
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          border: Border.all(color: context.colors.kit.line, width: AppBorder.strong),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children),
+      );
+}
+
+/// A toned note beside the facts (Stu2Money `.mn-note`): the glyph and the title, then one line; [child] under them.
+class EnrollNote extends StatelessWidget {
+  const EnrollNote({super.key, required this.icon, required this.tone, required this.title, this.message, this.child});
+
+  final IconData icon;
+  final KitTone tone;
+  final String title;
+  final String? message;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = appInkOn(context, tone.ink, tone.tint);
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        padding: AppSpace.card,
+        decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Icon(icon, size: AppIconSize.md, color: ink),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(child: Text(title, style: AppType.section(context).copyWith(color: ink))),
+          ]),
+          if (message != null && message!.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(message!, style: AppType.body(context).copyWith(color: ink)),
+          ],
+          if (child != null) ...[const SizedBox(height: AppSpace.md), child!],
+        ]),
+      ),
+    );
+  }
+}
+
+/// The big round mark of a state (failed, waiting, locked).
+class EnrollStateMark extends StatelessWidget {
+  const EnrollStateMark({super.key, required this.icon, required this.tone});
+
+  final IconData icon;
+  final KitTone tone;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Container(
+          width: AppTouch.primary + AppSpace.xl,
+          height: AppTouch.primary + AppSpace.xl,
+          decoration: BoxDecoration(color: tone.tint, shape: BoxShape.circle),
+          child: Icon(icon, color: tone.ink, size: AppIconSize.hero),
+        ),
+      );
+}
+
+/// The course's book on the checkout hero, tilted a little.
+class EnrollBook extends StatelessWidget {
+  const EnrollBook({super.key, required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Transform.rotate(
+        angle: -.07,
+        // the cover sits on the petrol hero: an unknown subject takes the yellow book, never a petrol one
+        child: CourseBookCover(toneKey: courseSubjectKeyOf(name) == 'other' ? 'qudurat' : courseSubjectKeyOf(name), label: '', width: AppTouch.min, height: AppTouch.min * 1.35),
+      );
 }
 
 // ── Fee breakdown ─────────────────────────────────────────────────────────────
@@ -110,7 +316,7 @@ class _FeeBreakdownCardState extends State<FeeBreakdownCard> {
             else
               Flexible(
                 child: AppCountUp(
-                  '${q!.fmt(q.total)} $symbol',
+                  enrollMoney(q!.total, symbol),
                   memoryKey: 'enroll.total.header',
                   style: AppType.bodyStrong(context).copyWith(color: c.textDark, fontFeatures: tabular),
                 ),
@@ -189,7 +395,7 @@ class _FeeBreakdownCardState extends State<FeeBreakdownCard> {
                             fit: BoxFit.scaleDown,
                             alignment: AlignmentDirectional.centerEnd,
                             child: AppCountUp(
-                              '${q.fmt(q.total)} $symbol',
+                              enrollMoney(q.total, symbol),
                               memoryKey: 'enroll.total',
                               style: AppType.figureLarge(context),
                             ),
@@ -255,31 +461,30 @@ class _FeeRow extends StatelessWidget {
 /// "نتأكد من الدفع" (Stu2Money `state=processing`): the area tint plate with a calm spinner, one line, nothing to
 /// press.
 class PaymentVerifyingView extends StatelessWidget {
-  const PaymentVerifyingView({super.key});
+  const PaymentVerifyingView({super.key, this.hero});
+
+  /// The course's hero the card rides up over; null: the card alone.
+  final Widget? hero;
 
   @override
   Widget build(BuildContext context) {
-    final set = AppAreaScope.of(context);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpace.lg),
-        child: AppCard(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: AppTouch.primary + AppSpace.xl,
-              height: AppTouch.primary + AppSpace.xl,
-              padding: const EdgeInsets.all(AppSpace.lg),
-              decoration: BoxDecoration(color: set.tint, shape: BoxShape.circle),
-              child: const AppLoadingIndicator(),
-            ),
-            const SizedBox(height: AppSpace.md),
-            Text('verifying_payment_title'.tr, style: AppType.pageTitle(context), textAlign: TextAlign.center),
-            const SizedBox(height: AppSpace.xs),
-            Text('verifying_payment_subtitle'.tr, style: AppType.body(context), textAlign: TextAlign.center),
-          ]),
+    final card = AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xl),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox.square(
+          dimension: AppTouch.primary,
+          child: CircularProgressIndicator(strokeWidth: AppSpace.xxs + AppBorder.focus, color: context.colors.kit.hotB, backgroundColor: context.colors.kit.hotTone.tint),
         ),
-      ),
+        const SizedBox(height: AppSpace.md),
+        Text('verifying_payment_title'.tr, style: AppType.pageTitle(context), textAlign: TextAlign.center),
+        const SizedBox(height: AppSpace.xs),
+        Text('verifying_payment_subtitle'.tr, style: AppType.body(context), textAlign: TextAlign.center),
+      ]),
     );
+    final h = hero;
+    return h == null
+        ? Center(child: SingleChildScrollView(padding: const EdgeInsets.all(AppSpace.md), child: card))
+        : SdHeroList(hero: h, width: AppWidth.wide, children: [card]);
   }
 }
 
@@ -307,7 +512,23 @@ class PaymentResultView extends StatelessWidget {
     this.onSecondary,
     this.hero,
     this.steps,
+    this.facts,
+    this.heading,
+    this.amount,
+    this.icon,
+    this.next,
   });
+
+  /// A receipt that waits or came back (Stu2Money state=review / rejected): the enrolment's facts stay on show under
+  /// [heading] with the state as a toned note beside them, and the action in the bar.
+  final Widget? facts;
+  final String? heading, amount;
+
+  /// The mark of a failure other than the plain cross.
+  final IconData? icon;
+
+  /// After a success: what is theirs now, beside the tick on the wide layout.
+  final Widget? next;
 
   /// Waiting on a receipt (Stu2Money state=review): what happens next as a short timeline under the message.
   final Widget? steps;
@@ -321,7 +542,34 @@ class PaymentResultView extends StatelessWidget {
     final c = context.colors;
     final secondary = secondaryLabel == null
         ? null
-        : AppButton.ghost(label: secondaryLabel!, onPressed: onSecondary, expand: true);
+        : AppButton.ghost(label: secondaryLabel!, onPressed: onSecondary);
+    final tone = kind == ResultKind.pending ? c.kit.warn : c.kit.error;
+    final f = facts;
+    if (f != null && hero != null) {
+      final waiting = kind == ResultKind.pending;
+      return Column(children: [
+        Expanded(
+          child: SdHeroList(hero: hero!, width: AppWidth.wide, children: [
+            AppCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(heading ?? 'sd13_review_title'.tr, style: AppType.pageTitle(context)),
+                const SizedBox(height: AppSpace.md),
+                EnrollColumns(
+                  main: f,
+                  side: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    EnrollNote(
+                        icon: waiting ? Icons.schedule_rounded : Icons.warning_amber_rounded, tone: tone, title: title, message: message, child: steps),
+                    if (secondary != null) ...[const SizedBox(height: AppSpace.xs), secondary],
+                  ]),
+                ),
+                EnrollInlineAction(label: primaryLabel, onTap: onPrimary),
+              ]),
+            ),
+          ]),
+        ),
+        EnrollConfirmBar(label: primaryLabel, loading: false, onTap: onPrimary, amountLabel: 'sd13_kv_amount'.tr, amount: amount),
+      ]);
+    }
     final Widget body;
     if (kind == ResultKind.success) {
       final success = AppSuccess(
@@ -332,36 +580,39 @@ class PaymentResultView extends StatelessWidget {
         burst: BurstMoment.bookingConfirmed,
         secondary: secondary,
       );
-      body = hero == null ? success : AppCard(child: success);
+      final more = next;
+      body = hero == null
+          ? success
+          : AppCard(
+              child: more == null
+                  ? success
+                  : enrollWide(context)
+                      ? Row(children: [Expanded(child: success), const SizedBox(width: AppSpace.lg), Expanded(child: more)])
+                      : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [success, const SizedBox(height: AppSpace.md), more]),
+            );
     } else if (hero != null) {
       // under the course hero: a white card with the toned mark (the tint stays on the mark, the card stays calm)
-      final tone = kind == ResultKind.pending ? c.kit.warn : c.kit.error;
-      final icon = kind == ResultKind.pending ? Icons.hourglass_top_rounded : Icons.error_outline_rounded;
       body = AppCard(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Center(
-            child: Semantics(
-              liveRegion: true,
-              child: Container(
-                width: AppTouch.primary * 2,
-                height: AppTouch.primary * 2,
-                decoration: BoxDecoration(color: tone.tint, shape: BoxShape.circle),
-                child: Icon(icon, color: tone.ink, size: AppIconSize.hero),
-              ),
-            ),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xl),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Semantics(
+            liveRegion: true,
+            child: EnrollStateMark(icon: icon ?? (kind == ResultKind.pending ? Icons.schedule_rounded : Icons.close_rounded), tone: tone),
           ),
           const SizedBox(height: AppSpace.md),
           Text(title, textAlign: TextAlign.center, style: AppType.pageTitle(context)),
           const SizedBox(height: AppSpace.xs),
           Text(message, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium)),
-          if (steps != null) ...[const SizedBox(height: AppSpace.md), steps!],
-          const SizedBox(height: AppSpace.lg),
-          AppButton.hot(label: primaryLabel, onPressed: onPrimary, expand: true),
+          if (steps != null) ...[
+            const SizedBox(height: AppSpace.md),
+            ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppTouch.primary * 4), child: steps!),
+          ],
+          const SizedBox(height: AppSpace.md),
+          AppButton.hot(label: primaryLabel, onPressed: onPrimary),
           if (secondary != null) ...[const SizedBox(height: AppSpace.xs), secondary],
         ]),
       );
     } else {
-      final tone = kind == ResultKind.pending ? c.kit.warn : c.kit.error;
       final icon = kind == ResultKind.pending ? Icons.hourglass_top_rounded : Icons.error_outline_rounded;
       body = AppCard(
         variant: AppCardVariant.tint,
@@ -390,9 +641,7 @@ class PaymentResultView extends StatelessWidget {
     }
     final h = hero;
     if (h != null) {
-      return ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
-        AppHeroOverlap(hero: h, body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: body)),
-      ]);
+      return SdHeroList(hero: h, width: AppWidth.wide, children: [body]);
     }
     return Center(child: SingleChildScrollView(padding: const EdgeInsets.all(AppSpace.md), child: body));
   }
@@ -401,7 +650,13 @@ class PaymentResultView extends StatelessWidget {
 /// A receipt under review (Stu2Money state=review): Sent → We check it → The course opens, the done step ticked,
 /// the current one numbered in the warning tone, the next one plain, joined by a short rail.
 class ReceiptReviewSteps extends StatelessWidget {
-  const ReceiptReviewSteps({super.key, this.current = 1});
+  const ReceiptReviewSteps({super.key, this.current = 1, this.bare = false, this.last});
+
+  /// Inside a toned note already: no box of its own.
+  final bool bare;
+
+  /// The third step's words when it is not a course that opens.
+  final String? last;
 
   /// 0 sent, 1 checking, 2 open.
   final int current;
@@ -413,11 +668,11 @@ class ReceiptReviewSteps extends StatelessWidget {
     final steps = [
       ('sd2_review_s1'.tr, 'sd2_review_s1_d'.tr),
       ('sd2_review_s2'.tr, 'sd2_review_s2_d'.tr),
-      ('sd2_review_s3'.tr, 'sd2_review_s3_d'.tr),
+      (last ?? 'sd2_review_s3'.tr, 'sd2_review_s3_d'.tr),
     ];
     final lastStep = steps.length - 1;
     return Container(
-      padding: AppSpace.card,
+      padding: bare ? EdgeInsets.zero : AppSpace.card,
       decoration: BoxDecoration(color: warn.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < steps.length; i++)
@@ -468,6 +723,7 @@ class ReceiptReviewSteps extends StatelessWidget {
 /// title and "with" its teacher.
 Widget enrollResultHero({required String kicker, required String course, String? teacher}) => AppHero(
       kicker: kicker,
+      leading: EnrollBook(name: course),
       title: course,
       subtitle: teacher == null || teacher.isEmpty ? null : 'sc_enroll_with'.tr.replaceAll('{name}', teacher),
       wipe: false,
@@ -646,12 +902,9 @@ class EnrollScaffold extends StatelessWidget {
     // the money area of the redesign (S-D): the kit's buttons, states and success marks take its accent
     return SdArea(area: AppArea.money, child: SafeArea(
       child: BasePage(
-        useWebCard: true,
-        width: AppWidth.reading,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.xs),
-          // a step swap is a crossfade with a short glide (one object changing, not two queued animations)
-          child: AnimatedSwitcher(
+        width: AppWidth.full,
+        // a step swap is a crossfade with a short glide (one object changing, not two queued animations)
+        child: AnimatedSwitcher(
             duration: AppMotion.of(context).slow,
             switchInCurve: AppEase.out,
             switchOutCurve: AppEase.out,
@@ -664,7 +917,6 @@ class EnrollScaffold extends StatelessWidget {
             ),
             child: child,
           ),
-        ),
       ),
     ));
   }
