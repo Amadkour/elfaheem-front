@@ -1,5 +1,6 @@
 // lib/features/games/learner/games_settings_sheet.dart — the games settings sheet (Games v4 T72): the reciter picker
-// (name + a 3 s sample), the age band (editable only while it was asked, never read from the profile), and the About
+// (name + a 3 s sample), the age band (editable only while it was asked, never read from the profile), the Effects /
+// Music / Vibration switches of this device (GameFeedback), and the About
 // credits (Tanzil.net with its link, the hadith dataset, the reciters' sources: CONTRACT §13). Also the once-only age
 // ask (`needs_age`). Plain-values widgets (`GamesSettingsBody`, `AgeBandChoices`) + `show…` functions that wire them.
 library;
@@ -264,18 +265,30 @@ class GamesSettingsBody extends StatelessWidget {
         Text(ageBand == null ? t('غير محددة', 'Not set') : '${ageBandLabel(ageBand!)}${t('، ', ', ')}${t('من بيانات حسابك', 'from your account')}',
             key: const ValueKey('games.v4.age.fixed'), style: AppType.body(context)),
       const SizedBox(height: AppSpace.sm),
-      if (!gameSoundsOff())
+      if (!gameSoundsOff()) ...[
         ruled(ValueListenableBuilder<bool>(
           valueListenable: fb.muted,
           builder: (context, muted, _) => AppSwitchTile(
             key: const ValueKey('games.settings.sound'),
-            title: 'c1_gm_sounds'.tr,
+            title: 'hub_games_effects'.tr,
             glyph: 'sound',
             value: !muted,
             onChanged: (on) => fb.setMuted(!on),
             padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
           ),
         )),
+        ruled(ValueListenableBuilder<bool>(
+          valueListenable: fb.musicOn,
+          builder: (context, on, _) => AppSwitchTile(
+            key: const ValueKey('games.settings.music'),
+            title: 'hub_games_music'.tr,
+            icon: Icons.music_note_rounded,
+            value: on,
+            onChanged: fb.setMusic,
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+          ),
+        )),
+      ],
       if (gameTouchLikely())
         ruled(ValueListenableBuilder<bool>(
           valueListenable: fb.hapticsOn,

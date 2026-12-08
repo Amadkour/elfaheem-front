@@ -53,7 +53,7 @@ Future<void> run(WidgetTester tester, int ms) async {
   }
 }
 
-class _Voice implements ShooterVoice {
+class _Voice implements GameVoice {
   _Voice(this.log, this.name);
   final List<String> log;
   final String name;

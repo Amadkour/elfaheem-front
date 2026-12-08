@@ -375,15 +375,16 @@ class _MuteButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: GameFeedback.instance.muted,
-      builder: (context, muted, _) => GameHudPill(
+    final fb = GameFeedback.instance;
+    return ListenableBuilder(
+      listenable: fb.sound,
+      builder: (context, _) => GameHudPill(
         key: const ValueKey('games.shell.mute'),
         theme: theme,
         icon: true,
-        semantics: muted ? gt('s9_sound_on') : gt('s9_sound_off'),
-        onTap: () => GameFeedback.instance.setMuted(!muted),
-        child: Icon(muted ? Icons.volume_off_rounded : Icons.volume_up_rounded),
+        semantics: fb.quiet ? gt('s9_sound_on') : gt('s9_sound_off'),
+        onTap: fb.toggleSound,
+        child: Icon(fb.quiet ? Icons.volume_off_rounded : Icons.volume_up_rounded),
       ),
     );
   }

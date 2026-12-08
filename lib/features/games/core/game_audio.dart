@@ -14,8 +14,9 @@
 // Rules:
 //   - while a recitation plays the music is paused (it comes back when the recitation ends) and EVERY SFX is silent
 //     (`GameFeedback.mediaBusy` is wrapped by [GameAudio.attach]); haptics still work;
+//   - the music has its own switch on the device (`GameFeedback.musicOn`), apart from the effects;
 //   - kill switch `games.sounds` = haptics only: no SFX and no music. The recitation is the lesson itself, so it is
-//     not an effect: it plays when the learner asks for it (the device mute toggle does not stop it either);
+//     not an effect: it plays when the learner asks for it (the device's sound switches do not stop it either);
 //   - a recitation file is cached per reciter (`recitation_cache.dart`): an ayah file is fetched in the background
 //     while it streams; a 32 MB surah file is never fetched on its own (only [GameAudio.prefetch]) and, on the web or
 //     before it is cached, it STREAMS and seeks, which the browser / ExoPlayer do with HTTP range requests, so a
@@ -400,7 +401,7 @@ class GameAudio {
     await stopRecitation();
     await stopMusic();
     if (_attached) {
-      GameFeedback.instance.muted.removeListener(_onMuted);
+      GameFeedback.instance.musicOn.removeListener(_onMusic);
       GameFeedback.instance.mediaBusy = _outerBusy ?? (() => false);
     }
     _attached = false;
@@ -428,11 +429,11 @@ class GameAudio {
     final outer = fb.mediaBusy;
     _outerBusy = outer;
     fb.mediaBusy = () => recitationActive.value || outer();
-    fb.muted.addListener(_onMuted);
+    fb.musicOn.addListener(_onMusic);
   }
 
-  void _onMuted() {
-    if (GameFeedback.instance.muted.value) {
+  void _onMusic() {
+    if (!GameFeedback.instance.musicOn.value) {
       unawaited(_stopLoop());
     } else if (_wanted != null) {
       unawaited(playMusic(_wanted!));
@@ -440,7 +441,7 @@ class GameAudio {
   }
 
   bool get _musicAllowed {
-    if (_paused || gameSoundsOff() || GameFeedback.instance.muted.value || recitationActive.value) return false;
+    if (_paused || gameSoundsOff() || !GameFeedback.instance.musicOn.value || recitationActive.value) return false;
     try {
       return !(_outerBusy ?? () => false)();
     } catch (_) {
@@ -450,7 +451,7 @@ class GameAudio {
 
   // ---- music ----
 
-  /// Starts [track] (the calm one for a sacred game). Nothing when muted, `games.sounds` is off, a recitation plays
+  /// Starts [track] (the calm one for a sacred game). Nothing when the music switch or `games.sounds` is off, a recitation plays
   /// or a live room is open; the choice is remembered and the music comes back when that ends.
   Future<void> playMusic(GameMusic track) async {
     attach();
