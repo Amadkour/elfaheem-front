@@ -1,6 +1,7 @@
 // The super admin's landing editor on the main page (/ar/, /en/): the hero's words, the order of the sections and which
 // of them show, from GET /api/v1/public/landing/content {hero, sections}. Landing pages are static, so the page is
-// built with its own words and this file puts the saved ones over them.
+// built with its own words and this file puts the saved ones over them. Until somebody edits the page the server answers
+// those same words and that same order (HERO_DEFAULT in the back's features/platform/landing_settings.py: change both).
 //
 // No flash of other words: lcStart (in <head>) asks at once and holds the main area back until the answer is applied,
 // at most 1.2 s on a first visit and 0.5 s when an earlier answer is cached. After that the cached content (or the
@@ -9,7 +10,7 @@
 // Plain JavaScript, inlined into the page (PersonaPage.astro). No imports, nothing outside these functions.
 
 function lcStart(url) {
-  var KEY = 'landing_content_v1';
+  var KEY = 'landing_content_v2';
   var root = document.documentElement;
   var valid = function (d) { return d && typeof d === 'object' && d.hero && Array.isArray(d.sections) ? d : null; };
   var cached = null;
@@ -35,19 +36,12 @@ function lcStart(url) {
 }
 
 function lcApply(lang) {
-  // what the server answers while nobody has edited the page: the page's own words and its own order stay
-  var UNTOUCHED = {
-    title_ar: 'ابحث عن دورتك المناسبة في ثوانٍ', title_en: 'Find the right course in seconds',
-    line_ar: 'منصة تعليمية متكاملة', line_en: 'One complete learning platform',
-  };
-  var UNTOUCHED_ORDER = 'numbers,subjects,teachers,reviews,app,faq';
   var $ = function (id) { return document.getElementById(id); };
 
   var apply = function (d) {
     var word = function (f) {
-      var k = f + '_' + lang;
-      var v = typeof d.hero[k] === 'string' ? d.hero[k].trim() : '';
-      return v && v !== UNTOUCHED[k] ? v : '';
+      var v = d.hero[f + '_' + lang];
+      return typeof v === 'string' ? v.trim() : '';
     };
     var title = word('title'), line = word('line'), button = word('button');
     var own = $('lc-h1a').textContent.trim() + ' ' + $('lc-h1b').textContent.trim();
@@ -72,7 +66,7 @@ function lcApply(lang) {
     var listed = d.sections.filter(function (s) { return s && by[s.key]; });
     listed.forEach(function (s) { if (s.visible === false) by[s.key].dataset.off = ''; });
     var keys = listed.map(function (s) { return s.key; });
-    if (keys.join() !== UNTOUCHED_ORDER) {
+    if (keys.join() !== slots.map(function (s) { return s.dataset.sec; }).join()) {
       var order = keys.map(function (k) { return by[k]; });
       slots.forEach(function (s) { if (order.indexOf(s) < 0) order.push(s); });
       var marks = slots.map(function (s) { var c = document.createComment(''); s.replaceWith(c); return c; });
