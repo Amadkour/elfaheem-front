@@ -737,11 +737,11 @@ class _EditorState extends State<_Editor> {
 const _swatches = <Color>[
   Color(0xFF24B1B1),
   Color(0xFF2F3E9E),
-  Color(0xFF0E5E6B),
+  AppTheme.primary,
   Color(0xFF7A1F3D),
   Color(0xFF22306B),
   Color(0xFFF4C542),
-  Color(0xFFFF8A2B),
+  AppTheme.accent2,
   Color(0xFF8B6FFF),
   Color(0xFF34C270),
   Color(0xFFFF3B5C),
@@ -753,7 +753,7 @@ const _swatches = <Color>[
   Color(0xFFFAF4EE),
   Color(0xFFF2F4FF),
   Color(0xFF0F1224),
-  Color(0xFF071417),
+  AppTheme.darkBackground,
   Color(0xFF1A0F13),
 ];
 
