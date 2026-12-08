@@ -158,7 +158,7 @@ class GameHudPill extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: p.ink.withValues(alpha: 0.32),
-        borderRadius: BorderRadius.circular(h / 2),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(color: p.paper.withValues(alpha: 0.25), width: AppBorder.hairline),
       ),
       child: DefaultTextStyle.merge(

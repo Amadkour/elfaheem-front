@@ -30,7 +30,7 @@ class AuthStepProgress extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final area = AppAreaScope.of(context);
-    final done = step.clamp(0, of);
+    final done = step.clamp(0, of), lastStep = of - 1;
     final counter = last
         ? 'sa_step_last'.tr
         : appDigits('s7l_step_of'.tr.replaceAll('{n}', '$step').replaceAll('{m}', '$of'));
@@ -48,7 +48,7 @@ class AuthStepProgress extends StatelessWidget {
                       child: AnimatedContainer(
                         duration: AppMotion.of(context).slow,
                         curve: AppEase.out,
-                        margin: EdgeInsetsDirectional.only(end: i < of - 1 ? AppSpace.xxs + AppSpace.hair : 0),
+                        margin: EdgeInsetsDirectional.only(end: i < lastStep ? AppSpace.xxs + AppSpace.hair : 0),
                         height: AppSpace.xxs + AppBorder.focus,
                         decoration: BoxDecoration(
                           color: i < done ? null : c.kit.track,

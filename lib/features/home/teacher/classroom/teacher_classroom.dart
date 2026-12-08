@@ -268,7 +268,7 @@ class TeacherSpaceTabs extends StatelessWidget {
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: Container(
-        padding: const EdgeInsets.all(AppSpace.xxs + 1),
+        padding: const EdgeInsets.all(AppSpace.xxs + AppBorder.hairline),
         decoration: BoxDecoration(
           color: c.heroGlass,
           borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -314,7 +314,7 @@ class _SpacePill extends StatelessWidget {
     final c = context.colors;
     final area = AppAreaScope.of(context);
     final ink = selected ? c.textDark : c.onHero.withValues(alpha: .78);
-    final radius = BorderRadius.circular(_height / 2);
+    final radius = BorderRadius.circular(AppRadius.pill);
     return Semantics(
       button: true,
       selected: selected,

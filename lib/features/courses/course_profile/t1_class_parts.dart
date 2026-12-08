@@ -38,7 +38,7 @@ import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressS
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 
 /// The gap between the cards of these pages (18 in the reference; 14 on a phone).
-double clGap(BuildContext context) => MediaQuery.sizeOf(context).width < Breakpoints.mobile ? AppSpace.sm + AppSpace.xxs / 2 : AppSpace.md + AppSpace.xxs / 2;
+double clGap(BuildContext context) => MediaQuery.sizeOf(context).width < Breakpoints.mobile ? AppSpace.sm + AppSpace.hair : AppSpace.md + AppSpace.hair;
 
 Widget _stack(BuildContext context, List<Widget> ws) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final (i, w) in ws.indexed) ...[if (i > 0) SizedBox(height: clGap(context)), w],
@@ -534,7 +534,7 @@ class ClTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.hair),
         decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[Icon(icon, size: AppIconSize.sm, color: tone.ink), const SizedBox(width: AppSpace.xxs)],
@@ -555,7 +555,7 @@ class ClQuietTag extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs / 2),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.hair),
       decoration: BoxDecoration(color: c.kit.track, borderRadius: BorderRadius.circular(AppRadius.pill)),
       child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w700)),
     );

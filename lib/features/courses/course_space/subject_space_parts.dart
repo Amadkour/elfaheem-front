@@ -581,7 +581,7 @@ class _Cover extends StatelessWidget {
                 if (showOpenChip)
                   Container(
                     height: AppSpace.xl - AppSpace.xxs,
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm - 1),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm - AppBorder.hairline),
                     decoration: BoxDecoration(color: cc.cardBg, borderRadius: BorderRadius.circular(AppRadius.pill)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Text('sb_subj_open'.tr,
@@ -734,7 +734,7 @@ class _CoilRing extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final r = Offset.zero & size;
-    final rr = RRect.fromRectAndRadius(r.deflate(band / 2), Radius.circular(size.height / 2));
+    final rr = RRect.fromRectAndRadius(r.deflate(band / 2), const Radius.circular(AppRadius.pill));
     canvas.drawRRect(
       rr.shift(const Offset(0, 1.5)),
       Paint()

@@ -251,7 +251,7 @@ class _CourseStudentsTabState extends State<CourseStudentsTab> {
       openNudgeSheet(context, _provider, courseName: _courseName, targets: targets, allLow: allLow);
 
   Widget _list(BuildContext context, EnrolledStudentsProvider p) {
-    if (p.isLoading && p.students.isEmpty) return const SizedBox(height: 320, child: AppListSkeleton(items: 4));
+    if (p.isLoading && p.students.isEmpty) return const AppListSkeleton(items: 4);
     if (p.students.isEmpty && p.hasError) {
       return AppErrorState(message: p.errorMessage ?? 'failed_to_load'.tr, onRetry: () => _loadStudents(_provider, widget.course));
     }

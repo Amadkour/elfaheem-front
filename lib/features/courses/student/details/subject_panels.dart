@@ -478,7 +478,7 @@ class _Bubble extends StatelessWidget {
     final bubble = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.xxs, vertical: AppSpace.sm + AppSpace.xxs / 2),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.xxs, vertical: AppSpace.sm + AppSpace.hair),
         decoration: BoxDecoration(
           gradient: mine ? kit.hotButton : null,
           color: mine ? null : (failed ? kit.warmTone.tint : grape.tint),
@@ -565,7 +565,7 @@ class _DashedPillEdge extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = (Offset.zero & size).deflate(AppBorder.strong / 2);
-    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(size.shortestSide / 2)));
+    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(AppRadius.pill)));
     final p = Paint()
       ..color = color
       ..style = PaintingStyle.stroke

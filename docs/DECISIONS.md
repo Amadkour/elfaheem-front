@@ -6447,3 +6447,7 @@ Owner order 4.3 ("on a computer the eyes follow the mouse"), so the face is draw
 ## D-2250 — Kit round p6: accents, digits, fields · 2026-12-08 · accepted
 
 The selected `AppChip` is the accent on the teacher pages and the area ink in a student area, and stays the kit ink for the parent, the admin and the super admin: that is what their design files draw. `AppNumberField` draws the person's digits but its controller always holds Latin ones, so callers parse and send it as before. A label's digits are only converted in a count at its end ("ناجح (10)"), because names keep their own. A gold avatar takes the deep ink, not the design's white (unreadable on gold).
+
+## D-2251 — The bookcase's spines on a phone are a full touch target, in an ink that reads · 2026-12-08 · accepted
+
+The design draws a phone spine 28 px wide with 5 between, too narrow to tap one book and not its neighbour. A phone spine is 40 px with 8 before it (the desktop's proportions), and that gap belongs to the book's tap area: 48 px. The case holds fewer books a shelf; the "+N" spine takes the rest. The title and the progress bar keep the subject's `fg` where it reaches 4.5:1 on the spine's colour and take `appInkOnFill` where it does not (white on mint is 2.3:1).

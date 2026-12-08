@@ -189,7 +189,7 @@ class _ClassRulesCardState extends State<ClassRulesCard> {
         if (_error != null && r == null)
           _failed(_error!, _load)
         else if (r == null)
-          const SizedBox(height: 280, child: AppListSkeleton(items: 4))
+          const AppListSkeleton(items: 4)
         else ...[
           LayoutBuilder(builder: (context, box) {
             final absence = AppField(
@@ -408,7 +408,7 @@ class _ClassSectionsCardState extends State<ClassSectionsCard> {
     if (_error != null && s == null) {
       body.add(_failed(_error!, _load));
     } else if (s == null) {
-      body.add(const SizedBox(height: 280, child: AppListSkeleton(items: 4)));
+      body.add(const AppListSkeleton(items: 4));
     } else {
       final editable = s.canEdit && !s.fromRegistrar;
       body.addAll([

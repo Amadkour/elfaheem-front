@@ -636,10 +636,11 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   // D-1927: and it rises (to full ink at most) while it would read under 4.5:1 on the field under a hover's divider
   Color get onHeroMuted {
     final under = Color.alphaBlend(heroDivider, kit.field.first);
-    var a = _hc ? 0.96 : 0.9;
+    var a = 0.9;
     while (a < 1 && contrastRatio(Color.alphaBlend(onHero.withValues(alpha: a), under), under) < 4.5) {
       a = math.min(1.0, a + 0.02);
     }
+    if (_hc) a = math.min(1.0, a + 0.06); // always a step above the normal ink
     return onHero.withValues(alpha: a);
   }
 

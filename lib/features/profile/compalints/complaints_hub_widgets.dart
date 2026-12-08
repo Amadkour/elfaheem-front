@@ -704,7 +704,7 @@ class HubSegmentedControl extends StatelessWidget {
                   const SizedBox(width: AppSpace.xs),
                   Container(
                     constraints: const BoxConstraints(minWidth: AppIconSize.md + AppSpace.xxs),
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs - AppSpace.xxs / 2),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs - AppSpace.hair),
                     decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(AppRadius.pill)),
                     child: Text('$count',
                         textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
@@ -967,7 +967,7 @@ class HubRowCard extends StatelessWidget {
       Expanded(child: Text(r.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: titleStyle)),
     ]);
 
-    final chips = Wrap(spacing: AppSpace.xs - AppSpace.xxs / 2, runSpacing: AppSpace.xs - AppSpace.xxs / 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+    final chips = Wrap(spacing: AppSpace.xs - AppSpace.hair, runSpacing: AppSpace.xs - AppSpace.hair, crossAxisAlignment: WrapCrossAlignment.center, children: [
       HubChip(label: hubStatusLabel(r.status, mine: r.mine), color: tone, dot: true),
       if (sla != null)
         HubChip(
@@ -1115,7 +1115,7 @@ class HubChip extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (dot) ...[
           Container(width: AppSpace.xs - 1, height: AppSpace.xs - 1, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-          const SizedBox(width: AppSpace.xs - AppSpace.xxs / 2),
+          const SizedBox(width: AppSpace.xs - AppSpace.hair),
         ] else if (icon != null) ...[
           Icon(icon, size: AppIconSize.xs - 1, color: ink),
           const SizedBox(width: AppSpace.xxs),
@@ -1145,7 +1145,7 @@ class _Count extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.all(AppSpace.xxs - 1),
+      padding: const EdgeInsets.all(AppSpace.xxs - AppBorder.hairline),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: AppIconSize.xs, color: c.textLight),
         const SizedBox(width: AppSpace.xxs - 1),

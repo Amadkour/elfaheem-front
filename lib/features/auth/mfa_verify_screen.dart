@@ -93,11 +93,11 @@ class MfaCodeForm extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    useRecovery
+                    appDigits(useRecovery
                         ? t('اكتب أحد رموز الاسترداد التي حفظتها عند التفعيل. كل رمز يعمل مرة واحدة فقط.',
                             'Type one of the recovery codes you saved when you turned this on. Each code works once.')
                         : t('افتح تطبيق المصادقة (Google Authenticator أو Microsoft Authenticator أو غيرهما) واكتب الرمز المكوّن من 6 أرقام.',
-                            'Open your authenticator app (Google Authenticator, Microsoft Authenticator, …) and type the 6-digit code.'),
+                            'Open your authenticator app (Google Authenticator, Microsoft Authenticator, …) and type the 6-digit code.')),
                     textAlign: embedded ? TextAlign.center : TextAlign.start,
                     style: AppType.body(context).copyWith(height: 1.55),
                   ),
@@ -194,9 +194,9 @@ class _MfaVerifyScreenState extends State<MfaVerifyScreen> {
     final auth = context.read<MyAuthProvider>();
     final raw = _code.text.trim();
     if (_recovery ? !looksLikeRecoveryCode(raw) : !isTotpCode(raw)) {
-      setState(() => _localError = _recovery
+      setState(() => _localError = appDigits(_recovery
           ? t('رمز الاسترداد مكوّن من 16 حرفاً ورقماً', 'A recovery code has 16 letters and digits')
-          : t('اكتب الرمز المكوّن من 6 أرقام', 'Type the 6-digit code'));
+          : t('اكتب الرمز المكوّن من 6 أرقام', 'Type the 6-digit code')));
       return;
     }
     setState(() => _localError = null);

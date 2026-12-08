@@ -248,7 +248,7 @@ class LandingSectionsCard extends StatelessWidget {
             proxyDecorator: (child, _, _) => Material(color: Colors.transparent, child: child),
             itemBuilder: (context, i) => Padding(
               key: ValueKey('landing.section.${sections[i].key}'),
-              padding: EdgeInsets.only(bottom: i == sections.length - 1 ? 0 : AppSpace.sm),
+              padding: EdgeInsets.only(bottom: sections[i] == sections.last ? 0 : AppSpace.sm),
               child: _row(context, i),
             ),
           ),

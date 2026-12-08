@@ -284,7 +284,7 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
             if (_raw == null && _error != null)
               AppEmpty(icon: Icons.error_outline_rounded, title: _error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load)
             else if (_raw == null)
-              const SizedBox(height: 240, child: AppListSkeleton(items: 3))
+              const AppListSkeleton(items: 3)
             else
               CpAttendanceTab(key: ValueKey('record.$_rev'), profile: _p, initial: _raw, onChanged: _reload),
           ]),

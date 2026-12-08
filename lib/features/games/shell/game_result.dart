@@ -92,6 +92,9 @@ class GameFinishView extends StatelessWidget {
   /// Under the card on the scene the text is the scene's, not the page's.
   static const double cardMaxWidth = 560;
 
+  /// The room the stars row takes inside the card: 14 of its own height, 44 of gap under it.
+  static const double _starsRoom = 14 + 44;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -140,7 +143,7 @@ class GameFinishView extends StatelessWidget {
             // the stars row (84 high) starts 70 above the content: 14 of it takes room, the rest stands over the card's edge
             // (the design's flex gap and the stars' line box add 44 under them)
             SizedBox(
-              height: 14 + 44,
+              height: _starsRoom,
               child: Stack(clipBehavior: Clip.none, children: [
                 Positioned(
                   left: 0,

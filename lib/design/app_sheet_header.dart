@@ -62,6 +62,9 @@ class AppSheetHeader extends StatelessWidget {
   /// button with the line edge, a hairline under it; no tinted band.
   static const double kitPadV = 16, kitPadH = 20, kitGap = 12, kitClose = 42;
 
+  /// [kitPadV] less what the 48 px touch target adds around the [kitClose] button.
+  static const double _kitPadTouch = kitPadV - (AppTouch.min - kitClose) / 2;
+
   Widget _kit(BuildContext context) {
     final c = context.colors;
     final sub = subtitle;
@@ -69,7 +72,7 @@ class AppSheetHeader extends StatelessWidget {
       key: const ValueKey('app.sheet.header'),
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: kitPadH, vertical: kitPadV - (AppTouch.min - kitClose) / 2),
+        padding: const EdgeInsets.symmetric(horizontal: kitPadH, vertical: _kitPadTouch),
         child: Row(children: [
           if (icon != null) ...[
             ExcludeSemantics(
@@ -93,7 +96,7 @@ class AppSheetHeader extends StatelessWidget {
               ),
               if (sub != null && sub.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.xxs / 2),
+                  padding: const EdgeInsets.only(top: AppSpace.hair),
                   child: Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context)),
                 ),
             ]),
@@ -165,7 +168,7 @@ class AppSheetHeader extends StatelessWidget {
                 ),
                 if (sub != null && sub.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.xxs / 2),
+                    padding: const EdgeInsets.only(top: AppSpace.hair),
                     child: Text(sub,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,

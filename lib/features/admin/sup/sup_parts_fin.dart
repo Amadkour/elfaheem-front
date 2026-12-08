@@ -113,7 +113,7 @@ class FinAmount extends StatelessWidget {
       Text(finNumber(value), style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
       if (cur.isNotEmpty)
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs - AppSpace.hair, vertical: AppSpace.xxs / 2),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs - AppSpace.hair, vertical: AppSpace.hair),
           decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.chip - AppSpace.hair)),
           child: Text(cur, style: AppType.overline(context).copyWith(color: appInkOn(context, tone.ink, tone.tint), letterSpacing: 0)),
         ),

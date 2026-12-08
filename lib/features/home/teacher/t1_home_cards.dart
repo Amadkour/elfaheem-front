@@ -206,7 +206,7 @@ class T1TodayCard extends StatelessWidget {
           CustomPaint(
             foregroundPainter: _DashedEdge(c.divider, AppRadius.tile),
             child: Container(
-              padding: const EdgeInsets.all(AppSpace.sm + AppSpace.xxs / 2),
+              padding: const EdgeInsets.all(AppSpace.sm + AppSpace.hair),
               decoration: BoxDecoration(color: c.cardBg2, borderRadius: BorderRadius.circular(AppRadius.tile)),
               child: Row(children: [
                 Icon(Icons.wb_sunny_outlined, size: AppIconSize.md, color: c.textMedium),
@@ -424,10 +424,10 @@ class T1FigureCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(AppRadius.tile);
-    const gap = AppSpace.xxs + AppSpace.xxs / 2;
+    const gap = AppSpace.xxs + AppSpace.hair;
     final card = Container(
       constraints: const BoxConstraints(minHeight: minHeight),
-      padding: const EdgeInsets.all(AppSpace.sm + AppSpace.xxs / 2),
+      padding: const EdgeInsets.all(AppSpace.sm + AppSpace.hair),
       decoration: BoxDecoration(color: c.heroGlass, borderRadius: radius, border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline)),
       // the picture sits on the tile's foot (`margin-top: auto`): the min-height leaves room, spaceBetween pins it
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -475,7 +475,7 @@ class T1WeekBars extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final on = LinearGradient(colors: [AppAreaScope.of(context).b, _roleLight(context)]);
-    const bar = AppSpace.xxs + AppSpace.xxs / 2;
+    const bar = AppSpace.xxs + AppSpace.hair;
     return Row(children: [
       for (var i = 0; i < counts.length; i++) ...[
         if (i > 0) const SizedBox(width: AppSpace.xxs + AppSpace.xxs / 4),
@@ -486,7 +486,7 @@ class T1WeekBars extends StatelessWidget {
               decoration: BoxDecoration(
                 color: i == today ? c.kit.warmOnDark : (counts[i] == 0 ? c.onHero.withValues(alpha: .18) : null),
                 gradient: i != today && counts[i] > 0 ? on : null,
-                borderRadius: BorderRadius.circular(bar / 2),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
             ),
             const SizedBox(height: AppSpace.xxs),
@@ -512,8 +512,8 @@ class T1MiniBars extends StatelessWidget {
     final light = _roleLight(context);
     final top = values.fold<double>(0, (a, b) => b > a ? b : a);
     final fill = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [light, light.withValues(alpha: .35)]);
-    const r = Radius.circular(AppSpace.xxs - 1);
-    const foot = Radius.circular(1);
+    const r = Radius.circular(AppSpace.xxs - AppBorder.hairline);
+    const foot = Radius.circular(AppBorder.hairline);
     return Semantics(
       label: label == null ? null : '$label: ${values.map(appCompactNumber).join(', ')}',
       container: true,
@@ -557,11 +557,11 @@ class T1Trend extends StatelessWidget {
     return Row(children: [
       if (pct != null) ...[
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
-          decoration: BoxDecoration(color: tone.withValues(alpha: .18), borderRadius: BorderRadius.circular(AppSpace.sm - AppSpace.xxs / 2)),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.hair),
+          decoration: BoxDecoration(color: tone.withValues(alpha: .18), borderRadius: BorderRadius.circular(AppSpace.sm - AppSpace.hair)),
           child: Text('${up ? '+' : '−'}${appPercent(pct!.abs())}', maxLines: 1, style: AppType.meta(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
         ),
-        const SizedBox(width: AppSpace.xxs + AppSpace.xxs / 2),
+        const SizedBox(width: AppSpace.xxs + AppSpace.hair),
       ],
       Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
     ]);
@@ -579,7 +579,7 @@ class T1Stars extends StatelessWidget {
     final sun = c.kit.accent(AppAccent.sun).color;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       for (var i = 1; i <= 5; i++) ...[
-        if (i > 1) const SizedBox(width: AppSpace.xxs / 2),
+        if (i > 1) const SizedBox(width: AppSpace.hair),
         Icon(
           rating >= i ? Icons.star_rounded : (rating >= i - .5 ? Icons.star_half_rounded : Icons.star_outline_rounded),
           size: AppIconSize.sm,
@@ -598,7 +598,7 @@ class _DashedEdge extends CustomPainter {
   final Color color;
   final double radius;
 
-  static const double _dash = AppSpace.xxs + AppSpace.xxs / 2, _gap = AppSpace.xxs;
+  static const double _dash = AppSpace.xxs + AppSpace.hair, _gap = AppSpace.xxs;
 
   @override
   void paint(Canvas canvas, Size size) {

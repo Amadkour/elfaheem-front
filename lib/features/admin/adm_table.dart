@@ -610,7 +610,8 @@ class AdmBook extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (from, to) = colorsOf(context, seed);
-    final spine = BorderRadiusDirectional.horizontal(start: Radius.circular(height / 5), end: const Radius.circular(AppSpace.xxs));
+    final fore = height / 5;
+    final spine = BorderRadiusDirectional.horizontal(start: Radius.circular(fore), end: const Radius.circular(AppSpace.xxs));
     final u = url;
     return ExcludeSemantics(
       child: Container(

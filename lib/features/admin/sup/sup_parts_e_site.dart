@@ -318,7 +318,7 @@ class _DeviceSwitch extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.all(AppSpace.hair + 1),
+      padding: const EdgeInsets.all(AppSpace.hair + AppBorder.hairline),
       decoration: BoxDecoration(color: c.kit.line, borderRadius: BorderRadius.circular(AppRadius.pill)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         pill(false, Icons.desktop_windows_outlined, t('معاينة سطح المكتب', 'Desktop preview')),

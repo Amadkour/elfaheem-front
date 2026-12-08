@@ -184,7 +184,7 @@ void main() {
 
     testWidgets('Arabic forms 1 / 2 / 3-10 / 11+, English 1 / many', (tester) async {
       AppConfig.lang = 'ar';
-      final want = {1: '+1 عملة واحدة', 2: '+2 عملتان', 5: '+5 عملات', 11: '+11 عملة'};
+      final want = {1: '+١ عملة واحدة', 2: '+٢ عملتان', 5: '+٥ عملات', 11: '+١١ عملة'};
       for (final e in want.entries) {
         await tester.pumpWidget(layoutHost(GameResultExtras(coinsAwarded: e.key), scale: 1));
         expect(line(tester), appDigits(e.value));

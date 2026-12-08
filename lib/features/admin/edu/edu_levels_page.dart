@@ -89,6 +89,9 @@ class _EduLevelsBodyState extends State<EduLevelsBody> {
   /// Side by side from here.
   static const double _wideFrom = 760;
 
+  /// The side columns of the wide layout: the stages and the level names.
+  static const double _stagesWidth = 280, _namesWidth = 330;
+
   @override
   Widget build(BuildContext context) {
     final tree = widget.tree;
@@ -168,7 +171,7 @@ class _EduLevelsBodyState extends State<EduLevelsBody> {
           ? stack([stages, ...detail])
           : IntrinsicHeight(
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                SizedBox(width: 280, child: stages),
+                SizedBox(width: _stagesWidth, child: stages),
                 AppSpace.gapMd,
                 Expanded(child: stack(detail)),
               ]),
@@ -245,7 +248,7 @@ class _EduLevelsBodyState extends State<EduLevelsBody> {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: areas),
             AppSpace.gapMd,
-            SizedBox(width: 330, child: names),
+            SizedBox(width: _namesWidth, child: names),
           ])
         else
           areas,

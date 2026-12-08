@@ -14,6 +14,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/home/me_home.dart';
+import 'package:flutter_education_app/design/app_contrast.dart' show passesContrast;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
@@ -179,20 +180,19 @@ class StudentShelfCard extends StatelessWidget {
             final n = r == 0 ? plan.top : plan.bottom;
             final items = <Widget>[
               for (var i = 0; i < n; i++)
-                _Spine(book: books[from + i], width: g.spine, height: spineH(from + i), small: phone),
+                _Spine(book: books[from + i], gap: g.gap, width: g.spine, height: spineH(from + i), small: phone),
               if (r == 1 && plan.more > 0)
-                _MoreSpine(count: plan.more, width: g.spine, height: spineH(from + n), small: phone, onTap: more),
+                _MoreSpine(count: plan.more, gap: g.gap, width: g.spine, height: spineH(from + n), small: phone, onTap: more),
             ];
             return SizedBox(
               height: g.rowH + g.plank,
               child: Padding(
-                padding: EdgeInsets.only(bottom: g.plank, left: g.innerPad, right: g.innerPad),
+                padding: EdgeInsetsDirectional.only(bottom: g.plank, start: g.innerPad - g.gap, end: g.innerPad),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   if (items.isEmpty) ...[
-                    if (r == 1 && onStore != null) _AddSlot(width: g.spine, height: spineH(4), onTap: onStore!),
+                    if (r == 1 && onStore != null) _AddSlot(gap: g.gap, width: g.spine, height: spineH(4), onTap: onStore!),
                   ] else ...[
                     for (var i = 0; i < items.length; i++) ...[
-                      if (i > 0) SizedBox(width: g.gap),
                       if (i == items.length - 1) _Leaning(child: items[i]) else items[i],
                     ],
                     SizedBox(width: lean),
@@ -265,7 +265,7 @@ class _CaseGeom {
         ground = phone ? 6 : 8,
         rowH = phone ? 88 : 110,
         headroom = phone ? 6 : 8,
-        innerPad = phone ? 6 : 12,
+        innerPad = phone ? 8 : 12,
         endW = phone ? 9 : 13,
         endH = phone ? 38 : 52,
         spine = phone ? StuHome.spineWPhone : StuHome.spineW,
@@ -505,20 +505,38 @@ class _BookendPainter extends CustomPainter {
   bool shouldRepaint(_BookendPainter old) => old.wood != wood || old.dir != dir;
 }
 
+/// One place on a shelf: the [gap] before a spine belongs to it, so the touch target is wider than the spine. The
+/// ink stays on the spine; both read as one button.
+class _ShelfSlot extends StatelessWidget {
+  const _ShelfSlot({required this.gap, required this.onTap, required this.child});
+
+  final double gap;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: onTap,
+        child: Padding(padding: EdgeInsetsDirectional.only(start: gap), child: child),
+      );
+}
+
 /// The spine's shared dress: the design's shadow plus the contact shadow on the plank, the 3 px strip on the
 /// physical right (CSS inset -3px 0, the same in both directions) and a 2 px lighter cap.
 class _SpineShell extends StatelessWidget {
-  const _SpineShell({required this.fill, required this.width, required this.height, required this.onTap, required this.child});
+  const _SpineShell({required this.gap, required this.fill, required this.width, required this.height, required this.onTap, required this.child});
 
   final Color fill;
-  final double width, height;
+  final double gap, width, height;
   final VoidCallback? onTap;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final radius = StuHome.spineRadius;
-    return DecoratedBox(
+    return _ShelfSlot(gap: gap, onTap: onTap, child: DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
         boxShadow: const [
@@ -550,31 +568,34 @@ class _SpineShell extends StatelessWidget {
                 height: 2,
                 child: ColoredBox(color: Color.lerp(fill, context.colors.onHero, .3)!),
               ),
-              child,
+              Positioned.fill(child: child),
             ]),
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
 class _Spine extends StatelessWidget {
-  const _Spine({required this.book, required this.width, required this.height, required this.small});
+  const _Spine({required this.book, required this.gap, required this.width, required this.height, required this.small});
 
   final StudentShelfBook book;
-  final double width, height;
+  final double gap, width, height;
   final bool small;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final s = c.kit.subject(courseToneKeyOf(courseSubjectKeyOf(book.title), seed: book.title));
-    return Semantics(
+    final s = context.colors.kit.subject(courseToneKeyOf(courseSubjectKeyOf(book.title), seed: book.title));
+    // the design's ink where it reads on the colour (AA), the best reading one where it does not (white on mint)
+    final fill = s.tone.color;
+    final ink = passesContrast(s.fg, [fill]) ? s.fg : appInkOnFill(context, fill);
+    return MergeSemantics(child: Semantics(
       button: true,
       label: book.title,
       child: _SpineShell(
-        fill: s.tone.color,
+        gap: gap,
+        fill: fill,
         width: width,
         height: height,
         onTap: book.onOpen,
@@ -591,28 +612,28 @@ class _Spine extends StatelessWidget {
                       overflow: TextOverflow.fade,
                       softWrap: false,
                       textAlign: TextAlign.center,
-                      style: (small ? StuHomeType.spinePhone(context) : StuHomeType.spine(context)).copyWith(color: s.fg)),
+                      style: (small ? StuHomeType.spinePhone(context) : StuHomeType.spine(context)).copyWith(color: ink)),
                 ),
               ),
               if (book.percent > 0)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: StuHome.spineBarSide),
-                  child: _SpineBar(percent: book.percent, color: c.onHero),
+                  child: _SpineBar(percent: book.percent, color: ink),
                 ),
             ]),
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
 /// The last place of a full case: "+N" on a plain wood spine, opening the whole library.
 class _MoreSpine extends StatelessWidget {
-  const _MoreSpine({required this.count, required this.width, required this.height, required this.small, this.onTap});
+  const _MoreSpine({required this.count, required this.gap, required this.width, required this.height, required this.small, this.onTap});
 
   final int count;
-  final double width, height;
+  final double gap, width, height;
   final bool small;
   final VoidCallback? onTap;
 
@@ -620,10 +641,11 @@ class _MoreSpine extends StatelessWidget {
   Widget build(BuildContext context) {
     final wood = context.colors.kit.wood;
     final label = '+${appDigits('$count')}';
-    return Semantics(
+    return MergeSemantics(child: Semantics(
       button: onTap != null,
       label: '${'more'.tr} $label',
       child: _SpineShell(
+        gap: gap,
         fill: Color.lerp(wood.edge, wood.dark, .25)!,
         width: width,
         height: height,
@@ -639,25 +661,25 @@ class _MoreSpine extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
 /// An empty bottom shelf's one place: a dashed outline with a "+", leading to the store.
 class _AddSlot extends StatelessWidget {
-  const _AddSlot({required this.width, required this.height, required this.onTap});
+  const _AddSlot({required this.gap, required this.width, required this.height, required this.onTap});
 
-  final double width, height;
+  final double gap, width, height;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final wood = context.colors.kit.wood;
     final radius = StuHome.spineRadius;
-    return Semantics(
+    return MergeSemantics(child: Semantics(
       button: true,
       label: 'sa_home_shelf_browse'.tr,
-      child: Material(
+      child: _ShelfSlot(gap: gap, onTap: onTap, child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           borderRadius: radius,
@@ -671,8 +693,8 @@ class _AddSlot extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      )),
+    ));
   }
 }
 
@@ -699,7 +721,7 @@ class _DashedSlotPainter extends CustomPainter {
   bool shouldRepaint(_DashedSlotPainter old) => old.color != color;
 }
 
-/// The spine's progress: a 4 px track in white at 40 %, filled to [percent] in white (the design's, on every colour).
+/// The spine's progress: a 4 px track in the title's ink at 40 %, filled to [percent] (white where the design's white reads, D-2251).
 class _SpineBar extends StatelessWidget {
   const _SpineBar({required this.percent, required this.color});
 

@@ -134,6 +134,9 @@ class AdmStoreReviewCard extends StatefulWidget {
 }
 
 class _AdmStoreReviewCardState extends State<AdmStoreReviewCard> {
+  /// The preview strip: one page thumbnail with its caption.
+  static const double _previewHeight = 136;
+
   final _note = TextEditingController();
   bool _rejecting = false, _noteMissing = false;
 
@@ -221,7 +224,7 @@ class _AdmStoreReviewCardState extends State<AdmStoreReviewCard> {
           AdmSecHeading(title: 'ad6_st_preview'.tr, note: 'ad6_st_preview_note'.tr),
           AppSpace.gapSm,
           SizedBox(
-            height: 136,
+            height: _previewHeight,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               clipBehavior: Clip.none,

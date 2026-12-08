@@ -246,7 +246,7 @@ class RecordsStudentRow extends StatelessWidget {
               end: AppSpace.xs,
               bottom: AppSpace.xs,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppBorder.hairline),
                 decoration: BoxDecoration(color: c.kit.deep.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(AppSpace.xs)),
                 child: Text(
                   appDigits(mmss(item.durationSeconds)),
