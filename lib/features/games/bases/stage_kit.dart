@@ -391,23 +391,25 @@ class _StageReciterSwitchState extends State<StageReciterSwitch> {
       (ctx) => Padding(
         padding: const EdgeInsets.all(AppSpace.md),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(t('اختر القارئ', 'Choose the reciter'), style: appText(18, w: FontWeight.w700, c: ctx.colors.textDark)),
+          Text(t('اختر القارئ', 'Choose the reciter'), style: AppType.section(ctx)),
           AppSpace.gapSm,
           for (final r in items)
-            ListTile(
-              key: ValueKey('reciter-${r.key}'),
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(r.key == cur ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                  color: ctx.colors.primary),
-              title: Text(AppConfig.lang == 'ar' ? r.nameAr : r.nameEn),
-              trailing: r.sample == null
-                  ? null
-                  : IconButton(
-                      tooltip: t('استمع', 'Listen'),
-                      icon: const Icon(Icons.play_circle_outline_rounded),
-                      onPressed: () => GameAudio.instance.playSample(r),
-                    ),
-              onTap: () => Navigator.pop(ctx, r.key),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.xs),
+              child: AppTile(
+                key: ValueKey('reciter-${r.key}'),
+                icon: r.key == cur ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                selected: r.key == cur,
+                title: AppConfig.lang == 'ar' ? r.nameAr : r.nameEn,
+                trailing: r.sample == null
+                    ? null
+                    : IconButton(
+                        tooltip: t('استمع', 'Listen'),
+                        icon: const Icon(Icons.play_circle_outline_rounded),
+                        onPressed: () => GameAudio.instance.playSample(r),
+                      ),
+                onTap: () => Navigator.pop(ctx, r.key),
+              ),
             ),
         ]),
       ),

@@ -14,6 +14,7 @@ import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
@@ -68,6 +69,36 @@ class MyCertificatesView extends StatelessWidget {
           child: AppEmpty(icon: Icons.workspace_premium_outlined, title: 'my_certificates_empty'.tr, tone: AppBlockTone.gold),
         ),
       );
+    } else if (!embedded) {
+      // the pushed page wears the area's hero (Stu2Profile certs): the count on it, the cards riding on it
+      body = AppRefresh(
+        onRefresh: p.load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: AppSpace.xl),
+          children: [
+            AppHeroOverlap(
+              hero: AppHero(
+                title: 'my_certificates'.tr,
+                stats: [
+                  AppHeroStat(chip: true, icon: Icons.workspace_premium_rounded, value: appDigits('${p.issuedCount} / ${p.items.length}'), label: 'certificates_earned'.tr),
+                ],
+              ),
+              body: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: AppWidth.reading.max),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      for (final (i, cert) in p.items.indexed) ...[if (i > 0) AppSpace.gapMd, _CertificateCard(cert: cert)],
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     } else {
       body = AppRefresh(
         onRefresh: p.load,
@@ -85,7 +116,7 @@ class MyCertificatesView extends StatelessWidget {
       );
     }
 
-    final centred = Align(
+    final centred = !embedded && p.items.isNotEmpty ? AppAreaScope(area: AppArea.me, child: body) : Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(constraints: BoxConstraints(maxWidth: AppWidth.reading.max), child: body),
     );
