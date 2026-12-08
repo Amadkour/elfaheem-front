@@ -1,5 +1,5 @@
 {
-  "hub_catch_label": {"ar": "سلة الكلمات: حرّك السلة والتقط الإجابة الصحيحة", "en": "Catch basket: move the basket and catch the right answer"},
+  "hub_catch_label": {"ar": "سلة الإجابات: حرّك السلة والتقط الإجابة الصحيحة", "en": "Catch basket: move the basket and catch the right answer"},
   "hub_catch_wave": {"ar": "الموجة {n}", "en": "Wave {n}"},
   "hub_catch_one": {"ar": "التقط الإجابة الصحيحة", "en": "Catch the right answer"},
   "hub_catch_many": {"ar": "التقط كل الإجابات الصحيحة", "en": "Catch every right answer"},

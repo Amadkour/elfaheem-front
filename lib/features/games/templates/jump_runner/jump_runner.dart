@@ -49,7 +49,7 @@ class JumpRunnerTemplate extends GameTemplate {
   @override
   bool get sacredAllowed => false;
   @override
-  String get nameAr => 'عدّاء الكلمات';
+  String get nameAr => 'العدّاء القافز';
   @override
   String get nameEn => 'Jump runner';
   @override

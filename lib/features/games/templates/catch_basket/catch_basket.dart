@@ -48,7 +48,7 @@ class CatchBasketTemplate extends GameTemplate {
   @override
   bool get sacredAllowed => false;
   @override
-  String get nameAr => 'سلة الكلمات';
+  String get nameAr => 'سلة الإجابات';
   @override
   String get nameEn => 'Catch basket';
   @override
