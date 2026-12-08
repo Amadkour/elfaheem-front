@@ -350,7 +350,7 @@ class ShareLinkPreviewView extends StatelessWidget {
             if (onSignIn != null)
               AppButton.hot(
                 key: const ValueKey('share_link.sign_in'),
-                label: t('سجّل دخولك وكمّل', 'Sign in and continue'),
+                label: t('سجّل دخولك وأكمل', 'Sign in and continue'),
                 expand: true,
                 size: AppButtonSize.lg,
                 onPressed: onSignIn,
@@ -425,7 +425,7 @@ class ShareLinkPreviewView extends StatelessWidget {
           key: const ValueKey('share_link.outcomes'),
           padding: const EdgeInsets.all(AppSpace.lg),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Text(t('وش بتتعلّم', "What you'll learn"), style: AppType.section(context)),
+            Text(t('ماذا ستتعلّم', "What you'll learn"), style: AppType.section(context)),
             const SizedBox(height: AppSpace.sm),
             for (final o in outcomes.take(5))
               Padding(

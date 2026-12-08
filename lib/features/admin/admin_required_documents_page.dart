@@ -337,7 +337,7 @@ class _AdminRequiredDocumentsPageState extends State<AdminRequiredDocumentsPage>
       headline: ready
           ? mdText('a2g_docs_head', {
               'n': countText(_items.length,
-                  ar0: 'ما فيه مستندات', ar1: 'مستند واحد', ar2: 'مستندان', arFew: '{n} مستندات', arMany: '{n} مستندًا',
+                  ar0: 'لا توجد مستندات', ar1: 'مستند واحد', ar2: 'مستندان', arFew: '{n} مستندات', arMany: '{n} مستندًا',
                   en0: 'No documents', en1: 'One document', en: '{n} documents'),
               'm': '$requiredActive',
             })

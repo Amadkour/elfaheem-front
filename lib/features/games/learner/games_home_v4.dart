@@ -388,7 +388,7 @@ class GamesHomeV4View extends StatelessWidget {
                   alignment: AlignmentDirectional.bottomEnd,
                   child: AppButton.hot(
                     key: const ValueKey('games.v4.heroContinue'),
-                    label: t('كمّل المستوى ${appNumber(cont.levelNo)}', 'Continue level ${cont.levelNo}'),
+                    label: t('أكمل المستوى ${appNumber(cont.levelNo)}', 'Continue level ${cont.levelNo}'),
                     icon: Icons.play_arrow_rounded,
                     onPressed: onContinue,
                   ),

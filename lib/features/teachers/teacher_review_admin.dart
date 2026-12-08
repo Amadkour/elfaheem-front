@@ -295,7 +295,7 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
       headline: pending == null
           ? t('ملفات المعلمين قبل ما تظهر للطلاب', 'Teacher profiles before students see them')
           : plural.countText(pending,
-              ar0: 'ما فيه ملفات تنتظر المراجعة',
+              ar0: 'لا توجد ملفات تنتظر المراجعة',
               ar1: 'ملف واحد ينتظر المراجعة',
               ar2: 'ملفين تنتظر المراجعة',
               arFew: '{n} ملفات تنتظر المراجعة',

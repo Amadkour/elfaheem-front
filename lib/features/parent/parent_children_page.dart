@@ -178,7 +178,7 @@ class ParentChildCard extends StatelessWidget {
     final courses = pr == null
         ? null
         : countText(pr.courses.length,
-            ar0: 'ما فيه دورات', ar1: 'دورة واحدة', ar2: 'دورتين', arFew: '{n} دورات', arMany: '{n} دورة',
+            ar0: 'لا توجد دورات', ar1: 'دورة واحدة', ar2: 'دورتين', arFew: '{n} دورات', arMany: '{n} دورة',
             en0: 'no courses', en1: '1 course', en: '{n} courses');
     // Pa2 `.kid`: the child's colour as a band on top, the child's tint fading into the card
     final card = AppCard(

@@ -198,7 +198,7 @@ String sbFill(String key, Map<String, Object> values) {
 
 /// "٥ دقايق", "دقيقة", "دقيقتين".
 String sbMinutes(int n) => appDigits(countText(n,
-    ar1: 'دقيقة', ar2: 'دقيقتين', arFew: '{n} دقايق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes'));
+    ar1: 'دقيقة', ar2: 'دقيقتين', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes'));
 
 /// "١٠ أسئلة", "سؤال".
 String sbQuestions(int n) => appDigits(countText(n,

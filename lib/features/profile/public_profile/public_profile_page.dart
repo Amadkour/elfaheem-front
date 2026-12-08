@@ -352,7 +352,7 @@ class StudentMyProfileFrame extends StatelessWidget {
               overlap: false,
               wipe: false,
               title: t('ملفي العام', 'My public profile'),
-              subtitle: t('كده بيشوفه اللي معاه رابطك', 'This is how people with your link see it'),
+              subtitle: t('هكذا يراه من لديه رابطك', 'This is how people with your link see it'),
               actions: [
                 Align(
                   alignment: AlignmentDirectional.centerStart,

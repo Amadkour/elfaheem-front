@@ -359,7 +359,7 @@ class _PackageReviewQueuePageState extends State<PackageReviewQueuePage> {
       headline: pending == null
           ? t('باقات المعلمين قبل ما يراها الطلاب', 'Teacher packages before students see them')
           : plural.countText(pending,
-              ar0: 'ما فيه باقات تنتظر المراجعة',
+              ar0: 'لا توجد باقات تنتظر المراجعة',
               ar1: 'باقة واحدة تنتظر المراجعة',
               ar2: 'باقتان تنتظران المراجعة',
               arFew: '{n} باقات تنتظر المراجعة',

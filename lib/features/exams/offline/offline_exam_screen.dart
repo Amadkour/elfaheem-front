@@ -536,7 +536,7 @@ class OfflineStepsView extends StatelessWidget {
     final at = reached(stage);
     final rejected = stage == OfflineStage.rejected;
     final steps = <(IconData, String, String?)>[
-      (Icons.download_rounded, t('نزّلناه على جوالك', 'It is on your phone'), downloadedAt == null ? null : AppTime.date(downloadedAt!)),
+      (Icons.download_rounded, t('حُفظ على هاتفك', 'It is on your phone'), downloadedAt == null ? null : AppTime.date(downloadedAt!)),
       (Icons.lock_open_rounded, opensAt == null ? t('تحلّه حتى دون اتصال بالإنترنت', 'You solve it without internet') : t('يفتح ${stuWhen(opensAt!, time: true)}', 'Opens ${stuWhen(opensAt!, time: true)}'),
           opensAt == null ? null : t('تحلّه حتى دون اتصال بالإنترنت', 'You solve it without internet')),
       (Icons.send_rounded, t('نُرسل إجاباتك', 'We send your answers'), t('فور عودة الاتصال', 'As soon as the internet is back')),
@@ -711,7 +711,7 @@ class OfflineExamReadyScreen extends StatelessWidget {
         key: const ValueKey('exam.offline.ready'),
         appBar: AppHeader(title: t('اختبار بدون نت', 'Offline exam')),
         child: _OfflinePage(
-          title: t('اختبارك نازل على جوالك', 'Your exam is on your phone'),
+          title: t('اختبارك محفوظ على هاتفك', 'Your exam is on your phone'),
           examTitle: title,
           steps: OfflineStepsView(stage: OfflineStage.downloaded, opensAt: opensAt),
           panel: Column(children: [
@@ -723,7 +723,7 @@ class OfflineExamReadyScreen extends StatelessWidget {
             AppCard(
               title: t('قبل الموعد', 'Before the time'),
               child: StuRules(items: [
-                (icon: Icons.battery_charging_full_rounded, text: t('اشحن جوالك', 'Charge your phone')),
+                (icon: Icons.battery_charging_full_rounded, text: t('اشحن هاتفك', 'Charge your phone')),
                 (icon: Icons.wifi_rounded, text: t('افتح التطبيق مرة بالنت', 'Open the app once online')),
                 (icon: Icons.delete_outline_rounded, text: t('لا تحذف التطبيق', "Don't delete the app")),
               ]),
@@ -787,7 +787,7 @@ class _OfflineExamStatusScreenState extends State<OfflineExamStatusScreen> {
     final stage = _s.stage;
     final title = switch (stage) {
       OfflineStage.submitted => t('وصلت للمعلم', 'It reached the teacher'),
-      OfflineStage.waitingToSync => t('خلّصت! ننتظر النت بس', 'Done! Just waiting for the internet'),
+      OfflineStage.waitingToSync => t('أنهيت الاختبار، وننتظر الاتصال فقط', 'Done! Just waiting for the internet'),
       _ => offlineStageText(stage),
     };
     final Widget panel = switch (stage) {
@@ -806,7 +806,7 @@ class _OfflineExamStatusScreenState extends State<OfflineExamStatusScreen> {
           AppButton.primary(label: t('العودة إلى اختباراتي', 'Back to my exams'), onPressed: () => Navigator.maybePop(context)),
         ]),
       OfflineStage.waitingToSync => Column(children: [
-          Text(t('إجاباتك محفوظة على جوالك', 'Your answers are saved on your phone'), textAlign: TextAlign.center, style: AppType.section(context)),
+          Text(t('إجاباتك محفوظة على هاتفك', 'Your answers are saved on your phone'), textAlign: TextAlign.center, style: AppType.section(context)),
           AppSpace.gapXs,
           Text(t('نرسلها تلقائيًا فور عودة الاتصال', 'We send them by themselves as soon as the internet is back'),
               textAlign: TextAlign.center, style: AppType.meta(context)),

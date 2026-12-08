@@ -147,7 +147,7 @@ class _AdminFlagsSettingsPageState extends State<AdminFlagsSettingsPage> {
   @override
   Widget build(BuildContext context) {
     return SupPage(
-        kicker: 'a2_platform_kicker'.tr, headline: t('العلامات اللي يحطها الطالب عشان يرجع لها', 'The marks students set to come back to'),
+        kicker: 'a2_platform_kicker'.tr, headline: t('العلامات التي يضعها الطالب ليعود إليها', 'The marks students set to come back to'),
         width: AppWidth.reading,
         title: t('علامات المراجعة والقراءة للطلاب', 'Student review & read flags'),
         onRefresh: _load,

@@ -495,7 +495,7 @@ class _ItemRow extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                       decoration: BoxDecoration(color: k.ok.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                      child: Text(t('على جوالك', 'On your phone'),
+                      child: Text(t('على هاتفك', 'On your phone'),
                           style: AppType.meta(context).copyWith(color: k.ok.ink, fontWeight: FontWeight.w600)),
                     ),
                   if (when != null) Text(appDigits(when), style: AppType.meta(context)),

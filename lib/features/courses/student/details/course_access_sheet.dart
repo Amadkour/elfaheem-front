@@ -256,7 +256,7 @@ String courseCodeWrongText(int left) => 'sb_learn_code_wrong'.tr.replaceAll(
 String courseCodeWaitText(int minutes) => 'sb_learn_code_wait'.tr.replaceAll(
       '{time}',
       appDigits(countText(minutes,
-          ar1: 'دقيقة', ar2: 'دقيقتين', arFew: '{n} دقايق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes')),
+          ar1: 'دقيقة', ar2: 'دقيقتين', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes')),
     );
 
 /// The lock in the area's squircle, popping in once (M3).
