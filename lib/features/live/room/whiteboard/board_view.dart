@@ -513,7 +513,7 @@ class BoardTurnHint extends StatelessWidget {
                 text,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: appText(13.5, w: FontWeight.w600, c: const Color(0xFFF8FAFC), h: 1.3),
+                style: appText(13.5, w: FontWeight.w600, c: LivePalette.textHigh, h: 1.3),
               ),
             ),
           ]),

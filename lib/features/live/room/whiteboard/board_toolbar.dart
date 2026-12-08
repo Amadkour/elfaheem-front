@@ -1088,7 +1088,7 @@ class BoardFormatTile extends StatelessWidget {
                 size: const Size(double.infinity, 58),
                 painter: _FormatGlyphPainter(
                   format,
-                  paper: dark ? const Color(0xFFF8FAFC) : Colors.white,
+                  paper: Colors.white,
                   edge: selected ? c.primary : (dark ? LivePalette.textLow : c.textLight),
                   ink: selected ? c.primary : (dark ? LivePalette.textMid : c.textMedium),
                 ),

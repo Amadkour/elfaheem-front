@@ -90,7 +90,6 @@ class VodInk {
   static const Color scrim = Color(0x99000000);
   static const Color scrimLight = Color(0x8A000000);
   static const Color scrimHeavy = Color(0xB3000000);
-  static const Color tooltipBg = Color(0xF0101420);
 
   /// Black / white at [a]: scrims, shadows and glass over the video.
   static Color shade(double a) => letterbox.withValues(alpha: a);

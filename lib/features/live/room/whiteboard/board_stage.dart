@@ -66,6 +66,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_education_app/config/theme/app_theme.dart' show AppTheme;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show EnterSubmits, appText;
@@ -1979,7 +1980,7 @@ class BoardScrollRail extends StatelessWidget {
 
           final p = presenter;
           final accent = LivePalette.accent;
-          final thumbColor = Color.lerp(const Color(0xB3475569), accent, g)!;
+          final thumbColor = Color.lerp(AppTheme.textMedium.withValues(alpha: 0.7), accent, g)!;
           return Stack(clipBehavior: Clip.none, children: [
             bar(null, 0, len, track,
                 BoxDecoration(color: LivePalette.shade(0.18 + 0.1 * g), borderRadius: BorderRadius.circular(track / 2))),
@@ -2192,7 +2193,7 @@ class _EmptyHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = dark ? const Color(0x99FFFFFF) : const Color(0x8A1F2937);
+    final ink = dark ? const Color(0x99FFFFFF) : AppTheme.textDark.withValues(alpha: 0.54);
     final small = width < 420;
     return Center(
       child: Padding(
