@@ -907,11 +907,19 @@ class BkPayMethodTile extends StatelessWidget {
       semantics: label,
       child: Row(children: [
         Container(
-          constraints: const BoxConstraints(minWidth: AppDashSize.disc + AppSpace.md, minHeight: AppTouch.min - AppSpace.xs),
-          alignment: Alignment.center,
+          // a long brand at a large text scale shrinks in its plate, so the name keeps its room on a narrow phone
+          constraints: const BoxConstraints(
+              minWidth: AppDashSize.disc + AppSpace.md, maxWidth: AppDashSize.disc + AppSpace.xl, minHeight: AppTouch.min - AppSpace.xs),
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
           decoration: BoxDecoration(color: t.tint, borderRadius: BorderRadius.circular(AppRadius.chip)),
-          child: Text(brand, style: AppType.label(context).copyWith(color: t.ink, fontWeight: FontWeight.w700)),
+          child: Align(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(brand, maxLines: 1, style: AppType.label(context).copyWith(color: t.ink, fontWeight: FontWeight.w700)),
+            ),
+          ),
         ),
         const SizedBox(width: AppSpace.md),
         Expanded(child: Text(label, style: AppType.tileTitle(context))),
