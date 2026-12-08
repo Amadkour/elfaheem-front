@@ -826,7 +826,7 @@ class AppKitPageBar extends StatelessWidget {
                   ]),
                 ),
                 if (trailing != null)
-                  Flexible(
+                  Expanded(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.centerEnd,
