@@ -965,7 +965,7 @@ class _GradesScreenState extends State<_GradesScreen> {
                           SizedBox(
                             width: 76,
                             child: TextField(
-                              controller: _ctrl[asInt(asMap(i['student'])['id'])],
+                              inputFormatters: const [AppLatinDigits()], controller: AppDigitsController.maybe(_ctrl[asInt(asMap(i['student'])['id'])]),
                               enabled: i['grade_state'] != 'approved' && i['status'] != 'withdrawn' && i['denied'] != true &&
                                   (widget.onApprove != null || i['grade_state'] != 'submitted'),
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),

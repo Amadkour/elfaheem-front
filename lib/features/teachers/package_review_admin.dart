@@ -27,6 +27,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart' show apiErrorDetail;
 import 'package:flutter_education_app/core/plural.dart' as plural;
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRole;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -496,7 +497,7 @@ class _PackageReviewDetailPageState extends State<_PackageReviewDetailPage> {
       context,
       (ctx) => AppSheetContent(
         title: _item.isChanges ? t('رفض التعديلات', 'Reject the changes') : t('رفض الباقة', 'Reject the package'),
-        icon: Icons.undo_rounded,
+        icon: DirIcons.undo,
         tone: AppTone.danger,
         children: const [PackageRejectForm()],
       ),
@@ -675,7 +676,7 @@ class PackageReviewDetail extends StatelessWidget {
             AppButton.danger(
               key: const ValueKey('package.review.reject'),
               label: t('ارفض مع السبب', 'Reject with a reason'),
-              icon: Icons.undo_rounded,
+              icon: DirIcons.undo,
               onPressed: busy ? null : onReject,
             ),
           ],

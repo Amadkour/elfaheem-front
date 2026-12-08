@@ -14,6 +14,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -359,7 +360,7 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
         child: Row(children: [
           Expanded(child: CustomPaint(painter: FarmTrailPainter(results: _results, current: _i, colors: colors), size: const Size(double.infinity, 36))),
           AppSpace.gapSm,
-          Text('${math.min(_i + 1, total)} / $total', textDirection: TextDirection.ltr, style: appText(15, w: FontWeight.w700, c: sf.onSky)),
+          Text(appDigits('${math.min(_i + 1, total)} / $total'), textDirection: TextDirection.ltr, style: appText(15, w: FontWeight.w700, c: sf.onSky)),
         ]),
       ),
     );
@@ -524,7 +525,7 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
             bars([_n, _d], w: 200),
             if (reveal) ...[
               AppSpace.gapSm,
-              Text('${ans[0]}/${ans[1]}', textDirection: TextDirection.ltr, style: appText(22, w: FontWeight.w800, c: sf.gold)),
+              Text(appDigits('${ans[0]}/${ans[1]}'), textDirection: TextDirection.ltr, style: appText(22, w: FontWeight.w800, c: sf.gold)),
             ],
           ]),
             ),

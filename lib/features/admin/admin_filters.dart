@@ -12,6 +12,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_number_field.dart' show AppDigitsController, AppLatinDigits;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -1029,7 +1030,7 @@ class _NumberRangeState extends State<_NumberRange> {
       children: [
         Expanded(
           child: TextField(
-            controller: _min,
+            inputFormatters: const [AppLatinDigits()], controller: AppDigitsController(_min),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textDirection: TextDirection.ltr,
             decoration: deco('admin_filter_min'.tr),
@@ -1042,7 +1043,7 @@ class _NumberRangeState extends State<_NumberRange> {
         ),
         Expanded(
           child: TextField(
-            controller: _max,
+            inputFormatters: const [AppLatinDigits()], controller: AppDigitsController(_max),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textDirection: TextDirection.ltr,
             decoration: deco('admin_filter_max'.tr),

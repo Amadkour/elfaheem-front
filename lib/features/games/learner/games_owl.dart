@@ -43,7 +43,10 @@ class _OwlInk {
 enum _Hat { cap, crown, helmet }
 
 class GamesOwl extends StatefulWidget {
-  const GamesOwl({super.key, this.equipped = const {}, this.width = 120});
+  const GamesOwl({super.key, this.equipped = const {}, this.width = 120, this.accent = AppAccent.grape});
+
+  /// The body's colour (pink on the winner's sheet).
+  final AppAccent accent;
 
   final Map<String, String?> equipped;
 
@@ -73,9 +76,9 @@ class _GamesOwlState extends State<GamesOwl> with SingleTickerProviderStateMixin
   Widget build(BuildContext context) {
     final c = context.colors;
     final kit = c.kit;
-    final grape = kit.accent(AppAccent.grape), sky = kit.accent(AppAccent.sky), sun = kit.accent(AppAccent.sun);
+    final sky = kit.accent(AppAccent.sky), sun = kit.accent(AppAccent.sun);
     final ink = _OwlInk(
-      body: grape.color,
+      body: kit.accent(widget.accent).color,
       belly: sky.tint,
       feather: sky.color.withValues(alpha: 0.35),
       dark: kit.deep,

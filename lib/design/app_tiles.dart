@@ -21,12 +21,17 @@ import 'app_async.dart';
 import 'app_motion_kit.dart';
 import 'app_progress.dart';
 import 'app_tokens.dart';
+import 'kit_line_icons.dart' show KitLineIcon, kitLineGlyphForIcon;
 
 /// A glyph box: [tone]'s tint with its ink, or (solid) the colour with the on-hero ink.
 class AppIconBox extends StatelessWidget {
-  const AppIconBox({super.key, required this.icon, this.tone, this.size = AppDashSize.glyph, this.solid = false});
+  const AppIconBox({super.key, this.icon, this.glyph, this.tone, this.size = AppDashSize.glyph, this.solid = false})
+      : assert(icon != null || glyph != null);
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// A kit line glyph (KitLineIcon) instead of [icon].
+  final String? glyph;
 
   /// Default: the area set's tone.
   final KitTone? tone;
@@ -44,7 +49,9 @@ class AppIconBox extends StatelessWidget {
         color: solid ? t.color : t.tint,
         borderRadius: BorderRadius.circular(AppRadius.glyph),
       ),
-      child: Icon(icon, size: AppIconSize.md, color: solid ? context.colors.onHero : t.ink),
+      child: glyph != null
+          ? KitLineIcon(glyph!, size: AppIconSize.md, color: solid ? context.colors.onHero : t.ink)
+          : Icon(icon, size: AppIconSize.md, color: solid ? context.colors.onHero : t.ink),
     );
   }
 }
@@ -280,7 +287,7 @@ class AppRules extends StatelessWidget {
             border: Border.all(color: kit.line, width: AppBorder.strong),
           ),
           child: Row(children: [
-            AppIconBox(icon: r.icon, tone: tone, size: AppTouch.min - AppSpace.sm),
+            AppIconBox(icon: r.icon, glyph: kitLineGlyphForIcon(r.icon), tone: tone, size: AppTouch.min - AppSpace.sm),
             AppSpace.gapSm,
             Expanded(child: Text(r.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
           ]),

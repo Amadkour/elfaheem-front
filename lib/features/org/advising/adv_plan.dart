@@ -369,10 +369,10 @@ class AdvPlanForm extends StatelessWidget {
           AdvTypedField(controller: measureText, label: t('صف المقياس', 'Describe the measure'), minLines: 1, maxLines: 3, maxLength: 300, enabled: !off)
         else
           TextField(
-            controller: target,
+            controller: AppDigitsController(target),
             enabled: !off,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+            inputFormatters: [const AppLatinDigits(), FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
               labelText: advMeasureLowerIsBetter(kind) ? t('لا يتجاوز (٪)', 'At most (%)') : t('لا يقل عن', 'At least'),

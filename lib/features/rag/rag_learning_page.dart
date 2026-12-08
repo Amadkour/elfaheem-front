@@ -20,6 +20,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/context_switcher.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
@@ -423,7 +424,7 @@ class ModelVersionTile extends StatelessWidget {
           const SizedBox(height: AppSpace.xs),
           Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 6, children: [
             if (onRollback != null)
-              TextButton.icon(onPressed: busy ? null : onRollback, icon: const Icon(Icons.undo_rounded, size: 18), label: Text(t('رجوع', 'Rollback'))),
+              TextButton.icon(onPressed: busy ? null : onRollback, icon: const Icon(DirIcons.undo, size: 18), label: Text(t('رجوع', 'Rollback'))),
             if (onPromote != null)
               FilledButton.icon(
                   onPressed: busy ? null : onPromote, icon: const Icon(Icons.rocket_launch_outlined, size: 18), label: Text(t('اعتماد', 'Promote'))),

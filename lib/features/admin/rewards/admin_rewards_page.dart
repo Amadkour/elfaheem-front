@@ -21,6 +21,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show PointsApi;
@@ -1476,7 +1477,7 @@ class _AdminChampionDetailState extends State<AdminChampionDetail> {
       if (canRevoke) ...[
         AppButton.secondary(
           label: t('ألغِ المكافأة', 'Revoke'),
-          icon: Icons.undo_rounded,
+          icon: DirIcons.undo,
           expand: true,
           onPressed: widget.busy ? null : widget.onRevoke,
         ),

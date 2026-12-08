@@ -5,9 +5,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
@@ -286,7 +288,7 @@ class _PlatformSubLine extends StatelessWidget {
     'admin_extended' => (Icons.update_rounded, c.primary),
     'expired' => (Icons.event_busy_rounded, c.secondText),
     'cancelled' => (Icons.block_rounded, c.warning),
-    'refunded' => (Icons.undo_rounded, c.warning),
+    'refunded' => (DirIcons.undo, c.warning),
     'payment_failed' || 'access_denied' => (Icons.error_outline_rounded, c.danger),
     'created' => (Icons.add_circle_outline_rounded, c.primary),
     _ => (Icons.history_rounded, c.secondText),
@@ -433,7 +435,7 @@ class _CsActionSheetState extends State<CsActionSheet> {
         AppField(controller: _reason, label: t('السبب (يظهر في السجل)', 'Reason (kept in the history)'), maxLines: 3, onChanged: (_) => setState(() {})),
         Align(
           alignment: AlignmentDirectional.centerEnd,
-          child: Text('$n / $maxReason', style: AppType.meta(context).copyWith(color: n > maxReason ? c.danger : c.textMedium)),
+          child: Text(appDigits('$n / $maxReason'), style: AppType.meta(context).copyWith(color: n > maxReason ? c.danger : c.textMedium)),
         ),
         if (_showDays) ...[
           const SizedBox(height: AppSpace.sm),

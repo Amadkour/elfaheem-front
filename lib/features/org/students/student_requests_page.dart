@@ -16,6 +16,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/live_events.dart';
 
@@ -564,7 +565,7 @@ class AskReviewView extends StatelessWidget {
       ),
       if (a.reviewNote != null) ...[
         AppSpace.gapSm,
-        AppBanner(icon: Icons.undo_rounded, text: t('سبب الإعادة: ${a.reviewNote}', 'Returned because: ${a.reviewNote}')),
+        AppBanner(icon: DirIcons.undo, text: t('سبب الإعادة: ${a.reviewNote}', 'Returned because: ${a.reviewNote}')),
       ],
       if (a.isAnswered) ...[
         AppSpace.gapMd,
@@ -595,7 +596,7 @@ class AskReviewView extends StatelessWidget {
         AppButton.secondary(
           key: const ValueKey('students.requests.return'),
           label: t('أعِد للتصحيح', 'Return for a fix'),
-          icon: Icons.undo_rounded,
+          icon: DirIcons.undo,
           expand: true,
           busy: busy == 'return',
           onPressed: busyNow ? null : onReturn,
@@ -782,7 +783,7 @@ class InboxRowCard extends StatelessWidget {
             onPressed: busy ? null : onAccept),
       if (onReturn != null && r.source != 'case')
         AppButton.secondary(
-            key: ValueKey('students.requests.row.${r.id}.return'), label: t('أعِد للتصحيح', 'Return'), icon: Icons.undo_rounded, onPressed: busy ? null : onReturn),
+            key: ValueKey('students.requests.row.${r.id}.return'), label: t('أعِد للتصحيح', 'Return'), icon: DirIcons.undo, onPressed: busy ? null : onReturn),
       if (onReject != null && r.source != 'case')
         AppButton.ghost(key: ValueKey('students.requests.row.${r.id}.reject'), label: t('ارفض', 'Reject'), icon: Icons.close_rounded, onPressed: busy ? null : onReject),
     ];

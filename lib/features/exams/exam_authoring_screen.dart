@@ -14,6 +14,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
@@ -1738,7 +1739,7 @@ class ExamPublishPanel extends StatelessWidget {
                   height: AppTouch.min,
                   child: OutlinedButton.icon(
                     onPressed: busy != null ? null : () => onAction(a),
-                    icon: Icon(a == ExamAction.close ? Icons.lock_outline_rounded : Icons.undo_rounded),
+                    icon: Icon(a == ExamAction.close ? Icons.lock_outline_rounded : DirIcons.undo),
                     label: Text(examActionLabel(a), maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
                 ),

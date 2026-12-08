@@ -14,6 +14,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 
 import '../../config/app_config.dart';
@@ -109,7 +110,7 @@ class AdminUsernameField extends StatelessWidget {
                         );
                       },
                       style: TextButton.styleFrom(minimumSize: const Size(48, 44), foregroundColor: ink),
-                      icon: Icon(cleared ? Icons.undo_rounded : Icons.person_remove_outlined, size: 18),
+                      icon: Icon(cleared ? DirIcons.undo : Icons.person_remove_outlined, size: 18),
                       label: Text(
                         cleared ? 'admin_username_keep'.tr : 'username_remove'.tr,
                         style: authText(13, w: FontWeight.w700, c: ink),

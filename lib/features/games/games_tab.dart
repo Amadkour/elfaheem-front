@@ -493,18 +493,27 @@ class GamesBrowseView extends StatelessWidget {
             for (final (i, w) in chips.indexed) ...[if (i > 0) const SizedBox(width: AppSpace.xs), w],
           ]),
         );
-    final filterBar = ParentComponent(
+    final bar = CourseFilterBar(
+      value: filters,
+      edu: edu,
+      loadEdu: loadEdu,
+      withPlace: false,
+      countLabel: gamesCountText,
+      sheetTitle: t('تصفية الألعاب', 'Filter the games'),
+      applyLabel: t('عرض الألعاب', 'Show games'),
+      onChanged: onFilters,
+    );
+    // no filter picked: the button alone, at the end of the difficulty row; else the bar with its chips on a row
+    final filterButton = ParentComponent(
       featureKey: kCourseFiltersKey,
-      child: CourseFilterBar(
-        value: filters,
-        edu: edu,
-        loadEdu: loadEdu,
-        resultCount: loading ? null : shown.length,
-        withPlace: false,
-        countLabel: gamesCountText,
-        sheetTitle: t('تصفية الألعاب', 'Filter the games'),
-        applyLabel: t('عرض الألعاب', 'Show games'),
-        onChanged: onFilters,
+      child: Builder(
+        builder: (context) => AppButton.ghost(
+          key: const ValueKey('games.filter.open'),
+          label: t('تصفية', 'Filters'),
+          glyph: 'sliders',
+          size: AppButtonSize.sm,
+          onPressed: () => bar.openSheet(context),
+        ),
       ),
     );
     final Widget body;
@@ -534,8 +543,9 @@ class GamesBrowseView extends StatelessWidget {
       });
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      if (onDifficulty != null)
-        chipRow(const ValueKey('games.filter.difficulty'), [
+      Row(children: [
+        Expanded(
+          child: onDifficulty == null ? const SizedBox.shrink() : chipRow(const ValueKey('games.filter.difficulty'), [
           AppChip(label: t('كل المستويات', 'Any difficulty'), selected: difficulty == null, onTap: () => onDifficulty!(null)),
           for (final k in kGameDifficulties)
             AppChip(
@@ -545,8 +555,13 @@ class GamesBrowseView extends StatelessWidget {
               onTap: () => onDifficulty!(difficulty == k ? null : k),
             ),
         ]),
-      const SizedBox(height: AppSpace.sm),
-      filterBar,
+        ),
+        if (filters.isEmpty) ...[const SizedBox(width: AppSpace.xs), filterButton],
+      ]),
+      if (!filters.isEmpty) ...[
+        const SizedBox(height: AppSpace.sm),
+        ParentComponent(featureKey: kCourseFiltersKey, child: bar),
+      ],
       if (onCategory != null) ...[
         const SizedBox(height: AppSpace.sm),
         chipRow(const ValueKey('games.filter.category'), [
@@ -613,7 +628,7 @@ class GameTile extends StatelessWidget {
         child: Material(
           key: ValueKey('games.card.${game.id}'),
           color: c.cardBg,
-          shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider, width: AppBorder.line)),
+          shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider, width: AppBorder.strong)),
           child: InkWell(
             borderRadius: radius,
             onTap: onTap,

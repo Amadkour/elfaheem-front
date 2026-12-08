@@ -30,6 +30,7 @@ import 'package:flutter_education_app/utils/widget/phone_field.dart';
 
 import 'app_area.dart' show AppAreaScope;
 import 'app_contrast.dart' show ensureContrast;
+import 'app_number_field.dart' show AppDigitsController, AppLatinDigits;
 import 'app_tokens.dart';
 
 export 'package:flutter_education_app/utils/widget/phone_field.dart' show PhoneInputField;
@@ -300,6 +301,8 @@ class AppField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // a numeric field: typed in either digits, stored Latin, drawn in the person's
+    final number = keyboard?.index == TextInputType.number.index && !obscureText;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.sm),
       child: Semantics(
@@ -310,7 +313,7 @@ class AppField extends StatelessWidget {
           _ringIf(
               obscureText || maxLines == 1,
               TextField(
-            controller: controller,
+            controller: number ? AppDigitsController(controller) : controller,
             focusNode: focusNode,
             autofocus: autofocus,
             enabled: enabled,
@@ -320,7 +323,7 @@ class AppField extends StatelessWidget {
             maxLength: maxLength,
             buildCounter: appFieldCounter,
             obscureText: obscureText,
-            inputFormatters: inputFormatters,
+            inputFormatters: number ? [const AppLatinDigits(), ...?inputFormatters] : inputFormatters,
             autofillHints: autofillHints,
             textCapitalization: textCapitalization,
             onChanged: onChanged,

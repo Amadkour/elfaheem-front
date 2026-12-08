@@ -24,6 +24,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/self_learning/admin/sl_admin_page.dart' show SlAdminPage;
 
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import '../../org/org_v3.dart' show orgCall;
 import '../admin_ai_controls.dart' show AiControlsSection;
 import '../admin_common.dart' show ErrorRetry, asMapList, t;
@@ -1125,7 +1126,7 @@ class ModuleSourceLine extends StatelessWidget {
         if (onInherit != null)
           AppButton.ghost(
             label: t('استخدم $back ($inheritedText)', 'Use $back ($inheritedText)'),
-            icon: Icons.undo_rounded,
+            icon: DirIcons.undo,
             size: AppButtonSize.sm,
             onPressed: onInherit,
           ),

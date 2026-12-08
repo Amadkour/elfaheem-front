@@ -326,12 +326,12 @@ class _ParamFieldState extends State<_ParamField> {
         SizedBox(
           width: 64,
           child: TextField(
-            controller: _ctrl,
+            controller: AppDigitsController(_ctrl),
             enabled: on,
             textAlign: TextAlign.center,
             textDirection: TextDirection.ltr,
             keyboardType: TextInputType.numberWithOptions(decimal: !p.isInt),
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(p.isInt ? r'[0-9٠-٩]' : r'[0-9٠-٩.,]'))],
+            inputFormatters: [const AppLatinDigits(), FilteringTextInputFormatter.allow(RegExp(p.isInt ? r'[0-9٠-٩]' : r'[0-9٠-٩.,]'))],
             style: AppType.figure(context).copyWith(fontSize: 17, fontFeatures: const [FontFeature.tabularFigures()]),
             decoration: InputDecoration(
               isDense: true,

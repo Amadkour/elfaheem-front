@@ -12,6 +12,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_number_field.dart' show AppDigitsController, AppLatinDigits;
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -572,9 +573,9 @@ Future<CoursePlan?> showCoursePlanSheet(BuildContext context, OrgScheduleProvide
         Widget field(String label, TextEditingController ctl, String hint) => Padding(
               padding: const EdgeInsets.only(bottom: AppSpace.sm),
               child: TextField(
-                controller: ctl,
+                controller: AppDigitsController(ctl),
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: [const AppLatinDigits(), FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(labelText: label, helperText: hint),
                 onChanged: (_) => set(() {
                   if (ctl == expected) source = null;

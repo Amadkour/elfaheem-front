@@ -188,12 +188,12 @@ class _ParentChildGamesPageState extends State<ParentChildGamesPage> {
 String gamesMinutesText(int minutes) {
   final h = minutes ~/ 60, m = minutes % 60;
   if (h == 0) {
-    return countText(m, ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '$m دقائق', arMany: '$m دقيقة', en1: '1 min', en: '$m min');
+    return countText(m, ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 min', en: '$m min');
   }
   if (m == 0) {
-    return countText(h, ar1: 'ساعة', ar2: 'ساعتان', arFew: '$h ساعات', arMany: '$h ساعة', en1: '1 h', en: '$h h');
+    return countText(h, ar1: 'ساعة', ar2: 'ساعتان', arFew: '{n} ساعات', arMany: '{n} ساعة', en1: '1 h', en: '$h h');
   }
-  return t('$h س $m د', '$h h $m min');
+  return t('${appNumber(h)} س ${appNumber(m)} د', '$h h $m min');
 }
 
 /// The progress body with plain values (Stu2Games "تقدّمي وشاراتي"): the hero with the four totals (glass tiles on a
@@ -221,26 +221,25 @@ class GamesProgressView extends StatelessWidget {
     final phone = gmPhone(context);
     final kit = context.colors.kit;
     final stats = r == null || r.empty
-        ? const <(IconData, int, String, AppAccent)>[]
+        ? const <(int, String)>[]
         : [
-            (Icons.play_circle_rounded, r.plays, t('جولات', 'Rounds'), AppAccent.sky),
-            (Icons.star_rounded, r.stars, t('نجوم', 'Stars'), AppAccent.sun),
-            (Icons.extension_rounded, r.gamesPlayed, t('ألعاب', 'Games'), AppAccent.grape),
-            (Icons.emoji_events_rounded, r.perfect, t('علامة كاملة', 'Perfect'), AppAccent.mint),
+            (r.plays, t('جولات', 'Rounds')),
+            (r.stars, t('نجوم', 'Stars')),
+            (r.gamesPlayed, t('ألعاب', 'Games')),
+            (r.perfect, t('علامة كاملة', 'Perfect')),
           ];
     final hero = AppHero(
       title: t('تقدّمي وشاراتي', 'My progress and badges'),
       subtitle: t('كم لعبت، وأفضل نتائجك، وشاراتك.', 'How much you played, your best results and your badges.'),
-      icon: Icons.bar_chart_rounded,
       wipe: false,
-      stats: [for (final s in stats) AppHeroStat(icon: s.$1, value: appNumber(s.$2), label: s.$3)],
+      stats: [for (final s in stats) AppHeroStat(value: appNumber(s.$1), label: s.$2)],
       // Stu2Games phone: the totals as a row of tags under the title
       belowTitle: !phone || stats.isEmpty
           ? null
           : Padding(
               padding: const EdgeInsets.only(top: AppSpace.xs),
               child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-                for (final s in stats) GmTag(icon: s.$1, text: '${appNumber(s.$2)} ${s.$3}', tone: kit.accent(s.$4)),
+                for (final s in stats) GmTag(text: '${appNumber(s.$1)} ${s.$2}', tone: kit.accent(AppAccent.grape)),
               ]),
             ),
     );
@@ -263,9 +262,23 @@ class GamesProgressView extends StatelessWidget {
         if (r != null && r.badges.isNotEmpty) ...[SizedBox(height: gap), _Badges(badges: r.badges)],
       ];
     } else {
+      final chart = r.minutes.any((d) => d.$2 > 0);
+      final wide = MediaQuery.sizeOf(context).width >= 900;
       body = [
-        if (r.games.isNotEmpty) _BestResults(games: r.games),
-        if (r.badges.isNotEmpty) ...[if (r.games.isNotEmpty) SizedBox(height: gap), _Badges(badges: r.badges)],
+        if (chart && r.games.isNotEmpty && wide)
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: _Minutes(days: r.minutes)),
+              SizedBox(width: gap),
+              Expanded(child: _BestResults(games: r.games)),
+            ]),
+          )
+        else ...[
+          if (chart) _Minutes(days: r.minutes),
+          if (chart && r.games.isNotEmpty) SizedBox(height: gap),
+          if (r.games.isNotEmpty) _BestResults(games: r.games),
+        ],
+        if (r.badges.isNotEmpty) ...[if (chart || r.games.isNotEmpty) SizedBox(height: gap), _Badges(badges: r.badges)],
       ];
     }
     final list = SdHeroList(hero: hero, width: AppWidth.wide, children: body);
@@ -285,11 +298,58 @@ class _BestResults extends StatelessWidget {
     final tones = gmAvatarTones(context);
     return GmCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        GmCardHead(title: t('أفضل نتائجي', 'My best results')),
+        GmCardHead(title: t('أفضل نتائجي', 'My best results'), trailing: Text(t('لكل لعبة', 'Per game'), style: AppType.meta(context))),
         for (final (i, g) in games.indexed) ...[
-          if (i > 0) Divider(height: AppSpace.md, color: context.colors.divider),
+          if (i > 0) const SizedBox(height: AppSpace.lg),
           _GameRow(row: g, tone: tones[i % tones.length]),
         ],
+      ]),
+    );
+  }
+}
+
+/// "دقائق اللعب" (`.gm-chart`): a bar a day, the most played day in pink, the minutes over it.
+class _Minutes extends StatelessWidget {
+  const _Minutes({required this.days});
+
+  final List<(DateTime, int)> days;
+
+  static const double _bars = 120;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final last = days.length > 7 ? days.sublist(days.length - 7) : days;
+    final top = last.fold<int>(1, (a, d) => d.$2 > a ? d.$2 : a);
+    final small = AppType.meta(context).copyWith(fontSize: 11.5);
+    return GmCard(
+      key: const ValueKey('games.progress.minutes'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        GmCardHead(title: t('دقائق اللعب', 'Minutes played'), trailing: Text(t('آخر ${appNumber(7)} أيام', 'Last 7 days'), style: AppType.meta(context))),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          for (final (i, d) in last.indexed) ...[
+            if (i > 0) const SizedBox(width: AppSpace.xs),
+            Expanded(
+              child: Semantics(
+                label: '${AppTime.wall(d.$1, pattern: 'EEEE')}, ${gamesMinutesText(d.$2)}',
+                excludeSemantics: true,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(t('${appNumber(d.$2)} د', '${d.$2} m'), style: small)),
+                  const SizedBox(height: AppSpace.xxs),
+                  Container(
+                    height: (_bars * d.$2 / top).clamp(AppSpace.xxs, _bars),
+                    decoration: BoxDecoration(
+                      gradient: gmGradient(context, c.kit.accent(d.$2 == top ? AppAccent.pink : AppAccent.grape)),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.control), bottom: Radius.circular(AppSpace.xxs)),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(AppTime.wall(d.$1, pattern: 'EEEE'), style: small.copyWith(fontWeight: FontWeight.w700))),
+                ]),
+              ),
+            ),
+          ],
+        ]),
       ]),
     );
   }
@@ -300,8 +360,8 @@ class _Badges extends StatelessWidget {
 
   final List<GameBadge> badges;
 
-  /// `.gm-bgrid`: auto-fill 110 px columns, 10 apart.
-  static const double _tile = 110, _gap = AppSpace.xs + AppSpace.hair;
+  /// `.gm-bgrid`: auto-fill columns, 10 apart (three on a phone).
+  static const double _tile = 100, _gap = AppSpace.xs + AppSpace.hair;
 
   @override
   Widget build(BuildContext context) {
@@ -317,7 +377,8 @@ class _Badges extends StatelessWidget {
           final cols = ((box.maxWidth + _gap) / (_tile + _gap)).floor().clamp(1, 12);
           final w = (box.maxWidth - _gap * (cols - 1)) / cols;
           return Wrap(spacing: _gap, runSpacing: _gap, children: [
-            for (final b in badges) SizedBox(width: w, child: _BadgeTile(key: ValueKey('games.badge.${b.key}'), badge: b)),
+            for (final (i, b) in badges.indexed)
+              SizedBox(width: w, child: _BadgeTile(key: ValueKey('games.badge.${b.key}'), badge: b, tone: gmAvatarTones(context)[(i + 4) % 5])),
           ]);
         }),
       ]),
@@ -327,7 +388,9 @@ class _Badges extends StatelessWidget {
 
 /// `.gm-bdg`: the medal, the name, and the date earned or what earns it.
 class _BadgeTile extends StatelessWidget {
-  const _BadgeTile({super.key, required this.badge});
+  const _BadgeTile({super.key, required this.badge, required this.tone});
+
+  final KitTone tone;
 
   final GameBadge badge;
 
@@ -344,10 +407,10 @@ class _BadgeTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: c.kit.well,
           borderRadius: BorderRadius.circular(AppRadius.tile),
-          border: Border.all(color: c.divider, width: AppBorder.line),
+          border: Border.all(color: c.divider, width: AppBorder.strong),
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          GmMedal(icon: b.iconData, earned: b.earned),
+          GmMedal(icon: b.iconData, earned: b.earned, tone: tone),
           const SizedBox(height: AppSpace.xs),
           Text(b.name,
               maxLines: 2,

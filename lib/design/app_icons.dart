@@ -26,5 +26,9 @@ abstract final class DirIcons {
 
   /// "Goes up / out to" (escalated, follow-up question): leans toward the reading direction's end.
   static const IconData northEast = IconData(0xf0019, fontFamily: 'MaterialIcons', matchTextDirection: true);
+  /// "Take it back" / refund / restore on its own: points LEFT in both directions, as the design draws it (Material's
+  /// own mirrors). An editor's undo / redo PAIR keeps Icons.undo_rounded / redo_rounded.
+  static const IconData undo = IconData(0xf0261, fontFamily: 'MaterialIcons');
+
   static const IconData arrowOutward = IconData(0xf087d, fontFamily: 'MaterialIcons', matchTextDirection: true);
 }

@@ -347,7 +347,7 @@ class _AttemptAnswersSheetState extends State<AttemptAnswersSheet> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t('الدرجة من ${fmtPoints(pts)}', 'Mark out of ${fmtPoints(pts)}')),
-        content: TextField(controller: ctl, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+        content: TextField(inputFormatters: const [AppLatinDigits()], controller: AppDigitsController(ctl), autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('إلغاء', 'Cancel'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('حفظ', 'Save'))),
@@ -511,7 +511,7 @@ class _OfflineMarksSheetState extends State<OfflineMarksSheet> {
                 SizedBox(
                   width: 96,
                   child: TextField(
-                    controller: _c(s.key, widget.questions[i].questionId),
+                    inputFormatters: const [AppLatinDigits()], controller: AppDigitsController(_c(s.key, widget.questions[i].questionId)),
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
                         isDense: true,

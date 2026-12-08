@@ -8,6 +8,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_grading.dart';
@@ -187,7 +188,7 @@ class _VoidQuestionSheetState extends State<VoidQuestionSheet> {
       AppPrimaryButton(
           key: const ValueKey('void.submit'),
           label: widget.restoring ? t('أعد السؤال', 'Restore the question') : t('ألغِ السؤال', 'Cancel the question'),
-          icon: widget.restoring ? Icons.undo_rounded : Icons.block_rounded,
+          icon: widget.restoring ? DirIcons.undo : Icons.block_rounded,
           busy: _busy,
           onPressed: _busy ? null : _send),
     ]);

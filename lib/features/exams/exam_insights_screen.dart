@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
@@ -393,7 +394,7 @@ class ExamAnalyticsBody extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 6),
                 child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   AppBadgePill(t('أُلغي السؤال', 'Cancelled'), color: c.warning, icon: Icons.block_rounded),
-                  if (onRestore != null) TextButton.icon(key: ValueKey('item.restore.${it.questionId}'), onPressed: () => onRestore!(it), icon: const Icon(Icons.undo_rounded, size: 16), label: Text(t('أعد السؤال', 'Restore'))),
+                  if (onRestore != null) TextButton.icon(key: ValueKey('item.restore.${it.questionId}'), onPressed: () => onRestore!(it), icon: const Icon(DirIcons.undo, size: 16), label: Text(t('أعد السؤال', 'Restore'))),
                 ]),
               )
             else if (onVoid != null || onFixKey != null)

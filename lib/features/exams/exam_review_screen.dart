@@ -329,7 +329,7 @@ class _CriterionRow extends StatelessWidget {
           ]),
         ),
         const SizedBox(width: 8),
-        Text('${_pts(cr.score ?? 0)}/${_pts(cr.points)}', style: appText(13, w: FontWeight.w800, c: c.textDark)),
+        Text(appDigits('${_pts(cr.score ?? 0)}/${_pts(cr.points)}'), style: appText(13, w: FontWeight.w800, c: c.textDark)),
       ]),
     );
   }
@@ -395,7 +395,7 @@ class _MarkEditorState extends State<MarkEditor> {
                 Expanded(child: Text(r.criterion, style: appText(13.5, c: c.textDark))),
                 IconButton(onPressed: (_crit[r.id] ?? 0) <= 0 ? null : () => setState(() => _crit[r.id] = (_crit[r.id]! - .5).clamp(0, r.points)),
                     icon: const Icon(Icons.remove_circle_outline_rounded), tooltip: t('أقل', 'Less')),
-                SizedBox(width: 56, child: Text('${_pts(_crit[r.id] ?? 0)}/${_pts(r.points)}', textAlign: TextAlign.center, style: appText(13.5, w: FontWeight.w800))),
+                SizedBox(width: 56, child: Text(appDigits('${_pts(_crit[r.id] ?? 0)}/${_pts(r.points)}'), textAlign: TextAlign.center, style: appText(13.5, w: FontWeight.w800))),
                 IconButton(onPressed: (_crit[r.id] ?? 0) >= r.points ? null : () => setState(() => _crit[r.id] = (_crit[r.id]! + .5).clamp(0, r.points)),
                     icon: const Icon(Icons.add_circle_outline_rounded), tooltip: t('أكثر', 'More')),
               ]),

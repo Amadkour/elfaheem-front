@@ -160,7 +160,8 @@ class AppStatusBadge extends StatelessWidget {
   /// A subject (slug or name, see `subjectKeyFor`): its tint and ink; wins over [tone] and [accent].
   final String? subject;
 
-  /// A leading icon (wins over [dot]). Danger and gold fall back to their own glyph ([appToneGlyph], D-862).
+  /// A leading icon (wins over [dot]). Gold falls back to its own glyph ([appToneGlyph], D-862); danger too outside the
+  /// gradient kit, whose `.k-tag.r` is the words alone (D-2252).
   final IconData? icon;
 
   /// A leading coloured dot (the raw tone: a fill, not text).
@@ -183,7 +184,8 @@ class AppStatusBadge extends StatelessWidget {
             : appKitTone(context, tone);
     // the kit ink, lifted where the drawn 11 px label would miss AA on its tint (dark mode keeps a margin)
     final ink = appInkOn(context, t.ink, t.tint);
-    final icon = this.icon ?? (subject == null && accent == null ? appToneGlyph(tone) : null);
+    final own = subject == null && accent == null && !(kit.gradient && tone == AppTone.danger);
+    final icon = this.icon ?? (own ? appToneGlyph(tone) : null);
     final style = AppType.overline(context).copyWith(
         color: ink,
         // `.k-tag` is 11.5 / 700; 11 / 700 is as wide as a rigid badge in a 320 px row may get (a row in the booking

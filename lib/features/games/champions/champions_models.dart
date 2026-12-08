@@ -125,7 +125,11 @@ class ChampionStandings {
     this.minDays = 1,
     this.minPlayers = 5,
     this.visible = true,
+    this.prize,
   });
+
+  /// What the first place wins, as a coupon (`{kind, value, currency}`); null while the server does not say.
+  final ({String kind, double value, String? currency})? prize;
 
   final ChampionScope scope;
   final String period;
@@ -155,6 +159,10 @@ class ChampionStandings {
       items: [for (final e in _l(j['items'])) ChampionRow.maybe(e)!],
       me: ChampionRow.maybe(j['me']),
       total: _i(j['total']),
+      prize: switch (_m(j['prize'])) {
+        {'value': final num v} && final m when v > 0 => (kind: _s(m['kind']) ?? 'percent', value: v.toDouble(), currency: _s(m['currency'])),
+        _ => null,
+      },
       eligible: j['eligible'] == true,
       needGames: _i(needs['games']),
       needDays: _i(needs['days']),

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart';
 
@@ -890,7 +891,7 @@ class _Compare extends StatelessWidget {
                 ]),
               ]),
             ),
-          if (onRestore != null) TextButton.icon(key: const ValueKey('rv.restore'), onPressed: onRestore, icon: const Icon(Icons.undo_rounded), label: Text(t('الرجوع إلى الإعداد السابق', 'Go back to the previous setting'))),
+          if (onRestore != null) TextButton.icon(key: const ValueKey('rv.restore'), onPressed: onRestore, icon: const Icon(DirIcons.undo), label: Text(t('الرجوع إلى الإعداد السابق', 'Go back to the previous setting'))),
         ] else
           Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Text(t('غيّر اختيارًا وسنقرأ نفس الورقة مرة أخرى لتقارن.', 'Change a choice and we read the same paper again so you can compare.'), style: AppType.meta(context))),
       ]),

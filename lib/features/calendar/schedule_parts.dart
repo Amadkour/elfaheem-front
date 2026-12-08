@@ -27,6 +27,7 @@ import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp, AppReveal, AppTilt;
 
@@ -1510,7 +1511,7 @@ class CalEventSheet extends StatelessWidget {
                   ),
                 ],
                 if (ch.canEdit && onUndo != null)
-                  _MiniAction(label: t('إلغاء التغيير', 'Undo the change'), icon: Icons.undo_rounded, color: c.textMedium, outline: true, onTap: onUndo!),
+                  _MiniAction(label: t('إلغاء التغيير', 'Undo the change'), icon: DirIcons.undo, color: c.textMedium, outline: true, onTap: onUndo!),
               ]),
             ]),
           ),

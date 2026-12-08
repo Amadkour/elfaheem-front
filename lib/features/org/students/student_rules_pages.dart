@@ -25,6 +25,7 @@ import 'dart:convert' show jsonEncode;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:provider/provider.dart';
 
@@ -508,7 +509,7 @@ class _OrgStudentRulesPageState extends State<OrgStudentRulesPage> {
               if (_dirty)
                 AppButton.ghost(
                   label: t('تجاهل التغييرات', 'Discard changes'),
-                  icon: Icons.undo_rounded,
+                  icon: DirIcons.undo,
                   onPressed: _busy
                       ? null
                       : () => setState(() {

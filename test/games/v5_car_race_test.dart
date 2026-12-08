@@ -746,7 +746,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('games.wardrobe.item.vehicle_rocket')));
       await settle();
       expect(name(), 'السيارة الصاروخية');
-      expect(find.text('تحتاج 26 عملة أخرى'), findsOneWidget);
+      expect(find.text('تحتاج ٢٦ عملة أخرى'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('games.wardrobe.buy.vehicle_rocket')));
       expect(log, ['equip vehicle_racer'], reason: 'the button is off');
       // a swipe to the RIGHT is "next" in Arabic
