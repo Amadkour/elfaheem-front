@@ -297,7 +297,7 @@
 .pp-wv__in {
   display: flex;
   flex-direction: column;
-  height: 208px;
+  height: 226px;
   border-radius: 20px;
   background: var(--k-white);
   overflow: hidden;
@@ -359,7 +359,8 @@
   font-size: 15px;
   font-weight: 700;
   line-height: 1.45;
-  flex: 1;
+  flex: 0 1 auto;
+  margin-bottom: auto;
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1894,11 +1895,28 @@
   border-radius: 26px;
   display: flex;
   align-items: center;
+  gap: 10px;
   text-decoration: none;
   font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 3px 0 color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.pp .pp-mpill:has(.pp-mpill__i) {
+  padding-inline-start: 10px;
+}
+.pp-mpill__i {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.85);
+}
+.pp-mpill__i svg {
+  width: 20px;
+  height: 20px;
 }
 
 /* quotes */
@@ -2243,7 +2261,7 @@
     animation-duration: calc(var(--D) / 4);
   }
   .pp-wv__in {
-    height: 152px;
+    height: 168px;
     border-radius: 14px;
   }
   .pp-wv__cov {
@@ -2487,12 +2505,19 @@
     align-self: stretch;
   }
   .pp-stats {
-    flex-wrap: nowrap;
     padding: 18px 4px;
   }
   .pp-stat {
     flex: 1 1 0;
     padding: 0 6px;
+  }
+  /* four figures stand two by two; three keep one row */
+  .pp-stat:first-child:nth-last-child(4),
+  .pp-stat:first-child:nth-last-child(4) ~ .pp-stat {
+    flex: 1 1 40%;
+  }
+  .pp-stat:first-child:nth-last-child(4) ~ .pp-stat:nth-child(3) {
+    border-inline-start: 0;
   }
   .pp-stat b {
     font-size: 24px;
@@ -2543,7 +2568,7 @@
 .pp-crow__p { color: var(--k-warm-ink); font-size: 14px; font-weight: 700; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
 
 /* showcase card: price and badge */
-.pp-wv__p { display: block; margin-top: 6px; color: var(--k-warm-ink); font-size: 15px; font-weight: 700; direction: ltr; unicode-bidi: isolate; text-align: start; }
+.pp-wv__p { display: block; color: var(--k-warm-ink); font-size: 15px; font-weight: 700; direction: ltr; unicode-bidi: isolate; text-align: start; }
 .pp-wv__badge {
   position: absolute; inset-block-start: 10px; inset-inline-end: 10px; padding: 3px 10px; border-radius: 999px;
   background: var(--k-warm); color: var(--k-hot-fg); font-size: 11.5px; font-weight: 700;
@@ -2575,3 +2600,12 @@
 .pp-crow__tt { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
 .pp-crow__go { background: var(--k-ink); color: var(--k-white); border-radius: 999px; padding: 6px 14px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 .pp-crow__e { display: flex; align-items: center; gap: 12px; }
+.pp-crow__tx { display: flex; flex-direction: column; min-width: 0; }
+.pp-crow__s { font-size: 12.5px; color: var(--pp-muted); }
+
+/* course rows on a phone: the name on its own line, the price and the button under it */
+@media (max-width: 480px) {
+  .pp-crow { flex-wrap: wrap; row-gap: 10px; }
+  .pp-crow__tt { flex: 1 1 100%; }
+  .pp-crow__e { flex: 1 1 100%; justify-content: space-between; }
+}
