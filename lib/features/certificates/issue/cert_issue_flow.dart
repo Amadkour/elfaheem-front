@@ -23,6 +23,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
@@ -478,7 +479,7 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
       final full = await _api.list(picked.id);
       if (!mounted) return;
       setState(() => _draft.addListRows(full.rows));
-      showAppNotice('ci_list_loaded'.tr.replaceAll('{n}', '${full.rows.length}'));
+      showAppNotice('ci_list_loaded'.tr.replaceAll('{n}', appDigits('${full.rows.length}')));
     } catch (e) {
       showAppNotice(certIssueErrorText(e), error: true);
     }
@@ -789,7 +790,21 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
             // a phone or a short window keeps only the title and the steps on the hero: the step needs the room
             final compact = box.maxWidth < AppWidth.phoneMax || box.maxHeight < 760;
             final side = box.maxWidth >= 1200 && _template != null;
-            final body = _body(context);
+            // the step and its Back / Next in one card (Tea2Certs issue). The Photos step's id is above 3: it needs the
+            // Next bar too; the button follows the photos as they arrive
+            final step = Padding(
+              padding: EdgeInsets.all(compact ? AppSpace.xs : AppSpace.md),
+              child: AppCard(
+                padding: EdgeInsets.zero,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  child: Column(children: [
+                    Expanded(child: _body(context)),
+                    if (_step != 3) AnimatedBuilder(animation: _photos, builder: (context, _) => _bottomBar(context)),
+                  ]),
+                ),
+              ),
+            );
             return Column(children: [
               CertHubHero(
                 tab: CertHubTab.issue,
@@ -807,7 +822,7 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
               Expanded(
                 child: side
                     ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Expanded(child: body),
+                        Expanded(child: step),
                         SizedBox(
                           width: AppWidth.control,
                           child: SingleChildScrollView(
@@ -816,10 +831,8 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
                           ),
                         ),
                       ])
-                    : body,
+                    : step,
               ),
-              // the Photos step's id is above 3: it needs the Next bar too; the button follows the photos as they arrive
-              if (_step != 3) AnimatedBuilder(animation: _photos, builder: (context, _) => _bottomBar(context)),
             ]);
           }),
         ),
@@ -861,7 +874,7 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
       onBack: _step > 0 ? _back : null,
       summary: _step == 2 && _teacherError && _teacherMissing ? 'ci_teacher_required'.tr : _step == 1 ? s.label : (_step == _photosStep && _photos.blocked ? (AppConfig.lang == 'ar' ? 'أكمل الصور للمتابعة' : 'Add the missing photos to continue') : null),
       nextLabel: switch (_step) {
-        2 => _mode == IssueMode.course ? 'ci_issue_course'.tr : 'ci_issue_n'.tr.replaceAll('{n}', '${s.ready}'),
+        2 => _mode == IssueMode.course ? 'ci_issue_course'.tr : 'ci_issue_n'.tr.replaceAll('{n}', appDigits('${s.ready}')),
         _ => 'ci_next'.tr,
       },
       nextIcon: _step == 2 ? Icons.workspace_premium_rounded : Icons.arrow_forward_rounded,
@@ -897,7 +910,7 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
 
   Widget _centered(Widget child) => SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpace.md),
-        child: Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: AppWidth.reading.max), child: child)),
+        child: Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: AppWidth.content.max), child: child)),
       );
 
   // step 1
@@ -1014,7 +1027,7 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
         onManualDefault: (v) => setState(() => _draft.manualDefault = v),
         onRemoveDuplicates: () => setState(() {
           final n = _draft.removeDuplicates();
-          showAppNotice('ci_duplicates_removed'.tr.replaceAll('{n}', '$n'));
+          showAppNotice('ci_duplicates_removed'.tr.replaceAll('{n}', appDigits('$n')));
         }),
         onClear: () async {
           final ok = await appConfirm(context, message: 'ci_clear_confirm'.tr, danger: true, confirmLabel: 'ci_clear'.tr);
@@ -1128,6 +1141,7 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
       ),
       const SizedBox(height: AppSpace.md),
       AppCard(
+        variant: AppCardVariant.flat,
         child: IssuePreviewPanel(
           langs: langs,
           lang: langs.contains(_previewLang) ? _previewLang : (langs.isEmpty ? AppConfig.lang : langs.first),
@@ -1141,6 +1155,7 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
       ),
       const SizedBox(height: AppSpace.md),
       AppCard(
+        variant: AppCardVariant.flat,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           if ((_template?.langs.length ?? 0) > 1) ...[
             IssueLangPicker(
@@ -1191,6 +1206,7 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
       if (!course && (_template?.extraColumns.isNotEmpty ?? false)) ...[
         const SizedBox(height: AppSpace.md),
         AppCard(
+          variant: AppCardVariant.flat,
           child: IssueConstantsForm(
             columns: _template!.extraColumns,
             controllers: _constants,

@@ -9,7 +9,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/design/app_progress.dart' show AppProgressRing;
 import 'package:flutter_education_app/core/plural.dart';
 
@@ -42,18 +42,18 @@ class IssueStepper extends StatelessWidget {
       for (var i = 0; i < labels.length; i++) {
         final done = i < current;
         final active = i == current;
-        final col = active || done ? c.primary : c.textLight;
+        final col = active || done ? AppAreaScope.of(context).tone.color : c.textLight;
         final dot = Container(
           width: AppSpace.xl - AppSpace.xxs,
           height: AppSpace.xl - AppSpace.xxs,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: active ? c.primaryFill : (done ? c.primary.withValues(alpha: 0.12) : c.cardBg),
+            color: active ? AppAreaScope.of(context).a : (done ? AppAreaScope.of(context).tone.color.withValues(alpha: 0.12) : c.cardBg),
             border: Border.all(color: col, width: AppBorder.strong),
           ),
           child: done
-              ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.primary)
+              ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: AppAreaScope.of(context).tone.color)
               : Text('${i + 1}', style: AppType.label(context).copyWith(color: active ? c.onHero : col, fontWeight: FontWeight.w600)),
         );
         final tappable = onTap != null && i < current;
@@ -86,7 +86,7 @@ class IssueStepper extends StatelessWidget {
             child: Container(
               height: AppBorder.strong,
               margin: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-              color: i < current ? c.primary : c.divider,
+              color: i < current ? AppAreaScope.of(context).tone.color : c.divider,
             ),
           ));
         }
@@ -145,7 +145,7 @@ class IssueStepBar extends StatelessWidget {
                 ? const SizedBox.shrink()
                 : Padding(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-                    child: Text(summary!, style: AppType.meta(context), maxLines: 2, overflow: TextOverflow.ellipsis,
+                    child: Text(appDigits(summary!), style: AppType.meta(context), maxLines: 2, overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center),
                   ),
           ),
@@ -153,7 +153,7 @@ class IssueStepBar extends StatelessWidget {
             flex: 4,
             child: AppButton.primary(
               key: const ValueKey('ci.next'),
-              label: nextLabel,
+              label: appDigits(nextLabel),
               icon: nextIcon,
               busy: busy,
               onPressed: busy ? null : onNext,
@@ -189,16 +189,16 @@ class IssueChoiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final t = tone ?? c.kit.primaryTone;
+    final t = tone ?? AppAreaScope.of(context).tone;
     final radius = BorderRadius.circular(AppRadius.card);
     return Semantics(
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? c.kit.primaryTone.tint.withValues(alpha: .5) : c.cardBg,
+        color: selected ? AppAreaScope.of(context).tone.tint.withValues(alpha: .5) : c.cardBg,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: BorderSide(color: selected ? c.kit.primaryTone.color : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
+          side: BorderSide(color: selected ? AppAreaScope.of(context).tone.color : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -219,10 +219,10 @@ class IssueChoiceCard extends StatelessWidget {
                   height: AppIconSize.lg,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: selected ? c.kit.primaryTone.color : null,
+                    color: selected ? AppAreaScope.of(context).tone.color : null,
                     border: selected ? null : Border.all(color: c.kit.line, width: AppBorder.strong),
                   ),
-                  child: selected ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: appInkOnFill(context, c.kit.primaryTone.color)) : null,
+                  child: selected ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: appInkOnFill(context, AppAreaScope.of(context).tone.color)) : null,
                 ),
               ]),
               AppSpace.gapSm,
@@ -319,7 +319,7 @@ class IssueCourseList extends StatelessWidget {
     if (courses.isEmpty) {
       return AppEmpty(icon: Icons.school_outlined, title: 'ci_no_courses'.tr, message: 'ci_no_courses_sub'.tr);
     }
-    final t = c.kit.primaryTone;
+    final t = AppAreaScope.of(context).tone;
     return Column(mainAxisSize: MainAxisSize.min, children: [
       for (final co in courses)
         Padding(
@@ -438,12 +438,12 @@ class IssueColumnChips extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs + 2),
             decoration: BoxDecoration(
-              color: c.primaryWash,
+              color: AppAreaScope.of(context).tint,
               borderRadius: BorderRadius.circular(AppRadius.chip),
             ),
             child: Text(
               '${i + 1}. ${columns[i].label}${columns[i].required ? '' : ' (${'ci_optional'.tr})'}',
-              style: AppType.label(context).copyWith(color: c.primary, fontWeight: FontWeight.w600),
+              style: AppType.label(context).copyWith(color: AppAreaScope.of(context).tone.color, fontWeight: FontWeight.w600),
             ),
           ),
       ]),
@@ -505,14 +505,14 @@ class IssuePastePanel extends StatelessWidget {
       const SizedBox(height: AppSpace.xs),
       Row(children: [
         if (checking) ...[
-          SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: c.primary)),
+          SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppAreaScope.of(context).tone.color)),
           const SizedBox(width: AppSpace.xs),
           Expanded(child: Text('ci_checking'.tr, style: AppType.meta(context))),
         ] else if (error != null)
           Expanded(child: Text(error!, style: AppType.label(context).copyWith(color: c.danger)))
         else if (parsedCount != null)
           Expanded(
-            child: Text('ci_lines_read'.tr.replaceAll('{n}', '$parsedCount'), style: AppType.meta(context)),
+            child: Text('ci_lines_read'.tr.replaceAll('{n}', appDigits('$parsedCount')), style: AppType.meta(context)),
           )
         else
           Expanded(child: Text('ci_paste_tip'.tr, style: AppType.meta(context))),
@@ -568,8 +568,8 @@ class IssueUploadPanel extends StatelessWidget {
       ]),
       const SizedBox(height: AppSpace.md),
       Material(
-        color: c.primaryWash,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: c.primary.withValues(alpha: 0.35))),
+        color: AppAreaScope.of(context).tint,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: AppAreaScope.of(context).tone.color.withValues(alpha: 0.35))),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: busy ? null : onPick,
@@ -577,9 +577,9 @@ class IssueUploadPanel extends StatelessWidget {
             padding: const EdgeInsets.all(AppSpace.lg),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               if (busy)
-                SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.4, color: c.primary))
+                SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.4, color: AppAreaScope.of(context).tone.color))
               else
-                Icon(Icons.upload_file_rounded, size: AppIconSize.xl, color: c.primary),
+                Icon(Icons.upload_file_rounded, size: AppIconSize.xl, color: AppAreaScope.of(context).tone.color),
               const SizedBox(height: AppSpace.xs),
               Text(busy ? 'ci_checking'.tr : (fileName ?? 'ci_pick_file'.tr),
                   textAlign: TextAlign.center, style: AppType.row(context), maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -594,7 +594,7 @@ class IssueUploadPanel extends StatelessWidget {
         Text(error!, style: AppType.label(context).copyWith(color: c.danger)),
       ] else if (parsedCount != null) ...[
         const SizedBox(height: AppSpace.xs),
-        Text('ci_lines_read'.tr.replaceAll('{n}', '$parsedCount'), style: AppType.meta(context)),
+        Text('ci_lines_read'.tr.replaceAll('{n}', appDigits('$parsedCount')), style: AppType.meta(context)),
       ],
     ]);
   }
@@ -638,7 +638,6 @@ class IssueSearchPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final allOn = results.isNotEmpty && results.every((s) => selected.contains(s.id));
     Widget body;
     if (needsFilter) {
@@ -686,14 +685,14 @@ class IssueSearchPanel extends StatelessWidget {
         Row(children: [
           Expanded(
             child: Text(
-              'ci_selected_n'.tr.replaceAll('{n}', '${selected.length}') +
-                  (total != null && total! > results.length ? ' · ${'ci_showing_n'.tr.replaceAll('{n}', '${results.length}').replaceAll('{t}', '$total')}' : ''),
+              'ci_selected_n'.tr.replaceAll('{n}', appDigits('${selected.length}')) +
+                  (total != null && total! > results.length ? ' · ${'ci_showing_n'.tr.replaceAll('{n}', appDigits('${results.length}')).replaceAll('{t}', appDigits('$total'))}' : ''),
               style: AppType.meta(context),
             ),
           ),
           TextButton.icon(
             onPressed: onSelectAll,
-            icon: Icon(allOn ? Icons.deselect_rounded : Icons.select_all_rounded, size: AppIconSize.md, color: c.primary),
+            icon: Icon(allOn ? Icons.deselect_rounded : Icons.select_all_rounded, size: AppIconSize.md, color: AppAreaScope.of(context).tone.color),
             label: Text(allOn ? 'ci_unselect_all'.tr : 'ci_select_all'.tr),
           ),
         ]),
@@ -713,15 +712,11 @@ class IssueRecipientTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SegmentedButton<RecipientTab>(
-      showSelectedIcon: false,
-      segments: [
-        ButtonSegment(value: RecipientTab.search, icon: const Icon(Icons.person_search_rounded, size: AppIconSize.md), label: Text('ci_tab_search'.tr)),
-        ButtonSegment(value: RecipientTab.paste, icon: const Icon(Icons.content_paste_rounded, size: AppIconSize.md), label: Text('ci_tab_paste'.tr)),
-        ButtonSegment(value: RecipientTab.upload, icon: const Icon(Icons.upload_file_rounded, size: AppIconSize.md), label: Text('ci_tab_upload'.tr)),
-      ],
-      selected: {tab},
-      onSelectionChanged: (s) => onTab(s.first),
+    return AppTabs(
+      expand: true,
+      index: RecipientTab.values.indexOf(tab),
+      onChanged: (i) => onTab(RecipientTab.values[i]),
+      items: [AppTabItem('ci_tab_search'.tr), AppTabItem('ci_tab_paste'.tr), AppTabItem('ci_tab_upload'.tr)],
     );
   }
 }
@@ -757,7 +752,7 @@ class IssueReviewHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     Widget chip(ReviewFilter f, String label, int n, Color col) => AppChoiceChip(
-          label: '$label · $n',
+          label: '$label · ${appNumber(n)}',
           selected: filter == f,
           onTap: () => onFilter(f),
         );
@@ -773,15 +768,15 @@ class IssueReviewHeader extends StatelessWidget {
       ]),
       const SizedBox(height: AppSpace.xxs),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        _CountChip(icon: Icons.check_circle_rounded, text: '${summary.ready} ${'ci_ready'.tr}', color: c.success),
+        _CountChip(icon: Icons.check_circle_rounded, text: '${appNumber(summary.ready)} ${'ci_ready'.tr}', color: c.success),
         if (summary.attention > 0)
-          _CountChip(icon: Icons.error_outline_rounded, text: '${summary.attention} ${'ci_attention'.tr}', color: c.warning),
+          _CountChip(icon: Icons.error_outline_rounded, text: '${appNumber(summary.attention)} ${'ci_attention'.tr}', color: c.warning),
         if (summary.skipped > 0)
-          _CountChip(icon: Icons.block_rounded, text: '${summary.skipped} ${'ci_skipped'.tr}', color: c.textMedium),
+          _CountChip(icon: Icons.block_rounded, text: '${appNumber(summary.skipped)} ${'ci_skipped'.tr}', color: c.textMedium),
       ]),
       const SizedBox(height: AppSpace.sm),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        chip(ReviewFilter.all, 'ci_filter_all'.tr, summary.total, c.primary),
+        chip(ReviewFilter.all, 'ci_filter_all'.tr, summary.total, AppAreaScope.of(context).tone.color),
         chip(ReviewFilter.attention, 'ci_attention'.tr, summary.attention, c.warning),
         chip(ReviewFilter.ready, 'ci_ready'.tr, summary.ready, c.success),
         if (summary.skipped > 0) chip(ReviewFilter.skipped, 'ci_skipped'.tr, summary.skipped, c.textMedium),
@@ -816,7 +811,7 @@ class IssueReviewHeader extends StatelessWidget {
               Icon(Icons.copy_all_rounded, size: AppIconSize.md, color: c.warning),
               const SizedBox(width: AppSpace.xs),
               Expanded(
-                child: Text('ci_duplicates_n'.tr.replaceAll('{n}', '${summary.duplicates}'), style: AppType.row(context)),
+                child: Text('ci_duplicates_n'.tr.replaceAll('{n}', appDigits('${summary.duplicates}')), style: AppType.row(context)),
               ),
             ]),
             Align(
@@ -908,7 +903,7 @@ class IssueReviewRow extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   Text(name, style: AppType.row(context)),
-                  if (row.line != null) Text('ci_line_n'.tr.replaceAll('{n}', '${row.line}'), style: AppType.meta(context)),
+                  if (row.line != null) Text('ci_line_n'.tr.replaceAll('{n}', appDigits('${row.line}')), style: AppType.meta(context)),
                 ]),
                 const SizedBox(height: AppSpace.xxs),
                 _matchLine(context),
@@ -979,7 +974,7 @@ class IssueReviewRow extends StatelessWidget {
               : '${'ci_matched_to'.tr} ${row.student!.name} · ${row.student!.hint}',
           c.success,
         ),
-      MatchState.ambiguous => (Icons.people_outline_rounded, 'ci_ambiguous'.tr.replaceAll('{n}', '${row.candidates.length}'), c.warning),
+      MatchState.ambiguous => (Icons.people_outline_rounded, 'ci_ambiguous'.tr.replaceAll('{n}', appDigits('${row.candidates.length}')), c.warning),
       _ => (Icons.person_outline_rounded, manual ? 'ci_manual_recipient'.tr : 'ci_unmatched'.tr, c.textMedium),
     };
     return Row(children: [
@@ -1132,7 +1127,7 @@ class IssueBatchProgressCard extends StatelessWidget {
     final c = context.colors;
     final done = batch.status == 'done';
     final failed = batch.status == 'failed';
-    final col = failed ? c.danger : (done ? c.success : c.primary);
+    final col = failed ? c.danger : (done ? c.success : AppAreaScope.of(context).tone.color);
     final title = failed
         ? 'ci_batch_failed'.tr
         : (done ? 'ci_batch_done'.tr : (batch.status == 'queued' ? 'ci_batch_queued'.tr : 'ci_batch_running'.tr));
@@ -1146,7 +1141,7 @@ class IssueBatchProgressCard extends StatelessWidget {
                 child: Icon(failed ? Icons.error_outline_rounded : Icons.check_rounded, color: col, size: AppIconSize.hero),
               )
             else
-              AppProgressRing(value: batch.progress, size: AppDashSize.ring * 1.8, stroke: AppSpace.sm, tone: c.kit.primaryTone, semanticLabel: title),
+              AppProgressRing(value: batch.progress, size: AppDashSize.ring * 1.8, stroke: AppSpace.sm, tone: AppAreaScope.of(context).tone, semanticLabel: title),
             AppSpace.gapMd,
             Text(title, textAlign: TextAlign.center, style: AppType.headline(context)),
             if (batch.title != null) Text(batch.title!, textAlign: TextAlign.center, style: AppType.meta(context), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -1167,6 +1162,7 @@ class IssueBatchProgressCard extends StatelessWidget {
             ),
           ]);
     return AppCard(
+      variant: AppCardVariant.flat,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         head,
         const SizedBox(height: AppSpace.md),
@@ -1252,12 +1248,12 @@ class IssueBatchTile extends StatelessWidget {
     final col = switch (batch.status) {
       'done' => c.success,
       'failed' => c.danger,
-      _ => c.primary,
+      _ => AppAreaScope.of(context).tone.color,
     };
     final when = batch.createdAt == null ? '' : AppTime.dateTime(batch.createdAt!);
     return Material(
-      color: selected ? c.primaryWash : c.cardBg,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.chipAll, side: BorderSide(color: selected ? c.primary : c.divider)),
+      color: selected ? AppAreaScope.of(context).tint : c.cardBg,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.chipAll, side: BorderSide(color: selected ? AppAreaScope.of(context).tone.color : c.divider)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -1267,8 +1263,8 @@ class IssueBatchTile extends StatelessWidget {
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.10), borderRadius: AppRadius.chipAll),
-              child: Icon(batch.isCourse ? Icons.school_rounded : Icons.workspace_premium_rounded, color: c.primary, size: AppIconSize.md),
+              decoration: BoxDecoration(color: AppAreaScope.of(context).a.withValues(alpha: 0.10), borderRadius: AppRadius.chipAll),
+              child: Icon(batch.isCourse ? Icons.school_rounded : Icons.workspace_premium_rounded, color: AppAreaScope.of(context).tone.color, size: AppIconSize.md),
             ),
             const SizedBox(width: AppSpace.sm),
             Expanded(
@@ -1320,6 +1316,7 @@ class IssuedCertTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final when = cert.createdAt == null ? '' : AppTime.date(cert.createdAt!);
+    final wide = MediaQuery.sizeOf(context).width >= 960;
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.xxs, AppSpace.xs),
       decoration: BoxDecoration(color: c.cardBg, borderRadius: AppRadius.chipAll, border: Border.all(color: c.divider)),
@@ -1338,7 +1335,7 @@ class IssuedCertTile extends StatelessWidget {
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
               AppBadgePill(cert.revoked ? 'ci_revoked'.tr : 'ci_valid'.tr, color: cert.revoked ? c.danger : c.success),
               if (cert.studentId == null) AppBadgePill('ci_manual_recipient'.tr, color: c.textMedium),
-              if (cert.emailed) AppBadgePill('ci_emailed'.tr, color: c.primary, icon: Icons.mail_outline_rounded),
+              if (cert.emailed) AppBadgePill('ci_emailed'.tr, color: AppAreaScope.of(context).tone.color, icon: Icons.mail_outline_rounded),
             ]),
             if (cert.expiresAt != null) ...[
               const SizedBox(height: AppSpace.xxs),
@@ -1350,6 +1347,13 @@ class IssuedCertTile extends StatelessWidget {
             ],
           ]),
         ),
+        // the everyday actions are one click away on a wide row (Tea2Certs history)
+        if (wide && onCopyLink != null)
+          IconButton(tooltip: 'ci_copy_link'.tr, onPressed: onCopyLink, icon: Icon(Icons.link_rounded, size: AppIconSize.md, color: c.textMedium)),
+        if (wide && onReissue != null)
+          IconButton(tooltip: 'ci_reissue'.tr, onPressed: onReissue, icon: Icon(Icons.autorenew_rounded, size: AppIconSize.md, color: c.textMedium)),
+        if (wide && onRevoke != null && !cert.revoked)
+          IconButton(tooltip: 'ci_revoke'.tr, onPressed: onRevoke, icon: Icon(Icons.close_rounded, size: AppIconSize.md, color: c.danger)),
         if (onView != null)
           IconButton(tooltip: 'ci_view'.tr, onPressed: onView, icon: Icon(Icons.visibility_outlined, size: AppIconSize.md, color: c.textMedium)),
         PopupMenuButton<String>(
@@ -1396,8 +1400,8 @@ class IssueSavedListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Material(
-      color: selected ? c.primaryWash : c.cardBg,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.chipAll, side: BorderSide(color: selected ? c.primary : c.divider)),
+      color: selected ? AppAreaScope.of(context).tint : c.cardBg,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.chipAll, side: BorderSide(color: selected ? AppAreaScope.of(context).tone.color : c.divider)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -1406,14 +1410,14 @@ class IssueSavedListTile extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.xxs, AppSpace.xs),
             child: Row(children: [
-              Icon(Icons.groups_2_outlined, color: c.primary),
+              Icon(Icons.groups_2_outlined, color: AppAreaScope.of(context).tone.color),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(list.name, style: AppType.row(context), maxLines: 1, overflow: TextOverflow.ellipsis),
                   Text(
                     [
-                      'ci_people_n'.tr.replaceAll('{n}', '${list.count}'),
+                      'ci_people_n'.tr.replaceAll('{n}', appDigits('${list.count}')),
                       if (list.updatedAt != null) AppTime.date(list.updatedAt!),
                     ].join(' · '),
                     style: AppType.meta(context),

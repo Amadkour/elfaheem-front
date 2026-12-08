@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -37,8 +38,8 @@ class PhotoBulkReport {
     final parts = [
       _t('تم رفع $uploaded', '$uploaded uploaded'),
       if (failed > 0) _t('تعذّر رفع $failed', '$failed failed'),
-      if (unmatched.isNotEmpty) _t('${unmatched.length} بلا تطابق', '${unmatched.length} matched nobody'),
-      if (ambiguous.isNotEmpty) _t('${ambiguous.length} تشبه أكثر من شخص', '${ambiguous.length} fit several people'),
+      if (unmatched.isNotEmpty) _t(appDigits('${unmatched.length} بلا تطابق'), '${unmatched.length} matched nobody'),
+      if (ambiguous.isNotEmpty) _t(appDigits('${ambiguous.length} تشبه أكثر من شخص'), '${ambiguous.length} fit several people'),
     ];
     return parts.join(' · ');
   }
@@ -170,20 +171,21 @@ class IssuePhotosHeader extends StatelessWidget {
       ),
       const SizedBox(height: AppSpace.md),
       AppCard(
+        variant: AppCardVariant.flat,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
             Expanded(
               child: Text(
-                finished ? _t('كل الصور جاهزة', 'Every photo is ready') : _t('تبقى $left من $total', '$left of $total to go'),
+                finished ? _t('كل الصور جاهزة', 'Every photo is ready') : appDigits(_t('تبقى $left من $total', '$left of $total to go')),
                 style: AppType.section(context),
               ),
             ),
-            Text('$done / $total', style: AppType.row(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
+            Text(appDigits('$done / $total'), style: AppType.row(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
           ]),
           const SizedBox(height: AppSpace.xs),
           ClipRRect(
             borderRadius: AppRadius.chipAll,
-            child: LinearProgressIndicator(value: progress, minHeight: 6, backgroundColor: c.divider, color: finished ? c.success : c.primary),
+            child: LinearProgressIndicator(value: progress, minHeight: 6, backgroundColor: c.divider, color: finished ? c.success : AppAreaScope.of(context).tone.color),
           ),
           const SizedBox(height: AppSpace.md),
           // the reference's drop zone: one dashed area that picks every photo at once
@@ -277,6 +279,7 @@ class IssuePhotoRow extends StatelessWidget {
         : AppAvatar(name: person.name.isEmpty ? '?' : person.name, url: person.studentImage ?? url, size: side);
     final ids = person.identifiers.where((v) => v.trim().isNotEmpty).toList();
     return AppCard(
+      variant: AppCardVariant.flat,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         avatar,
         AppSpace.gapSm,

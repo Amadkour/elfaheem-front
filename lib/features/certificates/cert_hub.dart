@@ -170,6 +170,10 @@ class _CertHubHeroState extends State<CertHubHero> {
     String num(int v) => appNumber(v);
     // a phone keeps the title, the figures and the one filled button (the reference hides the rest there)
     final phone = MediaQuery.sizeOf(context).width < AppWidth.phoneMax;
+    final issue = ParentComponent(
+      featureKey: 'certificates.standalone',
+      child: AppButton.hot(label: 't2_certd_issue'.tr, icon: Icons.workspace_premium_outlined, onPressed: _issue),
+    );
     return AppHero(
       kicker: phone ? null : 't2_cert_kicker'.tr,
       title: widget.title,
@@ -181,18 +185,19 @@ class _CertHubHeroState extends State<CertHubHero> {
         if (n?.issued != null) AppHeroStat(value: num(n!.issued!), label: 't7_stat_issued'.tr),
         if (n?.month != null) AppHeroStat(value: num(n!.month!), label: 't7_stat_month'.tr),
       ],
-      actions: [
-        ParentComponent(
-          featureKey: 'certificates.standalone',
-          child: AppButton.hot(label: 't2_certd_issue'.tr, icon: Icons.workspace_premium_outlined, onPressed: _issue),
-        ),
-        if (!phone)
-          AppButton.secondary(
-            label: 'cert_new_design'.tr,
-            icon: Icons.add_rounded,
-            onPressed: widget.onNewDesign ?? () => openCertificateStudio(context, orgId: widget.orgId),
-          ),
-      ],
+      // beside the title on a wide page (Tea2Certs), under it on a phone
+      headAction: phone
+          ? null
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              issue,
+              const SizedBox(width: AppSpace.sm),
+              AppButton.secondary(
+                label: 'cert_new_design'.tr,
+                icon: Icons.add_rounded,
+                onPressed: widget.onNewDesign ?? () => openCertificateStudio(context, orgId: widget.orgId),
+              ),
+            ]),
+      actions: [if (phone) issue],
       bottom: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         T2bHeroPills(
           index: tabs.indexOf(widget.tab),
