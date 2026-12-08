@@ -12,6 +12,7 @@ import 'package:flutter_education_app/features/home/teacher/teacher_models.dart'
 import 'package:flutter_education_app/features/courses/course_scope.dart' show CourseOrg;
 import 'package:flutter_education_app/features/courses/course_setup.dart';
 import 'package:flutter_education_app/core/app_time.dart' show AppTime;
+import 'package:flutter_education_app/design/app_names.dart';
 
 export 'package:flutter_education_app/features/courses/discount_info.dart';
 
@@ -440,10 +441,7 @@ class TeacherProfileData {
 
   /// Two letters of the name without a title ("Dr. Omar Hassan" → "OH", not "DO" — M22).
   String get initials {
-    const titles = {'dr', 'dr.', 'mr', 'mr.', 'mrs', 'mrs.', 'ms', 'ms.', 'prof', 'prof.', 'eng', 'eng.', 'د', 'د.', 'أ', 'أ.', 'م', 'م.', 'أ.د', 'أ.د.'};
-    var parts = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    final named = parts.where((w) => !titles.contains(w.toLowerCase())).toList();
-    if (named.isNotEmpty) parts = named;
+    final parts = name.withoutTitle.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     if (parts.length >= 2) return '${parts[0].characters.first}${parts[1].characters.first}'.toUpperCase();
     return parts.isNotEmpty ? parts[0].characters.first.toUpperCase() : '?';
   }

@@ -744,7 +744,7 @@ class TodoStudentChips extends StatelessWidget {
               height: AppSpace.lg,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: tones[i % tones.length], shape: BoxShape.circle),
-              child: Text(s.name.trim().isEmpty ? '' : s.name.trim().characters.first,
+              child: Text(s.name.trim().isEmpty ? '' : s.name.withoutTitle.characters.first,
                   style: AppType.meta(context).copyWith(color: appInkOnFill(context, tones[i % tones.length]), fontWeight: FontWeight.w700)),
             ),
             const SizedBox(width: AppSpace.xs),

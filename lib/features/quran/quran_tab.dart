@@ -699,7 +699,7 @@ class _TeacherInitial extends StatelessWidget {
       height: AppDashSize.avatarSm,
       alignment: Alignment.center,
       decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [tone.color, tone.ink])),
-      child: Text(name.trim().isEmpty ? '?' : name.trim().characters.first,
+      child: Text(name.trim().isEmpty ? '?' : name.withoutTitle.characters.first,
           style: AppType.bodyStrong(context).copyWith(fontSize: AppDashSize.avatarSm * 0.42, color: c.onHero)),
     );
   }

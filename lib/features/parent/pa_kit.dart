@@ -204,7 +204,7 @@ class PaKidAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = paKidTone(context, id);
-    final initial = name.trim().isEmpty ? '' : name.trim().characters.first;
+    final initial = name.trim().isEmpty ? '' : name.withoutTitle.characters.first;
     return ExcludeSemantics(
       child: Container(
         width: size,

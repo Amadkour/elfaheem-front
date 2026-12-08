@@ -20,6 +20,7 @@ import 'admin_table_export.dart' show AppExportPill, exportPagedList;
 import '../../design/app_table_export.dart' show AppTableExport;
 import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton, AppRefresh;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
+import 'package:flutter_education_app/design/app_names.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Paged list (same pagination progress as the user lists)
@@ -373,7 +374,7 @@ class AdminAvatar extends StatelessWidget {
         color: g ? null : c.primaryFill.withValues(alpha: 0.16),
       ),
       child: Text(
-        name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase(),
+        name.trim().isEmpty ? '?' : name.withoutTitle.characters.first.toUpperCase(),
         style: TextStyle(
           fontFamily: AppFonts.family,
           fontFamilyFallback: AppFonts.fallback,

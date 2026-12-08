@@ -6451,3 +6451,7 @@ The selected `AppChip` is the accent on the teacher pages and the area ink in a 
 ## D-2251 — The bookcase's spines on a phone are a full touch target, in an ink that reads · 2026-12-08 · accepted
 
 The design draws a phone spine 28 px wide with 5 between, too narrow to tap one book and not its neighbour. A phone spine is 40 px with 8 before it (the desktop's proportions), and that gap belongs to the book's tap area: 48 px. The case holds fewer books a shelf; the "+N" spine takes the rest. The title and the progress bar keep the subject's `fg` where it reaches 4.5:1 on the spine's colour and take `appInkOnFill` where it does not (white on mint is 2.3:1).
+
+## D-2255 — Kit round p6/last: the opener's scope, line glyphs, green and glass buttons, names without titles · 2026-12-08 · accepted
+
+A sheet, dialog, drawer or confirm of the kit wears the area or role of the page that opened it (`AppAreaScope.keeper(opener)`, read before the route opens, because the opener may be gone when the route rebuilds); a page no longer wraps its own sheets. A raw `showDialog` still has no scope. On a phone an `AppHero` draws its actions before its stats, on a wide page after them. An avatar's letter skips a title ("أ.", "د.", "Dr.") through `name.withoutTitle` (`lib/design/app_names.dart`); a Latin letter with a dot ("A. Hamdy") is an initial and stays.

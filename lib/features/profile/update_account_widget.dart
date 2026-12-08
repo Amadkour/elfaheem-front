@@ -50,6 +50,7 @@ import 'package:flutter_education_app/features/profile/teacher/payout/teacher_pa
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_number_field.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppWidth, appConfirm;
+import 'package:flutter_education_app/design/app_names.dart';
 
 class EditAccountScreen extends StatefulWidget {
   final bool isTeacher;
@@ -1501,7 +1502,7 @@ class _TeacherPhotoRow extends StatelessWidget {
           end: AlignmentDirectional.bottomEnd,
         ),
       ),
-      child: Text(n.isEmpty ? '?' : n.characters.first.toUpperCase(),
+      child: Text(n.isEmpty ? '?' : n.withoutTitle.characters.first.toUpperCase(),
           style: AppType.figureLarge(context).copyWith(color: set.btnFg)),
     );
     final url = p.imageUrl.trim();

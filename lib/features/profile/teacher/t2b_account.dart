@@ -152,7 +152,7 @@ class _T2bAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
-    final initial = name.trim().isEmpty ? '' : name.trim().characters.first;
+    final initial = name.trim().isEmpty ? '' : name.withoutTitle.characters.first;
     final radius = BorderRadius.circular(AppRadius.tile);
     final face = Container(
       width: size,

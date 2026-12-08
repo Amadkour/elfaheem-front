@@ -260,7 +260,7 @@ class _Initial extends StatelessWidget {
         height: AppDashSize.glyph,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: tone.color, shape: BoxShape.circle),
-        child: Text(n.isEmpty ? '؟' : n.characters.first, style: AppType.section(context).copyWith(color: context.colors.onHero)),
+        child: Text(n.isEmpty ? '؟' : n.withoutTitle.characters.first, style: AppType.section(context).copyWith(color: context.colors.onHero)),
       ),
     );
   }

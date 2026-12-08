@@ -44,6 +44,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
+import 'app_area.dart' show AppAreaScope;
 import 'app_motion_kit.dart' show AppEase, AppMotionSpec, appPeekSheetStyle;
 import 'app_responsive.dart';
 import 'app_tokens.dart';
@@ -108,6 +109,7 @@ Future<T?> showAppSideSheet<T>(
   bool useRootNavigator = false,
   RouteSettings? routeSettings,
 }) {
+  final scoped = AppAreaScope.keeper(context);
   final place = appSheetPlacement(context, mode);
   if (place == AppSheetMode.bottom) {
     return _showPhoneSheet<T>(context, builder, dismissible: dismissible, useRootNavigator: useRootNavigator, routeSettings: routeSettings);
@@ -122,8 +124,7 @@ Future<T?> showAppSideSheet<T>(
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: appScrimColor(context),
       transitionDuration: motion.off ? Duration.zero : _dialogIn,
-      pageBuilder: (ctx, _, _) =>
-          AppDialogSheetFrame(width: width ?? appSheetDialogWidth, withCloseBar: withCloseBar, builder: builder),
+      pageBuilder: (ctx, _, _) => scoped(AppDialogSheetFrame(width: width ?? appSheetDialogWidth, withCloseBar: withCloseBar, builder: builder)),
       transitionBuilder: (ctx, anim, _, child) {
         final curved = CurvedAnimation(parent: anim, curve: AppEase.out, reverseCurve: _dialogOut);
         return FadeTransition(
@@ -142,7 +143,8 @@ Future<T?> showAppSideSheet<T>(
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: appScrimColor(context),
     transitionDuration: motion.off ? Duration.zero : _sideIn,
-    pageBuilder: (ctx, _, _) => AppSideSheetFrame(width: width ?? 520, withCloseBar: withCloseBar, builder: builder),
+    pageBuilder: (ctx, _, _) =>
+        scoped(AppSideSheetFrame(width: width ?? 520, withCloseBar: withCloseBar, builder: builder)),
     transitionBuilder: (ctx, anim, _, child) {
       final curved = CurvedAnimation(parent: anim, curve: AppMotionSpec.drawerCurve, reverseCurve: _sideOut);
       return SlideTransition(
@@ -373,6 +375,7 @@ Future<T?> _showPhoneSheet<T>(
   bool useRootNavigator = false,
   RouteSettings? routeSettings,
 }) {
+  final scoped = AppAreaScope.keeper(context);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
@@ -417,7 +420,7 @@ Future<T?> _showPhoneSheet<T>(
                 child: MediaQuery.removeViewInsets(
                   context: ctx,
                   removeBottom: true,
-                  child: SafeArea(top: false, child: Builder(builder: builder)),
+                  child: SafeArea(top: false, child: scoped(Builder(builder: builder))),
                 ),
               ),
             ]),
@@ -520,10 +523,12 @@ Future<T?> showAppModalSheet<T>({
       routeSettings: routeSettings,
     );
   }
+  final scoped = AppAreaScope.keeper(context);
   return showModalBottomSheet<T>(
     context: context,
-    builder: (ctx) => AppSheetBackdrop(
-      child: AppSheetPeekFiller(color: backgroundColor ?? ctx.colors.cardBg, child: builder(ctx)),
+    builder: (ctx) => scoped(AppSheetBackdrop(
+        child: AppSheetPeekFiller(color: backgroundColor ?? ctx.colors.cardBg, child: Builder(builder: builder)),
+      ),
     ),
     isDismissible: isDismissible,
     enableDrag: enableDrag,

@@ -21,12 +21,17 @@ import 'app_async.dart';
 import 'app_motion_kit.dart';
 import 'app_progress.dart';
 import 'app_tokens.dart';
+import 'kit_line_icons.dart' show KitLineIcon;
 
 /// A glyph box: [tone]'s tint with its ink, or (solid) the colour with the on-hero ink.
 class AppIconBox extends StatelessWidget {
-  const AppIconBox({super.key, required this.icon, this.tone, this.size = AppDashSize.glyph, this.solid = false});
+  const AppIconBox({super.key, this.icon, this.glyph, this.tone, this.size = AppDashSize.glyph, this.solid = false})
+      : assert(icon != null || glyph != null);
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// A kit line glyph (KitLineIcon) instead of [icon].
+  final String? glyph;
 
   /// Default: the area set's tone.
   final KitTone? tone;
@@ -44,7 +49,9 @@ class AppIconBox extends StatelessWidget {
         color: solid ? t.color : t.tint,
         borderRadius: BorderRadius.circular(AppRadius.glyph),
       ),
-      child: Icon(icon, size: AppIconSize.md, color: solid ? context.colors.onHero : t.ink),
+      child: glyph != null
+          ? KitLineIcon(glyph!, size: AppIconSize.md, color: solid ? context.colors.onHero : t.ink)
+          : Icon(icon, size: AppIconSize.md, color: solid ? context.colors.onHero : t.ink),
     );
   }
 }
@@ -57,6 +64,7 @@ class AppTile extends StatefulWidget {
   const AppTile({
     super.key,
     this.icon,
+    this.glyph,
     this.leading,
     this.tone,
     required this.title,
@@ -70,6 +78,9 @@ class AppTile extends StatefulWidget {
   });
 
   final IconData? icon;
+
+  /// A kit line glyph (KitLineIcon) in the icon box instead of [icon].
+  final String? glyph;
 
   /// Replaces the icon box (an avatar, a cover).
   final Widget? leading;
@@ -127,7 +138,7 @@ class _AppTileState extends State<AppTile> with AppAsyncGuardMixin {
 
     final Widget? lead = w.locked
         ? AppIconBox(icon: Icons.lock_outline_rounded, tone: KitTone(kit.lock, kit.track, kit.lockInk))
-        : w.leading ?? (w.icon == null ? null : AppIconBox(icon: w.icon!, tone: tone));
+        : w.leading ?? (w.icon == null && w.glyph == null ? null : AppIconBox(icon: w.icon, glyph: w.glyph, tone: tone));
 
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

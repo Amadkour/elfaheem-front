@@ -111,6 +111,7 @@ import 'home_kit.dart' show homeGreetingKey, homeNow;
 import 'quick_meeting_entry.dart' show QuickMeetingIcon;
 import 'kit_line_icons.dart';
 import 'context_switcher.dart' show contextSwitchVisible, showContextSwitcherSheet;
+import 'app_names.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Model
@@ -1432,7 +1433,7 @@ class _ShellAvatar extends StatelessWidget {
       child: image != null && image.isNotEmpty
           ? AppNetworkImage(url: image, enableFullscreen: false, heroTag: 'user_logo-shell-$size')
           // a name is in whichever language the person typed it: the other language's font draws it too
-          : Text(name.isNotEmpty ? name.characters.first : '؟',
+          : Text(name.isNotEmpty ? name.withoutTitle.characters.first : '؟',
               style: AppType.row(context)
                   .copyWith(
                       color: k.gradient ? context.colors.onHero : k.hotFg,

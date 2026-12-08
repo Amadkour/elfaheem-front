@@ -271,9 +271,8 @@ class SubjectAvatar extends StatelessWidget {
 
 /// The first letter of a name, skipping a title ("أ. ماجد" → "م", "Mr Majed" → "M").
 String sbInitial(String name) {
-  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty && !p.endsWith('.')).toList();
-  final w = parts.isEmpty ? name.trim() : parts.first;
-  return w.isEmpty ? '' : w.characters.first.toUpperCase();
+  final n = name.withoutTitle;
+  return n.isEmpty ? '' : n.characters.first.toUpperCase();
 }
 
 // ═════════════════════════════════════════════════════════════════════════════

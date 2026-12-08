@@ -710,7 +710,7 @@ class AppHero extends StatelessWidget {
 
     final showStats = stats.isNotEmpty && (wide || (statsOnPhone ?? !playful));
     final children = <Widget>[head];
-    if (showStats) {
+    if (showStats && wide) {
       children
         ..add(const SizedBox(height: AppSpace.md))
         ..add(_Stats(stats: stats.take(4).toList(), wide: wide));
@@ -723,6 +723,13 @@ class AppHero extends StatelessWidget {
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (var i = 0; i < a.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.xs), a[i]],
             ]));
+    }
+
+    // on a phone what the page is for comes first, the figures after it (`.k-hero` in one column)
+    if (showStats && !wide) {
+      children
+        ..add(const SizedBox(height: AppSpace.md))
+        ..add(_Stats(stats: stats.take(4).toList(), wide: wide));
     }
 
     Widget body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children);

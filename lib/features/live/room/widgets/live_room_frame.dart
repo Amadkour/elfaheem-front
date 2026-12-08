@@ -23,6 +23,7 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/live/room/widgets/live_avatar.dart';
 import 'package:flutter_education_app/features/live/room/widgets/live_palette.dart';
+import 'package:flutter_education_app/design/app_names.dart';
 
 /// The side card's width, and the window from which it is beside the stage (a sheet below it).
 const double kLiveSideWidth = 340;
@@ -413,8 +414,6 @@ class LiveSelfCard extends StatelessWidget {
 
 /// The one letter on an avatar: titles ("أ.", "د.", "Mr") are skipped.
 String liveAvatarLetter(String name) {
-  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-  if (words.isEmpty) return '?';
-  final first = words.length > 1 && (words.first.endsWith('.') || words.first.length < 3) ? words[1] : words.first;
-  return first.characters.first.toUpperCase();
+  final n = name.withoutTitle;
+  return n.isEmpty ? '?' : n.characters.first.toUpperCase();
 }

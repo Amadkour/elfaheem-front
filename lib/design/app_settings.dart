@@ -51,6 +51,7 @@ import 'kit_line_icons.dart';
 import 'app_responsive.dart';
 import 'app_tokens.dart';
 import 'app_settings_drill.dart';
+import 'app_names.dart';
 
 /// A row the settings search can read.
 abstract class AppSettingsSearchable {
@@ -566,7 +567,7 @@ class AppSettingsHeader extends StatelessWidget {
             : ColoredBox(
                 color: b.surface,
                 child: Center(
-                  child: Text(name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
+                  child: Text(name.isNotEmpty ? name.withoutTitle.characters.first.toUpperCase() : '?',
                       style: AppType.display(context).copyWith(color: b.accentInk(c.primary))),
                 ),
               ),

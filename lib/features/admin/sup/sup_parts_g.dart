@@ -101,7 +101,7 @@ class AdmAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final tone = c.kit.accent(_accents[seed.abs() % _accents.length]);
-    final initial = name.trim().isEmpty ? '?' : name.trim().replaceFirst(RegExp(r'^(أ\.|د\.|م\.)\s*'), '').characters.first;
+    final initial = name.trim().isEmpty ? '?' : name.withoutTitle.characters.first;
     final fallback = Container(
       width: size,
       height: size,

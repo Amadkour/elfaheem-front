@@ -43,6 +43,7 @@ import 'admin_premium_widgets.dart' show AdminPalette;
 import 'admin_profile_page.dart';
 import 'admin_services_hub.dart';
 import 'help/admin_help_page.dart';
+import 'package:flutter_education_app/design/app_names.dart';
 
 /// The phone's More tab (see the file header).
 class AdminMorePage extends StatefulWidget {
@@ -219,7 +220,7 @@ class _MoreHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final who = name.trim();
-    final initial = who.isEmpty ? '' : who.characters.first.toUpperCase();
+    final initial = who.isEmpty ? '' : who.withoutTitle.characters.first.toUpperCase();
     final g = AppSpace.gutter(MediaQuery.sizeOf(context).width);
     return AppAreaScope.role(
       role: admRole(context),

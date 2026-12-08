@@ -370,7 +370,7 @@ class SupPersonTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final k = c.kit.role(AppRoleAccent.superAdmin);
-    final initial = name.trim().isEmpty ? '?' : name.trim().characters.first;
+    final initial = name.trim().isEmpty ? '?' : name.withoutTitle.characters.first;
     return Opacity(
       opacity: hidden ? .55 : 1,
       child: Material(

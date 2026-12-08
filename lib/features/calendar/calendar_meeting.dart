@@ -64,13 +64,6 @@ String _range(DateTime s, DateTime e) {
       : '${AppTime.dateTime(s)} – ${AppTime.dateTime(e)}';
 }
 
-/// A sheet stands outside the page's tree: it keeps the caller's area or role accent.
-Widget _scoped(BuildContext caller, Widget child) {
-  final role = AppAreaScope.roleOf(caller), area = AppAreaScope.areaOf(caller);
-  if (role != null) return AppAreaScope.role(role: role, child: child);
-  return area != null ? AppAreaScope(area: area, child: child) : child;
-}
-
 /// Day + start/end picker row (wall clock of AppTime's zone).
 class CalTimeFields extends StatelessWidget {
   const CalTimeFields({super.key, required this.start, required this.end, required this.onChanged, this.stacked = false});
@@ -449,10 +442,8 @@ Future<Map<String, dynamic>?> showMeetingForm(BuildContext context,
     showAppSheet<Map<String, dynamic>>(
         context,
         mode: AppSheetMode.side,
-        (ctx) => _scoped(
-            context,
-            MeetingForm(
-                api: api, start: start, orgId: orgId, deptId: deptId, courseId: courseId, repeat: repeat || courseId != null, title: title, student: student)));
+        (ctx) => MeetingForm(
+            api: api, start: start, orgId: orgId, deptId: deptId, courseId: courseId, repeat: repeat || courseId != null, title: title, student: student));
 
 /// The first sensible start for a new meeting from [nowWall] (D-1661): the next full hour while it falls in the
 /// working day (08:00 – 21:00), else 10:00 the same morning (before 08:00) or the next one. A meeting made at
@@ -899,7 +890,7 @@ class _BusyCard extends StatelessWidget {
 Future<bool> showMeetingSheet(BuildContext context,
         {required CalendarApi api, required int meetingId, int? seriesId, String? occurrenceDate, bool student = false}) async =>
     await showAppSheet<bool>(
-        context, (ctx) => _scoped(context, MeetingSheet(api: api, meetingId: meetingId, seriesId: seriesId, occurrenceDate: occurrenceDate, student: student))) ??
+        context, (ctx) => MeetingSheet(api: api, meetingId: meetingId, seriesId: seriesId, occurrenceDate: occurrenceDate, student: student)) ??
     false;
 
 class MeetingSheet extends StatefulWidget {

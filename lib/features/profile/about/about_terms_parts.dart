@@ -33,6 +33,7 @@ import 'package:flutter_education_app/features/profile/about/about_terms_model.d
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_gradients.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp;
+import 'package:flutter_education_app/design/app_names.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pure helpers
@@ -1304,7 +1305,7 @@ class AboutTeamRow extends StatelessWidget {
                 ? AppNetworkImage(url: m.imageUrl!, width: 76, height: 76, fit: BoxFit.cover)
                 : (m.emoji ?? '').isNotEmpty
                     ? Text(m.emoji!, style: appText(34, h: 1.1))
-                    : Text(m.name.isNotEmpty ? m.name.characters.first.toUpperCase() : '?',
+                    : Text(m.name.isNotEmpty ? m.name.withoutTitle.characters.first.toUpperCase() : '?',
                         style: AppType.display(context).copyWith(color: appInk(context, c.primary), height: 1.1)),
           );
           return SizedBox(

@@ -60,6 +60,7 @@ import 'admin_mfa_page.dart' show AdminMfaPage;
 import 'admin_more_page.dart' show adminSettingsGroups;
 import 'sup/sup_kit.dart';
 import 'sup/sup_parts_e.dart' show SupBox, SupFields, SupGlyph, SupRow, SupStatusPill;
+import 'package:flutter_education_app/design/app_names.dart';
 
 class _ProfileApi {
   static const me = '/api/v1/admin/me';
@@ -910,7 +911,7 @@ class _HeroAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final k = c.kit.role(AppRoleAccent.superAdmin);
-    final initial = name.isEmpty ? '' : name.characters.first.toUpperCase();
+    final initial = name.isEmpty ? '' : name.withoutTitle.characters.first.toUpperCase();
     final b = bytes;
     final ImageProvider? image = b != null
         ? MemoryImage(b)

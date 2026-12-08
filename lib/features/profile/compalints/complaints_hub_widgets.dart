@@ -1081,7 +1081,7 @@ class _SenderAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ink = hubInk(c);
-    final letter = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
+    final letter = name.trim().isEmpty ? '?' : name.withoutTitle.characters.first.toUpperCase();
     final fallback = Container(
       width: _lead,
       height: _lead,

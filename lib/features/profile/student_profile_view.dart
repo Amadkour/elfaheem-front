@@ -57,7 +57,7 @@ class StudentProfileHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initial = name.trim().isEmpty ? '؟' : name.trim().characters.first;
+    final initial = name.trim().isEmpty ? '؟' : name.withoutTitle.characters.first;
     // the handle reads left to right inside the Arabic line ("@faisal", not "faisal@")
     final user = username == null || username!.isEmpty ? null : '\u2066@$username\u2069';
     return AppHero(

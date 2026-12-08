@@ -13,11 +13,12 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/features/live/room/widgets/live_palette.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
+import 'package:flutter_education_app/design/app_names.dart';
 
 /// "Ahmed Hamdy Madkour" → "AH", "سارة محمود" → "سم", "" → "•". The first grapheme of the first two
 /// words, upper-cased (a no-op for Arabic).
 String liveInitials(String name) {
-  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  final words = name.withoutTitle.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
   if (words.isEmpty) return '•';
   return words.take(2).map((w) => w.characters.first.toUpperCase()).join();
 }
