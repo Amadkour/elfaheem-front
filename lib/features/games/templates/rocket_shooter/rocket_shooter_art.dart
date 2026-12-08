@@ -3,7 +3,9 @@
 //   ShooterLook            every colour of the scene, made from the age's GamePalette and two theme tokens (danger,
 //                          success). The scene is always deep space: the palette's ink, darkened, with its accents
 //   paintShooterBackdrop   the sky: a gradient, a nebula, a far planet and star dust, recorded ONCE per size
-//   paintShooterRocket     the rocket, nose up, centred on the origin, recorded once per size
+//   paintShooterRocket     the rocket, nose up, centred on the origin, recorded once per size and per gun: gun 2
+//                          carries a cannon on each wing, gun 3 a third one on the nose and gold trim (Hubs U1)
+//   paintShooterBubble     a power-up bubble: a shield or an hourglass inside a glass ball (Hubs U1)
 //   paintShooterCapsule    an answer capsule with its text (one picture per target per wave)
 //   paintShooterBoss       the boss ship
 //   shooterFlamePath       the unit flame (drawn scaled, so a flicker allocates nothing)
@@ -17,6 +19,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
+
+import 'rocket_shooter_round.dart' show ShooterPower;
 
 /// [c] with its lightness and saturation multiplied.
 Color shooterShade(Color c, {double light = 1, double sat = 1}) {
@@ -176,11 +180,21 @@ ui.Picture paintShooterBackdrop(Size size, ShooterLook k, {int seed = 7}) {
 /// The width of a rocket [h] tall.
 double shooterRocketWidth(double h) => h * 0.66;
 
-/// The rocket, nose up, centred on the origin.
-ui.Picture paintShooterRocket(double h, ShooterLook k) {
+/// How far from the middle the wing cannons of a rocket [h] tall sit (their bolts start there).
+double shooterGunOffset(double h) => shooterRocketWidth(h) * 0.37;
+
+/// The rocket, nose up, centred on the origin. [gun] 2 adds the wing cannons, 3 the nose cannon and gold trim.
+ui.Picture paintShooterRocket(double h, ShooterLook k, {int gun = 1}) {
   final rec = ui.PictureRecorder();
   final c = Canvas(rec);
   final w = shooterRocketWidth(h);
+  if (gun >= 3) {
+    // the nose cannon, behind the body: a barrel with a gold muzzle
+    final barrel = Rect.fromCenter(center: Offset(0, -h * 0.5), width: w * 0.1, height: h * 0.2);
+    c.drawRRect(RRect.fromRectAndRadius(barrel, Radius.circular(w * 0.03)), Paint()..color = k.hullShade);
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(barrel.left - w * 0.015, barrel.top, barrel.right + w * 0.015, barrel.top + h * 0.035), Radius.circular(w * 0.02)),
+        Paint()..color = k.gold);
+  }
   final top = -h / 2, bw = w * 0.31;
   final body = Path()
     ..moveTo(0, top)
@@ -205,6 +219,20 @@ ui.Picture paintShooterRocket(double h, ShooterLook k) {
     c.drawPath(fin(s), finPaint);
     c.drawPath(fin(s), line);
   }
+  if (gun >= 2) {
+    // a cannon on each wing: a strut to the body, a barrel, a bright muzzle
+    final off = shooterGunOffset(h);
+    final metal = Paint()..color = Color.lerp(k.hullShade, k.deep, 0.25)!;
+    final tip = Paint()..color = gun >= 3 ? k.gold : Color.lerp(k.trim, k.star, 0.45)!;
+    for (final s in const [-1.0, 1.0]) {
+      c.drawRect(Rect.fromLTRB(math.min(s * bw * 0.8, s * off), h * 0.1, math.max(s * bw * 0.8, s * off), h * 0.15), metal);
+      final barrel = RRect.fromRectAndRadius(Rect.fromLTRB(s * off - w * 0.055, -h * 0.14, s * off + w * 0.055, h * 0.24), Radius.circular(w * 0.04));
+      c.drawRRect(barrel, Paint()..color = k.hull);
+      c.drawRRect(barrel, line);
+      c.drawRect(Rect.fromLTRB(s * off - w * 0.055, h * 0.02, s * off + w * 0.055, h * 0.06), Paint()..color = k.trim);
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(s * off - w * 0.07, -h * 0.17, s * off + w * 0.07, -h * 0.125), Radius.circular(w * 0.02)), tip);
+    }
+  }
   // the middle fin
   c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, h * 0.31), width: w * 0.07, height: h * 0.3), Radius.circular(w * 0.04)), Paint()..color = shooterShade(k.trim, light: 0.8));
   // the nozzle
@@ -220,7 +248,7 @@ ui.Picture paintShooterRocket(double h, ShooterLook k) {
   c.clipPath(body);
   // the nose cone and a band
   c.drawRect(Rect.fromLTRB(-w, top, w, top + h * 0.24), Paint()..color = k.trim);
-  c.drawRect(Rect.fromLTRB(-w, h * 0.22, w, h * 0.27), Paint()..color = k.trim);
+  c.drawRect(Rect.fromLTRB(-w, h * 0.22, w, h * 0.27), Paint()..color = gun >= 3 ? k.gold : k.trim);
   // a gloss down the lit side
   c.drawRect(Rect.fromLTRB(-bw * 0.62, top, -bw * 0.34, h * 0.4), Paint()..color = k.star.withValues(alpha: 0.5));
   c.restore();
@@ -362,5 +390,80 @@ ui.Picture paintShooterBoss(Size size, ShooterLook k) {
     c.drawCircle(at, h * 0.11, Paint()..color = k.gold.withValues(alpha: 0.16));
     c.drawCircle(at, h * 0.055, Paint()..color = Color.lerp(k.gold, k.star, 0.4)!);
   }
+  return rec.endRecording();
+}
+
+/// A power-up bubble of radius [r] around the origin: a glass ball with a shield or an hourglass inside. Recorded
+/// once per size; no text, so it reads the same in every language.
+ui.Picture paintShooterBubble(double r, ShooterLook k, ShooterPower kind) {
+  final rec = ui.PictureRecorder();
+  final c = Canvas(rec);
+  final tint = kind == ShooterPower.shield ? k.tints[0] : k.tints[1];
+  final ball = Rect.fromCircle(center: Offset.zero, radius: r);
+  for (var i = 3; i >= 1; i--) {
+    c.drawCircle(
+        Offset.zero,
+        r + i * 2.6,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = tint.withValues(alpha: 0.22 / i));
+  }
+  c.drawCircle(
+      Offset.zero,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.35, -0.45),
+          radius: 1.05,
+          colors: [Color.lerp(tint, k.star, 0.5)!.withValues(alpha: 0.55), Color.lerp(k.deep, tint, 0.5)!.withValues(alpha: 0.9), Color.lerp(k.deep, tint, 0.2)!],
+          stops: const [0, 0.6, 1],
+        ).createShader(ball));
+  c.drawCircle(
+      Offset.zero,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.6, r * 0.1)
+        ..color = Color.lerp(tint, k.star, 0.45)!);
+  final ink = Paint()..color = k.star;
+  final cut = Paint()..color = Color.lerp(k.deep, tint, 0.45)!;
+  final s = r * 0.5;
+  if (kind == ShooterPower.shield) {
+    Path shield(double q) => Path()
+      ..moveTo(0, -q)
+      ..lineTo(q * 0.86, -q * 0.62)
+      ..cubicTo(q * 0.86, q * 0.2, q * 0.5, q * 0.78, 0, q * 1.08)
+      ..cubicTo(-q * 0.5, q * 0.78, -q * 0.86, q * 0.2, -q * 0.86, -q * 0.62)
+      ..close();
+    c.drawPath(shield(s), ink);
+    c.drawPath(shield(s * 0.6), cut);
+  } else {
+    // an hourglass: two bulbs between two bars
+    final glass = Path()
+      ..moveTo(-s * 0.72, -s * 0.84)
+      ..lineTo(s * 0.72, -s * 0.84)
+      ..lineTo(s * 0.12, 0)
+      ..lineTo(s * 0.72, s * 0.84)
+      ..lineTo(-s * 0.72, s * 0.84)
+      ..lineTo(-s * 0.12, 0)
+      ..close();
+    c.drawPath(glass, ink);
+    c.drawPath(
+        Path()
+          ..moveTo(-s * 0.4, s * 0.66)
+          ..lineTo(s * 0.4, s * 0.66)
+          ..lineTo(0, s * 0.18)
+          ..close(),
+        cut);
+    final bar = Paint()
+      ..color = k.star
+      ..strokeWidth = math.max(1.6, s * 0.24)
+      ..strokeCap = StrokeCap.round;
+    c.drawLine(Offset(-s * 0.86, -s), Offset(s * 0.86, -s), bar);
+    c.drawLine(Offset(-s * 0.86, s), Offset(s * 0.86, s), bar);
+  }
+  // the gloss
+  c.drawCircle(Offset(-r * 0.42, -r * 0.46), r * 0.14, Paint()..color = k.star.withValues(alpha: 0.8));
   return rec.endRecording();
 }
