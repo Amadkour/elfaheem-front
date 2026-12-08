@@ -2723,6 +2723,7 @@ class _Field extends StatelessWidget {
     controller: ctrl,
     maxLines: maxLines,
     maxLength: maxLength,
+    buildCounter: appFieldCounter,
     keyboardType: keyboardType,
     textDirection: Helpers.pageDirection,
     validator: validator,

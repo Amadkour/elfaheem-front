@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/champions/champions_models.dart' show HomeChampion, championsUtc;
 
@@ -39,11 +40,11 @@ String normalizeCouponCode(String raw) => raw.replaceAll(RegExp(r'\s+'), '').toU
 /// The code alphabet (no look-alike letters, CONTRACT §7): 10 characters.
 final RegExp kCouponCodeShape = RegExp(r'^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$');
 
-/// An amount in major units: `30`, `12.50`.
+/// An amount in major units: `30`, `12.50`. Display only: the person's digits.
 String rewardsMoney(double v, [String? currency]) {
   final n = v == v.truncateToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
   final c = (currency ?? '').trim();
-  return c.isEmpty ? n : '$n $c';
+  return c.isEmpty ? appDigits(n) : '${appDigits(n)} $c';
 }
 
 class Coupon {

@@ -5,8 +5,8 @@
 // shadow in the theme's warm tone (D-612); the dialog settles in with `AppPopIn`, the drawer slides in from the end
 // edge on `AppEase.out` (280 ms in, 200 ms out) like the side sheet.
 //
-//   showAppDialog(context, title:, body:, actions: [...], icon:, danger:)   centred, max 520 wide, modal elevation
-//   showAppDrawer(context, title:, builder: (ctx) => form, actions: [Save]) slides in from the END edge (right in
+//   showAppDialog(context, title:, body:, actions: [...], icon:, danger:, closeButton:)   centred, max 520 wide
+//   showAppDrawer(context, title:, builder: (ctx) => form, actions: [Save], icon:, footer:) slides in from the END edge (right in
 //       LTR, left in RTL) from 700 px wide; phones get the same content in showAppSheet. Scrim, Esc, focus trapped.
 //   appConfirmDiscard(context)                                              "Discard your changes?" -> true = discard
 //   AppUnsavedGuard(dirty: _dirty, child: …)                                 asks before the page is left dirty
@@ -26,6 +26,8 @@ import 'app_responsive.dart';
 
 // ── Dialog ──────────────────────────────────────────────────────────────────
 
+/// [closeButton]: the round close button of the head. Null = shown when the dialog can be dismissed and has no [actions],
+/// so there is always a visible way out.
 Future<T?> showAppDialog<T>(
   BuildContext context, {
   required String title,
@@ -34,25 +36,32 @@ Future<T?> showAppDialog<T>(
   bool dismissible = true,
   IconData? icon,
   bool danger = false,
+  bool? closeButton,
 }) {
   return showDialog<T>(
     context: context,
     barrierDismissible: dismissible,
     barrierColor: appScrimColor(context),
-    builder: (ctx) => _AppDialog(title: title, body: body, actions: actions, icon: icon, danger: danger),
+    builder: (ctx) => _AppDialog(
+        title: title,
+        body: body,
+        actions: actions,
+        icon: icon,
+        danger: danger,
+        close: closeButton ?? (dismissible && actions.isEmpty)),
   );
 }
 
 /// The dialog's panel: paper, radius 24, the modal shadow, an editorial headline beside an optional icon in a
 /// tinted square, the body in the body role, the actions at the end. Max 520 wide; long bodies scroll inside.
 class _AppDialog extends StatelessWidget {
-  const _AppDialog({required this.title, required this.body, required this.actions, this.icon, this.danger = false});
+  const _AppDialog({required this.title, required this.body, required this.actions, this.icon, this.danger = false, this.close = false});
 
   final String title;
   final Widget body;
   final List<Widget> actions;
   final IconData? icon;
-  final bool danger;
+  final bool danger, close;
 
   /// The widest a dialog gets: a comfortable reading measure for a question and two buttons.
   static const double maxWidth = 520;
@@ -108,6 +117,7 @@ class _AppDialog extends StatelessWidget {
                           child: Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.headline(context)),
                         ),
                       ),
+                      if (close) ...[AppSpace.gapSm, const _CloseButton()],
                     ]),
                     AppSpace.gapSm,
                     Flexible(
@@ -133,6 +143,24 @@ class _AppDialog extends StatelessWidget {
   }
 }
 
+/// The round close button of a dialog's and a drawer's head.
+class _CloseButton extends StatelessWidget {
+  const _CloseButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return IconButton(
+      key: const ValueKey('app.overlay.close'),
+      tooltip: 'close'.tr,
+      constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+      style: IconButton.styleFrom(backgroundColor: c.inputBg),
+      onPressed: () => Navigator.of(context).maybePop(),
+      icon: Icon(Icons.close_rounded, size: AppIconSize.md, color: c.textMedium),
+    );
+  }
+}
+
 // ── Drawer ──────────────────────────────────────────────────────────────────
 
 /// The drawer's entrance: 280 ms on [AppEase.out]; the exit rests after its first 200 ms (a dialog route has one
@@ -140,23 +168,28 @@ class _AppDialog extends StatelessWidget {
 const Duration _drawerIn = AppMotionSpec.drawer;
 const Curve _drawerOut = Interval(1 - 200 / 450, 1, curve: AppEase.outReversed);
 
+/// [icon]: a tinted well before the title. [footer]: the pinned foot at the panel's full width (`.k-df`, a button with
+/// `expand: true`), in place of the end-aligned [actions].
 Future<T?> showAppDrawer<T>(
   BuildContext context, {
   required String title,
   required Widget Function(BuildContext) builder,
   double width = 480,
   List<Widget>? actions,
+  IconData? icon,
+  Widget? footer,
 }) {
+  final foot = footer ??
+      (actions == null || actions.isEmpty
+          ? null
+          : Align(
+              alignment: AlignmentDirectional.centerEnd,
+              heightFactor: 1,
+              child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.end, children: actions)));
   if (MediaQuery.sizeOf(context).width < Breakpoints.mobile) {
     return showAppSheet<T>(
       context,
-      (ctx) => AppSheetContent(title: title, children: [
-        builder(ctx),
-        if (actions != null && actions.isNotEmpty) ...[
-          AppSpace.gapMd,
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.end, children: actions),
-        ],
-      ]),
+      (ctx) => AppSheetContent(title: title, icon: icon, footer: foot, children: [builder(ctx)]),
     );
   }
   final rtl = Directionality.of(context) == TextDirection.rtl;
@@ -168,7 +201,7 @@ Future<T?> showAppDrawer<T>(
     barrierLabel: label,
     barrierColor: appScrimColor(context),
     transitionDuration: motion.off ? Duration.zero : _drawerIn,
-    pageBuilder: (ctx, _, _) => _DrawerPanel(title: title, width: width, actions: actions, builder: builder),
+    pageBuilder: (ctx, _, _) => _DrawerPanel(title: title, width: width, icon: icon, footer: foot, builder: builder),
     transitionBuilder: (ctx, anim, _, child) {
       final curved = CurvedAnimation(parent: anim, curve: AppMotionSpec.drawerCurve, reverseCurve: _drawerOut);
       return SlideTransition(
@@ -185,11 +218,12 @@ Future<T?> showAppDrawer<T>(
 const BorderRadiusDirectional _drawerRadius = BorderRadiusDirectional.horizontal(start: Radius.circular(AppRadius.sheet));
 
 class _DrawerPanel extends StatelessWidget {
-  const _DrawerPanel({required this.title, required this.width, required this.builder, this.actions});
+  const _DrawerPanel({required this.title, required this.width, required this.builder, this.icon, this.footer});
 
   final String title;
   final double width;
-  final List<Widget>? actions;
+  final IconData? icon;
+  final Widget? footer;
   final Widget Function(BuildContext) builder;
 
   @override
@@ -197,7 +231,6 @@ class _DrawerPanel extends StatelessWidget {
     final c = context.colors;
     final screen = MediaQuery.sizeOf(context).width;
     final w = width.clamp(0.0, screen - AppSpace.xxl).toDouble();
-    final hasActions = actions != null && actions!.isNotEmpty;
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.of(context).maybePop()},
       child: FocusScope(
@@ -227,6 +260,16 @@ class _DrawerPanel extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.lg, AppSpace.md, AppSpace.sm, AppSpace.sm),
                           child: Row(children: [
+                            if (icon != null) ...[
+                              SizedBox.square(
+                                dimension: AppTouch.min - AppSpace.xs,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(color: c.primaryTint, borderRadius: AppRadius.controlAll),
+                                  child: Icon(icon, size: AppIconSize.lg, color: c.isDark ? c.primaryLight : c.primary),
+                                ),
+                              ),
+                              AppSpace.gapSm,
+                            ],
                             Expanded(
                               child: Semantics(
                                 header: true,
@@ -234,13 +277,7 @@ class _DrawerPanel extends StatelessWidget {
                               ),
                             ),
                             AppSpace.gapSm,
-                            IconButton(
-                              tooltip: 'close'.tr,
-                              constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-                              style: IconButton.styleFrom(backgroundColor: c.inputBg),
-                              onPressed: () => Navigator.of(context).maybePop(),
-                              icon: Icon(Icons.close_rounded, size: AppIconSize.md, color: c.textMedium),
-                            ),
+                            const _CloseButton(),
                           ]),
                         ),
                         Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
@@ -250,15 +287,11 @@ class _DrawerPanel extends StatelessWidget {
                             child: Builder(builder: builder),
                           ),
                         ),
-                        if (hasActions) ...[
+                        if (footer != null) ...[
                           Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
                           Padding(
                             padding: const EdgeInsets.all(AppSpace.md),
-                            child: Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: Wrap(
-                                  spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.end, children: actions!),
-                            ),
+                            child: footer,
                           ),
                         ],
                       ]),

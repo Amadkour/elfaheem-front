@@ -61,7 +61,7 @@ class _TeacherSchedulesScreenState extends State<TeacherSchedulesScreen> {
       body: Text(trp('appointment_delete_confirm', {'day': s.dayLabel, 'time': AppTime.clock(s.startTime)}), style: AppType.body(context)),
       actions: [
         AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.pop(context, false)),
-        AppButton.danger(label: 'delete'.tr, onPressed: () => Navigator.pop(context, true)),
+        AppButton.dangerFilled(label: 'delete'.tr, onPressed: () => Navigator.pop(context, true)),
       ],
     );
     if (ok == true && mounted) {

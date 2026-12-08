@@ -4,8 +4,9 @@
 //   AppNumberField(controller: _grade, label: 'Grade', min: 0, max: 100, step: 0.5, decimals: 2, required: true)
 //
 // Type the number or use the two buttons (hold one to keep counting). The buttons clamp to [min] / [max]; a typed value
-// outside them shows an error and fails `Form.validate()`. Arabic-Indic digits are accepted and stored as Latin, so
-// `int.tryParse(controller.text)` keeps working in the caller.
+// outside them shows an error and fails `Form.validate()`. Both digit sets are accepted and stored as Latin, so
+// `int.tryParse(controller.text)` keeps working in the caller; the well DRAWS the person's digits (D-2020).
+// Too narrow for the well between its buttons (a table cell, two fields on a phone), the buttons go under the well.
 //
 // [AppNumberField.plain] is the design's `.k-in` with a unit (the platform settings): no step buttons, the number at the
 // reading start in the app's digits, the unit muted right after the well's end ("45 | minutes"), 12 px under it like
@@ -21,13 +22,16 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
+import 'package:flutter_education_app/core/app_digits.dart';
 
+import 'app_area.dart' show AppAreaScope;
 import 'app_buttons.dart' show appFocusRing, appKeyboardFocus;
 import 'app_charts.dart' show appInk;
 import 'app_contrast.dart' show ensureContrast;
@@ -77,6 +81,17 @@ class AppNumberFormatter extends TextInputFormatter {
     return newValue.copyWith(text: localDigits ? appDigits(text) : text, selection: newValue.selection, composing: TextRange.empty);
   }
 }
+
+/// Holds the Latin text and draws it in the person's digits. Every character maps to one character, so the caret and the
+/// selection stay true.
+class _DigitsController extends TextEditingController {
+  @override
+  TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) =>
+      TextSpan(style: style, text: _shown(text));
+}
+
+/// A Latin number as it is drawn: Arabic-Indic digits and decimal mark when that is the person's choice.
+String _shown(String s) => AppDigits.arabicIndic ? appDigits(s).replaceAll('.', '٫') : s;
 
 class AppNumberField extends StatefulWidget {
   const AppNumberField({
@@ -161,6 +176,9 @@ class AppNumberField extends StatefulWidget {
 
 class _AppNumberFieldState extends State<AppNumberField> {
   late TextEditingController _controller;
+
+  /// What the well edits: the same value as [_controller], drawn in the person's digits.
+  final _DigitsController _shownController = _DigitsController();
   bool _ownsController = false;
   Timer? _repeat;
   String? _error;
@@ -174,6 +192,7 @@ class _AppNumberFieldState extends State<AppNumberField> {
   void initState() {
     super.initState();
     _attach();
+    _shownController.addListener(_typed);
   }
 
   void _attach() {
@@ -183,7 +202,12 @@ class _AppNumberFieldState extends State<AppNumberField> {
       _controller.text = appNumberText(widget.initialValue!, widget.decimals);
     }
     if (widget.plain) (_shown ??= TextEditingController()).text = appDigits(_controller.text);
+    _shownController.value = _controller.value;
     _controller.addListener(_changed);
+  }
+
+  void _typed() {
+    if (_controller.value != _shownController.value) _controller.value = _shownController.value;
   }
 
   @override
@@ -200,6 +224,7 @@ class _AppNumberFieldState extends State<AppNumberField> {
   void dispose() {
     _repeat?.cancel();
     _shown?.dispose();
+    _shownController.dispose();
     _controller.removeListener(_changed);
     if (_ownsController) _controller.dispose();
     super.dispose();
@@ -211,6 +236,7 @@ class _AppNumberFieldState extends State<AppNumberField> {
       final text = appDigits(_controller.text);
       shown.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
     }
+    if (_shownController.value != _controller.value) _shownController.value = _controller.value;
     final e = _rangeError(_controller.text);
     if (e != _error && mounted) setState(() => _error = e);
     if (mounted) setState(() {}); // the buttons' enabled state
@@ -223,8 +249,8 @@ class _AppNumberFieldState extends State<AppNumberField> {
     if (v == null) return 'ds_num_invalid'.tr;
     final min = widget.min;
     final max = widget.max;
-    if (min != null && v < min) return 'ds_num_min'.tr.replaceAll('{n}', appNumberText(min, widget.decimals));
-    if (max != null && v > max) return 'ds_num_max'.tr.replaceAll('{n}', appNumberText(max, widget.decimals));
+    if (min != null && v < min) return 'ds_num_min'.tr.replaceAll('{n}', _shown(appNumberText(min, widget.decimals)));
+    if (max != null && v > max) return 'ds_num_max'.tr.replaceAll('{n}', _shown(appNumberText(max, widget.decimals)));
     return null;
   }
 
@@ -271,7 +297,7 @@ class _AppNumberFieldState extends State<AppNumberField> {
     final label = widget.label;
     if (widget.plain) return _plain(context, negative);
     final field = TextFormField(
-      controller: _controller,
+      controller: _shownController,
       focusNode: widget.focusNode,
       autofocus: widget.autofocus,
       enabled: widget.enabled,
@@ -290,8 +316,8 @@ class _AppNumberFieldState extends State<AppNumberField> {
       onFieldSubmitted: widget.onSubmitted,
       decoration: appFieldDecoration(
         context,
-        hint: widget.hint,
-        helper: widget.helper,
+        hint: widget.hint == null ? null : appDigits(widget.hint!),
+        helper: widget.helper == null ? null : appDigits(widget.helper!),
         errorText: _error,
         enabled: widget.enabled,
       ).copyWith(
@@ -304,7 +330,7 @@ class _AppNumberFieldState extends State<AppNumberField> {
       label: label,
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (label != null) AppFieldLabel(label, required: widget.required),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _StepperRow(children: [
           _StepButton(
             icon: Icons.remove_rounded,
             semantic: label == null ? 'ds_num_decrease'.tr : '${'ds_num_decrease'.tr} $label',
@@ -313,9 +339,7 @@ class _AppNumberFieldState extends State<AppNumberField> {
             onHold: () => _startRepeat(-1),
             onRelease: _stopRepeat,
           ),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(child: field),
-          const SizedBox(width: AppSpace.xs),
+          field,
           _StepButton(
             icon: Icons.add_rounded,
             semantic: label == null ? 'ds_num_increase'.tr : '${'ds_num_increase'.tr} $label',
@@ -383,6 +407,110 @@ class _AppNumberFieldState extends State<AppNumberField> {
   }
 }
 
+/// [down, well, up] in a row; below [_RenderStepperRow.inlineMin] the well on its own line with the two buttons under it.
+/// A render object, not a LayoutBuilder: number fields sit in dialogs, which ask for intrinsic sizes.
+class _StepperRow extends MultiChildRenderObjectWidget {
+  const _StepperRow({required super.children}) : assert(children.length == 3);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderStepperRow(Directionality.of(context));
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderStepperRow renderObject) =>
+      renderObject.direction = Directionality.of(context);
+}
+
+class _StepperParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderStepperRow extends RenderBox
+    with ContainerRenderObjectMixin<RenderBox, _StepperParentData>, RenderBoxContainerDefaultsMixin<RenderBox, _StepperParentData> {
+  _RenderStepperRow(this._direction);
+
+  static const double _button = AppTouch.min;
+  static const double _gap = AppSpace.xs;
+
+  /// Two buttons, two gaps and a well that shows three digits.
+  static const double inlineMin = 2 * (_button + _gap) + 44;
+
+  TextDirection _direction;
+  set direction(TextDirection v) {
+    if (v == _direction) return;
+    _direction = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _StepperParentData) child.parentData = _StepperParentData();
+  }
+
+  RenderBox get _down => firstChild!;
+  RenderBox get _well => childAfter(_down)!;
+  RenderBox get _up => lastChild!;
+
+  Size _run(BoxConstraints constraints, {required bool dry}) {
+    final w = constraints.hasBoundedWidth ? constraints.maxWidth : math.max(constraints.minWidth, computeMaxIntrinsicWidth(double.infinity));
+    Size lay(RenderBox b, BoxConstraints k) {
+      if (dry) return b.getDryLayout(k);
+      b.layout(k, parentUsesSize: true);
+      return b.size;
+    }
+
+    void put(RenderBox b, double start, double top, double width) {
+      if (dry) return;
+      (b.parentData! as _StepperParentData).offset = Offset(_direction == TextDirection.rtl ? w - start - width : start, top);
+    }
+
+    final inline = w >= inlineMin;
+    final bw = inline ? _button : math.min(_button, math.max(0.0, w / 2));
+    final bk = BoxConstraints.tightFor(width: bw, height: _button);
+    final wellW = inline ? w - 2 * (_button + _gap) : w;
+    lay(_down, bk);
+    lay(_up, bk);
+    final wellH = lay(_well, BoxConstraints.tightFor(width: wellW)).height;
+    final row = inline ? 0.0 : wellH + (w - 2 * bw).clamp(0.0, AppSpace.xxs);
+    put(_down, 0, row, bw);
+    put(_well, inline ? _button + _gap : 0, 0, wellW);
+    put(_up, w - bw, row, bw);
+    return constraints.constrain(Size(w, inline ? math.max(_button, wellH) : row + _button));
+  }
+
+  @override
+  void performLayout() => size = _run(constraints, dry: false);
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => _run(constraints, dry: true);
+
+  @override
+  double computeMinIntrinsicWidth(double height) => inlineMin;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      math.max(inlineMin, 2 * (_button + _gap) + _well.getMaxIntrinsicWidth(double.infinity));
+
+  double _heightFor(double width) {
+    if (!width.isFinite) return math.max(_button, _well.getMaxIntrinsicHeight(width));
+    return width >= inlineMin
+        ? math.max(_button, _well.getMaxIntrinsicHeight(width - 2 * (_button + _gap)))
+        : _well.getMaxIntrinsicHeight(width) + AppSpace.xxs + _button;
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _heightFor(width);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _heightFor(width);
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) => defaultComputeDistanceToFirstActualBaseline(baseline);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
+}
+
 class _StepButton extends StatefulWidget {
   const _StepButton({
     required this.icon,
@@ -412,7 +540,10 @@ class _StepButtonState extends State<_StepButton> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final enabled = widget.enabled;
-    final ink = ensureContrast(appInk(context, c.primary), [Color.alphaBlend(c.primaryTint, c.cardBg)]);
+    // the role's accent beside its buttons, else the primary
+    final set = AppAreaScope.roleOf(context) == null ? null : AppAreaScope.of(context);
+    final tint = set?.tint ?? c.primaryTint, accent = set?.a ?? c.primary;
+    final ink = ensureContrast(appInk(context, accent), [Color.alphaBlend(tint, c.cardBg)]);
     final motion = AppMotion.of(context);
     return Semantics(
       button: true,
@@ -448,8 +579,8 @@ class _StepButtonState extends State<_StepButton> {
                   color: !enabled
                       ? c.inputBg
                       : _hover
-                          ? Color.lerp(c.primaryTint, c.primary, 0.08)
-                          : c.primaryTint,
+                          ? Color.lerp(tint, accent, 0.08)
+                          : tint,
                   borderRadius: AppRadius.controlAll,
                   border: enabled ? null : Border.all(color: c.divider, width: AppBorder.hairline),
                   boxShadow: _focus && enabled && appKeyboardFocus() ? appFocusRing(context) : null,

@@ -201,6 +201,9 @@ Color appSheetToneColor(BuildContext context, AppTone tone) =>
 /// AppSheetContent(title: …, children: […]))`. The sheet sizes to this content (a dialog on wide windows, a bottom
 /// sheet on phones) and the body scrolls once it reaches the sheet's height. Pumped on its own (a layout test,
 /// unbounded height) the body simply takes its height.
+/// [footer] (the action row) is pinned under the body with the drawer foot's hairline (`.k-df`): it stays in view while
+/// the body scrolls, and the sheet is already lifted above the keyboard. When little height is left (a small phone with
+/// the keyboard open) it goes to the end of the scroll instead of squeezing the body out.
 class AppSheetContent extends StatelessWidget {
   const AppSheetContent({
     super.key,
@@ -210,10 +213,14 @@ class AppSheetContent extends StatelessWidget {
     this.tone = AppTone.brand,
     this.icon,
     this.subtitle,
+    this.footer,
   });
 
   final String title;
   final List<Widget> children;
+
+  /// The pinned actions: one button, a row of two, or an `AppButtonRow`.
+  final Widget? footer;
   final Widget? headerTrailing;
 
   /// The header band's tone and icon (see the file header).
@@ -224,8 +231,24 @@ class AppSheetContent extends StatelessWidget {
   /// The body's padding: the header title's start inset on both sides, a section gap under the last widget.
   static const EdgeInsets padding = EdgeInsets.fromLTRB(AppSpace.md + AppSpace.xxs, 0, AppSpace.md + AppSpace.xxs, AppSpace.lg);
 
+  /// The least height (at text scale 1) that still pins the footer.
+  static const double pinMinHeight = 300;
+
+  Widget _foot(BuildContext context) => DecoratedBox(
+        key: const ValueKey('app.sheet.footer'),
+        decoration: BoxDecoration(
+          color: context.colors.cardBg,
+          border: Border(top: BorderSide(color: context.colors.divider, width: AppBorder.hairline)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSheetHeader.kitPadH, vertical: AppSpace.sm),
+          child: footer,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    final foot = footer == null ? null : _foot(context);
     final body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
     // the kit's drawer body (`.k-db`): 20 on every side under the head's hairline
     final padding = context.colors.kit.gradient ? const EdgeInsets.all(AppSheetHeader.kitPadH) : AppSheetContent.padding;
@@ -235,11 +258,27 @@ class AppSheetContent extends StatelessWidget {
         return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           header,
           Padding(padding: padding, child: body),
+          ?foot,
         ]);
       }
+      final pinned = box.maxHeight >= MediaQuery.textScalerOf(context).scale(pinMinHeight);
       return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         header,
-        Flexible(child: SingleChildScrollView(padding: padding, child: body)),
+        if (foot == null)
+          Flexible(child: SingleChildScrollView(padding: padding, child: body))
+        else
+          // one tree shape pinned or not, so a field in the body keeps its focus when the keyboard opens; a side panel
+          // (tight height) keeps the footer on its bottom edge
+          Flexible(
+            fit: box.hasTightHeight ? FlexFit.tight : FlexFit.loose,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(padding: padding, child: body),
+                if (!pinned) foot,
+              ]),
+            ),
+          ),
+        if (foot != null && pinned) foot,
       ]);
     });
   }

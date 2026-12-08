@@ -357,9 +357,12 @@ class AppCarvedHead extends StatelessWidget {
   }
 }
 
+/// What a hero figure's change means: good, bad, or only information.
+enum AppHeroDelta { up, down, neutral }
+
 /// One figure on a hero: a glass tile, the value rolls in (AppOdometer), the label under it.
 class AppHeroStat extends StatelessWidget {
-  const AppHeroStat({super.key, this.icon, required this.value, required this.label, this.delta, this.onTap, this.chip = false});
+  const AppHeroStat({super.key, this.icon, required this.value, required this.label, this.delta, this.deltaTone, this.onTap, this.chip = false});
 
   final IconData? icon;
 
@@ -368,8 +371,18 @@ class AppHeroStat extends StatelessWidget {
   final bool chip;
   final String value, label;
 
-  /// A signed, already formatted change ("+3"), drawn in the ok tone.
+  /// A signed, already formatted change ("+3"), in [deltaTone].
   final String? delta;
+
+  /// The change's colour (SupFinance `.su-delta`): up = the light ok tone, down = the light error tone, neutral = the
+  /// muted on-hero ink. Null: down for a text that starts with a minus, else up. Pass it when a fall is good news.
+  final AppHeroDelta? deltaTone;
+
+  /// The tone in use.
+  AppHeroDelta get deltaToneUsed => deltaTone ?? (_minus.hasMatch(delta ?? '') ? AppHeroDelta.down : AppHeroDelta.up);
+
+  /// A leading minus, after any direction marks.
+  static final RegExp _minus = RegExp('^[\\u200E\\u200F\\u061C\\u2066-\\u2069\\s]*[-\\u2212]');
   final VoidCallback? onTap;
 
   @override
@@ -439,7 +452,13 @@ class AppHeroStat extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppType.meta(context)
-                  .copyWith(color: Color.lerp(c.kit.ok.color, c.onHero, .35), fontWeight: FontWeight.w600)),
+                  .copyWith(
+                      color: switch (deltaToneUsed) {
+                        AppHeroDelta.up => Color.lerp(c.kit.ok.color, c.onHero, .35),
+                        AppHeroDelta.down => Color.lerp(c.kit.error.color, c.onHero, .6),
+                        AppHeroDelta.neutral => c.onHeroMuted,
+                      },
+                      fontWeight: FontWeight.w700)),
       ]),
     );
     if (onTap == null) return Semantics(container: true, child: tile);
@@ -738,6 +757,7 @@ class AppHero extends StatelessWidget {
   }
 }
 
+/// The figures: one row, or two across; the tiles of a row are as tall as the tallest (one with a delta line).
 class _Stats extends StatelessWidget {
   const _Stats({required this.stats, required this.wide});
 
@@ -750,22 +770,26 @@ class _Stats extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final oneRow = wide || (stats.length == 4 && box.maxWidth >= _oneRowMin) || stats.length == 1;
         if (oneRow) {
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (var i = 0; i < stats.length; i++) ...[
-              if (i > 0) const SizedBox(width: AppSpace.xs),
-              Expanded(child: stats[i]),
-            ],
-          ]);
+          return IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var i = 0; i < stats.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppSpace.xs),
+                Expanded(child: stats[i]),
+              ],
+            ]),
+          );
         }
         final rows = (stats.length / 2).ceil();
         return Column(mainAxisSize: MainAxisSize.min, children: [
           for (var r = 0; r < rows; r++) ...[
             if (r > 0) const SizedBox(height: AppSpace.xs),
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: stats[r * 2]),
-              const SizedBox(width: AppSpace.xs),
-              Expanded(child: r * 2 + 1 < stats.length ? stats[r * 2 + 1] : const SizedBox.shrink()),
-            ]),
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: stats[r * 2]),
+                const SizedBox(width: AppSpace.xs),
+                Expanded(child: r * 2 + 1 < stats.length ? stats[r * 2 + 1] : const SizedBox.shrink()),
+              ]),
+            ),
           ],
         ]);
       });

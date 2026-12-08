@@ -28,6 +28,7 @@ import 'package:flutter_education_app/features/exams/marks/mark_sessions_api.dar
 import 'package:flutter_education_app/features/exams/marks/review/grade_review_capture.dart';
 import 'package:flutter_education_app/features/exams/marks/review/grade_review_rows.dart';
 import 'package:flutter_education_app/features/exams/marks/review/grade_review_start.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appCountLabel;
 
 /// All the students of a course (the Data Lab grid, a page at a time), for "Assign student".
 Future<List<GradeStudent>> loadCourseStudents(int courseId) async {
@@ -390,7 +391,7 @@ class _GradeReviewScreenState extends State<GradeReviewScreen> with SingleTicker
     );
   }
 
-  Tab _tab(IconData icon, String label, int n) => Tab(height: AppTouch.min, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: AppIconSize.sm), const SizedBox(width: AppSpace.xxs), Text('$label ($n)')]));
+  Tab _tab(IconData icon, String label, int n) => Tab(height: AppTouch.min, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: AppIconSize.sm), const SizedBox(width: AppSpace.xxs), Text(appCountLabel('$label ($n)'))]));
 
   Widget _body(MarkSession? s, bool wide) {
     final c = context.colors;

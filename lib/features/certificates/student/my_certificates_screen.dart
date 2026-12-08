@@ -376,6 +376,7 @@ class _Actions extends StatelessWidget {
             controller: controller,
             maxLines: 3,
             maxLength: 500,
+            buildCounter: appFieldCounter,
             style: appFieldTextStyle(ctx),
             decoration: appFieldDecoration(ctx, hint: 'certificate_request_note_hint'.tr),
           ),

@@ -473,7 +473,7 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t('اسم القالب', 'Template name')),
-        content: TextField(controller: ctrl, autofocus: true, maxLength: 120),
+        content: TextField(controller: ctrl, autofocus: true, maxLength: 120, buildCounter: appFieldCounter),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('إلغاء', 'Cancel'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(t('حفظ', 'Save'))),

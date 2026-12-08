@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../config/theme/theme_config_provider.dart';
+import '../core/app_digits.dart';
 import 'app_area.dart';
 import 'app_badges.dart';
 import 'app_gradients.dart' show AppGradients;
@@ -165,7 +166,7 @@ class _TabStripState extends State<_TabStrip> {
   }
 
   double _natural(BuildContext context, AppTabItem it, TextStyle style) {
-    var w = AppSpace.sm * 2 + _textWidth(context, it.label, style);
+    var w = AppSpace.sm * 2 + _textWidth(context, appCountLabel(it.label), style);
     if (it.icon != null) w += AppIconSize.md + _gap;
     if (it.count != null) w += _gap + _countWidth(context, it.count!);
     return w < AppTouch.min ? AppTouch.min : w;
@@ -241,7 +242,7 @@ class _TabStripState extends State<_TabStrip> {
             child: Semantics(
           button: true,
           selected: sel,
-          label: it.count == null ? it.label : '${it.label}, ${it.count}',
+          label: it.count == null ? appCountLabel(it.label) : '${it.label}, ${appDigits('${it.count}')}',
           excludeSemantics: true,
           onTap: () => widget.onChanged(i),
           child: SizedBox(
@@ -261,7 +262,7 @@ class _TabStripState extends State<_TabStrip> {
                   ],
                   // Flexible: on a split strip (three tabs at 316 px) a label that is a hair too wide ellipsizes
                   // instead of overflowing the tab
-                  Flexible(child: Text(it.label, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: ts)),
+                  Flexible(child: Text(appCountLabel(it.label), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: ts)),
                   if (it.count != null) ...[
                     const SizedBox(width: _gap),
                     AnimatedContainer(

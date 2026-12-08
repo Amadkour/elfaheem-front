@@ -573,6 +573,7 @@ class _StudioOverlayPanelState extends State<StudioOverlayPanel> {
           minLines: 1,
           maxLines: 4,
           maxLength: 200,
+          buildCounter: appFieldCounter,
           textDirection: RegExp(r'[؀-ۿ]').hasMatch(_text.text) ? TextDirection.rtl : null,
           decoration: InputDecoration(labelText: t('النص', 'Text')),
           onChanged: (v) {
