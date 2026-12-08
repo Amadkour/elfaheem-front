@@ -1,52 +1,55 @@
-// No brand colour may be a literal outside the theme / token files (a sister product recolours from ONE file).
-// Pure black / white / transparent at any alpha are not brand colours and are ignored. A file that must hold real
-// colour data (pen palettes, paper and export templates, third-party brands, pickers, artwork) is listed in
-// [_allowed] with the reason; a new literal anywhere else fails here.
+// No brand colour may be a literal outside the theme / token files (a sister product recolours from ONE folder,
+// lib/config/theme/). Pure black / white / transparent at any alpha are not brand colours and are ignored. A file that
+// holds real colour CONTENT (paper and file templates, pens and pickers, third-party brands, artwork) is listed in
+// [_allowed] with the reason; a new literal anywhere else fails here, and a brand colour fails even in a listed file.
 import 'dart:io';
 
+import 'package:flutter_education_app/config/theme/app_theme.dart';
+import 'package:flutter_education_app/config/theme/kit_palette_defaults.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// The one place brand colours live.
+const _theme = 'lib/config/theme/';
+
 const _allowed = <String, String>{
-  // theme / token files
-  'lib/config/theme/': 'the theme and kit palette: the one place brand colours live',
-  'lib/design/boot_splash.dart': 'frame 1 must equal the OS splash (flutter_native_splash), so it never follows the theme',
-  'lib/features/live/room/widgets/live_palette.dart': 'the live room palette (white / black alphas over the always-dark room + a tooltip tone)',
-  'lib/features/sessions/video/vod_player_parts.dart': 'the video player chrome palette: always dark over video',
-  // pickers and admin tools
+  // pickers: the colours a person chooses for their own picture, page or organization theme
   'lib/features/admin/admin_theme_page.dart': 'the super admin colour-picker swatches',
-  'lib/design/studio/studio_props.dart': 'studio colour swatches (content colours)',
-  'lib/design/export_hub/export_designer.dart': 'export designer: the paper and its swatches',
-  'lib/design/export_hub/export_sheet_studio.dart': 'export sheet swatches',
-  'lib/design/export_hub/export_flow_parts.dart': 'export preview: file-format brand colours and a spreadsheet look',
-  'lib/design/export_hub/export_hub.dart': 'Excel / Word / PDF brand colours',
-  'lib/design/app_image_background.dart': 'backdrop swatches for a PICTURE, the checkerboard and the cutout tool chrome',
-  'lib/design/app_image_cropper.dart': 'the cropper canvas (a picture is cropped on near-black)',
-  // documents (paper, export, certificate templates)
-  'lib/design/export_layout/': 'the export layout designer: the page being designed, not the app',
-  'lib/design/studio/': 'the studio canvas: the page being designed',
-  'lib/design/export/': 'file export writers',
-  'lib/features/certificates/designer/': 'certificate designs: content',
-  'lib/features/exams/exam_paper_sheet.dart': 'printed exam paper preview',
-  'lib/features/exams/exam_paper_bands.dart': 'printed exam paper (PDF)',
-  'lib/features/exams/exam_paper_pdf.dart': 'printed exam paper (PDF)',
-  'lib/features/exams/hub/deliver/': 'paper page replay: the printed page',
-  'lib/features/org/org_reports/': 'report documents (paper)',
-  'lib/features/org/org_schedule_export.dart': 'schedule export (PDF)',
-  'lib/features/records/': 'recording studio: overlay content colours',
-  'lib/features/notebook/notebook_board.dart': 'notebook pen colour data',
-  // live drawing content
-  'lib/features/live/room/whiteboard/': 'whiteboard pen / board colours are content',
-  'lib/features/live/room/annotation/': 'annotation pen colours are content',
-  'lib/features/live/room/room.dart': 'sticky-note colours are content',
-  'lib/features/live/companion/companion_parts.dart': 'the phone-as-camera screen is a fixed dark navy so the preview is not tinted',
+  'lib/design/studio/studio_props.dart': 'studio swatches for text and shapes on a page',
+  'lib/design/app_image_background.dart': 'backdrop swatches for a PICTURE, the rainbow of the custom tile, the checkerboard',
+  'lib/features/records/studio_panels.dart': 'text swatches burned into a recording',
+  // documents: printed pages and files, the same in every theme
+  'lib/design/export_hub/export_designer.dart': 'the printed page: its ink, its edge and its fill swatches',
+  'lib/design/export_hub/export_sheet_studio.dart': 'zebra swatches of an Excel file',
+  'lib/design/export_hub/export_flow_parts.dart': 'Excel / Word / PDF brands, the spreadsheet preview and its swatches',
+  'lib/design/export_hub/export_hub.dart': 'Excel / Word / PDF brands',
+  'lib/design/export_layout/layout_canvas.dart': 'the designed page: default ink and border of an element',
+  'lib/design/export_layout/layout_element_view.dart': 'the designed page: default ink, border and image placeholder',
+  'lib/design/export_layout/layout_start.dart': 'miniatures of a printed page',
+  'lib/design/export_layout/layout_steps.dart': 'the printed table preview',
+  'lib/design/studio/studio_canvas.dart': 'the grid on the paper',
+  'lib/design/studio/studio_model.dart': 'default ink on the paper',
+  'lib/features/certificates/designer/cert_canvas_item.dart': 'image and photo placeholders on the certificate',
+  'lib/features/certificates/designer/certificate_designer_screen.dart': 'the dark certificate paper',
+  'lib/features/exams/exam_paper_sheet.dart': 'miniatures of the printed exam paper',
+  'lib/features/exams/hub/deliver/deliver_logic.dart': 'the printed exam page',
+  'lib/features/exams/hub/deliver/paper_page_replay.dart': 'replays the colours of a PDF page',
+  'lib/features/org/org_reports/report_page.dart': 'the printed report page',
+  // pens and drawing content
+  'lib/features/notebook/notebook_board.dart': 'the default pen',
+  'lib/features/live/room/whiteboard/board_controller.dart': 'the default pen',
+  'lib/features/live/room/whiteboard/board_painter.dart': 'board papers and pen colours',
+  'lib/features/live/room/annotation/annotation_controller.dart': 'the default annotation pen',
+  'lib/features/live/room/annotation/annot_rec_frames.dart': 'the laser dot drawn into a recording',
+  'lib/features/live/room/annotation/live_presence.dart': 'one colour per person drawing, the same on every device and in the recording',
+  'lib/features/live/room/annotation/presence_tags.dart': 'compares with the tag ink of live_presence.dart',
+  'lib/features/live/room/room.dart': 'sticky-note papers',
   // third-party brands
-  'lib/features/auth/google_auth_flow.dart': 'the Google logo colours',
-  'lib/features/auth/verify_way.dart': 'Telegram / WhatsApp channel brand colours',
-  'lib/features/payments/enrollment/enrollment_screen.dart': 'card network brand colours',
-  'lib/features/sessions/material/components/material_file_style.dart': 'Office / Python file-type brand colours',
+  'lib/features/auth/google_auth_flow.dart': 'the Google logo',
+  'lib/features/auth/verify_way.dart': 'Telegram and WhatsApp',
+  'lib/features/payments/enrollment/enrollment_screen.dart': 'card networks (mada, Visa, Mastercard, Amex)',
+  'lib/features/sessions/material/components/material_file_style.dart': 'Word / Excel / PowerPoint / Python file types',
   // artwork
-  'lib/features/home/student/home_sections.dart': 'book artwork warm shadows',
-  'lib/features/messaging/chat/chat_bubble.dart': 'near-black ink compared by contrast against a sender colour',
+  'lib/features/home/student/home_sections.dart': 'the brown shadows of the books on the wooden shelf',
 };
 
 final _patterns = <RegExp>[
@@ -54,29 +57,53 @@ final _patterns = <RegExp>[
   RegExp(r'\b0xFF(?!000000\b|FFFFFF\b|ffffff\b)[0-9A-Fa-f]{6}\b'),
   RegExp(r'Color\.fromRGBO\((?!\s*0\s*,\s*0\s*,\s*0\b|\s*255\s*,\s*255\s*,\s*255\b)'),
   RegExp(r'Color\.fromARGB\('),
+  RegExp(r'\bColors\.(?!white|black|transparent)[a-z]'),
 ];
 
+Iterable<(String, List<String>)> _sources() sync* {
+  for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+    final p = f.path.replaceAll(String.fromCharCode(92), '/');
+    if (p.endsWith('.dart') && !p.startsWith(_theme)) yield (p, f.readAsLinesSync());
+  }
+}
+
+List<String> _hits(String path, List<String> lines, Iterable<RegExp> patterns) => [
+      for (var i = 0; i < lines.length; i++)
+        if (!lines[i].trimLeft().startsWith('//') && patterns.any((r) => r.hasMatch(lines[i]))) '$path:${i + 1}: ${lines[i].trim()}',
+    ];
+
 void main() {
-  test('no brand colour literal outside the theme / allowlisted files', () {
-    final bad = <String>[];
-    for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
-      final p = f.path.replaceAll(String.fromCharCode(92), '/');
-      if (!p.endsWith('.dart')) continue;
-      if (_allowed.keys.any((k) => k.endsWith('/') ? p.startsWith(k) : p == k)) continue;
-      final lines = f.readAsLinesSync();
-      for (var i = 0; i < lines.length; i++) {
-        final l = lines[i];
-        if (l.trimLeft().startsWith('//')) continue;
-        if (_patterns.any((r) => r.hasMatch(l))) bad.add('$p:${i + 1}: ${l.trim()}');
+  test('no colour literal outside the theme / listed content files, and every listed file still needs it', () {
+    final bad = <String>[], used = <String>{};
+    for (final (p, lines) in _sources()) {
+      final hits = _hits(p, lines, _patterns);
+      if (!_allowed.containsKey(p)) {
+        bad.addAll(hits);
+      } else if (hits.isNotEmpty) {
+        used.add(p);
       }
     }
     expect(bad, isEmpty, reason: 'use context.colors / context.colors.kit, or list the file in _allowed with a reason');
+    expect(_allowed.keys.where((k) => !used.contains(k)), isEmpty, reason: 'stale _allowed entries');
   });
 
-  test('every allowlisted entry still exists and still needs it', () {
-    for (final k in _allowed.keys) {
-      final ok = k.endsWith('/') ? Directory(k).existsSync() : File(k).existsSync();
-      expect(ok, isTrue, reason: 'stale allowlist entry $k');
-    }
+  test('a brand colour is never retyped, not even as a hex string or in a listed file', () {
+    String rgb(int argb) => (argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
+    final brand = <String>{
+      for (final v in kKitPaletteDefaults.brand.toJson().values)
+        if (v is String) v.substring(v.length - 6).toUpperCase(),
+      for (final c in const [AppTheme.primary, AppTheme.primaryDark, AppTheme.accent2, AppTheme.darkBackground, AppTheme.splashPage]) rgb(c.toARGB32()),
+    }..removeAll(const {'FFFFFF', '000000'});
+    final pattern = RegExp('(?:0x[0-9A-Fa-f]{2}|[\'"#])(?:${brand.join('|')})\\b', caseSensitive: false);
+    final bad = [for (final (p, lines) in _sources()) ..._hits(p, lines, [pattern])];
+    expect(bad, isEmpty, reason: 'use context.colors, or AppTheme.primaryHex where a file stores a hex');
+  });
+
+  test('AppTheme.primaryHex is AppTheme.primary, and the native splash wears the splash colours', () {
+    expect(int.parse('FF${AppTheme.primaryHex}', radix: 16), AppTheme.primary.toARGB32());
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    String hex(int argb) => '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+    expect(pubspec, contains('color: "${hex(AppTheme.splashPage.toARGB32())}"'));
+    expect(pubspec, contains('color_dark: "${hex(AppTheme.darkBackground.toARGB32())}"'));
   });
 }
