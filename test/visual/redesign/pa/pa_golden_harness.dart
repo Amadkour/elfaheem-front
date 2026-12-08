@@ -26,6 +26,7 @@ Future<void> paRender(
   List<String> langs = const ['ar', 'en'],
   bool grow = true,
   bool pushed = false,
+  bool root = false,
   Future<void> Function(WidgetTester tester)? act,
 }) async {
   await paSetUp(api ?? paApi());
@@ -41,6 +42,7 @@ Future<void> paRender(
     langs: langs,
     modes: const [false],
     grow: grow,
+    root: root,
     scaffold: false,
     act: act,
   );

@@ -10,7 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly;
@@ -136,7 +136,10 @@ class _HeroPill extends StatelessWidget {
 /// The hero's figures (up to four glass tiles): one row from 560 px or for three, else two rows of two (a phone keeps the
 /// labels whole).
 class T2bHeroFigures extends StatelessWidget {
-  const T2bHeroFigures({super.key, required this.stats});
+  const T2bHeroFigures({super.key, required this.stats, this.columns});
+
+  /// Wide: the row's columns (default one per figure); more than [stats] leaves the end free.
+  final int? columns;
 
   final List<AppHeroStat> stats;
 
@@ -148,7 +151,14 @@ class T2bHeroFigures extends StatelessWidget {
         Widget row(List<AppHeroStat> s) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (var i = 0; i < s.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.xs), Expanded(child: s[i])],
             ]);
-        if (box.maxWidth >= _wideFrom) return row(stats);
+        if (box.maxWidth >= _wideFrom) {
+          final free = (columns ?? 0) - stats.length;
+          if (free <= 0) return row(stats);
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final s in stats) ...[Expanded(child: s), const SizedBox(width: AppSpace.xs)],
+            Spacer(flex: free),
+          ]);
+        }
         if (box.maxWidth >= _oneRowFrom) {
           // a phone: four small glass tiles in one row, the label free to take two lines (the reference)
           return IntrinsicHeight(
@@ -191,7 +201,7 @@ class _SmallFigure extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(value, maxLines: 1, style: AppType.statFigure(context, wide: false).copyWith(color: c.onHero)),
+            child: Text(appDigits(value), maxLines: 1, style: AppType.statFigure(context, wide: false).copyWith(color: c.onHero)),
           ),
           const SizedBox(height: AppSpace.xxs),
           Text(label,

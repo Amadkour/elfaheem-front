@@ -103,8 +103,8 @@ class CertHubHero extends StatefulWidget {
   /// Under the pills (the issue page's steps).
   final Widget? bottom;
 
-  /// Only the title and [bottom]: no figures, actions or pills (the issue page on a short or narrow window, where the
-  /// step below needs the room).
+  /// Only the title and [bottom]: no figures, actions or pills (the issue page on a short window, where the step below
+  /// needs the room).
   final bool compact;
 
   /// What "New design" and "Issue certificates" do; null = the hub's own (open the studio / the issue flow).
@@ -174,20 +174,21 @@ class _CertHubHeroState extends State<CertHubHero> {
       featureKey: 'certificates.standalone',
       child: AppButton.hot(label: 't2_certd_issue'.tr, glyph: 'cert', onPressed: _issue),
     );
+    // Tea2Certs on a phone: the button beside a short title, the figures small in one row
+    final roomy = MediaQuery.sizeOf(context).width >= 380 && MediaQuery.textScalerOf(context).scale(10) <= 11;
+    final stats = [
+      if (n?.waiting != null && _teacher) AppHeroStat(value: num(n!.waiting!), label: 't2_cert_stat_waiting'.tr),
+      if (n?.designs != null) AppHeroStat(value: num(n!.designs!), label: 't2_certd_stat'.tr),
+      if (n?.issued != null) AppHeroStat(value: num(n!.issued!), label: 't7_stat_issued'.tr),
+      if (n?.month != null) AppHeroStat(value: num(n!.month!), label: 't7_stat_month'.tr),
+    ];
     return AppHero(
       kicker: phone ? null : 't2_cert_kicker'.tr,
       title: widget.title,
       subtitle: phone ? null : widget.subtitle,
-      statsOnPhone: true,
-      stats: [
-        if (n?.waiting != null && _teacher) AppHeroStat(value: num(n!.waiting!), label: 't2_cert_stat_waiting'.tr),
-        if (n?.designs != null) AppHeroStat(value: num(n!.designs!), label: 't2_certd_stat'.tr),
-        if (n?.issued != null) AppHeroStat(value: num(n!.issued!), label: 't7_stat_issued'.tr),
-        if (n?.month != null) AppHeroStat(value: num(n!.month!), label: 't7_stat_month'.tr),
-      ],
-      // beside the title on a wide page (Tea2Certs), under it on a phone
+      stats: phone ? const [] : stats,
       headAction: phone
-          ? null
+          ? (roomy ? issue : null)
           : Row(mainAxisSize: MainAxisSize.min, children: [
               issue,
               const SizedBox(width: AppSpace.sm),
@@ -197,15 +198,16 @@ class _CertHubHeroState extends State<CertHubHero> {
                 onPressed: widget.onNewDesign ?? () => openCertificateStudio(context, orgId: widget.orgId),
               ),
             ]),
-      actions: [if (phone) issue],
+      actions: [if (phone && !roomy) issue],
       bottom: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        if (phone && stats.isNotEmpty) ...[T2bHeroFigures(stats: stats), const SizedBox(height: AppSpace.sm)],
         T2bHeroPills(
           index: tabs.indexOf(widget.tab),
           onChanged: (i) => _go(tabs[i]),
           items: [
             for (final t in tabs)
               switch (t) {
-                CertHubTab.students => T2bPill('t7_tab_students'.tr,
+                CertHubTab.students => T2bPill('left_cert_requests'.tr,
                     icon: Icons.outlined_flag_rounded, count: n?.waiting, key: 'cert_hub.students'),
                 CertHubTab.designs => T2bPill('t2_cert_designs'.tr, icon: Icons.image_outlined, key: 'cert_hub.designs'),
                 CertHubTab.issue => T2bPill('t7_tab_issue'.tr, icon: Icons.send_outlined, key: 'cert_hub.issue'),

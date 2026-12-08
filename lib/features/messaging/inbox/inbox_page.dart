@@ -420,6 +420,7 @@ class _InboxPageState extends State<InboxPage> {
 
   Widget _body(InboxTab t) => switch (t) {
         InboxTab.notifications => NotificationsTab(
+            framed: _role() == 'parent' && !_orgScoped,
             boxed: _role() == 'student' && !_orgScoped,
             side: _inbox == null ? null : InboxDoneLately(controller: _inbox!, onAll: () => setState(() => _tab = InboxTab.done))),
         _ => InboxSegmentList(
@@ -534,6 +535,7 @@ class _InboxPageState extends State<InboxPage> {
                       padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xs),
                       child: AppTabs(
                         expand: true,
+                        coralCount: parent,
                         index: tabs.indexOf(tab),
                         onChanged: (i) => setState(() => _tab = tabs[i]),
                         items: [

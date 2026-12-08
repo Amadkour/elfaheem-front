@@ -16,7 +16,7 @@ import 'package:flutter_education_app/features/parent/pa_kit.dart' show paRole;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_side_sheet.dart' show showAppSideSheet;
+import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode, showAppSideSheet;
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
@@ -131,15 +131,15 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
   }
 
   Future<void> _newPlatform() async {
-    final teacher = context.read<MyAuthProvider>().currentUser?.role == 'teacher';
+    // a teacher writes it in a sheet (Tea2Account newcomplaint), everyone else on a page; switched off, the page says so
+    final sheet = context.read<MyAuthProvider>().currentUser?.role == 'teacher' && !AppConfig.disableList.contains('new_complaint');
     Widget form(BuildContext _) => ChangeNotifierProvider<ComplaintProvider>(
           create: (_) => ComplaintProvider(),
-          child: const NewComplaintScreen(formOnly: true),
+          child: NewComplaintScreen(formOnly: true, sheet: sheet),
         );
 
-    // a teacher's wide page writes it in a side sheet (Tea2Account newcomplaint), everyone else on a page
-    final sent = teacher && MediaQuery.sizeOf(context).width >= 900
-        ? await showAppSideSheet<Object?>(context, builder: form)
+    final sent = sheet
+        ? await showAppSideSheet<Object?>(context, mode: AppSheetMode.side, builder: form)
         : await Navigator.of(context).push<Object?>(MaterialPageRoute(builder: form));
     if (!mounted || sent == null) return;
     _setSegment(HubSegment.mine);

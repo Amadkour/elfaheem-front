@@ -12,6 +12,7 @@ import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -23,6 +24,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_shell_nav.dart' show AppShellNav;
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistant;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
@@ -34,6 +36,7 @@ import 'package:flutter_education_app/features/messaging/chat/chat_store.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_widgets.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/parent/pa_chat_frame.dart';
+import 'package:flutter_education_app/features/parent/pa_kit.dart' show PaKids, PaNote, paT;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart';
 import 'package:provider/provider.dart';
@@ -126,7 +129,11 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
     }
     // over the role's tabs: a conversation is a full-screen place on a phone
     // the pushed chat keeps the role's colours (the scope sits over the page, not over the route)
-    final thread = ChatThreadPage(conversationId: id);
+    final thread = ChatThreadPage(
+      conversationId: id,
+      onNewChat: _newChat,
+      heading: _hub.conversations.where((c) => c.id == id).firstOrNull?.title ?? '',
+    );
     final Widget page = _isStudent(context)
         ? AppAreaScope(area: AppArea.chat, child: thread)
         : _isTeacher(context)
@@ -138,7 +145,7 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
   }
 
   Future<void> _newChat() async {
-    final ct = await showChatContactPicker(context);
+    final ct = await showChatContactPicker(context, teacher: _isTeacher(context));
     if (ct == null || !mounted) return;
     if (ct.conversationId != null) {
       _open(ct.conversationId!);
@@ -165,6 +172,7 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
     // a student's messages wear the student hero (redesign Stu1Comm?screen=chat): "Talk to your teachers", what is new
     // and New message; the list keeps its own search and chips
     final student = !teacher && _isStudent(context);
+    final childId = parent ? PaKids.maybeOf(context)?.selected : null;
     final page = BasePage(
       child: SafeArea(
         child: LayoutBuilder(builder: (context, box) {
@@ -194,6 +202,8 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
                 heroFilters: teacher,
                 bare: student || teacher || parent,
                 blockedBeside: teacher || parent,
+                parent: parent,
+                childId: childId,
               );
               Widget withHero(Widget body) {
                 if (student) {
@@ -231,7 +241,7 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
                   ]);
                 }
                 return !teacher
-                    ? (parent ? PaChatFrame(child: body) : body)
+                    ? (parent ? PaChatFrame(onBack: Navigator.of(context).canPop() ? () => Navigator.of(context).maybePop() : null, child: body) : body)
                     : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         // Tea2Chat: the list and the open chat are ONE card riding up over the hero
                         T2bChatHero(hub: _hub, onNewChat: _newChat, ride: AppSpace.xl),
@@ -265,7 +275,7 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
                 VerticalDivider(width: 1, color: context.colors.divider.withValues(alpha: 0.6)),
                 Expanded(
                   child: selected == null
-                      ? _NoChatSelected(onNewChat: _newChat)
+                      ? _NoChatSelected(onNewChat: _newChat, parent: parent)
                       : ChatThreadView(
                           key: ValueKey(selected),
                           conversationId: selected,
@@ -389,7 +399,10 @@ class ScChatHero extends StatelessWidget {
 /// The teacher's messages hero (Tea2Chat): how many chats wait (unread and requests), one line, New message, and the
 /// list's filters as glass pills (All, Unread, then the roles the server offers, Groups, Pinned).
 class T2bChatHero extends StatelessWidget {
-  const T2bChatHero({super.key, required this.hub, required this.onNewChat, this.ride = 0});
+  const T2bChatHero({super.key, required this.hub, required this.onNewChat, this.ride = 0, this.onFilter});
+
+  /// After a pill changed the list (over an open chat: back to the list).
+  final VoidCallback? onFilter;
 
   /// How far the card under it rides up (added to the hero's bottom room).
   final double ride;
@@ -429,7 +442,10 @@ class T2bChatHero extends StatelessWidget {
       actions: [if (!wide) Align(alignment: AlignmentDirectional.centerStart, child: newButton)],
       bottom: T2bHeroPills(
         index: index < 0 ? 0 : index,
-        onChanged: (i) => pills[i].$4(),
+        onChanged: (i) {
+          pills[i].$4();
+          onFilter?.call();
+        },
         items: [for (final p in pills) T2bPill(p.$1, count: p.$3, key: 'chat.pill.${p.$2}')],
       ),
     );
@@ -441,12 +457,32 @@ class T2bChatHero extends StatelessWidget {
 }
 
 class _NoChatSelected extends StatelessWidget {
-  const _NoChatSelected({required this.onNewChat});
+  const _NoChatSelected({required this.onNewChat, this.parent = false});
   final VoidCallback onNewChat;
+
+  /// A parent's page (Pa2Shared): a small glyph tile on plain paper, and where else a chat starts.
+  final bool parent;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    if (parent) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            AppIconBox(glyph: 'chat', size: AppDashSize.disc),
+            AppSpace.gapSm,
+            Text(paT('اختر محادثة', 'Pick a chat'), style: AppType.section(context), textAlign: TextAlign.center),
+            AppSpace.gapXs,
+            Text(paT('أو اضغط «راسل المعلم» من صفحة أي ابن.', 'Or press “Message the teacher” on a child\'s page.'),
+                style: AppType.meta(context), textAlign: TextAlign.center),
+            AppSpace.gapMd,
+            AppButton.secondary(label: 'chat_new_chat'.tr, glyph: 'edit', onPressed: onNewChat),
+          ]),
+        ),
+      );
+    }
     return ColoredBox(
       color: chatThreadBg(c),
       child: CustomPaint(
@@ -481,7 +517,13 @@ class _NoChatSelected extends StatelessWidget {
 /// The inbox: message requests on top, then the chats by their last message, pinned first (D-542).
 class ChatListView extends StatelessWidget {
   const ChatListView(
-      {super.key, required this.hub, required this.onOpen, required this.onNewChat, this.onRequests, this.onBack, this.heroFilters = false, this.bare = false, this.blockedBeside = false});
+      {super.key, required this.hub, required this.onOpen, required this.onNewChat, this.onRequests, this.onBack, this.heroFilters = false, this.bare = false, this.blockedBeside = false, this.parent = false, this.childId});
+
+  /// A parent's list (Pa2Shared): the note about who hears from them closes it.
+  final bool parent;
+
+  /// The child picked in the parent's switcher: chats about another child step aside, those about no child stay.
+  final int? childId;
 
   /// The blocked-people link sits beside the search (a teacher's and a parent's page: their heroes have no room for it).
   final bool blockedBeside;
@@ -607,13 +649,20 @@ class ChatListView extends StatelessWidget {
     );
   }
 
+  /// Fewer rows than this after the child filter: ask for the next page at once.
+  static const int _enough = 8;
+
   Widget _rows(BuildContext context) {
     if (hub.loading && hub.conversations.isEmpty && hub.requestCount == 0) return const AppListSkeleton(items: 8);
     if (hub.error != null && hub.conversations.isEmpty) {
       return AppEmpty(icon: Icons.cloud_off_rounded, title: hub.error!, actionLabel: 'chat_retry'.tr, onAction: () => hub.load());
     }
-    final filtered = !hub.plainList;
-    if (hub.conversations.isEmpty && (filtered || hub.requestCount == 0)) {
+    final kid = childId;
+    final rows = kid == null ? hub.conversations : hub.conversations.where((x) => x.child == null || x.child!.id == kid).toList();
+    // the picked child's chats may be on the next page
+    if (kid != null && rows.length < _enough && hub.hasMore) WidgetsBinding.instance.addPostFrameCallback((_) => hub.loadMore());
+    final filtered = !hub.plainList || kid != null;
+    if (rows.isEmpty && (filtered || hub.requestCount == 0)) {
       return AppEmpty(
         icon: filtered ? Icons.filter_alt_off_rounded : Icons.forum_outlined,
         title: filtered ? 'chat_none_filtered'.tr : 'chat_none_title'.tr,
@@ -624,7 +673,8 @@ class ChatListView extends StatelessWidget {
     }
     final entries = <Object>[
       if (hub.requestCount > 0 && !filtered) 'requests',
-      ...hub.conversations,
+      ...rows,
+      if (parent && !hub.hasMore) 'note',
     ];
     return AppRefresh(
       onRefresh: () => hub.load(silent: true),
@@ -651,6 +701,16 @@ class ChatListView extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: AppRadius.cardAll,
                   child: ColoredBox(color: context.colors.kit.accent(AppAccent.sun).tint, child: row),
+                ),
+              );
+            }
+            if (e == 'note') {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpace.xxs, AppSpace.sm, AppSpace.xxs, 0),
+                child: PaNote(
+                  glyph: 'shieldplain',
+                  text: paT('تراسل معلمي أبنائك مباشرة، وأي شخص آخر تصله رسالتك كطلب محادثة.',
+                      'You write to your children\'s teachers directly; anyone else gets your message as a request.'),
                 ),
               );
             }
@@ -844,8 +904,14 @@ class _ChatRequestsSheetState extends State<ChatRequestsSheet> {
 }
 
 class ChatThreadPage extends StatefulWidget {
-  const ChatThreadPage({super.key, required this.conversationId});
+  const ChatThreadPage({super.key, required this.conversationId, this.onNewChat, this.heading = ''});
   final int conversationId;
+
+  /// New message from the hero a teacher's chat keeps on a phone (Tea2Chat); null = no hero (a chat opened elsewhere).
+  final VoidCallback? onNewChat;
+
+  /// The person's name, for the bar over that hero.
+  final String heading;
 
   @override
   State<ChatThreadPage> createState() => _ChatThreadPageState();
@@ -864,8 +930,87 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     super.dispose();
   }
 
+  /// The messages hero over a teacher's chat on a phone: it leaves once the person reads up or writes, and the chat has
+  /// the whole screen.
+  bool _hero = true;
+
+  /// A shorter window than this gives the chat all of it from the start.
+  static const double _heroFrom = 720;
+
+  void _room() {
+    if (_hero && mounted) setState(() => _hero = false);
+  }
+
+  void _toList(VoidCallback then) {
+    Navigator.of(context).pop();
+    then();
+  }
+
   @override
-  Widget build(BuildContext context) => BasePage(child: SafeArea(child: ChatThreadView(conversationId: widget.conversationId)));
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final newChat = widget.onNewChat;
+    final hero = _hero &&
+        newChat != null &&
+        AppAreaScope.roleOf(context) == AppRoleAccent.teacher &&
+        size.width < kChatSplitFrom &&
+        size.height >= _heroFrom &&
+        MediaQuery.viewInsetsOf(context).bottom == 0;
+    const ride = AppSpace.xl;
+    final gutter = hero ? AppSpace.gutter(size.width) : 0.0;
+    return BasePage(
+      child: SafeArea(
+        top: !hero, // the bar over the hero paints the status bar itself
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (hero) AppHeader(title: widget.heading),
+          AnimatedSize(
+            duration: AppMotion.of(context).base,
+            curve: AppMotion.curve,
+            alignment: Alignment.topCenter,
+            child: hero
+                ? ListenableBuilder(
+                    listenable: ChatHub.instance,
+                    builder: (context, _) => T2bChatHero(
+                      hub: ChatHub.instance,
+                      onNewChat: () => _toList(newChat),
+                      onFilter: () => _toList(() {}),
+                      ride: ride,
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+          Expanded(
+            child: Transform.translate(
+              offset: Offset(0, hero ? -ride : 0),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: gutter),
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: context.colors.cardBg,
+                    borderRadius: hero ? AppRadius.blockAll : BorderRadius.zero,
+                    boxShadow: hero ? AppElevation.of(context, 2) : null,
+                  ),
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onFocusChange: (on) => on ? _room() : null,
+                    child: NotificationListener<UserScrollNotification>(
+                      onNotification: (n) {
+                        if (n.direction != ScrollDirection.idle && n.metrics.axis == Axis.vertical) _room();
+                        return false;
+                      },
+                      child: ChatThreadView(conversationId: widget.conversationId, showBack: !hero),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 /// One open chat: the header, the messages and the composer. A subtle dot wallpaper sits behind the messages.
@@ -1452,7 +1597,7 @@ class _ChatHeader extends StatelessWidget {
         if (!conv.isGroup && conv.child != null) '${'chat_parent_of'.tr} ${conv.child!.name.split(' ').first}',
         if (!conv.isGroup && conv.contextLine.isNotEmpty) conv.contextLine,
       ];
-      sub = parts.join(' · ');
+      sub = parts.join(AppConfig.lang == 'ar' ? '، ' : ', ');
     }
     final live = typingName != null;
     final onlineNow = conv?.online == true && !(conv?.isGroup ?? false);
@@ -1488,6 +1633,17 @@ class _ChatHeader extends StatelessWidget {
               ),
             ),
           ),
+          // Tea2Chat: who this is, one tap from the chat
+          if (conv != null && AppAreaScope.roleOf(context) == AppRoleAccent.teacher)
+            IconButton(
+              key: const ValueKey('chat.profile'),
+              tooltip: 'left_chat_about'.tr,
+              constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+              style: IconButton.styleFrom(side: BorderSide(color: c.divider, width: AppBorder.strong), shape: const CircleBorder()),
+              icon: KitLineIcon('profile', size: AppIconSize.md, color: c.textDark),
+              onPressed: onInfo,
+            ),
+          if (conv != null && AppAreaScope.roleOf(context) == AppRoleAccent.teacher) const SizedBox(width: AppSpace.xs),
           if (conv != null)
             Builder(
               builder: (context) => IconButton(

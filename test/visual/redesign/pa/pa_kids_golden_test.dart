@@ -5,7 +5,7 @@
 @Tags(['visual'])
 library;
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_models.dart';
 import 'package:flutter_education_app/features/games/games_progress.dart';
@@ -51,7 +51,13 @@ void main() {
   testWidgets('pa kids quran', (t) => paRender(t, 'kid_quran', () => const QuranProgressPage.child(childId: paReem, name: 'ريم العنزي'), storage: storage, pushed: true));
   testWidgets('pa kids nahw', (t) => paRender(t, 'kid_nahw', () => const ParentChildNahwPage(studentId: paFaisal, studentName: 'فيصل العنزي'), storage: storage, pushed: true));
   // a sheet is a route above the captured page: its content is drawn as the page
-  testWidgets('pa kids consent', (t) => paRender(t, 'kid_consent', () => const ParentConsentSheet(childName: 'سارة العنزي', grade: 'الصف الرابع الابتدائي'), storage: storage, pushed: true, langs: const ['ar']));
+  testWidgets('pa kids consent', (t) => paRender(t, 'kid_consent', () => Builder(
+          builder: (context) => Center(
+              child: TextButton(
+                  key: const ValueKey('ask'),
+                  onPressed: () => showParentConsentDialog(context, childName: 'سارة العنزي', grade: 'الصف الرابع الابتدائي'),
+                  child: const SizedBox(width: 40, height: 40)))),
+      storage: storage, pushed: true, root: true, langs: const ['ar'], act: (t) => paTap(t, const ValueKey('ask'))));
   testWidgets('pa kids revoke', (t) => paRender(t, 'kid_revoke', () => const ParentRevokeSheet(childName: 'ريم العنزي'), storage: storage, pushed: true, langs: const ['ar']));
   // keeps the helper referenced (tab keys differ per shell kind)
   test('helper', () => kidsTab);

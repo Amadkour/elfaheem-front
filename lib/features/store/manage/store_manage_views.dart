@@ -63,7 +63,10 @@ class StoreItemStatusBadge extends StatelessWidget {
 
 /// The cover in the editor (Tea2Money store): the image, or a gradient with the title; Change cover under it.
 class StoreCoverPreview extends StatelessWidget {
-  const StoreCoverPreview({super.key, this.url, required this.title, this.busy = false, this.onPick, this.onRemove});
+  const StoreCoverPreview({super.key, this.url, required this.title, this.busy = false, this.onPick, this.onRemove, this.beside});
+
+  /// The fields beside the cover, over its buttons (a wide form); null = the buttons alone.
+  final Widget? beside;
   final String? url;
   final String title;
   final bool busy;
@@ -82,19 +85,35 @@ class StoreCoverPreview extends StatelessWidget {
             : _StoreCoverFace(title: title, style: AppType.tileTitle(context), pad: AppSpace.sm),
       ),
     );
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      face,
-      AppSpace.gapXs,
+    final buttons = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
       AppButton.secondary(
         key: const ValueKey('store.cover'),
         label: has ? t('تغيير الغلاف', 'Change cover') : t('اختر صورة', 'Choose image'),
-        icon: Icons.image_rounded,
+        icon: Icons.image_outlined,
         busy: busy,
         size: AppButtonSize.sm,
         onPressed: onPick,
       ),
       if (onRemove != null) AppButton.ghost(label: t('إزالة', 'Remove'), size: AppButtonSize.sm, onPressed: onRemove),
     ]);
+    // Tea2Money store: the cover at the start, the fields and "Change cover" beside it
+    return LayoutBuilder(builder: (context, box) {
+      final image = SizedBox(width: AppWidth.chip * (beside == null ? .6 : .8), child: face);
+      // a small phone or large text: no room for the button beside the cover
+      if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < AppWidth.phoneMax / 2) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [image, AppSpace.gapXs, buttons]);
+      }
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        image,
+        AppSpace.gapMd,
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (beside != null) ...[beside!, AppSpace.gapSm],
+            buttons,
+          ]),
+        ),
+      ]);
+    });
   }
 }
 
@@ -166,11 +185,12 @@ class StoreItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final meta = [
-      storeKindLabel(item.kind),
+    final meta = appDigits([
       storePriceLine(item),
       if (item.salesCount > 0) t('${item.salesCount} مبيعات', '${item.salesCount} sales'),
-    ].map(appDigits).join(' · ');
+      if (item.status == 'draft') t('لم تنشره بعد', 'not published yet'),
+    ].join(t('، ', ', ')));
+    final ext = item.fileName?.contains('.') ?? false ? item.fileName!.split('.').last.toUpperCase() : null;
     // a bordered row; the open one wears the role's edge and tint (Tea2Money store)
     final tone = AppAreaScope.of(context).tone;
     return Material(
@@ -189,18 +209,15 @@ class StoreItemCard extends StatelessWidget {
         AppSpace.gapSm,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(item.title, style: AppType.row(context), maxLines: 2, overflow: TextOverflow.ellipsis),
+            Text(item.title, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
             const SizedBox(height: AppSpace.xxs),
-            Text(meta, style: AppType.meta(context), maxLines: 2, overflow: TextOverflow.ellipsis),
-            AppSpace.gapXs,
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
               StoreItemStatusBadge(status: item.status),
-              if (item.fileName?.contains('.') ?? false) Text(item.fileName!.split('.').last.toUpperCase(), style: AppType.meta(context)),
-              if (!item.hasFile)
-                AppStatusBadge(label: t('بلا ملف', 'No file'), tone: AppTone.danger, dense: true)
-              else if (item.fileName != null)
-                Text(storeSizeLabel(item.fileSize), style: AppType.meta(context).copyWith(color: c.textMedium)),
+              Text([storeKindLabel(item.kind), ?ext].join(t('، ', ', ')), style: AppType.meta(context)),
+              if (!item.hasFile) AppStatusBadge(label: t('بلا ملف', 'No file'), tone: AppTone.danger, dense: true),
             ]),
+            const SizedBox(height: AppSpace.xxs),
+            Text(meta, style: AppType.meta(context), maxLines: 2, overflow: TextOverflow.ellipsis),
           ]),
         ),
         ?trailing,
@@ -473,8 +490,12 @@ class _StoreItemFormState extends State<StoreItemForm> {
         Expanded(child: Text(it == null ? t('عنصر جديد', 'New item') : it.title, style: AppType.section(context), maxLines: 2, overflow: TextOverflow.ellipsis)),
         if (it != null) ...[
           AppSpace.gapXs,
-          StoreItemStatusBadge(status: it.status),
-          if (it.salesCount > 0) ...[AppSpace.gapXs, Text(t('${appNumber(it.salesCount)} نسخة مباعة', '${appNumber(it.salesCount)} sold'), style: AppType.meta(context))],
+          Flexible(
+            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              StoreItemStatusBadge(status: it.status),
+              if (it.salesCount > 0) Text(t('${appNumber(it.salesCount)} نسخة مباعة', '${appNumber(it.salesCount)} sold'), style: AppType.meta(context)),
+            ]),
+          ),
         ],
       ]),
       if (it?.status == 'pending') ...[
@@ -493,9 +514,8 @@ class _StoreItemFormState extends State<StoreItemForm> {
             : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 for (var i = 0; i < kids.length; i++) ...[if (i > 0) AppSpace.gapSm, kids[i]],
               ]);
-        final titles = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        final titles = cols([
           AppField(controller: _d.titleAr, label: t('العنوان بالعربي', 'Title (Arabic)'), inputFormatters: [LengthLimitingTextInputFormatter(200)], onChanged: (_) => _set(() {})),
-          AppSpace.gapSm,
           AppField(controller: _d.titleEn, label: t('العنوان بالإنجليزي', 'Title (English)'), ltr: true, inputFormatters: [LengthLimitingTextInputFormatter(200)], onChanged: (_) => _set(() {})),
         ]);
         final cover = StoreCoverPreview(
@@ -504,15 +524,11 @@ class _StoreItemFormState extends State<StoreItemForm> {
           busy: _coverBusy,
           onPick: _coverBusy ? null : _cover,
           onRemove: _d.coverUrl == null ? null : () => _set(() => _d.coverUrl = null),
+          beside: wide ? titles : null,
         );
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (wide)
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: titles),
-              AppSpace.gapMd,
-              SizedBox(width: AppWidth.chip * .8, child: cover),
-            ])
-          else ...[titles, AppSpace.gapSm, cover],
+          cover,
+          if (!wide) ...[AppSpace.gapSm, titles],
           AppSpace.gapSm,
           cols([
             AppField(controller: _d.descAr, label: t('الوصف بالعربي', 'Description (Arabic)'), maxLines: 4),

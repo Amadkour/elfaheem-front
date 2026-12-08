@@ -50,7 +50,7 @@ void main() {
         }),
       ));
   for (final (name, tab) in [('inbox', InboxTab.todo), ('notifs', InboxTab.notifications)]) {
-    testWidgets('pa shared $name', (t) => paRender(t, name, () => InboxPage(initial: tab), storage: storage, pushed: true, langs: const ['ar'], api: paApi(extra: inboxRoutes())));
+    testWidgets('pa shared $name', (t) => paRender(t, name, () => InboxPage(initial: tab), storage: storage, pushed: true, langs: const ['ar'], api: paApi(extra: {...inboxRoutes(), 'GET /api/v1/notifications': (_) => paNotifications()})));
   }
   testWidgets('pa shared complaints', (t) => paRender(
         t,

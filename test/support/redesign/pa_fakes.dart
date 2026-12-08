@@ -424,3 +424,57 @@ FakeApi paApi({int kids = 3, bool pulse = true, Map<String, FakeHandler>? extra}
       latency: kDebugMode ? const Duration(milliseconds: 10) : Duration.zero,
       fallback: (_) => const <String, dynamic>{},
     );
+
+/// The parent's chats (Pa2Shared `screen=chats`): the teachers of each child, then support.
+Map<String, dynamic> paChats() {
+  Map<String, dynamic> c(int id, String name, String role, String body, String at, {int? kid, String? kidName, int unread = 0}) => {
+        'id': id,
+        'kind': 'direct',
+        'peer': {'id': 60 + id, 'name': name, 'role': role},
+        'child': kid == null ? null : {'id': kid, 'name': kidName, 'role': 'student'},
+        'online': false,
+        'unread': unread,
+        'pinned': false,
+        'last_message': {'id': id * 10, 'kind': 'text', 'body': body, 'sender_id': 60 + id, 'sender_name': name, 'created_at': at},
+        'last_message_at': at,
+      };
+  return {
+    'items': [
+      c(1, 'أ. نورة القحطاني', 'teacher', 'حسنًا، سأرسل لك ملخص الدرس غدًا.', '2026-11-24T13:12:00', kid: paReem, kidName: 'ريم العنزي'),
+      c(2, 'أ. ماجد الشهري', 'teacher', 'يحتاج فيصل إلى مراجعة الوحدة الثانية قبل الاختبار.', '2026-11-24T10:05:00', kid: paFaisal, kidName: 'فيصل العنزي', unread: 2),
+      c(3, 'د. سلمى الغامدي', 'teacher', 'وصلني الواجب، شكرًا لك.', '2026-11-23T16:00:00', kid: paReem, kidName: 'ريم العنزي'),
+      c(4, 'أ. منيرة السبيعي', 'teacher', 'تسميع سارة اليوم ممتاز.', '2026-11-22T15:30:00', kid: paSara, kidName: 'سارة العنزي'),
+      c(5, 'الدعم', 'admin', 'حُلّت شكواك عن حصة سارة.', '2026-11-21T11:00:00'),
+    ],
+    'has_more': false,
+    'total': 5,
+    'filters': {'roles': ['teacher'], 'courses': const []},
+    'requests': {'count': 0},
+  };
+}
+
+/// The parent's notifications: three about a child, one about a payment.
+Map<String, dynamic> paNotifications() {
+  final now = DateTime.now().toUtc();
+  Map<String, dynamic> n(int id, String title, String body, String type, String related, int relatedId, {bool read = false, int hours = 1}) => {
+        'id': id,
+        'title': title,
+        'message': body,
+        'body': body,
+        'type': type,
+        'related_type': related,
+        'related_id': relatedId,
+        'is_read': read,
+        'created_at': now.subtract(Duration(hours: hours)).toIso8601String().replaceAll('Z', ''),
+      };
+  return {
+    'items': [
+      n(1, 'يحتاج فيصل إلى متابعة في الفيزياء', 'درجته ٤٨٪ في «اختبار الوحدة ٢».', 'course_nudge_parent', 'parent_child', paFaisal, hours: 0),
+      n(2, 'ريم بين المتصدرين', 'المركز الثاني في ألعاب الرياضيات.', 'games_champion', 'parent_child', paReem, hours: 0),
+      n(3, 'ردّ الدعم على شكواك', 'حُلّت شكواك رقم ٢١٨.', 'complaint_reply', 'complaint', 218, read: true, hours: 26),
+      n(4, 'وصلتنا دفعتك', 'الفيزياء ١ لفيصل.', 'payment_success', 'payment', 9, read: true, hours: 27),
+    ],
+    'total': 4,
+    'unread': 2,
+  };
+}

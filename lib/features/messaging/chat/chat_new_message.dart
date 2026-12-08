@@ -84,7 +84,9 @@ class ChatReachPill extends StatelessWidget {
     };
     if (label.isEmpty) return const SizedBox.shrink();
     // Stu1Comm: the way in is an outlined pill in the area's ink ("Message"); the waiting states stay quiet badges
-    if (reach.state == 'direct' || reach.state == 'thread') {
+    // Tea2Chat: for a teacher every state is a tag (who gets it at once, who gets a request)
+    final tags = AppAreaScope.roleOf(context) == AppRoleAccent.teacher;
+    if (!tags && (reach.state == 'direct' || reach.state == 'thread')) {
       final ink = AppAreaScope.of(context).ink;
       return ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 112),
@@ -480,7 +482,7 @@ class _ChatNewMessageSheetState extends State<ChatNewMessageSheet> {
         ),
       );
       return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppSheetHeader('chat_new_message'.tr),
+        AppSheetHeader('chat_new_message'.tr, icon: AppAreaScope.roleOf(context) == AppRoleAccent.teacher ? Icons.edit_outlined : null),
         if (bounded) Flexible(child: content) else content,
       ]);
     });

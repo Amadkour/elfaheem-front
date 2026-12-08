@@ -69,6 +69,7 @@ class PaComplaintsView extends StatelessWidget {
     );
     return PaHeroPage(
       onRefresh: onRefresh,
+      band: kids.length > 1 ? const PaSwitcherBand() : null,
       hero: PaHero(
         kicker: paT('الشكاوى والدعم', 'Complaints and support'),
         title: paT('ماذا حدث؟ نحن نسمعك', 'What happened? We are listening'),
@@ -167,6 +168,18 @@ class _PaComplaintFormState extends State<PaComplaintForm> {
   ComplaintCategory _kind = ComplaintCategory.courseContent;
   int? _kid;
   bool _tried = false;
+
+  /// The child picked in the switcher starts the form; a pick of its own inside the form stays until the switcher moves.
+  int? _fromSwitcher;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final picked = PaKids.maybeOf(context)?.selected;
+    if (picked == _fromSwitcher) return;
+    _fromSwitcher = picked;
+    _kid = picked;
+  }
 
   @override
   void dispose() {

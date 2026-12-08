@@ -16,6 +16,7 @@ import 'package:flutter_education_app/features/messaging/chat/chat_new_message.d
 import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' show chatErrorText;
 import 'package:flutter_education_app/features/messaging/chat/chat_store.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_widgets.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 
 ChatApi get _api => ChatHub.instance.api;
 
@@ -24,7 +25,9 @@ const _kReportKey = 'chat.report';
 
 // ── new chat ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-Future<ChatContact?> showChatContactPicker(BuildContext context) => showAppSheet<ChatContact>(context, (_) => const ChatNewMessageSheet());
+/// [teacher]: the sheet wears the teacher's accent and tags (the page opens it from above its own scope).
+Future<ChatContact?> showChatContactPicker(BuildContext context, {bool teacher = false}) =>
+    showAppSheet<ChatContact>(context, (_) => teacher ? const T2Scope(child: ChatNewMessageSheet()) : const ChatNewMessageSheet());
 
 // ── actions ──────────────────────────────────────────────────────────────────────────────────────────────────
 

@@ -19,6 +19,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
+import 'package:flutter_education_app/features/parent/pa_kit.dart' show PaKid, PaKidTag, PaKids, PaTextLink, paT;
 import 'package:flutter_education_app/features/messaging/inbox/inbox_page.dart' show InboxPage, InboxTab;
 import 'package:flutter_education_app/features/messaging/notification/notifications_provider.dart';
 
@@ -35,7 +36,11 @@ class NotificationsScreen extends StatelessWidget {
 /// (N12), pull to refresh and the next page near the end. It asks for the list when it is first built (the tab's
 /// first visit) — the same one GET /notifications the old screen made on open; marking read is unchanged.
 class NotificationsTab extends StatefulWidget {
-  const NotificationsTab({super.key, this.boxed = false, this.side});
+  const NotificationsTab({super.key, this.boxed = false, this.side, this.framed = false});
+
+  /// The parent's inbox (Pa2Shared `screen=notifs`): the page is already one card, so "All notifications" and the flat
+  /// rows stand in it directly; each row names the child it is about, and a picked child leaves the others' out.
+  final bool framed;
 
   /// Boxed only: what stands beside the list (under it on a phone).
   final Widget? side;
@@ -64,6 +69,40 @@ class _NotificationsTabState extends State<NotificationsTab> {
       if (!mounted) return;
       await context.read<NotificationsProvider>().fetchNotifications();
     });
+  }
+
+  static const int _enough = 6;
+
+  Widget _family(BuildContext context, NotificationsProvider provider) {
+    final kids = PaKids.maybeOf(context);
+    final picked = kids?.selected;
+    List<NotificationModel> mine(List<NotificationModel> all) => picked == null
+        ? all
+        : [for (final n in all) if (notificationChildId(n) == null || notificationChildId(n) == picked) n];
+    final today = mine(provider.todayNotifs), before = mine(provider.yesterdayNotifs);
+    if (picked != null && today.length + before.length < _enough && provider.hasMore && !provider.isLoading && !provider.hasError) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => provider.loadMore());
+    }
+    return NotificationsStateBody(
+      loading: provider.isLoading,
+      empty: today.isEmpty && before.isEmpty,
+      error: provider.hasError ? (provider.errorMessage ?? '') : null,
+      onRefresh: provider.fetchNotifications,
+      onLoadMore: provider.hasMore ? () => provider.loadMore() : null,
+      gap: 0,
+      children: [
+        Row(children: [
+          Expanded(child: Semantics(header: true, child: Text(paT('كل الإشعارات', 'All notifications'), style: AppType.section(context)))),
+          if (provider.unreadCount > 0 && !AppConfig.disableList.contains('notifications.mark_all_read'))
+            PaTextLink(label: 'sc_notif_mark_all'.tr, onTap: () => context.read<NotificationsProvider>().markAllAsRead()),
+        ]),
+        AppSpace.gapXs,
+        if (!AppConfig.disableList.contains('notifications.today'))
+          ...notificationGroupRows(today, title: 'today'.tr, reveal: true, boxed: true, kids: kids?.kids ?? const []),
+        if (!AppConfig.disableList.contains('notifications.yesterday'))
+          ...notificationGroupRows(before, title: 'yesterday'.tr, boxed: true, kids: kids?.kids ?? const []),
+      ],
+    );
   }
 
   @override
@@ -99,6 +138,7 @@ class _NotificationsTabState extends State<NotificationsTab> {
         ],
       );
     }
+    if (widget.framed) return _family(context, provider);
     return MasterDetailScaffold(
       controller: _panel,
       rootLabel: 'notifications'.tr,
@@ -126,6 +166,9 @@ class _NotificationsTabState extends State<NotificationsTab> {
     );
   }
 }
+
+/// The child a notification is about (`related_type: parent_child`), null when it is about none.
+int? notificationChildId(NotificationModel n) => n.relatedType == 'parent_child' && n.sourceId != 0 ? n.sourceId : null;
 
 /// The list area of the notifications page over plain values: skeleton on the first load, the server's error with
 /// a retry, a real empty state, else the groups with pull-to-refresh and the next page fetched near the end.
@@ -200,10 +243,10 @@ class NotificationsStateBody extends StatelessWidget {
 /// (the list has the room; the panel beside it takes that room back) — and the group's closing space. Nothing for an
 /// empty group. ONE entrance: [reveal] (today) lets the first rows rise in once; yesterday is simply there.
 List<Widget> notificationGroupRows(List<NotificationModel> notifs,
-    {required String title, bool reveal = false, bool twoUp = false, bool boxed = false}) {
+    {required String title, bool reveal = false, bool twoUp = false, bool boxed = false, List<PaKid>? kids}) {
   if (notifs.isEmpty) return const [];
   Widget tile(int i) {
-    final t = NotificationTile(key: ValueKey('notif.${notifs[i].id}'), notif: notifs[i], boxed: boxed);
+    final t = NotificationTile(key: ValueKey('notif.${notifs[i].id}'), notif: notifs[i], boxed: boxed, kids: kids);
     return reveal ? AppReveal(index: i, group: 'notifs', cap: 5, child: t) : t;
   }
 
@@ -301,7 +344,10 @@ class NotificationTile extends StatelessWidget {
   /// Inside the student's notifications card: no border, the unread row on the area's tint, the time on the end.
   final bool boxed;
 
-  const NotificationTile({super.key, required this.notif, this.boxed = false});
+  /// The parent's children (the parent's card): the row wears a thin edge and the tag of the child it is about.
+  final List<PaKid>? kids;
+
+  const NotificationTile({super.key, required this.notif, this.boxed = false, this.kids});
 
   /// The tone of a kind's icon box in the boxed row (live in the live tone, a result in ok, money in grape, …).
   static KitTone boxedTone(BuildContext context, NotifKind kind) {
@@ -342,6 +388,8 @@ class NotificationTile extends StatelessWidget {
     final c = context.colors;
     final title = notificationPlainText(notif.title);
     final body = notificationPlainText(notif.body);
+    final about = notificationChildId(notif);
+    final kid = about == null ? null : kids?.where((k) => k.id == about).firstOrNull;
 
     // Calm rows (M2): every row looks the same; an unread one only adds a dot and a w600 title.
     return Semantics(
@@ -367,7 +415,8 @@ class NotificationTile extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(AppSpace.md),
             decoration: boxed
-                ? BoxDecoration(borderRadius: AppRadius.cardAll, color: isRead ? null : AppAreaScope.of(context).tint.withValues(alpha: 0.5))
+                ? BoxDecoration(borderRadius: AppRadius.cardAll, color: isRead ? null : AppAreaScope.of(context).tint.withValues(alpha: 0.5),
+                    border: kids == null ? null : Border.all(color: isRead ? c.kit.line : AppAreaScope.of(context).tone.color.withValues(alpha: 0.3), width: AppBorder.hairline))
                 : BoxDecoration(
                     borderRadius: AppRadius.cardAll,
                     border: Border.all(color: c.divider, width: AppBorder.hairline),
@@ -414,7 +463,9 @@ class NotificationTile extends StatelessWidget {
                   const SizedBox(width: AppSpace.xs),
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     if (notif.createdAt != null) Text(AppTime.time(notif.createdAt!), style: AppType.meta(context)),
-                    if (!isRead) ...[
+                    if (kid != null) ...[const SizedBox(height: AppSpace.xxs), PaKidTag(id: kid.id, name: kid.name)],
+                    // the parent's unread rows are the tinted ones (Pa2Shared); the student's add a dot
+                    if (!isRead && kids == null) ...[
                       AppSpace.gapXs,
                       Container(
                         width: AppSpace.xs,

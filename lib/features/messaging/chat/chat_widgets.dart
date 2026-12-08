@@ -18,6 +18,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_bubble.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_models.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_store.dart';
+import 'package:flutter_education_app/features/parent/pa_kit.dart' show PaKidTag;
 
 export 'package:flutter_education_app/features/messaging/chat/chat_bubble.dart';
 
@@ -210,14 +211,16 @@ class _ChatConversationTileState extends State<ChatConversationTile> {
     final conv = widget.conversation;
     final unread = conv.unread > 0;
     final preview = _preview(c);
-    final tag = _tag(c);
     final bg = widget.selected ? AppAreaScope.of(context).tint : Colors.transparent;
     final child = conv.child;
-    final who = conv.isGroup
+    // a parent's list (Pa2Shared): the teacher of one of my children, the child's tag before the words
+    final kidTag = child != null && !conv.isGroup && conv.peer?.role == 'teacher';
+    final who = conv.isGroup || kidTag
         ? null
         : child != null
             ? '${'chat_parent_of'.tr} ${child.name.split(' ').first}'
             : null;
+    final tag = kidTag ? null : _tag(c);
     final showMenu = _hover && widget.onMenu != null;
     return Semantics(
       button: true,
@@ -258,7 +261,8 @@ class _ChatConversationTileState extends State<ChatConversationTile> {
                     SizedBox(
                       height: 20,
                       child: Row(children: [
-                        Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: preview)),
+                        if (kidTag) Flexible(child: Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.xs), child: PaKidTag(id: child.id, name: child.name))),
+                        Expanded(flex: 2, child: Align(alignment: AlignmentDirectional.centerStart, child: preview)),
                         if (conv.muted) Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs), child: Icon(Icons.notifications_off_outlined, size: AppIconSize.sm, color: c.textLight)),
                         if (conv.pinned) Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs), child: Icon(Icons.push_pin_rounded, size: AppIconSize.sm, color: c.textLight)),
                         if (showMenu) ...[

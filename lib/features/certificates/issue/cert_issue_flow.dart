@@ -69,6 +69,10 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
   static const _wide = 900.0;
 
   int _step = 0;
+
+  /// The phone page's scroll (the hero scrolls away with the step) and the step it last drew.
+  final _outer = ScrollController();
+  int _shownStep = 0;
   IssueMode? _mode;
 
   // template
@@ -168,6 +172,7 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
 
   @override
   void dispose() {
+    _outer.dispose();
     _pasteDebounce?.cancel();
     _searchDebounce?.cancel();
     _teacherDebounce?.cancel();
@@ -787,13 +792,16 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
         featureKey: kCertIssueFeature,
         child: SafeArea(
           child: LayoutBuilder(builder: (context, box) {
-            // a phone or a short window keeps only the title and the steps on the hero: the step needs the room
-            final compact = box.maxWidth < AppWidth.phoneMax || box.maxHeight < 760;
+            final phone = box.maxWidth < AppWidth.phoneMax;
+            // a short window (or large text on a phone) keeps only the title and the steps on the hero: the step needs
+            // the room. A phone scrolls the whole hero away over the step (Tea2Certs issue)
+            final compact = phone ? box.maxHeight < 680 || MediaQuery.textScalerOf(context).scale(10) > 11.5 : box.maxHeight < 760;
+            final tight = phone || compact;
             final side = box.maxWidth >= 1200 && _template != null;
             // the step and its Back / Next in one card (Tea2Certs issue). The Photos step's id is above 3: it needs the
             // Next bar too; the button follows the photos as they arrive
             final step = Padding(
-              padding: EdgeInsets.all(compact ? AppSpace.xs : AppSpace.md),
+              padding: EdgeInsets.all(tight ? AppSpace.xs : AppSpace.md),
               child: AppCard(
                 padding: EdgeInsets.zero,
                 child: ClipRRect(
@@ -805,20 +813,35 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
                 ),
               ),
             );
-            return Column(children: [
-              CertHubHero(
-                tab: CertHubTab.issue,
-                orgId: widget.orgId,
-                title: 't2_ci_hero'.tr,
-                subtitle: 't7_issue_sub'.tr,
-                compact: compact,
-                bottom: T2Steps(
-                  key: const ValueKey('ci.steps'),
-                  labels: _stepLabels,
-                  index: _stepOrder.indexOf(_step).clamp(0, _stepOrder.length - 1),
-                  onTap: _step == 3 ? null : _goTo,
-                ),
+            final hero = CertHubHero(
+              tab: CertHubTab.issue,
+              orgId: widget.orgId,
+              title: 't2_ci_hero'.tr,
+              subtitle: 't7_issue_sub'.tr,
+              compact: compact,
+              bottom: T2Steps(
+                key: const ValueKey('ci.steps'),
+                labels: _stepLabels,
+                index: _stepOrder.indexOf(_step).clamp(0, _stepOrder.length - 1),
+                onTap: _step == 3 ? null : _goTo,
               ),
+            );
+            if (phone && !compact) {
+              // a new step starts from the top, with the steps bar in view
+              if (_shownStep != _step) {
+                _shownStep = _step;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted && _outer.hasClients) _outer.jumpTo(0);
+                });
+              }
+              return NestedScrollView(
+                controller: _outer,
+                headerSliverBuilder: (context, _) => [SliverToBoxAdapter(child: hero)],
+                body: step,
+              );
+            }
+            return Column(children: [
+              hero,
               Expanded(
                 child: side
                     ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -844,14 +867,14 @@ class _CertIssueFlowPageState extends State<CertIssueFlowPage> {
   /// What "Your choices" lists: only what the person has already decided.
   List<IssueChoice> _choices() {
     final course = _courses.where((co) => co.id == _courseId).firstOrNull;
-    final ready = _draft.summary.ready;
+    final who = _mode == IssueMode.course ? course?.students ?? 0 : _draft.summary.ready;
     return [
       if (_mode != null)
         (label: 't7_choice_how'.tr, value: (_mode == IssueMode.course ? 't7_choice_course_mode' : 't7_choice_standalone').tr),
       if (course != null) (label: 't7_choice_course'.tr, value: course.name(AppConfig.lang)),
       if (widget.designName != null)
         (label: 't7_choice_design'.tr, value: widget.designName!),
-      if (_mode == IssueMode.standalone && ready > 0) (label: 't7_choice_who'.tr, value: countText(ready, ar1: 't7_rcp_1'.tr, ar2: 't7_rcp_2'.tr, arFew: 't7_rcp_few'.tr, arMany: 't7_rcp_many'.tr, en1: 't7_rcp_en1'.tr, en: 't7_rcp_en'.tr)),
+      if (who > 0) (label: 't7_choice_who'.tr, value: countText(who, ar1: 't7_rcp_1'.tr, ar2: 't7_rcp_2'.tr, arFew: 't7_rcp_few'.tr, arMany: 't7_rcp_many'.tr, en1: 't7_rcp_en1'.tr, en: 't7_rcp_en'.tr)),
       if (_langs.isNotEmpty) (label: 't7_choice_langs'.tr, value: [for (final l in _langList) certLangLabel(l)].join(' · ')),
     ];
   }
