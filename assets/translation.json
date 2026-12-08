@@ -31357,5 +31357,7 @@
   "left_cmp_more": {"en": "More details", "ar": "تفاصيل أكثر"},
   "left_cmp_less": {"en": "Fewer details", "ar": "تفاصيل أقل"},
   "left_cmp_drop": {"en": "Press to pick a picture or a file", "ar": "اضغط لاختيار صورة أو ملف"},
-  "left_cmp_drop_web": {"en": "Press to pick files", "ar": "اضغط لاختيار الملفات"}
+  "left_cmp_drop_web": {"en": "Press to pick files", "ar": "اضغط لاختيار الملفات"},
+  "hub_games_effects": {"en": "Sound effects", "ar": "المؤثرات الصوتية"},
+  "hub_games_music": {"en": "Music", "ar": "الموسيقى"}
 }
