@@ -14,6 +14,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/design/app_contrast.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -183,12 +184,12 @@ void main() {
     test('Arabic 1 / 2 / 3–10 / 11+ and English', () {
       AppConfig.lang = 'ar';
       expect([for (final n in [1, 2, 3, 10, 11, 50, 103]) omrQuestionsText(n)],
-          ['سؤال واحد', 'سؤالان', '3 أسئلة', '10 أسئلة', '11 سؤالًا', '50 سؤالًا', '103 أسئلة']);
+          ['سؤال واحد', 'سؤالان', appDigits('3 أسئلة'), appDigits('10 أسئلة'), appDigits('11 سؤالًا'), appDigits('50 سؤالًا'), appDigits('103 أسئلة')]);
       expect(omrQuestionsText(2, after: true), 'سؤالين');
       expect(omrStudentsText(2, after: true), 'طالبين');
-      expect(omrDigitsText(14), '14 رقمًا');
+      expect(omrDigitsText(14), appDigits('14 رقمًا'));
       expect(omrPointsText(2), 'درجتان');
-      expect(omrPointsText(1.5), '1.5 درجة');
+      expect(omrPointsText(1.5), '١٫٥ درجة');
       expect(omrMinutesText(5, lang: 'en'), '5 minutes');
       AppConfig.lang = 'en';
       expect(omrQuestionsText(1), '1 question');
@@ -212,8 +213,8 @@ void main() {
               onShare: () {},
             ),
           ]));
-      expect(find.text('3 أسئلة على ورقة من 50 سؤالًا · رقم الطالب بالتظليل'), findsOneWidget);
-      expect(find.textContaining('3 سؤالًا'), findsNothing);
+      expect(find.text(appDigits('3 أسئلة على ورقة من 50 سؤالًا · رقم الطالب بالتظليل')), findsOneWidget);
+      expect(find.textContaining(appDigits('3 سؤالًا')), findsNothing);
     });
   });
 
@@ -314,7 +315,7 @@ void main() {
   });
 
   group('6 · contrast, the confirm badge, whole-number ticks', () {
-    testWidgets('"Proposed 0 of 2" is readable ink on a yellow-primary theme (was the raw primary, about 1.6:1)', (tester) async {
+    testWidgets('"Suggested: 0 of 2" is readable ink on a yellow-primary theme (was the raw primary, about 1.6:1)', (tester) async {
       final item = ReviewItem.fromJson({
         'answer_id': 1, 'attempt_id': 1, 'question_id': 1, 'student_id': 11, 'type': 'completion', 'prompt': 'Q',
         'answer': {'text': 'x', 'source': 'handwriting'}, 'points': 2, 'review_state': 'needs_review', 'proposed_score': 0,
@@ -331,9 +332,13 @@ void main() {
             home: Scaffold(body: ListView(padding: const EdgeInsets.all(16), children: [ReviewAnswerCard(item: item, threshold: .95, studentName: 'CS Student 1')]))),
       ));
       await tester.pump();
-      final ink = tester.widget<Text>(find.text('Proposed 0 of 2')).style!.color!;
+      final label = find.text('Suggested: 0 of 2');
+      final ink = tester.widget<Text>(label).style!.color!;
+      // the suggestion is a tag now: its ink is read on the tag's own tint
+      final tag = tester.widget<Container>(find.ancestor(of: label, matching: find.byType(Container)).first);
+      final tint = Color.alphaBlend((tag.decoration! as BoxDecoration).color!, theme.cardBg);
       expect(contrastRatio(theme.primary, theme.cardBg), lessThan(kWcagAaText), reason: 'the raw yellow fails on the card');
-      expect(contrastRatio(ink, theme.cardBg), greaterThanOrEqualTo(kWcagAaText));
+      expect(contrastRatio(ink, tint), greaterThanOrEqualTo(kWcagAaText));
     });
 
     testWidgets('the confirm dialog: a square badge in the theme\'s primary, not a full-width bar', (tester) async {

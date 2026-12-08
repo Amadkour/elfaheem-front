@@ -9,6 +9,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/org/org_institution_health.dart';
 import 'package:flutter_education_app/features/org/org_institution_wizard.dart';
@@ -116,7 +117,7 @@ void main() {
       expect(institutionHealthGroupTitle('info', 3), '3 notes for you');
       AppConfig.lang = 'ar';
       expect(institutionHealthGroupTitle('block', 2), 'أمران يجب إصلاحهما');
-      expect(institutionHealthGroupTitle('warn', 11), '11 ملاحظة تستحق النظر');
+      expect(institutionHealthGroupTitle('warn', 11), appDigits('11 ملاحظة تستحق النظر'));
     });
   });
 

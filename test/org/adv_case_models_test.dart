@@ -5,6 +5,7 @@
 // test/ui/adv_case_layout_test.dart and test/visual/adv_case_golden_test.dart.
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/org/advising/adv_models.dart';
 import 'package:flutter_education_app/features/org/advising/adv_parts.dart' show advErrorText;
 import 'package:flutter_education_app/features/org/advising/adv_texts.dart';
@@ -457,7 +458,7 @@ void main() {
       expect(advLastContactText(DateTime.utc(2026, 11, 5, 8), now: advCaseNow), 'Contacted today');
       expect(advLastContactText(DateTime.utc(2026, 10, 24), now: advCaseNow), 'Last contact 12 days ago');
       AppConfig.lang = 'ar';
-      expect(advLastContactText(DateTime.utc(2026, 10, 24), now: advCaseNow), 'آخر تواصل منذ 12 يوماً');
+      expect(advLastContactText(DateTime.utc(2026, 10, 24), now: advCaseNow), appDigits('آخر تواصل منذ 12 يوماً'));
     });
   });
 
@@ -743,7 +744,7 @@ void main() {
       expect(advErrorText(busy), 'Too many changes in a short time — try again in 7 minutes');
       expect(advErrorText(inUse), '3 open flags use this category — close them, or switch the category off instead');
       AppConfig.lang = 'ar';
-      expect(advErrorText(busy), contains('7 دقائق'));
+      expect(advErrorText(busy), contains(appDigits('7 دقائق')));
       const bare = ApiException(statusCode: 429, message: 'x', code: 'advising_rate_limited');
       expect(advErrorText(bare), advCodeTexts()['advising_rate_limited']);
       for (final c in ['advising_bad_category', 'advising_category_system', 'advising_bad_contact_at', 'advising_bad_cursor', 'advising_client_id_conflict']) {

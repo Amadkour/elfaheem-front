@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
@@ -507,12 +508,12 @@ void main() {
 
     test('Arabic counts: a round hundred takes the singular ("100 سؤال", as the built-in names say)', () {
       AppConfig.lang = 'ar';
-      expect(omrQuestionsText(100), '100 سؤال');
-      expect(omrQuestionsText(200), '200 سؤال');
-      expect(omrQuestionsText(50), '50 سؤالًا');
-      expect(omrQuestionsText(105), '105 أسئلة');
-      expect(omrQuestionsText(111), '111 سؤالًا');
-      expect(omrOptionsText(5), '5 اختيارات');
+      expect(omrQuestionsText(100), appDigits('100 سؤال'));
+      expect(omrQuestionsText(200), appDigits('200 سؤال'));
+      expect(omrQuestionsText(50), appDigits('50 سؤالًا'));
+      expect(omrQuestionsText(105), appDigits('105 أسئلة'));
+      expect(omrQuestionsText(111), appDigits('111 سؤالًا'));
+      expect(omrOptionsText(5), appDigits('5 اختيارات'));
       AppConfig.lang = 'en';
       expect(omrQuestionsText(100), '100 questions');
     });

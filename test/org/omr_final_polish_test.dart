@@ -10,6 +10,7 @@ import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/features/exams/paper/omr_counts.dart';
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart';
@@ -283,9 +284,9 @@ void main() {
   group('5 · the library\'s Arabic counts', () {
     test('types · published · versions: 1 / 2 / 3–10 / 11+ / 100', () {
       AppConfig.lang = 'ar';
-      expect([for (final n in [1, 2, 4, 11, 100]) omrTypesText(n)], ['نوع واحد', 'نوعان', '4 أنواع', '11 نوعًا', '100 نوع']);
-      expect([for (final n in [1, 2, 4, 11]) omrPublishedText(n)], ['منشور واحد', 'منشوران', '4 منشورة', '11 منشورًا']);
-      expect([for (final n in [1, 2, 3, 12]) omrVersionsText(n)], ['إصدار واحد', 'إصداران', '3 إصدارات', '12 إصدارًا']);
+      expect([for (final n in [1, 2, 4, 11, 100]) omrTypesText(n)], ['نوع واحد', 'نوعان', appDigits('4 أنواع'), appDigits('11 نوعًا'), appDigits('100 نوع')]);
+      expect([for (final n in [1, 2, 4, 11]) omrPublishedText(n)], ['منشور واحد', 'منشوران', appDigits('4 منشورة'), appDigits('11 منشورًا')]);
+      expect([for (final n in [1, 2, 3, 12]) omrVersionsText(n)], ['إصدار واحد', 'إصداران', appDigits('3 إصدارات'), appDigits('12 إصدارًا')]);
       AppConfig.lang = 'en';
       expect((omrTypesText(1), omrTypesText(4), omrPublishedText(4), omrVersionsText(1)), ('1 type', '4 types', '4 published', '1 version'));
     });
