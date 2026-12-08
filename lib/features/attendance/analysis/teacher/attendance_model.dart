@@ -27,6 +27,9 @@ class AttendanceStudent {
   bool isPresent;
   final DateTime? checkIn; // join_date from Attendance.check_in_date
   final DateTime? checkOut; // leave_date from Attendance.check_out_date
+
+  /// Minutes after the class started (`late_minutes`): 0 = on time, null = absent, marked by hand or not sent.
+  final int? lateMinutes;
    int? get duration  => checkOut?.difference(checkIn!).inMinutes;
   AttendanceStudent({
     required this.id,
@@ -35,6 +38,7 @@ class AttendanceStudent {
     this.isPresent = false,
     this.checkIn,
     this.checkOut,
+    this.lateMinutes,
   });
 
   /// Server shape from LiveKitService.get_session_student():
@@ -51,6 +55,7 @@ class AttendanceStudent {
         checkOut: j['leave_date'] != null
             ? DateTime.tryParse(j['leave_date'] as String)
             : null,
+        lateMinutes: (j['late_minutes'] as num?)?.toInt(),
       );
 
   int? get durationMinutes {

@@ -466,12 +466,54 @@ class T1CourseTile extends StatelessWidget {
 
 /// One row of "فلوسك": a tinted glyph, two lines, and the way in.
 class T1MoneyRow {
-  const T1MoneyRow({required this.icon, required this.tone, required this.title, this.subtitle, this.onTap});
+  const T1MoneyRow({required this.icon, required this.tone, required this.title, this.subtitle, this.onTap, this.names = const []});
+
+  /// The people behind the row, as overlapping initials at its end.
+  final List<String> names;
   final IconData icon;
   final Color tone;
   final String title;
   final String? subtitle;
   final VoidCallback? onTap;
+}
+
+/// "ملفك كمعلم" (Tea1Home): the team's review of the teacher's own profile, its progress and the way in.
+class T1ProfileReviewCard extends StatelessWidget {
+  const T1ProfileReviewCard({super.key, required this.rejected, this.progress, this.onOpen});
+
+  final bool rejected;
+
+  /// 0..100; null = no bar.
+  final int? progress;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AppCard(
+      variant: AppCardVariant.tint,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('w3_tp_title'.tr, style: AppType.section(context))),
+          const SizedBox(width: AppSpace.xs),
+          Flexible(
+              child: AppStatusBadge(
+                  label: rejected ? 'w3_tp_rejected'.tr : 'w3_tp_pending'.tr, tone: rejected ? AppTone.danger : AppTone.warning)),
+        ]),
+        const SizedBox(height: AppSpace.xs),
+        Text(rejected ? 'w3_tp_rejected_sub'.tr : 'w3_tp_pending_sub'.tr, style: AppType.body(context)),
+        if (!rejected && progress != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          AppProgressBar(value: progress!.toDouble(), color: c.primary),
+        ],
+        if (onOpen != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.link(label: 'w3_tp_open'.tr, onPressed: onOpen),
+          ),
+      ]),
+    );
+  }
 }
 
 /// "فلوسك" (Tea1Home): the head with "Earnings & payouts", then the money rows (the transfer receipts to confirm, the
@@ -518,6 +560,19 @@ class T1MoneyCard extends StatelessWidget {
                           Text(rows[i].subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
                       ]),
                     ),
+                    if (rows[i].names.isNotEmpty) ...[
+                      const SizedBox(width: AppSpace.xs),
+                      ExcludeSemantics(
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          for (final (k, n) in rows[i].names.take(3).indexed)
+                            Align(
+                              widthFactor: k == 0 ? 1 : .7,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: AppAvatar(name: n, size: AppSpace.lg + AppSpace.xxs),
+                            ),
+                        ]),
+                      ),
+                    ],
                     if (rows[i].onTap != null) ...[
                       const SizedBox(width: AppSpace.xs),
                       Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textMedium),

@@ -19,7 +19,7 @@ import 'package:flutter_education_app/features/data_lab/data_lab_models.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_provider.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_widgets.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppNumberField;
+import 'package:flutter_education_app/design/app_kit.dart' show AppDropdown, AppNumberField;
 import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode;
 
 /// Translation with a friendly English fallback while a key is not in the language files yet.
@@ -95,7 +95,8 @@ class _ColumnEditorState extends State<_ColumnEditor> {
   final _max = TextEditingController(text: '100');
   final _expr = TextEditingController();
   final _focus = FocusNode();
-  String _mode = 'manual'; // manual | calculated
+  String _mode = 'manual'; // manual | calculated | exam | attendance (the last two are filled by the server)
+  String? _exam; // the `exam:<id>` source picked
   String _how = 'formula'; // formula | weights (calculated columns only)
   String _type = 'number';
   String _missing = 'zero';
@@ -109,6 +110,10 @@ class _ColumnEditorState extends State<_ColumnEditor> {
   DlColumn? get _col => widget.column;
   bool get _isNew => _col == null;
   bool get _calc => _isNew ? _mode == 'calculated' : _col!.isCalculated;
+  bool get _linked => _isNew && (_mode == 'exam' || _mode == 'attendance');
+
+  /// A published exam has its column already: only a hidden one can be added again.
+  List<DlColumn> get _hiddenExams => widget.p.columns.where((c) => c.isHidden && (c.source ?? '').startsWith('exam:')).toList();
 
   @override
   void initState() {
@@ -233,9 +238,16 @@ class _ColumnEditorState extends State<_ColumnEditor> {
         'missing': _missing,
       };
     }
+    if (_mode == 'exam' && _isNew && _exam == null) return toast('w3_col_pick_exam'.tr, error: true);
     setState(() => _busy = true);
     String? err;
-    if (_isNew) {
+    if (_linked) {
+      err = await widget.p.createColumn({
+        'label': label,
+        'source': _mode == 'exam' ? _exam : 'attendance_count',
+        'visible_to_students': _visible,
+      });
+    } else if (_isNew) {
       err = await widget.p.createColumn({
         'label': label,
         'kind': _calc ? 'calculated' : 'custom',
@@ -320,10 +332,40 @@ class _ColumnEditorState extends State<_ColumnEditor> {
                   _how = 'weights';
                 }),
               ),
+              _SourceRadio(
+                icon: Icons.quiz_outlined,
+                title: 'w3_col_exam'.tr,
+                sub: 'w3_col_exam_sub'.tr,
+                selected: _mode == 'exam',
+                onTap: () => setState(() => _mode = 'exam'),
+              ),
+              _SourceRadio(
+                icon: Icons.schedule_rounded,
+                title: 'w3_col_att'.tr,
+                sub: 'w3_col_att_sub'.tr,
+                selected: _mode == 'attendance',
+                onTap: () => setState(() => _mode = 'attendance'),
+              ),
               ]),
               const SizedBox(height: AppSpace.md),
+              if (_mode == 'exam')
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                  child: _hiddenExams.isEmpty
+                      ? Text('w3_col_exams_shown'.tr, style: AppType.body(context).copyWith(color: c.textMedium))
+                      : AppDropdown<String>(
+                          key: const ValueKey('dl.col.exam'),
+                          value: _exam,
+                          hint: Text('w3_col_pick_exam'.tr),
+                          items: [for (final x in _hiddenExams) DropdownMenuItem(value: x.source, child: Text(x.label, overflow: TextOverflow.ellipsis))],
+                          onChanged: (v) => setState(() {
+                            _exam = v;
+                            if (_label.text.trim().isEmpty) _label.text = _hiddenExams.firstWhere((x) => x.source == v).label;
+                          }),
+                        ),
+                ),
             ],
-            if (!_calc && (_isNew || _col!.isCustom || _col!.isBuiltin)) ...[
+            if (!_calc && !_linked && (_isNew || _col!.isCustom || _col!.isBuiltin)) ...[
               if (_isNew)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -362,7 +404,7 @@ class _ColumnEditorState extends State<_ColumnEditor> {
                 value: _locked,
                 onChanged: (v) => setState(() => _locked = v),
               ),
-            if (!_isNew && !_col!.isBuiltin && !_locked)
+            if (!_isNew && (!_col!.isBuiltin || _col!.source == 'attendance_count') && !_locked)
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: TextButton.icon(

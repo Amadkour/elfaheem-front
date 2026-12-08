@@ -28,7 +28,6 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuRules;
 import '../../../support/fake_api.dart';
 import '../kit_golden_harness.dart';
 import 'sd_demo.dart';

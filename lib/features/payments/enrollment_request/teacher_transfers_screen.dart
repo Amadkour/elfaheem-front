@@ -34,6 +34,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/admin/approvals/admin_transfer_review.dart' show AdminTransferReview;
 import 'package:flutter_education_app/features/admin/sup/sup_parts_fin.dart' show finMoney;
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
+import 'package:flutter_education_app/core/plural.dart';
 
 class TeacherTransfersScreen extends StatefulWidget {
   const TeacherTransfersScreen({super.key});
@@ -65,6 +66,18 @@ class _TeacherTransfersScreenState extends State<TeacherTransfersScreen> {
   Widget build(BuildContext context) => _staff(context) ? const AdminTransferReview() : const _TransfersView();
 }
 
+/// How long a review takes: minutes, then hours, then days.
+String reviewTimeText(int minutes) {
+  if (minutes >= 48 * 60) {
+    return countText((minutes / 1440).round(), ar1: 'يوم', ar2: 'يومان', arFew: '{n} أيام', arMany: '{n} يومًا', en1: '1 day', en: '{n} days');
+  }
+  if (minutes >= 60) {
+    return countText((minutes / 60).round(), ar1: 'ساعة', ar2: 'ساعتان', arFew: '{n} ساعات', arMany: '{n} ساعة', en1: '1 hour', en: '{n} hours');
+  }
+  return countText(minutes < 1 ? 1 : minutes,
+      ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes');
+}
+
 class _TransfersView extends StatelessWidget {
   const _TransfersView();
 
@@ -93,6 +106,7 @@ class _TransfersView extends StatelessWidget {
             if (p.hasLoaded) AppHeroStat(value: appDigits('${p.items.length}'), label: 't1_hm_tr_waiting'.tr),
             if (p.hasLoaded && p.items.isNotEmpty && currencies.length == 1)
               AppHeroStat(value: finMoney(total, currencies.first), label: 't1_hm_tr_total'.tr),
+            if (p.avgReviewMinutes case final int m) AppHeroStat(value: reviewTimeText(m), label: 'w3_tr_avg'.tr),
           ],
         ),
         children: [

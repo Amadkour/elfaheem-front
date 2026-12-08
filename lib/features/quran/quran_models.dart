@@ -428,6 +428,7 @@ class QuranProgress {
     this.recent = const [],
     this.memorizedTotal = 0,
     this.totalAyahs = 6236,
+    this.recitationDays,
   });
 
   factory QuranProgress.fromJson(Object? body) {
@@ -449,8 +450,12 @@ class QuranProgress {
       recent: [for (final e in _maps(j['recent'])) QuranEntry.fromJson(e)],
       memorizedTotal: _int(j['memorized_total']) ?? 0,
       totalAyahs: _int(j['total_ayahs']) ?? 6236,
+      recitationDays: _int(j['recitation_days']),
     );
   }
+
+  /// The days with a recitation recorded; null when not sent.
+  final int? recitationDays;
 
   /// Surahs with any memorized ayah.
   final Map<int, QuranSurahProgress> surahs;

@@ -313,6 +313,12 @@ class _CoursePageState extends State<_CoursePage> {
 
   CourseProfileHub get _hub => widget.hub;
 
+  /// `course.teacher.years_experience` of the course profile.
+  int? get _hubTeacherYears {
+    final x = _hub.profile?.course['teacher'];
+    return x is Map ? (x['years_experience'] as num?)?.toInt() : null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -940,7 +946,7 @@ class _CoursePageState extends State<_CoursePage> {
       kindLabel: c.type == 'live' ? 'bk_kind_live_recorded'.tr : 'bk_kind_recorded'.tr,
       teacher: teacherName,
       teacherImageUrl: teacher?.imageUrl,
-      teacherYears: teacher?.teacherProfile?.experienceYears,
+      teacherYears: teacher?.teacherProfile?.experienceYears ?? _hubTeacherYears,
       teacherBio: teacher?.teacherProfile?.about,
       onTeacher: teacher == null ? null : () => openPersonProfile(context, teacher),
       lessonsCount: total,
@@ -1209,7 +1215,7 @@ class _CoursePageState extends State<_CoursePage> {
       grade: _subjectGrade(c),
       teacher: teacherName,
       teacherImageUrl: teacher?.imageUrl,
-      teacherYears: teacher?.teacherProfile?.experienceYears,
+      teacherYears: teacher?.teacherProfile?.experienceYears ?? _hubTeacherYears,
       teacherBio: teacher?.teacherProfile?.about,
       onTeacher: teacher == null ? null : () => openPersonProfile(context, teacher),
       mode: c.setup.isEmpty ? null : (c.setup.inPerson ? 'sb_subj_mode_inperson'.tr : 'sb_subj_mode_remote'.tr),

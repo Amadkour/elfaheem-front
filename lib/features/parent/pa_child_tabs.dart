@@ -351,7 +351,10 @@ List<Widget> paQuranStats(QuranProgress? p) => p == null
         AppHeroStat(value: appPercent(p.percent, decimals: p.percent > 0 && p.percent < 10 ? 1 : 0), label: paT('من المصحف', 'Of the Quran')),
         AppHeroStat(value: appNumber(p.memorizedTotal), label: paT('آية محفوظة', 'Ayahs memorized')),
         AppHeroStat(value: appNumber(p.surahsDone), label: paT('سورة كاملة', 'Whole surahs')),
-        AppHeroStat(value: appNumber(p.juzDone), label: paT('جزء كامل', 'Whole juz')),
+        if (p.recitationDays case final int d)
+          AppHeroStat(value: appNumber(d), label: paT('يوم تسميع', 'Recitation days'))
+        else
+          AppHeroStat(value: appNumber(p.juzDone), label: paT('جزء كامل', 'Whole juz')),
       ];
 
 DateTime? _utc(String? iso) {

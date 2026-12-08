@@ -13,12 +13,19 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'pa_kit.dart';
 import 'parent_overview.dart' show parentUtc;
 import 'parent_widgets.dart' show plDate;
+import 'package:flutter_education_app/features/attendance/student_ui/student_attend_view.dart' show kStudentLateAfterMinutes, studentLateLabel;
 
 enum PaEventKind { attended, missed, exam, homework }
 
 /// One dated thing in a course.
 class PaCourseEvent {
-  const PaCourseEvent({required this.kind, required this.title, required this.at, this.courseId, this.minutes, this.percent, this.passed, this.marks, this.total});
+  const PaCourseEvent({required this.kind, required this.title, required this.at, this.courseId, this.minutes, this.percent, this.passed, this.marks, this.total, this.late = 0, this.onTime});
+
+  /// Minutes late to the class (0 = on time or not measured).
+  final int late;
+
+  /// Homework: handed in before its date; null without one.
+  final bool? onTime;
 
   final PaEventKind kind;
   final String title;
@@ -60,6 +67,8 @@ class PaActivity {
         passed: r['passed'] is bool ? r['passed'] as bool : null,
         marks: _dbl(r['marks']),
         total: _dbl(r['total']),
+        late: kind == PaEventKind.attended ? (r['late_minutes'] as num?)?.toInt() ?? 0 : 0,
+        onTime: r['on_time'] is bool ? r['on_time'] as bool : null,
       ));
     }
 
@@ -126,10 +135,12 @@ class PaTimeline extends StatelessWidget {
   Widget? _tag(PaCourseEvent e) {
     switch (e.kind) {
       case PaEventKind.attended:
+        if (e.late > kStudentLateAfterMinutes) return AppStatusBadge(label: studentLateLabel(e.late), tone: AppTone.warning);
         return AppStatusBadge(label: paT('حاضر', 'Present'), tone: AppTone.success);
       case PaEventKind.missed:
         return AppStatusBadge(label: paT('غياب', 'Absent'), tone: AppTone.danger);
       case PaEventKind.homework:
+        if (e.onTime == false) return AppStatusBadge(label: paT('سُلِّم متأخرًا', 'Handed in late'), tone: AppTone.warning);
         return AppStatusBadge(label: paT('مُسلَّم', 'Handed in'), tone: AppTone.success);
       case PaEventKind.exam:
         final p = e.percent;

@@ -19,6 +19,7 @@ import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoin
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/features/attendance/analysis/teacher/attendance_model.dart' show FullAttendance;
+import 'package:flutter_education_app/core/plural.dart';
 
 /// `'key'.tr` with `{name}` placeholders filled.
 String sbAttTr(String key, [Map<String, String> args = const {}]) {
@@ -32,7 +33,10 @@ enum StudentAttendStatus { present, late, absent }
 
 /// One row of "سجل حضوري".
 class StudentAttendRow {
-  const StudentAttendRow({required this.lesson, required this.status, this.at});
+  const StudentAttendRow({required this.lesson, required this.status, this.at, this.lateMinutes});
+
+  /// How late, when the server measured it.
+  final int? lateMinutes;
 
   final String lesson;
   final DateTime? at;
@@ -60,6 +64,12 @@ int? studentAttendPercent(List<StudentAttendRow> rows) {
 /// A check-in this many minutes after the class started reads "متأخر".
 const int kStudentLateAfterMinutes = 10;
 
+/// "متأخر", with the minutes when they are known.
+String studentLateLabel(int? minutes) => minutes == null || minutes <= 0
+    ? 'sb_att_late'.tr
+    : countText(minutes,
+        ar1: 'متأخر دقيقة', ar2: 'متأخر دقيقتين', arFew: 'متأخر {n} دقائق', arMany: 'متأخر {n} دقيقة', en1: '1 min late', en: '{n} min late');
+
 /// The student's rows from `course_attendance/me`, newest first.
 List<StudentAttendRow> studentAttendRows(List<FullAttendance> list, {DateTime? now}) {
   final at = (now ?? DateTime.now()).toUtc();
@@ -69,16 +79,17 @@ List<StudentAttendRow> studentAttendRows(List<FullAttendance> list, {DateTime? n
     if (when != null && when.isAfter(at)) continue; // a class still to come is not a row yet
     final me = f.attendance.isEmpty ? null : f.attendance.first;
     final present = me?.isPresent ?? false;
-    final late = present &&
-        when != null &&
-        me?.checkIn != null &&
-        me!.checkIn!.toUtc().difference(when).inMinutes > kStudentLateAfterMinutes;
+    // the server's own measure first, else the check-in against the class's start
+    final minutes = me?.lateMinutes ??
+        (when == null || me?.checkIn == null ? null : me!.checkIn!.toUtc().difference(when).inMinutes);
+    final late = present && minutes != null && minutes > kStudentLateAfterMinutes;
     rows.add((
       when,
       StudentAttendRow(
         lesson: f.sessions.name,
         at: when,
         status: !present ? StudentAttendStatus.absent : (late ? StudentAttendStatus.late : StudentAttendStatus.present),
+        lateMinutes: late ? me?.lateMinutes : null,
       ),
     ));
   }
@@ -411,7 +422,7 @@ class _Row extends StatelessWidget {
     final at = row.at;
     final (String label, AppTone tone) = switch (row.status) {
       StudentAttendStatus.present => ('sb_att_present'.tr, AppTone.success),
-      StudentAttendStatus.late => ('sb_att_late'.tr, AppTone.warning),
+      StudentAttendStatus.late => (studentLateLabel(row.lateMinutes), AppTone.warning),
       StudentAttendStatus.absent => ('sb_att_absent'.tr, AppTone.danger),
     };
     return ConstrainedBox(

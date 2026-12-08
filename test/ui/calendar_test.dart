@@ -123,6 +123,8 @@ class FakeCalendarApi implements CalendarApi {
   @override
   Future acceptProposal(int id, int attendeeId) async => meetingDetail(id);
   @override
+  Future ignoreProposal(int id, int attendeeId) async => meetingDetail(id);
+  @override
   Future busy(Map<String, dynamic> body) async => {
         'busy': [
           for (var i = 0; i < 6; i++)

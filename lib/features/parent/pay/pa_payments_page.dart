@@ -34,6 +34,7 @@ import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import '../pa_kit.dart';
+import 'package:flutter_education_app/features/home/student/record/student_record_pages.dart' show payCovers;
 
 /// The kill switch of the parent's payments and invoices.
 const kParentPaymentsKey = 'parent.payments';
@@ -52,6 +53,7 @@ class PaPayment {
     required this.status,
     this.method = '',
     this.courseId,
+    this.covers,
     this.courseName = '',
     this.at,
     this.currency = '',
@@ -62,6 +64,9 @@ class PaPayment {
 
   final int id;
   final double amount;
+
+  /// The period it paid for, in words; null when not kept.
+  final String? covers;
   final String status, method, currency, transactionId, courseName, invoiceNumber;
   final int? courseId;
   final DateTime? at;
@@ -86,6 +91,7 @@ class PaPayment {
       courseId: (v['course_id'] as num?)?.toInt(),
       courseName: '${v['course_name'] ?? ''}',
       at: _utc(v['paid_at'] ?? v['created_at']),
+      covers: payCovers(Map<String, dynamic>.from(v)),
       currency: '${v['currency'] ?? meta['currency'] ?? ''}',
       transactionId: '${v['transaction_id'] ?? ''}',
       hasInvoice: v['has_invoice'] == true,
@@ -608,6 +614,7 @@ class _PaymentRow extends StatelessWidget {
     ]);
     final what = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(item, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+      if (p.covers case final String covers) Text(covers, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
       if (kid != null) ...[const SizedBox(height: AppSpace.xxs), _KidTag(kid: kid!)],
     ]);
     final amount = Text(_money(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700));

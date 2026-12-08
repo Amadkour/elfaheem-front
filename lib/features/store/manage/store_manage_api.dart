@@ -288,7 +288,10 @@ class StoreOrderRow {
 
 /// A page of rows.
 class StorePage<T> {
-  const StorePage(this.items, this.total, this.hasMore, {this.summary = const {}});
+  const StorePage(this.items, this.total, this.hasMore, {this.summary = const {}, this.income = const []});
+
+  /// The seller's own income by card (optional `income`, first page): {currency, amount, sales}.
+  final List<Map<String, dynamic>> income;
 
   /// The orders' figures (optional `summary`): orders_30d, sales {currency: amount}, points_spent, needs_refund.
   final Map<String, dynamic> summary;
@@ -339,7 +342,8 @@ class StoreManageApi {
         quiet: true);
     if (!r.ok) return (null, r.code ?? 'error');
     final m = r.map;
-    return (StorePage([for (final i in asMapList(m['items'])) StoreManageItem.from(i)], asInt(m['total']), asBool(m['has_more'])), null);
+    return (StorePage([for (final i in asMapList(m['items'])) StoreManageItem.from(i)], asInt(m['total']), asBool(m['has_more']),
+        income: asMapList(m['income'])), null);
   }
 
   Future<StoreManageItem?> item(int id) async {

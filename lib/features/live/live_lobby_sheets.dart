@@ -1388,6 +1388,10 @@ class ShareLinkBody extends StatelessWidget {
               style: AppType.row(context),
             ),
           ),
+          if (liveLinkUsesText(l.uses, l.lastUsedAt) case final String used) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(used, key: const ValueKey('share_link.uses'), style: AppType.label(context).copyWith(color: bc.ink)),
+          ],
           if (l.seriesId != null) ...[
             const SizedBox(height: AppSpace.sm),
             Row(key: const ValueKey('share_link.series'), crossAxisAlignment: CrossAxisAlignment.start, children: [

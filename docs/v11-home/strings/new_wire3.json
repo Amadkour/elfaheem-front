@@ -266,5 +266,101 @@
  "w3_new_badge": {
   "en": "A new badge",
   "ar": "شارة جديدة"
+ },
+ "w3_free_slots": {
+  "en": "Times everyone is free:",
+  "ar": "أوقات يكون الجميع متاحين فيها:"
+ },
+ "w3_proposal_ignore": {
+  "en": "Ignore",
+  "ar": "تجاهل"
+ },
+ "w3_proposal_ignored": {
+  "en": "The time stays, and they are asked again",
+  "ar": "بقي الموعد كما هو، وسيُسأل المدعو من جديد"
+ },
+ "w3_book_taken": {
+  "en": "Enrolled",
+  "ar": "مشترك فيها"
+ },
+ "w3_book_none": {
+  "en": "No teacher now",
+  "ar": "لا معلم متاح الآن"
+ },
+ "pl_alert_title_subscription_ending": {
+  "en": "Subscription ending",
+  "ar": "الاشتراك على وشك الانتهاء"
+ },
+ "pl_alert_text_subscription_ending": {
+  "en": "The subscription ends soon. Days left: {days}.",
+  "ar": "ينتهي الاشتراك قريبًا. الأيام المتبقية: {days}."
+ },
+ "w3_tp_title": {
+  "en": "Your teacher profile",
+  "ar": "ملفك كمعلم"
+ },
+ "w3_tp_pending": {
+  "en": "Under review",
+  "ar": "قيد المراجعة"
+ },
+ "w3_tp_rejected": {
+  "en": "Needs changes",
+  "ar": "يحتاج إلى تعديل"
+ },
+ "w3_tp_pending_sub": {
+  "en": "We are reviewing your documents. You can prepare your course as a draft until you are approved.",
+  "ar": "نراجع مستنداتك الآن، ويمكنك تجهيز دورتك كمسودة حتى يصلك القبول."
+ },
+ "w3_tp_rejected_sub": {
+  "en": "Your profile was not approved. Open it to see the reason, then send it again.",
+  "ar": "لم يُقبل ملفك. افتحه لمعرفة السبب ثم أرسله من جديد."
+ },
+ "w3_tp_open": {
+  "en": "Open my teacher profile",
+  "ar": "افتح ملفي كمعلم"
+ },
+ "w3_tr_none": {
+  "en": "No receipts are waiting",
+  "ar": "لا توجد إيصالات بانتظارك"
+ },
+ "w3_tr_waiting": {
+  "en": "Receipts waiting for you",
+  "ar": "إيصالات تنتظر تأكيدك"
+ },
+ "w3_tr_avg": {
+  "en": "Your average review time",
+  "ar": "متوسط وقت مراجعتك"
+ },
+ "w3_col_pick_exam": {
+  "en": "Choose the exam",
+  "ar": "اختر الاختبار"
+ },
+ "w3_col_exam": {
+  "en": "From an exam",
+  "ar": "من الاختبارات"
+ },
+ "w3_col_exam_sub": {
+  "en": "The mark of one exam",
+  "ar": "درجة اختبار معيّن"
+ },
+ "w3_col_att": {
+  "en": "From attendance",
+  "ar": "من الحضور"
+ },
+ "w3_col_att_sub": {
+  "en": "How many lessons each student attended",
+  "ar": "عدد الحصص التي حضرها الطالب"
+ },
+ "w3_col_exams_shown": {
+  "en": "Every published exam already has its column in the table",
+  "ar": "كل اختبار منشور له عمود في الجدول بالفعل"
+ },
+ "w3_auto_title": {
+  "en": "Automatic sending",
+  "ar": "الإرسال التلقائي"
+ },
+ "w3_auto_sub": {
+  "en": "The student gets the certificate on reaching 100%, without asking for it.",
+  "ar": "يحصل الطالب على شهادته تلقائيًا عند إكمال الدورة دون أن يطلبها."
  }
 }

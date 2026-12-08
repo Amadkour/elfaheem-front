@@ -27,7 +27,15 @@ class TeacherHomeExtra {
     this.liveNowKnown = false,
     this.todo,
     this.onboarding = const [],
+    this.transfers,
+    this.review,
   });
+
+  /// `pending_transfers`: the bank-transfer receipts waiting for the teacher; null on an older server.
+  final TeacherPendingTransfers? transfers;
+
+  /// `profile_review`: the teacher's own profile while the team reviews it (or refused it); null once approved.
+  final TeacherProfileReview? review;
 
   /// `todo` (D-303): the automatic to-do list's top items + counts + states; null on an older server or when the
   /// super admin switched it off (teacher_home.todo) → the home draws the "Needs you" pills as before.
@@ -80,6 +88,8 @@ class TeacherHomeExtra {
         liveNowKnown: liveNowKnown,
         todo: todo,
         onboarding: onboarding,
+        transfers: transfers,
+        review: review,
       );
 
   factory TeacherHomeExtra.fromJson(Map<String, dynamic> j) {
@@ -116,7 +126,44 @@ class TeacherHomeExtra {
       liveNowKnown: j['live_now'] is List,
       todo: j['todo'] is Map ? TodoList.fromJson(j['todo']) : null,
       onboarding: [for (final x in j['onboarding'] is List ? j['onboarding'] as List : const []) MeOnboardingItem.fromJson(x)].whereType<MeOnboardingItem>().toList(),
+      transfers: TeacherPendingTransfers.fromJson(j['pending_transfers']),
+      review: TeacherProfileReview.fromJson(j['profile_review']),
     );
+  }
+}
+
+/// The bank-transfer receipts waiting for the teacher: how many, their sum (one currency only), the first names.
+class TeacherPendingTransfers {
+  const TeacherPendingTransfers({required this.count, this.sum, this.currency, this.names = const []});
+
+  final int count;
+  final double? sum;
+  final String? currency;
+  final List<String> names;
+
+  static TeacherPendingTransfers? fromJson(Object? j) {
+    if (j is! Map || j['count'] is! num) return null;
+    return TeacherPendingTransfers(
+      count: (j['count'] as num).toInt(),
+      sum: (j['sum'] as num?)?.toDouble(),
+      currency: j['currency']?.toString(),
+      names: [for (final n in j['names'] is List ? j['names'] as List : const []) if (n is String && n.trim().isNotEmpty) n.trim()],
+    );
+  }
+}
+
+/// The team's review of the teacher's own profile.
+class TeacherProfileReview {
+  const TeacherProfileReview({required this.rejected, this.progress});
+
+  final bool rejected;
+
+  /// The share of the documents the team reviewed, 0..100; null without documents.
+  final int? progress;
+
+  static TeacherProfileReview? fromJson(Object? j) {
+    if (j is! Map || (j['status'] != 'pending' && j['status'] != 'rejected')) return null;
+    return TeacherProfileReview(rejected: j['status'] == 'rejected', progress: (j['progress'] as num?)?.toInt());
   }
 }
 

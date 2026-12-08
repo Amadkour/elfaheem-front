@@ -52,6 +52,7 @@ IconData _typeIcon(String t) {
     case 'inactive_long':
       return Icons.pause_circle_outline_rounded;
     case 'course_expiring':
+    case 'subscription_ending':
       return Icons.hourglass_bottom_rounded;
     default:
       return Icons.bookmark_outline_rounded; // weak_backlog
