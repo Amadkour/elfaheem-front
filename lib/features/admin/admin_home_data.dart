@@ -17,6 +17,7 @@
 // 30-vs-30 needs a 60-row series (open point in docs/polish/dashboards.md).
 library;
 
+import 'package:flutter_education_app/config/app_config.dart';
 import 'admin_common.dart' show asBool, asDouble, asInt, asMap, asMapList, asStr;
 
 /// Percent change of the second half of [values] against the first half (null without a base).
@@ -61,7 +62,7 @@ class AdminAssistantHealth {
   String get noAnswerText => noAnswerRate == null ? '—' : '${(noAnswerRate! * 100).round()}%';
 
   /// "850 ms" / "12.4 s" / "—".
-  String get p50Text => p50Ms == null ? '—' : (p50Ms! < 1000 ? '$p50Ms ms' : '${(p50Ms! / 1000).toStringAsFixed(1)} s');
+  String get p50Text => p50Ms == null ? '—' : (p50Ms! < 1000 ? '$p50Ms ${AppConfig.lang == 'ar' ? 'مللي ث' : 'ms'}' : '${(p50Ms! / 1000).toStringAsFixed(1)} ${AppConfig.lang == 'ar' ? 'ث' : 's'}');
 }
 
 class AdminDayPoint {

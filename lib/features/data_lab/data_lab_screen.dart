@@ -351,7 +351,7 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
               ]),
             ),
             const SizedBox(width: AppSpace.xs),
-            const HelpInfoButton(pageId: 'teacher.data_lab'),
+            const HelpInfoButton(pageId: 'teacher.data_lab', onHero: true),
             if (wide) ...[
               const SizedBox(width: AppSpace.xs),
               AppButton.secondary(
