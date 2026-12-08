@@ -257,7 +257,7 @@ class GameFinishView extends StatelessWidget {
               ),
             ],
             for (final (key, e) in [
-              if (levelUp != null) ('games.finish.levelUp', (icon: Icons.trending_up_rounded, label: levelUp!)),
+              if (levelUp != null) ('games.finish.levelUp', (icon: Icons.keyboard_double_arrow_up_rounded, label: levelUp!)),
               if (upgrade != null) ('games.finish.upgrade', upgrade!),
             ]) ...[
               const SizedBox(height: AppSpace.sm + AppSpace.hair),

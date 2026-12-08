@@ -25,8 +25,8 @@
 // 60 fps: no components; everything is fixed pools (obstacles, coins, 120 particles, 6 pops), three sprite sheets (the
 // owl and the things once a size, the signs once a step) and four tiles of scenery. `step` allocates nothing except on an
 // event; the words of a step are laid out and drawn while the owl is still on the road to them, one sign a frame
-// ([_signJobs]): all of them in the frame a step starts was a tick of 50 ms in the test VM. The images are drawn again after the app
-// comes back (a phone may drop its textures).
+// ([_signJobs]). The images are drawn again after the app comes
+// back (a phone may drop its textures).
 //
 // Reduce motion: the hills stand still, no particles, squash, shake, freeze or finale, 28 % slower. It is still played.
 library;

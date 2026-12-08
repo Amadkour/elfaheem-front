@@ -523,7 +523,7 @@ class HubMixStepView extends StatelessWidget {
             const SizedBox(height: AppSpace.md),
             AppButton.hot(key: const ValueKey('games.mix.next'), label: 'hub_mix_go'.tr, glyph: 'playtri', expand: true, onPressed: onStart),
             const SizedBox(height: AppSpace.xs),
-            Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, children: [
+            Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
               AppButton.ghost(key: const ValueKey('games.mix.skip'), label: 'hub_mix_skip'.tr, onPressed: onSkip),
               AppButton.ghost(key: const ValueKey('games.mix.stop'), label: 'hub_mix_stop'.tr, onPressed: onStop),
             ]),
@@ -624,8 +624,8 @@ class HubMixRounds extends StatelessWidget {
             const SizedBox(width: AppSpace.sm),
             switch (r.state) {
               HubRoundState.done => Text(appDigits(gt('s9_x_of_y', {'a': r.score, 'b': r.max})), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
-              HubRoundState.failed => Flexible(child: Text('hub_mix_row_failed'.tr, textAlign: TextAlign.end, style: quiet)),
-              _ => Flexible(child: Text('hub_mix_row_skipped'.tr, textAlign: TextAlign.end, style: quiet)),
+              HubRoundState.failed => Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: Text('hub_mix_row_failed'.tr, textAlign: TextAlign.end, style: quiet))),
+              _ => Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: Text('hub_mix_row_skipped'.tr, textAlign: TextAlign.end, style: quiet))),
             },
           ]),
         ),

@@ -184,7 +184,8 @@ class _FlameHostState extends State<FlameHost> with WidgetsBindingObserver {
   void _apply() {
     final game = widget.game;
     if (_appActive && _routeActive && !(widget.session?.paused ?? false)) {
-      game.resumeEngine();
+      // every answer comes through here: a game that draws its images again on a resume must not do it while it runs
+      if (game.paused) game.resumeEngine();
     } else {
       game.pauseEngine();
     }
