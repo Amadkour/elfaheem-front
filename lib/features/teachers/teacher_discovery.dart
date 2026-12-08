@@ -822,7 +822,7 @@ class TeacherProfileView extends StatelessWidget {
           ? null
           : Row(mainAxisSize: MainAxisSize.min, children: [
               if (onMessage != null)
-                Flexible(child: AppChip(key: const ValueKey('teacher.message'), label: t('راسله', 'Message'), icon: Icons.chat_bubble_outline_rounded, onHero: true, onTap: onMessage)),
+                Flexible(child: AppChip(key: const ValueKey('teacher.message'), label: t('مراسلة', 'Message'), icon: Icons.chat_bubble_outline_rounded, onHero: true, onTap: onMessage)),
               if (onMessage != null && onFavorite != null) const SizedBox(width: AppSpace.xs),
               if (onFavorite != null)
                 Semantics(
@@ -851,7 +851,7 @@ class TeacherProfileView extends StatelessWidget {
       ],
     );
     final packages = AppCard(
-      title: t('باقاته', 'Packages'),
+      title: t('الباقات', 'Packages'),
       action: Align(
           alignment: AlignmentDirectional.centerEnd,
           child: Text(t('المقاعد محدودة', 'Seats are limited'), style: AppType.meta(context).copyWith(color: c.textMedium))),
