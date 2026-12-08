@@ -26,6 +26,7 @@ import '../../admin/admin_money_p8.dart' show showRefundSheet;
 import '../../admin/admin_page.dart';
 import '../../help/help_info_button.dart';
 import '../../profile/teacher/t2_frame.dart';
+import '../../profile/teacher/t2b_parts.dart' show T2bHeroFigures;
 import '../../admin/sup/sup_kit.dart';
 import '../../admin/sup/sup_parts_fin.dart';
 import '../../admin/sup/sup_parts_k.dart' show showSupReason;
@@ -102,12 +103,21 @@ class StoreItemsPaneState extends State<StoreItemsPane> {
     load();
   }
 
+  final _editorKey = GlobalKey();
+
   void _open(StoreManageItem? it, bool wide) {
-    if (wide) {
+    if (wide || widget.teacherHero) {
       setState(() {
         _openId = it?.id;
         _creating = it == null;
       });
+      // a phone has the editor under the list (Tea2Money store): bring it into view
+      if (!wide) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final at = _editorKey.currentContext;
+          if (mounted && at != null) Scrollable.ensureVisible(at, duration: AppMotion.of(context).slow, curve: AppMotion.curve);
+        });
+      }
       return;
     }
     Navigator.of(context).push(MaterialPageRoute(
@@ -123,30 +133,32 @@ class StoreItemsPaneState extends State<StoreItemsPane> {
         final published = _items.where((x) => x.status == 'published').length;
         final sold = _items.fold<int>(0, (n, x) => n + x.salesCount);
         final newItem = AppButton.hot(label: t('عنصر جديد', 'New item'), icon: Icons.add_rounded, onPressed: () => _open(null, wide));
+        final stats = _items.isEmpty
+            ? const <AppHeroStat>[]
+            : [
+                AppHeroStat(value: appNumber(_items.length), label: t('عناصر', 'Items')),
+                AppHeroStat(value: appNumber(published), label: t('منشورة', 'Published')),
+                AppHeroStat(value: appNumber(sold), label: t('نسخة مباعة', 'Copies sold')),
+                if (_income.isNotEmpty)
+                  AppHeroStat(
+                    value: [for (final x in _income.take(2)) finMoney(asDouble(x['amount']), '${x['currency'] ?? ''}')].join(' + '),
+                    label: t('دخل المتجر', 'Store income'),
+                  ),
+              ];
         final hero = AppHero(
           title: t('ملخصاتك وبنوك أسئلتك للبيع', 'Your summaries and question banks for sale'),
           subtitle: t('كتب وملخصات ومذكرات تبيعها للطلاب.', 'Books, summaries and notes you sell to students.'),
           headAction: wide ? newItem : null,
           actions: [if (!wide) newItem],
-          stats: _items.isEmpty
-              ? const []
-              : [
-                  AppHeroStat(value: appNumber(_items.length), label: t('عناصر', 'Items')),
-                  AppHeroStat(value: appNumber(published), label: t('منشورة', 'Published')),
-                  AppHeroStat(value: appNumber(sold), label: t('نسخة مباعة', 'Copies sold')),
-                  if (_income.isNotEmpty)
-                    AppHeroStat(
-                      value: [for (final x in _income.take(2)) finMoney(asDouble(x['amount']), '${x['currency'] ?? ''}')].join(' + '),
-                      label: t('دخل المتجر', 'Store income'),
-                    ),
-                ],
+          // one row of small tiles on a phone
+          bottom: stats.isEmpty ? null : T2bHeroFigures(stats: stats),
         );
         final list = AppCard(
           child: StoreItemsListBody(
             items: _items,
             status: _status,
             loading: _loading,
-            selectedId: wide ? _openId : null,
+            selectedId: _openId,
             onStatus: (s) => setState(() => _status = s),
             onOpen: (it) => _open(it, wide),
             onNew: () => _open(null, wide),
@@ -168,9 +180,10 @@ class StoreItemsPaneState extends State<StoreItemsPane> {
           child: T2HeroScroll(hero: hero, children: [
             if (_error != null && _items.isEmpty)
               AppCard(child: _errorState())
-            else if (!wide)
-              list
-            else
+            else if (!wide) ...[
+              list,
+              if (open != null || _creating) KeyedSubtree(key: _editorKey, child: editor),
+            ] else
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(flex: 2, child: list),
                 AppSpace.gapLg,

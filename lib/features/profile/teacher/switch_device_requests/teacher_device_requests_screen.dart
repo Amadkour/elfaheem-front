@@ -16,7 +16,9 @@ import 'package:flutter_education_app/features/sessions/teacher/students/course_
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_chip.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart' show T2bHeroFigures;
 
 class TeacherDeviceRequestsScreen extends StatefulWidget {
   const TeacherDeviceRequestsScreen({super.key});
@@ -74,8 +76,9 @@ class _View extends StatelessWidget {
         if (p.items.isEmpty)
           AppCard(child: AppEmpty(icon: Icons.phonelink_rounded, title: 'no_pending_requests'.tr))
         else ...[
+          _Cards(items: p.items),
+          // the swipe is the app's own shortcut: named once, under the requests
           SwipeHintBanner(key: const ValueKey('device_requests.hint'), count: p.items.length),
-          for (final item in p.items) _Card(key: ValueKey(item.id), item: item),
         ],
       ];
     }
@@ -83,11 +86,18 @@ class _View extends StatelessWidget {
     return T2HeroPage(
       pageKey: const ValueKey('device_requests'),
       title: title,
-      width: AppWidth.reading,
       onRefresh: p.load,
       hero: AppHero(
         title: title,
-        stats: p.hasLoaded ? [AppHeroStat(value: '${p.pendingCount}', label: 't2_dev_waiting'.tr)] : const [],
+        subtitle: 'left_dev_sub'.tr,
+        // a count the server does not send draws nothing
+        bottom: p.hasLoaded
+            ? T2bHeroFigures(columns: 4, stats: [
+                AppHeroStat(value: '${p.pendingCount}', label: 't2_dev_waiting'.tr),
+                if (p.approvedMonth != null) AppHeroStat(value: '${p.approvedMonth}', label: 'left_dev_approved'.tr),
+                if (p.rejectedMonth != null) AppHeroStat(value: '${p.rejectedMonth}', label: 'left_dev_rejected'.tr),
+              ])
+            : null,
       ),
       children: body,
     );
@@ -117,10 +127,46 @@ class _LimitNote extends StatelessWidget {
   }
 }
 
-class _Card extends StatelessWidget {
+/// The requests: two columns from 900 px (Tea2Account), one under the other below.
+class _Cards extends StatelessWidget {
+  const _Cards({required this.items});
+
+  final List<DeviceSwitchItem> items;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        Widget column(Iterable<DeviceSwitchItem> list) =>
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final x in list) _Card(key: ValueKey(x.id), item: x)]);
+        if (box.maxWidth < 900) return column(items);
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: column([for (final (i, x) in items.indexed) if (i.isEven) x])),
+          const SizedBox(width: AppSpace.md),
+          Expanded(child: column([for (final (i, x) in items.indexed) if (i.isOdd) x])),
+        ]);
+      });
+}
+
+class _Card extends StatefulWidget {
   final DeviceSwitchItem item;
 
   const _Card({super.key, required this.item});
+
+  @override
+  State<_Card> createState() => _CardState();
+}
+
+class _CardState extends State<_Card> {
+  DeviceSwitchItem get item => widget.item;
+
+  /// Reject was pressed: the reason is written on the card (a swipe asks for it in a dialog).
+  bool _rejecting = false;
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
 
   static List<String> get _quickReasons => [
     'device_reason_monthly_limit'.tr,
@@ -141,13 +187,15 @@ class _Card extends StatelessWidget {
   Future<bool> _reject(BuildContext context) async {
     final p = context.read<TeacherDeviceRequestsProvider>();
 
-    final reason = await showReasonDialog(
-      context,
-      title: 'rejection_reason_title'.tr,
-      hint: 'optional'.tr,
-      requireReason: false,
-      quickReasons: _quickReasons,
-    );
+    final reason = _rejecting
+        ? _reason.text.trim()
+        : await showReasonDialog(
+            context,
+            title: 'rejection_reason_title'.tr,
+            hint: 'optional'.tr,
+            requireReason: false,
+            quickReasons: _quickReasons,
+          );
     if (reason == null) return false; // cancelled → card springs back
 
     final ok = await p.reject(item.id, reason);
@@ -204,73 +252,134 @@ class _Card extends StatelessWidget {
                           Text(_when()!, style: AppType.meta(context)),
                         ],
                       ]),
-                      // the student and the course open their detail where the server allows it (D-290)
-                      if (item.studentId != null || item.courseId != null)
-                        Wrap(spacing: AppSpace.xs, children: [
-                          if (item.studentId != null)
-                            EntityGuardedChip(EntityRef(EntityKind.student, item.studentId!, label: item.studentName)),
-                          if (item.courseId != null)
-                            EntityGuardedChip(EntityRef(EntityKind.course, item.courseId!, label: item.courseName ?? '')),
-                        ])
-                      else if (item.courseName != null) ...[
-                        const SizedBox(height: AppSpace.xxs / 2),
-                        Text(
-                          item.courseName!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.meta(context),
-                        ),
-                      ],
+                      if (item.studentLevel != null) Text(item.studentLevel!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
                     ],
                   ),
                 ),
               ],
             ),
             const SizedBox(height: AppSpace.md),
-
-            // ── Request details: an inset well (the input tone), no tinted wash ──
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppSpace.sm),
-              decoration: BoxDecoration(
-                color: c.kit.well,
-                borderRadius: BorderRadius.circular(AppRadius.tile),
-                border: Border.all(color: c.kit.line, width: AppBorder.strong),
-              ),
-              child: Column(
-                children: [
-                  // the new device as the well's headline (Tea2Account devices): a tinted glyph box, its name large
-                  Row(children: [
-                    AppIconBox(glyph: 'phone', tone: c.kit.primaryTone),
-                    const SizedBox(width: AppSpace.sm),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                        Text('new_device'.tr, style: AppType.meta(context)),
-                        Text(item.newDeviceName ?? 'unknown_value'.tr,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
-                      ]),
-                    ),
-                  ]),
-                  if (item.studentPhone?.isNotEmpty ?? false) ...[
-                    const SizedBox(height: AppSpace.xs),
-                    RequestInfoRow(
-                      icon: Icons.phone_outlined,
-                      label: 'student_phone_label'.tr,
-                      value: item.studentPhone!,
-                      copyable: true,
-                    ),
-                  ],
-                ],
-              ),
-            ),
+            DeviceChangePath(from: item.oldDeviceName, to: item.newDeviceName ?? 'unknown_value'.tr),
+            if (item.note != null) ...[
+              const SizedBox(height: AppSpace.sm),
+              Text(item.note!, style: AppType.body(context).copyWith(color: c.textMedium)),
+            ],
             const SizedBox(height: AppSpace.xs),
-
-            RequestActionButtons(key: const ValueKey('device_requests.actions'), ctl: ctl, approveLabel: 'request_approve'.tr),
+            // the student and the course open their detail where the server allows it (D-290)
+            Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              if (item.courseId != null)
+                EntityGuardedChip(EntityRef(EntityKind.course, item.courseId!, label: item.courseName ?? ''))
+              else if (item.courseName != null)
+                Text('left_dev_course'.tr.replaceAll('{name}', item.courseName!), style: AppType.meta(context)),
+              if (item.studentId != null)
+                EntityGuardedChip(EntityRef(EntityKind.student, item.studentId!, label: 'left_dev_student'.tr)),
+            ]),
+            if (item.studentPhone?.isNotEmpty ?? false) ...[
+              const SizedBox(height: AppSpace.xs),
+              RequestInfoRow(
+                icon: Icons.phone_outlined,
+                label: 'student_phone_label'.tr,
+                value: item.studentPhone!,
+                copyable: true,
+              ),
+            ],
+            const SizedBox(height: AppSpace.sm),
+            if (_rejecting) ...[
+              AppField(
+                key: const ValueKey('device_requests.reason'),
+                controller: _reason,
+                label: 'left_dev_reason'.tr,
+              ),
+              const SizedBox(height: AppSpace.xs),
+              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+                for (final q in _quickReasons)
+                  AppChip(label: q, selected: _reason.text.trim() == q, onTap: () => setState(() => _reason.text = q)),
+              ]),
+              const SizedBox(height: AppSpace.sm),
+              Row(children: [
+                Expanded(
+                  child: AppButton.danger(
+                    key: const ValueKey('device_requests.reject.confirm'),
+                    dangerOutline: true,
+                    expand: true,
+                    busy: ctl.busy,
+                    onPressed: ctl.reject,
+                    label: 'left_dev_reject_confirm'.tr,
+                  ),
+                ),
+                AppSpace.gapSm,
+                Expanded(
+                  child: AppButton.secondary(
+                    expand: true,
+                    onPressed: ctl.busy ? null : () => setState(() => _rejecting = false),
+                    label: 'left_dev_reject_back'.tr,
+                  ),
+                ),
+              ]),
+            ] else
+              RequestActionButtons(
+                key: const ValueKey('device_requests.actions'),
+                ctl: SwipeCardController(busy: ctl.busy, approve: ctl.approve, reject: () async => setState(() => _rejecting = true)),
+                approveLabel: 'request_approve'.tr,
+              ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "iPhone 12 to iPhone 15" in a well (Tea2Account `.dv-path`): the old device only when the server knows it.
+class DeviceChangePath extends StatelessWidget {
+  const DeviceChangePath({super.key, this.from, required this.to});
+
+  final String? from;
+  final String to;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget device(String name, KitTone? tone, {String? label}) => Row(mainAxisSize: MainAxisSize.min, children: [
+          tone == null
+              ? Container(
+                  width: AppDashSize.glyph,
+                  height: AppDashSize.glyph,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: c.kit.line, borderRadius: BorderRadius.circular(AppRadius.control)),
+                  child: KitLineIcon('phone', size: AppIconSize.md, color: c.textMedium),
+                )
+              : AppIconBox(glyph: 'phone', tone: tone),
+          const SizedBox(width: AppSpace.xs),
+          Flexible(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              if (label != null) Text(label, style: AppType.meta(context)),
+              Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+            ]),
+          ),
+        ]);
+    final old = from;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.kit.well,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.kit.line, width: AppBorder.strong),
+      ),
+      child: old == null
+          ? device(to, AppAreaScope.of(context).tone, label: 'new_device'.tr)
+          : Semantics(
+              label: 'left_dev_path'.tr.replaceAll('{from}', old).replaceAll('{to}', to),
+              excludeSemantics: true,
+              child: Row(children: [
+                Flexible(child: device(old, null)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                  child: Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: AppAreaScope.of(context).ink),
+                ),
+                Flexible(child: device(to, AppAreaScope.of(context).tone)),
+              ]),
+            ),
     );
   }
 }

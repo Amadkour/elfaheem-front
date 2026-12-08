@@ -197,6 +197,7 @@ Map<String, dynamic> t2DeviceRequests() => {
           'student_name': 'راكان الحربي',
           'course_id': 41,
           'course_name': 'الرياضيات ٣ ث',
+          'old_device_name': 'iPhone 12',
           'new_device_name': 'iPhone 15',
           'created_at': '2026-11-25T09:00:00Z',
         },
@@ -210,6 +211,7 @@ Map<String, dynamic> t2DeviceRequests() => {
           'created_at': '2026-11-24T09:00:00Z',
         },
       ],
+      'approved_month': 9,
     };
 
 Map<String, dynamic> t2Ads() => {
@@ -305,6 +307,9 @@ Map<String, dynamic> t2Flags() => {
 
 Map<String, dynamic> t2StoreItems() => {
       'total': 3,
+      'income': [
+        {'currency': 'EGP', 'amount': 5325, 'sales': 186},
+      ],
       'items': [
         {
           'id': 1,

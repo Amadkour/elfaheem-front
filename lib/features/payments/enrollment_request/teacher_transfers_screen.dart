@@ -20,7 +20,6 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/utils/helpers.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
-import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -29,6 +28,9 @@ import 'package:flutter_education_app/features/payments/enrollment/enrollment_mo
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroPage;
+import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart' show T2bHeroFigures;
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuDashLine;
+import 'package:flutter_education_app/features/sessions/teacher/students/course_students_logic.dart' show agoText;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale, AppReveal;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/admin/approvals/admin_transfer_review.dart' show AdminTransferReview;
@@ -102,12 +104,13 @@ class _TransfersView extends StatelessWidget {
         hero: AppHero(
           title: 'transfer_requests_title'.tr,
           subtitle: 't1_hm_transfers_sub'.tr,
-          stats: [
-            if (p.hasLoaded) AppHeroStat(value: appDigits('${p.items.length}'), label: 't1_hm_tr_waiting'.tr),
-            if (p.hasLoaded && p.items.isNotEmpty && currencies.length == 1)
+          // one row of small tiles on a phone
+          bottom: !p.hasLoaded ? null : T2bHeroFigures(stats: [
+            AppHeroStat(value: appDigits('${p.items.length}'), label: 't1_hm_tr_waiting'.tr),
+            if (p.items.isNotEmpty && currencies.length == 1)
               AppHeroStat(value: finMoney(total, currencies.first), label: 't1_hm_tr_total'.tr),
             if (p.avgReviewMinutes case final int m) AppHeroStat(value: reviewTimeText(m), label: 'w3_tr_avg'.tr),
-          ],
+          ]),
         ),
         children: [
           if (!p.hasLoaded && !failedFirstLoad)
@@ -252,8 +255,11 @@ class _TransferCard extends StatelessWidget {
         // D-290: a teacher and an admin both read this queue, so the server says per mention whether the record opens
         // (POST /entities/access, one request for the whole list)
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          EntityGuardedChip(EntityRef(EntityKind.student, x.studentId, label: x.studentName), maxWidth: AppWidth.chip),
-          EntityGuardedChip(EntityRef(EntityKind.course, x.courseId, label: x.courseName), maxWidth: AppWidth.chip),
+          Text(x.studentName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
+          Wrap(spacing: AppSpace.xs, children: [
+            EntityGuardedChip(EntityRef(EntityKind.course, x.courseId, label: x.courseName), maxWidth: AppWidth.chip),
+            EntityGuardedChip(EntityRef(EntityKind.student, x.studentId, label: 'left_dev_student'.tr), maxWidth: AppWidth.chip),
+          ]),
           if (narrow) badge,
         ]),
       ),
@@ -265,7 +271,7 @@ class _TransferCard extends StatelessWidget {
       ('sender_name_label'.tr, x.senderName, false),
       if (x.senderPhone?.isNotEmpty ?? false) ('sender_phone_short'.tr, x.senderPhone!, true),
       if (x.transferReference?.isNotEmpty ?? false) ('reference_number'.tr, x.transferReference!, true),
-      (t('وصل', 'Received'), AppTime.friendly(x.submittedAt), false),
+      (t('وصل', 'Received'), agoText(x.submittedAt.toUtc(), DateTime.now().toUtc()), false),
     ]);
     final money = Container(
       padding: const EdgeInsets.all(AppSpace.sm),
@@ -278,7 +284,7 @@ class _TransferCard extends StatelessWidget {
         if (x.plan != null) _MoneyLine('plan_label'.tr, PlanKeys.titleKey(x.plan!).tr),
         if (x.coursePrice != null) _MoneyLine('transfer_course_price'.tr, finMoney(x.coursePrice!, x.currency)),
         if (fees != null) _MoneyLine('transfer_fees_total'.tr, finMoney(fees, x.currency)),
-        if (x.plan != null || x.coursePrice != null || fees != null) Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: kit.line),
+        if (x.plan != null || x.coursePrice != null || fees != null) const StuDashLine(gap: AppSpace.xs),
         _MoneyLine(t('المطلوب تحويله', 'To be transferred'), finMoney(x.amount, x.currency), strong: true),
       ]),
     );
@@ -300,11 +306,11 @@ class _TransferCard extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, box) => box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= _wide
                   ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Expanded(flex: 4, child: proof),
+                      Expanded(flex: 3, child: proof),
                       AppSpace.gapMd,
                       Expanded(flex: 8, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [who, AppSpace.gapSm, facts])),
                       AppSpace.gapMd,
-                      Expanded(flex: 6, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [money, AppSpace.gapSm, actions])),
+                      Expanded(flex: 5, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [money, AppSpace.gapSm, actions])),
                     ])
                   : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       proof,
@@ -499,16 +505,14 @@ class _ProofImage extends StatelessWidget {
                   vertical: AppSpace.xs,
                 ),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [c.heroShade.withValues(alpha: 0.7), c.heroShade.withValues(alpha: 0)],
-                  ),
+                  // a solid bar (Tea1Home transfers), readable over any receipt
+                  color: c.heroShade.withValues(alpha: 0.7),
                 ),
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      Icons.zoom_out_map_rounded,
+                      Icons.search_rounded,
                       color: c.onHero,
                       size: AppIconSize.sm,
                     ),
