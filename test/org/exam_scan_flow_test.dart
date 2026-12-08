@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/exams/exam_paper_flow.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -33,9 +34,9 @@ void main() {
     AppConfig.lang = 'ar';
     expect(real.summary, 'رُفعت صفحتان (الدفعة #8)');
     expect(ScanUploadResult.fromJson({'batch_id': 8, 'pages': [1, 2, 3, 4], 'duplicates': 2}).summary,
-        'رُفعت 4 صفحات وتجاهلنا صفحتين مكررتين (الدفعة #8)');
+        'رُفعت ٤ صفحات وتجاهلنا صفحتين مكررتين (الدفعة #8)');
     expect(ScanUploadResult.fromJson({'batch_id': 8, 'pages': List.generate(12, (i) => i), 'duplicates': 0}).summary,
-        'رُفعت 12 صفحة (الدفعة #8)');
+        'رُفعت ١٢ صفحة (الدفعة #8)');
     expect(ScanUploadResult.fromJson({'batch_id': 8, 'pages': [1], 'duplicates': 0}).summary, 'رُفعت صفحة واحدة (الدفعة #8)');
   });
 
@@ -44,9 +45,9 @@ void main() {
     expect(MarksImportResult.fromJson({'saved': 5, 'attempts': 2}).summary, '5 marks saved for 2 students');
     expect(MappingResult.fromJson({'assigned': 1}).summary, '1 page assigned');
     AppConfig.lang = 'ar';
-    expect(MarksImportResult.fromJson({'saved': 5, 'attempts': 2}).summary, 'حُفظت 5 درجات لطالبين');
-    expect(MarksImportResult.fromJson({'saved': 24, 'attempts': 12}).summary, 'حُفظت 24 درجة لـ 12 طالبًا');
-    expect(MappingResult.fromJson({'assigned': 3}).summary, 'أُسندت 3 صفحات');
+    expect(MarksImportResult.fromJson({'saved': 5, 'attempts': 2}).summary, appDigits('حُفظت 5 درجات لطالبين'));
+    expect(MarksImportResult.fromJson({'saved': 24, 'attempts': 12}).summary, appDigits('حُفظت 24 درجة لـ 12 طالبًا'));
+    expect(MappingResult.fromJson({'assigned': 3}).summary, appDigits('أُسندت 3 صفحات'));
     expect(MappingResult.fromJson({'assigned': 2}).summary, 'أُسندت صفحتان');
   });
 

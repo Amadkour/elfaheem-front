@@ -340,11 +340,11 @@ void main() {
     expect(boxes, findsNWidgets(3)); // select-all + two rows
     await _tap(tester, boxes.at(1));
     await _tap(tester, boxes.at(2));
-    expect(find.widgetWithText(AppButton, 'Approve'), findsOneWidget);
-    expect(find.widgetWithText(AppButton, 'Reactivate'), findsOneWidget);
-    expect(find.widgetWithText(AppButton, 'md_p8_export_selected'.tr), findsOneWidget);
+    expect(find.widgetWithText(InkWell, 'Approve'), findsOneWidget);
+    expect(find.widgetWithText(InkWell, 'Reactivate'), findsOneWidget);
+    expect(find.widgetWithText(InkWell, 'md_p8_export_selected'.tr), findsOneWidget);
 
-    await _tap(tester, find.widgetWithText(AppButton, 'Approve'));
+    await _tap(tester, find.widgetWithText(InkWell, 'Approve'));
     await _tap(tester, find.text('Approve').last); // the confirm
     await _settle(tester, 6);
     final posts = api.calls.where((c) => c.method == 'POST').map((c) => c.path).toList();

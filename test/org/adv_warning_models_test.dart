@@ -7,6 +7,7 @@
 // test/visual/adv_warning_golden_test.dart.
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/org/advising/adv_models.dart';
 import 'package:flutter_education_app/features/org/advising/adv_texts.dart';
 import 'package:flutter_education_app/features/org/advising/adv_warning_models.dart';
@@ -418,7 +419,7 @@ void main() {
       expect(AdvRulePreview.fromJson(sampleAdvPreviewJson(needsRun: true)).needsRun, isTrue);
       expect(const AdvRulePreview().headline, 'No student matches now');
       AppConfig.lang = 'ar';
-      expect(p.headline, 'يطابقها 12 طالباً من 342 الآن');
+      expect(p.headline, appDigits('يطابقها 12 طالباً من 342 الآن'));
     });
   });
 
@@ -537,7 +538,7 @@ void main() {
       expect(AdvGraduation.fromJson(const {'status': 'odd'}).status, 'unknown');
       expect(AdvGraduation.fromJson(sampleAdvGraduationBlock('graduated')).progress, 1.0);
       AppConfig.lang = 'ar';
-      expect(d.delayText, 'متأخر 3 فصول');
+      expect(d.delayText, appDigits('متأخر 3 فصول'));
       expect(d.failedCourses.first.name, 'مقدمة في البرمجة');
     });
 

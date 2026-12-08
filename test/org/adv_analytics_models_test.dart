@@ -4,6 +4,7 @@
 // payloads are shared with test/ui/adv_analytics_layout_test.dart and test/visual/adv_analytics_golden_test.dart.
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/org/advising/adv_analytics_models.dart';
 import 'package:flutter_education_app/features/org/advising/adv_models.dart' show AdvRef;
 import 'package:flutter_education_app/features/org/advising/adv_parts.dart' show advFreshFailedText;
@@ -360,7 +361,7 @@ void main() {
       expect(advFreshFailedText(limited), 'You refreshed the figures many times within an hour — the ones shown are the last saved copy. Try again in 60 minutes');
       expect(advFreshFailedText(bare), 'You refreshed the figures many times within an hour — the ones shown are the last saved copy');
       AppConfig.lang = 'ar';
-      expect(advFreshFailedText(limited), contains('60 دقيقة'));
+      expect(advFreshFailedText(limited), contains(appDigits('60 دقيقة')));
       expect(advFreshFailedText(limited), startsWith('حدّثت الأرقام'));
       AppConfig.lang = 'en';
     });

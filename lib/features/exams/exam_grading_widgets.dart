@@ -356,7 +356,7 @@ class ResultAnswerCard extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(top: AppSpace.xxs),
-                  child: ExamRichText('${a.position}. ${a.prompt.isEmpty ? t('السؤال ${a.position}', 'Question ${a.position}') : a.prompt}',
+                  child: ExamRichText('${appDigits('${a.position}')}. ${a.prompt.isEmpty ? appDigits(t('السؤال ${a.position}', 'Question ${a.position}')) : a.prompt}',
                       maxLines: 4, style: AppType.bodyStrong(context).copyWith(height: 1.7, fontWeight: FontWeight.w700)),
                 ),
               ),

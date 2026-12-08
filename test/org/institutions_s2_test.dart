@@ -4,6 +4,7 @@
 // meeting step) through the layout harness. Payload shapes: docs/institutions/CONTRACT_S2.md.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/org/governance/gov_council_s2.dart';
 import 'package:flutter_education_app/features/org/governance/gov_models.dart';
 import 'package:flutter_education_app/features/org/governance/gov_session_screen.dart';
@@ -192,7 +193,7 @@ void main() {
       expect(remindDoneText(0), 'Everyone has voted — nobody to remind');
       expect(remindDoneText(3), 'Reminded 3 members');
       AppConfig.lang = 'ar';
-      expect(remindDoneText(3), 'ذُكِّر 3 أعضاء');
+      expect(remindDoneText(3), appDigits('ذُكِّر 3 أعضاء'));
     });
   });
 

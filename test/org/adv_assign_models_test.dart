@@ -4,6 +4,7 @@
 // and every new server code has a text in both languages. The sample payloads are shared with
 // test/ui/adv_assign_layout_test.dart and test/visual/adv_assign_golden_test.dart.
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/org/advising/adv_config_page.dart' show advScopeKey, advScopeOfKey, advPolicyValueText;
 import 'package:flutter_education_app/features/org/advising/adv_models.dart';
 import 'package:flutter_education_app/features/org/advising/adv_texts.dart';
@@ -347,7 +348,7 @@ void main() {
       expect(advPolicyValueText('warn_pct', 80, o), '80%');
       expect(advPolicyValueText('records_retention_months', 84, o), '84 months');
       AppConfig.lang = 'ar';
-      expect(advPolicyValueText('retention_months', 24, o), '24 شهراً');
+      expect(advPolicyValueText('retention_months', 24, o), appDigits('24 شهراً'));
       AppConfig.lang = 'en';
       final b = AdvPolicyBundle.fromJson(sampleAdvPolicyJson());
       expect(b.effective.value('records_retention_months'), 84, reason: 'the effective settings carry the new field');
@@ -534,7 +535,7 @@ void main() {
       expect(seen.length, codes.length + 1, reason: 'each code has its own sentence');
       AppConfig.lang = 'ar';
       expect(advWarningText('capacity_full', 1), contains('طالب واحد'));
-      expect(advWarningText('capacity_full', 11), contains('11 طالباً'));
+      expect(advWarningText('capacity_full', 11), contains(appDigits('11 طالباً')));
     });
   });
 

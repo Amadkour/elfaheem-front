@@ -10,6 +10,7 @@
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/app_time.dart' show latinDigits;
 
 /// The Arabic plural form for [n]: 'one', 'two', 'few' or 'many'.
 String arabicPluralForm(int n) {
@@ -50,7 +51,9 @@ String countText(
   } else {
     form = n.abs() == 1 ? en1 : en;
   }
-  return appDigits(form.replaceAll('{n}', number ?? appNumber(n)));
+  final text = appDigits(form.replaceAll('{n}', number ?? appNumber(n)));
+  // English words asked for while the app is Arabic (an English exam paper) keep English digits
+  return ar ? text : latinDigits(text).replaceAll('٬', ',');
 }
 
 /// "n days" in the current language.

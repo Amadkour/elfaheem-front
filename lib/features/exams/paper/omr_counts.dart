@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 
 String _n(int n, bool after, String? lang,
@@ -71,7 +72,7 @@ String omrPointsText(num v, {String? lang}) {
     return countText(v.toInt(), ar1: 'درجة واحدة', ar2: 'درجتان', arFew: '{n} درجات', arMany: '{n} درجة', en1: '1 pt', en: '{n} pts', lang: lang);
   }
   final s = v.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '');
-  return (lang ?? AppConfig.lang) == 'ar' ? '$s درجة' : '$s pts';
+  return (lang ?? AppConfig.lang) == 'ar' ? '${appNumber(v, decimals: 2)} درجة' : '$s pts';
 }
 
 /// The super admin's bubble sheet library: "4 أنواع" / "4 types".

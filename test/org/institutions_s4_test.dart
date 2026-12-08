@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/live_focus.dart';
 import 'package:flutter_education_app/features/org/org_messages.dart';
 import 'package:flutter_education_app/features/org/org_messages_models.dart';
@@ -216,7 +217,7 @@ void main() {
     test('counts use the plural forms', () {
       expect(msgRecipientsText(1), 'طالب واحد');
       expect(msgRecipientsText(2), 'طالبان');
-      expect(msgRecipientsText(5), '5 طلاب');
+      expect(msgRecipientsText(5), appDigits('5 طلاب'));
       expect(mustAckQueuedText(2), 'رسالتان أخريان تنتظران');
       AppConfig.lang = 'en';
       expect(msgRecipientsText(1), '1 student');

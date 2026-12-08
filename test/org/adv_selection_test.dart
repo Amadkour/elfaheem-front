@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/org/advising/adv_models.dart';
 import 'package:flutter_education_app/features/org/advising/adv_outreach.dart';
 import 'package:flutter_education_app/features/org/advising/adv_parts.dart' show AdvLoad;
@@ -77,8 +78,8 @@ void main() {
       expect(advSelectedText(12), '12 students selected');
       AppConfig.lang = 'ar';
       expect(advSelectedText(2), 'طالبان مختاران');
-      expect(advSelectedText(5), '5 طلاب مختارون');
-      expect(advSelectedText(11), '11 طالباً مختاراً');
+      expect(advSelectedText(5), appDigits('5 طلاب مختارون'));
+      expect(advSelectedText(11), appDigits('11 طالباً مختاراً'));
     });
 
     test('the outreach kill switch (and the module one) turn selecting off', () {
