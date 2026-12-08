@@ -648,8 +648,11 @@ class SubjectSchedulePanel extends StatefulWidget {
     this.items,
     this.month,
     this.api,
+    this.others = false,
   });
 
+  /// The other subjects' classes shown from the start.
+  final bool others;
   final int courseId;
   final String subjectTitle;
   final String? subjectKey;
@@ -666,7 +669,7 @@ class SubjectSchedulePanel extends StatefulWidget {
 class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
   late DateTime _month = widget.month ?? _thisMonth();
   late DateTime? _day = _defaultDay();
-  bool _all = false;
+  late bool _all = widget.others;
   List<BkCalItem>? _items;
   String? _error;
   bool _loading = false;
@@ -770,7 +773,8 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
     final dayList = selected == null ? const <BkCalItem>[] : ((byDay[selected] ?? [])..sort((a, b) => a.start.compareTo(b.start)));
     final monthTitle = appDigits(AppTime.wall(_month, pattern: 'MMMM y'));
 
-    Widget cell(DateTime d) {
+    // SubjW4: a wide cell names the subject inside its bar, a phone's keeps the bar
+    Widget cell(DateTime d, bool named) {
       final inMonth = d.month == _month.month;
       if (!inMonth) {
         return Container(
@@ -799,13 +803,30 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
                 width: on ? AppBorder.strong : AppBorder.hairline,
               ),
             ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               FittedBox(
+                alignment: AlignmentDirectional.centerStart,
                 fit: BoxFit.scaleDown,
                 child: Text(appDigits('${d.day}'), maxLines: 1,
                     style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
               ),
-              for (final x in list.take(2))
+              if (named && list.isNotEmpty)
+                Flexible(
+                  child: Container(
+                    margin: const EdgeInsetsDirectional.only(top: AppBorder.focus),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                    decoration: BoxDecoration(color: colorOf[list.first.courseId], borderRadius: BorderRadius.circular(AppSpace.xxs)),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text([names[list.first.courseId] ?? '', if (list.length > 1) appDigits('+${list.length - 1}')].join(' '),
+                          maxLines: 1,
+                          style: AppType.meta(context).copyWith(
+                              color: c.onHero, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                )
+              else for (final x in list.take(2))
                 Container(
                   height: AppSpace.xxs + 1,
                   margin: const EdgeInsetsDirectional.only(top: AppBorder.focus),
@@ -827,16 +848,16 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
       Align(
         alignment: AlignmentDirectional.centerStart,
         child: Container(
-          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.xxs, AppSpace.xs, AppSpace.xxs),
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs, 0, AppSpace.md, 0),
           decoration: BoxDecoration(
             color: c.cardBg,
             borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(color: kit.line, width: AppBorder.strong),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(child: Text('bk_cal_others'.tr, style: AppType.bodyStrong(context))),
-            const SizedBox(width: AppSpace.sm),
             AppSwitch(value: _all, semanticLabel: 'bk_cal_others'.tr, onChanged: (v) => setState(() => _all = v)),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(child: Text('bk_cal_others'.tr, style: AppType.bodyStrong(context))),
           ]),
         ),
       ),
@@ -862,10 +883,12 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
         for (var r = 0; r < 6; r++)
           if (days.sublist(r * 7, r * 7 + 7).any((d) => d.month == _month.month))
             SizedBox(
-              height: AppDashSize.disc,
-              child: Row(children: [
-                for (var k = 0; k < 7; k++) Expanded(child: cell(days[r * 7 + k])),
-              ]),
+              height: MediaQuery.textScalerOf(context).scale(AppTouch.primary),
+              child: LayoutBuilder(
+                builder: (context, box) => Row(children: [
+                  for (var k = 0; k < 7; k++) Expanded(child: cell(days[r * 7 + k], box.maxWidth >= AppWidth.form.max)),
+                ]),
+              ),
             ),
       const SizedBox(height: AppSpace.md),
       if (selected != null)
@@ -888,11 +911,7 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
                     child: Row(children: [
-                      Container(
-                        width: AppSpace.sm,
-                        height: AppSpace.sm,
-                        decoration: BoxDecoration(color: colorOf[x.courseId], borderRadius: BorderRadius.circular(AppRadius.chip)),
-                      ),
+                      _SubjectDot(colorOf[x.courseId]!),
                       const SizedBox(width: AppSpace.sm),
                       Expanded(child: Text(names[x.courseId] ?? x.title, style: AppType.body(context))),
                       Text(_range(x), style: AppType.body(context).copyWith(color: c.textMedium)),
@@ -906,11 +925,7 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
         for (final e in colorOf.entries)
           if (e.key == widget.courseId || _all)
             Row(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                width: AppSpace.sm,
-                height: AppSpace.sm,
-                decoration: BoxDecoration(color: e.value, borderRadius: BorderRadius.circular(AppRadius.chip)),
-              ),
+              _SubjectDot(e.value),
               const SizedBox(width: AppSpace.xs),
               Text(names[e.key] ?? '', style: AppType.body(context).copyWith(color: c.textMedium)),
             ]),
@@ -928,4 +943,18 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
     final from = pa.length == 2 && pb.length == 2 && pa[1] == pb[1] ? pa[0] : a;
     return appDigits(bkFillText('bk_time_range', {'from': from, 'to': b}));
   }
+}
+
+/// A subject's colour before its name: a small square (Subj `.cal i`).
+class _SubjectDot extends StatelessWidget {
+  const _SubjectDot(this.color);
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: AppSpace.sm,
+        height: AppSpace.sm,
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppSpace.xxs)),
+      );
 }

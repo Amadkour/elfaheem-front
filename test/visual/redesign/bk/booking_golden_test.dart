@@ -9,6 +9,7 @@ library;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/booking/booking_flow_controller.dart';
 import 'package:flutter_education_app/features/booking/booking_flow_page.dart';
@@ -42,6 +43,14 @@ Widget _signIn() => Builder(builder: (context) {
       ]);
     });
 
+/// The panel as the app opens it: a card-coloured drawer, 820 wide on the web.
+Widget _drawer(Widget panel) => Builder(
+      builder: (context) => Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: SizedBox(width: 820, child: Material(color: context.colors.cardBg, child: panel)),
+      ),
+    );
+
 void main() {
   late StorageService storage;
   setUpAll(() async => storage = await kitGoldenSetUp());
@@ -65,5 +74,6 @@ void main() {
   testWidgets('subject before subscribing', (t) => render(t, 'bk_subj_guest', () => demoGuestSpace(), en: true));
   testWidgets('subject assistant', (t) => render(t, 'bk_subj_bot', () => demoBotPanel(), grow: false));
   testWidgets('subject assistant locked', (t) => render(t, 'bk_subj_bot_off', () => demoBotPanel(on: false), grow: false));
-  testWidgets('subject schedule', (t) => render(t, 'bk_subj_cal', () => demoSchedulePanel(), en: true, grow: false));
+  testWidgets('subject schedule', (t) => render(t, 'bk_subj_cal', () => _drawer(demoSchedulePanel()), en: true, grow: false));
+  testWidgets('subject schedule, every subject', (t) => render(t, 'bk_subj_cal_all', () => _drawer(demoSchedulePanel(others: true)), grow: false));
 }

@@ -174,6 +174,33 @@ class _SubjectLessonPanelState extends State<SubjectLessonPanel> {
           ],
         );
       case SubjectLessonTab.book:
+        final c = context.colors;
+        final sun = c.kit.accent(AppAccent.sun);
+        // the lesson's page: warm paper, its name in the hand's face, then the files to open
+        return Container(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(sun.tint.withValues(alpha: .35), c.cardBg),
+            borderRadius: BorderRadius.circular(AppRadius.control),
+            border: Border.all(color: sun.tint, width: AppBorder.strong),
+            boxShadow: c.cardShadow,
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(widget.session.name, style: AppType.kicker(context).copyWith(fontSize: wide ? 24 : 20, color: c.kit.warmTone.ink)),
+            for (final m in of) ...[
+              const SizedBox(height: AppSpace.sm),
+              AppTile(
+                key: ValueKey('lesson.book.${m.id}'),
+                icon: Icons.menu_book_outlined,
+                tone: c.kit.warmTone,
+                title: m.name,
+                subtitle: 'c1_sb_book_open'.tr,
+                trailing: Icon(Icons.chevron_right_rounded, color: c.textLight),
+                onTap: () => openSessionMaterial(context, m),
+              ),
+            ],
+          ]),
+        );
       case SubjectLessonTab.imgs:
         return SessionMaterialGrid(
           session: widget.session,
