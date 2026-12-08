@@ -16,6 +16,7 @@ import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
+import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/providers.dart';
 import 'package:flutter_education_app/core/startup_gate.dart';
 import 'package:flutter_education_app/main.dart' show navigatorKey;
@@ -24,6 +25,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_api.dart';
+import '../ui/hubs_private_demo.dart' show ayahReminderJson;
 
 /// Requests on open · duplicates on open · waterfall depth on open · requests of one pull-to-refresh · its depth.
 typedef HomeBudget = ({int open, int duplicates, int depth, int refresh, int refreshDepth});
@@ -44,7 +46,11 @@ const homeBudgets = <String, HomeBudget>{
   // a FIRST sign-in on a device the home also waits for the overview's side (AppModeController.settled), so an
   // organization student gets one home instead of the personal one and then the organization's (student depth 3:
   // overview → home → side calls; later sign-ins remember the side and skip that step).
-  'student': (open: 11, duplicates: 0, depth: 3, refresh: 3, refreshDepth: 1),
+  // 2026-12-08, hubs U4: the student is measured with a reminder in /me/home and a window tall enough to show its card,
+  // so the one POST …/seen counts (on a phone the card is further down: no POST until it is scrolled to). It goes out
+  // after the card was on screen for a second, so it is a wave of its own at the end: the GETs alone are 8, depth 2.
+  // The old 11 / 3 / 3 had room to spare, lowered to what is measured
+  'student': (open: 9, duplicates: 0, depth: 3, refresh: 2, refreshDepth: 1),
   'teacher': (open: 11, duplicates: 0, depth: 2, refresh: 3, refreshDepth: 1),
   'super-admin': (open: 7, duplicates: 0, depth: 1, refresh: 4, refreshDepth: 1),
   // 2026-11-04, D-287: parent open 3 → 4 — the children's organizations card (GET /org/parent/children), in parallel
@@ -161,7 +167,16 @@ Future<FakeApi> pumpHome(WidgetTester tester, String role, Widget screen,
   addTearDown(() => StartupGate.enabled = false);
   final storage = await _storage();
   await storage.saveUser({'id': 7, 'name': 'Test User', 'gmail': 'user@example.com', 'role': role == 'org-member' ? 'student' : role});
-  final api = FakeApi(homeRoutes(memberOfOrg: memberOfOrg), fallback: (_) => const <String, dynamic>{});
+  final api = FakeApi({
+    ...homeRoutes(memberOfOrg: memberOfOrg),
+    // today's reminder, not seen yet: its card costs one POST …/seen, a second after it is on screen
+    if (role == 'student')
+      'GET /api/v1/me/home': (_) => {
+            ...(payload('me_home_student_no_org.json') as Map).cast<String, dynamic>(),
+            'today_date': AppTime.toZone(DateTime.now().toUtc()).toIso8601String().substring(0, 10),
+            'reminder': ayahReminderJson(),
+          },
+  }, fallback: (_) => const <String, dynamic>{});
   api.install();
   addTearDown(api.uninstall);
   AppModeController.applyContext = (_) {};
@@ -181,8 +196,9 @@ Future<FakeApi> pumpHome(WidgetTester tester, String role, Widget screen,
 }
 
 /// Opens [screen] as [role] over the fake backend, then pulls to refresh, and returns what was requested.
-Future<HomeMetrics> measureHome(WidgetTester tester, String role, Widget screen, {bool memberOfOrg = false}) async {
-  final api = await pumpHome(tester, role, screen, memberOfOrg: memberOfOrg);
+Future<HomeMetrics> measureHome(WidgetTester tester, String role, Widget screen,
+    {bool memberOfOrg = false, Size size = const Size(400, 900)}) async {
+  final api = await pumpHome(tester, role, screen, memberOfOrg: memberOfOrg, size: size);
   // 3 s of app time: every answer takes 100 ms, so a 5-step waterfall still lands inside
   for (var i = 0; i < 30; i++) {
     await tester.pump(const Duration(milliseconds: 100));

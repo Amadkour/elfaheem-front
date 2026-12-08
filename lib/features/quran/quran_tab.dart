@@ -4,7 +4,8 @@
 //
 //   QuranTab           GET /me/quran/hub (the student's own switch), /me/quran/progress and /quran/teachers. The switch
 //                      off = the switch card, with the doors that work without it. The state stays in this widget:
-//                      never on the device. A guest is asked to sign in by the doors that need an account
+//                      never on the device. A guest is asked to sign in by the doors that need an account. Under the
+//                      doors: today's reminder (HubReminderSlot). `quranHubEpoch` = the hub is read again
 //   QuranBrowseView    the tab's body with plain values (test/ui/quran_layout_test.dart): Stu2Quran `screen=quran`
 //   QuranFilterChips   the design's one row of filter chips (the view's filters)
 //   QuranFilterBar     (kept; no longer on the tab) THE course filter bar's pattern (CourseFilterBar): a "Filters" button + the active chips and a
@@ -27,7 +28,10 @@ import 'package:flutter_education_app/features/games/games_api.dart' show gamesO
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/hubs/games_hub.dart' show gamesHubMixOff;
 import 'package:flutter_education_app/features/hubs/quran_hub.dart' show QuranHubApi, QuranHubProgress, QuranHubState, quranMemorizeOff;
+import 'package:flutter_education_app/features/hubs/reminder_card.dart' show HubReminderSlot;
+import 'package:flutter_education_app/features/profile/private/quran_settings_page.dart' show openQuranSettings, quranHubChanged, quranHubEpoch;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
+import 'package:flutter_education_app/features/quran/reader/quran_place.dart' show QuranPlace;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/quran/quran_api.dart';
 import 'package:flutter_education_app/features/quran/quran_models.dart';
@@ -105,6 +109,18 @@ class _QuranTabState extends State<QuranTab> {
     _load();
     _loadHub();
     _loadProgress();
+    quranHubEpoch.addListener(_hubChanged);
+  }
+
+  @override
+  void dispose() {
+    quranHubEpoch.removeListener(_hubChanged);
+    super.dispose();
+  }
+
+  /// The section or its reminder was changed on another page (the settings, the private choice).
+  void _hubChanged() {
+    if (!_turningOn) _loadHub();
   }
 
   Future<void> _load() async {
@@ -159,6 +175,7 @@ class _QuranTabState extends State<QuranTab> {
       final h = await _hubApi.saveHub(enabled: true);
       if (!mounted) return;
       setState(() => _hub = h);
+      quranHubChanged(); // the home's reminder
       showAppNotice('hub_q_on_ok'.tr);
     } catch (e) {
       if (mounted) showAppNotice(apiErrorText(ApiException.from(e)), error: true);
@@ -196,6 +213,17 @@ class _QuranTabState extends State<QuranTab> {
       onTeachers: teacherDiscoveryOff() ? _toTeachers : () => openTeachers(context, subject: 'quran'),
       due: _progress?.cardsDue ?? 0,
     );
+    if (h != null && h.enabled && h.reminders && h.reminderPerWeek > 0) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        doors,
+        HubReminderSlot(
+          key: ObjectKey(h), // read again with the hub
+          padding: const EdgeInsets.only(top: AppSpace.md),
+          onRead: (a) => openQuranReader(context, QuranPlace.surah(a.surah, ayah: a.from)),
+          onSettings: () => openQuranSettings(context),
+        ),
+      ]);
+    }
     if (on) return doors;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       QuranHubOffCard(onTurnOn: _turnOn, busy: _turningOn),

@@ -1,7 +1,7 @@
 // lib/features/hubs/reminder_card.dart — the daily ayah / hadith card (hubs U4), in the look of the student home's cards.
 //
 //   HubReminderCard   plain values. The home gives it `reminder` of GET /me/home (no request of its own); no reminder
-//                     from the server = no card. [onSeen] once, when the card was really on screen
+//                     from the server = no card. [onSeen] once, when the card was on screen for [dwell]
 //   hubReminderOf()   the card's reminder from a /me/home answer: null with a switch off, and from another day's answer
 //                     (the copy kept on the device)
 //   HubReminderSlot   the same card for a page that does not hold /me/home: asks GET /me/reminder/next
@@ -9,6 +9,8 @@
 // The texts are drawn whole and exactly as sent. A hadith shows `source_ref` as it is: the collection's numbers follow
 // the data's own numbering, so "collection + number" is never put together here.
 library;
+
+import 'dart:async' show Timer;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -48,6 +50,9 @@ void hubReminderSeen(int id, {RemindersHubApi? api}) {
 class HubReminderCard extends StatefulWidget {
   const HubReminderCard({super.key, required this.reminder, this.onSeen, this.onRead, this.onSettings});
 
+  /// How long it must be on screen to count as seen. It also keeps the call away from the page's first frames.
+  static const dwell = Duration(seconds: 1);
+
   final HubReminder reminder;
   final ValueChanged<int>? onSeen;
 
@@ -63,6 +68,7 @@ class _HubReminderCardState extends State<HubReminderCard> {
   ScrollPosition? _position;
   late bool _told = widget.reminder.seen;
   bool _waiting = false;
+  Timer? _dwell;
 
   @override
   void didChangeDependencies() {
@@ -81,6 +87,8 @@ class _HubReminderCardState extends State<HubReminderCard> {
       _told = true;
     } else if (a.id != b.id || a.seen) {
       _told = false; // another reminder, or the same one on a new day
+      _dwell?.cancel();
+      _dwell = null;
     }
     _listen(_position);
   }
@@ -94,6 +102,7 @@ class _HubReminderCardState extends State<HubReminderCard> {
   @override
   void dispose() {
     _position?.removeListener(_lookSoon);
+    _dwell?.cancel();
     super.dispose();
   }
 
@@ -108,20 +117,32 @@ class _HubReminderCardState extends State<HubReminderCard> {
   }
 
   /// On screen = in front, and most of the card (or half of a short window) is inside the window.
-  void _look() {
-    if (_told || !mounted || !TickerMode.valuesOf(context).enabled || ModalRoute.of(context)?.isCurrent == false) return;
+  bool get _onScreen {
+    if (!mounted || !TickerMode.valuesOf(context).enabled || ModalRoute.of(context)?.isCurrent == false) return false;
     final life = WidgetsBinding.instance.lifecycleState;
-    if (life != null && life != AppLifecycleState.resumed) return;
+    if (life != null && life != AppLifecycleState.resumed) return false;
     final box = context.findRenderObject();
-    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
     final screen = MediaQuery.sizeOf(context).height;
     final top = box.localToGlobal(Offset.zero).dy;
     final shown = (top + box.size.height).clamp(0.0, screen) - top.clamp(0.0, screen);
     final most = box.size.height * 0.6;
-    if (shown < (most < screen / 2 ? most : screen / 2)) return;
-    _told = true;
-    _listen(_position);
-    widget.onSeen?.call(widget.reminder.id);
+    return shown >= (most < screen / 2 ? most : screen / 2);
+  }
+
+  void _look() {
+    if (_told || !_onScreen) {
+      _dwell?.cancel();
+      _dwell = null;
+      return;
+    }
+    _dwell ??= Timer(HubReminderCard.dwell, () {
+      _dwell = null;
+      if (_told || !_onScreen) return;
+      _told = true;
+      _listen(_position);
+      widget.onSeen?.call(widget.reminder.id);
+    });
   }
 
   @override
