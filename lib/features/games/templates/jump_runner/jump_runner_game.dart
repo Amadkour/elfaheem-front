@@ -237,7 +237,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
   void Function(RunCue cue)? onCue;
 
   static const int _maxBits = 120, _maxCoins = 36, _maxBlocks = 6;
-  static const double _finaleLen = 5, _endLen = 2.2;
+  static const double _finaleLen = 5, _endLen = 2.2, _owlUnit = 0.0061;
 
   // the jump, in lane heights: a held one rises 1.38, a tap 1.05, the second press as much again
   static const double _g = 21.3, _v0 = 7.67, _cut = 2.2, _fallG = 1.55, _minHold = 0.12;
@@ -270,6 +270,8 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
 
   // ---- layout ----
   double _w = 0, _h = 0, _u = 1, _insetT = 0, _insetB = 0, _insetL = 0, _insetR = 0;
+  double _rainX = 0;
+  int _rainN = 0;
   double _top = 0, _ground = 0, _lane = 120, _home = 80, _base = 220, _drawnLane = 0;
 
   // ---- the round ----
@@ -354,6 +356,9 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
     return n + _signs.where((s) => s.state != RunSignState.gone).length + (gate?.islands.length ?? 0);
   }
 
+  /// A slow run jumps slower too, so a held jump always carries over a thing on the road.
+  double get tempo => (cruise / _lane / 1.75).clamp(0.66, 1.0);
+
   /// The running speed the owl aims at, stumbles and dashes aside.
   double get cruise => _base * runPace(math.max(0, _index), combo: _combo, speed: session.settings.speed, slow: reduced);
 
@@ -414,7 +419,8 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
     _top = math.min(_insetT, _h * 0.6);
     _ground = _h - _insetB;
     // three lanes, the highest jump and the owl's cap fit under the card
-    final lane = ((_ground - _top) / 3.45).clamp(40.0, 172.0);
+    // ... and a narrow phone still sees what comes
+    final lane = math.min((_ground - _top) / 3.45, _w * 0.335).clamp(40.0, 172.0);
     // a card that grows a line must not redraw the world
     if (resized || _drawnLane == 0 || (lane - _drawnLane).abs() > _drawnLane * 0.12) {
       _lane = _drawnLane = lane;
@@ -452,7 +458,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
     _props?.dispose();
     _props = RunSheet.build(runPropCells(look, _lane), dpr: dpr);
     _owl?.dispose();
-    _owl = RunSheet.build(RunOwl.cells(look, _lane * 0.0066), dpr: math.min(dpr, 2.5), width: 1100);
+    _owl = RunSheet.build(RunOwl.cells(look, _lane * _owlUnit), dpr: math.min(dpr, 2.5), width: 1100);
     for (final i in _layers.values) {
       i.dispose();
     }
@@ -464,8 +470,8 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
 
   double _layerHeight(RunLayer l) => switch (l) {
         RunLayer.clouds => math.max(60.0, (_ground - _top) * 0.6),
-        RunLayer.far => _lane * 1.75,
-        RunLayer.near => _lane * 0.95,
+        RunLayer.far => _lane * 2.45,
+        RunLayer.near => _lane * 1.6,
         RunLayer.road => math.max(40.0, _h - _ground + _lane * 0.1),
       };
 
@@ -490,7 +496,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
     final painters = <TextPainter>[];
     final cells = <RunCell>[];
     for (final s in _signs) {
-      var size = math.min(22.0 * _u.clamp(0.85, 1.25) * scale, _lane * 0.26);
+      var size = math.min(27.0 * _u.clamp(0.85, 1.25) * scale, _lane * 0.28);
       final pad = 24 * _u;
       var tp = _text(s.option.text, size, look.inkOn(s.color), maxWidth: most - pad, maxLines: 3);
       while ((tp.didExceedMaxLines || tp.height > tall - 4) && size > 11) {
@@ -516,7 +522,8 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
       g.runUp = math.max(_lane * 0.2, math.min(cruise * 0.62, g.holdX - _home - _lane * 0.34));
       g.tail = _lane * 0.4;
       g.islands.clear();
-      final high = g.signs.fold<int>(0, (m, s) => math.max(m, s.lane));
+      // a free way over the signs is an island too: no one has to float past a wide sign
+      final high = g.signs.fold<int>(_gates.length > 1 && g.free == 2 ? 2 : 0, (m, s) => math.max(m, s.lane));
       for (var l = 1; l <= high; l++) {
         g.islands.add((l, cells.length));
         cells.add(runIslandCell(look, g.runUp + g.body + g.tail, _lane, _index * 5 + l));
@@ -657,7 +664,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
       final rel = n.$2 == RunThing.plane ? 1.35 : 1.0;
       if (n.$2.duck) {
         if (n.$1 < _lane * 0.75 + _v * rel * 0.1) _startDuck();
-      } else if (n.$1 < _lane * 0.36 + _v * 0.2) {
+      } else if (n.$1 < _v * 0.33 / tempo) {
         jump();
       }
     }
@@ -667,7 +674,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
     for (final s in g.signs) {
       if (s.option.value == _chase) want = s.lane;
     }
-    final left = (g.x - owlX) / math.max(1, _v);
+    final left = (g.x - owlX) / math.max(1, _v) * tempo;
     if (left < 0) return;
     if (want == 0) {
       if (_support > 0) duck();
@@ -729,7 +736,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
       case RunPhase.outro:
         if (_phaseT >= _phaseLen) _nextStep();
       case RunPhase.lesson:
-        if (_phaseT >= _phaseLen || (go && _phaseT > 0.45)) _afterLesson();
+        if (_phaseT >= _phaseLen || (go && _phaseT > 0.8)) _afterLesson();
       case RunPhase.finale:
         if (_phaseT >= _phaseLen) _win();
       case RunPhase.won:
@@ -839,7 +846,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
     final dx = _v * dt;
     _dist += dx;
     if (_grounded) _stride += dx / (_lane * 1.18);
-    final n = (dt / 0.0085).ceil(), h = dt / math.max(1, n);
+    final n = (dt / 0.0085).ceil(), h = dt / math.max(1, n) * tempo;
     for (var i = 0; i < n; i++) {
       _fly(h);
     }
@@ -888,6 +895,8 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
 
   /// Is the island of lane [l] under the owl?
   bool _over(int l) {
+    // a lesson is read from the road: up on an island the owl would stand behind its words
+    if (_phase == RunPhase.lesson) return false;
     return _under(gate, l) || _under(_past, l);
   }
 
@@ -1127,7 +1136,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
             s.fall += s.vy * dt;
             s.rot += 2.6 * dt;
           }
-          if (s.t >= 0.9) s.state = RunSignState.gone;
+          if (s.t >= 0.55) s.state = RunSignState.gone;
         case RunSignState.fade:
           s.t += dt;
           if (s.t >= (s.option.correct ? 1.6 : 0.35)) s.state = RunSignState.gone;
@@ -1332,9 +1341,8 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
     _phase = RunPhase.finale;
     _phaseT = 0;
     _phaseLen = _finaleLen;
-    for (var i = 0; i < _maxCoins - 4; i++) {
-      _dropCoin(_w + i * _lane * 0.3, _lane * (0.95 + 0.72 * math.sin(i * 0.52)));
-    }
+    _rainX = _home + _lane * 2.2;
+    _rainN = 0;
     _banner?.dispose();
     _banner = _text(labels.finale, 36 * _u, look.onSky);
     _bannerT = 1.5;
@@ -1378,7 +1386,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
         continue;
       }
       // kind: the outer fifth of a thing does not count
-      final half = (bw * 0.36 + 0.15) * _lane;
+      final half = (bw * 0.34 + 0.13) * _lane;
       if (_safeT > 0 || (b.x - x).abs() > half) continue;
       if (high <= b.y + bh * _lane * 0.08 || low >= b.y + bh * _lane * 0.84) continue;
       _hit(b);
@@ -1413,14 +1421,24 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
   void _moveCoins(double dt, double dx) {
     final x = owlX, y = _y + _lane * (ducking ? 0.16 : 0.32);
     final reach = _lane * 0.36, pull = _hot > 0.5 ? _lane * 1.5 : 0.0;
+    if (_phase == RunPhase.finale) {
+      // two ribbons of coins that cross, as far as the eye sees, until the last second
+      final step = math.max(_lane * 0.36, _w / (_maxCoins * 0.42));
+      _rainX -= dx;
+      while (_rainX < _w + _lane * 0.4 && _phaseT < _phaseLen - 1) {
+        final s = math.sin(_rainN * 0.5);
+        _dropCoin(_rainX, _lane * (1.05 + 0.8 * s));
+        _dropCoin(_rainX, _lane * (1.05 - 0.8 * s));
+        _rainX += step;
+        _rainN++;
+      }
+    }
     for (var i = 0; i < _maxCoins; i++) {
       final c = _coins[i];
       if (!c.on) continue;
       c.x -= dx;
       if (c.x < -_lane * 0.3) {
         c.on = false;
-        // the rain goes on until its last second
-        if (_phase == RunPhase.finale && _phaseT < _phaseLen - 2) _dropCoin(c.x + _w + _lane * 2, c.y);
         continue;
       }
       var ex = x - c.x, ey = y - c.y, d = math.sqrt(ex * ex + ey * ey);
@@ -1602,8 +1620,10 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
     final s = reduced && l != RunLayer.road ? 0.0 : runLayerSpeed(l);
     final top = _layerTop(l), h = _layerHeight(l), off = (_dist * s) % _tileW;
     final src = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
+    // whole pixels and no overlap where the tile is see-through: an overlap would be a line in the sky
+    final clear = l == RunLayer.clouds;
     for (var x = rtl ? off - _tileW : -off; x < _w; x += _tileW) {
-      if (x + _tileW > 0) canvas.drawImageRect(img, src, Rect.fromLTWH(x, top, _tileW + 0.6, h), _bg);
+      if (x + _tileW > 0) canvas.drawImageRect(img, src, Rect.fromLTWH(clear ? x.roundToDouble() : x, top, clear ? _tileW : _tileW + 0.6, h), _bg);
     }
   }
 
@@ -1652,7 +1672,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
           final k = s.t / 0.22;
           _sprite(canvas, sheet, s.cell, x, y, kx: reduced ? 1 : 1 + 0.3 * k, alpha: 1 - k);
         case RunSignState.hard:
-          final a = (0.9 - s.t) / 0.3;
+          final a = ((0.55 - s.t) / 0.3).clamp(0.0, 1.0);
           _turned(canvas, sheet, s.cell, x, y + s.fall, rtl ? -s.rot : s.rot, alpha: a);
           _sprite(canvas, props, RunProp.cross, x, y + s.fall - s.h * 0.62, kx: 1.3, alpha: a);
         case RunSignState.fade:
@@ -1723,9 +1743,9 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
     canvas.drawOval(Rect.fromCenter(center: Offset(x, floor + 2), width: _lane * 0.62 * (1 - up * 0.45), height: 10 * _u), _p);
     if (_hot > 0.04) {
       final pulse = reduced ? 1.0 : 1 + 0.06 * math.sin(_time * 7);
-      _sprite(canvas, props, RunProp.glow, x, feet - _lane * 0.34, kx: _lane * 1.7 / 134 * pulse, alpha: _hot * 0.95);
+      _sprite(canvas, props, RunProp.glow, x, feet - _lane * 0.34, kx: _lane * 1.45 / 134 * pulse, alpha: _hot * 0.85);
     }
-    final frame = _frame, unit = _lane * 0.0066;
+    final frame = _frame, unit = _lane * _owlUnit;
     // the rush: streaks behind it, and the owl twice more in gold light
     if (!reduced && (_dashT > 0 || _hot > 0.5) && _v > 20 && _phase != RunPhase.won) {
       for (var i = 0; i < 5; i++) {
@@ -1750,7 +1770,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
     // the cell's ground line is footY under its middle
     final cy = -RunOwl.footY * unit;
     // hurt: it blinks, as every arcade hero does
-    final blink = _safeT > 0 && _stumbleT <= 0.1 && !reduced && (_time * 14).floor().isOdd;
+    final blink = _safeT > 0 && _phase != RunPhase.lesson && _stumbleT <= 0.1 && !reduced && (_time * 14).floor().isOdd;
     _sprite(canvas, _owl!, frame, 0, cy, alpha: blink ? 0.45 : 1);
     canvas.restore();
     if (_shield) _sprite(canvas, props, RunProp.bubble, x, feet - _lane * 0.36, kx: reduced ? 1 : 1 + 0.03 * math.sin(_time * 5));
@@ -1771,7 +1791,7 @@ class JumpRunnerGame extends FlameGame with GuardedFlame {
     final g = 1 + 0.12 * k, pulse = reduced ? 1.0 : 1 + 0.04 * math.sin(s.t * 5);
     _sprite(canvas, props, RunProp.glow, x, y, kx: s.w * 1.8 / 134 * pulse, ky: s.h * 2.5 / 134 * pulse, alpha: k);
     _sprite(canvas, sheet, s.cell, x, y, kx: g);
-    _sprite(canvas, props, RunProp.check, x + s.w * 0.5 * g, y - s.h * 0.5 * g, kx: 1.5, alpha: k);
+    _sprite(canvas, props, RunProp.check, x + s.w * 0.5 * g, y - s.h * 0.5 * g, kx: 1.2, alpha: k);
   }
 
   /// A short field (a phone on its side) holds the sign up beside the lesson, not over it.

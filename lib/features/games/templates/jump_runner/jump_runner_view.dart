@@ -201,7 +201,7 @@ class JumpRunnerViewState extends State<JumpRunnerView> {
           final short = box.maxHeight < _kShortScene;
           final cardTop = pad.top + (short ? GameSessionShell.barHeight - AppSpace.ml : GameSessionShell.barHeight);
           // the road, with room under it for the thumb and the hint
-          final ground = pad.bottom + (short ? AppSpace.xl : math.min(box.maxHeight * 0.14, AppTouch.primary * 2));
+          final ground = pad.bottom + (short ? AppSpace.xl : math.min(box.maxHeight * 0.17, AppTouch.primary * 2.6));
           game.setInsets(top: cardTop + _cardH, bottom: ground, left: pad.left, right: pad.right);
           return Stack(children: [
             Positioned.fill(child: RepaintBoundary(child: GameSceneBackdrop(theme: _theme, waves: false, child: const SizedBox.expand()))),
@@ -513,7 +513,12 @@ class JumpRunnerLesson extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
       child: ConstrainedBox(
         constraints: BoxConstraints(minWidth: AppWidth.form.max * 0.5, maxWidth: AppWidth.form.max * 0.7),
-        child: AppPopIn(
+        // the stumble is seen first, then its lesson; a screen reader hears it at once
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: appMotionOff(context) ? 1 : 0, end: 1),
+          duration: AppMotion.of(context).slow * 2.6,
+          curve: const Interval(0.6, 1, curve: Curves.easeOutCubic),
+          builder: (_, t, child) => Opacity(opacity: t, alwaysIncludeSemantics: true, child: Transform.scale(scale: 0.94 + 0.06 * t, child: child)),
           child: Semantics(
             liveRegion: true,
             container: true,

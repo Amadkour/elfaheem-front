@@ -334,13 +334,11 @@ void main() {
     });
 
     testWidgets('coyote time: a press just after the edge of an island is still the first jump', (tester) async {
-      final v = await open(tester, GameSession(items: [mcq(0), mcq(1)]));
+      final v = await open(tester, GameSession(items: [for (var i = 0; i < 8; i++) mcq(i)]));
       final g = v.game;
-      await bot(tester, g, (o) => g.signs.any((x) => x.option == o && x.lane == 1), () => g.support == 1, ms: 8);
+      await bot(tester, g, (o) => o.correct, () => g.support == 1, ms: 8);
       await pumpUntil(tester, () => !g.grounded, ms: 8);
-      if (g.phase == RunPhase.lesson) {
-        fail('the sign of the first island was expected to be right with this seed');
-      }
+      expect(g.jumps, 0, reason: 'it ran off the edge');
       g.jump();
       expect(g.jumps, 1, reason: 'the wings are still to come');
       expect(g.grounded, isFalse);
@@ -468,7 +466,7 @@ void main() {
       final v = await open(tester, s);
       final g = v.game;
       await pumpUntil(tester, () => g.stumbling);
-      expect(g.phase, RunPhase.road);
+      expect(g.phase, isNot(RunPhase.lesson));
       expect(g.lives, 3);
       expect(s.trace, isEmpty);
       await run(tester, 1200);
@@ -592,12 +590,12 @@ void main() {
         if (n.$2.duck) {
           low = n.$1 < g.lane * 0.8 + g.speed * 0.12;
         } else {
-          jump = g.grounded && n.$1 < g.lane * 0.36 + g.speed * 0.2;
+          jump = g.grounded && n.$1 < g.speed * 0.33 / g.tempo;
         }
       }
       if (gate != null && gate.state == RunGateState.come) {
         final want = gate.signs.where((x) => x.option.correct).firstOrNull?.lane ?? gate.free ?? 0;
-        final left = (gate.x - g.owlX) / g.speed;
+        final left = (gate.x - g.owlX) / g.speed * g.tempo;
         if (left > 0 && want > 0) {
           if (g.grounded && g.support < want) jump = left < (want == 2 && g.support == 0 ? 0.95 : 0.56);
           if (!g.grounded && want == 2 && g.jumps == 1 && g.height > 1.3) jump = true;

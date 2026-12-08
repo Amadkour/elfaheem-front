@@ -71,7 +71,7 @@ class RunLook {
   }) {
     final p = t.palette;
     final grass = Color.lerp(p.near, leaf, 0.34)!;
-    final soil = Color.lerp(Color.lerp(p.gold, p.hair, 0.62)!, p.near, 0.28)!;
+    final soil = Color.lerp(Color.lerp(p.gold, p.hair, 0.58)!, p.near, 0.06)!;
     return RunLook(
       signs: [for (final f in signs) _forWord(f, p)],
       ink: p.ink,
@@ -81,7 +81,7 @@ class RunLook {
       grass: grass,
       grassLight: Color.lerp(grass, p.paper, 0.32)!,
       soil: soil,
-      soilDark: Color.lerp(soil, p.ink, 0.35)!,
+      soilDark: Color.lerp(soil, p.hair, 0.6)!,
       far: Color.lerp(p.far, p.skyMid, 0.45)!,
       mid: Color.lerp(p.mid, p.far, 0.35)!,
       cloud: p.cloud,
@@ -239,18 +239,18 @@ abstract final class RunOwl {
   static const int stumble = slide + slides, stumbles = 4, cheer = stumble + stumbles, cheers = 2, count = cheer + cheers;
 
   /// The cell, in grid units, and where the ground line is in it.
-  static const double cellW = 164, cellH = 140, footY = 56;
+  static const double cellW = 164, cellH = 152, footY = 63;
 
   static (double, double, double) _foot(double p) {
     p %= 1.0;
     if (p < 0.42) {
       // on the ground: it goes back under the body
       final k = p / 0.42;
-      return (20 - 40 * k, 0, k > 0.75 ? (k - 0.75) * 2.2 : 0);
+      return (24 - 48 * k, 0, k > 0.75 ? (k - 0.75) * 2.2 : 0);
     }
     // in the air: it kicks up behind, swings through and reaches out
     final k = (p - 0.42) / 0.58, e = k * k * (3 - 2 * k);
-    return (-20 + 42 * e, -math.sin(k * math.pi) * 17 - (1 - k) * k * 14, 0.9 * (1 - k) * math.cos(k * 1.2) - 0.3 * k);
+    return (-24 + 50 * e, -math.sin(k * math.pi) * 18 - (1 - k) * (1 - k) * k * 40, 1.1 * (1 - k) * math.cos(k * 1.2) - 0.35 * k);
   }
 
   static List<_Pose> _poses() => [
@@ -268,18 +268,18 @@ abstract final class RunOwl {
               scarf: p,
             );
           }(),
-        const _Pose(lean: -0.1, foot1: (10, -14, -0.35), foot2: (-12, -5, 0.6), near: -1.9, far: -1.5, scarf: 0.2, eyes: _Eyes.wide),
-        const _Pose(lean: 0.1, foot1: (14, -4, -0.3), foot2: (-6, -9, 0.1), near: 1.7, far: 1.5, scarf: 0.7),
+        const _Pose(lean: -0.1, foot1: (15, -20, -0.35), foot2: (-17, -4, 0.8), near: 0.9, far: -1.9, scarf: 0.2, eyes: _Eyes.wide),
+        const _Pose(lean: 0.1, foot1: (17, -3, -0.35), foot2: (-9, -12, 0.2), near: 2.0, far: -2.3, scarf: 0.7),
         for (var i = 0; i < flaps; i++)
-          _Pose(lean: 0.02, foot1: (4, -15, 0.2), foot2: (-9, -12, 0.5), near: const [-2.4, -1.2, 0.5][i], far: const [-2.2, -1.1, 0.4][i], scarf: i / 3, eyes: _Eyes.wide, beak: 0.5),
+          _Pose(lean: 0.02, foot1: (8, -20, 0.2), foot2: (-12, -15, 0.6), near: const [2.7, 1.7, 0.5][i], far: const [-2.6, -1.7, -0.5][i], scarf: i / 3, eyes: _Eyes.wide, beak: 0.5),
         for (var i = 0; i < slides; i++) _Pose(flat: 1, scarf: i * 0.5, eyes: _Eyes.shut, near: 2.2, far: 2.0),
         for (var i = 0; i < stumbles; i++)
           () {
             final a = math.sin(i / stumbles * 2 * math.pi);
-            return _Pose(lean: 0.34 + 0.16 * a, foot1: (16 - 14 * a, -3.0 - 4 * a.abs(), -0.2), foot2: (-16 + 14 * a, -6 + 5 * a.abs(), 0.6), near: -1.5 + 0.9 * a, far: -1.5 - 0.9 * a, scarf: i / stumbles, eyes: _Eyes.dizzy, beak: 1);
+            return _Pose(lean: 0.34 + 0.16 * a, foot1: (16 - 14 * a, -3.0 - 4 * a.abs(), -0.2), foot2: (-16 + 14 * a, -6 + 5 * a.abs(), 0.6), near: 1.7 + 0.9 * a, far: -1.6 - 0.8 * a, scarf: i / stumbles, eyes: _Eyes.dizzy, beak: 1);
           }(),
-        const _Pose(lean: -0.04, foot1: (9, 0, 0), foot2: (-9, 0, 0), near: -2.6, far: -2.6, scarf: 0.1, eyes: _Eyes.shut, beak: 1),
-        const _Pose(lean: 0.04, bob: -7, foot1: (8, -6, 0.2), foot2: (-9, -6, 0.2), near: -2.2, far: -2.2, scarf: 0.5, eyes: _Eyes.shut, beak: 1),
+        const _Pose(lean: -0.04, foot1: (9, 0, 0), foot2: (-9, 0, 0), near: 2.7, far: -2.6, scarf: 0.1, eyes: _Eyes.shut, beak: 1),
+        const _Pose(lean: 0.04, bob: -7, foot1: (8, -6, 0.2), foot2: (-9, -6, 0.2), near: 2.2, far: -2.1, scarf: 0.5, eyes: _Eyes.shut, beak: 1),
       ];
 
   static List<RunCell> cells(RunLook k, double unit) => [
@@ -301,20 +301,34 @@ abstract final class RunOwl {
       _shoe(c, k, (-50, 6, 1.3), far: true);
       _shoe(c, k, (-44, 14, 1.2));
       c.save();
-      c.rotate(1.22);
+      c.rotate(1.3);
       c.translate(2, 47);
-      _torso(c, k, p);
+      _torso(c, k, p, head: false);
       c.restore();
+      // the head stays up: it looks where it slides
+      c.save();
+      c.translate(17, 26);
+      c.scale(0.86);
+      c.translate(0, -4);
+      _skull(c, k);
+      _face(c, k, p);
+      c.translate(-2, -78);
+      c.rotate(-0.5);
+      c.translate(-2, 82);
+      _hat(c, k, p);
+      c.restore();
+      _wing(c, k, const Offset(-6, -8), 1.1);
       return;
     }
-    const hip1 = Offset(-2, -22), hip2 = Offset(5, -22);
+    const hip1 = Offset(-3, -31), hip2 = Offset(6, -31);
     _leg(c, k, hip2.translate(0, p.bob), p.foot2!, far: true);
     c.save();
     c.translate(0, p.bob);
     c.translate(0, -22);
     c.rotate(p.lean);
     c.translate(0, 22);
-    _wing(c, k, const Offset(13, -52), p.far, far: true);
+    c.translate(0, -_tall);
+    _wing(c, k, const Offset(15, -50), p.far, far: true);
     _scarf(c, k, p.scarf, const Offset(-22, -40));
     c.restore();
     _leg(c, k, hip1.translate(0, p.bob), p.foot1!);
@@ -323,8 +337,24 @@ abstract final class RunOwl {
     c.translate(0, -22);
     c.rotate(p.lean);
     c.translate(0, 22);
+    c.translate(0, -_tall);
     _torso(c, k, p);
     c.restore();
+  }
+
+  /// How far the body stands over its legs' old place.
+  static const double _tall = 10;
+
+  static void _skull(Canvas c, RunLook k) {
+    final edge = _line(Color.lerp(k.body, k.dark, 0.72)!, 3);
+    final p = Path()
+      ..addOval(Rect.fromCenter(center: const Offset(6, -66), width: 58, height: 50))
+      ..moveTo(-17, -78)
+      ..lineTo(-27, -96)
+      ..lineTo(-4, -89)
+      ..close();
+    c.drawPath(p, edge);
+    c.drawPath(p, _fill(k.body));
   }
 
   static void _leg(Canvas c, RunLook k, Offset hip, (double, double, double) foot, {bool far = false}) {
@@ -334,8 +364,8 @@ abstract final class RunOwl {
       ..moveTo(hip.dx, hip.dy)
       ..quadraticBezierTo(knee.dx, knee.dy, f.dx, f.dy);
     final col = far ? Color.lerp(k.beak, k.ink, 0.35)! : k.beak;
-    c.drawPath(path, _line(Color.lerp(col, k.ink, 0.4)!, 7.6));
-    c.drawPath(path, _line(col, 5.2));
+    c.drawPath(path, _line(Color.lerp(col, k.ink, 0.4)!, 8.6));
+    c.drawPath(path, _line(col, 6));
     _shoe(c, k, (f.dx, foot.$2, foot.$3), far: far);
   }
 
@@ -398,7 +428,7 @@ abstract final class RunOwl {
     c.restore();
   }
 
-  static void _torso(Canvas c, RunLook k, _Pose p) {
+  static void _torso(Canvas c, RunLook k, _Pose p, {bool head = true}) {
     final edge = Color.lerp(k.body, k.dark, 0.72)!;
     final ears = Path()
       ..moveTo(-24, -80)
@@ -417,9 +447,9 @@ abstract final class RunOwl {
       ..cubicTo(34, -76, 25, -94, 2, -94)
       ..close();
     final o = _line(edge, 3);
-    c.drawPath(ears, o);
+    if (head) c.drawPath(ears, o);
     c.drawPath(body, o);
-    c.drawPath(ears, _fill(k.body));
+    if (head) c.drawPath(ears, _fill(k.body));
     c.drawPath(body, _fill(Color.lerp(k.body, k.dark, 0.24)!));
     c.save();
     c.clipPath(body);
@@ -445,9 +475,10 @@ abstract final class RunOwl {
       ..close();
     c.drawPath(band, _line(Color.lerp(k.scarf, k.ink, 0.5)!, 2));
     c.drawPath(band, _fill(k.scarf));
+    if (!head) return;
     _face(c, k, p);
     _hat(c, k, p);
-    _wing(c, k, const Offset(-13, -47), p.near);
+    _wing(c, k, const Offset(-14, -45), p.near);
   }
 
   static void _face(Canvas c, RunLook k, _Pose p) {
@@ -911,6 +942,7 @@ ui.Image runLayer(RunLook k, RunLayer layer, Size size, double lane, {required d
         wrap((i + 0.2 + 0.5 * rng.nextDouble()) * w / 5, cw, (x) {
           final f = _fill(k.cloud.withValues(alpha: 0.16));
           final p = Path()
+            ..fillType = PathFillType.nonZero
             ..addRRect(RRect.fromLTRBR(x - cw / 2, y, x + cw / 2, y + cw * 0.17, Radius.circular(cw * 0.085)))
             ..addOval(Rect.fromCenter(center: Offset(x - cw * 0.12, y), width: cw * 0.36, height: cw * 0.3))
             ..addOval(Rect.fromCenter(center: Offset(x + cw * 0.14, y + cw * 0.02), width: cw * 0.28, height: cw * 0.22));
@@ -918,7 +950,7 @@ ui.Image runLayer(RunLook k, RunLayer layer, Size size, double lane, {required d
         });
       }
     case RunLayer.far:
-      double y(double x) => h * 0.5 + wave(x, [(2, 0.4, h * 0.14), (3, 2.1, h * 0.09)]);
+      double y(double x) => h - lane * 0.9 + wave(x, [(2, 0.4, lane * 0.24), (3, 2.1, lane * 0.15)]);
       final shade = Color.lerp(k.far, k.mid, 0.4)!;
       // the land of learning: towers of books and giant pencils on the hills
       for (final (at, kind) in const [(0.1, 0), (0.27, 1), (0.44, 2), (0.62, 0), (0.8, 1), (0.93, 2)]) {
@@ -946,9 +978,9 @@ ui.Image runLayer(RunLook k, RunLayer layer, Size size, double lane, {required d
           }
         });
       }
-      c.drawPath(hills(y), Paint()..shader = ui.Gradient.linear(Offset(0, h * 0.3), Offset(0, h), [k.far, Color.lerp(k.far, k.mid, 0.5)!]));
+      c.drawPath(hills(y), Paint()..shader = ui.Gradient.linear(Offset(0, h - lane * 1.2), Offset(0, h), [k.far, Color.lerp(k.far, k.mid, 0.5)!]));
     case RunLayer.near:
-      double y(double x) => h * 0.5 + wave(x, [(1, 1.2, h * 0.1), (3, 0.3, h * 0.1), (5, 2.2, h * 0.03)]);
+      double y(double x) => h - lane * 0.48 + wave(x, [(1, 1.2, lane * 0.1), (3, 0.3, lane * 0.1), (5, 2.2, lane * 0.03)]);
       final tree = Color.lerp(k.mid, k.grass, 0.45)!, dark = Color.lerp(tree, k.ink, 0.22)!;
       for (var i = 0; i < 7; i++) {
         final tall = lane * (0.34 + 0.26 * rng.nextDouble()), pine = i.isEven;
@@ -972,7 +1004,7 @@ ui.Image runLayer(RunLook k, RunLayer layer, Size size, double lane, {required d
           }
         });
       }
-      c.drawPath(hills(y), Paint()..shader = ui.Gradient.linear(Offset(0, h * 0.35), Offset(0, h), [k.mid, Color.lerp(k.mid, k.grass, 0.4)!]));
+      c.drawPath(hills(y), Paint()..shader = ui.Gradient.linear(Offset(0, h - lane * 0.62), Offset(0, h), [k.mid, Color.lerp(k.mid, k.grass, 0.4)!]));
     case RunLayer.road:
       final top = lane * 0.1;
       c.drawRect(Rect.fromLTRB(0, top, w, h), Paint()..shader = ui.Gradient.linear(Offset(0, top), Offset(0, h), [k.soil, k.soilDark]));
