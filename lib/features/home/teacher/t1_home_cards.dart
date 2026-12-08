@@ -356,7 +356,7 @@ class T1FirstCourse extends StatelessWidget {
         height: _book.height,
         decoration: BoxDecoration(
           gradient: set.button,
-          borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(AppRadius.chip / 2), end: Radius.circular(AppRadius.chip)),
+          borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(AppSpace.xxs + AppBorder.hairline), end: Radius.circular(AppRadius.chip)),
           border: BorderDirectional(end: BorderSide(color: set.tint, width: AppSpace.xxs)),
         ),
         child: Icon(Icons.add_rounded, size: AppIconSize.xl, color: set.btnFg),

@@ -90,7 +90,7 @@ class ChatReachPill extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 112),
         child: Container(
           constraints: const BoxConstraints(minHeight: 34),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs - 2),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs - AppSpace.hair),
           decoration: ShapeDecoration(shape: StadiumBorder(side: BorderSide(color: c.divider, width: AppBorder.strong))),
           child: Text('chat_nm_write'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w700, c: ink)),
         ),

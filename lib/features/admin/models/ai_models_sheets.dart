@@ -42,13 +42,13 @@ String _chunks(int n) => countText(n, ar1: 'مقطع واحد', ar2: 'مقطعا
 String _answers(int n) => countText(n,
     ar1: 'إجابة محفوظة واحدة', ar2: 'إجابتان محفوظتان', arFew: '{n} إجابات محفوظة', arMany: '{n} إجابة محفوظة', en1: '1 saved answer', en: '{n} saved answers');
 
-/// What a rebuild embeds and how long it takes: "1230 items (1200 chunks + 30 saved answers) · about 3 min (…)", or
-/// for a model whose vectors are partly built "200 items of 1230 still need vectors (200 chunks + 0 saved answers) · …".
+/// What a rebuild embeds and how long it takes: "1,230 items (1,200 chunks + 30 saved answers) · about 3 min (…)", or
+/// for a model whose vectors are partly built "200 items of 1,230 still need vectors (200 chunks + 0 saved answers) · …".
 String reindexEstimateText(HubReindex r) {
   final total = r.chunks + r.qa;
   final parts = '${_chunks(r.missingChunks)} + ${_answers(r.missingQa)}';
   final what = r.items < total
-      ? t('يلزم بناء ${_items(r.items)} من أصل ${appNumber(total)} ($parts)', '${_items(r.items)} of $total still need vectors ($parts)')
+      ? t('يلزم بناء ${_items(r.items)} من أصل ${appNumber(total)} ($parts)', '${_items(r.items)} of ${appNumber(total)} still need vectors ($parts)')
       : '${_items(total)} ($parts)';
   final time = reindexTimeText(r);
   return time.isEmpty ? what : '$what · $time';

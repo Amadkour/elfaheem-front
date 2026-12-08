@@ -85,7 +85,7 @@ class StuStep extends StatelessWidget {
                 : Text(appDigits('$number'),
                     style: AppType.label(context).copyWith(color: now ? c.onHero : c.textMedium, fontWeight: FontWeight.w700)),
           ),
-          if (!last) Expanded(child: Container(width: 2, margin: const EdgeInsets.only(top: 2, bottom: 2), color: c.kit.line)),
+          if (!last) Expanded(child: Container(width: 2, margin: const EdgeInsets.symmetric(vertical: AppSpace.hair), color: c.kit.line)),
         ]),
         const SizedBox(width: AppSpace.sm),
         Expanded(

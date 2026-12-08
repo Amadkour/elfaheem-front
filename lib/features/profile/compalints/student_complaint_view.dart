@@ -46,7 +46,7 @@ class _StudentComplaintViewState extends State<StudentComplaintView> {
   bool _more = false;
 
   Widget _chip(String text) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm - 2, vertical: AppSpace.xxs),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm - AppSpace.hair, vertical: AppSpace.xxs),
         decoration: BoxDecoration(color: context.colors.kit.track, borderRadius: BorderRadius.circular(AppRadius.pill)),
         child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
       );
@@ -128,7 +128,7 @@ class ComplaintBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
-    const big = Radius.circular(AppRadius.tile + 2), small = Radius.circular(AppRadius.glyph / 2);
+    const big = Radius.circular(AppRadius.tile + AppSpace.hair), small = Radius.circular(AppSpace.xs - AppSpace.hair);
     final ink = mine ? set.btnFg : c.textDark;
     return Align(
       alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
@@ -174,8 +174,8 @@ class _Step extends StatelessWidget {
         Container(
           width: 18,
           height: 18,
-          margin: const EdgeInsets.only(top: 2),
-          padding: const EdgeInsets.all(2),
+          margin: const EdgeInsets.only(top: AppSpace.hair),
+          padding: const EdgeInsets.all(AppSpace.hair),
           decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: color, width: 2)),
           child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
         ),

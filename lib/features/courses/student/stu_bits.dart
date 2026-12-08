@@ -126,7 +126,7 @@ class StuRules extends StatelessWidget {
           if (i > 0) const SizedBox(height: AppSpace.xs),
           Row(children: [
             AppIconBox(icon: r.icon, tone: tone ?? AppAreaScope.of(context).tone, size: 34),
-            const SizedBox(width: AppSpace.sm - 2),
+            const SizedBox(width: AppSpace.sm - AppSpace.hair),
             Expanded(child: Text(r.text, style: AppType.label(context).copyWith(fontSize: 14, color: context.colors.textDark, fontWeight: FontWeight.w700))),
           ]),
         ],
@@ -172,7 +172,7 @@ class StuFramed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final radius = BorderRadius.circular(AppRadius.tile + 2);
+    final radius = BorderRadius.circular(AppRadius.tile + AppSpace.hair);
     final box = Material(
       type: MaterialType.transparency,
       child: Ink(

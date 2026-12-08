@@ -47,11 +47,10 @@ List<EarningsMonth> earningsByMonth(List<Map<String, dynamic>> rows, {required i
 /// The month's name in the app language ("نوفمبر", "November").
 String earningsMonthName(DateTime month) => AppTime.wall(month, pattern: 'MMMM');
 
-/// The compact figure above a bar: "7.6 ألف" in Arabic, "7.6K" in English.
+/// The compact figure above a bar: "٧٫٦ ألف" in Arabic, "7.6K" in English.
 String earningsCompact(double v) {
   if (AppConfig.lang != 'ar' || v.abs() < 1000) return appCompactNumber(v);
-  final k = appCompactNumber(v / 1000);
-  return v.abs() >= 1e6 ? '${appCompactNumber(v / 1e6)} مليون' : '$k ألف';
+  return appCompact(v);
 }
 
 class TeacherEarningsCard extends StatefulWidget {

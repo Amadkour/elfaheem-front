@@ -221,7 +221,7 @@ class ScReviewSummary extends StatelessWidget {
     final k = context.colors.kit;
     Widget figure(int n, String label, KitTone tone) => Expanded(
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + 2, vertical: AppSpace.sm),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + AppSpace.hair, vertical: AppSpace.sm),
             decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               AppOdometer(appDigits('$n'), memoryKey: 'sc.review.$label', style: AppType.statFigure(context, wide: false).copyWith(color: tone.ink, fontSize: 26, height: 1.35, fontWeight: FontWeight.w700)),

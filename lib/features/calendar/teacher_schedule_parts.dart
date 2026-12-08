@@ -232,7 +232,7 @@ class T3KindTag extends StatelessWidget {
             _ => calSourceLabelShort(e),
           };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.hair),
       decoration: BoxDecoration(color: e.ended ? c.kit.track : (tone?.tint ?? base.withValues(alpha: .12)), borderRadius: BorderRadius.circular(AppRadius.pill)),
       child: Text(label,
           maxLines: 1,

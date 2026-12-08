@@ -323,7 +323,7 @@ class ExamVerdictMark extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: tone?.tint ?? c.kit.track, borderRadius: BorderRadius.circular(AppRadius.glyph - 2)),
+        decoration: BoxDecoration(color: tone?.tint ?? c.kit.track, borderRadius: BorderRadius.circular(AppRadius.glyph - AppSpace.hair)),
         child: Icon(examVerdictIcon(verdict), size: AppIconSize.sm, color: tone?.ink ?? c.textMedium),
       ),
     );

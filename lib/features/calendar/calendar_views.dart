@@ -219,13 +219,13 @@ class _Counts extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.only(top: 2),
+      padding: const EdgeInsets.only(top: AppSpace.hair),
       child: Wrap(spacing: 6, children: [
         for (final k in ['accepted', 'pending', 'proposed', 'declined'])
           if ((counts[k] ?? 0) > 0)
             Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(calStatusIcon(k), size: 11, color: calStatusColor(c, k)),
-              const SizedBox(width: 2),
+              const SizedBox(width: AppSpace.hair),
               Text('${counts[k]}', style: appText(10, w: FontWeight.w600, c: calStatusColor(c, k))),
             ]),
       ]),
@@ -826,7 +826,7 @@ class _MonthCell extends StatelessWidget {
                       padding: const EdgeInsetsDirectional.only(start: 4),
                       child: Row(children: [
                         Icon(Icons.pause_circle_rounded, size: 11, color: appInk(context, c.warning)),
-                        const SizedBox(width: 2),
+                        const SizedBox(width: AppSpace.hair),
                         Flexible(
                           child: Text(paused!.name.isEmpty ? t('امتحانات', 'Exams') : paused!.name,
                               maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(9.5, w: FontWeight.w600, c: appInk(context, c.warning))),
@@ -835,7 +835,7 @@ class _MonthCell extends StatelessWidget {
                     ),
                   ),
               ]),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpace.hair),
               if (dense)
                 Wrap(spacing: 3, runSpacing: 3, children: [
                   for (final e in events.take(8))
@@ -844,7 +844,7 @@ class _MonthCell extends StatelessWidget {
               else ...[
                 for (final e in shown)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
+                    padding: const EdgeInsets.only(bottom: AppSpace.hair),
                     child: SizedBox(
                       height: 17,
                       child: _draggable(

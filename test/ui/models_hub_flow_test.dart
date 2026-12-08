@@ -164,7 +164,7 @@ void main() {
     expect(find.byKey(const ValueKey('embedding_warning')), findsOneWidget);
     expect(find.text('This changes how documents are indexed. The RAG index must be rebuilt. Rebuild now in the background or later?'),
         findsOneWidget);
-    expect(find.text('1230 items (1200 chunks + 30 saved answers) · time not known yet — measured on this model\'s first rebuild here'),
+    expect(find.text('1,230 items (1,200 chunks + 30 saved answers) · time not known yet — measured on this model\'s first rebuild here'),
         findsOneWidget);
     expect(find.byKey(const ValueKey('reindex_now')), findsOneWidget);
 
@@ -199,7 +199,7 @@ void main() {
     expect(find.byKey(const ValueKey('embedding_warning')), findsNothing);
     expect(find.byKey(const ValueKey('reindex_now')), findsNothing);
     expect(find.byKey(const ValueKey('vectors_ready')), findsOneWidget);
-    expect(find.textContaining('already built for every document (1200 chunks + 30 saved answers)'), findsOneWidget);
+    expect(find.textContaining('already built for every document (1,200 chunks + 30 saved answers)'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('confirm_activate')));
     await _settle(tester);

@@ -740,7 +740,7 @@ class ExamProgressBar extends StatelessWidget {
     final set = AppAreaScope.of(context);
     return ExcludeSemantics(
       child: SizedBox(
-        height: 5,
+        height: AppSpace.xxs + AppBorder.hairline,
         child: ColoredBox(
           color: set.tint,
           child: AppFill(
@@ -753,7 +753,7 @@ class ExamProgressBar extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: [set.a, set.b]),
-                    borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(3)),
+                    borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(AppBorder.line)),
                   ),
                 ),
               ),
@@ -961,7 +961,7 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
         // the question on its own raised sheet of paper (Stu2Exams): the number, what to do and the marks, "Save for
         // review" at the end, then the prompt
         ExamDeck(child: AppCard(
-            padding: EdgeInsets.all(wide ? AppSpace.lg : AppSpace.md + 2),
+            padding: EdgeInsets.all(wide ? AppSpace.lg : AppSpace.md + AppSpace.hair),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                 ExcludeSemantics(
@@ -988,7 +988,7 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
                   ),
                 ],
               ]),
-              const SizedBox(height: AppSpace.sm + 2),
+              const SizedBox(height: AppSpace.sm + AppSpace.hair),
               if (!inline)
                 ExamRichText(q.prompt,
                     style: AppType.section(context).copyWith(fontFamilyFallback: AppFonts.fallback, fontSize: wide ? 20 : 17.5, height: 1.75, fontWeight: FontWeight.w700)),
@@ -1000,7 +1000,7 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
                 const SizedBox(height: AppSpace.md),
                 Center(child: _InlineQuestionImage(bytes: widget.imageBytes, alt: q.image!.alt)),
               ],
-              if (!inline) const SizedBox(height: AppSpace.sm + 2),
+              if (!inline) const SizedBox(height: AppSpace.sm + AppSpace.hair),
               ..._body(context, q, a),
             ]),
         )),
@@ -1232,7 +1232,7 @@ class ExamOptionTile extends StatelessWidget {
       child: selected ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero) : null,
     );
     return Padding(
-      padding: EdgeInsets.only(bottom: last ? 0 : AppSpace.sm - 2),
+      padding: EdgeInsets.only(bottom: last ? 0 : AppSpace.sm - AppSpace.hair),
       child: Semantics(
         container: true,
         button: true,
@@ -1261,7 +1261,7 @@ class ExamOptionTile extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 56),
                   child: Padding(
-                    padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.sm + 2, vertical: AppSpace.xs),
+                    padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.sm + AppSpace.hair, vertical: AppSpace.xs),
                     child: LayoutBuilder(builder: (context, box) {
                       final narrow = box.maxWidth < _wideFrom;
                       return Row(children: [

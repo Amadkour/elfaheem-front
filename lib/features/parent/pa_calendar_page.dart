@@ -386,7 +386,7 @@ class PaMonthGrid extends StatelessWidget {
                   width: double.infinity,
                   margin: const EdgeInsets.only(bottom: AppSpace.xxs),
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs, vertical: AppSpace.hair),
-                  decoration: BoxDecoration(color: c.kit.deep, borderRadius: BorderRadius.circular(AppRadius.chip / 2)),
+                  decoration: BoxDecoration(color: c.kit.deep, borderRadius: BorderRadius.circular(AppSpace.xxs + AppBorder.hairline)),
                   child: Text(e.title,
                       textAlign: TextAlign.center,
                       maxLines: 2,

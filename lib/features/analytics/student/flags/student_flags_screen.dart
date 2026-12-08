@@ -349,7 +349,7 @@ class ScFlaggedCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: c.cardBg,
-        borderRadius: BorderRadius.circular(AppRadius.tile + 2),
+        borderRadius: BorderRadius.circular(AppRadius.tile + AppSpace.hair),
         border: Border.all(color: c.kit.line, width: AppBorder.strong),
       ),
       child: Stack(children: [
@@ -359,7 +359,7 @@ class ScFlaggedCard extends StatelessWidget {
           child: ExcludeSemantics(
             child: ClipPath(
               clipper: _CornerClip(Directionality.of(context)),
-              child: SizedBox(width: 56, height: 56, child: ColoredBox(color: sub.tone.tint)),
+              child: SizedBox(width: AppDashSize.avatarSm, height: AppDashSize.avatarSm, child: ColoredBox(color: sub.tone.tint)),
             ),
           ),
         ),

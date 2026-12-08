@@ -397,7 +397,7 @@ class _ParentQuranViewState extends State<ParentQuranView> {
           Container(
             width: AppSpace.xs + AppBorder.focus,
             height: AppSpace.xs + AppBorder.focus,
-            decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(AppBorder.focus * 1.5)),
+            decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(AppBorder.line)),
           ),
           const SizedBox(width: AppSpace.xxs),
           Text(label, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
