@@ -420,7 +420,8 @@ class _HubMixPageState extends State<HubMixPage> {
           if (!didPop && _onStep) _stop();
         },
         child: BasePage(
-          useWebCard: !playing,
+          // every stage paints its own scene to the edges (or centres itself)
+          useWebCard: false,
           appBar: ScreenAppBar(
             title: playing
                 ? appDigits('hub_mix_bar'.tr.replaceAll('{h}', widget.title).replaceAll('{n}', '${_at + 1}').replaceAll('{t}', '${_rounds.length}'))
