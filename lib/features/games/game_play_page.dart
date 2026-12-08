@@ -64,6 +64,7 @@ import 'package:flutter_education_app/features/games/learner/result_sheet.dart';
 import 'package:flutter_education_app/features/games/templates/constellation/constellation.dart';
 import 'package:flutter_education_app/features/games/templates/ghost_duel/duel_scene.dart';
 import 'package:flutter_education_app/features/games/templates/register_all.dart';
+import 'package:flutter_education_app/features/games/templates/rocket_shooter/rocket_shooter.dart' show shooterGunEarned, shooterKeepGun;
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/games/engines/game_engine.dart';
 import 'package:flutter_education_app/features/games/game_leaderboard.dart';
@@ -333,6 +334,8 @@ class _GamePlayPageState extends State<GamePlayPage> {
       return;
     }
     final session = GameSession.fromDraw(draw, onFinished: _v4Finished);
+    // Hubs U1: the gun the learner keeps (the draw's `upgrades`), for the shooter's round
+    if (session != null) shooterKeepGun(session, draw['upgrades']);
     if (session == null) {
       // an empty or unreadable draw: a newer server than this app
       setState(() {
@@ -740,6 +743,12 @@ class _GamePlayPageState extends State<GamePlayPage> {
           },
           coinsAwarded: switch (sub) { V4PlaySubmission(v4Result: final r?) => r.coinsAwarded, _ => 0 },
           unlockedLevels: switch (sub) { V4PlaySubmission(v4Result: final r?) => r.unlocked.length, _ => 0 },
+          // Hubs U1: a gun the server says is kept from now on
+          upgrade: switch (sub) {
+            V4PlaySubmission(v4Result: final r?) =>
+              shooterGunEarned([for (final u in r.upgradesUnlocked) (template: u.template, key: u.key, level: u.level)]),
+            _ => null,
+          },
           onBoard: board && sub != null ? _openBoard : null,
           onNext: _nextLevelId(sub) == null ? null : () => _playNext(_nextLevelId(sub)!),
           onChallenge: _isV4 && !GuestState.active && !widget.review && widget.challenge == null && !gamesChallengesOff() && sub != null
@@ -807,7 +816,11 @@ class GamePlayView extends StatelessWidget {
     this.onNext,
     this.coinsAwarded = 0,
     this.unlockedLevels = 0,
+    this.upgrade,
   });
+
+  /// Something the play earned for good (the shooter's gun): a line in the result card.
+  final GameEarned? upgrade;
 
   /// The result card's links: the leaderboard sheet and "challenge a friend" (null = no link).
   final VoidCallback? onBoard, onChallenge, onNext;
@@ -896,6 +909,9 @@ class GamePlayView extends StatelessWidget {
               points: f.points,
               coins: coinsAwarded,
               unlocked: unlockedLevels,
+              upgrade: upgrade,
+              // Hubs U1: what you missed, from the round's own items and trace (a v4 round)
+              missed: gameMissedOf(v4Session),
               saving: saving,
               saveError: saveError,
               onRetrySave: onRetrySave,
