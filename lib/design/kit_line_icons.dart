@@ -10,6 +10,22 @@ import 'package:path_parsing/path_parsing.dart';
 
 /// Glyph name -> SVG path data (24x24).
 const Map<String, String> kitLineGlyphs = {
+  // the certificate studio and its wizard (Tea2Certs)
+  'studioundo': 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
+  'studioredo': 'M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3',
+  'studiomove': 'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',
+  'studioswap': 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
+  'zoomout': 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3M8 11h6',
+  'zoomin': 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3M8 11h6M11 8v6',
+  'grip': 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',
+  'addline': 'M12 5v14M5 12h14',
+  'tick': 'M5 12.5l4.5 4.5L19 7.5',
+  'picture': 'M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M9 9h.01',
+  'texttool': 'M5 6V4h14v2M12 4v16M9 20h6',
+  'signing': 'M3 17c3 0 4-8 6-8s1 6 3 6 2-4 4-4 2 3 5 3',
+  'uploadup': 'M12 15V3M7 8l5-5 5 5M4 21h16',
+  'blankpage': 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h4',
+  'magic': 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
   'home': 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
   'courses': 'M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14',
   'book': 'M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14',

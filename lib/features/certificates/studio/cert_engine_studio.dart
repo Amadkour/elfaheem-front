@@ -30,6 +30,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_keyboard.dart' show AppKeyboardSupport;
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -162,6 +163,9 @@ class _CertEngineStudioState extends State<CertEngineStudio> {
   /// What the status pill and the primary action read: one value from the three above.
   final _saveState = ValueNotifier<CertSaveState>(CertSaveState.saved);
   Timer? _draftTimer;
+
+  /// This session's last save (the hero says when).
+  DateTime? _savedAt;
 
   /// Each language's canvas hands its controller up (the workspace around it draws the undo, the layers, …).
   final Map<String, LayoutEditorHandle> _handles = {};
@@ -409,6 +413,7 @@ class _CertEngineStudioState extends State<CertEngineStudio> {
     _version = v;
     _savedSig = sig;
     _conflict.value = false;
+    _savedAt = AppTime.now();
     setState(() => _converted = false);
     if (_sigNow() == sig) {
       _draftTimer?.cancel();
@@ -911,7 +916,9 @@ class _CertEngineStudioState extends State<CertEngineStudio> {
   Widget _moreMenu() => PopupMenuButton<String>(
         key: const ValueKey('cert-menu'),
         tooltip: t('المزيد', 'More'),
-        icon: const Icon(Icons.more_horiz_rounded),
+        icon: const Icon(Icons.more_vert_rounded),
+        iconColor: context.colors.onHero,
+        padding: EdgeInsets.zero,
         onSelected: _onMenu,
         itemBuilder: (_) => [
           _item('page', Icons.crop_landscape_rounded, t('الصفحة والخلفية', 'Page and background')),
@@ -948,23 +955,39 @@ class _CertEngineStudioState extends State<CertEngineStudio> {
     bool isVariable(LayoutElement e) => e.kind == 'text' && (e.value ?? '').contains('{{');
     final built = {for (final o in options) o: o.build('x')};
     final images = [for (final o in options) if (isImage(built[o]!)) o];
-    final fields = [for (final o in options) if (built[o]!.kind == 'field') o];
+    String fieldKey(LayoutAddOption o) => built[o]!.kind == 'qr' ? 'qr' : (built[o]!.bind?.field ?? '');
+    final fields = [for (final o in options) if (built[o]!.kind == 'field' || built[o]!.kind == 'qr') o]
+      ..sort((a, b) => kCertFieldOrder.indexOf(fieldKey(a)).compareTo(kCertFieldOrder.indexOf(fieldKey(b))));
     final variables = [for (final o in options) if (isVariable(built[o]!)) o];
     final elements = [for (final o in options) if (!images.contains(o) && !fields.contains(o) && !variables.contains(o)) o];
     return switch (tool) {
       CertTool.templates => CertTemplatesSlot(key: ValueKey('templates-$_lang'), lang: _lang, load: _loadTemplates, previewOf: (k, l) => _templatePreviews.load(k, l, 480, null), onPick: (tp) => unawaited(_applyTemplate(tp)), onBrowse: () => unawaited(_pickStarter())),
       CertTool.wordings => CertWordingsPanel(key: ValueKey('wordings-$_lang'), lang: _lang, load: _loadPreambles, onInsert: _insertWording),
       CertTool.elements => CertAddGrid(options: elements, onAdd: h.add, hint: t('اضغط عنصرًا ليُضاف إلى الصفحة.', 'Tap an element to add it to the page.')),
-      CertTool.fields => CertFieldsPanel(options: fields, custom: variables, onAdd: h.add, onNewVariable: () => unawaited(_newVariable())),
+      CertTool.fields => CertFieldsPanel(
+          options: fields,
+          custom: variables,
+          codeOf: (o) => certFieldCode(_lang, built[o]!),
+          onAdd: h.add,
+          onNewVariable: () => unawaited(_newVariable()),
+        ),
+      CertTool.languages => CertLanguagesPanel(
+          languages: doc.languages,
+          lang: _lang,
+          onLang: (l) => setState(() => _lang = l),
+          onManage: () => unawaited(_chooseLanguages()),
+          onMirror: () => unawaited(_mirrorIntoCurrent()),
+        ),
       CertTool.images => CertAddGrid(
           options: images,
           onAdd: h.add,
-          footer: OutlinedButton.icon(
+          footer: AppButton.ghost(
             key: const ValueKey('cert-page-background'),
+            label: t('صورة خلفية للصفحة', 'A background for the page'),
+            glyph: 'picture',
+            size: AppButtonSize.sm,
+            expand: true,
             onPressed: _showPage,
-            icon: const Icon(Icons.wallpaper_rounded, size: AppIconSize.md),
-            label: Text(t('صورة خلفية للصفحة', 'A background for the page')),
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
           ),
         ),
       CertTool.layers => StudioLayersPanel<LayoutElement>(
@@ -973,7 +996,7 @@ class _CertEngineStudioState extends State<CertEngineStudio> {
           nameOf: (i) => i.payload.name ?? layoutKindLabel(i.payload.kind),
           iconOf: (i) => layoutKindIcon(i.payload.kind),
         ),
-      CertTool.inspector => const SizedBox.shrink(),
+      CertTool.page || CertTool.inspector => const SizedBox.shrink(),
     };
   }
 
@@ -1034,7 +1057,7 @@ class _CertEngineStudioState extends State<CertEngineStudio> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (_loading) return Scaffold(backgroundColor: c.background, body: const SafeArea(child: CertStudioSkeleton()));
+    if (_loading) return Scaffold(backgroundColor: c.background, body: const CertStudioSkeleton());
     if (_error != null || _doc == null) {
       return Scaffold(
         backgroundColor: c.background,
@@ -1088,6 +1111,8 @@ class _CertEngineStudioState extends State<CertEngineStudio> {
             lang: _lang,
             onLang: (l) => setState(() => _lang = l),
             onManageLanguages: () => unawaited(_chooseLanguages()),
+            onMirror: () => unawaited(_mirrorIntoCurrent()),
+            savedAt: _savedAt,
             more: _moreMenu(),
             keyboardAction: _keyboardAction(context),
             canvas: _editors(),
@@ -1183,9 +1208,13 @@ class _CertEngineStudioState extends State<CertEngineStudio> {
               pageMargins: _marginsOf(doc.designs[l]!.page),
               wide: true,
               canvasOnly: true,
-              backdrop: certBackdrop(context),
+              backdrop: Colors.transparent, // the shell draws the dotted table behind it
+              selectionBuilder: (context) {
+                final h = _handles[l];
+                return h == null ? const SizedBox.shrink() : CertSelectionBar(ctl: h.ctl, onProperties: () => _shell.currentState?.showInspector());
+              },
               pageShadow: AppElevation.of(context, 3),
-              canvasPadding: AppSpace.xl,
+              canvasPadding: box.maxWidth < 480 ? AppSpace.md : AppSpace.xl,
               onHandle: (h) {
                 _handles[l] = h;
                 _chromeChanged();
