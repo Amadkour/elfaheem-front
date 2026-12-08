@@ -30,13 +30,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_identity.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppBorder, AppCard, AppEmpty, AppIconBox, AppRefresh, AppSpace, AppTabItem, AppTabs, AppType, appText;
+    show AppBorder, AppButton, AppButtonSize, AppCard, AppEmpty, AppIconBox, AppRefresh, AppSpace, AppTabItem, AppTabs, AppType, appText;
 import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistant;
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
+import 'package:flutter_education_app/features/hubs/sources_page.dart' show openSourcesPage;
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/helpers.dart';
@@ -588,6 +589,14 @@ class _AboutScreenState extends State<AboutScreen> {
                 Text('about_developed_by'.tr,
                     key: const ValueKey('about.developer'),
                     textAlign: TextAlign.center, style: appText(12.5, w: FontWeight.w500, c: c.textLight, h: 1.4)),
+                Center(
+                  child: AppButton.ghost(
+                    key: const ValueKey('about.sources'),
+                    label: 'hub_src_title'.tr,
+                    size: AppButtonSize.sm,
+                    onPressed: () => openSourcesPage(context),
+                  ),
+                ),
               ],
             );
           });

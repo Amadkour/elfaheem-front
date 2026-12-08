@@ -530,7 +530,7 @@ class _ApiLogInterceptor extends Interceptor {
     }
 
     if (options.data != null) {
-      b.writeln('│ Body    : ${_describeBody(options.data)}');
+      b.writeln('│ Body    : ${_bodyOf(options, options.data)}');
     }
 
     b.write('└────────────────────────────────────────');
@@ -549,7 +549,7 @@ class _ApiLogInterceptor extends Interceptor {
       )
       ..writeln('│ Status  : ${response.statusCode} '
           '(${_elapsed(response.requestOptions)})')
-      ..writeln('│ Body    : ${_describeBody(response.data)}')
+      ..writeln('│ Body    : ${_bodyOf(response.requestOptions, response.data)}')
       ..write('└────────────────────────────────────────');
 
     log(b.toString(), name: 'API');
@@ -570,7 +570,7 @@ class _ApiLogInterceptor extends Interceptor {
     if (err.response != null) {
       b
         ..writeln('│ Status  : ${err.response?.statusCode}')
-        ..writeln('│ Body    : ${_describeBody(err.response?.data)}');
+        ..writeln('│ Body    : ${_bodyOf(err.requestOptions, err.response?.data)}');
     } else {
       b.writeln('│ Message : ${err.message ?? err.error}');
     }
@@ -595,6 +595,8 @@ class _ApiLogInterceptor extends Interceptor {
         : '?${_redact(o.queryParameters).entries.map((e) => '${e.key}=${e.value}').join('&')}';
     return '${o.baseUrl}${o.path}$query';
   }
+
+  String _bodyOf(RequestOptions o, dynamic data) => isPrivateLogPath(o.path) ? '<private>' : _describeBody(data);
 
   String _describeBody(dynamic data) {
     if (data == null) return 'null';
@@ -673,7 +675,14 @@ const logSensitiveKeys = {
   'ticket',
   'passcode',
   'pin',
+  // the student's private choice at sign-up (hubs B4)
+  'religion',
+  'religion_consent_version',
 };
+
+/// A path whose bodies (request, answer, error) are never written to the debug log at all: the private values of
+/// `/me/private/…` come under plain keys (`value`), so masking by key is not enough.
+bool isPrivateLogPath(String path) => path.contains('/me/private/');
 
 /// Time to open a connection to the API (S14).
 const kApiConnectTimeout = Duration(seconds: 20);

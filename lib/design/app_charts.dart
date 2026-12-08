@@ -355,7 +355,8 @@ class AppBarChart extends StatefulWidget {
 
   final List<AppChartSeries> series;
 
-  /// One per category (x position). Series values beyond the labels are ignored; missing ones count as 0.
+  /// One per category (x position). Series values beyond the labels are ignored; missing ones count as 0, NaN = not
+  /// known (no bar, left out of the spoken label).
   final List<String> labels;
   final double height;
   final double maxBarWidth;
@@ -389,13 +390,14 @@ class _AppBarChartState extends State<AppBarChart> {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final empty = widget.labels.isEmpty ||
         widget.series.isEmpty ||
-        widget.series.every((s) => s.values.every((v) => v <= 0));
+        widget.series.every((s) => s.values.every((v) => v.isNaN || v <= 0));
     final legend = widget.showLegend ?? widget.series.length >= 2;
     final sem = StringBuffer(widget.title ?? _tx('رسم بياني', 'Chart'));
     for (var i = 0; i < widget.labels.length; i++) {
       sem.write('. ${widget.labels[i]}: ');
       sem.write([
         for (final s in widget.series)
+          if (i >= s.values.length || !s.values[i].isNaN)
           '${s.name} ${widget.format(i < s.values.length ? s.values[i] : 0)}',
       ].join(', '));
     }
@@ -543,7 +545,7 @@ class _BarPainter extends CustomPainter {
   static const double _cap = AppSpace.xxs;
   static const double _bandRadius = AppSpace.xs;
 
-  double _value(int s, int i) => i < series[s].values.length ? series[s].values[i] : 0;
+  double _value(int s, int i) => i < series[s].values.length && !series[s].values[i].isNaN ? series[s].values[i] : 0;
 
   TextPainter _text(String s, TextStyle style, {double? maxWidth}) {
     final tp = TextPainter(text: TextSpan(text: s, style: style), textDirection: textDirection, maxLines: 1, ellipsis: '…')

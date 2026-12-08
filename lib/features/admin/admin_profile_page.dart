@@ -48,7 +48,6 @@ import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/auth/mfa.dart' show MfaStatus, RemoteMfaApi;
-import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
 import 'package:flutter_education_app/features/profile/legal/legal_links.dart' show openLegalPage;
 import 'package:flutter_education_app/features/profile/profile_provider.dart';
 import 'package:flutter_education_app/utils/helpers.dart';
@@ -117,7 +116,6 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
 
   /// The server can end ONE session (`can_end_one`): each other device gets its own sign-out.
   bool _canEndOne = false;
-  String _thisDevice = '';
 
   bool get _isSuper => isSuperNow(context);
 
@@ -181,14 +179,9 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
     } catch (_) {/* the card says it could not tell */}
     try {
       final raw = await _api.get(_ProfileApi.sessions);
-      var id = '';
-      try {
-        id = await DeviceIdService.instance.id();
-      } catch (_) {/* no "This device" mark then */}
       final items = raw is Map ? raw['items'] : raw;
       if (!mounted) return;
       setState(() {
-        _thisDevice = id;
         _sessions = [for (final r in (items is List ? items : const [])) if (r is Map) asMap(r)];
         _sessionsFailed = false;
         _canEndOthers = raw is Map && raw['can_end_others'] == true;
@@ -633,7 +626,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
       else
         for (final (i, r) in rows.take(5).indexed)
           SupRow(last: i == rows.length - 1 && !others, children: [
-            Expanded(child: _DeviceRow(row: r, here: _thisDevice.isNotEmpty && asStr(r['device_id']) == _thisDevice)),
+            Expanded(child: _DeviceRow(row: r, here: _isHere(r))),
           ]),
       // only on a server that can end the other sessions
       if (others && _canEndOthers) ...[
@@ -678,7 +671,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
     ]);
   }
 
-  bool _isHere(Map<String, dynamic> r) => _thisDevice.isNotEmpty && asStr(r['device_id']) == _thisDevice;
+  bool _isHere(Map<String, dynamic> r) => r['current'] == true;
 
   Future<void> _endOne(Map<String, dynamic> r) async {
     final ok = await appConfirm(context,

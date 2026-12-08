@@ -5,6 +5,8 @@ library;
 import 'package:flutter_education_app/features/games/core/game_template.dart';
 import 'package:flutter_education_app/features/games/templates/balloon_pop/balloon_pop.dart';
 import 'package:flutter_education_app/features/games/templates/car_race/car_race.dart';
+import 'package:flutter_education_app/features/games/templates/catch_basket/catch_basket.dart';
+import 'package:flutter_education_app/features/games/templates/jump_runner/jump_runner.dart';
 import 'package:flutter_education_app/features/games/templates/map_adventure/map_adventure.dart';
 import 'package:flutter_education_app/features/games/templates/challenge_quiz/challenge_quiz.dart';
 import 'package:flutter_education_app/features/games/templates/constellation/constellation.dart';
@@ -44,6 +46,14 @@ final List<GameTemplate> kReadyTemplates = [
   const GhostDuelTemplate(),
   const RocketShooterTemplate(),
   const SoldierTemplate(),
+  const CatchBasketTemplate(),
+  const JumpRunnerTemplate(),
+  // Hubs E3 (branch hubs/e3): at its merge add the imports
+  //   templates/tf_swipe/tf_swipe.dart · templates/quiz_rush/quiz_rush.dart · templates/memory_match/memory_match.dart
+  // and these lines. `v=5` (kGamesAppVersion) already tells the server this app draws them: ship neither without the other.
+  // const TfSwipeTemplate(),
+  // const QuizRushTemplate(),
+  // const MemoryMatchTemplate(),
 ];
 
 /// Registers every ready template (idempotent).

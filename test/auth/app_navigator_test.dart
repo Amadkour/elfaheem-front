@@ -11,6 +11,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/routing/app_routes.dart';
 import 'package:flutter_education_app/features/admin/app_releases/app_releases_page.dart' show AppReleasesPage, kAppReleasesFeatureKey;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/features/hubs/games_hub.dart' show requestedGameHub;
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show kPointsFeatureKey;
 import 'package:flutter_education_app/features/profile/public_profile/public_profile.dart' show ProfileLink;
 import 'package:flutter_education_app/features/records/records_api.dart' show kRecordsFeatureKey;
@@ -155,6 +156,22 @@ void main() {
         expect(await landing(tester, () => AppNavigator.openModule(m)), isEmpty, reason: m);
         expect(AppNavigator.requestedTab.value, m);
       }
+    });
+
+    testWidgets('the hubs: their tabs, the daily reminder, a reported question', (tester) async {
+      await pumpApp(tester, 'student');
+      for (final m in ['quran', 'nahw', 'games']) {
+        expect(await landing(tester, () => AppNavigator.openModule(m)), isEmpty, reason: m);
+        expect(AppNavigator.requestedTab.value, m);
+      }
+      await landing(tester, () => AppNavigator.openModule('games_hub', kind: 'culture'));
+      expect((AppNavigator.requestedTab.value, requestedGameHub.value), ('games', 'culture'));
+      requestedGameHub.value = null;
+      AppNavigator.requestedTab.value = null;
+      expect(await landing(tester, () => AppNavigator.openFromPush({'type': 'quran_reminder', 'reminder_id': '12'})), isEmpty);
+      expect(AppNavigator.requestedTab.value, 'quran');
+      // not an admin: the list (the page itself is the content manager's)
+      expect(await landing(tester, () => AppNavigator.openFromPush({'type': 'question_report', 'id': '41'})), ['/notifications']);
     });
 
     testWidgets('signed out, or an admin in view-as: nothing opens', (tester) async {

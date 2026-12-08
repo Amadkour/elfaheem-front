@@ -1,0 +1,295 @@
+[
+ {
+  "section": "1. `GET /nahw/path?band=",
+  "body": {
+   "band": "middle",
+   "my_band": "middle",
+   "bands": [
+    {
+     "key": "primary",
+     "rules": 15
+    },
+    {
+     "key": "middle",
+     "rules": 10
+    },
+    {
+     "key": "secondary",
+     "rules": 7
+    }
+   ],
+   "next": {
+    "level_id": 3,
+    "rule_key": "muthanna",
+    "lesson_id": 21
+   },
+   "review": {
+    "due": 2,
+    "weak": 1,
+    "next_at": "2026-12-11T09:00:00"
+   },
+   "levels": [
+    {
+     "id": 3,
+     "key": "advanced",
+     "title_ar": "المستوى المتقدم",
+     "title_en": "Advanced",
+     "stage_id": null,
+     "grade_id": null,
+     "sort": 2,
+     "active": true,
+     "number": 3,
+     "in_band": true,
+     "locked": false,
+     "passed": false,
+     "total": 10,
+     "completed": 4,
+     "mastery": {
+      "new": 6,
+      "weak": 1,
+      "learning": 2,
+      "mastered": 1,
+      "percent": 10
+     },
+     "test": {
+      "available": true,
+      "questions": 20,
+      "pass_percent": 70,
+      "passed": false,
+      "attempts": 1,
+      "best_percent": 55
+     },
+     "rules": [
+      {
+       "key": "muthanna",
+       "title_ar": "إعراب المثنى",
+       "title_en": "Case signs of the dual",
+       "summary": "…",
+       "band": "middle",
+       "level": 3,
+       "sort": 15,
+       "completed": false,
+       "mastery": {
+        "state": "learning",
+        "box": 2,
+        "percent": 40,
+        "correct": 9,
+        "wrong": 1,
+        "due": false,
+        "due_at": "2026-12-11T09:00:00"
+       },
+       "lessons": [
+        {
+         "id": 21,
+         "level_id": 3,
+         "title_ar": "…",
+         "title_en": "…",
+         "sort": 15,
+         "active": true,
+         "rule_key": "muthanna",
+         "minutes": 6,
+         "exercise_count": 10,
+         "progress": null
+        }
+       ]
+      }
+     ],
+     "lessons": []
+    }
+   ]
+  }
+ },
+ {
+  "section": "2. `GET /nahw/rules/{key}?band=",
+  "body": {
+   "path_level": {
+    "id": 1,
+    "key": "beginner",
+    "title_ar": "…",
+    "title_en": "…",
+    "number": 1,
+    "locked": false,
+    "passed": true
+   },
+   "lessons": [
+    {
+     "id": 5,
+     "body_ar": "…",
+     "minutes": 6,
+     "exercise_count": 10,
+     "progress": {
+      "completed": true
+     }
+    }
+   ],
+   "examples": [
+    {
+     "type": "plain",
+     "lesson_id": 5,
+     "text": "شَرِبَ الطِّفْلُ اللَّبَنَ",
+     "note": "…"
+    },
+    {
+     "type": "quran",
+     "lesson_id": 5,
+     "surah": 112,
+     "ayah": 1,
+     "surah_name_ar": "…",
+     "surah_name_en": "…",
+     "text": "<the ayah>",
+     "words": [
+      "<word 0>",
+      "…"
+     ],
+     "word_index": 0,
+     "word": "<word 0>",
+     "role": "فعل أمر",
+     "source_ref": "…"
+    }
+   ],
+   "attribution": {
+    "text": "Tanzil.net",
+    "url": "https://tanzil.net"
+   },
+   "mistakes": [
+    {
+     "wrong": "…",
+     "right": "…",
+     "why": "…"
+    }
+   ],
+   "questions": 58,
+   "bank_questions": 48,
+   "previous_key": null,
+   "next_key": "fil_azmina"
+  }
+ },
+ {
+  "section": "3. Level test",
+  "body": {
+   "token": "…",
+   "level": {
+    "id": 3,
+    "title_ar": "…"
+   },
+   "count": 20,
+   "pass_percent": 70,
+   "expires_in_s": 10800,
+   "questions": [
+    {
+     "key": "nahw_exercise:120",
+     "source": "nahw_exercise",
+     "ref": "120",
+     "rule_key": "muthanna",
+     "kind": "case_ending",
+     "prompt": "…",
+     "data": {
+      "sentence": "…",
+      "options": [
+       "…",
+       "…"
+      ]
+     },
+     "difficulty": 2
+    },
+    {
+     "key": "game_item:907",
+     "source": "game_item",
+     "ref": "907",
+     "rule_key": "muthanna",
+     "kind": "choose",
+     "prompt": "…",
+     "data": {
+      "options": [
+       "صحيح",
+       "خطأ"
+      ],
+      "options_en": [
+       "True",
+       "False"
+      ],
+      "prompt_en": "…"
+     },
+     "difficulty": 3
+    }
+   ]
+  }
+ },
+ {
+  "section": "3. Level test",
+  "body": {
+   "duplicate": false,
+   "score": 16,
+   "max_score": 20,
+   "percent": 80,
+   "stars": 2,
+   "passed": true,
+   "pass_percent": 70,
+   "level_id": 3,
+   "level_passed": true,
+   "next_level": {
+    "id": 4,
+    "title_ar": "…",
+    "title_en": "…",
+    "locked": false
+   },
+   "rules": [
+    {
+     "rule_key": "muthanna",
+     "title_ar": "…",
+     "title_en": "…",
+     "correct": 1,
+     "wrong": 1,
+     "before": {
+      "state": "learning",
+      "box": 2
+     },
+     "after": {
+      "state": "weak",
+      "box": 1,
+      "due": true
+     }
+    }
+   ],
+   "results": [
+    {
+     "key": "nahw_exercise:120",
+     "source": "nahw_exercise",
+     "ref": "120",
+     "rule_key": "muthanna",
+     "kind": "case_ending",
+     "answered": true,
+     "correct": false,
+     "expected": {
+      "index": 0,
+      "text": "…"
+     },
+     "explanation": "…"
+    }
+   ]
+  }
+ },
+ {
+  "section": "4. Review of weak rules",
+  "body": {
+   "due": 2,
+   "weak": 1,
+   "next_at": "…",
+   "rules": [
+    "<the due rules, weakest first, as in §1 without lessons>"
+   ],
+   "session": {
+    "token": "…",
+    "count": 10,
+    "rule_keys": [
+     "fail",
+     "naat"
+    ],
+    "expires_in_s": 10800,
+    "questions": [
+     "as in §3"
+    ]
+   }
+  }
+ }
+]

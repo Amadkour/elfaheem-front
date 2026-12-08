@@ -18,6 +18,7 @@
 // the stored answer has harakat (a case ending is the point), without it otherwise ([nahwSameText]).
 library;
 
+import 'package:flutter_education_app/features/hubs/nahw_hub.dart' show NahwLessonExtras;
 import 'package:flutter_education_app/features/learn_kit/learn_kit.dart' show learnText;
 
 int _int(dynamic v, [int d = 0]) => v is num ? v.toInt() : int.tryParse('$v') ?? d;
@@ -340,7 +341,11 @@ class NahwLesson {
     this.progress,
     this.stageReached = 0,
     this.stages = const [],
+    this.extras = const NahwLessonExtras(),
   });
+
+  /// The rule it teaches, its examples (an ayah among them) and the common mistakes (hubs B5).
+  final NahwLessonExtras extras;
 
   final int id;
   final int levelId;
@@ -385,6 +390,7 @@ class NahwLesson {
         progress: progress ?? this.progress,
         stageReached: reached.clamp(0, 3),
         stages: next.length == nahwStageKeys.length ? next : stages,
+        extras: extras,
       );
 
   static NahwLesson from(dynamic v) {
@@ -409,6 +415,7 @@ class NahwLesson {
       progress: progress,
       stageReached: reached.clamp(0, 3),
       stages: stages.length == nahwStageKeys.length ? stages : NahwStage.derive(counts, reached),
+      extras: NahwLessonExtras.fromJson(m),
     );
   }
 }

@@ -1,0 +1,71 @@
+# Learning hubs, the app side: what to call from which screen
+
+Everything is in `lib/features/hubs/`, one file per area; payload details are in `../back/docs/hubs/api_*.md`. Models
+never throw on a missing field. Errors: `apiErrorText(ApiException.from(e))` has a text for every new code
+(`hubErrorText`; an import row's `why`: `contentWhyText`). Texts of the server are `HubText` (`.text` = the app's language).
+
+| File | Holds |
+|---|---|
+| `hubs_json.dart` | `hubInt/hubStr/hubMap/hubMaps/hubUtc`, `HubText`, `HubPage<T>` |
+| `games_hub.dart` | `GamesHubApi`, `GameHubs`, `GameHubMix`, `GameHubSkill`, `GameLadder`, `GameUpgrade`, `V4DrawHub` |
+| `quran_hub.dart` | `QuranHubApi`: text, switch, plans, today, tests, progress |
+| `reminders_hub.dart` | `RemindersHubApi`: the daily reminder, the Learn notes |
+| `nahw_hub.dart` | `NahwHubApi`: path, rule, level test, review |
+| `packages_hub.dart` | `PackagesHubApi`, `PackageHubInfo` (= `TeacherPackage.hub`) |
+| `private_religion.dart` | `ReligionApi`, `religionSignUpFields` |
+| `question_report.dart` / `_api.dart` | `showHideQuestion` (students) / the calls, `QuestionReportsAdminApi` |
+| `admin_content.dart` | `AdminContentApi`: five banks, import, history, hub switches |
+| `sources_page.dart` | `openSourcesPage`, `QuranSourceLine` |
+| `hub_links.dart` | where a `question_report` notification opens |
+
+## Games (U1, U2)
+- Hubs home: `GamesHubApi().hubs()`. Quran hub: `hub.needsSwitch` → offer `QuranHubApi().saveHub(enabled: true)`.
+- Start: `mix(hub, level:, rounds:)`. Each round is a `V4Draw`: `GameSession.fromDraw(d.raw)`, play on `d.gameId`.
+- One level: `GamesV4Api.draw(id, ladder: true, level:)`; `d.ladder` (null = in order), `d.upgrades['gun']` (1-3, shooter).
+- Finish: `GamesV4Api.play(…, picked:, shownIds:)`; the result has `skill` (`levelUp`), `upgradesUnlocked`, `upgrades`.
+  `V4PlaySubmission` (game_play_page) does not pass `shown_ids` or use the ladder yet: U2.
+- Links: `AppNavigator.openModule('games_hub', kind: 'culture')` sets `requestedGameHub`: the games home opens it, then
+  clears it. Nobody listens yet: U2.
+- `catch_basket` and `jump_runner` are registered. E3's three are comments in `templates/register_all.dart`. The app
+  already sends `v=5` (`kGamesAppVersion`), so the server may send levels of all five: merge E3 before a release.
+
+## Quran (U3a, U3b)
+- Reader: `surahs()`, `surah(n, from:, to:, reciter:)`, `page(p)`, `juz(n)`. Show `text` / `words` exactly as sent, the
+  passage's `basmala` above an ayah with `basmala: true`, and a `QuranSourceLine` on every screen with text.
+- Switch and reminder choices: `hub()` / `saveHub(…)`. Never keep the state anywhere (see the file header).
+- Plans: `plans()`, `createPlan`, `updatePlan`, `deletePlan`. Today: `today()`, `learned(refs)`.
+- Tests: `drawTest(QuranTestScope.due() | .today() | .plan(id) | .range(…) | .ayat(…))` → `submitTest(token, {key: answer})`.
+  Never show `question.key` (it can name the answer). Progress: `progress()` (`.base` = the old `QuranProgress`).
+- Reminder: home card = `HubReminder.from(home['reminder'])`, no request; Quran page = `RemindersHubApi().next()`; `seen(id)`
+  once it was shown. Learn: `surahNotes(n)` / `pageNotes(p)`.
+- Verse Builder and Growing Tree play `unit: "ayah"` (`test/games/hubs_base_test.dart`).
+
+## Grammar (U5)
+- `path(band:)`, `rule(key)`. A lesson's examples and mistakes: `NahwLesson.extras`.
+- Test: `drawTest(levelId, band:)` → `q.toExercise()` for the existing exercise widgets → `q.answer(response)` →
+  `submitTest`. Result page: `q.toExercise(expected: r.expected, explanation: r.explanation)`.
+- Review: `review()` / `review(ruleKey:)` / `review(questions: false)` for a badge; `submitReview`.
+
+## Teachers and packages (U6)
+- Read `package.hub.full` and `hub.seatsLeft` (null = say nothing), never `seatsTaken`: it is 0 for a learner, so
+  `TeacherPackage.seatsLeft` is wrong there. `isFull` / `isClosedFull` already follow the server.
+- Wizard: add `packageHubBody(areaId:, arrangeWithStudent:, showPhone:)` to the body. Search: `find(areaId:)`.
+- "Contact the teacher": `contact(id)` → `canChat` + `conversationId`, `phone`. Retry after a declined card:
+  `hub.retryPayment`. `my_enrollment.status` may be `refund_due`. Teacher card: `teacherFromPrice(json)`.
+
+## Profile and sign-up (U4)
+- `ReligionApi().consent()`, show it, then `save(value, consentVersion: consent.version)`; `withdraw()`. The value stays
+  in the widget. `asked: false`, `religionOff()`, "view as": no field. Sign-up: spread `religionSignUpFields(value, consent)`.
+
+## Any question (U1, U2, U3a, U5)
+```dart
+if (canHideQuestions(context)) …                        // student, switch on
+final h = await showHideQuestion(context, QuestionRef.game(item.id)); // .nahw(id) · .quran(key) · QuestionRef(q.source, q.ref)
+if (h != null) { /* drop every h.refs from the round */ }
+```
+In a running game wrap it in `session.heldDuring(…)`. The offline pools on the phone are updated by the call.
+
+## Admin (U7)
+- `AdminContentApi().list/one/create/update/remove/check/review/template/import(ContentBank.x, …)`, `revisions()`,
+  `revert(id)`, `hubs()` / `setSwitches({…})`; `QuestionReportsAdminApi().list/detail/decide`.
+- Fill in `questionReportPage(id)` in `hub_links.dart`: the alert's tap then opens the report.

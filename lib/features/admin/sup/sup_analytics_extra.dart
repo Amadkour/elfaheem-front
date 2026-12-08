@@ -100,14 +100,16 @@ class SupAnalyticsExtra {
     final rows = _list('monthly');
     if (rows.length < 2) return null;
     final title = t('المسجلون الجدد شهريًا', 'New sign-ups by month');
+    // a count the server leaves out is 1 to 9 people, not 0: no bar (NaN), never a zero
+    double count(Object? v) => v == null ? double.nan : asDouble(v);
     return SupCardLike(
       title: title,
       child: AppBarChart(
         title: title,
         labels: [for (final r in rows) _month(asStr(r['month']))],
         series: [
-          AppChartSeries(t('طلاب جدد', 'New students'), [for (final r in rows) asDouble(r['students'])], color: supSet(context).mark),
-          AppChartSeries(t('أولياء أمور جدد', 'New parents'), [for (final r in rows) asDouble(r['parents'])],
+          AppChartSeries(t('طلاب جدد', 'New students'), [for (final r in rows) count(r['students'])], color: supSet(context).mark),
+          AppChartSeries(t('أولياء أمور جدد', 'New parents'), [for (final r in rows) count(r['parents'])],
               color: context.colors.kit.accent(AppAccent.sky).color),
         ],
       ),

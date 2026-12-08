@@ -13,7 +13,6 @@ import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asMap, asStr;
-import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
 
 /// (name, is a phone) from a user agent.
@@ -168,10 +167,6 @@ class _SecDevicesCardState extends State<SecDevicesCard> {
   Future<void> _load() async {
     try {
       final raw = await ApiClient().get('/api/v1/auth/me/sessions');
-      var id = '';
-      try {
-        id = await DeviceIdService.instance.id();
-      } catch (_) {/* no "This device" mark then */}
       final items = raw is Map ? raw['items'] : raw;
       final rows = <SecDeviceRow>[];
       for (final r in (items is List ? items : const [])) {
@@ -183,7 +178,7 @@ class _SecDevicesCardState extends State<SecDevicesCard> {
           name: name,
           phone: phone,
           sub: [if (asStr(m['ip']).isNotEmpty) asStr(m['ip']), if (at != null) AppTime.dateTime(at)].join(' · '),
-          here: id.isNotEmpty && asStr(m['device_id']) == id,
+          here: m['current'] == true,
         ));
         if (rows.length == 5) break;
       }

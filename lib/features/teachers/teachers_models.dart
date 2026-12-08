@@ -12,6 +12,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
+import 'package:flutter_education_app/features/hubs/packages_hub.dart' show PackageHubInfo;
 import 'anon_reviews.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
@@ -785,7 +786,11 @@ class TeacherPackage {
     bool? approved,
     this.hasPendingChanges = false,
     this.pendingChanges = const {},
+    this.hub = const PackageHubInfo(),
   }) : _approved = approved;
+
+  /// The area, the shared phone, the honest seat count … (hubs B3).
+  final PackageHubInfo hub;
 
   factory TeacherPackage.fromJson(Object? raw) {
     final j = _map(raw);
@@ -830,6 +835,7 @@ class TeacherPackage {
       approved: j['approved'] is bool ? j['approved'] as bool : null,
       hasPendingChanges: j['has_pending_changes'] == true || _map(j['pending_changes']).isNotEmpty,
       pendingChanges: _map(j['pending_changes']),
+      hub: PackageHubInfo.fromJson(j),
     );
   }
 
@@ -881,11 +887,12 @@ class TeacherPackage {
   }
 
   int get seatsLeft => (maxStudents - seatsTaken).clamp(0, maxStudents);
-  bool get isFull => seatsLeft <= 0;
+  /// The server's own word when it says it (a learner is not told `seats_taken`).
+  bool get isFull => hub.full ?? seatsLeft <= 0;
 
   /// Full and nothing more can be taken (an allowed overbooking with room left is not).
   bool get isClosedFull =>
-      isFull && !(overbook == 'allow' && (overbookLimit == null || seatsTaken < maxStudents + overbookLimit!));
+      hub.full ?? isFull && !(overbook == 'allow' && (overbookLimit == null || seatsTaken < maxStudents + overbookLimit!));
   bool get hasDiscount => (discountPercent ?? 0) > 0 && price > 0;
   bool get isFree => finalPrice <= 0;
 }
