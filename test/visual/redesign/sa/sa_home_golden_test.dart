@@ -17,7 +17,9 @@ import 'package:flutter_education_app/features/auth/auth_shell.dart';
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart' show CategoryModel;
 import 'package:flutter_education_app/features/courses/category/subject_tiles.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart';
+import 'package:flutter_education_app/features/home/student/component/instractor_roe.dart';
 import 'package:flutter_education_app/features/home/student/home_hero.dart';
+import 'package:flutter_education_app/features/home/student/home_provider.dart' show InstructorData;
 import 'package:flutter_education_app/features/home/student/home_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -180,11 +182,39 @@ Widget _explore() {
   );
 }
 
+/// The foot of the home: the subjects and the best teachers (the rows that had stayed in the old look).
+Widget _homeFoot() {
+  final cats = [
+    for (final n in ['الرياضيات', 'اللغة الإنجليزية', 'الحاسب الآلي', 'البرمجة', 'الذكاء الاصطناعي'])
+      CategoryModel(id: n, nameAr: n, nameEn: n, imageUrl: null, description: ''),
+  ];
+  InstructorData tea(int id, String name, double rate, int courses) => InstructorData.fromJson({
+        'doctor_rate': rate,
+        'total_courses': courses,
+        'teacher': {'id': id, 'name': name, 'created_at': '2026-11-01T10:00:00'},
+      });
+  return AppAreaScope(
+    area: AppArea.home,
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SubjectsCard(categories: cats, onOpen: (_) {}, onAll: () {}),
+        const SizedBox(height: AppSpace.md),
+        BestTeachersCard(teachers: [tea(1, 'أحمد مدكور', 4.9, 12), tea(2, 'Amira', 4.7, 3), tea(3, 'Amira Gomaa', 0, 2), tea(4, 'Asmaa', 4.5, 1), tea(5, 'Gamal', 0, 0)]),
+      ]),
+    ),
+  );
+}
+
 void main() {
   setUpAll(() async => _storage = await kitGoldenSetUp());
 
   testWidgets('home', (tester) async {
     await kitRender(tester, 'sa_home', () => _homePage(), storage: _storage, modes: const [false]);
+  });
+
+  testWidgets('home foot', (tester) async {
+    await kitRender(tester, 'sa_home_foot', _homeFoot, storage: _storage, modes: const [false], langs: const ['ar']);
   });
 
   testWidgets('my courses', (tester) async {

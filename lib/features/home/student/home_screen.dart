@@ -108,7 +108,6 @@ import 'package:flutter_education_app/features/guest/guest_home_parts.dart' show
 import 'package:flutter_education_app/features/courses/student/list/courses_list_screen.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart' show CalendarIcon, NotificationIcon, UserChipButton;
 import 'package:flutter_education_app/features/home/student/models.dart';
-import 'package:flutter_education_app/features/home/student/component/category_row.dart';
 import 'package:flutter_education_app/features/home/student/component/instractor_roe.dart';
 import 'package:flutter_education_app/features/home/student/component/search_bar_icon.dart';
 import 'package:flutter_education_app/design/quick_meeting_entry.dart';
@@ -1046,7 +1045,7 @@ class _MarketingFeeds extends StatelessWidget {
       return Padding(
           padding: const EdgeInsets.only(top: AppSpace.sm), child: AppListSkeleton(items: 2, padding: EdgeInsets.symmetric(horizontal: _homeInset(context))));
     }
-    final categories = context.read<CategoriesProvider>().categories;
+    final categories = context.watch<CategoriesProvider>().categories;
     // every feed uses the home's section title; an empty feed draws nothing (no empty box below the fold)
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // ── guests: the catalogue's enrolled list is empty, their own courses live in "My courses"
@@ -1075,28 +1074,29 @@ class _MarketingFeeds extends StatelessWidget {
         ),
       ],
 
-      // ── Categories
-      if (!guest && categories.isNotEmpty) ...[
-        const SizedBox(height: AppSpace.xl),
+      // ── Subjects, the same card as the explorer's (Stu1Discover)
+      if (!guest && categories.isNotEmpty)
         ParentComponent(
           featureKey: 'student_home.category',
-          child: HomeSectionTitle(
-            'categories'.tr,
-            actionLabel: categories.length > 5 ? 'show_more'.tr : null,
-            onAction: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.md, _homeInset(context), 0),
+            child: SubjectsCard(
+              categories: categories,
+              onOpen: (cat) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoriesScreen(selectedId: cat.id))),
+              onAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
+            ),
           ),
         ),
-        const SizedBox(height: AppSpace.sm),
-        const ParentComponent(featureKey: 'student_home.category', child: CategoriesRow()),
-      ],
 
-      // ── Best teachers (no list page exists, so no "Show more")
-      if (provider.instructors.isNotEmpty) ...[
-        const SizedBox(height: AppSpace.xl),
-        ParentComponent(featureKey: 'student_home.best_teachers', child: HomeSectionTitle('best_teachers'.tr)),
-        const SizedBox(height: AppSpace.sm),
-        ParentComponent(featureKey: 'student_home.best_teachers', child: InstructorsRow()),
-      ],
+      // ── Best teachers, in the language of the teachers list (Stu2Teachers)
+      if (provider.instructors.isNotEmpty)
+        ParentComponent(
+          featureKey: 'student_home.best_teachers',
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.md, _homeInset(context), 0),
+            child: BestTeachersCard(teachers: provider.instructors),
+          ),
+        ),
       const SizedBox(height: AppSpace.xl),
     ]);
   }

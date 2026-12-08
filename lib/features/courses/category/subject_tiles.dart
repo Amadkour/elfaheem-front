@@ -198,12 +198,14 @@ class SubjectsCard extends StatelessWidget {
           );
     return AppCard(
       child: LayoutBuilder(builder: (context, box) {
-        final cols = tinted ? 3 : (box.maxWidth >= 900 ? 4 : (box.maxWidth >= 560 ? 3 : 2));
+        // five subjects stand in one row on a wide card, never four and one alone
+        final cols = tinted ? 3 : (box.maxWidth >= 900 ? (shown.length == 5 ? 5 : 4) : (box.maxWidth >= 560 ? 3 : 2));
         final w = (box.maxWidth - AppSpace.sm * (cols - 1)) / cols;
         final grid = Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
           for (var i = 0; i < shown.length; i++)
             SizedBox(
-              width: w,
+              // an odd last tile of a two-column grid takes the row
+              width: cols == 2 && i == shown.length - 1 && shown.length.isOdd ? box.maxWidth : w,
               child: SubjectTile(
                 index: i,
                 tinted: tinted,
