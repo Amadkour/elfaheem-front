@@ -188,7 +188,7 @@ class _NahwTabState extends State<NahwTab> {
                   review: p.review,
                   onReview: nahwReviewOff() ? null : _review,
                   onGames: AppConfig.disableList.contains('student_tab_games') ? null : () => AppNavigator.openModule('games_hub', kind: 'nahw'),
-                  onTeachers: AppConfig.disableList.contains('student_tab_teachers') || teacherDiscoveryOff() ? null : () => nahwOpenTeachers(context),
+                  onTeachers: teacherDiscoveryOff() ? null : () => nahwOpenTeachers(context),
                 ),
         ),
       );

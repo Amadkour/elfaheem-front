@@ -127,7 +127,7 @@ void main() {
     });
 
     testWidgets('switched off: no test row, no review, no games, no teachers', (tester) async {
-      AppConfig.setDisableList(const ['nahw.tests', 'nahw.review', 'student_tab_games', 'student_tab_teachers']);
+      AppConfig.setDisableList(const ['nahw.tests', 'nahw.review', 'student_tab_games', 'teacher_discovery']);
       await _open(tester, NahwTab(hubApi: FakeNahwHub()));
       for (final k in ['nahw.level.2.test', 'nahw.door.review', 'nahw.door.games', 'nahw.door.teachers']) {
         expect(_k(k), findsNothing, reason: k);
