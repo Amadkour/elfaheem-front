@@ -3,11 +3,15 @@
 // words dragged (or tapped, then a category tapped) into one card per category, `case_ending` (V5 G8) = the sentence
 // with the target word lit + the same word with each ending as large chips, `fix` (V5 G8) = the sentence's words to
 // tap the wrong one, then its correct form (an option, or typed with the harakat row), or the whole sentence written
-// again. After the check every choice shows right / wrong / the missed answer (a wrong pick in the calm warning tone).
+// again. A question that carries its sentence draws it word by word with the asked word lit (nahw_roles.dart), and after
+// the check the words the explanation names wear their role (إعراب). A question without its answer (a level test, a
+// review: the server grades) is drawn the same, only never `checked`. After the check every choice shows right / wrong / the missed answer (a wrong pick in the calm warning tone).
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/display/app_fonts.dart';
+import 'package:flutter_education_app/design/app_bidi.dart' show AutoDirText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale, appMotionOff;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -15,6 +19,7 @@ import 'package:flutter_education_app/features/learn_kit/learn_kit.dart';
 
 import 'nahw_harakat.dart';
 import 'nahw_models.dart';
+import 'nahw_roles.dart';
 
 /// The marks of a single-pick question: [picked] and, once [checked], right / wrong / missed against [answer].
 List<LearnMark> nahwPickMarks(int count, int? picked, int answer, bool checked) => [
@@ -53,9 +58,10 @@ String _markWord(LearnMark m) => switch (m) {
       LearnMark.idle => '',
     };
 
-/// Arabic with its harakat legible: the editorial heading role (Amiri, drawn larger) with room for the marks.
+/// Arabic with its harakat legible: the editorial heading role (Amiri, drawn larger) with room for the marks, shared
+/// evenly above and below (a shadda with its haraka stands above the line, a kasra under it).
 TextStyle nahwArabicStyle(BuildContext context, {bool large = true}) =>
-    (large ? AppType.headline(context) : AppType.section(context)).copyWith(height: 1.9);
+    (large ? AppType.headline(context) : AppType.section(context)).copyWith(height: 1.9, leadingDistribution: TextLeadingDistribution.even);
 
 class NahwExerciseView extends StatelessWidget {
   const NahwExerciseView({
@@ -81,29 +87,51 @@ class NahwExerciseView extends StatelessWidget {
         final w = nahwWordChoice(e);
         if (w != null) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(w, style: AppType.section(context)),
+            AutoDirText(w, style: AppType.section(context).copyWith(height: 1.7)),
             AppSpace.gapSm,
             NahwWordBoard(
               words: e.options,
-              marks: nahwPickMarks(e.options.length, response.choice, (e.answer['index'] as num).toInt(), checked),
+              marks: nahwPickMarks(e.options.length, response.choice, e.answerIndex, checked),
+              roles: checked ? nahwCheckedRoles(e, response.choice) : const {},
               keyPrefix: 'nahw.word.${e.id}',
               onTap: checked ? null : (i) => onChanged(response.withChoice(i)),
             ),
           ]);
         }
+        final split = nahwSplitPrompt(e.title);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          LearnPrompt(text: e.title, icon: Icons.help_outline_rounded),
+          if (split == null)
+            LearnPrompt(text: e.title, icon: Icons.help_outline_rounded)
+          else ...[
+            AutoDirText(split.question, style: AppType.section(context).copyWith(height: 1.7)),
+            AppSpace.gapSm,
+            NahwWordBoard(
+              key: ValueKey('nahw.sentence.${e.id}'),
+              words: split.words,
+              plain: true,
+              marks: [for (var i = 0; i < split.words.length; i++) i == split.target ? LearnMark.selected : LearnMark.idle],
+              roles: !checked
+                  ? const {}
+                  : {
+                      ...nahwNoteRoles(split.words, e.explanation),
+                      // "what is its i'rab": the right option names the role
+                      if (split.target >= 0 && e.answerIndex >= 0 && e.answerIndex < e.options.length)
+                        split.target: ?nahwRoleAt(e.options[e.answerIndex]),
+                    },
+            ),
+          ],
           AppSpace.gapSm,
           LearnOptionList(
             options: e.options,
-            marks: nahwPickMarks(e.options.length, response.choice, (e.answer['index'] as num).toInt(), checked),
+            marks: nahwPickMarks(e.options.length, response.choice, e.answerIndex, checked),
             onSelect: checked ? null : (i) => onChanged(response.withChoice(i)),
           ),
         ]);
       case 'fill':
         final answer = e.options.indexWhere((o) => nahwNorm(o) == nahwNorm('${e.answer['text']}'));
         final picked = response.choice;
-        final shown = picked != null && picked < e.options.length ? e.options[picked] : '___';
+        final typed = (response.text ?? '').trim();
+        final shown = picked != null && picked < e.options.length ? e.options[picked] : (typed.isEmpty ? '___' : typed);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           LearnPrompt(
             text: e.text.isEmpty ? e.title : e.text.replaceFirst('___', shown),
@@ -111,12 +139,15 @@ class NahwExerciseView extends StatelessWidget {
             icon: Icons.edit_note_rounded,
           ),
           AppSpace.gapSm,
-          LearnChoiceChips(
-            keyPrefix: 'nahw.fill.${e.id}',
-            options: e.options,
-            marks: nahwPickMarks(e.options.length, picked, answer, checked),
-            onSelect: checked ? null : (i) => onChanged(response.withChoice(i)),
-          ),
+          if (e.options.isEmpty)
+            NahwTypedAnswer(key: ValueKey('nahw.fill.typed.${e.id}'), exerciseId: e.id, response: response, onChanged: checked ? null : onChanged)
+          else
+            LearnChoiceChips(
+              keyPrefix: 'nahw.fill.${e.id}',
+              options: e.options,
+              marks: nahwPickMarks(e.options.length, picked, answer, checked),
+              onSelect: checked ? null : (i) => onChanged(response.withChoice(i)),
+            ),
         ]);
       case 'classify':
         if (!checked) return NahwSortBoard(key: ValueKey('nahw.sort.${e.id}'), exercise: e, response: response, onChanged: onChanged);
@@ -201,7 +232,15 @@ class NahwPiece extends StatelessWidget {
     this.onTap,
     this.large = true,
     this.semanticsLabel,
+    this.role,
+    this.plain = false,
   });
+
+  /// The word's grammatical role, as a small tag under it.
+  final String? role;
+
+  /// A word that is only read: no box of its own until it has a [mark] or a [role].
+  final bool plain;
 
   final String label;
   final LearnMark mark;
@@ -211,41 +250,53 @@ class NahwPiece extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = nahwMarkStyle(context, mark);
-    final word = _markWord(mark);
+    final c = context.colors;
+    final m = nahwMarkStyle(context, mark);
+    final tag = role;
+    // a word with a role and no verdict wears the role's own colour
+    final KitTone? tone = tag == null || mark != LearnMark.idle ? null : c.kit.accent(nahwRoleAccent(tag));
+    final s = tone == null
+        ? m
+        : (fill: tone.tint, edge: tone.color, ink: appInkOn(context, c.textDark, tone.tint), glyph: null);
+    final tagFill = tone?.ink ?? (mark == LearnMark.missed ? c.success : m.edge);
+    final word = plain ? '' : _markWord(mark);
+    final bare = plain && mark == LearnMark.idle && tag == null;
     final r = BorderRadius.circular(AppRadius.control);
     return Semantics(
       button: onTap != null,
       selected: mark == LearnMark.selected,
-      label: [semanticsLabel ?? label, if (word.isNotEmpty) word].join(', '),
+      label: [semanticsLabel ?? label, ?tag, if (word.isNotEmpty) word].join(', '),
       excludeSemantics: true,
       child: AppPressScale(
         enabled: onTap != null,
         child: Material(
-          color: s.fill,
+          color: bare ? Colors.transparent : s.fill,
           shape: RoundedRectangleBorder(
             borderRadius: r,
-            side: BorderSide(color: s.edge, width: mark == LearnMark.idle ? AppBorder.hairline : AppBorder.strong),
+            side: bare ? BorderSide.none : BorderSide(color: s.edge, width: mark == LearnMark.idle && tone == null ? AppBorder.hairline : AppBorder.strong),
           ),
           child: InkWell(
             borderRadius: r,
             onTap: onTap,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppTouch.min, minWidth: AppTouch.min),
+              constraints: BoxConstraints(minHeight: AppTouch.min, minWidth: plain ? 0 : AppTouch.min),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xxs),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (s.glyph != null) ...[
-                    Icon(s.glyph, size: AppIconSize.sm, color: s.edge),
-                    const SizedBox(width: AppSpace.xxs),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      textDirection: TextDirection.rtl,
-                      style: nahwArabicStyle(context, large: large).copyWith(color: s.ink),
+                padding: EdgeInsets.symmetric(horizontal: plain ? AppSpace.xs : AppSpace.md, vertical: AppSpace.xxs),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                    if (s.glyph != null) ...[
+                      Icon(s.glyph, size: AppIconSize.sm, color: s.edge),
+                      const SizedBox(width: AppSpace.xxs),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        textDirection: TextDirection.rtl,
+                        style: nahwArabicStyle(context, large: large).copyWith(color: s.ink),
+                      ),
                     ),
-                  ),
+                  ]),
+                  if (tag != null) ...[NahwRoleTag(role: tag, fill: tagFill), const SizedBox(height: AppSpace.xxs)],
                 ]),
               ),
             ),
@@ -256,20 +307,102 @@ class NahwPiece extends StatelessWidget {
   }
 }
 
+/// A role's name on its colour, under its word.
+class NahwRoleTag extends StatelessWidget {
+  const NahwRoleTag({super.key, required this.role, required this.fill});
+
+  final String role;
+  final Color fill;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+        decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(AppRadius.chip)),
+        child: Text(
+          role,
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.rtl,
+          style: AppType.meta(context).copyWith(color: appInkOnFill(context, fill), fontWeight: FontWeight.w700, height: 1.5, fontFamilyFallback: AppFonts.fallback),
+        ),
+      );
+}
+
+/// The roles on a word board once it is checked: the asked role on the right word, "not …" on a wrong pick (Stu2Nahw
+/// `checked=1`), and what the explanation names on the others.
+Map<int, String> nahwCheckedRoles(NahwExercise e, int? picked) {
+  final asked = nahwAskedRole(e.prompt);
+  return {
+    ...nahwNoteRoles(e.options, e.explanation),
+    if (asked != null && e.answerIndex >= 0) e.answerIndex: asked,
+    // Arabic in both languages, like the names of the roles
+    if (asked != null && picked != null && picked != e.answerIndex) picked: 'ليس $asked',
+  };
+}
+
+/// A gap with no choices: the word is typed, with the harakat row.
+class NahwTypedAnswer extends StatefulWidget {
+  const NahwTypedAnswer({super.key, required this.exerciseId, required this.response, this.onChanged});
+
+  final int exerciseId;
+  final NahwResponse response;
+  final ValueChanged<NahwResponse>? onChanged;
+
+  @override
+  State<NahwTypedAnswer> createState() => _NahwTypedAnswerState();
+}
+
+class _NahwTypedAnswerState extends State<NahwTypedAnswer> {
+  late final _text = TextEditingController(text: widget.response.text ?? '');
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.onChanged == null
+      ? const SizedBox.shrink()
+      : NahwHarakatField(
+          fieldKey: ValueKey('nahw.fill.${widget.exerciseId}.typed'),
+          keyPrefix: 'nahw.fill.${widget.exerciseId}.haraka',
+          controller: _text,
+          label: t('اكتب الكلمة الناقصة', 'Write the missing word'),
+          onChanged: (v) => widget.onChanged?.call(widget.response.withText(v)),
+        );
+}
+
 /// "Where is the subject in the sentence: …?" whose options ARE the sentence's words in order: the question without
 /// the sentence (it is drawn as the board), else null.
 String? nahwWordChoice(NahwExercise e) {
   if (e.kind != 'choose' || e.options.length < 2) return null;
-  final at = e.title.indexOf(':');
+  // the sentence is in the Arabic question; an English one may be the question alone
+  final at = e.prompt.indexOf(':');
   if (at < 0) return null;
   String bare(String s) => nahwNorm(s.replaceAll(RegExp(r'[.؟?!«»]'), ''), marks: false).replaceAll(RegExp(r'\s+'), ' ').trim();
-  if (bare(e.title.substring(at + 1)) != bare(e.options.join(' '))) return null;
-  return '${e.title.substring(0, at).trim()}؟';
+  if (bare(e.prompt.substring(at + 1)) != bare(e.options.join(' '))) return null;
+  final cut = e.title.indexOf(':');
+  if (cut < 0) return e.title;
+  return '${e.title.substring(0, cut).trim()}${e.title == e.prompt ? '؟' : '?'}';
 }
 
 /// A sentence word by word on the warm board (Stu2Nahw step=ex): read only, or tapped ([onTap]) and marked.
 class NahwWordBoard extends StatelessWidget {
-  const NahwWordBoard({super.key, required this.words, this.marks = const [], this.onTap, this.keyPrefix = 'nahw.board'});
+  const NahwWordBoard({
+    super.key,
+    required this.words,
+    this.marks = const [],
+    this.roles = const {},
+    this.onTap,
+    this.plain = false,
+    this.keyPrefix = 'nahw.board',
+  });
+
+  /// A word's index → its role, drawn under it.
+  final Map<int, String> roles;
+
+  /// Only read: the words stand on the board itself.
+  final bool plain;
 
   final List<String> words;
   final List<LearnMark> marks;
@@ -288,12 +421,14 @@ class NahwWordBoard extends StatelessWidget {
       ),
       child: Directionality(
         textDirection: TextDirection.rtl,
-        child: Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        child: Wrap(alignment: WrapAlignment.center, spacing: plain ? AppSpace.xxs : AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final (i, w) in words.indexed)
             NahwPiece(
               key: ValueKey('$keyPrefix.$i'),
               label: w,
               mark: i < marks.length ? marks[i] : LearnMark.idle,
+              role: roles[i],
+              plain: plain,
               onTap: onTap == null ? null : () => onTap!(i),
             ),
         ]),
@@ -330,6 +465,7 @@ class NahwCaseEndingView extends StatelessWidget {
     final (before, word, after) = nahwSplitTarget(e.sentence, e.targetWord, e.options);
     final shown = picked != null && picked < e.options.length ? e.options[picked] : word;
     final style = nahwArabicStyle(context).copyWith(color: c.textDark);
+    final role = checked && word.isNotEmpty ? nahwNoteRoles([word], e.explanation)[0] : null;
     final lit = checked
         ? nahwMarkStyle(context, picked == e.answerIndex ? LearnMark.correct : LearnMark.wrong)
         : nahwMarkStyle(context, LearnMark.selected);
@@ -340,7 +476,8 @@ class NahwCaseEndingView extends StatelessWidget {
         padding: AppSpace.card,
         child: Directionality(
           textDirection: TextDirection.rtl,
-          child: Text.rich(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text.rich(
             key: ValueKey('nahw.case.sentence.${e.id}'),
             TextSpan(style: style, children: [
               if (word.isEmpty)
@@ -361,7 +498,9 @@ class NahwCaseEndingView extends StatelessWidget {
                 if (after.isNotEmpty) TextSpan(text: ' $after'),
               ],
             ]),
-          ),
+            ),
+            if (role != null) NahwRoleTag(role: '$word: $role', fill: c.kit.accent(nahwRoleAccent(role)).ink),
+          ]),
         ),
       ),
       AppSpace.gapSm,
@@ -442,6 +581,7 @@ class _NahwFixViewState extends State<NahwFixView> {
     final checked = widget.checked;
     final words = e.words;
     final wrong = r.wrongIndex;
+    final roles = checked ? nahwNoteRoles(words, e.explanation) : const <int, String>{};
     final g = checked ? nahwGrade(e, r) : null;
     final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -464,6 +604,7 @@ class _NahwFixViewState extends State<NahwFixView> {
                   key: ValueKey('nahw.fix.${e.id}.word.$i'),
                   label: words[i],
                   large: false,
+                  role: roles[i],
                   semanticsLabel: t('الكلمة ${i + 1}: ${words[i]}', 'Word ${i + 1}: ${words[i]}'),
                   mark: !checked
                       ? (i == wrong ? LearnMark.selected : LearnMark.idle)

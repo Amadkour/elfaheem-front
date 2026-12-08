@@ -23,6 +23,7 @@ import 'package:flutter_education_app/core/offline/sync/outbox.dart';
 import 'package:flutter_education_app/core/offline/sync/sync_engine.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show AppWidthBox, Breakpoints;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -34,9 +35,11 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'nahw_api.dart';
 import 'nahw_exercise_view.dart';
+import 'nahw_lesson_parts.dart';
 import 'nahw_models.dart';
 import 'nahw_path_views.dart';
 import 'package:flutter_education_app/features/games/games_models.dart' show GameBadge;
+import 'package:flutter_education_app/features/hubs/question_report.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 
 /// Bumped after a saved attempt so the levels list reloads its progress.
@@ -85,8 +88,18 @@ NahwLesson nahwPassedLocally(NahwLesson l, String key, {int stars = 0}) {
 Future<EnqueueResult> nahwQueueExampleDone(int lessonId, {Outbox? outbox}) =>
     (outbox ?? Outbox.instance).enqueue(id: nahwClientId(), kind: SyncKinds.nahwExampleDone, payload: {'lesson_id': lessonId});
 
+/// Reads the lesson again so the copy kept for offline use drops what was hidden; a failure keeps the old copy.
+Future<void> nahwRefreshCopy(NahwApi api, int lessonId) async {
+  try {
+    await api.lesson(lessonId);
+  } catch (_) {}
+}
+
 class NahwLessonPage extends StatefulWidget {
-  const NahwLessonPage({super.key, required this.lessonId, this.title = '', this.api, this.initialStage, this.kicker});
+  const NahwLessonPage({super.key, required this.lessonId, this.title = '', this.api, this.initialStage, this.kicker, this.lockedWhy});
+
+  /// Why a lesson cannot be opened yet (its level is locked), null = open. The path knows it; a deep link has none.
+  final String? Function(int lessonId)? lockedWhy;
 
   final int lessonId;
   final String title;
@@ -135,6 +148,7 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
   NahwProgress? _saved;
   ({int id, String name})? _nextLesson;
   GameBadge? _badge;
+  int _points = 0;
 
   bool _exampleBusy = false;
   String? _exampleError;
@@ -226,6 +240,8 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
     _clientId = null;
     _queuedId = null;
     _resStars = null;
+    _badge = null;
+    _points = 0;
   }
 
   List<NahwExercise> get _round => _lesson?.stageExercises(_step) ?? const [];
@@ -286,11 +302,55 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
     _saved = a.progress ?? _saved;
     _nextLesson = a.next ?? _nextLesson;
     _badge = a.badge;
+    _points = a.points;
   }
 
-  /// On to the next lesson, in this page's place.
-  void _openNext() => Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => NahwLessonPage(lessonId: _nextLesson!.id, title: _nextLesson!.name, api: widget.api)));
+  /// On to the next lesson, in this page's place (a lesson of a level still locked says what opens it).
+  void _openNext() {
+    final next = _nextLesson!;
+    final why = widget.lockedWhy?.call(next.id);
+    if (why != null) {
+      showAppNotice(why);
+      return;
+    }
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+        settings: RouteSettings(name: '/nahw/lessons/${next.id}'),
+        builder: (_) => NahwLessonPage(lessonId: next.id, title: next.name, api: widget.api, lockedWhy: widget.lockedWhy)));
+  }
+
+  /// "Hide this question": it leaves the round and the lesson at once; the stored copy is read again for offline use.
+  Future<void> _hide(int exerciseId) async {
+    final h = await showHideQuestion(context, QuestionRef.nahw(exerciseId));
+    if (h == null || !mounted) return;
+    nahwRefreshCopy(_api, widget.lessonId);
+    NahwBus.revision.value++;
+    final ids = {for (final r in h.refs) ?int.tryParse(r)};
+    if (_showResult) {
+      setState(() => _results = [for (final r in _results) if (!ids.contains(r.exerciseId)) r]);
+      return;
+    }
+    if (!_inRound) return;
+    setState(() {
+      final before = _round;
+      final here = ids.contains(before[_index].id);
+      _index -= before.take(_index).where((e) => ids.contains(e.id)).length;
+      _lesson = _lesson!.without(ids);
+      _responses.removeWhere((id, _) => ids.contains(id));
+      if (here) {
+        _response = const NahwResponse();
+        _checked = false;
+      }
+      final left = _round;
+      _score = left.where((e) => _responses[e.id] != null && nahwGrade(e, _responses[e.id]!).correct).length;
+      if (left.isEmpty) {
+        // nothing left in this stage: back to the lesson, whose path goes on without it
+        _inRound = false;
+        _step = kNahwExplainStep;
+      }
+    });
+    // it was the last one: what was answered is the stage's result
+    if (_inRound && _index >= _round.length) _finish();
+  }
 
   Future<void> _tellExampleDone() async {
     if (!_exampleOwed) return;
@@ -438,7 +498,15 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
           : _nextLesson != null
               ? 'w3_next_lesson'.tr.replaceAll('{name}', _nextLesson!.name)
               : t('تم، أنهيت الدرس', 'Done: lesson finished'),
-      badge: _badge == null ? null : LearnBadgeChip(icon: _badge!.iconData, label: _badge!.name, caption: 'w3_new_badge'.tr),
+      badge: _badge == null
+          ? null
+          : AppStatusBadge(
+              key: const ValueKey('nahw.result.badge'),
+              accent: AppAccent.mint,
+              icon: Icons.star_rounded,
+              label: 'nh_new_badge'.tr.replaceAll('{n}', _badge!.name)),
+      points: _points,
+      onHide: canHideQuestions(context) ? _hide : null,
       onDone: _saving ? null : () => Navigator.of(context).maybePop(),
     );
   }
@@ -488,6 +556,7 @@ class _NahwLessonPageState extends State<NahwLessonPage> {
       onChanged: (r) => setState(() => _response = r),
       onCheck: _check,
       onNext: _next,
+      onHide: canHideQuestions(context) ? () => _hide(list[_index].id) : null,
     );
   }
 
@@ -674,7 +743,7 @@ class _HeroStep extends StatelessWidget {
 
 /// [card] riding up over [hero] (Stu2Nahw: one white card under the gradient), or alone in the padded list when
 /// there is no hero (the views pumped on their own).
-Widget _nahwFramed(Widget? hero, Widget card) {
+Widget nahwFramed(Widget? hero, Widget card) {
   if (hero == null) return ListView(padding: AppSpace.card, children: [card]);
   return ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
     AppHeroOverlap(
@@ -722,6 +791,19 @@ class NahwReadingView extends StatelessWidget {
     final paragraphs = [for (final l in lesson.bodyAr.split('\n')) if (l.trim().isNotEmpty) l.trim()];
     // Stu2Nahw screen=lesson: one card with the reading text, the best result as one quiet line, and the forward
     // button at its foot; one entrance per route
+    final x = lesson.extras;
+    final start = AppButton.hot(
+      key: const ValueKey('nahw.start'),
+      label: onStart == null
+          ? t('لا تمارين بعد', 'No exercises yet')
+          : startLabel ??
+              t('ابدأ التمارين (${nahwExercisesText(lesson.exercises.length)})',
+                  'Start the exercises (${nahwExercisesText(lesson.exercises.length)})'),
+      trailingIcon: Icons.chevron_right_rounded,
+      size: AppButtonSize.lg,
+      expand: true,
+      onPressed: onStart,
+    );
     final card = AppReveal(
       group: 'nahw.reading',
       index: 0,
@@ -778,23 +860,22 @@ class NahwReadingView extends StatelessWidget {
               ],
             ]),
           ),
-          AppSpace.gapLg,
-          AppButton.hot(
-            key: const ValueKey('nahw.start'),
-            label: onStart == null
-                ? t('لا تمارين بعد', 'No exercises yet')
-                : startLabel ??
-                    t('ابدأ التمارين (${nahwExercisesText(lesson.exercises.length)})',
-                        'Start the exercises (${nahwExercisesText(lesson.exercises.length)})'),
-            trailingIcon: Icons.chevron_right_rounded,
-            size: AppButtonSize.lg,
-            expand: true,
-            onPressed: onStart,
-          ),
+          if (x.isEmpty) ...[AppSpace.gapLg, start],
         ]),
       ),
     );
-    return _nahwFramed(hero, card);
+    if (x.isEmpty) return nahwFramed(hero, card);
+    // the examples and the common mistakes follow the rule; the way on is at the end of the reading
+    return nahwFramed(
+      hero,
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        card,
+        if (x.examples.isNotEmpty) ...[AppSpace.gapMd, NahwExamplesCard(examples: x.examples, attribution: x.attribution)],
+        if (x.mistakes.isNotEmpty) ...[AppSpace.gapMd, NahwMistakesCard(mistakes: x.mistakes)],
+        AppSpace.gapLg,
+        start,
+      ]),
+    );
   }
 }
 
@@ -824,7 +905,35 @@ class NahwRoundView extends StatelessWidget {
     this.reveal = true,
     this.label,
     this.hero,
+    this.onHide,
+    this.onSkip,
+    this.onBack,
+    this.test = true,
+    this.segments = false,
+    this.busy = false,
+    this.error,
+    this.count,
+    this.tag,
   });
+
+  /// "Hide this question" (null: not offered).
+  final Future<void> Function()? onHide;
+
+  /// A level test or a review: go on without an answer / to the question before.
+  final VoidCallback? onSkip, onBack;
+
+  /// With [reveal] off: a test ("Finish the test"), or a review of rules (false).
+  final bool test;
+
+  /// The progress as one segment per question (Stu2Quran 133) instead of the thin bar.
+  final bool segments;
+
+  /// The answers are being sent / why that failed.
+  final bool busy;
+  final String? error;
+
+  /// "Review 2 of 5" and the pill's words (null: "Exercise 2 of 5", what to do).
+  final String? count, tag;
 
   final NahwExercise exercise;
   final int index;
@@ -847,6 +956,9 @@ class NahwRoundView extends StatelessWidget {
   /// The lesson's hero the card rides up over (the page gives it).
   final Widget? hero;
 
+  /// More questions than this and a segment is too small to see.
+  static const int _maxSegments = 20;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -854,7 +966,7 @@ class NahwRoundView extends StatelessWidget {
     final g = checked ? nahwGrade(exercise, response) : null;
     final last = index + 1 >= total;
     final why = exercise.explanation.trim();
-    final count = appDigits(t('تمرين ${index + 1} من $total', 'Exercise ${index + 1} of $total'));
+    final count = this.count ?? appDigits(t('تمرين ${index + 1} من $total', 'Exercise ${index + 1} of $total'));
     // the stage's name is on the hero over its segments
     final head = [if (hero == null && label != null && label!.isNotEmpty) label!, count, if (score != null) appDigits(t('صح: $score', 'Right: $score'))].join(' · ');
     // Stu2Nahw step=ex: the count and what to do on one line, the exercise, then Check / Next as the forward button
@@ -874,7 +986,7 @@ class NahwRoundView extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                   decoration: BoxDecoration(color: k.ok.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                  child: Text(nahwKindHint(nahwWordChoice(exercise) == null ? exercise.kind : 'word'),
+                  child: Text(tag ?? nahwKindHint(nahwWordChoice(exercise) == null ? exercise.kind : 'word'),
                       style: AppType.meta(context).copyWith(color: k.ok.ink, fontWeight: FontWeight.w600)),
                 ),
               ],
@@ -883,7 +995,25 @@ class NahwRoundView extends StatelessWidget {
         ),
         // the round's progress as a thin bar (the hero's segments are the lesson's path)
         AppSpace.gapSm,
-        ClipRRect(
+        if (segments && total <= _maxSegments)
+          ExcludeSemantics(
+            child: Row(children: [
+              for (var i = 0; i < total; i++) ...[
+                if (i > 0) const SizedBox(width: AppSpace.xxs),
+                Expanded(
+                  child: Container(
+                    height: AppSpace.xxs + AppBorder.strong,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      color: i < index ? k.ok.color : (i == index ? k.ok.ink : k.track),
+                    ),
+                  ),
+                ),
+              ],
+            ]),
+          )
+        else
+          ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.pill),
           child: LinearProgressIndicator(
             value: total <= 0 ? 0 : ((index + (checked || !reveal && response.complete(exercise) ? 1 : 0)) / total).clamp(0.0, 1.0),
@@ -894,19 +1024,25 @@ class NahwRoundView extends StatelessWidget {
         ),
         if (!reveal) ...[
           AppSpace.gapXs,
-          Text(t('تظهر الإجابات بعد إنهاء الاختبار.', 'The answers show once you finish the test.'), style: AppType.meta(context)),
+          Text(test ? t('تظهر الإجابات بعد إنهاء الاختبار.', 'The answers show once you finish the test.') : 'nh_rev_note'.tr,
+              style: AppType.meta(context)),
         ],
         AppSpace.gapMd,
         NahwExerciseView(exercise: exercise, response: response, checked: checked, onChanged: onChanged),
         AppSpace.gapMd,
+        if (error != null) ...[
+          Semantics(liveRegion: true, child: Text(error!, style: AppType.body(context).copyWith(color: c.danger))),
+          AppSpace.gapSm,
+        ],
         if (!reveal)
           AppButton.hot(
             key: const ValueKey('nahw.next'),
-            label: last ? t('أنهِ الاختبار', 'Finish the test') : t('التالي', 'Next'),
+            label: last ? (test ? t('أنهِ الاختبار', 'Finish the test') : 'nh_rev_finish'.tr) : t('التالي', 'Next'),
+            busy: busy,
             trailingIcon: last ? Icons.flag_rounded : Icons.chevron_right_rounded,
             size: AppButtonSize.lg,
             expand: true,
-            onPressed: response.complete(exercise) ? onNext : null,
+            onPressed: response.complete(exercise) && !busy ? onNext : null,
           )
         else if (g == null)
           AppButton.hot(
@@ -933,7 +1069,7 @@ class NahwRoundView extends StatelessWidget {
                         : t('ليست هذه، وإليك السبب', 'Not this one: here is why'),
                 explanation: g.correct
                     ? why
-                    : [t('الإجابة الصح: ${nahwAnswerText(exercise)}', 'The right answer: ${nahwAnswerText(exercise)}'), if (why.isNotEmpty) why]
+                    : [t('الإجابة الصحيحة: ${nahwAnswerText(exercise)}', 'The right answer: ${nahwAnswerText(exercise)}'), if (why.isNotEmpty) why]
                         .join('\n'),
               ),
               if (g.correct) const Positioned.fill(child: SlCelebration()),
@@ -949,9 +1085,25 @@ class NahwRoundView extends StatelessWidget {
             onPressed: onNext,
           ),
         ],
+        if (onBack != null || onSkip != null || onHide != null) ...[
+          AppSpace.gapXs,
+          Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, children: [
+            if (onBack != null)
+              AppButton.ghost(
+                key: const ValueKey('nahw.back'),
+                label: 'nh_previous'.tr,
+                icon: Icons.chevron_left_rounded,
+                size: AppButtonSize.sm,
+                onPressed: busy ? null : onBack,
+              ),
+            if (onSkip != null)
+              AppButton.ghost(key: const ValueKey('nahw.skip'), label: 'nh_skip'.tr, size: AppButtonSize.sm, onPressed: busy ? null : onSkip),
+            if (onHide != null) NahwHideButton(key: const ValueKey('nahw.hide'), onPressed: busy ? null : onHide),
+          ]),
+        ],
       ]),
     );
-    return _nahwFramed(hero, card);
+    return nahwFramed(hero, card);
   }
 }
 
@@ -972,7 +1124,7 @@ class _NahwPoint extends StatelessWidget {
         child: Icon(text.contains('؟') ? Icons.help_outline_rounded : Icons.check_rounded, size: AppIconSize.sm, color: set.ink),
       ),
       const SizedBox(width: AppSpace.sm),
-      Expanded(child: Text(text, style: AppType.bodyStrong(context).copyWith(color: context.colors.textDark, height: 1.7))),
+      Expanded(child: Text(text, style: AppType.bodyStrong(context).copyWith(color: context.colors.textDark, height: 1.8, fontFamilyFallback: AppFonts.fallback))),
     ]);
   }
 }
