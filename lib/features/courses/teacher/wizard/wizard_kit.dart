@@ -100,7 +100,7 @@ class WzHead extends StatelessWidget {
     if (end == null) return head;
     // the trailing piece (a button, a note) sits at the end of the title's line when it fits, under it when it does not
     return LayoutBuilder(builder: (context, box) {
-      if (box.maxWidth < narrow) {
+      if (box.maxWidth < MediaQuery.textScalerOf(context).scale(narrow)) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           head,
           const SizedBox(height: AppSpace.xs),
@@ -386,7 +386,7 @@ class WzSlotRow extends StatelessWidget {
       ),
       // one line when it fits; on a narrow card the two buttons drop under the text
       child: LayoutBuilder(builder: (context, box) {
-        if (box.maxWidth < narrow) {
+        if (box.maxWidth < MediaQuery.textScalerOf(context).scale(narrow)) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Row(children: [dayBox, const SizedBox(width: AppSpace.sm), Expanded(child: text)]),
             const SizedBox(height: AppSpace.xs),
