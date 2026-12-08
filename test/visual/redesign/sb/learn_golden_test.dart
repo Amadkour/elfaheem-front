@@ -106,7 +106,7 @@ Widget _countdownStage() => Builder(
       ]),
     );
 
-Widget _audioStage() => const VodAudioStage();
+Widget _audioStage() => sbWithBar(const VodAudioStage());
 
 void main() {
   late StorageService storage;

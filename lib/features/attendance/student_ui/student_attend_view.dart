@@ -17,6 +17,7 @@ import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_motion_kit.dart';
+import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/features/attendance/analysis/teacher/attendance_model.dart' show FullAttendance;
 
 /// `'key'.tr` with `{name}` placeholders filled.
@@ -147,21 +148,26 @@ class StudentAttendView extends StatelessWidget {
                   kicker: kicker,
                   title: 'sb_att_title'.tr,
                   wipe: false,
-                  leading: onBack == null ? null : AppBackButton(onHero: true, onPressed: onBack),
                   overlap: open != null,
                 ),
                 body: body,
               ),
             ],
           );
-          return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
+          return Column(children: [
+            ScreenAppBar(title: 'sb_att_title'.tr, showBack: onBack != null),
+            Expanded(child: onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list)),
+          ]);
         }),
       );
 }
 
 /// The mint card while attendance is open. Public: tests pump it alone.
 class StudentAttendOpenCard extends StatelessWidget {
-  const StudentAttendOpenCard({super.key, required this.open, this.onCheckIn, this.checkedIn = false});
+  const StudentAttendOpenCard({super.key, required this.open, this.onCheckIn, this.checkedIn = false, this.compact = false});
+
+  /// The small card beside the lessons and on the subject page (`.l1-att`): "الحضور مفتوح", one line, a 38 px button.
+  final bool compact;
 
   final StudentAttendOpen open;
   final VoidCallback? onCheckIn;
@@ -187,6 +193,16 @@ class StudentAttendOpenCard extends StatelessWidget {
     // .l1-att: a radial mint (light at the top start, deep at the far end), a faint 26 px ring over the top end
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
+    final dot = AppBreathe(
+      color: c.onHero,
+      active: !checkedIn,
+      child: Container(
+        width: AppSpace.sm,
+        height: AppSpace.sm,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: c.onHero),
+      ),
+    );
+    final closes = left == null || left < 1 ? '' : sbAttTr('sb_att_closes_in', {'n': appDigits('$left')});
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -214,6 +230,32 @@ class StudentAttendOpenCard extends StatelessWidget {
             ),
           ),
         ),
+        if (compact)
+          Padding(
+            padding: const EdgeInsets.all(AppSpace.md + AppBorder.focus),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                dot,
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Text(checkedIn ? 'sb_att_done_title'.tr : 'sb_att_open'.tr,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.section(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+                ),
+              ]),
+              const SizedBox(height: AppSpace.xs),
+              Text([if (lesson.isNotEmpty) lesson, if (closes.isNotEmpty) closes].join(AppConfig.lang == 'ar' ? '، ' : ', '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.label(context).copyWith(color: c.onHero.withValues(alpha: 0.9))),
+              if (!checkedIn && onCheckIn != null) ...[
+                const SizedBox(height: AppSpace.sm),
+                _WhitePill(label: 'sb_att_check_in'.tr, ink: ok.ink, onTap: onCheckIn!),
+              ],
+            ]),
+          )
+        else
         Padding(
       padding: EdgeInsets.all(phone ? AppSpace.md + AppBorder.focus : AppSpace.lg),
       child: Column(
@@ -221,19 +263,7 @@ class StudentAttendOpenCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              AppBreathe(
-                color: c.onHero,
-                active: !checkedIn,
-                child: Container(
-                  width: AppIconSize.md,
-                  height: AppIconSize.md,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: c.onHero,
-                    border: Border.all(color: c.heroGlassBorder, width: AppBorder.focus),
-                  ),
-                ),
-              ),
+              dot,
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Text(now,
@@ -283,6 +313,35 @@ class StudentAttendOpenCard extends StatelessWidget {
   }
 }
 
+/// `.k-btn.sm` in white on the mint card.
+class _WhitePill extends StatelessWidget {
+  const _WhitePill({required this.label, required this.ink, required this.onTap});
+
+  final String label;
+  final Color ink;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: context.colors.cardBg,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: AppTouch.min - AppSpace.xs,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              child: Center(
+                widthFactor: 1,
+                child: Text(label, style: AppType.label(context).copyWith(fontSize: 13.5, color: ink, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
 class _RecordCard extends StatelessWidget {
   const _RecordCard({required this.rows, required this.loading, this.error, this.onRetry});
 
@@ -305,7 +364,7 @@ class _RecordCard extends StatelessWidget {
       child = Column(
         children: [
           for (final (i, r) in rows.indexed) ...[
-            if (i > 0) Divider(height: AppBorder.hairline, color: context.colors.kit.line),
+            if (i > 0) CustomPaint(size: const Size.fromHeight(AppBorder.hairline), painter: _DashedLine(context.colors.kit.line)),
             _Row(row: r),
           ],
         ],
@@ -322,6 +381,26 @@ class _RecordCard extends StatelessWidget {
   }
 }
 
+/// `1px dashed` between two rows.
+class _DashedLine extends CustomPainter {
+  const _DashedLine(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = AppBorder.hairline;
+    for (var x = 0.0; x < size.width; x += AppSpace.xxs + 3) {
+      canvas.drawLine(Offset(x, size.height / 2), Offset(x + AppSpace.xxs, size.height / 2), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedLine old) => old.color != color;
+}
+
 class _Row extends StatelessWidget {
   const _Row({required this.row});
 
@@ -336,7 +415,7 @@ class _Row extends StatelessWidget {
       StudentAttendStatus.absent => ('sb_att_absent'.tr, AppTone.danger),
     };
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppTouch.primary),
+      constraints: const BoxConstraints(minHeight: AppTouch.min),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
         child: Row(

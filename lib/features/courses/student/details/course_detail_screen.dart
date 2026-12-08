@@ -26,6 +26,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/attendance/attendance_course_entry.dart';
+import 'package:flutter_education_app/features/attendance/student_ui/student_attend_page.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_bookmark_api.dart' show CourseBookmarkStep;
 import 'package:flutter_education_app/features/courses/course_space/course_material_open.dart';
@@ -547,7 +548,7 @@ class _CoursePageState extends State<_CoursePage> {
       if (c.isEnrolled && courseId != null)
         ParentComponent(
           featureKey: 'course_hero.attendance',
-          child: AttendanceCourseEntry(courseId: courseId, title: title),
+          child: AttendanceCourseEntry(courseId: courseId, title: title, lesson: p.liveSessions.firstOrNull?.name),
         ),
       // Continue and the progress are the hero's (D-943): the card stays for the finished course (its certificates)
       if (c.isEnrolled && p.sessions.isNotEmpty && learned >= 1)
@@ -1074,6 +1075,8 @@ class _CoursePageState extends State<_CoursePage> {
 
   void _openSubjectLessons(CourseDetailProvider p, String title, String teacher) {
     final grade = _subjectGrade(p.course);
+    final id = int.tryParse(p.course.id);
+    final t = p.course.teacher;
     pushSubjectLessonsPage(
       context,
       teacher: teacher,
@@ -1081,7 +1084,54 @@ class _CoursePageState extends State<_CoursePage> {
       steps: (_) => _subjectSteps(p, teacher),
       done: () => p.sessions.where(subjectSessionDone).length,
       total: () => _subjectTotal(p),
+      attendance: id == null
+          ? null
+          : ParentComponent(
+              featureKey: 'course_hero.attendance',
+              child: AttendanceCourseEntry(courseId: id, title: title, lesson: p.liveSessions.firstOrNull?.name),
+            ),
+      tools: [
+        if (id != null)
+          SubjectTool(
+            icon: Icons.fact_check_outlined,
+            label: 'sb_subj_attendance'.tr,
+            accent: AppAccent.mint,
+            featureKey: 'course_hero.attendance',
+            onTap: () => _openSubjectAttendance(p, title, teacher),
+          ),
+        if (_subjectTabs.containsKey('exam'))
+          SubjectTool(
+            icon: Icons.assignment_turned_in_outlined,
+            label: 'sb_subj_exams'.tr,
+            accent: AppAccent.grape,
+            featureKey: 'exams',
+            onTap: () => _openSubjectTab('exam'),
+          ),
+        if (t != null && id != null && !subjectChatOff())
+          SubjectTool(
+            icon: Icons.chat_bubble_outline_rounded,
+            label: sbFill('sb_lessons_ask', {'teacher': teacher}),
+            accent: AppAccent.pink,
+            onTap: () => openSubjectChatPanel(context, teacherId: t.id, teacherName: teacher, courseId: id),
+          ),
+      ],
     );
+  }
+
+  /// "حضوري": the open attendance and the student's own record of this course.
+  void _openSubjectAttendance(CourseDetailProvider p, String title, String teacher) {
+    final id = int.tryParse(p.course.id);
+    if (id == null) return;
+    final grade = _subjectGrade(p.course);
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => StudentAttendancePage(
+        courseId: id,
+        courseTitle: title,
+        kicker: grade == null ? title : '$title، $grade',
+        lessonNow: p.liveSessions.firstOrNull?.name,
+        teacherName: teacher,
+      ),
+    ));
   }
 
   Widget _subjectPage(
@@ -1216,7 +1266,7 @@ class _CoursePageState extends State<_CoursePage> {
             subjectKey: c.setup.subject?.nameEn ?? c.setup.subject?.nameAr,
           ),
       onExams: _subjectTabs.containsKey('exam') ? () => _openSubjectTab('exam') : null,
-      onAttendance: _subjectTabs.containsKey(kCpTabProgress) ? () => _openSubjectTab(kCpTabProgress) : null,
+      onAttendance: () => _openSubjectAttendance(p, title, teacherName),
       // the spotlight's next-class card is the page's own next card
       extras: [
         ?_bookingCard(c),

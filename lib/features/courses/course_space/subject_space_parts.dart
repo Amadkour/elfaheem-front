@@ -84,6 +84,9 @@ const double _kBookLeanX = 5 * math.pi / 180;
 // Plain values
 // ═════════════════════════════════════════════════════════════════════════════
 
+/// The ring beside "٩ من ٢٤ درس" (`.l1-pr svg`).
+const double kSubjectCountRing = 38;
+
 enum SubjectStepKind { lesson, live, exam }
 
 enum SubjectStepState { done, live, current, todo, locked }
@@ -132,13 +135,16 @@ class SubjectFact {
 
 /// A row of the tools card ("اسأل المساعد الذكي", "دفتر المادة" …).
 class SubjectTool {
-  const SubjectTool({required this.icon, required this.label, required this.onTap, this.note, this.accent, this.featureKey});
+  const SubjectTool({required this.icon, required this.label, required this.onTap, this.note, this.accent, this.warm = false, this.featureKey});
 
   final IconData icon;
   final String label;
   final String? note;
   final VoidCallback onTap;
   final AppAccent? accent;
+
+  /// The brand's warm tone instead of an [accent] (the notebook, the recordings).
+  final bool warm;
   final String? featureKey;
 }
 
@@ -2072,7 +2078,7 @@ class SubjectLiveCard extends StatelessWidget {
           ]),
           const SizedBox(height: AppSpace.md),
           Row(children: [
-            SubjectAvatar(name: teacher, imageUrl: teacherImageUrl, size: AppDashSize.disc, ring: c.kit.live.color),
+            SubjectAvatar(name: teacher, imageUrl: teacherImageUrl, size: AppDashSize.avatarSm, ring: c.kit.live.color),
             const SizedBox(width: AppSpace.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2109,21 +2115,14 @@ class _LiveNowPill extends StatelessWidget {
     final c = context.colors;
     return AppSlap(
       child: Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs, AppSpace.xxs, AppSpace.sm, AppSpace.xxs),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [c.kit.liveFill, c.kit.live.color]),
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          boxShadow: AppElevation.of(context, 1),
-        ),
+        height: 28,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+        decoration: BoxDecoration(color: c.kit.liveFill, borderRadius: BorderRadius.circular(AppRadius.pill)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(
-            width: AppSpace.sm,
-            height: AppSpace.sm,
-            decoration: BoxDecoration(
-              color: c.onHero,
-              shape: BoxShape.circle,
-              border: Border.all(color: c.onHero.withValues(alpha: .5), width: AppBorder.strong),
-            ),
+            width: AppSpace.xs,
+            height: AppSpace.xs,
+            decoration: BoxDecoration(color: c.onHero, shape: BoxShape.circle),
           ),
           const SizedBox(width: AppSpace.xs),
           Flexible(
@@ -2186,109 +2185,203 @@ class SubjectNextCard extends StatelessWidget {
   }
 }
 
-/// One step of the path: the number circle, the title and its meta, and the chip at the end.
+/// One step of the path (`.l1-step` / `.sp-step`): a 38 px number circle, the title over its meta and the chip at the
+/// end, 64 high on the well. The live and the current step wear a soft tint and a light edge.
 class SubjectStepRow extends StatelessWidget {
   const SubjectStepRow({super.key, required this.step, this.showJoin = false});
 
   final SubjectStep step;
 
-  /// Draw a live step's "ادخل الحصة" under it (the lessons page).
+  /// The lessons page: a live step carries its join button (beside the text on a wide page, under it on a phone) and
+  /// a locked one is dashed with a lock in its circle.
   final bool showJoin;
+
+  static const double _num = 38, _padWide = 14, _gapPhone = 10;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final kit = c.kit;
     final set = AppAreaScope.of(context);
     final s = step.state;
-    final tone = switch (s) {
-      SubjectStepState.live => c.kit.live,
-      SubjectStepState.done => c.kit.ok,
-      _ => set.tone,
-    };
-    final hot = s == SubjectStepState.live || s == SubjectStepState.current;
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final live = s == SubjectStepState.live;
+    final current = s == SubjectStepState.current;
+    final locked = s == SubjectStepState.locked;
+    final dashed = locked && showJoin;
+    final tone = live
+        ? kit.live
+        : s == SubjectStepState.done
+        ? kit.ok
+        : step.kind == SubjectStepKind.exam && showJoin
+        ? kit.accent(AppAccent.grape)
+        : set.tone;
     final num = Container(
-      width: AppDashSize.ringSm,
-      height: AppDashSize.ringSm,
+      width: _num,
+      height: _num,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: hot ? null : tone.tint,
-        gradient: s == SubjectStepState.live
-            ? LinearGradient(colors: [c.kit.liveFill, c.kit.live.color])
-            : s == SubjectStepState.current
-            ? set.button
-            : null,
+        color: live || current ? null : (dashed ? kit.track : tone.tint),
+        gradient: live ? LinearGradient(colors: [kit.liveFill, kit.live.color]) : (current ? set.button : null),
       ),
-      child: Text(sbDigits(step.number),
-          style: AppType.label(context).copyWith(
-            color: s == SubjectStepState.live ? c.onHero : (s == SubjectStepState.current ? set.btnFg : tone.ink),
-            fontWeight: FontWeight.w600,
-          )),
+      child: dashed
+          ? Icon(Icons.lock_outline_rounded, size: AppIconSize.sm, color: kit.lockInk)
+          : Text(sbDigits(step.number),
+              style: AppType.label(context).copyWith(
+                fontSize: 14,
+                color: live ? c.onHero : (current ? set.btnFg : tone.ink),
+                fontWeight: FontWeight.w700,
+              )),
     );
-    final locked = s == SubjectStepState.locked;
+    final join = showJoin && live && step.onJoin != null;
     final Widget? chip = switch (s) {
-      SubjectStepState.done => AppStatusBadge(label: 'sb_subj_done'.tr, tone: AppTone.success, icon: Icons.check_rounded),
-      SubjectStepState.live => const _LiveDotChip(),
+      SubjectStepState.done => SubjectStepChip(label: 'sb_subj_done'.tr, tone: kit.ok, icon: Icons.check_rounded),
+      SubjectStepState.live => join ? null : const _LiveDotChip(),
       SubjectStepState.current => _GoChip(label: (step.kind == SubjectStepKind.lesson && step.number > 1)
           ? 'sb_subj_continue'.tr
           : 'sb_subj_start_here'.tr),
-      // the reference: a locked step keeps its number, a small lock sits at the end
-      SubjectStepState.locked => Icon(Icons.lock_outline_rounded, size: AppIconSize.sm, color: c.kit.lockInk),
-      _ when step.play && step.onTap != null => AppStatusBadge(
-          label: 'sb_subj_play'.tr, tone: AppTone.success, icon: Icons.play_arrow_rounded),
-      _ => step.chip == null ? null : AppStatusBadge(label: step.chip!, tone: AppTone.warning),
+      // the subject page: a locked step keeps its number, a small lock sits at the end
+      SubjectStepState.locked => dashed ? null : Icon(Icons.lock_outline_rounded, size: AppIconSize.sm, color: kit.lockInk),
+      _ when step.play && step.onTap != null =>
+        SubjectStepChip(label: 'sb_subj_play'.tr, tone: kit.ok, icon: Icons.play_arrow_rounded),
+      _ => step.chip == null ? null : SubjectStepChip(label: step.chip!, tone: kit.accent(AppAccent.sun)),
     };
-    final tile = Semantics(
-      enabled: !locked,
-      hint: locked ? 'sb_subj_locked'.tr : null,
-      child: AppTile(
-        leading: num,
-        tone: tone,
-        title: step.title,
-        subtitle: step.meta,
-        // the chip stays on the row beside the text (the reference), shrinking on a very narrow one
-        trailing: chip == null || chip is Icon ? chip : _endChip(chip),
-        selected: hot,
-        onTap: locked ? null : step.onTap,
-      ),
-    );
-    if (!(showJoin && s == SubjectStepState.live && step.onJoin != null)) return tile;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.tile),
-        border: Border.all(color: c.kit.live.color.withValues(alpha: .5), width: AppBorder.strong),
-        gradient: LinearGradient(colors: [c.cardBg, c.kit.live.tint]),
-      ),
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        tile,
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-          child: AppBreathe(
+    final button = !join
+        ? null
+        : AppBreathe(
             borderRadius: BorderRadius.circular(AppRadius.pill),
             child: AppButton.hot(
               label: 'sb_subj_join'.tr,
-              trailingIcon: Icons.arrow_forward_rounded,
-              expand: true,
+              icon: Icons.play_arrow_rounded,
+              size: wide ? AppButtonSize.sm : AppButtonSize.md,
+              expand: !wide,
               onPressed: step.onJoin,
+            ),
+          );
+    final gap = SizedBox(width: wide ? _padWide : _gapPhone);
+    final row = Row(children: [
+      num,
+      gap,
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(step.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.tileTitle(context)
+                  .copyWith(fontWeight: FontWeight.w700, height: 1.45, color: dashed ? c.textMedium : null)),
+          if (step.meta.isNotEmpty)
+            Text(step.meta,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.meta(context).copyWith(fontSize: 12.5, height: 1.45)),
+        ]),
+      ),
+      if (chip != null) ...[gap, if (chip is Icon) chip else _endChip(chip)],
+      if (button != null && wide) ...[gap, button],
+    ]);
+    final radius = BorderRadius.circular(AppRadius.tile);
+    final hot = live || current;
+    final edge = live ? kit.live.color.withValues(alpha: .45) : set.tone.color.withValues(alpha: .55);
+    final tap = locked ? null : step.onTap;
+    Widget tile = Material(
+      type: MaterialType.transparency,
+      child: Ink(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          color: hot ? null : (dashed ? c.cardBg : kit.well),
+          gradient: hot
+              ? LinearGradient(
+                  begin: AlignmentDirectional.topStart.resolve(Directionality.of(context)),
+                  end: AlignmentDirectional.bottomEnd.resolve(Directionality.of(context)),
+                  colors: [c.cardBg, Color.lerp(c.cardBg, live ? kit.live.tint : set.tint, .8)!],
+                )
+              : null,
+          border: dashed ? null : Border.all(color: hot ? edge : kit.line, width: AppBorder.strong),
+        ),
+        child: InkWell(
+          onTap: tap,
+          borderRadius: radius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTile.minHeight),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: wide ? _padWide : _gapPhone, vertical: _gapPhone),
+              child: button != null && !wide
+                  ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      row,
+                      const SizedBox(height: _gapPhone),
+                      button,
+                    ])
+                  : row,
             ),
           ),
         ),
-      ]),
+      ),
+    );
+    if (dashed) tile = CustomPaint(foregroundPainter: SubjectDashedEdge(kit.line, AppRadius.tile), child: tile);
+    return Semantics(
+      container: true,
+      button: tap != null,
+      enabled: !locked,
+      hint: locked ? 'sb_subj_locked'.tr : null,
+      child: tile,
     );
   }
 }
 
-/// A step's chip at the end of its row: a SizedBox under [AppTile.wideTrailing] wide, so the tile keeps it on the
-/// row (a longer one shrinks).
-SizedBox _endChip(Widget child) => SizedBox(
-      // a little under the tile's limit: the chips of the reference ("خلّصته", "مباشر", "كمّل") fit whole, the title
-      // keeps its room
-      width: AppTile.wideTrailing - AppSpace.md,
-      child: Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerEnd, child: child),
-      ),
+/// `.l1-chip`: a 30 px pill, the tone's ink on its tint.
+class SubjectStepChip extends StatelessWidget {
+  const SubjectStepChip({super.key, required this.label, required this.tone, this.icon});
+
+  final String label;
+  final KitTone tone;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+        decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[Icon(icon, size: AppIconSize.xs, color: tone.ink), const SizedBox(width: AppSpace.xxs + 2)],
+          Text(label,
+              maxLines: 1, style: AppType.label(context).copyWith(fontSize: 12.5, color: tone.ink, fontWeight: FontWeight.w700)),
+        ]),
+      );
+}
+
+/// A dashed round-rect edge (`1.5px dashed`).
+class SubjectDashedEdge extends CustomPainter {
+  const SubjectDashedEdge(this.color, this.radius);
+
+  final Color color;
+  final double radius;
+
+  static const double _dash = 5, _gap = 3;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(AppBorder.strong / 2), Radius.circular(radius)));
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.strong;
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += _dash + _gap) {
+        canvas.drawPath(m.extractPath(d, d + _dash), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(SubjectDashedEdge old) => old.color != color || old.radius != radius;
+}
+
+/// A step's chip at the end of its row; a longer one shrinks so the title keeps its room.
+Widget _endChip(Widget child) => ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AppTile.wideTrailing),
+      child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerEnd, child: child),
     );
 
 /// "● مباشر": the live step's chip (the live tint, a solid dot).
@@ -2299,7 +2392,8 @@ class _LiveDotChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final live = context.colors.kit.live;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+      height: 30,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
       decoration: BoxDecoration(color: live.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Container(
@@ -2308,12 +2402,13 @@ class _LiveDotChip extends StatelessWidget {
           decoration: BoxDecoration(color: live.color, shape: BoxShape.circle),
         ),
         const SizedBox(width: AppSpace.xs),
-        Text('sb_subj_live'.tr, style: AppType.label(context).copyWith(color: live.ink, fontWeight: FontWeight.w600)),
+        Text('sb_subj_live'.tr, style: AppType.label(context).copyWith(fontSize: 12.5, color: live.ink, fontWeight: FontWeight.w700)),
       ]),
     );
   }
 }
 
+/// `.l1-go`: a 34 px pill in the area's button gradient.
 class _GoChip extends StatelessWidget {
   const _GoChip({required this.label});
 
@@ -2323,9 +2418,12 @@ class _GoChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final set = AppAreaScope.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+      height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
       decoration: BoxDecoration(gradient: set.button, borderRadius: BorderRadius.circular(AppRadius.pill)),
-      child: Text(label, style: AppType.label(context).copyWith(color: set.btnFg, fontWeight: FontWeight.w600)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(label, style: AppType.label(context).copyWith(color: set.btnFg, fontWeight: FontWeight.w700)),
+      ]),
     );
   }
 }
@@ -2394,20 +2492,80 @@ class SubjectToolsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (i, t) in shown.indexed) ...[
-            if (i > 0) const SizedBox(height: AppSpace.xs),
-            AppTile(
-              dense: true,
+            if (i > 0) const SizedBox(height: SubjectToolTile.between),
+            SubjectToolTile(
               icon: t.icon,
-              tone: t.accent == null ? null : c.kit.accent(t.accent!),
-              title: t.label,
-              // the reference: no chevron; a short note ("٢ قريب") at the end of the row
-              trailing: t.note == null
-                  ? null
-                  : _endChip(Text(t.note!, maxLines: 1, style: AppType.meta(context))),
+              tone: t.warm ? c.kit.warmTone : (t.accent == null ? null : c.kit.accent(t.accent!)),
+              label: t.label,
+              note: t.note,
               onTap: t.onTap,
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// `.pf-tool` / `.l1-tool`: a 60 px row, a 40 px glyph box, the label and a short note ("٢ قريب") at the end.
+class SubjectToolTile extends StatelessWidget {
+  const SubjectToolTile({super.key, required this.icon, required this.label, this.tone, this.note, this.onTap});
+
+  final IconData icon;
+  final String label;
+  final KitTone? tone;
+  final String? note;
+  final VoidCallback? onTap;
+
+  /// The gap between two tools (the card's own gap in the design).
+  static const double between = 14;
+  static const double _height = 60, _box = 40, _radius = 16;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = context.colors.kit;
+    final radius = BorderRadius.circular(_radius);
+    return Semantics(
+      button: onTap != null,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          decoration: BoxDecoration(
+            color: kit.well,
+            borderRadius: radius,
+            border: Border.all(color: kit.line, width: AppBorder.strong),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: _height),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                child: Row(children: [
+                  AppIconBox(icon: icon, tone: tone, size: _box),
+                  AppSpace.gapSm,
+                  Expanded(
+                    child: Text(label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.tileTitle(context).copyWith(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                  ),
+                  if (note != null && note!.isNotEmpty) ...[
+                    AppSpace.gapXs,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: AppTile.wideTrailing),
+                      child: Text(note!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.meta(context).copyWith(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ]),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

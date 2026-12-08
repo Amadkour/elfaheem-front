@@ -1760,7 +1760,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     final notesOn = _notesOpen && !AppConfig.disableList.contains('course.notebook');
     // writing under the video on a phone: a smaller video, smaller still while the keyboard is up
     final phoneH = !notesOn
-        ? (w * 0.78).clamp(300.0, 440.0).toDouble()
+        ? (w * 9 / 16).clamp(200.0, 440.0).toDouble()
         : MediaQuery.viewInsetsOf(context).bottom > 0
             ? 160.0
             : (w * 9 / 16).clamp(180.0, 280.0).toDouble();
@@ -1912,6 +1912,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// on their own row over the seek bar ([_buildBottomPanel]).
   double get _controlsHeight {
     final w = MediaQuery.sizeOf(context).width;
+    if (!_isFullScreen && _paged) return VodPageBar.heightFor(w);
     return _isFullScreen ? vodFullBarHeight(w) + AppSpace.sm : (w < 600 ? 152 : 104);
   }
 
@@ -1975,9 +1976,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
             ),
           if (_resumedAt != null && !_isLocked && !_isLoading)
             Align(
-              alignment: Alignment.bottomCenter,
+              // the lesson page: the chip hangs at the top of the picture (`.l1-resume`), over nothing the bar needs
+              alignment: _paged ? Alignment.topCenter : Alignment.bottomCenter,
               child: Padding(
-                padding: EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, _controlsHeight + bottomInset),
+                padding: _paged
+                    ? const EdgeInsets.all(AppSpace.xs)
+                    : EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, _controlsHeight + bottomInset),
                 child: Directionality(
                     textDirection: appDir, child: VodResumeChip(at: _resumedAt!, onStartOver: _startOver)),
               ),
@@ -2247,6 +2251,40 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         buffered: buffered,
         pos: pos,
         dur: dur,
+      );
+    }
+    if (_paged) {
+      final scrub = Duration(milliseconds: (_seekFraction * dur.inMilliseconds).round());
+      return Directionality(
+        textDirection: appDir,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: VodPageBar(
+            playing: isPlaying,
+            finished: finished,
+            buffering: buffering,
+            time: '${_fmt(_isSeeking ? scrub : pos)} / ${_fmt(dur)}',
+            speed: '$_speed×',
+            onPlay: finished ? _replay : _togglePlayPause,
+            onBack: () => _seekRelative(10, forward: false),
+            onForward: () => _seekRelative(10, forward: true),
+            onSpeed: _openSpeedSheet,
+            onListen: _canListen ? _startListenOnly : null,
+            onSettings: _openFullMenu,
+            onFullScreen: _toggleFullScreen,
+            seek: VodSeekBar(
+              fraction: fraction,
+              buffered: buffered,
+              dragging: _isSeeking,
+              accent: context.colors.kit.warmTone.color,
+              previewLabel: _fmt(scrub),
+              line: VodPageBar.line,
+              onStart: _onSeekStart,
+              onUpdate: _onSeekUpdate,
+              onEnd: _onSeekEnd,
+            ),
+          ),
+        ),
       );
     }
     return Column(children: [

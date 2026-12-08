@@ -21,6 +21,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_motion_kit.dart';
+import 'package:flutter_education_app/design/app_subject_colors.dart';
 
 import 'package:flutter_education_app/features/records/records_api.dart';
 
@@ -28,8 +29,10 @@ import 'package:flutter_education_app/features/records/records_api.dart';
 String sbRecordsCount(int n) => countText(n,
     ar1: 'تسجيل واحد', ar2: 'تسجيلين', arFew: '{n} تسجيلات', arMany: '{n} تسجيل', en1: '1 recording', en: '{n} recordings');
 
-/// A group's steady colour.
-KitTone recordGroupTone(BuildContext context, int key) {
+/// A group's steady colour: its subject's, else one from its id.
+KitTone recordGroupTone(BuildContext context, int key, {String? title}) {
+  // a class named after its subject wears the subject's colour, as its course does
+  if (title != null && subjectKeyFor(title) != 'other') return subjectColors(context, title).tone;
   final kit = context.colors.kit;
   const order = [AppAccent.sun, AppAccent.grape, AppAccent.mint, AppAccent.sky, AppAccent.pink, AppAccent.lime];
   return key == 0 ? kit.warmTone : kit.accent(order[key.abs() % order.length]);
@@ -324,7 +327,7 @@ class RecordsStudentGroups extends StatelessWidget {
       // .k-g3 inside each group card from 700 px (3 columns), rows below it; the groups stand one under another
       final grid = box.maxWidth >= Breakpoints.mobile;
       Widget card(int i, RecordGroup g) {
-        final tone = recordGroupTone(context, g.meetingId);
+        final tone = recordGroupTone(context, g.meetingId, title: g.title);
         Widget row(RecordItem r) => RecordsStudentRow(
               item: r,
               tone: tone,

@@ -1,0 +1,88 @@
+{
+ "sb_lessons_subject_page": {
+  "en": "Subject page",
+  "ar": "صفحة المادة"
+ },
+ "sb_lessons_ring": {
+  "en": "done",
+  "ar": "أنهيت"
+ },
+ "sb_lessons_ask": {
+  "en": "Ask {teacher}",
+  "ar": "اسأل {teacher}"
+ },
+ "sb_att_closes_in": {
+  "en": "closes in {n} min",
+  "ar": "يُغلق بعد {n} دقائق"
+ },
+ "vod_settings": {
+  "en": "Settings",
+  "ar": "الإعدادات"
+ },
+ "vod_fullscreen": {
+  "en": "Full screen",
+  "ar": "ملء الشاشة"
+ },
+ "s7e_bank_hint": {
+  "en": "Tap a value to place it in the blank",
+  "ar": "اضغط على قيمة لتنتقل إلى الفراغ"
+ },
+ "__edits__": {
+  "s7e_upload_done": {
+   "en": "Uploaded",
+   "ar": "رُفع"
+  }
+ },
+ "sc_review_sub": {
+  "en": "Five minutes of review make a difference in the exam",
+  "ar": "خمس دقائق من المراجعة تصنع فرقًا في الاختبار"
+ },
+ "sc_review_saved_at": {
+  "en": "Saved {t}",
+  "ar": "حفظته {t}"
+ },
+ "sc_review_wrong_at": {
+  "en": "Missed {t}",
+  "ar": "أخطأت فيه {t}"
+ },
+ "stu_res_mistake": {
+  "en": "Do you see a marking mistake?",
+  "ar": "هل ترى خطأ في التصحيح؟"
+ },
+ "stu_res_ask": {
+  "en": "Ask to review a question",
+  "ar": "اطلب مراجعة سؤال"
+ },
+ "stu_res_step_sent": {
+  "en": "You sent the request",
+  "ar": "أرسلت الطلب"
+ },
+ "stu_res_step_teacher": {
+  "en": "With the teacher now",
+  "ar": "لدى المعلم الآن"
+ },
+ "stu_res_step_teacher_sub": {
+  "en": "Usually answers within two days",
+  "ar": "يرد غالبًا خلال يومين"
+ },
+ "stu_res_step_seen": {
+  "en": "The teacher looked at it",
+  "ar": "راجعه المعلم"
+ },
+ "stu_res_step_reply": {
+  "en": "The reply",
+  "ar": "الرد"
+ },
+ "stu_res_step_reply_sub": {
+  "en": "We will tell you your new mark",
+  "ar": "سنُعلمك بدرجتك الجديدة"
+ },
+ "stu_res_with_teacher": {
+  "en": "With the teacher",
+  "ar": "لدى المعلم"
+ },
+ "stu_res_review_now": {
+  "en": "Go through them now",
+  "ar": "راجعها الآن"
+ }
+}

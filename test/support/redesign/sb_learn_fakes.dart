@@ -119,7 +119,7 @@ Widget sbPlayerPage({required bool wide, Widget? stage}) => Builder(builder: (co
         ),
         player: isWide
             ? ClipRRect(borderRadius: BorderRadius.circular(AppRadius.cardWide), child: AspectRatio(aspectRatio: 16 / 9, child: box))
-            : SizedBox(height: (w * 0.78).clamp(300.0, 440.0).toDouble(), child: box),
+            : SizedBox(height: (w * 9 / 16).clamp(200.0, 440.0).toDouble(), child: box),
         actions: VodLessonActions(onDownload: () {}, onSummary: () {}),
         list: VodLessonList(position: 8, total: 24, entries: [
           VodLessonEntry(number: 6, title: _t('مراجعة الوحدة الأولى', 'Unit 1 review'), state: VodLessonState.done, badge: '42:00', onTap: () {}),
@@ -132,8 +132,41 @@ Widget sbPlayerPage({required bool wide, Widget? stage}) => Builder(builder: (co
       );
     });
 
+/// [stage] under the lesson page's own controls.
+Widget sbWithBar(Widget stage) => Stack(fit: StackFit.expand, children: [
+      stage,
+      Builder(
+        builder: (context) => Align(
+          alignment: Alignment.bottomCenter,
+          child: VodPageBar(
+            playing: true,
+            time: '18:24 / 38:10',
+            speed: '1.25×',
+            onPlay: () {},
+            onBack: () {},
+            onForward: () {},
+            onSpeed: () {},
+            onListen: () {},
+            onSettings: () {},
+            onFullScreen: () {},
+            seek: VodSeekBar(
+              fraction: .48,
+              buffered: .62,
+              dragging: false,
+              accent: context.colors.kit.warmTone.color,
+              previewLabel: '',
+              line: VodPageBar.line,
+              onStart: (_) {},
+              onUpdate: (_) {},
+              onEnd: () {},
+            ),
+          ),
+        ),
+      ),
+    ]);
+
 /// A stand-in for the playing video (no controller in a test): the design's board on the learn glow.
-Widget sbStage() => Builder(builder: (context) {
+Widget sbStage() => sbWithBar(Builder(builder: (context) {
       final c = context.colors;
       return AppAreaScope(
         area: AppArea.learn,
@@ -162,7 +195,7 @@ Widget sbStage() => Builder(builder: (context) {
           );
         }),
       );
-    });
+    }));
 
 /// The player over the whole screen (SubjectProfile fs-video): [VodFullChrome] over the stand-in picture.
 Widget sbFullPlayer({bool playing = false}) => Stack(fit: StackFit.expand, children: [

@@ -536,7 +536,7 @@ class _SubjectSpaceState extends State<SubjectSpace> {
               icon: Icons.edit_outlined,
               label: 'sb_subj_notes'.tr,
               onTap: w.onNotes!,
-              accent: AppAccent.sun,
+              warm: true,
               featureKey: 'course.notebook',
             ),
           if (w.onSchedule != null)
@@ -547,7 +547,7 @@ class _SubjectSpaceState extends State<SubjectSpace> {
               label: 'sb_subj_exams'.tr,
               note: w.examsNote,
               onTap: w.onExams!,
-              accent: AppAccent.mint,
+              accent: AppAccent.grape,
               featureKey: 'exams',
             ),
           if (w.onAttendance != null)
@@ -596,9 +596,9 @@ class _SubjectSpaceState extends State<SubjectSpace> {
       title: 'sb_subj_path'.tr,
       action: w.total > 0
           ? Flexible(child: _CountAction(children: [
-              AppProgressRing(value: _progress ?? 0, showPercent: false, size: AppIconSize.xl),
+              AppProgressRing(value: _progress ?? 0, showPercent: false, size: kSubjectCountRing),
               const SizedBox(width: AppSpace.xs),
-              Flexible(child: Text(_pathCount, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: context.colors.kit.warmTone.ink, fontWeight: FontWeight.w600))),
+              Flexible(child: Text(_pathCount, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: context.colors.kit.warmTone.ink, fontWeight: FontWeight.w700))),
             ]))
           : null,
       child: Column(
