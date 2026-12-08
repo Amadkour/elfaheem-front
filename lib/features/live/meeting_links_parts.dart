@@ -20,6 +20,7 @@ import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountU
 import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/live/meeting_links.dart';
+import 'package:flutter_education_app/features/live/live_room.dart' show liveLinkUsesText;
 
 /// "Today" / "Tomorrow" / "Mon 10 Nov" for a UTC instant, against [now] (UTC).
 String meetingLinkDayLabel(DateTime utc, DateTime now) {
@@ -211,6 +212,8 @@ class _GuestLinkRow extends StatelessWidget {
               child: Text(link.url.replaceFirst(RegExp(r'^https?://'), ''), maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: AppType.meta(context)),
             ),
+            if (liveLinkUsesText(link.uses, link.lastUsedAt) case final String used)
+              Text(used, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
           ]),
         ),
         if (active) ...[

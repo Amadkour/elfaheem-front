@@ -262,7 +262,7 @@ function init(root: HTMLElement) {
       const p: Record<string, string> = {};
       if (subject) p.subject = subject;
       if (mode !== 'any') p.mode = mode;
-      go.href = explore(p);
+      if (!go.dataset.fixed) go.href = explore(p); // fixed: the landing editor chose where it leads
       const id = ++req;
       const q = new URLSearchParams({ mode });
       if (subject) q.set('subject', subject);
@@ -636,6 +636,8 @@ function init(root: HTMLElement) {
         tc.append(li);
       });
       tc.hidden = false;
+      const sec = $('pp-teachers');
+      if (sec) sec.hidden = false; // the main page has the section only with someone to show
     });
 
   getJson<{ courses?: Course[]; testimonials?: Review[] }>('/highlights').then((d) => {

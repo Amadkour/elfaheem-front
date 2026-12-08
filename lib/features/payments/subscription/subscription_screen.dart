@@ -461,13 +461,15 @@ class _PlanCard extends StatelessWidget {
     final motion = AppMotion.of(context);
     final radius = BorderRadius.circular(AppRadius.tile);
     final name = Text(isAr ? plan.nameAr : plan.nameEn, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context));
-    final days = Text('${appNumber(plan.durationDays)} ${'sub_days'.tr}', style: AppType.meta(context));
+    final days = Text(
+        plan.savingPercent == null ? '${appNumber(plan.durationDays)} ${'sub_days'.tr}' : 'w3_save_n'.tr.replaceAll('{p}', appPercent(plan.savingPercent!)),
+        style: AppType.meta(context));
     final price = FittedBox(
       fit: BoxFit.scaleDown,
       alignment: stacked ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
       child: Text(plan.isFree ? 'sub_free'.tr : enrollMoney(plan.price.toDouble(), currencySymbolFor(plan.currency)), maxLines: 1, style: AppType.figure(context)),
     );
-    return Semantics(
+    final card = Semantics(
       inMutuallyExclusiveGroup: true,
       checked: selected,
       button: true,
@@ -509,6 +511,18 @@ class _PlanCard extends StatelessWidget {
         ),
       ),
     );
+    if (!plan.mostChosen) return card;
+    // `.mn-plan .bdg`: on the card's top edge, at its end
+    return Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
+      card,
+      PositionedDirectional(
+        top: -AppSpace.sm,
+        end: AppSpace.md,
+        child: ExcludeSemantics(
+          child: AppStatusBadge(label: 'w3_most_chosen'.tr, tone: AppTone.warning, dense: true),
+        ),
+      ),
+    ]);
   }
 }
 

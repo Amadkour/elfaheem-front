@@ -95,6 +95,7 @@ import 'package:flutter_education_app/features/courses/teacher/component/teacher
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
 import 'package:flutter_education_app/design/quick_meeting_entry.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_fin.dart' show finMoney;
 
 // The older rating row still reaches the instructor profile through this file.
 export 'package:flutter_education_app/features/home/teacher/legacy_stats_row.dart' show StatsRow;
@@ -1003,9 +1004,27 @@ class TeacherHomeBody extends StatelessWidget {
     final inboxShown = extra != null && inboxEntryShown(inboxCounts, unread: unread);
 
     // ── money: the bank-transfer receipts to confirm and the payout on its way, each opening its page
+    final transfers = extra?.transfers;
     final moneyRows = [
       if (onOpenTransfers != null && !firstTime)
-        T1MoneyRow(icon: Icons.receipt_long_outlined, tone: c.warning, title: 'transfer_requests_title'.tr, subtitle: 't1_hm_money_transfers_sub'.tr, onTap: onOpenTransfers),
+        T1MoneyRow(
+          icon: Icons.receipt_long_outlined,
+          tone: c.warning,
+          title: (transfers?.count ?? 0) == 0
+              ? 'transfer_requests_title'.tr
+              : countText(transfers!.count,
+                  ar1: 'طلب دفع بالتحويل', ar2: 'طلبا دفع بالتحويل', arFew: '{n} طلبات دفع بالتحويل', arMany: '{n} طلب دفع بالتحويل', en1: '1 transfer to confirm', en: '{n} transfers to confirm'),
+          subtitle: transfers == null
+              ? 't1_hm_money_transfers_sub'.tr
+              : transfers.count == 0
+                  ? 'w3_tr_none'.tr
+                  : [
+                      'w3_tr_waiting'.tr,
+                      if (transfers.sum case final double s) finMoney(s, transfers.currency),
+                    ].join(t('، ', ', ')),
+          names: transfers?.names ?? const [],
+          onTap: onOpenTransfers,
+        ),
       if (hasPayout)
         T1MoneyRow(
           icon: Icons.account_balance_wallet_outlined,
@@ -1117,6 +1136,8 @@ class TeacherHomeBody extends StatelessWidget {
         if (inboxShown) InboxEntry(counts: inboxCounts, unread: unread, onTap: onOpenInbox, padding: EdgeInsets.zero),
         if (extra == null && showFeeds) const InboxEntryCard(padding: EdgeInsets.zero),
         if (moneyRows.isNotEmpty) T1MoneyCard(rows: moneyRows, onEarnings: onOpenEarnings),
+        if (extra?.review case final TeacherProfileReview r)
+          T1ProfileReviewCard(rejected: r.rejected, progress: r.progress, onOpen: onSetupProfile),
       ],
     );
 

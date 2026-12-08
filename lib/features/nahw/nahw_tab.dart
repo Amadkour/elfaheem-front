@@ -427,7 +427,10 @@ class _LessonRow extends StatelessWidget {
     final p = lesson.progress;
     final done = p?.completed == true;
     final tried = p != null && p.percent > 0;
-    final String? status = done || tried
+    final String? minutes = lesson.minutes <= 0 || done
+        ? null
+        : countText(lesson.minutes, ar1: 'دقيقة واحدة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes');
+    final String? first = done || tried
         ? 'sd_nahw_best'.tr.replaceAll('{n}', appDigits('${p!.percent}'))
         : next
             ? 'sd_nahw_continue'.tr
@@ -440,6 +443,8 @@ class _LessonRow extends StatelessWidget {
                     en1: '1 exercise',
                     en: '${lesson.exerciseCount} exercises')
                 : null;
+    final parts = [?first, ?minutes];
+    final String? status = parts.isEmpty ? null : parts.join(AppConfig.lang == 'ar' ? '، ' : ', ');
     final String? tag = done ? null : (next ? 's7q_now'.tr : (tried ? null : 's7q_new'.tr));
     const mark = AppIconSize.xl;
     final Widget badge = done

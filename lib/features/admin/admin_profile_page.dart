@@ -60,6 +60,7 @@ import 'admin_mfa_page.dart' show AdminMfaPage;
 import 'admin_more_page.dart' show adminSettingsGroups;
 import 'sup/sup_kit.dart';
 import 'sup/sup_parts_e.dart' show SupBox, SupFields, SupGlyph, SupRow, SupStatusPill;
+import 'package:flutter_education_app/core/api_error_text.dart';
 
 class _ProfileApi {
   static const me = '/api/v1/admin/me';
@@ -683,7 +684,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
       showAppNotice(t('سُجّل الخروج من الأجهزة الأخرى', 'The other devices are signed out'));
       await _loadSecurity();
     } catch (e) {
-      showAppNotice(ApiException.from(e).message, error: true);
+      showAppNotice(apiErrorText(ApiException.from(e)), error: true);
     }
     if (mounted) setState(() => _ending = false);
   }

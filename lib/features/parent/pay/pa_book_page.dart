@@ -29,6 +29,7 @@ import '../pa_kit.dart';
 import '../parent_pulse_widgets.dart' show parentSubjectIcon;
 import 'pa_payments_page.dart' show paCurrency;
 import '../parent_link_providers.dart';
+import 'package:flutter_education_app/core/plural.dart';
 
 bool paBookingOn() => !AppConfig.disableList.contains('booking');
 
@@ -52,6 +53,23 @@ class _ParentBookPageState extends State<ParentBookPage> {
   String? _catalogFor;
   Map<String, dynamic>? _options;
   bool _optionsLoading = false;
+
+  /// What each subject card says, per child and grade (GET /booking/subjects): null while loading or not sent.
+  Map<int, PaBookSubject>? _facts;
+  String? _factsFor;
+
+  Future<void> _loadFacts(int childId, int gradeId) async {
+    final key = '$childId/$gradeId';
+    if (key == _factsFor) return;
+    _factsFor = key;
+    _facts = null;
+    try {
+      final r = await _api.get('/api/v1/booking/subjects', queryParams: {'grade_id': gradeId, 'student_id': childId});
+      if (mounted && _factsFor == key) setState(() => _facts = PaBookSubject.listOf(r));
+    } catch (_) {
+      // the cards stay with their names only
+    }
+  }
 
   @override
   void initState() {
@@ -131,6 +149,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
     final row = kids.where((k) => (k['id'] as num).toInt() == _child).firstOrNull;
     final gradeId = (row?['grade_id'] as num?)?.toInt();
     if (row != null) _loadCatalog(row['curriculum_country_code'] as String? ?? row['country_code'] as String?);
+    if (row != null && gradeId != null) _loadFacts(_child!, gradeId);
     final subjects = _catalog == null ? null : (gradeId == null ? _catalog!.subjects : _catalog!.subjectsOf(gradeId));
     final grade = '${row?['grade_name'] ?? ''}';
     final c = context.colors;
@@ -176,7 +195,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
                           _PickCard(
                             key: ValueKey('pa.book.subject.${s.id}'),
                             selected: s.id == _subject,
-                            onTap: () {
+                            onTap: _facts?[s.id]?.taken == true ? null : () {
                               setState(() => _subject = s.id);
                               _loadOptions(s.id, gradeId);
                             },
@@ -184,6 +203,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
                               AppIconBox(icon: parentSubjectIcon(s.name), tone: subjectColors(context, s.key).tone),
                               const SizedBox(height: AppSpace.xs),
                               Text(s.name, maxLines: 2, style: AppType.tileTitle(context)),
+                              if (_facts case final Map<int, PaBookSubject> f) ..._subjectFacts(context, f[s.id]),
                             ]),
                           ),
                       ]),
@@ -253,6 +273,32 @@ class _ParentBookPageState extends State<ParentBookPage> {
     );
   }
 
+  /// The teachers of a subject's card and its tag: "from 450 EGP", "enrolled", or no teacher now.
+  List<Widget> _subjectFacts(BuildContext context, PaBookSubject? f) {
+    final String tag;
+    if (f?.taken == true) {
+      tag = 'w3_book_taken'.tr;
+    } else if (f == null || f.teachers == 0) {
+      tag = 'w3_book_none'.tr;
+    } else if (f.fromPrice case final num p) {
+      tag = paFmt('pa_from_price', {'p': appDigits('${p.round()}'), 'c': paCurrency(f.currency)});
+    } else {
+      tag = '';
+    }
+    final open = f != null && !f.taken && f.teachers > 0;
+    return [
+      if (f != null && f.teachers > 0)
+        Text(
+          countText(f.teachers, ar1: 'معلم واحد', ar2: 'معلمان', arFew: '{n} معلمين', arMany: '{n} معلمًا', en1: '1 teacher', en: '{n} teachers'),
+          style: AppType.meta(context),
+        ),
+      if (tag.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.xs),
+        AppStatusBadge(label: tag, tone: open ? AppTone.success : AppTone.neutral, dense: true),
+      ],
+    ];
+  }
+
   /// Three equal cards in a row ([phone] on a phone; one fewer on large text).
   Widget _picks(BuildContext context, {required int phone, required List<Widget> children}) {
     final wide = paWide(context);
@@ -305,6 +351,30 @@ class _ParentBookPageState extends State<ParentBookPage> {
   }
 }
 
+/// A subject's card facts (GET /booking/subjects); a subject the answer does not list has no teacher now.
+class PaBookSubject {
+  const PaBookSubject({this.taken = false, this.teachers = 0, this.fromPrice, this.currency = ''});
+
+  final bool taken;
+  final int teachers;
+  final num? fromPrice;
+  final String currency;
+
+  static Map<int, PaBookSubject>? listOf(Object? r) {
+    if (r is! Map || r['items'] is! List) return null;
+    return {
+      for (final x in r['items'] as List)
+        if (x is Map && x['subject_id'] is num)
+          (x['subject_id'] as num).toInt(): PaBookSubject(
+            taken: x['taken'] == true,
+            teachers: (x['teachers'] as num?)?.toInt() ?? 0,
+            fromPrice: x['from_price'] as num?,
+            currency: '${x['currency'] ?? ''}',
+          ),
+    };
+  }
+}
+
 /// A selectable card (a child, a subject) with the check at its top corner.
 class _PickCard extends StatelessWidget {
   const _PickCard({super.key, required this.selected, required this.onTap, required this.child, this.tone, this.centre = false});
@@ -316,7 +386,9 @@ class _PickCard extends StatelessWidget {
 
   /// A child's own colour for the outline (null = the page's accent).
   final KitTone? tone;
-  final VoidCallback onTap;
+
+  /// Null: shown faded, cannot be picked.
+  final VoidCallback? onTap;
   final Widget child;
 
   @override
@@ -324,8 +396,11 @@ class _PickCard extends StatelessWidget {
     final c = context.colors;
     final set = AppAreaScope.of(context);
     final edge = tone?.color ?? set.a;
-    return Semantics(
+    return Opacity(
+      opacity: onTap == null ? .6 : 1,
+      child: Semantics(
       button: true,
+      enabled: onTap != null,
       selected: selected,
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.tile),
@@ -348,7 +423,7 @@ class _PickCard extends StatelessWidget {
             ),
           ]),
         ),
-      ),
+      )),
     );
   }
 }

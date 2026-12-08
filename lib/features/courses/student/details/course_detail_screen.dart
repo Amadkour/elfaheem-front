@@ -81,6 +81,7 @@ import 'package:flutter_education_app/features/payments/points/points_card_check
 import 'package:flutter_education_app/features/courses/student/details/subject_guest_space.dart';
 import 'package:flutter_education_app/features/courses/student/details/subject_panels.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppSheetContent, showAppSheet;
+import 'package:flutter_education_app/core/app_digits.dart';
 
 void _openRecommendedCourse(BuildContext context, CourseSummary summary) {
   Navigator.of(context).push(
@@ -311,6 +312,12 @@ class _CoursePageState extends State<_CoursePage> {
   late bool _overviewDecided = widget.initialTab != null;
 
   CourseProfileHub get _hub => widget.hub;
+
+  /// `course.teacher.years_experience` of the course profile.
+  int? get _hubTeacherYears {
+    final x = _hub.profile?.course['teacher'];
+    return x is Map ? (x['years_experience'] as num?)?.toInt() : null;
+  }
 
   @override
   void initState() {
@@ -939,7 +946,7 @@ class _CoursePageState extends State<_CoursePage> {
       kindLabel: c.type == 'live' ? 'bk_kind_live_recorded'.tr : 'bk_kind_recorded'.tr,
       teacher: teacherName,
       teacherImageUrl: teacher?.imageUrl,
-      teacherYears: teacher?.teacherProfile?.experienceYears,
+      teacherYears: teacher?.teacherProfile?.experienceYears ?? _hubTeacherYears,
       teacherBio: teacher?.teacherProfile?.about,
       onTeacher: teacher == null ? null : () => openPersonProfile(context, teacher),
       lessonsCount: total,
@@ -952,7 +959,7 @@ class _CoursePageState extends State<_CoursePage> {
         if (c.totalHours > 0)
           SubjectFact(icon: Icons.hourglass_bottom_rounded, value: sbDigits(hours), label: 'sb_subj_fact_hours'.tr, accent: AppAccent.mint),
         if (rate != null && rate.total > 0)
-          SubjectFact(icon: Icons.star_rounded, value: sbDigits(rate.average.toStringAsFixed(1)), label: 'sb_subj_fact_rating'.tr),
+          SubjectFact(icon: Icons.star_rounded, value: appNumber(rate.average, decimals: 1), label: 'sb_subj_fact_rating'.tr),
       ],
       bookNote: AppConfig.disableList.contains('course.notebook') ? null : 'bk_book_note'.tr,
       steps: steps,
@@ -1208,7 +1215,7 @@ class _CoursePageState extends State<_CoursePage> {
       grade: _subjectGrade(c),
       teacher: teacherName,
       teacherImageUrl: teacher?.imageUrl,
-      teacherYears: teacher?.teacherProfile?.experienceYears,
+      teacherYears: teacher?.teacherProfile?.experienceYears ?? _hubTeacherYears,
       teacherBio: teacher?.teacherProfile?.about,
       onTeacher: teacher == null ? null : () => openPersonProfile(context, teacher),
       mode: c.setup.isEmpty ? null : (c.setup.inPerson ? 'sb_subj_mode_inperson'.tr : 'sb_subj_mode_remote'.tr),
@@ -1222,7 +1229,7 @@ class _CoursePageState extends State<_CoursePage> {
         if (c.totalHours > 0)
           SubjectFact(icon: Icons.hourglass_bottom_rounded, value: sbDigits(hours), label: 'sb_subj_fact_hours'.tr, accent: AppAccent.mint),
         if (rate != null && rate.total > 0)
-          SubjectFact(icon: Icons.star_rounded, value: sbDigits(rate.average.toStringAsFixed(1)), label: 'sb_subj_fact_rating'.tr),
+          SubjectFact(icon: Icons.star_rounded, value: appNumber(rate.average, decimals: 1), label: 'sb_subj_fact_rating'.tr),
       ],
       scheduleNote: nextAt == null ? null : subjectWhen(nextAt),
       live: live.isEmpty

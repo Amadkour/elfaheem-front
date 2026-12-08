@@ -142,6 +142,7 @@ Widget _champions({bool empty = false}) => SdArea(
           items: empty ? const [] : [for (var i = 1; i <= 8; i++) _row(i)],
           me: empty ? null : const ChampionRow(rank: 12, name: 'أحمد ه.', points: 1840, games: 4, isMe: true),
           total: 240,
+          prize: (type: 'coupon_percent', value: 20, currency: null, rankTo: 1),
           eligible: true,
           minGames: 3,
           minPlayers: 20,
@@ -188,9 +189,10 @@ GamesReport _report() => GamesReport.fromJson({
         for (final (i, b) in [('أول لعبة', 'play', true), ('عشرون لعبة', 'medal', true), ('علامة كاملة', 'star', true), ('خمسون نجمة', 'star', true), ('بطل يوم', 'trophy', false), ('مئة نجمة', 'star', false)].indexed)
           {'key': 'b$i', 'name_ar': b.$1, 'name_en': b.$1, 'icon': b.$2, 'earned_at': b.$3 ? '2026-12-01T10:00:00' : null},
       ],
-      'minutes_by_day': [
-        for (final (i, m) in const [12, 18, 8, 22, 14, 26, 10].indexed) {'day': DateTime.utc(2026, 12, 1 + i).toIso8601String(), 'minutes': m},
+      'daily': [
+        for (final (i, m) in const [12, 18, 8, 22, 14, 26, 10].indexed) {'date': '2026-12-0${i + 1}', 'minutes': m, 'seconds': m * 60, 'finished': 2},
       ],
+      'summary': {'minutes_7d': 110, 'finished_7d': 14, 'minutes_30d': 386, 'finished_30d': 46},
     });
 
 Widget _wardrobe({String? pick}) {
@@ -251,6 +253,8 @@ void main() {
                 ageBand: '14-17',
                 ageEditable: true,
                 onAge: (_) {},
+                boardVisible: true,
+                onBoardVisible: (_) {},
               ))));
   testWidgets('champions', (t) => render(t, 'gm_champions', _champions));
   testWidgets('champions empty', (t) => render(t, 'gm_champions_empty', () => _champions(empty: true)));

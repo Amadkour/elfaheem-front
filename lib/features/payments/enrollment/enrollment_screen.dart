@@ -28,6 +28,10 @@ import 'package:flutter_education_app/features/payments/enrollment/enrollment_pr
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_widgets.dart';
 import 'package:flutter_education_app/features/rewards/coupon_field.dart';
 import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponTarget;
+import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/core/notify_me.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/booking/booking_parts.dart' show BkTicket;
 
 
 class EnrollmentScreen extends StatelessWidget {
@@ -113,10 +117,12 @@ class _EnrollView extends StatelessWidget {
                 hero: hero('sc_enroll_k_ok'.tr),
                 title: 'enroll_success_title'.tr,
                 message: 'enroll_success_message'.tr,
-                next: StuRules(items: [
-                  (icon: Icons.menu_book_outlined, text: 'c1_en_in_courses'.tr),
-                  if (enroll.course.type == 'live') (icon: Icons.calendar_month_outlined, text: 'c1_en_in_schedule'.tr),
-                ]),
+                next: EnrollNext(
+                  first: enroll.firstClass,
+                  teacher: enroll.course.teacher?.name,
+                  course: courseTitle,
+                  live: enroll.course.type == 'live',
+                ),
                 primaryLabel: 'start_learning_now'.tr,
                 onPrimary: () => popToHome(context),
               ),
@@ -163,6 +169,14 @@ class _MethodStep extends StatelessWidget {
 
     final label = enroll.isFree ? 'enroll_free_now'.tr : (quote == null ? 'continue'.tr : 'c1_en_confirm_pay'.tr);
     final onConfirm = enroll.canConfirm ? () => enroll.confirm(context) : null;
+    final full = enroll.optionsLoaded && enroll.isFull;
+    final recorded = enroll.classFacts?.recordedLessons ?? 0;
+    final teacher = enroll.course.teacher;
+    final sub = [
+      if (teacher != null) 'sd13_enroll_with'.tr.replaceAll('{teacher}', teacher.name),
+      if (recorded > 0)
+        countText(recorded, ar1: 'درس مسجّل واحد', ar2: 'درسان مسجّلان', arFew: '{n} دروس مسجّلة', arMany: '{n} درسًا مسجّلًا', en1: '1 recorded lesson', en: '{n} recorded lessons'),
+    ];
     final action = EnrollInlineAction(
       label: enroll.isFree || quote == null ? label : '$label ${enrollMoney(quote.total, enroll.currencySymbol)}',
       loading: enroll.isLoading,
@@ -184,7 +198,7 @@ class _MethodStep extends StatelessWidget {
               hero: AppHero(
                 kicker: 'sd_enroll_kicker'.tr,
                 title: (AppConfig.lang == 'ar' ? enroll.course.titleAr : enroll.course.titleEn) ?? '',
-                subtitle: enroll.course.teacher == null ? null : 'sd13_enroll_with'.tr.replaceAll('{teacher}', enroll.course.teacher!.name),
+                subtitle: sub.isEmpty ? null : sub.join(AppConfig.lang == 'ar' ? '، ' : ', '),
                 leading: EnrollBook(name: (AppConfig.lang == 'ar' ? enroll.course.titleAr : enroll.course.titleEn) ?? ''),
               ),
               width: AppWidth.wide,
@@ -194,6 +208,12 @@ class _MethodStep extends StatelessWidget {
                       padding: EdgeInsets.only(top: AppSpace.lg),
                       child: AppListSkeleton(items: 3, padding: EdgeInsets.zero),
                     )
+                  else if (full)
+                    EnrollFullCard(
+                      facts: EnrollReviewFacts(enroll: enroll, readOnly: true),
+                      notify: NotifyMeButton(
+                          kind: NotifyMeKind.courseSeat, targetId: int.tryParse(enroll.course.id), label: 'w3_notify_seat'.tr, expand: true),
+                    )
                   else if (enroll.isFree)
                     _FreeCard(enroll: enroll, action: action)
                   else
@@ -201,7 +221,7 @@ class _MethodStep extends StatelessWidget {
                 ],
             ),
           ),
-          EnrollConfirmBar(
+          if (!full) EnrollConfirmBar(
             label: label,
             loading: enroll.isLoading,
             onTap: onConfirm,
@@ -214,7 +234,87 @@ class _MethodStep extends StatelessWidget {
   }
 }
 
+/// No place in the course now: its facts, and "tell me when a place opens" instead of paying.
+class EnrollFullCard extends StatelessWidget {
+  const EnrollFullCard({super.key, required this.facts, required this.notify});
+
+  final Widget facts, notify;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        key: const ValueKey('enroll.full'),
+        child: EnrollColumns(
+          main: facts,
+          side: EnrollNote(
+            icon: Icons.group_outlined,
+            tone: context.colors.kit.warn,
+            title: 'w3_full_title'.tr,
+            message: 'w3_full_body'.tr,
+            child: notify,
+          ),
+        ),
+      );
+}
+
+/// After a paid enrolment (Stu2Money state=ok): the first class as a ticket, then where the course is now.
+class EnrollNext extends StatelessWidget {
+  const EnrollNext({super.key, this.first, this.teacher, this.course = '', this.live = false});
+
+  final FirstClass? first;
+  final String? teacher;
+  final String course;
+  final bool live;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = first;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (f != null) ...[
+        BkTicket(
+          key: const ValueKey('enroll.firstClass'),
+          label: 'w3_first_class'.tr,
+          time: f.end == null ? AppTime.time(f.start) : '${AppTime.time(f.start)} – ${AppTime.time(f.end!)}',
+          teacher: teacher ?? course,
+          meta: f.minutes == null ? course : '$course${AppConfig.lang == 'ar' ? '، ' : ', '}${enrollMinutes(f.minutes!)}',
+          month: AppTime.date(f.start, pattern: 'MMM'),
+          day: AppTime.date(f.start, pattern: 'd'),
+          weekday: AppTime.date(f.start, pattern: 'EEEE'),
+        ),
+        const SizedBox(height: AppSpace.sm),
+      ],
+      StuRules(items: [
+        (icon: Icons.menu_book_outlined, text: 'c1_en_in_courses'.tr),
+        if (live || f != null) (icon: Icons.calendar_month_outlined, text: 'c1_en_in_schedule'.tr),
+      ]),
+    ]);
+  }
+}
+
 // ── Shared helpers ────────────────────────────────────────────────────────────
+
+String enrollMinutes(int n) => countText(n, ar1: 'دقيقة واحدة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes');
+
+/// How the course is taught, as the review's rows: only what the server knows.
+List<(String, String)> classFactRows(ClassFacts f) {
+  final way = switch (f.deliveryMode) { 'online' => 'w3_way_online', 'in_person' => 'w3_way_onsite', 'both' => 'w3_way_hybrid', _ => null };
+  final kind = switch (f.classType) { 'individual' => 'w3_class_one', 'group' => 'w3_class_group', _ => null };
+  // the days that share a time go together ("Sunday and Tuesday, 5:00 – 6:00 PM")
+  final byTime = <String, List<String>>{};
+  for (final s in f.schedule) {
+    final days = byTime.putIfAbsent(AppTime.clockRange(s.start, s.end), () => []);
+    final n = const ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].indexOf(s.day);
+    final day = n < 0 ? s.day : AppTime.wall(DateTime(2024, 1, 1 + n), pattern: 'EEEE'); // 1 January 2024 is a Monday
+    if (!days.contains(day)) days.add(day);
+  }
+  final ar = AppConfig.lang == 'ar';
+  return [
+    if (way != null && f.schedule.isNotEmpty) ('w3_way'.tr, way.tr),
+    if (kind != null && f.schedule.isNotEmpty) ('w3_class_kind'.tr, kind.tr),
+    if (byTime.isNotEmpty)
+      ('w3_times'.tr, [for (final e in byTime.entries) '${e.value.join(ar ? ' و' : ' and ')}${ar ? '، ' : ', '}${e.key}'].join('\n')),
+    if (f.minutes != null) ('w3_class_length'.tr, enrollMinutes(f.minutes!)),
+  ];
+}
 
 /// What this enrolment costs, in the app's digits; null before the price is known.
 String? enrollAmountText(EnrollmentProvider enroll) {
@@ -342,7 +442,8 @@ class _EnrollReviewFactsState extends State<EnrollReviewFacts> {
     final facts = [
       ('sd13_kv_type'.tr, course.type == 'live' ? 'sd13_type_live'.tr : 'sd13_type_recorded'.tr),
       if (sel != null && !enroll.isFree) ('sd13_kv_access'.tr, PlanKeys.accessKey(sel.plan).tr),
-      if (course.teacher != null) ('teacher'.tr, course.teacher!.name),
+      if (enroll.classFacts != null) ...classFactRows(enroll.classFacts!),
+      if (course.teacher != null) ('w3_teacher'.tr, course.teacher!.name),
     ];
     final amount = enroll.isFree ? 'c1_en_no_fees'.tr : enrollAmountText(enroll);
     final hot = c.kit.hotTone;

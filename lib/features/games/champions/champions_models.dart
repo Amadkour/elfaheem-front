@@ -128,8 +128,8 @@ class ChampionStandings {
     this.prize,
   });
 
-  /// What the first place wins, as a coupon (`{kind, value, currency}`); null while the server does not say.
-  final ({String kind, double value, String? currency})? prize;
+  /// What the first place wins when the period ends (`type` coupon_percent | coupon_fixed | points); null: no prize.
+  final ({String type, double value, String? currency, int rankTo})? prize;
 
   final ChampionScope scope;
   final String period;
@@ -160,7 +160,7 @@ class ChampionStandings {
       me: ChampionRow.maybe(j['me']),
       total: _i(j['total']),
       prize: switch (_m(j['prize'])) {
-        {'value': final num v} && final m when v > 0 => (kind: _s(m['kind']) ?? 'percent', value: v.toDouble(), currency: _s(m['currency'])),
+        {'value': final num v} && final m when v > 0 => (type: _s(m['type']) ?? 'coupon_percent', value: v.toDouble(), currency: _s(m['currency']), rankTo: _i(m['rank_to'], 1)),
         _ => null,
       },
       eligible: j['eligible'] == true,

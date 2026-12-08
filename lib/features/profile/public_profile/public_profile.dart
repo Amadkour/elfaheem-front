@@ -19,6 +19,7 @@ library;
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/auth/username.dart' show UsernameRules;
 import 'package:flutter_education_app/features/home/student/models.dart' show CourseModel;
+import 'package:flutter_education_app/features/teachers/anon_reviews.dart';
 
 /// Kill switch of the "Share my profile link" and of the profile page (also `auth.username`).
 const kPublicLinkFeatureKey = 'profile.public_link';
@@ -95,8 +96,12 @@ class PublicProfile {
     this.growth = const [],
     this.learning,
     this.completedCourses = const [],
+    this.reviews = const [],
     this.sections = const {},
   });
+
+  /// What students wrote about a teacher, never who (empty when the teacher hides reviews).
+  final List<AnonReview> reviews;
 
   /// "teacher" (full profile + courses + figures), "student" (opt-in sections); any other kind gets the minimal card.
   final String kind;
@@ -177,6 +182,7 @@ class PublicProfile {
       growth: [for (final g in _list(j['growth'])) ?PublicGrowthPoint.fromJson(g)],
       learning: PublicLearning.fromJson(j['learning']),
       completedCourses: [for (final c in _list(j['completed_courses'])) ?PublicCourseBrief.fromJson(c)],
+      reviews: AnonReview.listFrom(j['reviews']),
       sections: _bools(j['sections']),
     );
   }

@@ -73,7 +73,11 @@ class NahwLessonRef {
     this.titleEn = '',
     this.exerciseCount = 0,
     this.progress,
+    this.minutes = 0,
   });
+
+  /// How long the lesson takes, an estimate (0: not told).
+  final int minutes;
 
   final int id;
   final int levelId;
@@ -90,6 +94,7 @@ class NahwLessonRef {
         titleAr: '${m['title_ar'] ?? ''}',
         titleEn: '${m['title_en'] ?? ''}',
         exerciseCount: _int(m['exercise_count']),
+        minutes: _int(m['minutes']),
         progress: NahwProgress.from(m['progress']),
       );
 }

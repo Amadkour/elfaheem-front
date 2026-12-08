@@ -123,6 +123,14 @@ void main() {
       })));
   testWidgets('pa book', (t) => paRender(t, 'book', () => const ParentBookPage(childId: paReem), storage: storage, pushed: true,
       api: paApi(extra: {
+        'GET /api/v1/booking/subjects': (_) => {
+              'grade_id': 1, 'price_period': 'month',
+              'items': [
+                {'subject_id': 101, 'taken': false, 'teachers': 4, 'from_price': 250.0, 'currency': 'EGP'},
+                {'subject_id': 102, 'taken': true, 'teachers': 2, 'from_price': 250.0, 'currency': 'EGP'},
+                {'subject_id': 104, 'taken': false, 'teachers': 3, 'from_price': 199.0, 'currency': 'EGP'},
+              ],
+            },
         'GET /api/v1/booking/options': (_) => {
               'subject': {'id': 104, 'name_ar': 'الدراسات الاجتماعية', 'name_en': 'Social studies'},
               'class_minutes': 50, 'group_size': {'min': 5, 'max': 10}, 'currency': 'EGP', 'price_period': 'month',

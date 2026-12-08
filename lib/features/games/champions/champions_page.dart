@@ -32,6 +32,7 @@ import 'package:flutter_education_app/features/games/games_models.dart' show kGa
 import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show currencySymbolFor;
 
 /// The chips before the server named them: Everyone and the five categories (an organization chip comes with the
 /// first answer of GET /games/champions).
@@ -520,13 +521,20 @@ class _RulesCard extends StatelessWidget {
 class _PrizeCard extends StatelessWidget {
   const _PrizeCard({required this.prize});
 
-  final ({String kind, double value, String? currency}) prize;
+  final ({String type, double value, String? currency, int rankTo}) prize;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final sun = c.kit.accent(AppAccent.sun);
-    final value = prize.kind == 'percent' ? appPercent(prize.value) : '${appNumber(prize.value)} ${prize.currency ?? ''}'.trim();
+    final value = switch (prize.type) {
+      'coupon_percent' => appPercent(prize.value),
+      _ => '${appNumber(prize.value, decimals: 2)} ${currencySymbolFor(prize.currency)}'.trim(),
+    };
+    final what = prize.type == 'points'
+        ? countText(prize.value.round(), ar1: 'نقطة واحدة', ar2: 'نقطتان', arFew: '{n} نقاط', arMany: '{n} نقطة', en1: '1 point', en: '{n} points')
+        : t('قسيمة خصم $value على أي دورة', 'A $value discount coupon for any course');
+    final who = prize.rankTo > 1 ? t('، للمراكز من ${appNumber(1)} إلى ${appNumber(prize.rankTo)}', ', for places 1 to ${prize.rankTo}') : '';
     return GmCard(
       key: const ValueKey('champions.prize'),
       wash: sun.tint,
@@ -536,7 +544,7 @@ class _PrizeCard extends StatelessWidget {
         AppSpace.gapSm,
         Text(t('جائزة البطل', 'The champion\'s prize'), style: StuHomeType.tileTitle(context).copyWith(color: c.textDark, fontSize: 17)),
         const SizedBox(height: AppSpace.xxs),
-        Text(t('قسيمة خصم $value على أي دورة.', 'A $value discount coupon for any course.'), style: AppType.meta(context)),
+        Text('$what$who.', style: AppType.meta(context)),
       ]),
     );
   }

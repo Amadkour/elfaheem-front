@@ -87,6 +87,7 @@ class HubRow {
     required this.createdAt,
     required this.updatedAt,
     this.snippet = '',
+    this.lastReply,
     this.ref,
     this.priority = 'medium',
     this.dueAt,
@@ -109,6 +110,9 @@ class HubRow {
   final int id;
   final String title;
   final String snippet;
+
+  /// The start of the last answer (a platform complaint of mine).
+  final String? lastReply;
   final String? ref;
   final HubStatus status;
 
@@ -148,6 +152,7 @@ class HubRow {
         id: id,
         title: title,
         snippet: snippet,
+        lastReply: lastReply,
         ref: ref,
         status: status ?? this.status,
         priority: priority,
@@ -179,6 +184,7 @@ class HubRow {
       id: m.id,
       title: m.title,
       snippet: m.description,
+      lastReply: m.lastReply,
       status: HubStatus.parse(m.status.toJson()),
       priority: m.priority.toJson(),
       createdAt: m.createdAt,

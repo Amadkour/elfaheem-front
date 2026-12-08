@@ -506,6 +506,9 @@ class _MeetingFormState extends State<MeetingForm> {
   RecordingQuality _recordQuality = RecordingQuality.p720;
   bool _private = true, _saving = false, _checking = false, _student = false;
   List<Map<String, dynamic>> _busy = const [];
+
+  /// The times everyone is free, as the refused save gave them (UTC).
+  List<(DateTime, DateTime)> _free = const [];
   String? _error;
   Timer? _debounce;
   int _check = 0;
@@ -574,7 +577,7 @@ class _MeetingFormState extends State<MeetingForm> {
         'org_id': ?widget.orgId,
       });
       if (!mounted || n != _check) return;
-      setState(() { _busy = asMapList(asMap(r)['busy']); _checking = false; });
+      setState(() { _busy = asMapList(asMap(r)['busy']); _free = const []; _checking = false; });
     } catch (_) {
       if (mounted && n == _check) setState(() => _checking = false); // the check is a hint; saving checks again
     }
@@ -626,6 +629,7 @@ class _MeetingFormState extends State<MeetingForm> {
         _saving = false;
         if (busy.isNotEmpty) {
           _busy = busy;
+          _free = calFreeSlotsOf(e);
         } else {
           _error = calErrorText(e);
         }
@@ -799,7 +803,19 @@ class _MeetingFormState extends State<MeetingForm> {
               text: '${t('لديك في هذا الوقت', 'You already have')}: ${asMapList(mine.first['items']).map((i) => i['title']).join((AppConfig.lang == 'ar' ? '، ' : ', '))}'),
         if (others.isNotEmpty) ...[
           if (mine.isNotEmpty) const SizedBox(height: AppSpace.xs),
-          _BusyCard(busy: others),
+          _BusyCard(
+            busy: others,
+            free: _free,
+            onPick: (s, e) {
+              setState(() {
+                _s = AppTime.toZone(s);
+                _e = AppTime.toZone(e);
+                _free = const [];
+                _syncRule();
+              });
+              _scheduleCheck();
+            },
+          ),
         ],
         // a student's meeting is one private online room (Stu2Schedule new): no repeat rule and no reminder choice
         if (!_student || _course) ...[
@@ -836,8 +852,12 @@ class _MeetingFormState extends State<MeetingForm> {
 
 /// Who is busy at the chosen time and with what (Tea2Schedule new `.ts-busy`).
 class _BusyCard extends StatelessWidget {
-  const _BusyCard({required this.busy});
+  const _BusyCard({required this.busy, this.free = const [], this.onPick});
   final List<Map<String, dynamic>> busy;
+
+  /// The times everyone is free (UTC), each a chip that moves the meeting there.
+  final List<(DateTime, DateTime)> free;
+  final void Function(DateTime start, DateTime end)? onPick;
 
   static const int _most = 4;
 
@@ -874,7 +894,10 @@ class _BusyCard extends StatelessWidget {
                 child: Text(
                   [
                     '${asMap(b['user'])['name'] ?? ''}',
-                    for (final i in asMapList(b['items']).take(1)) '${i['title'] ?? ''}',
+                    for (final i in asMapList(b['items']).take(1)) ...[
+                      '${i['title'] ?? ''}',
+                      if ((_parse(i['starts_at']), _parse(i['ends_at'])) case (final DateTime a, final DateTime b)) '${AppTime.time(a)} – ${AppTime.time(b)}',
+                    ],
                   ].where((x) => x.isNotEmpty).join(t('، ', ', ')),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -884,6 +907,20 @@ class _BusyCard extends StatelessWidget {
             ]),
           ),
         if (busy.length > _most) Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: Text(appDigits('+${busy.length - _most}'), style: ink)),
+        if (free.isNotEmpty && onPick != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text('w3_free_slots'.tr, style: ink),
+          const SizedBox(height: AppSpace.xs),
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (final (i, f) in free.indexed)
+              AppChoiceChip(
+                key: ValueKey('meeting_form.free.$i'),
+                label: AppTime.dateTime(f.$1),
+                selected: false,
+                onTap: () => onPick!(f.$1, f.$2),
+              ),
+          ]),
+        ],
       ]),
     );
   }
@@ -1318,6 +1355,9 @@ class _MeetingSheetState extends State<MeetingSheet> {
                   ? null
                   : () => _act(() => widget.api.acceptProposal(widget.meetingId, asInt(p['id'])),
                       ok: t('نُقل الاجتماع للموعد المقترح', 'Moved to the proposed time')),
+              onIgnore: _busy
+                  ? null
+                  : () => _act(() => widget.api.ignoreProposal(widget.meetingId, asInt(p['id'])), ok: 'w3_proposal_ignored'.tr),
             ),
           ],
         if (attendees.isNotEmpty) ...[
@@ -1745,10 +1785,10 @@ class _ComplaintMeetingFormState extends State<_ComplaintMeetingForm> {
 /// An invitee's proposed time as one card on the meeting sheet (Tea2Schedule meet): a clock, "name proposes when",
 /// and the organizer's "Use this time".
 class T2bProposalCard extends StatelessWidget {
-  const T2bProposalCard({super.key, required this.name, required this.when, this.onAccept});
+  const T2bProposalCard({super.key, required this.name, required this.when, this.onAccept, this.onIgnore});
 
   final String name, when;
-  final VoidCallback? onAccept;
+  final VoidCallback? onAccept, onIgnore;
 
   @override
   Widget build(BuildContext context) {
@@ -1776,7 +1816,11 @@ class T2bProposalCard extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: AppSpace.sm),
-        AppButton.primary(label: 't2_sch_use_proposal'.tr, onPressed: onAccept),
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          AppButton.primary(label: 't2_sch_use_proposal'.tr, size: AppButtonSize.sm, onPressed: onAccept),
+          AppButton.secondary(
+              key: const ValueKey('meeting.proposal.ignore'), label: 'w3_proposal_ignore'.tr, size: AppButtonSize.sm, onPressed: onIgnore),
+        ]),
       ]),
     );
   }

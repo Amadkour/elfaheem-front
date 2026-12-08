@@ -86,7 +86,7 @@ void main() {
     await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: AppealCard(appeal: Appeal.fromJson(_appeal(state: 'accepted', note: 'Fair: full marks for the light step.')))));
     await expectNoLayoutErrors(tester, () => AppealDecisionSheet(appeal: Appeal.fromJson(_appeal()), points: 2,
         onSave: ({required bool accept, double? score, required String note}) async => null));
-    await expectNoLayoutErrors(tester, () => StudentAppealSheet(questions: const [(12, 'السؤال 12'), (3, 'السؤال 3')], onSubmit: (_, _) async => null));
+    await expectNoLayoutErrors(tester, () => StudentAppealSheet(questions: const [(12, 'السؤال 12'), (3, 'السؤال 3')], onSubmit: (_, _, _) async => null));
   });
 
   testWidgets('analytics body and histogram — no overflow', (tester) async {

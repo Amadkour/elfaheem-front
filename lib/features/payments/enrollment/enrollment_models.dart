@@ -1,5 +1,6 @@
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/payments/payer_methods.dart';
+import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
 /// enrollment_models.dart
 ///
 /// Plain models for the enrollment / payment API. The server is the single
@@ -235,7 +236,13 @@ class RoadmapItem {
   final RoadmapItemState state;
   final bool isCurrent;
 
+  /// The price before the path's discount (the same as [price] without one).
+  final double? listPrice;
+  final String? teacherName;
+
   const RoadmapItem({
+    this.listPrice,
+    this.teacherName,
     required this.courseId,
     required this.name,
     required this.imageUrl,
@@ -249,6 +256,8 @@ class RoadmapItem {
     name: j['name'] as String? ?? '',
     imageUrl: j['image_url'] as String? ?? '',
     price: (j['price'] as num?)?.toDouble() ?? 0,
+    listPrice: (j['list_price'] as num?)?.toDouble(),
+    teacherName: j['teacher_name'] is String && (j['teacher_name'] as String).trim().isNotEmpty ? j['teacher_name'] as String : null,
     isCurrent: j['is_current'] == true,
     state: switch (j['state']) {
       'owned' => RoadmapItemState.owned,
@@ -264,7 +273,12 @@ class RoadmapQuote {
   final int ownedCount, freeCount, payableCount;
   final FeeQuote? fees; // null when nothing needs paying
 
+  /// What buying the path together takes off; null without a discount.
+  final double? discountAmount, discountPercent;
+
   const RoadmapQuote({
+    this.discountAmount,
+    this.discountPercent,
     required this.items,
     required this.ownedCount,
     required this.freeCount,
@@ -288,9 +302,54 @@ class RoadmapQuote {
       freeCount: (j['free_count'] as num?)?.toInt() ?? 0,
       payableCount: (j['payable_count'] as num?)?.toInt() ?? 0,
       fees: fees == null ? null : FeeQuote.fromJson(fees),
+      discountAmount: (j['discount_amount'] as num?)?.toDouble(),
+      discountPercent: (j['discount_percent'] as num?)?.toDouble(),
     );
   }
 }
+
+/// How a course is taught, told beside its plans (GET /payments/price-options). Every part may be unknown, and a seat
+/// number is never told: only that the course is full.
+class ClassFacts {
+  const ClassFacts({this.deliveryMode, this.classType, this.schedule = const [], this.minutes, this.recordedLessons = 0, this.isFull = false});
+
+  /// `online` | `in_person` | `both`; `individual` | `group`.
+  final String? deliveryMode, classType;
+
+  /// The weekly times: a week day ("saturday") and the wall times "HH:mm".
+  final List<({String day, String start, String end})> schedule;
+  final int? minutes;
+  final int recordedLessons;
+  final bool isFull;
+
+  factory ClassFacts.fromJson(Map<String, dynamic> j) => ClassFacts(
+        deliveryMode: j['delivery_mode'] as String?,
+        classType: j['class_type'] as String?,
+        schedule: [
+          for (final s in (j['schedule'] as List? ?? const []))
+            if (s is Map) (day: '${s['day']}', start: '${s['start_time']}', end: '${s['end_time']}'),
+        ],
+        minutes: (j['class_minutes'] as num?)?.toInt(),
+        recordedLessons: (j['recorded_lessons'] as num?)?.toInt() ?? 0,
+        isFull: j['is_full'] == true,
+      );
+}
+
+/// The student's next class after a payment (`first_class` on GET /payments/{id}; naive UTC).
+class FirstClass {
+  const FirstClass({required this.start, this.end, this.minutes});
+
+  final DateTime start;
+  final DateTime? end;
+  final int? minutes;
+
+  static FirstClass? maybe(Object? raw) {
+    final j = asJsonMap(raw);
+    final start = parseUtc(j?['start']);
+    return start == null ? null : FirstClass(start: start, end: parseUtc(j!['end']), minutes: (j['minutes'] as num?)?.toInt());
+  }
+}
+
 class PaymentMethodOption {
   final String type; // "card" | "bank_transfer" | "instapay"
   final String label;

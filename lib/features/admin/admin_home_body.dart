@@ -26,6 +26,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
 
+import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo;
 import 'adm_kit.dart';
 import 'admin_common.dart' show t;
 import 'admin_global_search.dart';
@@ -91,6 +92,9 @@ String adminAlertTitleKey(String key) => switch (key) {
       'transfers_pending' => 'admin_pending_transfers',
       'orgs_pending_approval' => 'admin_home_org_approvals',
       'otp_provider_unconfigured' => 'admin_alert_otp_provider_unconfigured',
+      'ads_pending' => 'w3_alert_ads',
+      'store_refunds_pending' => 'w3_alert_refunds',
+      'release_ready' => 'w3_alert_release',
       _ => key,
     };
 
@@ -101,6 +105,9 @@ IconData adminAlertIcon(String key) => switch (key) {
       'transfers_pending' => Icons.pending_actions_rounded,
       'orgs_pending_approval' => Icons.domain_verification_rounded,
       'otp_provider_unconfigured' => Icons.sms_failed_outlined,
+      'ads_pending' => Icons.campaign_outlined,
+      'store_refunds_pending' => Icons.shopping_bag_outlined,
+      'release_ready' => Icons.rocket_launch_outlined,
       _ when key.startsWith('rag.') => Icons.smart_toy_outlined,
       _ => Icons.notification_important_outlined,
     };
@@ -125,7 +132,20 @@ String? adminAlertHint(AdminAlert a) {
     final parts = a.byKind.entries.where((e) => e.value > 0).map((e) => '${adminJobKindKey(e.key).tr} ${appNumber(e.value)}');
     return parts.join(' · ');
   }
-  return null;
+  if (a.key == 'release_ready' && a.version != null) {
+    return 'w3_alert_release_hint'.tr.replaceAll('{v}', a.version!).replaceAll('{p}', switch (a.platform) {
+      'android' => AppConfig.lang == 'ar' ? 'أندرويد' : 'Android',
+      'ios' => AppConfig.lang == 'ar' ? 'آيفون' : 'iPhone',
+      final p? => p,
+      null => '',
+    }).trim();
+  }
+  // since when the oldest one waits, and the money it is about
+  final parts = [
+    if (a.oldestAt != null) 'w3_alert_oldest'.tr.replaceAll('{ago}', mdAgo(a.oldestAt)),
+    if ((a.amount ?? 0) > 0 && a.currency != null) supMoney(a.amount!, a.currency),
+  ];
+  return parts.isEmpty ? null : parts.join(AppConfig.lang == 'ar' ? '، ' : ', ');
 }
 
 class AdminHomeBody extends StatelessWidget {

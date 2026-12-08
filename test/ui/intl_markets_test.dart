@@ -155,7 +155,7 @@ void main() {
         for (final lang in const ['ar', 'en']) {
           final texts = await _show(t, lang, () => paRole(const ParentPaymentsPage()));
           final all = texts.join('\n');
-          expect(all.contains(m.currency), isTrue, reason: 'amounts in ${m.currency} ($lang)');
+          expect(all.contains(paCurrency(m.currency)), isTrue, reason: 'amounts in ${m.currency} ($lang)');
           for (final other in const ['SAR', 'EGP']) {
             if (other != m.currency) expect(all.contains(other), isFalse, reason: '$other shown to the $m ($lang)');
           }

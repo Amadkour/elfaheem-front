@@ -836,7 +836,7 @@ class _FactTile extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
-            child: Text(fact.value,
+            child: Text(appDigits(fact.value),
                 style: (small ? AppType.figure(context) : AppType.figureLarge(context)).copyWith(color: tone.ink)),
           ),
           Text(fact.label, maxLines: 2, overflow: TextOverflow.ellipsis,

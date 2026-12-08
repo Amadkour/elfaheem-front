@@ -12,6 +12,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
+import 'anon_reviews.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
@@ -171,21 +172,6 @@ class TeacherDoc {
   bool get isPdf => fileName.toLowerCase().endsWith('.pdf');
 }
 
-class TeacherReview {
-  const TeacherReview({required this.name, required this.rating, this.comment, this.createdAt});
-
-  factory TeacherReview.fromJson(Map<String, dynamic> j) => TeacherReview(
-        name: _str(j['name'] ?? j['student_name'] ?? j['first_name']),
-        rating: _dbl(j['rating']),
-        comment: _strOrNull(j['comment'] ?? j['text']),
-        createdAt: teachersParseUtc(j['created_at']),
-      );
-
-  final String name;
-  final double rating;
-  final String? comment;
-  final DateTime? createdAt;
-}
 
 class TeacherProfile {
   const TeacherProfile({
@@ -211,6 +197,8 @@ class TeacherProfile {
     this.packagesCount = 0,
     this.nextFree,
     this.nextFreeIsDay = false,
+    this.studentsCount,
+    this.isFavorite,
     this.packages = const [],
     this.reviews = const [],
     this.verified = const [],
@@ -250,7 +238,9 @@ class TeacherProfile {
       nextFree: teachersParseUtc(j['next_free']),
       nextFreeIsDay: _str(j['next_free_kind']) == 'day',
       packages: [for (final p in _maps(j['packages'])) TeacherPackage.fromJson(p)],
-      reviews: [for (final r in _maps(j['reviews'])) TeacherReview.fromJson(r)],
+      reviews: AnonReview.listFrom(j['reviews']),
+      studentsCount: _intOrNull(j['students_count']),
+      isFavorite: j['is_favorite'] is bool ? j['is_favorite'] as bool : null,
       verified: verified,
       documentsMissing: [for (final m in _maps(j['documents_missing'])) TeacherMissingDoc.fromJson(m)],
     );
@@ -281,7 +271,15 @@ class TeacherProfile {
   /// [nextFree] is only a package's start date (no schedule yet, `next_free_kind: day`, D-1703): a day, not a time.
   final bool nextFreeIsDay;
   final List<TeacherPackage> packages;
-  final List<TeacherReview> reviews;
+
+  /// The newest ones with words; the server never says who wrote them.
+  final List<AnonReview> reviews;
+
+  /// Students taught so far (null below the server's minimum, so a group's seats cannot be read from it).
+  final int? studentsCount;
+
+  /// In my favorites; null = an older server (no heart).
+  final bool? isFavorite;
 
   /// V5: the specialties an admin verified ("Verified Quran Teacher"), in the catalogue's order.
   final List<TeacherBadge> verified;

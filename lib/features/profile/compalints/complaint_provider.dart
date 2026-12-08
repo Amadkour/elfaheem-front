@@ -547,6 +547,9 @@ class ComplaintProvider extends BaseProvider {
             createdAt: _selected!.createdAt,
             updatedAt: DateTime.now().toUtc(),
             resolvedAt: _selected!.resolvedAt,
+            receivedAt: _selected!.receivedAt,
+            canClose: _selected!.canClose,
+            lastReply: _selected!.lastReply,
             repliesCount: _selected!.repliesCount + 1,
             replies: [..._selected!.replies, reply],
             attachments: _selected!.attachments,
@@ -564,6 +567,12 @@ class ComplaintProvider extends BaseProvider {
       notifyListeners();
     }
     return null;
+  }
+
+  // ── Close my own complaint ────────────────────────────────────────────────
+  Future<void> closeMine(int complaintId) async {
+    await _api.post('/api/v1/complaints/$complaintId/close');
+    await loadDetail(complaintId);
   }
 
   // ── Update status (admin / teacher) ───────────────────────────────────────
@@ -638,6 +647,9 @@ class ComplaintProvider extends BaseProvider {
         createdAt: m.createdAt,
         updatedAt: DateTime.now().toUtc(),
         resolvedAt: s == ComplaintStatus.resolved ? DateTime.now().toUtc() : m.resolvedAt,
+        receivedAt: m.receivedAt,
+        canClose: m.canClose && s != ComplaintStatus.closed,
+        lastReply: m.lastReply,
         repliesCount: m.repliesCount,
         replies: m.replies,
         attachments: m.attachments,

@@ -12,6 +12,7 @@ import testimonials from '../content/testimonials.json';
 import { loadBuildData } from '../data/remote';
 import logo from '../assets/logo_mark.png';
 import { Image } from 'astro:assets';
+import contentRuntime from '../content/landing-content.js?raw';
 import '../styles/persona.css';
 
 interface Props {
@@ -105,6 +106,10 @@ const week = [
 const bot =
   '<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse class="pp-bot-eye pp-bot-eye--l" cx="14" cy="17" rx="4.2" ry="5" fill="var(--k-white)"/><ellipse class="pp-bot-eye pp-bot-eye--r" cx="26" cy="17" rx="4.2" ry="5" fill="var(--k-white)"/><path class="pp-bot-wink" d="M22 18c1.2-2 2.8-2 4-2s2.8 0 4 2" fill="none" stroke="var(--k-white)" stroke-width="2.2" stroke-linecap="round"/><g class="pp-bot-pupils"><circle class="pp-bot-p--l" cx="14.8" cy="18" r="2.2" fill="var(--k-ink)"/><circle class="pp-bot-p--r" cx="26.8" cy="18" r="2.2" fill="var(--k-ink)"/></g><path d="M13 26c3.6 3.4 10.4 3.4 14 0" fill="none" stroke="var(--k-ink)" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
+// the super admin's landing editor (main page only): comments dropped from the inlined copy, whole lines only
+const NL = String.fromCharCode(10);
+const lcBoot = `${contentRuntime.split(NL).filter((l: string) => !l.trim().startsWith('//')).join(NL)}${NL}lcStart(${JSON.stringify(`${API}/content`)});`;
+
 const dictForScript = {
   courses: t.courses,
   show: t.show,
@@ -127,6 +132,7 @@ const dictForScript = {
   alternates={isAll ? undefined : { ar: `/ar/${seg}`, en: `/en/${seg}`, xdefault: `/ar/${seg}` }}
   jsonLd={jsonLd}
 >
+  {isAll && <script is:inline slot="head" set:html={lcBoot} />}
   <div class="pp" data-who={who}>
     <a class="skip" href="#pp-main">{t.skip}</a>
     <header class="pp-head">
@@ -222,13 +228,13 @@ const dictForScript = {
         <div class="pp-intro__grid">
           <div class="pp-intro__main">
             <h1 class="pp-h1">
-              {v.h1a}<br /><span class="m-squig"
-                ><span class="pp-grad">{v.h1b}</span><svg viewBox="0 0 120 10" preserveAspectRatio="none" aria-hidden="true"
+              <span id={isAll ? 'lc-h1a' : undefined}>{v.h1a}</span><br /><span class="m-squig"
+                ><span class="pp-grad" id={isAll ? 'lc-h1b' : undefined}>{v.h1b}</span><svg viewBox="0 0 120 10" preserveAspectRatio="none" aria-hidden="true"
                   ><path pathLength="240" d="M2 6 Q 17 0 32 6 T 62 6 T 92 6 T 118 5"></path></svg
                 ></span
               >
             </h1>
-            <p class="pp-lead">{v.sub}</p>
+            <p class="pp-lead" id={isAll ? 'lc-line' : undefined}>{v.sub}</p>
             <ul class="pp-checks">
               {
                 v.bullets.map((b) => (
@@ -267,8 +273,8 @@ const dictForScript = {
                     </div>
                   </div>
                   <p class="pp-find__res" id="pp-find-res" aria-live="polite" aria-atomic="true" hidden />
-                  <a id="pp-find-go" class="pp-btn m-jelly" href={exploreHref}>
-                    {v.cta}
+                  <a id="pp-find-go" class="pp-btn m-jelly" href={exploreHref} data-signup={joinHref} data-courses={exploreHref}>
+                    <span id="lc-button">{v.cta}</span>
                     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
                       <path d={ICON.arrow} fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
@@ -476,7 +482,7 @@ const dictForScript = {
 
       {
         !isStudent && (
-          <section class="pp-w pp-sec-b" aria-label={t.statsLabel} id="pp-stats" hidden={!hasBakedStats}>
+          <section class="pp-w pp-sec-b" aria-label={t.statsLabel} id="pp-stats" data-sec="numbers" hidden={!hasBakedStats}>
             <div class="pp-stats">
               {statKeys.map((k) => (
                 <div class="pp-stat" hidden={hasBakedStats && !approx(stats?.[k])}>
@@ -845,7 +851,7 @@ const dictForScript = {
       }
 
       {v.tH && (
-      <section class="pp-band pp-band--vet" aria-labelledby="pp-t-h">
+      <section class="pp-band pp-band--vet" aria-labelledby="pp-t-h" id="pp-teachers" data-sec="teachers" hidden={isAll}>
         <div class="pp-w pp-vet">
           <div class="pp-sh">
             <h2 id="pp-t-h" class="pp-h2">{v.tH}</h2>
@@ -870,7 +876,7 @@ const dictForScript = {
 
       {
         !isStudent && (
-          <section class="pp-w pp-sec pp-col" aria-labelledby="pp-subj-h" id="pp-subjects" hidden>
+          <section class="pp-w pp-sec pp-col" aria-labelledby="pp-subj-h" id="pp-subjects" data-sec="subjects" hidden>
             <div class="pp-sh">
               <h2 id="pp-subj-h" class="pp-h2">
                 {v.subjH}
@@ -882,7 +888,7 @@ const dictForScript = {
         )
       }
 
-      <section class="pp-w pp-sec-b pp-col" aria-labelledby="pp-q-h" id="pp-quotes" hidden={items.length === 0}>
+      <section class="pp-w pp-sec-b pp-col" aria-labelledby="pp-q-h" id="pp-quotes" data-sec="reviews" hidden={items.length === 0}>
         <h2 id="pp-q-h" class="pp-h2">{v.qH}</h2>
         <ul class="pp-quotes" id="pp-qlist">
           {
@@ -903,7 +909,7 @@ const dictForScript = {
         </ul>
       </section>
 
-      <section class="pp-band pp-faqsec" aria-labelledby="pp-faq-h">
+      <section class="pp-band pp-faqsec" aria-labelledby="pp-faq-h" data-sec="faq">
         <div class="pp-w pp-faqw">
           <h2 id="pp-faq-h" class="pp-h2 pp-tc">{t.faqH}</h2>
           <div class="pp-faq">
@@ -922,7 +928,7 @@ const dictForScript = {
         </div>
       </section>
 
-      <section class="pp-w pp-sec-e">
+      <section class="pp-w pp-sec-e" data-sec="app">
         <div class="pp-end">
           <svg class="pp-end__dots" aria-hidden="true" viewBox="0 0 1000 120" preserveAspectRatio="none"
             ><path d="M0 100 C 200 40, 350 120, 520 70 S 800 20, 1000 60" fill="none" style="stroke: color-mix(in srgb, var(--k-white) 45%, transparent)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 12"
@@ -965,6 +971,7 @@ const dictForScript = {
       </div>
     </footer>
   </div>
+  {isAll && <script is:inline set:html={`lcApply(${JSON.stringify(lang)});`} />}
 
   <script>
     import '../scripts/persona.ts';

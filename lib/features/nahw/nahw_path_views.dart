@@ -395,6 +395,7 @@ class NahwResultCard extends StatelessWidget {
     this.saveError,
     this.onRetrySave,
     this.note,
+    this.badge,
     this.onReplay,
     this.onNext,
     this.nextLabel,
@@ -406,6 +407,9 @@ class NahwResultCard extends StatelessWidget {
   final String? saveError;
   final VoidCallback? onRetrySave;
   final String? note;
+
+  /// The badge this round has just earned.
+  final Widget? badge;
   final VoidCallback? onReplay, onNext, onDone;
   final String? nextLabel;
 
@@ -485,6 +489,7 @@ class NahwResultCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.sm),
           Text('$right $line', textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium)),
+          if (badge != null) ...[const SizedBox(height: AppSpace.sm), Center(child: badge)],
           if (note != null && note!.isNotEmpty) ...[
             const SizedBox(height: AppSpace.xs),
             Text(note!, textAlign: TextAlign.center, style: AppType.meta(context)),
@@ -537,6 +542,7 @@ class NahwStageResultView extends StatelessWidget {
     this.saveError,
     this.onRetrySave,
     this.note,
+    this.badge,
     this.onReplay,
     this.onNext,
     this.nextLabel,
@@ -558,6 +564,9 @@ class NahwStageResultView extends StatelessWidget {
   final String? saveError;
   final VoidCallback? onRetrySave;
   final String? note;
+
+  /// The badge this round has just earned.
+  final Widget? badge;
   final VoidCallback? onReplay;
 
   /// The way forward (to the test, or the lesson finished); null = none yet.
@@ -576,6 +585,7 @@ class NahwStageResultView extends StatelessWidget {
         saveError: saveError,
         onRetrySave: onRetrySave,
         note: note,
+        badge: badge,
         onReplay: onReplay,
         onNext: onNext,
         nextLabel: nextLabel,

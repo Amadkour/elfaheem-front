@@ -30,7 +30,13 @@ class MeetingGuestLink {
     this.canPublish = false,
     this.guestsJoined = 0,
     this.active = true,
+    this.uses,
+    this.lastUsedAt,
   });
+
+  /// How many times guests came in through it, and the last time; null when the server does not count.
+  final int? uses;
+  final DateTime? lastUsedAt;
 
   final String url;
   final bool hasPin, direct, canPublish;
@@ -50,6 +56,8 @@ class MeetingGuestLink {
       canPublish: j['can_publish'] == true,
       guestsJoined: j['guests_joined'] is num ? (j['guests_joined'] as num).toInt() : 0,
       active: '${j['link_status'] ?? 'active'}' != 'expired',
+      uses: (j['uses'] as num?)?.toInt(),
+      lastUsedAt: MeetingLinkItem._date(j['last_used_at']),
     );
   }
 }

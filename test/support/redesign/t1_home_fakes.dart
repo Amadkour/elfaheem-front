@@ -104,6 +104,7 @@ TeacherHomeExtra t1HomeExtra({TodoList? todo, bool payout = true}) => TeacherHom
       'pending': {'attendance_missing': 1, 'grading': 6, 'materials_missing': 0, 'enrollment_requests': 3},
       'teaching_courses': 4,
       'earnings': {'month': 12450.0, if (payout) 'pending_payout': 3200},
+      'pending_transfers': {'count': 3, 'sum': 980.7, 'currency': 'EGP', 'names': ['راكان الحربي', 'فيصل العنزي', 'ليث الدوسري']},
       'inbox_preview': [
         {'key': 'f1', 'kind': 'form', 'segment': 'todo', 'title': 'استمارة اعتماد الدرجات', 'subtitle': 'قسم الرياضيات', 'urgency': 'due_soon'},
       ],
@@ -198,7 +199,7 @@ MeetingLinksData t1Links() {
         endsAt: now.add(at + const Duration(minutes: 50)),
         isHost: host,
         myStatus: host ? 'owner' : 'accepted',
-        guest: guest ? MeetingGuestLink(url: 'https://nextbrain.site/live/abcdefghijklmnop', hasPin: id.isEven, direct: !id.isEven, guestsJoined: 0, active: true) : null,
+        guest: guest ? MeetingGuestLink(url: 'https://nextbrain.site/live/abcdefghijklmnop', hasPin: id.isEven, direct: !id.isEven, guestsJoined: 0, active: true, uses: id == 1 ? 8 : 0, lastUsedAt: id == 1 ? DateTime.utc(2026, 11, 23, 18) : null) : null,
       );
   return MeetingLinksData([
     item(MeetingLinkStatus.live, 1, 'الفيزياء ٢ ثانوي: مراجعة الفصل الثالث', session: true),
@@ -217,6 +218,7 @@ class T1FakeLinksApi extends MeetingLinksApi {
 /// Pending bank transfers of the demo day (the page's own endpoint).
 Map<String, dynamic> t1Transfers() => {
       'total': 3,
+      'avg_review_minutes': 240,
       'items': [
         for (final (i, s) in const [('راكان الحربي', 440.7), ('فيصل العنزي', 390.0), ('ليث الدوسري', 150.0)].indexed)
           {
@@ -227,7 +229,7 @@ Map<String, dynamic> t1Transfers() => {
             'student_name': s.$1,
             'method': 'bank_transfer',
             'amount': s.$2,
-            'currency': 'SAR',
+            'currency': 'EGP',
             'sender_name': 'خالد الحربي',
             'sender_phone': '+966552314487',
             'transfer_reference': 'FT2611240037$i',

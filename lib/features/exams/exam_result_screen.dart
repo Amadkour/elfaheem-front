@@ -19,6 +19,7 @@ import 'package:flutter_education_app/features/exams/exam_insights_screen.dart' 
 import 'package:flutter_education_app/features/analytics/student/flags/student_flags_screen.dart' show StudentFlagsScreen;
 import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/features/exams/stu_exam_result_parts.dart';
+import 'package:flutter_education_app/core/plural.dart';
 
 /// The attempt's state in the result header: graded once marked (a paper exam's attempt is "submitted" by the scan),
 /// else submitted — automatically when the time ran out.
@@ -75,12 +76,18 @@ class ExamResultBody extends StatelessWidget {
     final attempt = (result['attempt_no'] as num?)?.toInt(), attempts = (result['max_attempts'] as num?)?.toInt();
     final tries = attempt == null || attempts == null ? null : t('المحاولة $attempt من $attempts', 'attempt $attempt of $attempts');
     final outOfTries = attempt != null && attempts != null && attempt >= attempts;
+    final left = attempt == null || attempts == null ? 0 : attempts - attempt;
+    final leftText = left <= 0
+        ? ''
+        : t('، و', ', ') +
+            countText(left,
+                ar1: 'بقيت لك محاولة واحدة', ar2: 'بقيت لك محاولتان', arFew: 'بقيت لك {n} محاولات', arMany: 'بقيت لك {n} محاولة', en1: '1 attempt left', en: '{n} attempts left');
     final (title, sub) = !visible
         ? (t('وصلت إجاباتك إلى المعلم', 'Your answers reached the teacher'), t('سنُعلمك فور صدور النتيجة', "We'll tell you as soon as the result is out"))
         : passed == true
             ? (t('$word$name، نجحت', '$word$name, you passed'), score == null ? resultStateText(state, needsReview: needsReview) : [t('$score من $max', '$score of $max'), ?tries].join(t('، ', ', ')))
             : passed == false
-                ? (outOfTries ? t('انتهت محاولاتك في هذا الاختبار', 'You used all your attempts') : t('اقتربت$name', 'Almost there$name'),
+                ? (outOfTries ? t('انتهت محاولاتك في هذا الاختبار', 'You used all your attempts') : t('اقتربت$name$leftText', 'Almost there$name$leftText'),
                     score == null ? resultStateText(state, needsReview: needsReview) : [t('$score من $max', '$score of $max'), ?tries].join(t('، ', ', ')))
                 : (resultStateText(state, needsReview: needsReview), score == null ? null : t('$score من $max', '$score of $max'));
     final hero = AppHero(
@@ -105,6 +112,7 @@ class ExamResultBody extends StatelessWidget {
           onDone: onDone,
           onReview: answers.any((a) => examVerdictOf(score: a.score, max: a.max, voided: a.isVoided) == ExamVerdict.wrong) ? onReview : null,
           headline: needsReview ? null : _headline(passed, percentage, outOfTries),
+          passPercent: (result['pass_percent'] as num?)?.toDouble(),
         ),
       if (visible && answers.isNotEmpty)
         _AnswersCard(answers: answers, appealLine: (a) => a.score == null || a.isVoided ? null : _appealLine(context, a.questionId))
@@ -257,7 +265,10 @@ class _PendingBlock extends StatelessWidget {
 /// the next step. A pass fires the burst once.
 class ExamScoreCard extends StatefulWidget {
   const ExamScoreCard({super.key, required this.percentage, required this.score, required this.maxScore, required this.passed,
-      this.needsReview = false, this.stateText, this.memoryKey, this.onDone, this.onReview, this.headline});
+      this.needsReview = false, this.stateText, this.memoryKey, this.onDone, this.onReview, this.headline, this.passPercent});
+
+  /// What passes this exam ("Pass from 60 %"); null: not told.
+  final double? passPercent;
   final double? percentage;
   final String? score;
   final String maxScore;
@@ -360,6 +371,8 @@ class _ExamScoreCardState extends State<ExamScoreCard> {
               tone: passed == true ? AppTone.success : AppTone.neutral),
           // the attempt's state ("Graded", "Submitted automatically …"): the hero carries it only when there is no
           // pass mark, so the card names it when the hero speaks of the outcome
+          if (widget.passPercent != null)
+            AppStatusBadge(label: t('النجاح من ${appPercent(widget.passPercent!)}', 'Pass from ${appPercent(widget.passPercent!)}'), tone: AppTone.neutral),
           if (widget.stateText != null && passed != null) AppStatusBadge(label: widget.stateText!, tone: AppTone.neutral),
           if (widget.needsReview) AppStatusBadge(label: t('بعض الإجابات لدى المعلم', 'Some answers are with the teacher'), tone: AppTone.warning),
         ]);
@@ -600,9 +613,15 @@ class _ExamResultScreenState extends State<ExamResultScreen> {
   Future<void> _appeal(List<(int, String)> questions) async {
     final sent = await showAppSheet<bool>(context, (_) => StudentAppealSheet(
           questions: questions,
-          onSubmit: (questionId, reason) async {
+          onSubmit: (questionId, reason, photo) async {
             final r = await _api.appeal(_attemptId, questionId, reason);
-            return r.ok ? null : appealCodeText(r.code, r.message);
+            if (!r.ok) return appealCodeText(r.code, r.message);
+            if (photo != null) {
+              // the appeal is sent by now: a photo that did not go up is said, never sent twice
+              final p = await _api.appealPhoto(asInt(r.map['id']), photo.$1, photo.$2);
+              if (!p.ok) showAppNotice(t('أُرسل طلبك من غير الصورة: ', 'Sent without the photo: ') + appealCodeText(p.code, p.message), error: true);
+            }
+            return null;
           },
         ));
     if (sent == true) _load();

@@ -324,10 +324,14 @@ class GameProgressRow {
 
 /// `GET /me/games/progress` (the student's own report).
 class GamesReport {
-  const GamesReport({this.games = const [], this.badges = const [], this.plays = 0, this.stars = 0, this.gamesPlayed = 0, this.perfect = 0, this.minutes = const []});
+  const GamesReport({this.games = const [], this.badges = const [], this.plays = 0, this.stars = 0, this.gamesPlayed = 0, this.perfect = 0, this.minutes = const [], this.minutes7d, this.minutes30d, this.finished7d = 0, this.finished30d = 0});
 
-  /// Minutes played per day, oldest first (`minutes_by_day`; empty while the server does not send it).
+  /// Minutes played per day, the last 30 days, oldest first (`daily`; empty from an older server).
   final List<(DateTime day, int minutes)> minutes;
+
+  /// The period totals (`summary`); null minutes: an older server.
+  final int? minutes7d, minutes30d;
+  final int finished7d, finished30d;
 
   final List<GameProgressRow> games;
   final List<GameBadge> badges;
@@ -338,7 +342,12 @@ class GamesReport {
   factory GamesReport.fromJson(Object? r) {
     final m = _m(r);
     final t = _m(m['totals']);
+    final sum = _m(m['summary']);
     return GamesReport(
+      minutes7d: sum['minutes_7d'] is num ? _i(sum['minutes_7d']) : null,
+      minutes30d: sum['minutes_30d'] is num ? _i(sum['minutes_30d']) : null,
+      finished7d: _i(sum['finished_7d']),
+      finished30d: _i(sum['finished_30d']),
       games: [
         for (final g in _l(m['games']))
           GameProgressRow(
@@ -355,8 +364,8 @@ class GamesReport {
       gamesPlayed: _i(t['games']),
       perfect: _i(t['perfect']),
       minutes: [
-        for (final d in _l(m['minutes_by_day']))
-          if (_d(d['day']) case final DateTime day) (day, _i(d['minutes'])),
+        for (final d in _l(m['daily']))
+          if (DateTime.tryParse('${d['date']}') case final DateTime day) (day, _i(d['minutes'])),
       ],
     );
   }

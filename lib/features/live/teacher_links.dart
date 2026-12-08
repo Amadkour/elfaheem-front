@@ -14,6 +14,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
 import 'meeting_links.dart';
 import 'meeting_links_parts.dart';
+import 'live_room.dart' show liveLinkUsesText;
 
 String _comma() => t('، ', ', ');
 
@@ -24,6 +25,7 @@ String? teacherGuestLine(MeetingGuestLink? g) => g == null
         g.active ? t('رابط ضيوف', 'Guest link') : t('رابط الضيوف منتهٍ', 'Guest link ended'),
         if (g.hasPin) t('برمز PIN', 'with a PIN'),
         if (g.direct) t('دخول مباشر', 'direct entry'),
+        if (g.active) ?liveLinkUsesText(g.uses, null), // one line: the count only
       ].join(_comma());
 
 /// "Today, 4:00 – 4:50".

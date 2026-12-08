@@ -47,6 +47,8 @@ import 'admin_finance_page.dart' show AdminFinancePage;
 import 'admin_datacenter_page.dart';
 import 'admin_send_message_page.dart';
 import 'admin_view_as_page.dart';
+import 'package:flutter_education_app/features/ads/ads_pages.dart' show AdminAdsPage;
+import 'package:flutter_education_app/features/store/manage/store_manage_pages.dart' show StoreAdminHubPage;
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_screen.dart';
 
 class AdminOverviewPage extends StatelessWidget {
@@ -203,6 +205,12 @@ class _ViewState extends State<_View> with WidgetsBindingObserver {
         _open(const TeacherTransfersScreen());
       case 'orgs_pending_approval':
         _open(const AdminOrganizationsPage());
+      case 'ads_pending' when isSuperNow(context):
+        _open(const AdminAdsPage());
+      case 'store_refunds_pending' when isSuperNow(context):
+        _open(const StoreAdminHubPage(superAdmin: true));
+      case 'release_ready' when isSuperNow(context):
+        _open(const AdminAppVersionsPage());
       case _ when a.isRag:
         _open(const RagAdminConsole(initialTab: RagAdminConsole.alertsTab));
       default:

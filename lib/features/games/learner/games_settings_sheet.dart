@@ -17,7 +17,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/help/help_info_button.dart';
-import 'package:flutter_education_app/features/games/games_api.dart' show gamesErrorText;
+import 'package:flutter_education_app/features/games/games_api.dart' show GamesApi, gamesErrorText, kGamesLeaderboardFeatureKey;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/content/games_v4_api.dart';
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
@@ -148,7 +148,13 @@ class GamesSettingsBody extends StatelessWidget {
     this.ageBand,
     this.ageEditable = false,
     this.onAge,
+    this.boardVisible,
+    this.onBoardVisible,
   });
+
+  /// "Show me on the leaderboards" (null: no switch, an older server or the boards are off).
+  final bool? boardVisible;
+  final ValueChanged<bool>? onBoardVisible;
 
   /// Null while loading.
   final List<GameReciter>? reciters;
@@ -246,6 +252,15 @@ class GamesSettingsBody extends StatelessWidget {
             onChanged: fb.setHaptics,
             padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
           ),
+        )),
+      if (boardVisible != null)
+        ruled(AppSwitchTile(
+          key: const ValueKey('games.settings.board'),
+          title: t('أظهرني في لوحات المتصدرين', 'Show me on leaderboards'),
+          glyph: 'eye',
+          value: boardVisible!,
+          onChanged: onBoardVisible,
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
         )),
       const SizedBox(height: AppSpace.sm),
       Container(
@@ -363,6 +378,19 @@ class _SettingsHostState extends State<_SettingsHost> {
   late V4Profile _p = widget.profile;
   List<GameReciter>? _reciters;
   String? _selected, _sampling, _error;
+  late bool? _board = AppConfig.disableList.contains(kGamesLeaderboardFeatureKey) ? null : widget.profile.boardVisible;
+
+  Future<void> _showBoard(bool on) async {
+    setState(() => _board = on);
+    try {
+      await GamesApi().setLeaderboardVisible(on);
+      widget.profile.raw['leaderboard_visible'] = on;
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _board = !on);
+      showAppNotice(gamesErrorText(e), error: true);
+    }
+  }
 
   @override
   void initState() {
@@ -427,6 +455,8 @@ class _SettingsHostState extends State<_SettingsHost> {
         ageBand: _p.ageBand,
         ageEditable: editable,
         onAge: _age,
+        boardVisible: _board,
+        onBoardVisible: _showBoard,
         ),
       ],
     );

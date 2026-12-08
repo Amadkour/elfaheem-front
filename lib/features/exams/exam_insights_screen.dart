@@ -19,6 +19,9 @@ import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/exam_review.dart' show scoreError;
 import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart' show kKeyFixFlags, keyFixCandidates, keyFixable;
 import 'package:flutter_education_app/features/exams/hub/result/key_fix_sheet.dart' show openKeyFix;
+import 'dart:typed_data';
+import 'package:image_picker/image_picker.dart';
+import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 
 String _of(double? max) => max == null ? '' : ' / ${_n(max)}';
 
@@ -27,7 +30,10 @@ String _n(double? v) => v == null ? '—' : (v == v.roundToDouble() ? v.toString
 // ── appeals ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 class AppealCard extends StatelessWidget {
-  const AppealCard({super.key, required this.appeal, this.onClaim, this.onDecide, this.onWithdraw, this.studentName});
+  const AppealCard({super.key, required this.appeal, this.onClaim, this.onDecide, this.onWithdraw, this.studentName, this.onPhoto});
+
+  /// Opens the attached photo (drawn only when the appeal has one).
+  final VoidCallback? onPhoto;
   final Appeal appeal;
 
   /// The student's name (D-1135); the pseudonym under anonymous marking, else "Student #n" when it is not known.
@@ -52,6 +58,9 @@ class AppealCard extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         Text(a.reason, style: appText(13.5, c: c.textDark)),
+        if (a.hasPhoto && onPhoto != null)
+          TextButton.icon(
+              key: ValueKey('appeal.photo.${a.id}'), onPressed: onPhoto, icon: const Icon(Icons.image_outlined), label: Text(t('الصورة المرفقة', 'The attached photo'))),
         const SizedBox(height: 6),
         Text(a.scoreAfter != null && a.scoreAfter != a.scoreBefore
                 ? t('الدرجة: ${_n(a.scoreBefore)} ← ${_n(a.scoreAfter)}${_of(a.max)}', 'Score: ${_n(a.scoreBefore)} → ${_n(a.scoreAfter)}${_of(a.max)}')
@@ -155,7 +164,9 @@ class StudentAppealSheet extends StatefulWidget {
 
   /// (question id, "Question 3").
   final List<(int, String)> questions;
-  final Future<String?> Function(int questionId, String reason) onSubmit;
+
+  /// The photo is (file name, bytes), null when the student attached none.
+  final Future<String?> Function(int questionId, String reason, (String, Uint8List)? photo) onSubmit;
 
   @override
   State<StudentAppealSheet> createState() => _StudentAppealSheetState();
@@ -165,6 +176,24 @@ class _StudentAppealSheetState extends State<StudentAppealSheet> {
   final _reason = TextEditingController();
   late int _question = widget.questions.first.$1;
   bool _busy = false;
+  (String, Uint8List)? _photo;
+
+  static const int _maxPhoto = 8 * 1024 * 1024;
+
+  Future<void> _pick() async {
+    final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2400, imageQuality: 88);
+    if (f == null) return;
+    final bytes = await f.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      if (bytes.length > _maxPhoto) {
+        _error = appealCodeText('file_too_large', '');
+      } else {
+        _photo = (f.name, bytes);
+        _error = null;
+      }
+    });
+  }
   String? _error;
 
   @override
@@ -176,7 +205,7 @@ class _StudentAppealSheetState extends State<StudentAppealSheet> {
   Future<void> _send() async {
     if (_reason.text.trim().length < 10) return setState(() => _error = appealCodeText('reason_required', ''));
     setState(() { _busy = true; _error = null; });
-    final err = await widget.onSubmit(_question, _reason.text);
+    final err = await widget.onSubmit(_question, _reason.text, _photo);
     if (!mounted) return;
     setState(() { _busy = false; _error = err; });
     if (err == null) Navigator.of(context).pop(true);
@@ -197,6 +226,23 @@ class _StudentAppealSheetState extends State<StudentAppealSheet> {
           label: t('ما الذي تراه خطأ؟', 'What looks wrong?'),
           hint: t('مثال: كتبت الخطوات كاملة والجواب صحيح، لكن الدرجة ناقصة', 'For example: my steps are complete and the answer is right, but marks are missing'),
           maxLines: 4),
+      // `sheet-appeal`: a photo of the paper, one, optional
+      if (_photo == null)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.ghost(
+              key: const ValueKey('appeal.attach'), label: t('أرفق صورة', 'Attach a photo'), icon: Icons.photo_camera_outlined, size: AppButtonSize.sm, onPressed: _busy ? null : _pick),
+        )
+      else
+        Row(children: [
+          ClipRRect(
+            borderRadius: AppRadius.controlAll,
+            child: Image.memory(_photo!.$2, width: AppTouch.primary, height: AppTouch.primary, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.image_outlined)),
+          ),
+          AppSpace.gapSm,
+          Expanded(child: Text(_photo!.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+          AppIconButton(icon: Icons.close_rounded, tooltip: t('إزالة الصورة', 'Remove the photo'), onPressed: _busy ? null : () => setState(() => _photo = null)),
+        ]),
       if (_error != null) ...[AppSpace.gapXs, Text(_error!, style: AppType.label(context).copyWith(color: context.colors.kit.error.ink))],
       AppSpace.gapMd,
       Row(children: [
@@ -247,6 +293,22 @@ class _ExamAppealsScreenState extends State<ExamAppealsScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _photo(Appeal a) async {
+    try {
+      final bytes = await _api.getAppealPhoto(a.id);
+      if (!mounted) return;
+      await showAppSheet<void>(
+        context,
+        (_) => AppSheetContent(title: t('الصورة المرفقة', 'The attached photo'), children: [
+          ClipRRect(borderRadius: AppRadius.controlAll, child: InteractiveViewer(child: Image.memory(bytes, fit: BoxFit.contain))),
+        ]),
+      );
+    } catch (e) {
+      final x = ApiException.from(e);
+      showAppNotice(appealCodeText(x.code, x.message), error: true);
+    }
+  }
+
   Future<void> _claim(Appeal a) async {
     final r = await _api.claim(a.id);
     if (!mounted) return;
@@ -287,7 +349,7 @@ class _ExamAppealsScreenState extends State<ExamAppealsScreen> {
           if (items != null && items.isEmpty) AppEmpty(icon: Icons.inbox_outlined, title: t('لا توجد تظلمات هنا', 'No appeals here')),
           if (items != null)
             for (final a in items)
-              AppealCard(appeal: a, studentName: a.studentId == null ? null : _names[a.studentId],
+              AppealCard(appeal: a, onPhoto: () => _photo(a), studentName: a.studentId == null ? null : _names[a.studentId],
                   onClaim: a.state == 'open' ? () => _claim(a) : null, onDecide: a.open ? () => _decide(a) : null),
         ])),
       ),

@@ -32,6 +32,7 @@ import 'package:flutter_education_app/features/analytics/analytics_summary.dart'
 import 'package:flutter_education_app/features/analytics/student/flags/student_flags_screen.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_list_screen.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_provider.dart';
+import 'package:flutter_education_app/features/attendance/student_ui/student_attend_view.dart' show kStudentLateAfterMinutes, studentLateLabel;
 
 String _level(double v) => anLevel(v);
 
@@ -647,16 +648,18 @@ class _SessionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = context.colors.kit;
     final ok = _isPresent(record);
-    final tone = ok ? k.ok : k.error;
+    final late = ok ? record.attendance.first.lateMinutes ?? 0 : 0;
+    final isLate = late > kStudentLateAfterMinutes;
+    final tone = isLate ? k.warn : (ok ? k.ok : k.error);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.xxs),
       decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(appDigits(record.sessions.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone.ink)),
         const SizedBox(height: AppSpace.xxs),
-        Icon(ok ? Icons.check_rounded : Icons.close_rounded, size: AppIconSize.sm, color: tone.ink),
+        Icon(isLate ? Icons.schedule_rounded : (ok ? Icons.check_rounded : Icons.close_rounded), size: AppIconSize.sm, color: tone.ink),
         const SizedBox(height: AppSpace.xxs),
-        Text(ok ? 'attending'.tr : 'did_not_attend'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: tone.ink)),
+        Text(isLate ? studentLateLabel(late) : (ok ? 'attending'.tr : 'did_not_attend'.tr), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: tone.ink)),
       ]),
     );
   }

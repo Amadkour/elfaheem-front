@@ -22,15 +22,15 @@ const paReem = 4, paFaisal = 5, paSara = 6;
 Map<String, dynamic> paChildRow(int id) => switch (id) {
       paReem => {
           'id': paReem, 'name': 'ريم العنزي', 'image_url': null, 'is_active': true, 'linked_at': '2026-09-12T09:00:00Z',
-          'grade_name': 'الصف الثاني المتوسط', 'created_by_me': false, 'claimed': true, 'needs_consent': false,
+          'grade_id': 21, 'grade_name': 'الصف الثاني المتوسط', 'created_by_me': false, 'claimed': true, 'needs_consent': false,
         },
       paFaisal => {
           'id': paFaisal, 'name': 'فيصل العنزي', 'image_url': null, 'is_active': true, 'linked_at': '2026-09-12T09:00:00Z',
-          'grade_name': 'الصف الثاني الثانوي', 'created_by_me': true, 'claimed': true, 'needs_consent': false,
+          'grade_id': 31, 'grade_name': 'الصف الثاني الثانوي', 'created_by_me': true, 'claimed': true, 'needs_consent': false,
         },
       _ => {
           'id': paSara, 'name': 'سارة العنزي', 'image_url': null, 'is_active': true, 'linked_at': '2026-11-20T09:00:00Z',
-          'grade_name': 'الصف الرابع الابتدائي', 'created_by_me': true, 'claimed': false, 'needs_consent': true,
+          'grade_id': 13, 'grade_name': 'الصف الرابع الابتدائي', 'created_by_me': true, 'claimed': false, 'needs_consent': true,
         },
     };
 
@@ -219,6 +219,8 @@ Map<String, dynamic> paQuran() {
       {'id': 4, 'surah': 78, 'from_ayah': 1, 'to_ayah': 40, 'kind': 'revision', 'grade': 5, 'recorded_at': _iso(_now.subtract(const Duration(days: 8)))},
     ],
     'memorized_total': 520,
+    'recitation_days': 24,
+    'recitation_days_30d': 9,
     'total_ayahs': 6236,
   };
 }
@@ -343,15 +345,15 @@ Map<String, dynamic> paCatalog() => {
       'stages': [
         {'id': 1, 'key': 'primary', 'name_ar': 'ابتدائي', 'name_en': 'Primary', 'grades': [
           for (final (i, n) in ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'].indexed)
-            {'id': 10 + i, 'name_ar': 'الصف $n الابتدائي', 'name_en': 'Grade ${i + 1}', 'order': i},
+            {'id': 10 + i, 'name_ar': 'الصف $n الابتدائي', 'name_en': 'Grade ${i + 1}', 'order': i, 'subject_ids': [100, 101, 102, 103, 104, 105]},
         ]},
         {'id': 2, 'key': 'intermediate', 'name_ar': 'متوسط', 'name_en': 'Intermediate', 'grades': [
           for (final (i, n) in ['الأول', 'الثاني', 'الثالث'].indexed)
-            {'id': 20 + i, 'name_ar': 'الصف $n المتوسط', 'name_en': 'Grade ${i + 7}', 'order': i},
+            {'id': 20 + i, 'name_ar': 'الصف $n المتوسط', 'name_en': 'Grade ${i + 7}', 'order': i, 'subject_ids': [100, 101, 102, 103, 104, 105]},
         ]},
         {'id': 3, 'key': 'secondary', 'name_ar': 'ثانوي', 'name_en': 'Secondary', 'grades': [
           for (final (i, n) in ['الأول', 'الثاني', 'الثالث'].indexed)
-            {'id': 30 + i, 'name_ar': 'الصف $n الثانوي', 'name_en': 'Grade ${i + 10}', 'order': i},
+            {'id': 30 + i, 'name_ar': 'الصف $n الثانوي', 'name_en': 'Grade ${i + 10}', 'order': i, 'subject_ids': [100, 101, 102, 103, 104, 105]},
         ]},
       ],
       'subjects': [

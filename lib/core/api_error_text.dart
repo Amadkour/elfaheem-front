@@ -67,6 +67,8 @@ String? couponErrorText(String? code, [Map<String, dynamic> d = const {}]) {
   }
 
   switch (code) {
+    case 'session_unknown':
+      return _t('لم نتعرّف على جلسة هذا الجهاز. سجّل الدخول من جديد ثم أعد المحاولة.', 'We could not recognise this device\'s session. Sign in again, then retry.');
     case 'coupon_not_found':
       return _t('لا توجد قسيمة بهذا الرمز — تأكد من الأحرف', 'No coupon has this code — check the letters');
     case 'coupon_not_yours':
@@ -118,6 +120,20 @@ String apiErrorText(ApiException e) {
       return featureDisabledText(d['feature']?.toString());
     case 'server_busy':                                    // 503 from the Exam Engine / RAG in-flight cap (D-038)
       return _t(ApiMessages.serverBusyAr, ApiMessages.serverBusyEn);
+    case 'column_exists':                                  // the data lab: a linked column that is shown already
+      return _t('هذا العمود موجود في الجدول', 'This column is already in the table');
+    case 'exam_not_found':
+      return _t('الاختبار غير موجود', 'The exam was not found');
+    case 'proposal_not_found':                             // a meeting's proposed time that was answered meanwhile
+      return _t('هذا الاقتراح لم يعد موجودًا. حدّث الصفحة.', 'This proposal is no longer there. Refresh the page.');
+    case 'meeting_ended':
+      return _t('انتهى هذا الاجتماع', 'This meeting has ended');
+    case 'account_not_rejected':
+      return _t('هذا الحساب ليس مرفوضًا، فلا حاجة لإرساله من جديد', 'This account was not refused, so there is nothing to send again');
+    case 'fee_not_under_review':
+      return _t('لا يوجد إيصال قيد المراجعة', 'No receipt is under review');
+    case 'unknown_stage':
+      return _t('مرحلة دراسية غير معروفة', 'Unknown school stage');
     case 'image_too_large':
       return _t('الصورة كبيرة جداً — اختر نسخة أصغر', 'This image is too large — choose a smaller copy');
     case 'bad_image':

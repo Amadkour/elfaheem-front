@@ -21,6 +21,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show Err
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_panel_controller.dart';
 import 'package:flutter_education_app/design/master_detail/master_detail_scaffold.dart';
+import 'package:flutter_education_app/features/certificates/cert_auto_card.dart';
 
 class CertificateRequestsScreen extends StatelessWidget {
   const CertificateRequestsScreen({super.key});
@@ -136,11 +137,15 @@ class CertificateRequestsBody extends StatelessWidget {
         children: [
           LayoutBuilder(builder: (context, box) {
             // the side card sits beside the list on a wide page and under it on a phone
-            if (box.maxWidth < AppWidth.reading.max) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [list, AppSpace.gapMd, const CertVerifyCard()]);
+            final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              const CertVerifyCard(),
+              if (loadHub) const CertAutoCard(),
+            ]);
+            if (box.maxWidth < AppWidth.reading.max) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [list, AppSpace.gapMd, side]);
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: list),
               AppSpace.gapMd,
-              const SizedBox(width: AppWidth.control, child: CertVerifyCard()),
+              SizedBox(width: AppWidth.control, child: side),
             ]);
           }),
         ],

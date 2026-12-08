@@ -90,6 +90,13 @@ class EnrollmentProvider extends PaymentFlowProvider {
   bool get isFree => _optionsLoaded ? _options.isEmpty : (course.finalPrice ?? 0) == 0;
 
   bool get optionsLoaded => _optionsLoaded;
+
+  /// How the course is taught (null: an older server, or the plans did not load).
+  ClassFacts? get classFacts => _classFacts;
+  ClassFacts? _classFacts;
+
+  /// No place now: nothing is sold (a student renewing their own place still pays).
+  bool get isFull => _classFacts?.isFull == true && (course.access == null || course.access!.reason == 'not_enrolled');
   List<PriceOption> get priceOptions => _options;
   String get selectedPlan => _plan;
 
@@ -299,6 +306,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
     ];
     if (json != null) {
       _options = parsed;
+      _classFacts = ClassFacts.fromJson(json);
       final cur = json['currency'];
       if (cur is String && cur.trim().isNotEmpty) _priceCurrency = cur;
       // A renewal starts on the plan the student had (D-210); otherwise the teacher's default.
@@ -565,7 +573,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
       },
     )));
     if (r?['status'] == 'completed') {
-      setStep(EnrollStep.success);
+      await succeed((r!['payment_id'] as num?)?.toInt());
     } else {
       // The card WAS charged but verification didn't complete — don't say "failed".
       setStep(EnrollStep.pending);
@@ -680,7 +688,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
     _pendingTransactionId = r['transaction_id'] as String?;
 
     if (r['status'] == 'completed') {
-      setStep(EnrollStep.success);
+      await succeed(_pendingPaymentId);
       return;
     }
 
@@ -715,7 +723,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
         )));
         final status = r?['status'] as String?;
         if (status == 'completed' || status == 'paid') {
-          setStep(EnrollStep.success);
+          await succeed(paymentId);
           return;
         }
         if (status == 'failed') {

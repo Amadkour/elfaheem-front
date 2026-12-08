@@ -40,6 +40,10 @@ class TeacherTransfersProvider extends BaseProvider {
 
   int get total => _total;
 
+  /// How long the teacher's answers took on average; null until some were given.
+  int? get avgReviewMinutes => _avgReview;
+  int? _avgReview;
+
   bool isProcessing(int paymentId) => _processing.contains(paymentId);
 
   /// Loads only if nothing was loaded yet and no load is running, so the
@@ -60,6 +64,7 @@ class TeacherTransfersProvider extends BaseProvider {
   void reset() {
     _items = [];
     _total = 0;
+    _avgReview = null;
     _processing.clear();
     _decided.clear();
     hasLoaded = false;
@@ -76,6 +81,7 @@ class TeacherTransfersProvider extends BaseProvider {
         PendingTransfer.fromJson(Map<String, dynamic>.from(raw as Map)),
     ];
     _total = ((json['total'] as num?)?.toInt() ?? _items.length);
+    _avgReview = (json['avg_review_minutes'] as num?)?.toInt();
     _decided.clear(); // the server's answer no longer holds what was decided
     hasLoaded = true;
     notifyListeners();

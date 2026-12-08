@@ -199,7 +199,7 @@ String gamesMinutesText(int minutes) {
 /// The progress body with plain values (Stu2Games "تقدّمي وشاراتي"): the hero with the four totals (glass tiles on a
 /// wide window, tags on a phone), my best results with their stars, then every badge as a medal (earned in gold, the
 /// rest locked with what earns them).
-class GamesProgressView extends StatelessWidget {
+class GamesProgressView extends StatefulWidget {
   const GamesProgressView({
     super.key,
     this.report,
@@ -216,30 +216,69 @@ class GamesProgressView extends StatelessWidget {
   final Future<void> Function()? onRefresh;
 
   @override
+  State<GamesProgressView> createState() => _GamesProgressViewState();
+}
+
+class _GamesProgressViewState extends State<GamesProgressView> {
+  /// The wide hero's switch.
+  static const double _rangeWidth = 240;
+
+  /// The period of the time, the games finished and the chart: 7 days or 30.
+  int _range = 0;
+
+  @override
   Widget build(BuildContext context) {
-    final r = report;
+    final r = widget.report;
+    final loading = widget.loading;
+    final error = widget.error;
+    final onRetry = widget.onRetry;
+    final onRefresh = widget.onRefresh;
     final phone = gmPhone(context);
+    final month = _range == 1;
+    final time = month ? r?.minutes30d : r?.minutes7d;
     final kit = context.colors.kit;
     final stats = r == null || r.empty
-        ? const <(int, String)>[]
-        : [
-            (r.plays, t('جولات', 'Rounds')),
-            (r.stars, t('نجوم', 'Stars')),
-            (r.gamesPlayed, t('ألعاب', 'Games')),
-            (r.perfect, t('علامة كاملة', 'Perfect')),
-          ];
+        ? const <(String, String)>[]
+        : time == null
+            ? [
+                (appNumber(r.plays), t('جولات', 'Rounds')),
+                (appNumber(r.stars), t('نجوم', 'Stars')),
+                (appNumber(r.gamesPlayed), t('ألعاب', 'Games')),
+                (appNumber(r.perfect), t('علامة كاملة', 'Perfect')),
+              ]
+            : [
+                (gamesMinutesText(time), t('وقت اللعب', 'Time played')),
+                (appNumber(month ? r.finished30d : r.finished7d), t('ألعاب منجزة', 'Games finished')),
+                (appNumber(r.stars), t('كل النجوم', 'All stars')),
+                (appNumber(r.perfect), t('علامة كاملة', 'Perfect')),
+              ];
+    final range = time == null || r!.empty
+        ? null
+        : AppTabs(
+            key: const ValueKey('games.progress.range'),
+            items: [AppTabItem(t('آخر ${appNumber(7)} أيام', 'Last 7 days')), AppTabItem(t('آخر ${appNumber(30)} يومًا', 'Last 30 days'))],
+            index: _range,
+            onChanged: (i) => setState(() => _range = i),
+            expand: true,
+            onHero: true,
+          );
     final hero = AppHero(
       title: t('تقدّمي وشاراتي', 'My progress and badges'),
       subtitle: t('كم لعبت، وأفضل نتائجك، وشاراتك.', 'How much you played, your best results and your badges.'),
       wipe: false,
-      stats: [for (final s in stats) AppHeroStat(value: appNumber(s.$1), label: s.$2)],
+      headAction: phone || range == null ? null : SizedBox(width: MediaQuery.textScalerOf(context).scale(_rangeWidth), child: range),
+      stats: [for (final s in stats) AppHeroStat(value: s.$1, label: s.$2)],
       // Stu2Games phone: the totals as a row of tags under the title
       belowTitle: !phone || stats.isEmpty
           ? null
           : Padding(
               padding: const EdgeInsets.only(top: AppSpace.xs),
-              child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-                for (final s in stats) GmTag(text: '${appNumber(s.$1)} ${s.$2}', tone: kit.accent(AppAccent.grape)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+                  for (final (i, s) in stats.indexed)
+                    GmTag(text: i == 0 && time != null ? '${s.$2} ${s.$1}' : '${s.$1} ${s.$2}', tone: kit.accent(AppAccent.grape)),
+                ]),
+                if (range != null) ...[AppSpace.gapSm, range],
               ]),
             ),
     );
@@ -262,19 +301,20 @@ class GamesProgressView extends StatelessWidget {
         if (r != null && r.badges.isNotEmpty) ...[SizedBox(height: gap), _Badges(badges: r.badges)],
       ];
     } else {
-      final chart = r.minutes.any((d) => d.$2 > 0);
+      final days = month || r.minutes.length <= 7 ? r.minutes : r.minutes.sublist(r.minutes.length - 7);
+      final chart = days.any((d) => d.$2 > 0);
       final wide = MediaQuery.sizeOf(context).width >= 900;
       body = [
         if (chart && r.games.isNotEmpty && wide)
           IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(child: _Minutes(days: r.minutes)),
+              Expanded(child: _Minutes(days: days)),
               SizedBox(width: gap),
               Expanded(child: _BestResults(games: r.games)),
             ]),
           )
         else ...[
-          if (chart) _Minutes(days: r.minutes),
+          if (chart) _Minutes(days: days),
           if (chart && r.games.isNotEmpty) SizedBox(height: gap),
           if (r.games.isNotEmpty) _BestResults(games: r.games),
         ],
@@ -282,7 +322,7 @@ class GamesProgressView extends StatelessWidget {
       ];
     }
     final list = SdHeroList(hero: hero, width: AppWidth.wide, children: body);
-    return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
+    return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh, child: list);
   }
 }
 
@@ -308,7 +348,8 @@ class _BestResults extends StatelessWidget {
   }
 }
 
-/// "دقائق اللعب" (`.gm-chart`): a bar a day, the most played day in pink, the minutes over it.
+/// "دقائق اللعب" (`.gm-chart`): a bar a day, the most played day in pink, the minutes over it. A month's bars are thin:
+/// every fifth day has its date, and only the most played one its minutes.
 class _Minutes extends StatelessWidget {
   const _Minutes({required this.days});
 
@@ -319,22 +360,32 @@ class _Minutes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final last = days.length > 7 ? days.sublist(days.length - 7) : days;
+    final last = days;
+    final month = days.length > 7;
     final top = last.fold<int>(1, (a, d) => d.$2 > a ? d.$2 : a);
+    final best = last.indexWhere((d) => d.$2 == top);
+    Widget label(String s, TextStyle style, {bool show = true}) => show
+        ? SizedBox(
+            height: month ? MediaQuery.textScalerOf(context).scale(18) : null,
+            child: month
+                ? OverflowBox(maxWidth: 60, child: Text(s, maxLines: 1, style: style))
+                : FittedBox(fit: BoxFit.scaleDown, child: Text(s, style: style)),
+          )
+        : SizedBox(height: MediaQuery.textScalerOf(context).scale(18));
     final small = AppType.meta(context).copyWith(fontSize: 11.5);
     return GmCard(
       key: const ValueKey('games.progress.minutes'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        GmCardHead(title: t('دقائق اللعب', 'Minutes played'), trailing: Text(t('آخر ${appNumber(7)} أيام', 'Last 7 days'), style: AppType.meta(context))),
+        GmCardHead(title: t('دقائق اللعب', 'Minutes played'), trailing: Text(month ? t('آخر ${appNumber(30)} يومًا', 'Last 30 days') : t('آخر ${appNumber(7)} أيام', 'Last 7 days'), style: AppType.meta(context))),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           for (final (i, d) in last.indexed) ...[
-            if (i > 0) const SizedBox(width: AppSpace.xs),
+            if (i > 0) SizedBox(width: month ? AppSpace.hair : AppSpace.xs),
             Expanded(
               child: Semantics(
                 label: '${AppTime.wall(d.$1, pattern: 'EEEE')}, ${gamesMinutesText(d.$2)}',
                 excludeSemantics: true,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  FittedBox(fit: BoxFit.scaleDown, child: Text(t('${appNumber(d.$2)} د', '${d.$2} m'), style: small)),
+                  label(t('${appNumber(d.$2)} د', '${d.$2} m'), small, show: !month || i == best),
                   const SizedBox(height: AppSpace.xxs),
                   Container(
                     height: (_bars * d.$2 / top).clamp(AppSpace.xxs, _bars),
@@ -344,7 +395,7 @@ class _Minutes extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpace.xs),
-                  FittedBox(fit: BoxFit.scaleDown, child: Text(AppTime.wall(d.$1, pattern: 'EEEE'), style: small.copyWith(fontWeight: FontWeight.w700))),
+                  label(AppTime.wall(d.$1, pattern: month ? 'd/M' : 'EEEE'), small.copyWith(fontWeight: FontWeight.w700), show: !month || i % 5 == 2),
                 ]),
               ),
             ),

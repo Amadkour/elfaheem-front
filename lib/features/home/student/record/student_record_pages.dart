@@ -29,6 +29,9 @@ import 'package:flutter_education_app/features/certificates/student/my_certifica
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
+import 'package:flutter_education_app/design/app_table_export.dart';
 
 Future<EntityPage<T>> _rows<T extends EntityItem>(int studentId, String section, EntityListQuery q) async {
   final p = await EntitiesApi.instance.page(EntityRef(EntityKind.student, studentId), section, query: q);
@@ -106,8 +109,49 @@ String _payMethod(String m) => switch (m.toLowerCase()) {
 
 Widget _payTitle(BuildContext context, PaymentRow r) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(r.course?.ref.name ?? '—', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-      if (r.method != null) Text(_payMethod(r.method!), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+      if ([if (r.method != null) _payMethod(r.method!), ?payCovers(r.json)] case final meta when meta.isNotEmpty)
+        Text(meta.join(AppConfig.lang == 'ar' ? '، ' : ', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
     ]);
+
+/// The period a payment paid for: the month of a monthly plan ("December 2026"), else its dates; null when not kept.
+String? payCovers(Map<String, dynamic> j) {
+  final from = parseUtc(j['covers_from']), to = parseUtc(j['covers_to']);
+  if (from == null || to == null) return null;
+  if (j['plan'] == 'monthly') return AppTime.date(from, pattern: 'MMMM y');
+  return 'w3_covers'.tr.replaceAll('{a}', AppTime.date(from)).replaceAll('{b}', AppTime.date(to));
+}
+
+/// My own payments: `GET /my-payments` (with the course, the currency, the period paid for, and on the first page the
+/// `summary` of the hero).
+Future<EntityPage<PaymentRow>> myPayments(EntityListQuery q) async {
+  final j = entityMap(await ApiClient().get('/api/v1/my-payments', queryParams: {'skip': (q.page - 1) * q.size, 'limit': q.size})) ?? const {};
+  final items = [
+    for (final raw in (j['items'] as List? ?? const []))
+      if (entityMap(raw) case final Map<String, dynamic> p)
+        PaymentRow.fromJson({
+          ...p,
+          'method': p['payment_method'],
+          'course': {'id': p['course_id'], 'name_ar': p['course_name'], 'name_en': p['course_name_en']},
+        }),
+  ];
+  final total = entityInt(j['total']);
+  return EntityPage(items: items, total: total, page: q.page, size: q.size, pages: (total / q.size).ceil(), summary: entityMap(j['summary']) ?? const {});
+}
+
+/// The hero of the history: what was paid, the courses open now, what is under review and what was left.
+List<AppHeroStat> paymentStats(Map<String, dynamic> s) {
+  if (s.isEmpty) return const [];
+  final paid = [
+    for (final p in (s['paid'] as List? ?? const []))
+      if (p is Map && p['amount'] is num) enrollMoney((p['amount'] as num).toDouble(), currencySymbolFor('${p['currency']}')),
+  ];
+  return [
+    if (paid.isNotEmpty) AppHeroStat(value: paid.take(2).join(' + '), label: 'w3_paid_all'.tr),
+    AppHeroStat(value: appNumber(entityInt(s['active_subscriptions'])), label: 'w3_active_subs'.tr),
+    if (entityInt(s['pending_count']) > 0) AppHeroStat(value: appNumber(entityInt(s['pending_count'])), label: 'w3_under_review'.tr),
+    if (entityInt(s['left_count']) > 0) AppHeroStat(value: appNumber(entityInt(s['left_count'])), label: 'w3_left'.tr),
+  ];
+}
 
 /// A row of the history on a phone: the title, the date, then the figure with the state at the end.
 class _HistoryRow extends StatelessWidget {
@@ -133,11 +177,16 @@ class _HistoryRow extends StatelessWidget {
       );
 }
 
-EntityListConfig<PaymentRow> studentPaymentsList(int studentId) => EntityListConfig<PaymentRow>(
+EntityListConfig<PaymentRow> studentPaymentsList({ValueChanged<Map<String, dynamic>>? onSummary}) => EntityListConfig<PaymentRow>(
       id: 'student_payments',
       title: 'md_sec_payments'.tr,
       rowKind: EntityKind.course,
-      load: (q) => _rows<PaymentRow>(studentId, 'payments', q),
+      load: (q) async {
+        final p = await myPayments(q);
+        if (q.page == 1) onSummary?.call(p.summary);
+        return p;
+      },
+
       idOf: (r) => r.id,
       refOf: (r) => r.course?.ref,
       searchable: false,
@@ -225,7 +274,10 @@ EntityListConfig<EnrollmentRow> studentLeftCoursesList(int studentId) => EntityL
 
 /// A page of two lists under one strip.
 class _TwoListsPage extends StatefulWidget {
-  const _TwoListsPage({required this.pageKey, required this.title, required this.tabs, required this.builder, this.stats});
+  const _TwoListsPage({required this.pageKey, required this.title, required this.tabs, required this.builder, this.stats, this.headAction});
+
+  /// The hero's own control (a download).
+  final Widget? headAction;
 
   /// The hero's stat chips, filled by the list once it has loaded (null: none).
   final ValueListenable<List<AppHeroStat>>? stats;
@@ -261,6 +313,7 @@ class _TwoListsPageState extends State<_TwoListsPage> {
                     title: widget.title,
                     subtitle: widget.pageKey.contains('payments') ? 'sd_h_payments_d'.tr : 'sd_h_grades_d'.tr,
                     stats: stats,
+                    headAction: widget.headAction,
                   ),
                 ),
                 body: LayoutBuilder(builder: (context, box) {
@@ -398,16 +451,73 @@ class _StudentGradesPageState extends State<StudentGradesPage> {
 }
 
 /// Payments and subscriptions.
-class StudentMoneyPage extends StatelessWidget {
+class StudentMoneyPage extends StatefulWidget {
   const StudentMoneyPage({super.key});
 
   @override
+  State<StudentMoneyPage> createState() => _StudentMoneyPageState();
+}
+
+class _StudentMoneyPageState extends State<StudentMoneyPage> {
+  final _stats = ValueNotifier<List<AppHeroStat>>(const []);
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _stats.dispose();
+    super.dispose();
+  }
+
+  /// Every payment as a file (the app's export sheet).
+  Future<void> _statement() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final rows = <PaymentRow>[];
+      for (var page = 1; page <= 20; page++) {
+        final p = await myPayments(EntityListQuery(page: page, size: 100));
+        rows.addAll(p.items);
+        if (page >= p.pages) break;
+      }
+      if (!mounted) return;
+      final e = entityPaymentExport();
+      await showAppExportSheet(
+        context,
+        bilingualExport(() => AppTableExport(
+              id: 'student.payments',
+              title: 'md_p7_payments_subscriptions'.tr,
+              columns: entityPaymentExport().columns,
+              rows: [for (final r in rows) e.row(r)],
+            )),
+      );
+    } catch (e) {
+      showAppNotice(ApiException.from(e).message, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => _TwoListsPage(
+        stats: _stats,
+        headAction: AppIconButton(
+          key: const ValueKey('student_payments.statement'),
+          icon: Icons.file_download_outlined,
+          tooltip: 'w3_statement'.tr,
+          onHero: true,
+          onPressed: _busy ? null : _statement,
+        ),
         pageKey: 'student_payments',
         title: 'md_p7_payments_subscriptions'.tr,
-        tabs: [AppTabItem('md_sec_payments'.tr), AppTabItem('md_sec_subscriptions'.tr)],
-        builder: (context, tab, me) => tab == 0
-            ? EntityListPage<PaymentRow>(config: studentPaymentsList(me))
-            : EntityListPage<SubscriptionRow>(config: studentSubscriptionsList(me)),
+        tabs: [AppTabItem('md_sec_payments'.tr), AppTabItem('md_sec_subscriptions'.tr), AppTabItem('w3_tab_left'.tr)],
+        builder: (context, tab, me) => switch (tab) {
+          0 => EntityListPage<PaymentRow>(
+              config: studentPaymentsList(onSummary: (s) {
+                if (mounted) _stats.value = paymentStats(s);
+              }),
+            ),
+          1 => EntityListPage<SubscriptionRow>(config: studentSubscriptionsList(me)),
+          _ => EntityListPage<EnrollmentRow>(config: studentLeftCoursesList(me)),
+        },
       );
 }

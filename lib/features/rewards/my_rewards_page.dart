@@ -44,6 +44,8 @@ import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/view_as_state.dart';
 import '../../design/app_async.dart';
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_widgets.dart' show enrollMoney;
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show currencySymbolFor;
 
 String couponsCountText(int n) => countText(n,
     ar1: 'قسيمة واحدة', ar2: 'قسيمتان', arFew: '$n قسائم', arMany: '$n قسيمة', en1: '1 coupon', en: '$n coupons');
@@ -361,6 +363,8 @@ class MyRewardsView extends StatelessWidget {
                   if (couponsShown) AppHeroStat(value: appNumber(sections['active']!.where((c) => !c.lockedAt(now)).length), label: 'c1_rw_usable'.tr),
                   if (referral != null) AppHeroStat(value: appNumber(referral.qualified), label: 'c1_rw_friends'.tr),
                   if (!championsOff()) AppHeroStat(value: appNumber(data.wins.length), label: 'c1_rw_wins'.tr),
+                  if ((data.savedAmount ?? 0) > 0)
+                    AppHeroStat(value: enrollMoney(data.savedAmount!, currencySymbolFor(data.savedCurrency)), label: 'w3_saved'.tr),
                 ],
         ),
         width: AppWidth.wide,

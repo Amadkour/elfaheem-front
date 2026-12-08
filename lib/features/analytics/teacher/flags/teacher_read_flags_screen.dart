@@ -30,6 +30,9 @@ class TeacherFlagItem {
   final int questionId;
   final int examId;
   final String examName;
+
+  /// The exam's lesson; null when it has none.
+  final String? lessonName;
   final String title;
   final List<String> options;
   final String? correctAnswer;
@@ -67,12 +70,14 @@ class TeacherFlagItem {
     required this.students,
     this.studentsTotal,
     this.shares,
+    this.lessonName,
   });
 
   factory TeacherFlagItem.fromJson(Map<String, dynamic> j) => TeacherFlagItem(
     questionId: (j['question_id'] as num).toInt(),
     examId: (j['exam_id'] as num?)?.toInt() ?? 0,
     examName: j['exam_name'] as String? ?? '',
+    lessonName: (j['lesson_name'] as String?)?.trim().isEmpty ?? true ? null : (j['lesson_name'] as String).trim(),
     title: j['title'] as String? ?? '',
     options: (j['options'] as List? ?? []).map((o) => o.toString()).toList(),
     correctAnswer: j['correct_answer'] as String?,
@@ -348,6 +353,7 @@ class _FlagCardState extends State<_FlagCard> {
           Expanded(
             child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
               AppStatusBadge(label: item.examName, tone: AppTone.brand),
+              if (item.lessonName case final String lesson) AppStatusBadge(label: lesson, tone: AppTone.info),
               AppStatusBadge(label: tx('tflag_max_tries', {'n': appNumber(item.maxWrongTries)}), tone: AppTone.neutral),
               AppStatusBadge(label: tx('tflag_avg_tries', {'n': appNumber(item.avgWrongTries, decimals: 1)}), tone: AppTone.neutral),
             ]),

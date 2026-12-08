@@ -551,6 +551,8 @@ class AppNavigator {
       case 'profile': // the account tab (N10: '/profile' used to open the edit-account form)
       case 'my_courses':
       case 'games': // V5 E4d: a come-back nudge (link {module: games}) → the student's Games tab
+      case 'store': // "tell me when" (core/notify_me.dart): buying is open again / a Quran teacher is available
+      case 'quran':
       // These are tabs inside the dashboards: pop to the root and ask the AppShell to switch (the shell then shows
       // that tab's root page, D-081).
         root.popUntil((r) => r.isFirst);

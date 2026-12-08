@@ -987,6 +987,15 @@ class _QuestionEditorFormState extends State<QuestionEditorForm> with _Controlle
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(onPressed: () => setState(() => d.blanks.add(TextItem())), icon: const Icon(Icons.add_rounded), label: Text(t('إضافة فراغ', 'Add a blank'))),
           ),
+          AppSwitchTile(
+            key: const ValueKey('blank.bank'),
+            title: t('يختار الطالب من كلمات', 'The student picks from words'),
+            subtitle: t('تظهر الإجابة الأولى لكل فراغ مع كلماتك الإضافية بترتيب مختلف', 'The first answer of each blank and your extra words show in another order'),
+            value: d.bankOn,
+            onChanged: (v) => setState(() => d.bankOn = v),
+          ),
+          if (d.bankOn)
+            AppField(controller: ctl('bankx', d.bankExtra), label: t('كلمات إضافية مفصولة بفواصل', 'Extra words, comma separated'), onChanged: (v) => d.bankExtra = v),
           _partial(d.blankPartial, [('per_blank', t('لكل فراغ درجته', 'Per blank')), ('none', t('كل شيء أو لا شيء', 'All or nothing'))], (v) => d.blankPartial = v),
         ];
       case 'matching':

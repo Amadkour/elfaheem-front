@@ -18,6 +18,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseSubjectCover, courseSubjectKeyOf;
 import 'package:flutter_education_app/features/profile/public_profile/public_profile.dart';
+import 'package:flutter_education_app/features/teachers/anon_reviews.dart';
 
 class TeacherPublicCard extends StatelessWidget {
   const TeacherPublicCard({super.key, required this.profile, required this.replyTime, this.onOpenCourse});
@@ -161,6 +162,12 @@ class TeacherPublicCard extends StatelessWidget {
                     if (courses != null && months != null) const SizedBox(height: AppSpace.lg),
                     ?months,
                   ],
+                ],
+                if (p.reviews.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.lg),
+                  Semantics(header: true, child: Text('w3_reviews'.tr, style: AppType.section(context))),
+                  const SizedBox(height: AppSpace.sm),
+                  AnonReviewList(p.reviews),
                 ],
               ]),
             ),

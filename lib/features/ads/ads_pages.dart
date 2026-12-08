@@ -539,7 +539,7 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
                 },
               ),
               AppSpace.gapSm,
-              _AdCost(cost: quote?['cost'], days: days),
+              _AdCost(cost: quote?['cost'], days: days, currency: quote?['currency']),
             ] else
             Row(children: [
               Expanded(
@@ -686,9 +686,9 @@ class _AdDuration extends StatelessWidget {
 
 /// The cost of the run, from the server's quote (null while it is on its way).
 class _AdCost extends StatelessWidget {
-  const _AdCost({required this.cost, required this.days});
+  const _AdCost({required this.cost, required this.days, this.currency});
 
-  final Object? cost;
+  final Object? cost, currency;
   final int days;
 
   @override
@@ -703,10 +703,10 @@ class _AdCost extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text('ads_cost'.tr, style: AppType.meta(context).copyWith(color: tone.ink)),
             if (n != null && days > 0)
-              Text(trp('ads_cost_line', {'days': appNumber(days), 'price': appNumber(n / days, decimals: 2)}), style: AppType.meta(context)),
+              Text(trp('ads_cost_line', {'days': appNumber(days), 'price': supAdMoney(n / days, currency)}), style: AppType.meta(context)),
           ]),
         ),
-        Text(n == null ? '…' : appNumber(n, decimals: 2), style: AppType.figure(context).copyWith(color: tone.ink)),
+        Text(n == null ? '…' : supAdMoney(n, currency), style: AppType.figure(context).copyWith(color: tone.ink)),
       ]),
     );
   }
@@ -1183,8 +1183,8 @@ class _AdTerms extends StatelessWidget {
         const SizedBox(width: AppSpace.xs),
         Expanded(
           child: Text(
-              t('السعر ${price is num ? appNumber(price) : price} لليوم${settings['requires_approval'] == true ? '، ويراجع فريق المنصة كل إعلان' : ''}',
-                  'Price ${price is num ? appNumber(price) : price} per day${settings['requires_approval'] == true ? ', every ad is reviewed' : ''}'),
+              t('السعر ${price is num ? supAdMoney(price, settings['currency']) : price} لليوم${settings['requires_approval'] == true ? '، ويراجع فريق المنصة كل إعلان' : ''}',
+                  'Price ${price is num ? supAdMoney(price, settings['currency']) : price} per day${settings['requires_approval'] == true ? ', every ad is reviewed' : ''}'),
               style: AppType.label(context).copyWith(color: tone.ink)),
         ),
       ]),
@@ -1233,7 +1233,7 @@ class _TeacherAdTile extends StatelessWidget {
         AppStatusBadge(label: kind, tone: AppTone.neutral, dense: true),
         if (cost is num && cost > 0)
           AppStatusBadge(
-              label: appNumber(cost),
+              label: supAdMoney(cost, ad['currency']),
               icon: ad['paid'] == true ? Icons.check_circle_rounded : Icons.payments_rounded,
               tone: ad['paid'] == true ? AppTone.success : AppTone.warning,
               dense: true),

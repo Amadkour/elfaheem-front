@@ -57,6 +57,7 @@ class StoreItemsPane extends StatefulWidget {
 
 class StoreItemsPaneState extends State<StoreItemsPane> {
   List<StoreManageItem> _items = const [];
+  List<Map<String, dynamic>> _income = const [];
   bool _loading = true;
   String? _error;
   String? _status;
@@ -75,7 +76,10 @@ class StoreItemsPaneState extends State<StoreItemsPane> {
     setState(() {
       _loading = false;
       _error = err;
-      if (page != null) _items = page.items;
+      if (page != null) {
+        _items = page.items;
+        _income = page.income;
+      }
       // the teacher's page opens on its first item, so the editor beside the list is never an empty box
       if (widget.teacherHero && _openId == null && !_creating && _items.isNotEmpty) _openId = _items.first.id;
     });
@@ -130,6 +134,11 @@ class StoreItemsPaneState extends State<StoreItemsPane> {
                   AppHeroStat(value: appNumber(_items.length), label: t('عناصر', 'Items')),
                   AppHeroStat(value: appNumber(published), label: t('منشورة', 'Published')),
                   AppHeroStat(value: appNumber(sold), label: t('نسخة مباعة', 'Copies sold')),
+                  if (_income.isNotEmpty)
+                    AppHeroStat(
+                      value: [for (final x in _income.take(2)) finMoney(asDouble(x['amount']), '${x['currency'] ?? ''}')].join(' + '),
+                      label: t('دخل المتجر', 'Store income'),
+                    ),
                 ],
         );
         final list = AppCard(

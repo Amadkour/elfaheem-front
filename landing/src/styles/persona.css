@@ -2609,3 +2609,18 @@
   .pp-crow__tt { flex: 1 1 100%; }
   .pp-crow__e { flex: 1 1 100%; justify-content: space-between; }
 }
+
+/* ---------- the landing editor (content/landing-content.js): held back until the saved words are in; a hidden section ---------- */
+.lc-wait #pp-main,
+.lc-wait .pp-foot {
+  visibility: hidden;
+}
+#pp-main > [data-off] {
+  display: none !important;
+}
+/* a section with no space of its own above it, right after a white band (its neighbours in between may be hidden) */
+#pp-main > .pp-band:not([hidden], [data-off]) + .pp-sec-b,
+#pp-main > .pp-band:not([hidden], [data-off]) + :is([hidden], [data-off]) + .pp-sec-b,
+#pp-main > .pp-band:not([hidden], [data-off]) + :is([hidden], [data-off]) + :is([hidden], [data-off]) + .pp-sec-b {
+  padding-top: clamp(48px, 6.5vw, 88px);
+}
