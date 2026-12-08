@@ -566,6 +566,10 @@ class PaTrendBars extends StatelessWidget {
       if (hasExams) ('exam_avg', 'pl_trend_exam_avg'.tr, kit.warn.color, (double x) => appPercent(x.round())),
     ];
     final tops = [for (final s in series) s.$1 == 'exam_avg' ? 100.0 : points.fold<double>(0, (a, p) => math.max(a, v(p, s.$1)))];
+    // a period with nothing in it says so, instead of drawing an empty chart
+    if (points.every((p) => series.every((s) => v(p, s.$1) <= 0))) {
+      return Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.md), child: Text('pl_no_activity'.tr, style: AppType.meta(context)));
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xxs, children: [for (final s in series) _Legend(color: s.$3, label: s.$2)]),
       const SizedBox(height: AppSpace.md),
