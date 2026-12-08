@@ -7,7 +7,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/core/api_error_text.dart' show contentWhyText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/hubs/admin_content.dart';
 
@@ -53,7 +52,7 @@ class ContentImportPageState extends State<ContentImportPage> with BankImportFlo
               row: e.row,
               text: [
                 if (e.field.isNotEmpty) contentFieldName(e.field),
-                e.why == 'json_only' ? 'cm_json_only'.tr : contentWhyText(e.why),
+                e.why == 'json_only' ? 'cm_json_only'.tr : contentImportWhyText(e.field, e.why, e.allowed),
               ].join(': '),
             ),
         ],

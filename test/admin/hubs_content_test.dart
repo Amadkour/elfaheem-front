@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/core/api_error_text.dart' show contentWhyText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_providers.dart' show AdminPendingPayoutsProvider;
 import 'package:flutter_education_app/features/admin/admin_services_hub.dart';
@@ -111,6 +112,13 @@ Future<void> _close(WidgetTester t) async {
 }
 
 void main() {
+  test('an import pick that holds none of its values lists them in words and as typed', () {
+    AppConfig.lang = 'en';
+    expect(contentImportWhyText('status', 'unknown', const ['draft', 'approved']), allOf(contains('draft'), contains('approved'), startsWith(contentWhyText('unknown'))));
+    expect(contentImportWhyText('kind', 'unknown', const []), contentWhyText('unknown'));
+    expect(contentImportWhyText('kind', 'empty', const ['a']), contentWhyText('empty'));
+  });
+
   Finder key(String k) => find.byKey(ValueKey(k));
 
   group('layout', () {

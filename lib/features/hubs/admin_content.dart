@@ -68,7 +68,7 @@ class ContentRow {
   ReminderHadith? get hadith => ReminderHadith.parse(raw['hadith']);
 }
 
-typedef ContentImportError = ({int row, String field, String why});
+typedef ContentImportError = ({int row, String field, String why, List<String> allowed});
 
 /// An import's answer, the trial run and the real one alike.
 class ContentImport {
@@ -81,7 +81,7 @@ class ContentImport {
       ok: hubInt(m['ok']),
       created: hubInt(m['created']),
       pending: hubInt(m['pending']),
-      errors: [for (final e in hubMaps(m['errors'])) (row: hubInt(e['row']), field: hubStr(e['field']), why: hubStr(e['why']))],
+      errors: [for (final e in hubMaps(m['errors'])) (row: hubInt(e['row']), field: hubStr(e['field']), why: hubStr(e['why']), allowed: [for (final a in (e['allowed'] is List ? e['allowed'] as List : const [])) '$a'])],
       preview: [for (final r in hubMaps(m['preview'])) ContentRow(r)],
     );
   }

@@ -67,6 +67,19 @@ String contentFieldName(String field) {
   return contentWord('cm_f_$f', f);
 }
 
+/// An import row the file got wrong, in words. A pick that holds none of its values lists them: the word to read, and
+/// what to type in the file when that differs ("Draft (type: draft)").
+String contentImportWhyText(String field, String why, List<String> allowed) {
+  final base = contentWhyText(why);
+  if (why != 'unknown' || allowed.isEmpty) return base;
+  final f = field.replaceAll(RegExp(r'\[\d+\]'), '').split('.').first;
+  final list = [
+    for (final a in allowed)
+      if (contentWord('cm_v_${f}_$a', a) case final w when w != a) '$w (${t('اكتب', 'type')}: $a)' else a,
+  ];
+  return '$base: ${list.join(t('، ', ', '))}';
+}
+
 /// Hadith reminders and tajweed notes: only a second person makes them live.
 bool contentNeedsReader(ContentBank b, Map<String, dynamic> row) =>
     b == ContentBank.reminders && row['kind'] == 'hadith' || b == ContentBank.quranNotes && row['kind'] == 'tajweed';

@@ -9,6 +9,7 @@ import 'package:flutter_education_app/features/games/admin/v4/editors/item_previ
 import 'package:flutter_education_app/features/games/admin/v4/hadith_picker.dart';
 import 'package:flutter_education_app/features/games/admin/v4/items_api.dart';
 import 'package:flutter_education_app/features/games/admin/v4/quran_picker.dart';
+import 'package:flutter_education_app/features/games/admin/v4/topic_names.dart';
 import 'package:flutter_education_app/features/games/admin/v4/reciters_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -60,6 +61,34 @@ void main() {
     await tester.pump();
     expect((jlistOf(out!['body'], 'options')).length, 3);
     await tester.binding.setSurfaceSize(null);
+  });
+
+  testWidgets('stages, country and source: shown, edited, and left alone when untouched', (tester) async {
+    Json? out;
+    final item = {..._item('mcq'), 'stages': ['primary'], 'country': 'EG', 'source_ref': 'كتاب'};
+    await tester.binding.setSurfaceSize(const Size(900, 1800));
+    await tester.pumpWidget(layoutHost(SingleChildScrollView(
+      child: ItemEditorForm(item: item, subjects: _subjects, onChanged: (v) => out = v, onPickQuran: () {}, onPickHadith: () {}),
+    )));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(out, isNull);                                              // showing them changes nothing
+    final chip = find.byKey(const ValueKey('stage_middle'));
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pump();
+    expect(out!['stages'], ['primary', 'middle']);
+    expect(out!['country'], 'EG');
+    expect(out!['source_ref'], 'كتاب');
+    await tester.binding.setSurfaceSize(null);
+  });
+
+  test('no stage chosen sends every stage; a topic code gets a readable name', () {
+    AppConfig.lang = 'en';
+    expect(topicName('inventions'), 'Inventions');
+    expect(topicName('nothing_listed'), 'nothing_listed');
+    expect(topicHelper('nothing_listed'), isNull);
+    AppConfig.lang = 'ar';
+    expect(topicName('inventions'), 'الاختراعات');
   });
 
   testWidgets('bank: rows, filters, bulk bar, empty', (tester) async {

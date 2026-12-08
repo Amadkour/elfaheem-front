@@ -24,6 +24,7 @@ import 'package:flutter_education_app/features/games/admin/v4/editors/ed_kit.dar
 import 'package:flutter_education_app/features/games/admin/v4/editors/item_editor.dart';
 import 'package:flutter_education_app/features/games/admin/v4/import_wizard.dart' show GamesImportPage;
 import 'package:flutter_education_app/features/games/admin/v4/items_api.dart';
+import 'package:flutter_education_app/features/games/admin/v4/topic_names.dart';
 import 'package:flutter_education_app/features/hubs/admin_content.dart' show contentManagerOff;
 
 /// The bank's filters; null = any.
@@ -365,7 +366,7 @@ class _TopicField extends StatelessWidget {
   final ValueChanged<String> onChanged;
 
   @override
-  Widget build(BuildContext context) => EdText(label: t('الموضوع', 'Topic'), value: value, onChanged: onChanged);
+  Widget build(BuildContext context) => EdText(label: t('الموضوع', 'Topic'), value: value, helper: topicHelper(value), onChanged: onChanged);
 }
 
 class BankRow extends StatelessWidget {
@@ -391,6 +392,7 @@ class BankRow extends StatelessWidget {
         AppStatusBadge(label: t('صعوبة ${appDigits('${item['difficulty']}')}', 'Difficulty ${item['difficulty']}'), dense: true),
         if (itemLangName(item['lang']) case final l?) AppStatusBadge(label: l, dense: true),
         if (subject != null) AppStatusBadge(label: '${ar ? subject['name_ar'] : subject['name_en']}', tone: AppTone.brand, dense: true),
+        if (topicName('${item['topic'] ?? ''}') case final n when n.isNotEmpty) AppStatusBadge(label: n, dense: true),
       ],
       line: itemAnswerLine(item),
       end: AppIconButton(icon: Icons.delete_outline_rounded, tooltip: t('حذف', 'Delete'), onPressed: onDelete),
