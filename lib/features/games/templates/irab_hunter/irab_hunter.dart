@@ -468,9 +468,10 @@ class _IrabHunterGameState extends State<IrabHunterGame> {
     final w = _r.words[_pending];
     final right = _r.caseOf(_pending);
     return _sheet(sf, const ValueKey('case-panel'), t('ما حركة إعراب «${w.text}»؟', 'What is the case ending of «${w.text}»?'), [
-      for (final c in _r.casesFor(_pending))
+      for (final (i, c) in _r.casesFor(_pending).indexed)
         StageTile(
           key: ValueKey('case-$c'),
+          digit: i + 1,
           surface: sf,
           minHeight: AppTouch.primary,
           state: c == _wrongCase
@@ -491,6 +492,7 @@ class _IrabHunterGameState extends State<IrabHunterGame> {
       for (var b = 0; b < _r.buckets.length; b++)
         StageTile(
           key: ValueKey('pick-$b'),
+          digit: b + 1,
           surface: sf,
           minHeight: AppTouch.primary,
           semanticsLabel: _r.buckets[b],
@@ -530,7 +532,8 @@ class _IrabHunterGameState extends State<IrabHunterGame> {
             id: k,
             text: r.words[k].text,
             used: _placed.containsKey(k) || (k == _wrongTok && _wrongSlot >= 0),
-            hint: k == _sel || (k == _hintTok && _pending < 0),
+            hint: k == _hintTok && _pending < 0,
+            picked: k == _sel,
           ),
     ];
     final sheet = _pending >= 0
@@ -554,7 +557,8 @@ class _IrabHunterGameState extends State<IrabHunterGame> {
               slots: slots,
               tray: tray,
               onDrop: _drop,
-              onTapToken: _onTap,
+              // the case panel is open: only its tiles are in play
+              onTapToken: _pending >= 0 ? null : _onTap,
               shakeSlot: _wrongSlot,
               shakeNonce: _shake,
               textDirection: dir,

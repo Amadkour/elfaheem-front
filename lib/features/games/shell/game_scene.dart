@@ -20,6 +20,7 @@ import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
+import 'package:flutter_education_app/features/games/bases/stage_keys.dart';
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 
 /// The AgeTheme that paints the server's game theme [key] (null / unknown = sea, the design's default scene).
@@ -171,7 +172,11 @@ class GameHudPill extends StatelessWidget {
       button: true,
       label: semantics,
       excludeSemantics: semantics != null,
-      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: pill),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: StageFocus(onTap: onTap, release: true, radius: h / 2, child: pill),
+      ),
     );
   }
 }

@@ -380,7 +380,8 @@ class _DragPlaceGameState extends State<DragPlaceGame> {
           quran: quran,
           image: _pieceImage(k),
           used: _placed.containsKey(k) || (k == _wrongTok && _wrongSlot >= 0),
-          hint: k == _hintTok || k == _picked,
+          hint: k == _hintTok,
+          picked: k == _picked,
         ),
     ];
     final card = Container(

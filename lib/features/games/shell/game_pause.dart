@@ -1,8 +1,9 @@
 // lib/features/games/shell/game_pause.dart — the pause sheet and the "leave the round?" question (v5 G1, review
 // findings 5 and 10). Kit parts only: `showAppSheet` + `AppSheetContent`, `AppSwitchTile`, `AppButton`, `appConfirm`.
 //
-//   showGamePauseSheet   Resume / Hide this question (a student, Hubs U2) / Start again / End the round, with the Sound and Vibration switches of this device
-//                        (`GameFeedback.muted`, `GameFeedback.hapticsOn`). Closing the sheet any other way is Resume.
+//   showGamePauseSheet   Resume / Hide this question (a student, Hubs U2) / Start again / End the round, with the Effects,
+//                        Music and Vibration switches of this device (`GameFeedback.muted`, `musicOn`, `hapticsOn`).
+//                        Closing the sheet any other way is Resume.
 //   GamePauseSheet       the sheet's content with plain values (the layout harness pumps it)
 //   confirmLeaveRound    the back guard's question; true = leave
 //
@@ -101,18 +102,30 @@ class GamePauseSheet extends StatelessWidget {
           ],
           const SizedBox(height: AppSpace.sm),
         ]),
-        if (!gameSoundsOff())
+        if (!gameSoundsOff()) ...[
           row(ValueListenableBuilder<bool>(
             valueListenable: fb.muted,
             builder: (context, muted, _) => AppSwitchTile(
               key: const ValueKey('games.pause.sound'),
-              title: translate('v5_game_sound'),
-              glyph: 'sound',
+              title: 'hub_games_effects'.tr,
+              glyph: 'sparkle',
               value: !muted,
               onChanged: (on) => fb.setMuted(!on),
               padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
             ),
           )),
+          row(ValueListenableBuilder<bool>(
+            valueListenable: fb.musicOn,
+            builder: (context, on, _) => AppSwitchTile(
+              key: const ValueKey('games.pause.music'),
+              title: 'hub_games_music'.tr,
+              glyph: 'sound',
+              value: on,
+              onChanged: fb.setMusic,
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+            ),
+          )),
+        ],
         if (showHaptics ?? gameTouchLikely())
           row(ValueListenableBuilder<bool>(
             valueListenable: fb.hapticsOn,

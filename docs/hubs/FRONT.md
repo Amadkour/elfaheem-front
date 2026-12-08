@@ -31,6 +31,10 @@ never throw on a missing field. Errors: `apiErrorText(ApiException.from(e))` has
   clears it.
 - The five hub templates are registered (`templates/register_all.dart`) and the app sends `v=5` (`kGamesAppVersion`).
   `quiz_rush` plays on its own `RushSession`: its clock is fractional, starts half full and stands still between questions.
+- Keys (U8): a widget the player presses is a `StageTap`, or a `StageFocus` round one that has its own tap, inside `StageFrame`
+  (`bases/stage_keys.dart`): `digit:` = its number key, `enter: true` = pressed by Enter while nothing is marked. A Flame game reads `GameInput`.
+- Sound (U8): `GameFeedback.muted` is the effects only, `musicOn` the music; a game with its own effects asks `soundAllowed()`
+  and plays through `gameEffectVoice(asset)`. `kRetiredEngines` (classic `memory`) are not offered, but old levels still open.
 
 ## Quran (U3a, U3b)
 - Reader: `surahs()`, `surah(n, from:, to:, reciter:)`, `page(p)`, `juz(n)`. Show `text` / `words` exactly as sent, the

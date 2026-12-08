@@ -12,6 +12,9 @@
 // amber shimmer, a line "try again", and the AYAH REPLAYS so the right word is heard. The reciter quick switch sits in the
 // header card, as in Verse Builder. Quran text is drawn only with `quranTextStyle` (laid out once in the Flame scene).
 //
+// Keys (Hubs U8): the arrows walk the open stars by their place on the screen, Enter / Space reach the marked one (two of them
+// join a pair: after the first the mark jumps to the other side) and skip the drawing.
+//
 // Input: one finger drags from star to star, or taps them one by one (no drag needed). Every try is reported as the first try
 // of its unit only (`[slot, token]` / `[a index, b index]`); a retry is local.
 library;
@@ -28,6 +31,7 @@ import 'package:flutter_education_app/features/games/bases/stage_kit.dart';
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/flame_host.dart';
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
+import 'package:flutter_education_app/features/games/core/game_input.dart';
 import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart';
@@ -88,6 +92,7 @@ class ConstellationViewState extends State<ConstellationView> {
   bool _ready = false;
   int? _pointer;
   final GlobalKey _stack = GlobalKey(), _card = GlobalKey();
+  late final GameInput _input = GameInput(calm: _calm)..addEventListener(_onInput);
 
   GameSession get s => widget.session;
   ConstellationGame get game => _game!;
@@ -116,8 +121,29 @@ class ConstellationViewState extends State<ConstellationView> {
   @override
   void dispose() {
     s.removeListener(_onSession);
+    _input.dispose();
     unawaited(GameAudio.instance.stopRecitation());
     super.dispose();
+  }
+
+  void _onInput(GameInputEvent e) {
+    if (!e.down) return;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    switch (e.action) {
+      case GameAction.left:
+        game.moveFocus(const Offset(-1, 0), rtl: rtl);
+      case GameAction.right:
+        game.moveFocus(const Offset(1, 0), rtl: rtl);
+      case GameAction.up:
+        game.moveFocus(const Offset(0, -1), rtl: rtl);
+      case GameAction.down:
+        game.moveFocus(const Offset(0, 1), rtl: rtl);
+      case GameAction.confirm:
+      case GameAction.fire:
+        if (!game.chooseFocused()) game.moveFocus(Offset.zero, rtl: rtl);
+      case GameAction.pause:
+        break;
+    }
   }
 
   void _onSession() {
@@ -263,11 +289,16 @@ class ConstellationViewState extends State<ConstellationView> {
               _pointer = null;
               game.pointerCancel();
             },
-            child: FlameHost(
+            child: GameInputSurface(
+              input: _input,
+              session: s,
+              pointerFires: false,
+              child: FlameHost(
               game: game,
               session: s,
               semanticLabel: t('كوكبة: صل النجوم بالترتيب الصحيح', 'Constellation: join the stars in the right order'),
               onReduceMotion: (v) => game.reduceMotion = v,
+              ),
             ),
           ),
         ),

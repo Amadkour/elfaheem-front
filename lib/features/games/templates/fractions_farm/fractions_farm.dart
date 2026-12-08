@@ -24,6 +24,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show appMotionOff;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/bases/question_stage.dart' show StageClosing;
+import 'package:flutter_education_app/features/games/bases/stage_keys.dart';
 import 'package:flutter_education_app/features/games/bases/stage_kit.dart';
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/game_character.dart';
@@ -442,7 +443,12 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
     final can = _canCheck;
     return SizedBox(
       height: AppTouch.primary,
-      child: FilledButton(
+      child: StageFocus(
+        onTap: can ? _check : null,
+        enter: true,
+        radius: sf.radius,
+        child: ExcludeFocus(
+          child: FilledButton(
         key: const ValueKey('ff-check'),
         style: FilledButton.styleFrom(
           backgroundColor: sf.accent,
@@ -452,6 +458,8 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
         ),
         onPressed: can ? _check : null,
         child: Text(task.isOp ? t('تحقّق', 'Check') : t('احصد', 'Harvest'), style: appText(17, w: FontWeight.w700, c: can ? sf.paper : sf.ink.withValues(alpha: 0.5))),
+          ),
+        ),
       ),
     );
   }
@@ -733,6 +741,12 @@ class _FarmBoardState extends State<FarmBoard> with TickerProviderStateMixin {
           child: Stack(children: [
             RepaintBoundary(child: CustomPaint(size: size, painter: FarmGroundPainter(shape: sc.shape, geo: geo, colors: _colors))),
             RepaintBoundary(child: CustomPaint(size: size, painter: painter)),
+            // the keyboard's marks, one in the middle of each part
+            for (var k = 0; k < sc.d; k++)
+              Positioned.fromRect(
+                rect: Rect.fromCircle(center: geo.centreOf(k), radius: AppIconSize.sm),
+                child: StageFocus(onTap: () => widget.onSlice(k), digit: k + 1, radius: AppIconSize.sm, child: const SizedBox.expand()),
+              ),
           ]),
         ),
       );

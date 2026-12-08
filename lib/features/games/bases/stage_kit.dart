@@ -8,6 +8,7 @@
 //                       (calm: never red; a wrong answer is a soft amber)
 //   StageTile           a big tactile answer tile: a solid edge that presses in, states idle / selected / correct /
 //                       wrong / dim / hint, light haptics
+//   (both are pressed with the keyboard too: stage_keys.dart, which StageFrame puts around every round)
 //   StageReact          a bump (right) or a shake (wrong) on a counter change; nothing moves under Reduce motion
 //   StageProgress       the slim progress bar + "3 / 8" of a round
 //   StageListenButton   plays an item's recitation; StageReciterSwitch the quick reciter switch (CONTRACT §9)
@@ -33,6 +34,8 @@ import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart' show MechanicKind;
 import 'package:flutter_education_app/features/games/shell/game_shell.dart' show GameSessionShell;
 import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
+
+import 'stage_keys.dart';
 
 final RegExp _arabic = RegExp(r'[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]');
 
@@ -174,6 +177,8 @@ class StageTile extends StatefulWidget {
     this.minHeight = AppTouch.primary + 8,
     this.semanticsLabel,
     this.expand = true,
+    this.digit,
+    this.enter = false,
   });
 
   final Widget child;
@@ -188,6 +193,10 @@ class StageTile extends StatefulWidget {
 
   /// The label fills the tile (a list of answers); false = the tile is as wide as its label (a word in a wrap).
   final bool expand;
+
+  /// The number key of the tile, and whether Enter presses it while nothing is marked ([StageFocus]).
+  final int? digit;
+  final bool enter;
 
   @override
   State<StageTile> createState() => _StageTileState();
@@ -250,6 +259,11 @@ class _StageTileState extends State<StageTile> {
         ]),
       ),
     );
+    void press() {
+      GameFeedback.instance.vibrate(GameHaptic.select);
+      widget.onTap!();
+    }
+
     return Semantics(
       button: widget.onTap != null,
       label: widget.semanticsLabel,
@@ -260,13 +274,14 @@ class _StageTileState extends State<StageTile> {
         onPointerCancel: (_) => _set(false),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap == null
-              ? null
-              : () {
-                  GameFeedback.instance.vibrate(GameHaptic.select);
-                  widget.onTap!();
-                },
-          child: Padding(padding: EdgeInsets.only(bottom: e), child: tile),
+          onTap: widget.onTap == null ? null : press,
+          child: StageFocus(
+            onTap: widget.onTap == null || st == StageTileState.dim ? null : press,
+            digit: widget.digit,
+            enter: widget.enter,
+            radius: sf.radius,
+            child: Padding(padding: EdgeInsets.only(bottom: e), child: tile),
+          ),
         ),
       ),
     );
@@ -300,7 +315,8 @@ class StageListenButton extends StatelessWidget {
       builder: (context, playing, _) => Semantics(
         button: true,
         label: t('استمع', 'Listen'),
-        child: GestureDetector(
+        child: StageTap(
+          radius: AppTouch.min / 2,
           onTap: () {
             GameFeedback.instance.vibrate(GameHaptic.select);
             onPressed();
@@ -418,7 +434,8 @@ class _StageReciterSwitchState extends State<StageReciterSwitch> {
     return Semantics(
       button: true,
       label: t('تغيير القارئ', 'Change the reciter'),
-      child: GestureDetector(
+      child: StageTap(
+        radius: AppTouch.min / 2,
         onTap: _open,
         child: Container(
           constraints: const BoxConstraints(minHeight: AppTouch.min),
@@ -490,7 +507,7 @@ class StageFrame extends StatelessWidget {
         theme: theme,
         child: SafeArea(
           // the shell's timer, lamp and pause sit on the painted sky
-          child: GameSessionShell(session: session, kinds: kinds, onHint: onHint, silent: silent, onScene: theme.onSky, fxUnder: fxUnder, child: child),
+          child: GameSessionShell(session: session, kinds: kinds, onHint: onHint, silent: silent, onScene: theme.onSky, fxUnder: fxUnder, child: StageKeys(session: session, child: child)),
         ),
       ),
     );
