@@ -13,6 +13,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
@@ -354,7 +355,7 @@ class _RevisionRunScreenState extends State<RevisionRunScreen> {
               padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(gradeRowName(r.row), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
-                Text('${i + 1} / ${_papers.length} · $status', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+                Text(appDigits('${i + 1} / ${_papers.length} · $status'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
               ]),
             ),
           ),

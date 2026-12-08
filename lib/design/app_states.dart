@@ -120,7 +120,11 @@ class AppEmpty extends StatelessWidget {
     this.onAction,
     this.actionIcon,
     this.tone = AppBlockTone.peach,
+    this.hot = false,
   });
+
+  /// The action is the forward button (orange) instead of the area's own.
+  final bool hot;
 
   final IconData icon;
   final String title;
@@ -143,15 +147,19 @@ class AppEmpty extends StatelessWidget {
         title: title,
         message: message,
         action: actionLabel != null && onAction != null
-            ? (bool phone) => AppButton.primary(label: actionLabel!, icon: actionIcon, onPressed: onAction, expand: phone)
+            ? (bool phone) => AppButton(
+                label: actionLabel!,
+                icon: actionIcon,
+                variant: hot ? AppButtonVariant.hot : AppButtonVariant.primary,
+                onPressed: onAction)
             : null,
         measure: _measure,
       );
 }
 
 /// The shared layout of the empty, error and success states (KIT_SPEC §5.9): the plate, the title in the section
-/// role, the message in body text at most [measure] wide, and the one action: full width on phones, hugging its
-/// label from 700 px. Centred in the free height; scrolls inside a box shorter than itself.
+/// role, the message in body text at most [measure] wide, and the one action, hugging its label at every
+/// width (`.k-empty .k-btn`). Centred in the free height; scrolls inside a box shorter than itself.
 class AppStateLayout extends StatelessWidget {
   const AppStateLayout({
     super.key,
@@ -211,7 +219,7 @@ class AppStateLayout extends StatelessWidget {
             ],
             if (action != null) ...[
               SizedBox(height: g ? kitActionGap : AppSpace.lg),
-              phone ? SizedBox(width: double.infinity, child: action!(true)) : action!(false),
+              action!(phone),
             ],
             if (secondary != null) ...[const SizedBox(height: AppSpace.xs), secondary!],
           ]),
@@ -243,7 +251,7 @@ class AppNeedsConnection extends StatelessWidget {
           action: onRetry == null
               ? null
               : (phone) => AppButton.secondary(
-                  label: AppConfig.lang == 'ar' ? 'أعد المحاولة' : 'Try again', onPressed: onRetry, expand: phone),
+                  label: AppConfig.lang == 'ar' ? 'أعد المحاولة' : 'Try again', onPressed: onRetry),
         ),
       );
 }
@@ -314,7 +322,7 @@ class AppErrorState extends StatelessWidget {
         action: onRetry == null
             ? null
             : (phone) =>
-                AppButton.secondary(label: 'retry'.tr, icon: Icons.refresh_rounded, onPressed: onRetry, expand: phone),
+                AppButton.secondary(label: 'retry'.tr, icon: Icons.refresh_rounded, onPressed: onRetry),
       ),
     );
   }
@@ -336,7 +344,11 @@ class AppSuccess extends StatefulWidget {
     this.onAction,
     this.burst,
     this.secondary,
+    this.hot = false,
   });
+
+  /// The action is the forward button (orange) instead of the area's own.
+  final bool hot;
 
   final String title;
   final String? message;
@@ -399,7 +411,11 @@ class _AppSuccessState extends State<AppSuccess> {
         titleStyle: AppType.pageTitle(context),
         message: w.message,
         action: w.actionLabel != null && w.onAction != null
-            ? (phone) => AppButton.primary(label: w.actionLabel!, onPressed: w.onAction, expand: phone)
+            ? (phone) => AppButton(
+                label: w.actionLabel!,
+                variant: w.hot ? AppButtonVariant.hot : AppButtonVariant.primary,
+                onPressed: w.onAction,
+                expand: phone)
             : null,
         secondary: w.secondary,
       ),

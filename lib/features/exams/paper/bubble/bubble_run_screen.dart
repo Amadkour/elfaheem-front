@@ -10,9 +10,11 @@ import 'dart:typed_data';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -662,7 +664,7 @@ class _BubbleKeyScreenState extends State<BubbleKeyScreen> {
             const SizedBox(height: AppSpace.xs),
             AppButton.ghost(
               label: q.voided ? t('استعادة السؤال', 'Restore the question') : t('إلغاء السؤال', 'Cancel the question'),
-              icon: q.voided ? Icons.undo_rounded : Icons.block_rounded,
+              icon: q.voided ? DirIcons.undo : Icons.block_rounded,
               expand: true,
               onPressed: () async {
                 final ok = await appConfirm(ctx, message: q.voided ? t('استعادة هذا السؤال وإعادة حساب النتائج؟', 'Restore this question and recalculate?') : t('إلغاء هذا السؤال وإعادة حساب نتائج الجميع؟', 'Cancel this question and recalculate everyone?'), danger: !q.voided);
@@ -739,7 +741,7 @@ class _BubbleKeyScreenState extends State<BubbleKeyScreen> {
               constraints: BoxConstraints(maxWidth: AppWidth.wide.max),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  Expanded(child: Text('$set / ${_questions.length} ${t('مدخلة', 'entered')}', style: AppType.section(context))),
+                  Expanded(child: Text(appDigits('$set / ${_questions.length} ${t('مدخلة', 'entered')}'), style: AppType.section(context))),
                   ParentComponent(
                     featureKey: kBubbleKeySheetFeature,
                     child: AppButton.ghost(label: t('من ورقة مظلّلة', 'From a marked sheet'), icon: Icons.document_scanner_rounded, onPressed: _busy ? null : _fromSheet),

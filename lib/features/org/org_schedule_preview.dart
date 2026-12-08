@@ -22,6 +22,7 @@ import 'org_schedule_insights.dart' show ActionOption;
 import 'org_schedule_reassign.dart' show ReassignMetrics, ReassignVersion;
 import 'org_v3.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 
 /// One fix as two versions. [regenerate] = a data change (nothing moves until the timetable is re-solved).
@@ -292,7 +293,7 @@ class ChangePreviewSheet extends StatelessWidget {
           label: Text(applyLabel ?? (p.afterWins ? t('تطبيق', 'Apply') : t('تطبيق رغم أنها أسوأ', 'Apply although it ranks worse'))),
           style: FilledButton.styleFrom(backgroundColor: p.afterWins ? null : c.warning),
         ),
-        OutlinedButton.icon(onPressed: onKeep, icon: const Icon(Icons.undo_rounded, size: AppIconSize.md), label: Text(t('إبقاء الوضع الحالي', 'Keep as it is'))),
+        OutlinedButton.icon(onPressed: onKeep, icon: const Icon(DirIcons.undo, size: AppIconSize.md), label: Text(t('إبقاء الوضع الحالي', 'Keep as it is'))),
       ]),
     ]);
   }

@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t, asMap;
@@ -263,7 +264,7 @@ class _TrimmedCard extends StatelessWidget {
             AppButton.ghost(
                 key: ValueKey('fit.restore.${x.questionId}'),
                 label: t('تراجع', 'Undo'),
-                icon: Icons.undo_rounded,
+                icon: DirIcons.undo,
                 onPressed: onRestore == null ? null : () => onRestore!(x.questionId)),
           ]),
       ]),
@@ -345,7 +346,7 @@ class BubbleFitChangesBody extends StatelessWidget {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Icon(x.restored ? Icons.undo_rounded : Icons.content_cut_rounded, size: AppIconSize.sm, color: appInk(context, x.restored ? c.primary : c.danger)),
+              child: Icon(x.restored ? DirIcons.undo : Icons.content_cut_rounded, size: AppIconSize.sm, color: appInk(context, x.restored ? c.primary : c.danger)),
             ),
             const SizedBox(width: AppSpace.xs),
             Expanded(child: Text(bubbleFitChangeLine(x, ar: ar), style: appText(14, w: FontWeight.w600, c: c.textDark, h: 1.4))),

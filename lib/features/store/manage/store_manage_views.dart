@@ -22,6 +22,7 @@ import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/edu_pickers.dart';
@@ -881,7 +882,7 @@ class _StoreOrdersBodyState extends State<StoreOrdersBody> {
             ? null
             : (context, r) => [
                   FinSquare(
-                    icon: Icons.undo_rounded,
+                    icon: DirIcons.undo,
                     tooltip: t('استرداد', 'Refund'),
                     onTap: rows[r].paymentId == null || (rows[r].refundable ?? 1) <= 0 ? null : () => widget.onRefund!(rows[r]),
                   ),

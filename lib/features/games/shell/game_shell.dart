@@ -977,14 +977,15 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
     if (wide) {
       return Padding(
         padding: pad,
-        child: Row(children: [
+        child: LayoutBuilder(
+          builder: (context, box) => Row(children: [
           pause,
           const SizedBox(width: AppSpace.sm - AppSpace.hair),
           Expanded(child: progress ?? const SizedBox.shrink()),
           const SizedBox(width: AppSpace.sm - AppSpace.hair),
           // the pills shrink before they overflow (a window just over a phone's width)
-          Flexible(
-            flex: 0,
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth * .75),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -992,7 +993,8 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
               ]),
             ),
           ),
-        ]),
+          ]),
+        ),
       );
     }
     return Padding(

@@ -20,6 +20,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appNumber, appPercent;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/utils/widget/paged_progress.dart';
@@ -439,7 +440,7 @@ class _HistoryTabState extends State<_HistoryTab> {
           final refunds = paymentRefundFigures(item);
           final can = asStr(item['status']) == 'completed' && asInt(item['id']) > 0 && (item['refundable_amount'] == null || (refunds.refundable ?? 0) > 0.0001);
           return [
-            FinSquare(icon: Icons.undo_rounded, tooltip: t('استرداد', 'Refund'), onTap: can ? () => _refund(context, p, item) : null),
+            FinSquare(icon: DirIcons.undo, tooltip: t('استرداد', 'Refund'), onTap: can ? () => _refund(context, p, item) : null),
           ];
         },
         cell: (context, r, c) {
@@ -1121,7 +1122,7 @@ class _PaymentCardState extends State<_PaymentCard> {
                 _miniChip(Icons.event_repeat_rounded, _planLabel(asStrOrNull(p['plan'])), AppTone.info),
               _miniChip(Icons.schedule_rounded, finAgo(asStrOrNull(p['created_at'])), AppTone.neutral),
               if (refunds.refunded > 0.0001)
-                _miniChip(Icons.undo_rounded, '${t('مسترد', 'Refunded')}: ${finMoney(refunds.refunded, currency)}', AppTone.warning),
+                _miniChip(DirIcons.undo, '${t('مسترد', 'Refunded')}: ${finMoney(refunds.refunded, currency)}', AppTone.warning),
               if (refunds.refunded > 0.0001 && refunds.refundable != null && refunds.refundable! > 0.0001)
                 _miniChip(Icons.account_balance_wallet_outlined,
                     '${t('قابل للاسترداد', 'Refundable')}: ${finMoney(refunds.refundable!, currency)}', AppTone.neutral),
@@ -1168,7 +1169,7 @@ class _PaymentCardState extends State<_PaymentCard> {
               alignment: AlignmentDirectional.centerStart,
               child: AppButton.secondary(
                 label: t('استرداد', 'Refund'),
-                icon: Icons.undo_rounded,
+                icon: DirIcons.undo,
                 onPressed: () => _refund(context, context.read<AdminFinanceProvider>(), p),
               ),
             ),

@@ -6,7 +6,8 @@
 //                             main action of a screen (one filled button above the fold on a student phone screen)
 //   AppButton.hot(...)        the forward button (gold, dark ink): only for the action that moves the student on
 //   AppButton.secondary(...)  card fill, the kit line, area ink    AppButton.tonal(...)   area tint, area ink
-//   AppButton.ghost(...)      a link: text only, area ink          AppButton.danger(...)  card, the kit error ink and edge
+//   AppButton.ghost(...)      card fill, the kit line, area ink    AppButton.danger(...)  card, the kit error ink and edge
+//   AppButton.link(...)       reads as a link: text only, area ink (`.k-link`), 4 px at the sides so it lines up with text
 //   AppButton.dangerFilled(...)  the solid danger fill, white label: ONLY the confirm of a destructive question (the
 //                             button that opens the question is `danger`)
 //   AppIconButton(icon: Icons.edit, tooltip: 'edit'.tr, onPressed: …, badge: 3)
@@ -38,12 +39,16 @@ import 'app_gradients.dart' show AppBrandLayer, AppGradientIcon;
 import 'app_motion_kit.dart';
 import 'kit_line_icons.dart' show KitLineIcon;
 import 'app_tokens.dart';
+import 'chrome_button.dart' show ChromeGhost;
 
 enum AppButtonVariant {
   primary,
   secondary,
   tonal,
   ghost,
+
+  /// Text only (`.k-link`): "take it all off", "show all".
+  link,
   danger,
 
   /// The confirm button of a destructive question (Tea1Courses / Tea1Home delete dialogs): the solid danger fill.
@@ -248,6 +253,30 @@ class AppButton extends StatefulWidget {
             expand: expand,
             tooltip: tooltip);
 
+  const AppButton.link({
+    Key? key,
+    required String label,
+    required AppAsyncCallback? onPressed,
+    IconData? icon,
+    String? glyph,
+    IconData? trailingIcon,
+    AppButtonSize size = AppButtonSize.md,
+    bool busy = false,
+    bool expand = false,
+    String? tooltip,
+  }) : this(
+            key: key,
+            label: label,
+            onPressed: onPressed,
+            icon: icon,
+            glyph: glyph,
+            trailingIcon: trailingIcon,
+            variant: AppButtonVariant.link,
+            size: size,
+            busy: busy,
+            expand: expand,
+            tooltip: tooltip);
+
   const AppButton.danger({
     Key? key,
     required String label,
@@ -388,7 +417,7 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
       AppButtonVariant.primary => set.btnFg,
       AppButtonVariant.danger => error.ink,
       AppButtonVariant.dangerFilled || AppButtonVariant.live => c.onHero,
-      AppButtonVariant.secondary || AppButtonVariant.tonal || AppButtonVariant.ghost => set.ink,
+      AppButtonVariant.secondary || AppButtonVariant.tonal || AppButtonVariant.ghost || AppButtonVariant.link => set.ink,
       _ => kit.hotFg,
     };
     if (disabled && filled) ink = c.textMedium;
@@ -430,6 +459,8 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
         // K1: `.k-btn.ghost` = white, 1.5 line, the area ink
         fill = down ? Color.lerp(c.cardBg, set.tint, 0.6) : lit ? Color.lerp(c.cardBg, set.tint, 0.3) : c.cardBg;
         border = Border.all(color: lit ? Color.lerp(kit.line, set.ink, 0.3)! : kit.line, width: AppBorder.strong);
+      case AppButtonVariant.link:
+        fill = down ? set.tint : lit ? set.tint.withValues(alpha: .5) : set.tint.withValues(alpha: 0);
       default: // hot (and its old name, accent)
         gradient = _threeStop(kit.hotA, kit.hotB);
         shadow = down ? null : AppShadow.button(context, kit.hotB);
@@ -445,7 +476,7 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
     final style = AppType.row(context).copyWith(
       color: ink,
       fontWeight: FontWeight.w700,
-      fontSize: sm ? 13 : 15,
+      fontSize: v == AppButtonVariant.link ? 13.5 : sm ? 13 : 15,
       height: 1.2,
     );
     final radius = BorderRadius.circular(AppRadius.pill);
@@ -496,7 +527,7 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
         border: border,
         boxShadow: focusRing ?? shadow,
       ),
-      padding: EdgeInsetsDirectional.symmetric(horizontal: sm ? AppSpace.md : _padX),
+      padding: EdgeInsetsDirectional.symmetric(horizontal: v == AppButtonVariant.link ? AppSpace.xxs : sm ? AppSpace.md : _padX),
       child: body,
     );
 
@@ -593,7 +624,8 @@ class _AppIconButtonState extends State<AppIconButton> with AppAsyncGuardMixin {
     final tonal = widget.variant == AppIconButtonVariant.tonal;
     final lit = enabled && (_hover || _pressed);
     final round = !filled && !tonal;
-    final hero = round && widget.onHero;
+    // a light page bar (the gradient kit's wide bar without a hero) takes the plain button: white on white reads nothing
+    final hero = round && widget.onHero && !(c.kit.gradient && ChromeGhost.of(context));
     final ink = filled || hero
         ? c.onHero
         : tonal

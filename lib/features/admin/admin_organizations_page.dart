@@ -945,7 +945,7 @@ Future<void> _billingSheet(BuildContext context, int orgId, String orgName) asyn
                     SizedBox(
                       width: 110,
                       child: TextField(
-                        controller: prices['${p['code']}'],
+                        inputFormatters: const [AppLatinDigits()], controller: AppDigitsController.maybe(prices['${p['code']}']),
                         enabled: chosen.containsKey('${p['code']}'),
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         textDirection: TextDirection.ltr,

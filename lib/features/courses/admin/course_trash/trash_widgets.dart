@@ -10,6 +10,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/features/admin/adm_table.dart' show AdmBook;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/admin/sup/sup_parts_e.dart' show SupConfirmView, SupConseq;
@@ -176,7 +177,7 @@ class TrashCourseCard extends StatelessWidget {
       ),
     ]);
     final actions = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-      if (onRestore != null) AppButton.primary(label: t('استرجاع', 'Restore'), icon: Icons.undo_rounded, size: AppButtonSize.sm, onPressed: onRestore),
+      if (onRestore != null) AppButton.primary(label: t('استرجاع', 'Restore'), icon: DirIcons.undo, size: AppButtonSize.sm, onPressed: onRestore),
       if (onPurge != null)
         AppButton.danger(label: t('حذف نهائي', 'Delete permanently'), size: AppButtonSize.sm, dangerOutline: true, onPressed: onPurge),
     ]);
@@ -490,7 +491,7 @@ class _TrashRestoreFormState extends State<TrashRestoreForm> {
             en: '{n} subscriptions ended while it was in the trash')
         : t('الاشتراكات التي انتهت وهي في السلة تبقى منتهية ويمكن تمديدها', 'Subscriptions that ended while it was in the trash stay ended and can be extended');
     return SupConfirmView(
-      icon: Icons.undo_rounded,
+      icon: DirIcons.undo,
       tone: AppTone.success,
       title: t('ترجع «${it.name}»؟', 'Bring back "${it.name}"?'),
       message: teacher == null

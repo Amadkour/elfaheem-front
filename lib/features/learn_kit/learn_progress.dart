@@ -5,6 +5,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 
@@ -76,12 +77,12 @@ class LearnStars extends StatelessWidget {
     final n = stars.clamp(0, of);
     final ar = AppConfig.lang == 'ar';
     return Semantics(
-      label: ar ? '$n من $of نجوم' : '$n of $of stars',
+      label: ar ? appDigits('$n من $of نجوم') : '$n of $of stars',
       excludeSemantics: true,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         for (var i = 0; i < of; i++)
-          Icon(i < n ? Icons.star_rounded : Icons.star_outline_rounded,
-              size: size, color: i < n ? appToneColor(context, AppTone.gold) : c.textLight),
+          // `.gm-stars`: the sun's, the rest a filled grey
+          Icon(Icons.star_rounded, size: size, color: i < n ? c.kit.accent(AppAccent.sun).color : Color.lerp(c.kit.line, c.textMedium, .12)),
       ]),
     );
   }

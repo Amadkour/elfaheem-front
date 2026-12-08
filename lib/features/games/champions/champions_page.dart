@@ -22,6 +22,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/features/games/learner/games_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -40,13 +41,13 @@ final List<ChampionScope> kDefaultChampionScopes = [
 ];
 
 String championsGamesText(int n) => countText(n,
-    ar1: 'لعبة واحدة', ar2: 'لعبتان', arFew: '$n ألعاب', arMany: '$n لعبة', en1: '1 game', en: '$n games');
+    ar1: 'لعبة واحدة', ar2: 'لعبتان', arFew: '{n} ألعاب', arMany: '{n} لعبة', en1: '1 game', en: '$n games');
 
 String championsPointsText(int n) => countText(n,
-    ar1: 'نقطة واحدة', ar2: 'نقطتان', arFew: '$n نقاط', arMany: '$n نقطة', en1: '1 point', en: '$n points');
+    ar1: 'نقطة واحدة', ar2: 'نقطتان', arFew: '{n} نقاط', arMany: '{n} نقطة', en1: '1 point', en: '$n points');
 
 String championsDaysText(int n) => countText(n,
-    ar1: 'يوم واحد', ar2: 'يومان', arFew: '$n أيام', arMany: '$n يوماً', en1: '1 day', en: '$n days');
+    ar1: 'يوم واحد', ar2: 'يومان', arFew: '{n} أيام', arMany: '{n} يومًا', en1: '1 day', en: '$n days');
 
 /// "Ends in 5 h 12 min" (days for a week), or "Ended".
 String championsCountdownText(Duration left) {
@@ -339,6 +340,8 @@ class HallOfChampionsView extends StatelessWidget {
     final hero = AppHero(
       kicker: wide ? t('لوحة الأبطال', 'Hall of Champions') : null,
       title: switch (tab) {
+        0 when s != null && s.items.isEmpty => t('لا بطل لليوم بعد', 'No champion today yet'),
+        1 when s != null && s.items.isEmpty => t('لا بطل لهذا الأسبوع بعد', 'No champion this week yet'),
         0 => t('أبطال اليوم', 'Today\'s champions'),
         1 => t('أبطال الأسبوع', 'This week\'s champions'),
         _ => t('الأبطال السابقون', 'Past winners'),
@@ -374,7 +377,7 @@ class HallOfChampionsView extends StatelessWidget {
       final main = ChampionStandingsView(standings: s, now: now, onPlay: onPlay);
       final past = history?.items.take(4).toList() ?? const <ChampionPeriod>[];
       final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        _RulesCard(standings: s),
+        if (s.prize != null) _PrizeCard(prize: s.prize!) else _RulesCard(standings: s),
         if (past.isNotEmpty) ...[SizedBox(height: gap), _LastChampions(items: past)],
       ]);
       body = [
@@ -410,7 +413,7 @@ class _LastChampions extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
             child: Row(children: [
-              Icon(Icons.workspace_premium_rounded, size: AppIconSize.md, color: p.winners.isEmpty ? c.textLight : kit.accent(AppAccent.sun).color),
+              KitLineIcon('crown', size: AppIconSize.md, color: p.winners.isEmpty ? c.textLight : kit.accent(AppAccent.sun).color),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -513,19 +516,67 @@ class _RulesCard extends StatelessWidget {
   }
 }
 
+/// `.gm-prize`: what the first place wins.
+class _PrizeCard extends StatelessWidget {
+  const _PrizeCard({required this.prize});
+
+  final ({String kind, double value, String? currency}) prize;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final sun = c.kit.accent(AppAccent.sun);
+    final value = prize.kind == 'percent' ? appPercent(prize.value) : '${appNumber(prize.value)} ${prize.currency ?? ''}'.trim();
+    return GmCard(
+      key: const ValueKey('champions.prize'),
+      wash: sun.tint,
+      edge: sun.color.withValues(alpha: .5),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        GmGlyphBox(glyph: 'gift', tone: sun),
+        AppSpace.gapSm,
+        Text(t('جائزة البطل', 'The champion\'s prize'), style: StuHomeType.tileTitle(context).copyWith(color: c.textDark, fontSize: 17)),
+        const SizedBox(height: AppSpace.xxs),
+        Text(t('قسيمة خصم $value على أي دورة.', 'A $value discount coupon for any course.'), style: AppType.meta(context)),
+      ]),
+    );
+  }
+}
+
 Future<void> _showRules(BuildContext context, ChampionStandings s) => showAppSheet<void>(
       context,
-      (ctx) => Padding(
-        padding: const EdgeInsets.all(AppSpace.lg),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text(t('قواعد لوحة الأبطال', 'The board\'s rules'), style: AppType.section(ctx)),
-          const SizedBox(height: AppSpace.xs),
-          _RuleLines(standings: s),
-          const SizedBox(height: AppSpace.lg),
-          AppButton(label: t('فهمت', 'Got it'), expand: true, onPressed: () => Navigator.pop(ctx)),
-        ]),
+      (ctx) => AppSheetContent(
+        title: t('كيف تُحسب البطولة؟', 'How is the champion decided?'),
+        footer: AppButton(label: t('فهمت', 'Got it'), expand: true, onPressed: () => Navigator.pop(ctx)),
+        children: [ChampionRules(standings: s)],
       ),
     );
+
+/// The "?" sheet's three rules (`.k-rules`), in a few words each.
+class ChampionRules extends StatelessWidget {
+  const ChampionRules({super.key, required this.standings});
+
+  final ChampionStandings standings;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = standings;
+    return AppRules(items: [
+      (
+        icon: Icons.sports_esports_rounded,
+        text: s.period == 'weekly'
+            ? t('العب ${championsGamesText(s.minGames)} في ${championsDaysText(s.minDays)}', 'Play ${championsGamesText(s.minGames)} on ${championsDaysText(s.minDays)}')
+            : t('العب ${championsGamesText(s.minGames)} مختلفة اليوم', 'Play ${championsGamesText(s.minGames)} today'),
+      ),
+      (icon: Icons.bolt_rounded, text: t('كل جولة تمنحك نقاطًا بحسب نتيجتك', 'Every round earns points for your score')),
+      (
+        icon: Icons.emoji_events_rounded,
+        text: s.minPlayers > 0
+            ? t('تُعلن النتيجة حين يلعب ${appNumber(s.minPlayers)} على الأقل', 'The board counts once ${s.minPlayers} have played')
+            : t('من يجمع نقاطًا أكثر يتصدّر', 'Whoever collects the most leads'),
+      ),
+    ]);
+  }
+}
 
 /// The running period: the podium card (or the empty board), then the standings card: my row first, the "?" with
 /// the rules, the rest of the board.
@@ -540,7 +591,6 @@ class ChampionStandingsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = standings;
     final c = context.colors;
-    final weekly = s.period == 'weekly';
     final needs = championsNeedsText(s);
     final me = s.me;
     final rest = s.items.skip(3).toList();
@@ -560,16 +610,17 @@ class ChampionStandingsView extends StatelessWidget {
             key: const ValueKey('champions.empty'),
             icon: Icons.emoji_events_rounded,
             tone: AppBlockTone.gold,
-            title: weekly ? t('لا بطل لهذا الأسبوع بعد', 'No champion this week yet') : t('لا بطل لليوم بعد', 'No champion today yet'),
+            title: t('لم يكتمل عدد اللاعبين', 'Not enough players yet'),
             message: s.minPlayers > 0
                 ? 'c1_gm_need_players'.tr.replaceAll('{n}', appNumber(s.minPlayers))
                 : t('العب الآن وكن أول من يدخل اللوحة.', 'Play now and be the first on the board.'),
             actionLabel: onPlay == null ? null : t('العب الآن', 'Play now'),
             onAction: onPlay,
+            hot: true,
           ),
         )
       else
-        GmCard(wash: pink.tint, child: ChampionsPodium(rows: s.podium)),
+        GmCard(wash: pink.tint, washDown: true, child: ChampionsPodium(rows: s.podium)),
       // nobody on the board and nothing of mine: the empty card says it all
       if (s.items.isNotEmpty || me != null || !s.visible) ...[SizedBox(height: gap), GmCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -721,12 +772,13 @@ class _PodiumStep extends StatelessWidget {
       label: [t('المركز ${appNumber(place)}', 'Rank $place'), if (row.isMe) t('أنت', 'You') else name, championsPointsText(row.points)].join(', '),
       excludeSemantics: true,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (first) Icon(Icons.workspace_premium_rounded, color: tone.color, size: AppIconSize.xl),
+        if (first) Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: KitLineIcon('crown', color: tone.color, size: AppIconSize.xl, fill: true)),
         GmAvatar(
           text: row.initial,
           tone: tone,
           size: first ? (phone ? 56 : 64) : (phone ? 44 : 52),
-          ring: row.isMe ? kit.accent(AppAccent.grape).ink : (first ? tone.tint : null),
+          ring: row.isMe ? kit.accent(AppAccent.grape).ink : Color.lerp(tone.color, c.cardBg, .55),
+          ringWidth: AppBorder.line,
         ),
         const SizedBox(height: AppSpace.xs),
         Text(row.isMe ? t('أنت', 'You') : name,
@@ -734,19 +786,20 @@ class _PodiumStep extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
-        Text(championsPointsText(row.points), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.meta(context)),
+        Text(appNumber(row.points), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.meta(context)),
         const SizedBox(height: AppSpace.xs),
         Container(
           height: h,
           width: double.infinity,
-          alignment: Alignment.center,
+          alignment: Alignment.topCenter,
+          padding: const EdgeInsets.only(top: AppSpace.xs),
           decoration: BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(tone.color, c.cardBg, 0.2)!, tone.color]),
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(tone.color, c.cardBg, first ? .3 : .5)!, tone.color]),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.tile), bottom: Radius.circular(AppSpace.xs - AppSpace.hair)),
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(appNumber(place), style: AppType.figureLarge(context).copyWith(color: place == 1 ? tone.ink : c.onHero, fontWeight: FontWeight.w800)),
+            child: Text(appNumber(place), style: AppType.figureLarge(context).copyWith(fontSize: 24, height: 1.4, color: place == 1 ? tone.ink : c.onHero, fontWeight: FontWeight.w700)),
           ),
         ),
       ]),

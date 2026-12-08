@@ -20,7 +20,9 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
+import 'package:flutter_education_app/features/games/learner/games_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/champions/champions_models.dart';
 import 'package:flutter_education_app/features/games/champions/champions_page.dart' show championsCountdownText;
@@ -389,7 +391,7 @@ class GamesHomeV4View extends StatelessWidget {
                   child: AppButton.hot(
                     key: const ValueKey('games.v4.heroContinue'),
                     label: t('أكمل المستوى ${appNumber(cont.levelNo)}', 'Continue level ${cont.levelNo}'),
-                    icon: Icons.play_arrow_rounded,
+                    glyph: 'playtri',
                     onPressed: onContinue,
                   ),
                 )
@@ -397,6 +399,7 @@ class GamesHomeV4View extends StatelessWidget {
           belowTitle: _HeroChips(
             coins: coins,
             stars: subjects.fold<int>(0, (a, s) => a + s.stars),
+            streak: p.raw['streak_days'] is num ? (p.raw['streak_days'] as num).toInt() : 0,
             onSettings: onSettings,
             onNickname: onNickname,
             help: heroHelp,
@@ -456,11 +459,11 @@ class GamesHomeV4View extends StatelessWidget {
               ]);
         final shortcuts = [
           if (onProgress != null)
-            (key: 'games.v4.progress', icon: Icons.bar_chart_rounded, accent: AppAccent.sky, label: t('تقدّمي وشاراتي', 'My progress and badges'), sub: 'gm_progress_sub'.tr, onTap: onProgress!),
+            (key: 'games.v4.progress', glyph: 'chart', accent: AppAccent.sky, label: t('تقدّمي وشاراتي', 'My progress and badges'), sub: 'gm_progress_sub'.tr, onTap: onProgress!),
           if (coins != null && onWardrobe != null)
-            (key: 'games.v4.wardrobe', icon: Icons.checkroom_rounded, accent: AppAccent.pink, label: t('خزانتي', 'Wardrobe'), sub: 'stu_games_dress'.tr, onTap: onWardrobe!),
+            (key: 'games.v4.wardrobe', glyph: 'shirt', accent: AppAccent.pink, label: t('خزانتي', 'Wardrobe'), sub: 'stu_games_dress'.tr, onTap: onWardrobe!),
           if (onChallenges != null)
-            (key: 'games.v4.challenges', icon: Icons.bolt_rounded, accent: AppAccent.sun, label: t('التحدّيات', 'Challenges'), sub: 'gm_challenges_sub'.tr, onTap: onChallenges!),
+            (key: 'games.v4.challenges', glyph: 'bolt', accent: AppAccent.sun, label: t('التحدّيات', 'Challenges'), sub: 'gm_challenges_sub'.tr, onTap: onChallenges!),
         ];
         final pairGap = wide ? StuHome.liveGapWide : AppSpace.xs + AppSpace.hair;
         return SdHeroList(hero: hero, width: AppWidth.wide, children: [
@@ -487,7 +490,7 @@ class GamesHomeV4View extends StatelessWidget {
                 Expanded(
                   child: AppPop(
                     delay: Duration(milliseconds: 80 * i),
-                    child: _ShortcutTile(key: ValueKey(s.key), icon: s.icon, accent: s.accent, label: s.label, sub: wide ? s.sub : null, onTap: s.onTap, row: wide),
+                    child: _ShortcutTile(key: ValueKey(s.key), glyph: s.glyph, accent: s.accent, label: s.label, sub: wide ? s.sub : null, onTap: s.onTap, row: wide),
                   ),
                 ),
               ],
@@ -597,9 +600,10 @@ class _BubbleTailPainter extends CustomPainter {
 
 /// `.gm-pill`: 38 high (34 on a phone), radius half of it, a 17 px glyph and the 14 px bold number in the tone's ink.
 class _HeroPill extends StatelessWidget {
-  const _HeroPill({super.key, required this.icon, required this.tone, required this.child, required this.label});
+  const _HeroPill({super.key, required this.glyph, required this.tone, required this.child, required this.label, this.fill = false});
 
-  final IconData icon;
+  final String glyph;
+  final bool fill;
   final KitTone tone;
   final Widget child;
   final String label;
@@ -617,7 +621,7 @@ class _HeroPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + AppSpace.hair),
         decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, color: tone.ink, size: _icon),
+          KitLineIcon(glyph, color: tone.ink, size: _icon, stroke: 2, fill: fill),
           const SizedBox(width: AppSpace.xs - AppSpace.hair),
           DefaultTextStyle.merge(style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700), child: child),
         ]),
@@ -629,12 +633,15 @@ class _HeroPill extends StatelessWidget {
 /// The hero's pills (Stu2Games `.gm-cnts`): the coins, the stars, then the round glass buttons (your name in games,
 /// the settings, and the help on a wide window).
 class _HeroChips extends StatelessWidget {
-  const _HeroChips({this.coins, this.stars = 0, this.onSettings, this.onNickname, this.help});
+  const _HeroChips({this.coins, this.stars = 0, this.streak = 0, this.onSettings, this.onNickname, this.help});
 
   final int? coins;
 
   /// Every star earned across the subjects (the hero's second pill, Stu2Games).
   final int stars;
+
+  /// Days played in a row (`profile.streak_days`; 0 = not sent, no pill).
+  final int streak;
   final VoidCallback? onSettings, onNickname;
   final Widget? help;
 
@@ -647,7 +654,7 @@ class _HeroChips extends StatelessWidget {
       if (coins != null)
         _HeroPill(
           key: const ValueKey('games.v4.coins'),
-          icon: Icons.toll_outlined,
+          glyph: 'coin',
           tone: sun,
           label: countText(coins!, ar1: 'عملة واحدة', ar2: 'عملتان', arFew: '{n} عملات', arMany: '{n} عملة', en1: '1 coin', en: '{n} coins'),
           child: AppOdometer(appNumber(coins!), memoryKey: 'games.coins', style: style),
@@ -655,10 +662,20 @@ class _HeroChips extends StatelessWidget {
       if (stars > 0)
         _HeroPill(
           key: const ValueKey('games.v4.stars'),
-          icon: Icons.star_rounded,
+          glyph: 'star',
+          fill: true,
           tone: kit.warmTone,
           label: countText(stars, ar1: 'نجمة واحدة', ar2: 'نجمتان', arFew: '{n} نجوم', arMany: '{n} نجمة', en1: '1 star', en: '{n} stars'),
           child: Text(appNumber(stars)),
+        ),
+      if (streak > 0)
+        _HeroPill(
+          key: const ValueKey('games.v4.streak'),
+          glyph: 'flame',
+          fill: true,
+          tone: kit.error,
+          label: t('تلعب منذ ${_days(streak)} متتالية', '${_days(streak)} in a row'),
+          child: Text(_days(streak)),
         ),
       // Stu2Games draws only the pills and the settings: "your name in games" stays, as a quiet round button
       if (onNickname != null)
@@ -681,6 +698,8 @@ class _HeroChips extends StatelessWidget {
   }
 }
 
+String _days(int n) => countText(n, ar1: 'يوم واحد', ar2: 'يومان', arFew: '{n} أيام', arMany: '{n} يومًا', en1: '1 day', en: '{n} days');
+
 /// "مراجعة: ٦ أسئلة تنتظرك": the questions you missed, back on time.
 class _ReviewCard extends StatelessWidget {
   const _ReviewCard({required this.due, this.onTap});
@@ -693,14 +712,14 @@ class _ReviewCard extends StatelessWidget {
     final sun = context.colors.kit.accent(AppAccent.sun);
     return Semantics(
       button: true,
-      label: t('مراجعة، $due ينتظر', 'Review, $due due'),
+      label: t('مراجعة، ${appNumber(due)} ينتظر', 'Review, $due due'),
       excludeSemantics: true,
       child: _WashCard(
         key: const ValueKey('games.v4.review'),
         wash: sun.tint,
         onTap: onTap,
         child: Row(children: [
-          AppIconBox(icon: Icons.sync_rounded, tone: sun, solid: true),
+          AppIconBox(glyph: 'repeat', tone: sun, solid: true),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -714,7 +733,7 @@ class _ReviewCard extends StatelessWidget {
                       en: 'Review: {n} questions are waiting'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppType.tileTitle(context)),
+                  style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
               Text('sd_games_review_sub'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             ]),
           ),
@@ -726,9 +745,9 @@ class _ReviewCard extends StatelessWidget {
 
 /// One of the three shortcut tiles under the cards (progress, wardrobe, challenges).
 class _ShortcutTile extends StatelessWidget {
-  const _ShortcutTile({super.key, required this.icon, required this.accent, required this.label, required this.onTap, this.sub, this.row = false});
+  const _ShortcutTile({super.key, required this.glyph, required this.accent, required this.label, required this.onTap, this.sub, this.row = false});
 
-  final IconData icon;
+  final String glyph;
   final AppAccent accent;
   final String label;
 
@@ -754,19 +773,19 @@ class _ShortcutTile extends StatelessWidget {
             : const EdgeInsets.symmetric(horizontal: AppSpace.xs - AppSpace.hair, vertical: AppSpace.sm),
         child: row
             ? Row(children: [
-                AppIconBox(icon: icon, tone: tone, solid: true),
+                GmGlyphBox(glyph: glyph, tone: tone),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                    Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
                     if (sub != null) Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
                   ]),
                 ),
               ])
             : Column(mainAxisSize: MainAxisSize.min, children: [
-                AppIconBox(icon: icon, tone: tone, solid: true),
+                GmGlyphBox(glyph: glyph, tone: tone),
                 const SizedBox(height: AppSpace.xs),
-                Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.tileTitle(context)),
+                Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w700, fontSize: 13)),
               ]),
       ),
     );
@@ -816,7 +835,8 @@ class _ContinueCard extends StatelessWidget {
                     width: AppDashSize.glyph,
                     height: AppDashSize.glyph,
                     decoration: BoxDecoration(shape: BoxShape.circle, color: c.cardBg),
-                    child: Icon(Icons.play_arrow_rounded, color: grape.color, size: AppIconSize.md),
+                    alignment: Alignment.center,
+                    child: KitLineIcon('playtri', color: grape.color, size: AppIconSize.md, fill: true),
                   ),
                   const SizedBox(width: AppSpace.sm + AppSpace.hair),
                   Expanded(
@@ -839,7 +859,7 @@ class _ContinueCard extends StatelessWidget {
   }
 }
 
-/// A white card washing into [wash] at its end (Stu2Games' review card).
+/// A card washing from [wash] at its start into the card colour (Stu2Games' review card).
 class _WashCard extends StatelessWidget {
   const _WashCard({super.key, required this.wash, required this.child, this.onTap});
 
@@ -859,7 +879,8 @@ class _WashCard extends StatelessWidget {
           gradient: LinearGradient(
             begin: AlignmentDirectional.centerStart,
             end: AlignmentDirectional.centerEnd,
-            colors: [c.cardBg, wash],
+            stops: const [0, .6],
+            colors: [wash, c.cardBg],
           ),
           boxShadow: AppElevation.of(context, 1),
         ),
@@ -940,7 +961,8 @@ class _ChampionsBanner extends StatelessWidget {
                     width: AppDashSize.glyph,
                     height: AppDashSize.glyph,
                     decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.glyph)),
-                    child: Icon(Icons.emoji_events_outlined, color: sun.color, size: AppIconSize.md),
+                    alignment: Alignment.center,
+                    child: KitLineIcon('trophy', color: sun.color, size: AppIconSize.md),
                   ),
                   SizedBox(width: phone ? AppSpace.sm - AppSpace.hair : AppSpace.sm + AppSpace.hair),
                   Expanded(
@@ -1019,7 +1041,7 @@ class _TopBoard extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.cardBg,
         borderRadius: BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width)),
-        border: Border.all(color: c.divider, width: AppBorder.line),
+        border: Border.all(color: c.divider, width: AppBorder.strong),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
@@ -1055,7 +1077,7 @@ class _TopBoard extends StatelessWidget {
                 ? BoxDecoration(
                     color: grape.tint,
                     borderRadius: BorderRadius.circular(AppRadius.nav),
-                    border: Border.all(color: grape.color.withValues(alpha: .3), width: AppBorder.line),
+                    border: Border.all(color: grape.color.withValues(alpha: .3), width: AppBorder.strong),
                   )
                 : null,
             child: Row(children: [

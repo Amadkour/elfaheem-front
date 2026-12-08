@@ -21,6 +21,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 
 import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
@@ -299,7 +300,7 @@ class _UsernameFieldState extends State<UsernameField> {
                 minimumSize: const Size(48, 44),
                 foregroundColor: norm.isEmpty ? c.primary : c.danger,
               ),
-              icon: Icon(norm.isEmpty ? Icons.undo_rounded : Icons.person_remove_outlined, size: 18),
+              icon: Icon(norm.isEmpty ? DirIcons.undo : Icons.person_remove_outlined, size: 18),
               label: Text(
                 norm.isEmpty ? 'username_keep_current'.tr : 'username_remove'.tr,
                 style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: norm.isEmpty ? c.primary : c.danger),

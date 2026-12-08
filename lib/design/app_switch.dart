@@ -19,6 +19,7 @@ import 'app_buttons.dart' show appFocusRing, appKeyboardFocus;
 import 'app_contrast.dart' show ensureContrast;
 import 'app_motion_kit.dart' show AppEase;
 import 'app_tokens.dart';
+import 'kit_line_icons.dart' show KitLineIcon;
 
 class AppSwitch extends StatefulWidget {
   const AppSwitch({
@@ -162,7 +163,11 @@ class AppSwitchTile extends StatefulWidget {
     this.subtitleWidget,
     this.inactiveColor,
     this.iconColor,
+    this.glyph,
   });
+
+  /// A plain kit line glyph before the title instead of the boxed [icon] (`.gm-set`).
+  final String? glyph;
 
   final String title;
   final String? subtitle;
@@ -222,7 +227,10 @@ class _AppSwitchTileState extends State<AppSwitchTile> {
               child: Padding(
                 padding: widget.padding,
                 child: Row(children: [
-                  if (widget.icon != null) ...[
+                  if (widget.glyph != null) ...[
+                    KitLineIcon(widget.glyph!, size: AppIconSize.md, color: c.textDark),
+                    const SizedBox(width: AppSpace.sm),
+                  ] else if (widget.icon != null) ...[
                     Container(
                       width: tile,
                       height: tile,
@@ -239,7 +247,7 @@ class _AppSwitchTileState extends State<AppSwitchTile> {
                       Text(widget.title,
                           style: widget.dense
                               ? AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)
-                              : AppType.row(context)),
+                              : AppType.row(context).copyWith(fontWeight: widget.glyph != null ? FontWeight.w700 : null)),
                       if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(widget.subtitle!, style: AppType.meta(context).copyWith(height: 1.35)),

@@ -20,6 +20,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/core/api_client.dart' show ApiErrorKind, ApiException;
 import 'package:flutter_education_app/core/notif_link.dart';
 import 'package:flutter_education_app/design/action_banner.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/context_switcher.dart' show ContextExitButton;
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
@@ -113,12 +114,12 @@ class GovItemBody extends StatelessWidget {
         AppPill(icon: Icons.trending_up_rounded, label: t('تصعيد لمجلس الكلية', 'Escalate to faculty council'), color: c.purple, onTap: busy ? null : onEscalate),
       // sent to a council by mistake: back to its sender while the agenda is not voting yet
       if (!member && can['route'] && onRecall != null && it.status == 'in_council')
-        AppPill(icon: Icons.undo_rounded, label: t('سحب من المجلس', 'Recall from council'), color: c.warning, onTap: busy ? null : onRecall),
+        AppPill(icon: DirIcons.undo, label: t('سحب من المجلس', 'Recall from council'), color: c.warning, onTap: busy ? null : onRecall),
       if (!member && can['route'] && onAssign != null && it.isOpen) AppPill(icon: Icons.person_add_alt_1_rounded, label: t('إسناد', 'Assign'), color: c.textMedium, onTap: busy ? null : onAssign),
       if (!member && (can['decide'] || can['route']) && onStatus != null) AppPill(icon: Icons.flag_rounded, label: t('الحالة', 'Status'), color: c.textMedium, onTap: busy ? null : onStatus),
       if (can['edit'] && onEdit != null) AppPill(icon: Icons.edit_rounded, label: t('تعديل', 'Edit'), color: c.textMedium, onTap: busy ? null : onEdit),
       if (can['resubmit'] && onResubmit != null) AppPill(icon: Icons.replay_rounded, label: t('تعديل وإعادة تقديم', 'Edit and resubmit'), color: c.primary, onTap: busy ? null : onResubmit),
-      if (can['withdraw'] && onWithdraw != null) AppPill(icon: Icons.undo_rounded, label: t('سحب المعاملة', 'Withdraw'), color: c.warning, onTap: busy ? null : onWithdraw),
+      if (can['withdraw'] && onWithdraw != null) AppPill(icon: DirIcons.undo, label: t('سحب المعاملة', 'Withdraw'), color: c.warning, onTap: busy ? null : onWithdraw),
       if (!member && can['export'] && onExport != null) AppPill(icon: Icons.file_download_rounded, label: t('تصدير', 'Export'), color: c.textMedium, onTap: busy ? null : onExport),
       if (can['delete'] && onDelete != null) AppPill(icon: Icons.delete_outline_rounded, label: t('حذف', 'Delete'), color: c.danger, onTap: busy ? null : onDelete),
     ];

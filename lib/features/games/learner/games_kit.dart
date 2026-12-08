@@ -13,16 +13,22 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/design/kit_line_icons.dart';
+import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
 bool gmPhone(BuildContext context) => MediaQuery.sizeOf(context).width < Breakpoints.mobile;
 
 class GmCard extends StatelessWidget {
-  const GmCard({super.key, required this.child, this.wash, this.edge, this.padding});
+  const GmCard({super.key, required this.child, this.wash, this.edge, this.padding, this.washDown = false});
+
+  /// The wash runs from the top down (the podium) instead of from the start corner.
+  final bool washDown;
 
   final Widget child;
 
@@ -43,7 +49,9 @@ class GmCard extends StatelessWidget {
         color: c.cardBg,
         gradient: wash == null
             ? null
-            : LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [wash!, c.cardBg]),
+            : washDown
+                ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .6], colors: [Color.lerp(c.cardBg, wash, .5)!, c.cardBg])
+                : LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [wash!, c.cardBg]),
         borderRadius: BorderRadius.circular(AppRadius.cardFor(w)),
         border: edge == null ? (c.isDark ? Border.all(color: c.divider, width: AppBorder.hairline) : null) : Border.all(color: edge!, width: AppBorder.strong),
         boxShadow: AppElevation.of(context, 1),
@@ -71,7 +79,7 @@ class GmCardHead extends StatelessWidget {
                 child: Text(title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppType.tileTitle(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w700)),
+                    style: StuHomeType.cardTitle(context).copyWith(color: context.colors.textDark)),
               ),
               if (subtitle != null && subtitle!.isNotEmpty) Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             ]),
@@ -82,7 +90,10 @@ class GmCardHead extends StatelessWidget {
 }
 
 class GmTag extends StatelessWidget {
-  const GmTag({super.key, required this.text, required this.tone, this.icon});
+  const GmTag({super.key, required this.text, required this.tone, this.icon, this.glyph});
+
+  /// A kit line glyph instead of [icon].
+  final String? glyph;
 
   final String text;
   final KitTone tone;
@@ -93,7 +104,7 @@ class GmTag extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm - AppSpace.hair, vertical: AppSpace.xxs),
         decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[Icon(icon, size: AppIconSize.sm, color: tone.ink), const SizedBox(width: AppSpace.xxs)],
+          if (glyph != null) ...[KitLineIcon(glyph!, size: AppIconSize.xs, color: tone.ink), const SizedBox(width: AppSpace.xxs)] else if (icon != null) ...[Icon(icon, size: AppIconSize.sm, color: tone.ink), const SizedBox(width: AppSpace.xxs)],
           Flexible(
             child: Text(text,
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700)),
@@ -158,9 +169,10 @@ class GmHeroSeg extends StatelessWidget {
 }
 
 class GmHeroPill extends StatelessWidget {
-  const GmHeroPill({super.key, required this.icon, required this.text, required this.tone, this.tall = false});
+  const GmHeroPill({super.key, required this.glyph, required this.text, required this.tone, this.tall = false});
 
-  final IconData icon;
+  /// A kit line glyph.
+  final String glyph;
   final String text;
   final KitTone tone;
 
@@ -169,13 +181,13 @@ class GmHeroPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final h = gmPhone(context) ? 34.0 : (tall ? 44.0 : 38.0);
+    final h = tall ? 44.0 : (gmPhone(context) ? 34.0 : 38.0);
     return Container(
       constraints: BoxConstraints(minHeight: h),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + AppSpace.hair),
       decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, color: tone.ink, size: AppIconSize.md),
+        KitLineIcon(glyph, color: tone.ink, size: AppIconSize.md, stroke: 2),
         const SizedBox(width: AppSpace.xs - AppSpace.hair),
         Flexible(
           child: Text(text,
@@ -186,8 +198,46 @@ class GmHeroPill extends StatelessWidget {
   }
 }
 
+/// The design's two-stop gradient of an accent (`GR.x`, 150 degrees): a lighter step into the accent itself.
+LinearGradient gmGradient(BuildContext context, KitTone tone) => LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color.lerp(tone.color, context.colors.onHero, .28)!, tone.color],
+    );
+
+/// `.k-ico` / `.gm-wic`: a line glyph on an accent's gradient.
+class GmGlyphBox extends StatelessWidget {
+  const GmGlyphBox({super.key, required this.glyph, required this.tone, this.size = AppDashSize.glyph, this.radius, this.off = false});
+
+  final String glyph;
+  final KitTone tone;
+  final double size;
+  final double? radius;
+
+  /// Greyed (a locked item).
+  final bool off;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius ?? AppRadius.glyph),
+        color: off ? c.kit.track : null,
+        gradient: off ? null : gmGradient(context, tone),
+      ),
+      child: KitLineIcon(glyph, size: size >= 50 ? size * .48 : AppIconSize.md, color: off ? c.textMedium.withValues(alpha: .7) : c.onHero, stroke: 2),
+    );
+  }
+}
+
 class GmAvatar extends StatelessWidget {
-  const GmAvatar({super.key, required this.text, required this.tone, this.size = 34, this.ring});
+  const GmAvatar({super.key, required this.text, required this.tone, this.size = 34, this.ring, this.ringWidth = AppBorder.focus});
+
+  final double ringWidth;
 
   final String text;
   final KitTone tone;
@@ -201,8 +251,8 @@ class GmAvatar extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: tone.color,
-          border: ring == null ? null : Border.all(color: ring!, width: AppBorder.focus),
+          gradient: gmGradient(context, tone),
+          border: ring == null ? null : Border.all(color: ring!, width: ringWidth),
         ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.hair),
@@ -221,7 +271,10 @@ List<KitTone> gmAvatarTones(BuildContext context) {
 }
 
 class GmMedal extends StatelessWidget {
-  const GmMedal({super.key, required this.icon, required this.earned, this.size = 56});
+  const GmMedal({super.key, required this.icon, required this.earned, this.size = 56, this.tone});
+
+  /// Default: the sun.
+  final KitTone? tone;
 
   final IconData icon;
   final bool earned;
@@ -238,11 +291,11 @@ class GmMedal extends StatelessWidget {
         shape: BoxShape.circle,
         color: earned ? null : c.kit.track,
         gradient: earned
-            ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(sun.color, c.cardBg, 0.3)!, sun.color])
+            ? gmGradient(context, tone ?? sun)
             : null,
         border: Border.all(color: earned ? sun.tint : c.kit.well, width: AppSpace.xxs),
       ),
-      child: Icon(earned ? icon : Icons.lock_rounded, size: size * 0.42, color: earned ? sun.ink : c.textMedium),
+      child: Icon(icon, size: size * 0.42, color: earned ? c.onHero : Color.lerp(c.kit.track, c.textMedium, .6)),
     );
   }
 }
@@ -283,16 +336,20 @@ class GmLeaderRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
         decoration: me
             ? BoxDecoration(
-                color: grape.tint,
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.centerStart,
+                  end: AlignmentDirectional.centerEnd,
+                  colors: [grape.tint, Color.lerp(c.cardBg, grape.tint, .25)!],
+                ),
                 borderRadius: BorderRadius.circular(AppRadius.nav),
-                border: Border.all(color: grape.color.withValues(alpha: .3), width: AppBorder.line),
+                border: Border.all(color: grape.color.withValues(alpha: .3), width: AppBorder.strong),
               )
             : null,
         child: Row(children: [
           SizedBox(
             width: _rank,
             child: Text(rank == null ? '-' : appNumber(rank!),
-                textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w700)),
+                textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: me ? AppAreaScope.of(context).ink : c.textMedium, fontWeight: FontWeight.w700, fontSize: 15)),
           ),
           const SizedBox(width: AppSpace.sm),
           GmAvatar(text: initial ?? (shown.isEmpty ? '?' : shown.characters.first), tone: me ? grape : tone, size: _av),
@@ -305,9 +362,87 @@ class GmLeaderRow extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: AppSpace.xs),
-          Text(appNumber(points), style: AppType.label(context).copyWith(color: me ? grape.ink : c.textMedium, fontWeight: FontWeight.w800)),
+          Text(appNumber(points), style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
         ]),
       ),
     );
   }
+}
+
+/// `.gm-code`: a code or a link in a dashed well with Copy at its end ([hint] until there is one).
+class GmCodeBox extends StatelessWidget {
+  const GmCodeBox({super.key, this.text, this.copy, this.hint, this.small = false, this.copyKey});
+
+  final String? text;
+
+  /// What Copy puts on the clipboard; default [text].
+  final String? copy;
+  final String? hint;
+
+  /// A link (14) instead of a code (20, spaced).
+  final bool small;
+  final Key? copyKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final value = copy ?? text;
+    return CustomPaint(
+      foregroundPainter: GmDashed(color: Color.lerp(c.kit.line, c.textMedium, .4)!, radius: AppRadius.nav),
+      child: Container(
+        constraints: BoxConstraints(minHeight: small ? AppTouch.min : AppTouch.min + AppSpace.md),
+        padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.sm),
+        decoration: BoxDecoration(color: c.kit.well, borderRadius: BorderRadius.circular(AppRadius.nav)),
+        child: Row(children: [
+          Expanded(
+            child: Text(
+              text == null ? (hint ?? '') : '\u2066$text\u2069',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text == null
+                  ? AppType.meta(context)
+                  : AppType.row(context).copyWith(
+                      color: c.textDark, fontSize: small ? 14 : 20, fontWeight: FontWeight.w700, letterSpacing: small ? 0 : AppSpace.hair),
+            ),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          AppIconButton(
+            key: copyKey,
+            icon: Icons.copy_rounded,
+            tooltip: t('نسخ', 'Copy'),
+            onPressed: value == null
+                ? null
+                : () async {
+                    await Clipboard.setData(ClipboardData(text: value));
+                    showAppNotice(t('تم النسخ', 'Copied'));
+                  },
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A dashed rounded outline.
+class GmDashed extends CustomPainter {
+  const GmDashed({required this.color, required this.radius, this.width = AppBorder.strong});
+  final Color color;
+  final double radius, width;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width;
+    final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(width / 2), Radius.circular(radius)));
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 10) {
+        canvas.drawPath(m.extractPath(d, d + 6), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(GmDashed o) => o.color != color || o.radius != radius || o.width != width;
 }

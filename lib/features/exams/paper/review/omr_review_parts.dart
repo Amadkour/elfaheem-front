@@ -653,10 +653,10 @@ class _OmrIdentifierFixState extends State<OmrIdentifierFix> {
               onSubmit: () => _value.text.trim().isEmpty ? null : f.onFix!(_value.text.trim()),
               child: TextField(
                 key: const ValueKey('omr.id.value'),
-                controller: _value,
+                controller: AppDigitsController(_value),
                 keyboardType: TextInputType.number,
                 textDirection: TextDirection.ltr,
-                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩A-Za-z\-]')), LengthLimitingTextInputFormatter(64)],
+                inputFormatters: [const AppLatinDigits(), FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩A-Za-z\-]')), LengthLimitingTextInputFormatter(64)],
                 decoration: InputDecoration(hintText: t('الرقم كما على الورقة', 'The ID as on the sheet')),
               ),
             ),
@@ -692,9 +692,9 @@ class _OmrIdentifierFixState extends State<OmrIdentifierFix> {
             Expanded(
               child: TextField(
                 key: const ValueKey('omr.id.typed'),
-                controller: _typedId,
+                controller: AppDigitsController(_typedId),
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: [const AppLatinDigits(), FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(hintText: t('رقم الطالب على المنصة', "The student's number on the platform")),
               ),
             ),

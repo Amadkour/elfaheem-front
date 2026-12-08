@@ -223,7 +223,7 @@ class _OnbApplicantPageState extends State<OnbApplicantPage> {
               OnbApplicantStatus(item: x),
               if (x.can.withdraw) ...[
                 AppSpace.gapMd,
-                AppButton.secondary(key: const ValueKey('onb.applicant.withdraw'), label: t('سحب الطلب', 'Withdraw'), icon: Icons.undo_rounded, busy: _busy, onPressed: _busy ? null : _withdraw),
+                AppButton.secondary(key: const ValueKey('onb.applicant.withdraw'), label: t('سحب الطلب', 'Withdraw'), icon: DirIcons.undo, busy: _busy, onPressed: _busy ? null : _withdraw),
               ],
             ]);
           },
