@@ -86,11 +86,14 @@ abstract final class StuHome {
 
   // Library shelf
   static const shelfHWide = 140.0, shelfHPhone = 116.0;
-  static const shelfPadWide = 16.0, shelfPadPhone = 10.0, shelfGapWide = 10.0, shelfGapPhone = 5.0;
+  static const shelfPadWide = 16.0, shelfPadPhone = 10.0, shelfGapWide = 10.0, shelfGapPhone = 8.0;
   static const shelfEdge = 12.0;
   static const shelfRadius = BorderRadius.only(
       topLeft: Radius.circular(14), topRight: Radius.circular(14), bottomLeft: Radius.circular(4), bottomRight: Radius.circular(4));
-  static const spineW = 44.0, spineWPhone = 28.0;
+  static const spineW = 44.0;
+
+  /// With [shelfGapPhone] before it a phone spine is one 48 px touch target (D-2251; the design draws 28 + 5).
+  static const spineWPhone = 40.0;
   static const spineRadius = BorderRadius.only(
       topLeft: Radius.circular(4), topRight: Radius.circular(4), bottomLeft: Radius.circular(2), bottomRight: Radius.circular(2));
   static const spinePad = EdgeInsets.fromLTRB(0, 8, 0, 6);

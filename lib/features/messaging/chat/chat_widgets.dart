@@ -1008,7 +1008,7 @@ class ChatRequestCard extends StatelessWidget {
         if (body.isNotEmpty) ...[
           const SizedBox(height: AppSpace.sm),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs + 2),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs + AppSpace.hair),
             decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.chip + 2)),
             child: Text(body, maxLines: 4, overflow: TextOverflow.ellipsis, textDirection: contentDirection(body), style: appText(13.5, w: FontWeight.w400, c: c.textDark, h: 1.4)),
           ),

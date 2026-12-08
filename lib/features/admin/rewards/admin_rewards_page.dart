@@ -1689,7 +1689,7 @@ class AdminCouponsView extends StatelessWidget {
         alignment: AlignmentDirectional.centerStart,
         widthFactor: 1,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs / 2),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.hair),
           decoration: BoxDecoration(color: c.kit.warn.tint, borderRadius: BorderRadius.circular(AppRadius.chip - AppSpace.hair)),
           child: Text(x.code,
               textDirection: TextDirection.ltr,

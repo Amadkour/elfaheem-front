@@ -73,7 +73,7 @@ class RagTrailChip extends StatelessWidget {
     final ink = tone?.ink ?? c.textMedium;
     return Container(
       constraints: const BoxConstraints(minHeight: AppSpace.lg + AppSpace.hair),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm - AppSpace.hair, vertical: AppSpace.xxs / 2),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm - AppSpace.hair, vertical: AppSpace.hair),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.pill)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (ok) ...[
@@ -149,7 +149,7 @@ class RagStudentBody extends StatelessWidget {
               WidgetSpan(
                 alignment: PlaceholderAlignment.middle,
                 child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: AppSpace.xxs / 2),
+                  margin: const EdgeInsets.symmetric(horizontal: AppSpace.hair),
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs - AppSpace.hair, vertical: AppSpace.hair),
                   decoration: BoxDecoration(color: grape.tint, borderRadius: BorderRadius.circular(AppSpace.xs - AppSpace.hair)),
                   child: Text(appDigits('${r.cite}'), style: AppType.meta(context).copyWith(color: grape.ink, fontWeight: FontWeight.w700, height: 1.2)),
@@ -348,7 +348,7 @@ class RagStudentAnswer extends StatelessWidget {
       if (nothing)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(
-            padding: const EdgeInsetsDirectional.only(top: AppSpace.xxs / 2, end: AppSpace.xs),
+            padding: const EdgeInsetsDirectional.only(top: AppSpace.hair, end: AppSpace.xs),
             child: Icon(Icons.search_off_rounded, size: AppIconSize.md, color: appInk(context, c.warning)),
           ),
           Expanded(child: RagStudentBody(text: answer.answer)),

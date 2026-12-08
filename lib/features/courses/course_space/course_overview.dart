@@ -1834,7 +1834,7 @@ class _AttendanceBars extends StatelessWidget {
                   height: (_max * (p.rate / 100).clamp(0.04, 1)).toDouble(),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [set.btnB, Color.lerp(set.btnB, c.cardBg, .45)!]),
-                    borderRadius: BorderRadius.circular(AppRadius.chip / 2),
+                    borderRadius: BorderRadius.circular(AppSpace.xxs + AppBorder.hairline),
                   ),
                 ),
                 const SizedBox(height: AppSpace.xxs),

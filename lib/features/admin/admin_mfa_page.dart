@@ -12,6 +12,7 @@ import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -76,8 +77,8 @@ class MfaStatusView extends StatelessWidget {
           ]),
           const SizedBox(height: AppSpace.sm),
           Text(
-              t('بعد كلمة المرور يُطلب رمز من 6 أرقام يظهر في تطبيق المصادقة على هاتفك، فلا يكفي معرفة كلمة المرور وحدها للدخول إلى حسابك.',
-                  'After your password you type a 6-digit code from the authenticator app on your phone, so a password alone is not enough to get into your account.'),
+              appDigits(t('بعد كلمة المرور يُطلب رمز من 6 أرقام يظهر في تطبيق المصادقة على هاتفك، فلا يكفي معرفة كلمة المرور وحدها للدخول إلى حسابك.',
+                  'After your password you type a 6-digit code from the authenticator app on your phone, so a password alone is not enough to get into your account.')),
               style: AppType.meta(context).copyWith(color: c.textMedium, height: 1.5)),
         ]),
       ),
@@ -115,7 +116,7 @@ class MfaStatusView extends StatelessWidget {
               AppInfoRow(Icons.event_available_rounded, '${t('فُعّل في', 'Turned on')}: ${AppTime.dateTime(s.confirmedAt!)}'),
             if (s.enabled)
               AppInfoRow(Icons.key_rounded,
-                  '${t('رموز الاسترداد المتبقية', 'Recovery codes left')}: ${s.recoveryCodesLeft} / 10'),
+                  appDigits('${t('رموز الاسترداد المتبقية', 'Recovery codes left')}: ${s.recoveryCodesLeft} / 10')),
             if (s.enabled && s.recoveryCodesLeft <= 2)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpace.xs),
@@ -198,7 +199,7 @@ class MfaSetupView extends StatelessWidget {
       CircleAvatar(
           radius: 13,
           backgroundColor: c.primaryFill,
-          child: Text('$n', style: AppType.meta(context).copyWith(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.w600))),
+          child: Text(appDigits('$n'), style: AppType.meta(context).copyWith(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.w600))),
       const SizedBox(width: AppSpace.sm),
       Expanded(child: Text(title, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
     ]);
@@ -258,7 +259,7 @@ class MfaSetupView extends StatelessWidget {
             if (info.account.isNotEmpty || info.issuer.isNotEmpty)
               AppInfoRow(Icons.person_outline_rounded,
                   [info.issuer, info.account].where((e) => e.isNotEmpty).join(' · '), ltr: true),
-            AppInfoRow(Icons.timer_outlined, t('نوع المفتاح: حسب الوقت · 6 أرقام · كل 30 ثانية', 'Time-based · 6 digits · every 30 seconds')),
+            AppInfoRow(Icons.timer_outlined, appDigits(t('نوع المفتاح: حسب الوقت · 6 أرقام · كل 30 ثانية', 'Time-based · 6 digits · every 30 seconds'))),
           ]),
         ),
         const SizedBox(height: AppSpace.sm),
@@ -482,7 +483,7 @@ class _AdminMfaPageState extends State<AdminMfaPage> {
                 decoration: InputDecoration(
                     labelText: recovery
                         ? t('رمز التطبيق أو رمز استرداد', 'App code or a recovery code')
-                        : t('رمز التطبيق (6 أرقام)', 'App code (6 digits)')),
+                        : appDigits(t('رمز التطبيق (6 أرقام)', 'App code (6 digits)'))),
               ),
             ),
           ],
@@ -532,7 +533,7 @@ class _AdminMfaPageState extends State<AdminMfaPage> {
 
   Future<void> _confirm() async {
     if (!isTotpCode(_code.text)) {
-      setState(() => _error = t('اكتب الرمز المكوّن من 6 أرقام', 'Type the 6-digit code'));
+      setState(() => _error = appDigits(t('اكتب الرمز المكوّن من 6 أرقام', 'Type the 6-digit code')));
       return;
     }
     final auth = context.read<MyAuthProvider>();
@@ -653,6 +654,7 @@ class _AdminMfaPageState extends State<AdminMfaPage> {
         kicker: 'a2_people_kicker'.tr, headline: 'a2_mfa_head'.tr,
         key: const ValueKey('admin.mfa'),
         title: mfaEntryLabel(),
+        width: AppWidth.form,
         onRefresh: _dead ? null : _load,
         body: body is MfaStatusView && !_dead ? AppRefresh(onRefresh: _load, child: body) : body,
       ),

@@ -1179,7 +1179,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
           style: _compactButton,
           constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
           // the kit's 34 px box fills the 48 slot by itself (7 around it), so no extra button padding
-          padding: c.kit.gradient ? const EdgeInsets.all((AppTouch.min - _KitRowMenu.box) / 2) : const EdgeInsets.all(8),
+          padding: c.kit.gradient ? const EdgeInsets.all(_KitRowMenu.slotPad) : const EdgeInsets.all(AppSpace.xs),
           icon: c.kit.gradient ? const _KitRowMenu() : Icon(Icons.more_vert_rounded, size: AppIconSize.md, color: c.textMedium),
           onSelected: (i) => rest[i].onTap(),
           itemBuilder: (_) => [
@@ -1402,12 +1402,14 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
   }
 }
 
-/// The table's density, for a cell that follows it ([AppDataTable.compactOf]).
 /// The kit's row menu (AdmStudents): a 34 px square with radius 10 and the line edge, the three dots across.
 class _KitRowMenu extends StatelessWidget {
   const _KitRowMenu();
 
   static const double box = 34;
+
+  /// What is left around the box in its touch slot.
+  static const double slotPad = (AppTouch.min - box) / 2;
 
   @override
   Widget build(BuildContext context) {
@@ -1426,6 +1428,7 @@ class _KitRowMenu extends StatelessWidget {
   }
 }
 
+/// The table's density, for a cell that follows it ([AppDataTable.compactOf]).
 class _TableDensityScope extends InheritedWidget {
   const _TableDensityScope({required this.compact, required super.child});
 

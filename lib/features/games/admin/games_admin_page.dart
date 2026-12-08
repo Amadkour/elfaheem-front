@@ -431,7 +431,7 @@ class GamesAdminListBody extends StatelessWidget {
       onReorder: (a, b) => reorder?.call(a, b),
       itemBuilder: (context, i) => Padding(
         key: ValueKey('games.admin.row.${list[i].id}'),
-        padding: EdgeInsets.only(bottom: shrink && i == list.length - 1 ? 0 : AppSpace.sm),
+        padding: EdgeInsets.only(bottom: shrink && list[i] == list.last ? 0 : AppSpace.sm),
         child: GameAdminRow(
           game: list[i],
           index: i,

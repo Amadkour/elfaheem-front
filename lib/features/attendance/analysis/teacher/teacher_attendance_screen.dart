@@ -90,7 +90,7 @@ class _RegisterState extends State<_Register> {
   @override
   Widget build(BuildContext context) {
     final prov = context.watch<TeacherAttendanceProvider>();
-    if (prov.isLoadingSessions || prov.isLoadingStudents) return const SizedBox(height: 420, child: AppListSkeleton(items: 5));
+    if (prov.isLoadingSessions || prov.isLoadingStudents) return const AppListSkeleton(items: 5);
     if (prov.hasError) {
       return ExamError(
         message: prov.errorMessage ?? 'something-went-wrong'.tr,

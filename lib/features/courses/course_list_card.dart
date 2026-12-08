@@ -301,8 +301,8 @@ class CourseBookCover extends StatelessWidget {
     final c = context.colors;
     final s = c.kit.subject(toneKey);
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final r = width * .09;
-    final radius = BorderRadiusDirectional.horizontal(start: Radius.circular(r), end: Radius.circular(r * 2.5));
+    final r = width * .09, fore = r * 2.5;
+    final radius = BorderRadiusDirectional.horizontal(start: Radius.circular(r), end: Radius.circular(fore));
     final pages = Color.lerp(c.cardBg, c.textMedium, .12)!;
     final step = width * .035;
     return ExcludeSemantics(
@@ -554,7 +554,7 @@ class CourseListCard extends StatelessWidget {
         ]),
       ),
       Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs + AppSpace.xxs / 2), child: footer),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs + AppSpace.hair), child: footer),
     ]);
   }
 
@@ -973,7 +973,7 @@ class CourseCoverChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs, AppSpace.xxs, AppSpace.xs + 2, AppSpace.xxs),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs, AppSpace.xxs, AppSpace.xs + AppSpace.hair, AppSpace.xxs),
       decoration: BoxDecoration(
         color: c.cardBg.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -1195,11 +1195,11 @@ class CourseCardSliver extends StatelessWidget {
     // aligned — a lone course is one tile at the start, never stretched
     final cols = math.min(courseGridColumns(width), maxColumns ?? 99);
     const gap = AppSpace.md;
-    final rows = (count + cols - 1) ~/ cols;
+    final rows = (count + cols - 1) ~/ cols, lastRow = rows - 1;
     return SliverList.builder(
       itemCount: rows,
       itemBuilder: (context, r) => Padding(
-        padding: EdgeInsets.only(bottom: r == rows - 1 ? 0 : gap),
+        padding: EdgeInsets.only(bottom: r < lastRow ? gap : 0),
         child: _EqualHeightRow(
           columns: cols,
           gap: gap,

@@ -68,7 +68,7 @@ class RoleReachList extends StatelessWidget {
         AppSpace.gapXs,
         for (final g in catalog)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs + AppSpace.hair / 2),
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs + AppBorder.hairline),
             child: Row(children: [
               Expanded(child: Text(g.title, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w500))),
               AppSpace.gapSm,

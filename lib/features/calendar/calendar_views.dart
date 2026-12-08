@@ -101,14 +101,14 @@ class CalEventBlock extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: calTint(c, color, muted ? 0.05 : (pending ? 0.09 : 0.14)),
-        borderRadius: BorderRadius.circular(compact ? AppSpace.xxs + 2 : AppRadius.chip - 2),
+        borderRadius: BorderRadius.circular(compact ? AppSpace.xxs + AppSpace.hair : AppRadius.chip - AppSpace.hair),
         border: BorderDirectional(start: BorderSide(color: color, width: compact ? AppBorder.focus + 0.5 : AppSpace.xxs - 1)),
       ),
       padding: EdgeInsetsDirectional.fromSTEB(compact ? 4 : 7, compact ? 1 : 4, 4, 1),
       child: _Clip(
         child: compact
             ? Row(children: [
-                if (marker != null) ...[marker, const SizedBox(width: 2)],
+                if (marker != null) ...[marker, const SizedBox(width: AppSpace.hair)],
                 Expanded(child: title),
               ])
             : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -117,7 +117,7 @@ class CalEventBlock extends StatelessWidget {
                   builder: (context, box) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(child: title),
                     if (marker != null && box.maxWidth > 40)
-                      Padding(padding: const EdgeInsetsDirectional.only(start: 2, top: 2), child: marker),
+                      Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.hair, top: AppSpace.hair), child: marker),
                   ]),
                 ),
                 if (height > 34)

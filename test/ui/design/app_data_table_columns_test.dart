@@ -119,7 +119,7 @@ void main() {
         tester,
         _table(maxInline: 0, actions: (r) => [AppRowAction(icon: Icons.edit, label: 'Edit', onTap: () => tapped++)]));
     expect(find.byIcon(Icons.edit), findsNothing);
-    await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
+    await tester.tap(find.byTooltip('ds_more_actions'.tr).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();

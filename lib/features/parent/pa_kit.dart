@@ -732,7 +732,7 @@ class PaHeroStat extends StatelessWidget {
         style: AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .75), fontWeight: FontWeight.w400));
     final tile = Container(
       // `.k-stat`: 14 px padding (10 on a phone, `.td-stats .k-stat`), a 1 px glass edge
-      padding: EdgeInsets.all(wide ? AppSpace.sm + AppSpace.xxs / 2 : AppSpace.xs + AppSpace.xxs / 2),
+      padding: EdgeInsets.all(wide ? AppSpace.sm + AppSpace.hair : AppSpace.xs + AppSpace.hair),
       decoration: BoxDecoration(
         color: c.heroGlass,
         borderRadius: radius,

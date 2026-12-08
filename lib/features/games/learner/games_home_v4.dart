@@ -615,7 +615,7 @@ class _HeroPill extends StatelessWidget {
       child: Container(
         constraints: BoxConstraints(minHeight: h),
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + AppSpace.hair),
-        decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(h / 2)),
+        decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, color: tone.ink, size: _icon),
           const SizedBox(width: AppSpace.xs - AppSpace.hair),

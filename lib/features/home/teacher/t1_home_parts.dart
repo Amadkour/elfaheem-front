@@ -268,7 +268,7 @@ class _T1LiveCardState extends State<T1LiveCard> with SingleTickerProviderStateM
     final kit = c.kit;
     // `.th-inv`: the live coral, crimson -> coral at 120 deg (the live banner's first two stops), 14 / 16 padding
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm + AppSpace.xxs / 2, horizontal: AppSpace.md),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm + AppSpace.hair, horizontal: AppSpace.md),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: const Alignment(-1, -0.58),

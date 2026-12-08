@@ -13,6 +13,7 @@ import 'package:flutter_education_app/features/profile/passcode/passcode_screen.
 import 'package:flutter_education_app/features/profile/compalints/complaint_model.dart' show complaintUtc;
 import 'package:flutter_education_app/features/profile/components/setting_title.dart';
 import 'package:flutter_education_app/features/profile/student_favorite_screen.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
@@ -185,13 +186,17 @@ void main() {
   });
 
   group('direction', () {
-    testWidgets('the settings row chevron is chevron_right in both languages (Flutter mirrors it in Arabic)', (t) async {
+    testWidgets('the settings row chevron (the kit glyph, drawn toward the right) is mirrored in Arabic only', (t) async {
       for (final lang in ['ar', 'en']) {
         AppConfig.lang = lang;
         await t.pumpWidget(layoutHost(SettingsTile(
             icon: Icons.person_rounded, iconBg: Colors.black12, iconColor: Colors.black, label: 'x', onTap: () {})));
-        expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget, reason: lang);
-        expect(find.byIcon(Icons.chevron_left_rounded), findsNothing, reason: lang);
+        final chevron = find.byWidgetPredicate((w) => w is KitLineIcon && w.glyph == 'chevron');
+        expect(chevron, findsOneWidget, reason: lang);
+        // where the glyph's right end lands on the screen: the way the row opens
+        final box = t.renderObject<RenderBox>(chevron);
+        final tip = box.localToGlobal(Offset(box.size.width, 0)).dx, tail = box.localToGlobal(Offset.zero).dx;
+        expect(tip < tail, lang == 'ar', reason: lang);
       }
     });
   });
