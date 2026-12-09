@@ -121,7 +121,7 @@ class _RevisionWizardScreenState extends State<_RevisionWizardPage> {
       return;
     }
     var cid = widget.page.courseId;
-    var oid = widget.page.orgId ?? AppModeController.instance.currentOrgId;
+    var oid = widget.page.orgId ?? (AppModeController.instance.isOrg ? AppModeController.instance.currentOrgId : null);
     if (widget.page.examId != null && cid == null) {
       final r = await ExamAuthoringApi().exam(widget.page.examId!);
       final exam = asMap(r.map['exam']).isNotEmpty ? asMap(r.map['exam']) : r.map;
