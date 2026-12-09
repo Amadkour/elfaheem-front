@@ -70,6 +70,7 @@ void main() {
       ]))));
       expect(find.text('Your year *'), findsOneWidget);
       expect(find.text('Can I join?'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Join'), 200); // under the hero now
       await tester.tap(find.text('Join'));
       await tester.pump();
       expect(find.text('Required'), findsOneWidget);

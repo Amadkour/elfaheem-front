@@ -1405,7 +1405,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
         unselectedLabelColor: muted,
         dividerColor: Colors.transparent,
         indicatorSize: TabBarIndicatorSize.tab,
-        splashBorderRadius: const BorderRadius.all(Radius.circular(999)),
+        splashBorderRadius: const BorderRadius.all(Radius.circular(AppRadius.pill)),
         labelStyle: ts(14, FontWeight.w700),
         unselectedLabelStyle: ts(14, FontWeight.w600),
       ),

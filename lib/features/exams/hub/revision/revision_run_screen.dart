@@ -525,7 +525,7 @@ class RevisionFinishBody extends StatelessWidget {
       return TeaPage(bar: t('ملخص المراجعة', 'Revision summary'), title: t('ملخص المراجعة', 'Revision summary'), width: AppWidth.form, children: [
         AppCard(
           child: failed == null
-              ? const SizedBox(height: 320, child: AppListSkeleton(items: 4))
+              ? const AppListSkeleton(items: 4)
               : AppEmpty(icon: Icons.cloud_off_rounded, title: t('تعذّر فتح الجلسة', 'The session could not be opened'), actionLabel: t('إعادة المحاولة', 'Try again'), onAction: failed),
         ),
       ]);

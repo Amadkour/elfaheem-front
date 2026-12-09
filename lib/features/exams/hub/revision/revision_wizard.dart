@@ -596,7 +596,7 @@ class _RevisionWizardScreenState extends State<_RevisionWizardPage> {
       children: [
         AppCard(
           child: _booting
-              ? const SizedBox(height: 320, child: AppListSkeleton(items: 4))
+              ? const AppListSkeleton(items: 4)
               : AnimatedSwitcher(duration: AppMotion.of(context).base, child: KeyedSubtree(key: ValueKey(_step), child: _body())),
         ),
       ],

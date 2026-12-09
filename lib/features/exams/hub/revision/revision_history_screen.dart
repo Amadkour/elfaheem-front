@@ -94,7 +94,7 @@ class _RevisionHistoryScreenState extends State<_RevisionHistoryPage> {
       children: [
         AppCard(
           child: _loading
-              ? const SizedBox(height: 320, child: AppListSkeleton(items: 6))
+              ? const AppListSkeleton(items: 6)
               : _failed
                   ? AppEmpty(icon: Icons.cloud_off_rounded, title: t('تعذّر تحميل السجل', 'The history could not be loaded'), actionLabel: t('إعادة المحاولة', 'Try again'), onAction: _load)
                   : _items.isEmpty

@@ -182,7 +182,7 @@ void main() {
 
     testWidgets('answers with a voided chip; the key only when provided', (tester) async {
       await _pump(tester, ExamResultBody(result: result(), examTitle: 'Quiz'));
-      expect(find.text('1. Capital of Egypt?'), findsOneWidget);
+      expect(find.textContaining('Capital of Egypt?'), findsOneWidget); // "1. " + the question in a direction isolate
       expect(find.text('Your answer: Mars'), findsOneWidget);
       expect(find.text('Cancelled, not counted'), findsOneWidget);
       expect(find.textContaining('Correct: '), findsNothing);
