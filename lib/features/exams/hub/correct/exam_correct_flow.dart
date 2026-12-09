@@ -26,6 +26,8 @@ import 'package:flutter_education_app/features/exams/paper/scan/omr_scanner_scre
 import 'package:flutter_education_app/features/exams/paper/scan/omr_upload_screen.dart';
 import 'package:flutter_education_app/features/exams/hub/result/exam_get_result_screen.dart' show openExamGetResult;
 import 'package:flutter_education_app/features/exams/hub/correct/sheet_review_screen.dart';
+import '../tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 Future<void> openExamCorrection(BuildContext context, {required int examId, required String title, int? courseId}) => Navigator.of(context)
     .push<void>(MaterialPageRoute<void>(builder: (_) => ExamCorrectionScreen(examId: examId, title: title, courseId: courseId)));
@@ -66,7 +68,7 @@ class CorrectionTotals {
   bool get any => total > 0;
 }
 
-class ExamCorrectionScreen extends StatefulWidget {
+class ExamCorrectionScreen extends StatelessWidget {
   const ExamCorrectionScreen({super.key, required this.examId, required this.title, this.courseId, this.setupApi, this.api});
   final int examId;
   final String title;
@@ -75,12 +77,21 @@ class ExamCorrectionScreen extends StatefulWidget {
   final OmrScanApi? api;
 
   @override
-  State<ExamCorrectionScreen> createState() => _ExamCorrectionScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _ExamCorrectionPage(this));
 }
 
-class _ExamCorrectionScreenState extends State<ExamCorrectionScreen> {
-  late final ExamSetupApi _setupApi = widget.setupApi ?? ExamSetupApi();
-  late final OmrScanApi _api = widget.api ?? OmrScanApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ExamCorrectionPage extends StatefulWidget {
+  const _ExamCorrectionPage(this.page);
+  final ExamCorrectionScreen page;
+
+  @override
+  State<_ExamCorrectionPage> createState() => _ExamCorrectionScreenState();
+}
+
+class _ExamCorrectionScreenState extends State<_ExamCorrectionPage> {
+  late final ExamSetupApi _setupApi = widget.page.setupApi ?? ExamSetupApi();
+  late final OmrScanApi _api = widget.page.api ?? OmrScanApi();
 
   ExamSetup? _setup;
   List<OmrBatchProgress>? _batches;
@@ -96,8 +107,8 @@ class _ExamCorrectionScreenState extends State<ExamCorrectionScreen> {
 
   Future<void> _load() async {
     setState(() => _error = null);
-    final setupF = _setupApi.setup(widget.examId);
-    final batchF = _api.batches(widget.examId, limit: 20);
+    final setupF = _setupApi.setup(widget.page.examId);
+    final batchF = _api.batches(widget.page.examId, limit: 20);
     final s = await setupF;
     final b = await batchF;
     if (!mounted) return;
@@ -108,8 +119,8 @@ class _ExamCorrectionScreenState extends State<ExamCorrectionScreen> {
       // pushed, then this page leaves: a replacement would finish the caller's `await` now and the hub would refresh too early
       await Navigator.of(context).push<void>(MaterialPageRoute<void>(
           builder: (_) => route == CorrectionRoute.onlineMarking
-              ? ExamReviewScreen(examId: widget.examId, examTitle: widget.title)
-              : ExamScansScreen(examId: widget.examId, examTitle: widget.title)));
+              ? ExamReviewScreen(examId: widget.page.examId, examTitle: widget.page.title)
+              : ExamScansScreen(examId: widget.page.examId, examTitle: widget.page.title)));
       if (mounted) Navigator.of(context).pop();
       return;
     }
@@ -122,14 +133,14 @@ class _ExamCorrectionScreenState extends State<ExamCorrectionScreen> {
   bool get _ownSheet => _setup?.template?.ownSheet ?? false;
 
   Future<void> _import() async {
-    await startOmrUpload(context, examId: widget.examId, examTitle: widget.title, api: widget.api, camera: false);
+    await startOmrUpload(context, examId: widget.page.examId, examTitle: widget.page.title, api: widget.page.api, camera: false);
     if (mounted) _load();
   }
 
   Future<OmrPaperStep> _showPaper(BuildContext context, OmrCaptureResult res, Uint8List photo) async {
     final exit = await openSheetReview(context,
-        examId: widget.examId,
-        examTitle: widget.title,
+        examId: widget.page.examId,
+        examTitle: widget.page.title,
         batchId: res.batchId!,
         pageId: res.pageId,
         photo: photo,
@@ -144,7 +155,7 @@ class _ExamCorrectionScreenState extends State<ExamCorrectionScreen> {
   Future<void> _scan({int? batchId, int? replacePageId}) async {
     final exit = await Navigator.of(context).push<OmrScannerExit>(MaterialPageRoute<OmrScannerExit>(
         builder: (_) => OmrScannerScreen(
-            examId: widget.examId, examTitle: widget.title, api: widget.api, onPaper: _showPaper, batchId: batchId, replacePageId: replacePageId)));
+            examId: widget.page.examId, examTitle: widget.page.title, api: widget.page.api, onPaper: _showPaper, batchId: batchId, replacePageId: replacePageId)));
     if (!mounted) return;
     if (exit == OmrScannerExit.finished) {
       await _openResult();
@@ -152,10 +163,10 @@ class _ExamCorrectionScreenState extends State<ExamCorrectionScreen> {
     if (mounted) _load();
   }
 
-  Future<void> _openResult() => openExamGetResult(context, examId: widget.examId, title: widget.title, courseId: widget.courseId);
+  Future<void> _openResult() => openExamGetResult(context, examId: widget.page.examId, title: widget.page.title, courseId: widget.page.courseId);
 
   Future<void> _openBatch(OmrBatchProgress b) async {
-    final exit = await openSheetReview(context, examId: widget.examId, examTitle: widget.title, batchId: b.batchId, canShoot: !_ownSheet);
+    final exit = await openSheetReview(context, examId: widget.page.examId, examTitle: widget.page.title, batchId: b.batchId, canShoot: !_ownSheet);
     if (!mounted) return;
     switch (exit?.kind) {
       case SheetExitKind.nextPaper:
@@ -172,47 +183,52 @@ class _ExamCorrectionScreenState extends State<ExamCorrectionScreen> {
 
   Future<void> _openProblems(OmrBatchProgress b) async {
     await Navigator.of(context).push<void>(MaterialPageRoute<void>(
-        builder: (_) => OmrScanProgressScreen(examId: widget.examId, examTitle: widget.title, batchId: b.batchId, camera: b.kind == 'camera', api: widget.api)));
+        builder: (_) => OmrScanProgressScreen(examId: widget.page.examId, examTitle: widget.page.title, batchId: b.batchId, camera: b.kind == 'camera', api: widget.page.api)));
     if (mounted) _load();
   }
 
   Future<void> _review() async {
-    await openOmrReview(context, widget.examId);
+    await openOmrReview(context, widget.page.examId);
     if (mounted) _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final batches = _batches;
-    return BasePage(
-      appBar: AppHeader(title: t('تصحيح الاختبار', 'Correct the exam')),
-      background: c.background,
-      child: _error != null
-          ? Center(
-              child: AppEmpty(
-                icon: Icons.cloud_off_rounded,
-                title: t('تعذّر فتح التصحيح', "Correction couldn't be opened"),
-                message: _error,
-                actionLabel: t('إعادة المحاولة', 'Try again'),
-                onAction: _load,
-              ),
-            )
-          : batches == null
-              ? const AppListSkeleton(items: 4)
-              : CorrectionStartView(
-                  title: widget.title,
-                  batches: batches,
-                  ownSheet: _ownSheet,
-                  preferUpload: kIsWeb,
-                  onImport: _import,
-                  onScan: _ownSheet ? null : () => _scan(),
-                  onResume: _resumeTarget(batches) == null ? null : () => _scan(batchId: _resumeTarget(batches)!.batchId),
-                  onBatch: _openBatch,
-                  onProblems: _openProblems,
-                  onReview: _review,
-                  onResults: _openResult,
-                ),
+    return TeaPage(
+      bar: t('تصحيح الاختبار', 'Correct the exam'),
+      kicker: t('تصحيح الاختبار', 'Correct the exam'),
+      title: widget.page.title,
+      subtitle: t('صحّح أوراق التظليل بطريقتك، وتابع من حيث توقفت.', 'Correct the bubble sheets your way, and carry on where you stopped.'),
+      width: AppWidth.content,
+      onRefresh: _load,
+      children: [
+        if (_error != null)
+          AppCard(
+            child: AppEmpty(
+              icon: Icons.cloud_off_rounded,
+              title: t('تعذّر فتح التصحيح', "Correction couldn't be opened"),
+              message: _error,
+              actionLabel: t('إعادة المحاولة', 'Try again'),
+              onAction: _load,
+            ),
+          )
+        else if (batches == null)
+          const AppCard(child: AppListSkeleton(items: 4, padding: EdgeInsets.zero))
+        else
+          CorrectionStartView(
+            batches: batches,
+            ownSheet: _ownSheet,
+            preferUpload: kIsWeb,
+            onImport: _import,
+            onScan: _ownSheet ? null : () => _scan(),
+            onResume: _resumeTarget(batches) == null ? null : () => _scan(batchId: _resumeTarget(batches)!.batchId),
+            onBatch: _openBatch,
+            onProblems: _openProblems,
+            onReview: _review,
+            onResults: _openResult,
+          ),
+      ],
     );
   }
 
@@ -231,7 +247,6 @@ class _ExamCorrectionScreenState extends State<ExamCorrectionScreen> {
 class CorrectionStartView extends StatelessWidget {
   const CorrectionStartView({
     super.key,
-    required this.title,
     required this.batches,
     this.ownSheet = false,
     this.preferUpload = false,
@@ -244,7 +259,6 @@ class CorrectionStartView extends StatelessWidget {
     this.onResults,
   });
 
-  final String title;
   final List<OmrBatchProgress> batches;
   final bool ownSheet;
 
@@ -264,7 +278,7 @@ class CorrectionStartView extends StatelessWidget {
   Widget build(BuildContext context) {
     final totals = CorrectionTotals.of(batches);
     return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= 960;
+      final wide = box.maxWidth >= 840;
       final recommendUpload = preferUpload || onScan == null;
       final options = <Widget>[
         _OptionCard(
@@ -292,44 +306,20 @@ class CorrectionStartView extends StatelessWidget {
       final progress = totals.any
           ? _ProgressPanel(totals: totals, batches: batches, onResume: onResume, onBatch: onBatch, onProblems: onProblems, onReview: onReview, onResults: onResults)
           : _EmptyProgress(onResults: onResults);
-      final head = Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.lg),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.headline(context)),
-          const SizedBox(height: AppSpace.xxs),
-          Text(t('صحّح أوراق التظليل بطريقتك، وتابع من حيث توقفت.', 'Correct the bubble sheets your way, and carry on where you stopped.'),
-              style: AppType.body(context).copyWith(height: 1.45)),
+      final ways = AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          TeaHead(t('كيف تصحّح؟', 'How do you correct?')),
+          AppSpace.gapSm,
+          ...options,
         ]),
       );
-      final gutter = AppSpace.gutter(box.maxWidth);
-      return SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(gutter, AppSpace.lg, gutter, AppSpace.xl),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: AppWidth.content.max),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              head,
-              if (wide)
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: options)),
-                  AppSpace.gapLg,
-                  Expanded(child: progress),
-                ])
-              else ...[
-                ...options,
-                AppSpace.gapMd,
-                progress,
-              ],
-            ]),
-          ),
-        ),
-      );
+      if (!wide) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [ways, AppSpace.gapMd, progress]);
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: ways), AppSpace.gapMd, Expanded(child: progress)]);
     });
   }
 }
 
-/// One way to correct. The recommended way sits on the emerald block (the primary subject of the page); the other is
-/// paper. Both press in and lead with a tinted mark.
+/// One way to correct: the recommended one wears the teacher's edge and wash.
 class _OptionCard extends StatelessWidget {
   const _OptionCard({super.key, required this.icon, required this.title, required this.body, this.badge, this.onTap});
   final IconData icon;
@@ -339,51 +329,23 @@ class _OptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final b = AppBlockColors.of(context, badge != null ? AppBlockTone.emerald : AppBlockTone.paper);
-    final mark = b.accentInk(c.primary);
-    final border = b.border;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: AppPressScale(
-        enabled: onTap != null,
-        child: Material(
-          color: b.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppRadius.blockAll,
-            side: border == null ? BorderSide.none : BorderSide(color: border, width: AppBorder.hairline),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: AppSpace.block,
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(
-                  width: AppTouch.primary,
-                  height: AppTouch.primary,
-                  decoration: BoxDecoration(color: mark.withValues(alpha: .12), borderRadius: AppRadius.cardAll),
-                  child: Icon(icon, color: mark, size: AppIconSize.xl),
-                ),
-                AppSpace.gapMd,
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (badge != null) ...[
-                      AppStatusBadge(label: badge!, tone: AppTone.success, icon: Icons.thumb_up_alt_outlined, dense: true),
-                      AppSpace.gapXs,
-                    ],
-                    Text(title, style: AppType.section(context).copyWith(color: b.ink)),
-                    const SizedBox(height: AppSpace.xxs),
-                    Text(body, style: AppType.body(context).copyWith(color: b.muted, height: 1.45)),
-                  ]),
-                ),
-                AppSpace.gapXs,
-                Icon(Icons.chevron_right_rounded, size: AppIconSize.lg, color: b.faint),
-              ]),
-            ),
-          ),
+    return TeaBox(
+      margin: const EdgeInsets.only(bottom: AppSpace.xs),
+      selected: badge != null,
+      onTap: onTap,
+      child: Row(children: [
+        AppIconBox(icon: icon, size: AppTouch.min),
+        AppSpace.gapSm,
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            if (badge != null) ...[TeaBadge(badge!, color: context.colors.success), const SizedBox(height: AppSpace.xxs)],
+            Text(teaDigits(title), style: AppType.bodyStrong(context)),
+            Text(teaDigits(body), style: AppType.meta(context)),
+          ]),
         ),
-      ),
+        AppSpace.gapXs,
+        Icon(Icons.chevron_right_rounded, size: AppIconSize.lg, color: context.colors.textLight),
+      ]),
     );
   }
 }
@@ -395,7 +357,7 @@ class _CameraOffNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!ownSheet) return const SizedBox.shrink();
-    return AppBanner(
+    return TeaBanner(
       icon: Icons.info_outline_rounded,
       text: t('ورقة هذا الاختبار من تصميمك، فلا تعمل معها الكاميرا الحية. ارفع صورًا لها أو ملف PDF، ومن الهاتف يمكنك التقاطها من المعرض.',
           'This exam uses your own sheet, so the live camera does not work with it. Upload photos or a PDF; on a phone you can pick photos from the gallery.'),
@@ -410,7 +372,6 @@ class _EmptyProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      padding: AppSpace.block,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(t('لم تُصحَّح أي ورقة بعد', 'No paper corrected yet'), style: AppType.section(context)),
         const SizedBox(height: AppSpace.xxs),
@@ -441,21 +402,22 @@ class _ProgressPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final finished = totals.total > 0 && totals.done >= totals.total && totals.review == 0 && totals.rejected == 0;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppBlock(
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      TeaBlock(
         key: const ValueKey('correct.progress'),
         tone: finished ? AppBlockTone.emerald : AppBlockTone.peach,
         child: Builder(builder: (context) {
-          final b = AppBlock.colorsOf(context);
+          final (ink: ink, muted: muted) = (ink: context.colors.textDark, muted: context.colors.textMedium);
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(t('ما تم حتى الآن', 'So far'), style: AppType.label(context).copyWith(color: b.muted)),
+            Text(t('ما تم حتى الآن', 'So far'), style: AppType.label(context).copyWith(color: muted)),
             const SizedBox(height: AppSpace.xxs),
             Text(
-              t('صُحّحت ${totals.graded} من ${omrSheetsText(totals.total)}', '${totals.graded} of ${totals.total} papers corrected'),
-              style: AppType.headline(context).copyWith(color: b.ink),
+              teaDigits(t('صُحّحت ${totals.graded} من ${omrSheetsText(totals.total)}', '${totals.graded} of ${totals.total} papers corrected')),
+              style: AppType.headline(context).copyWith(color: ink),
             ),
             AppSpace.gapSm,
-            AppProgressBar(value: totals.total == 0 ? 0 : totals.graded * 100 / totals.total, height: AppSpace.xs, color: b.accentInk(finished ? c.success : c.primary)),
+            AppProgressBar(value: totals.total == 0 ? 0 : totals.graded * 100 / totals.total, height: AppSpace.xs, color: finished ? c.success : AppAreaScope.of(context).ink),
             if (totals.pending > 0 || totals.review > 0 || totals.rejected > 0) ...[
               AppSpace.gapSm,
               Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -475,23 +437,23 @@ class _ProgressPanel extends StatelessWidget {
           ]);
         }),
       ),
-      const SizedBox(height: AppSpace.xl),
-      Text(t('الدفعات', 'Batches'), style: AppType.section(context)),
+      AppSpace.gapMd,
+      TeaHead(t('الدفعات', 'Batches')),
       AppSpace.gapSm,
       for (final b in batches.take(6))
-        AppCard(
+        TeaBox(
           key: ValueKey('correct.batch.${b.batchId}'),
           margin: const EdgeInsets.only(bottom: AppSpace.xs),
           onTap: onBatch == null ? null : () => onBatch!(b),
           child: Row(children: [
-            Icon(b.kind == 'camera' ? Icons.photo_camera_outlined : Icons.picture_as_pdf_outlined, size: AppIconSize.lg, color: appInk(context, b.finished ? c.success : c.primary)),
+            AppIconBox(icon: b.kind == 'camera' ? Icons.photo_camera_outlined : Icons.picture_as_pdf_outlined, tone: b.finished ? c.kit.ok : null, size: TeaRow.glyph),
             AppSpace.gapSm,
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(b.text, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
-                Text(b.whenText, style: AppType.meta(context)),
+                Text(teaDigits(b.text), style: AppType.bodyStrong(context)),
+                Text(teaDigits(b.whenText), style: AppType.meta(context)),
                 AppSpace.gapXs,
-                AppProgressBar(value: b.fraction * 100, height: AppSpace.xxs, color: b.finished ? c.success : c.primary),
+                AppProgressBar(value: b.fraction * 100, height: AppSpace.xxs, color: b.finished ? c.success : AppAreaScope.of(context).ink),
                 if (b.rejected > 0) ...[
                   const SizedBox(height: AppSpace.xxs),
                   AppButton.ghost(
@@ -507,6 +469,7 @@ class _ProgressPanel extends StatelessWidget {
             Icon(Icons.chevron_right_rounded, size: AppIconSize.lg, color: c.textMedium),
           ]),
         ),
-    ]);
+    ]),
+    );
   }
 }

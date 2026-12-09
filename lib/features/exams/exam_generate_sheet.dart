@@ -22,6 +22,7 @@ import 'package:flutter_education_app/features/exams/exam_generate.dart';
 import 'package:flutter_education_app/features/exams/exam_generate_wizard.dart' show ExamGenEntry;
 import 'package:flutter_education_app/features/exams/exam_quick.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'hub/tea_sections.dart';
 
 /// Opens the generator; the draft's questions to add (with their indexes in the draft, for the Track F review), or
 /// null when the teacher left without generating. The five-step wizard (exam_generate_wizard.dart, generation v2);
@@ -255,9 +256,9 @@ class ExamGenForm extends StatelessWidget {
     final body = switch (step) {
       ExamGenStep.loading => <Widget>[const AppSkeletonBox(height: 18), const SizedBox(height: 10), const AppSkeletonBox(height: 44)],
       ExamGenStep.needDocument => <Widget>[
-          AppBanner(
+          TeaBanner(
               icon: Icons.upload_file_rounded,
-              color: c.primary,
+              color: AppAreaScope.of(context).ink,
               text: t('لا يوجد مستند لهذا المقرر بعد. أعطنا ملف المقرر ونكتب الأسئلة منه.',
                   'This course has no document yet. Give us the course file and we will write the questions from it.')),
           const SizedBox(height: 8),
@@ -275,17 +276,17 @@ class ExamGenForm extends StatelessWidget {
         ],
       ExamGenStep.ready => <Widget>[
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.description_outlined, size: 20, color: c.primary),
+            Icon(Icons.description_outlined, size: 20, color: AppAreaScope.of(context).ink),
             const SizedBox(width: 8),
             Expanded(
-              child: Text('${t('من:', 'From:')} ${documents.join((AppConfig.lang == 'ar' ? '، ' : ', '))}', maxLines: 3, overflow: TextOverflow.ellipsis, style: appText(13, c: c.textDark)),
+              child: Text(teaDigits('${t('من:', 'From:')} ${documents.join((AppConfig.lang == 'ar' ? '، ' : ', '))}'), maxLines: 3, overflow: TextOverflow.ellipsis, style: appText(13, c: c.textDark)),
             ),
           ]),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(onPressed: onUpload, icon: const Icon(Icons.add_rounded, size: 18), label: Text(t('أضف مستنداً آخر', 'Add another document'))),
+            child: AppButton.link(label: t('أضف مستنداً آخر', 'Add another document'), icon: Icons.add_rounded, onPressed: onUpload),
           ),
-          if (warning != null) ...[AppBanner(icon: Icons.document_scanner_outlined, color: c.warning, text: warning!), const SizedBox(height: 8)],
+          if (warning != null) ...[TeaBanner(icon: Icons.document_scanner_outlined, color: c.warning, text: warning!), const SizedBox(height: 8)],
           Text(t('نوع الأسئلة', 'Question type'), style: appText(13, w: FontWeight.w700, c: c.textDark)),
           const SizedBox(height: 6),
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -296,7 +297,7 @@ class ExamGenForm extends StatelessWidget {
             Expanded(child: Text(t('عدد الأسئلة', 'How many questions?'), style: appText(13, w: FontWeight.w700, c: c.textDark))),
             IconButton.outlined(
                 tooltip: t('أقل', 'Fewer'), onPressed: count > 1 ? () => onCount(count - 1) : null, icon: const Icon(Icons.remove_rounded, size: 18)),
-            SizedBox(width: 44, child: Text('$count', textAlign: TextAlign.center, style: appText(17, w: FontWeight.w800, c: c.textDark))),
+            SizedBox(width: 44, child: Text(teaDigits('$count'), textAlign: TextAlign.center, style: appText(17, w: FontWeight.w800, c: c.textDark))),
             IconButton.outlined(
                 tooltip: t('أكثر', 'More'), onPressed: count < genMaxCount ? () => onCount(count + 1) : null, icon: const Icon(Icons.add_rounded, size: 18)),
           ]),
@@ -309,10 +310,7 @@ class ExamGenForm extends StatelessWidget {
           if (onAdvanced != null)
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                  onPressed: onAdvanced,
-                  icon: Icon(advanced ? Icons.expand_less_rounded : Icons.tune_rounded, size: 18),
-                  label: Text(t('خيارات متقدمة', 'Advanced'))),
+              child: AppButton.link(label: t('خيارات متقدمة', 'Advanced'), icon: advanced ? Icons.expand_less_rounded : Icons.tune_rounded, onPressed: onAdvanced),
             ),
           if (advanced) ...[
             if (focus != null)
@@ -335,7 +333,7 @@ class ExamGenForm extends StatelessWidget {
     };
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ...body,
-      if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!)),
+      if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!)),
     ]);
   }
 }
@@ -352,11 +350,7 @@ class QuickGenerateCard extends StatelessWidget {
       onTap: onTap,
       padding: const EdgeInsets.all(14),
       child: Row(children: [
-        Container(
-          width: 44, height: 44, alignment: Alignment.center,
-          decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: .1), borderRadius: BorderRadius.circular(12)),
-          child: Icon(Icons.auto_awesome_rounded, color: c.primary),
-        ),
+        const AppIconBox(icon: Icons.auto_awesome_rounded),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -411,7 +405,7 @@ class _GenReviewBarState extends State<GenReviewBar> {
     showAppSheet<void>(context, (ctx) {
       final c = ctx.colors;
       final s = m.source;
-      return AppSheetContent(title: t('مصدر السؤال', 'Where this question comes from'), children: [
+      return AppSheetContent(icon: Icons.menu_book_outlined, title: t('مصدر السؤال', 'Where this question comes from'), children: [
         if (s != null) ...[
           Text(s.title, style: appText(14, w: FontWeight.w700, c: c.textDark)),
           Text(s.label, style: appText(13, c: c.textMedium)),
@@ -420,14 +414,14 @@ class _GenReviewBarState extends State<GenReviewBar> {
         if (m.evidence.isNotEmpty)
           Container(
             padding: const EdgeInsets.all(AppSpace.sm),
-            decoration: BoxDecoration(color: c.primaryWash, borderRadius: BorderRadius.circular(AppRadius.chip)),
+            decoration: BoxDecoration(color: AppAreaScope.of(context).tint, borderRadius: BorderRadius.circular(AppRadius.chip)),
             child: SelectableText(m.evidence, style: appText(13.5, c: c.textDark, h: 1.5)),
           )
         else
           Text(t('لا يوجد مقتطف محفوظ لهذا السؤال.', 'No passage was kept for this question.'), style: appText(13, c: c.textMedium)),
         if (m.needsLook) ...[
           const SizedBox(height: AppSpace.sm),
-          AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: t('لم نجد الإجابة صراحةً في هذا المقتطف — راجع السؤال بعناية.', 'The answer was not clearly in this passage — look at the question twice.')),
+          TeaBanner(icon: Icons.info_outline_rounded, color: c.warning, text: t('لم نجد الإجابة صراحةً في هذا المقتطف — راجع السؤال بعناية.', 'The answer was not clearly in this passage — look at the question twice.')),
         ],
       ]);
     });
@@ -441,13 +435,13 @@ class _GenReviewBarState extends State<GenReviewBar> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        AppBadgePill(t('مُنشأ تلقائياً', 'Generated'), icon: Icons.auto_awesome_rounded, color: c.primary),
+        TeaBadge(t('مُنشأ تلقائياً', 'Generated'), icon: Icons.auto_awesome_rounded, color: AppAreaScope.of(context).ink),
         if (m != null && m.hasSource)
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 260),
-            child: AppPill(icon: Icons.menu_book_outlined, label: m.source!.label, onTap: () => _showEvidence(m)),
+            child: TeaPill(icon: Icons.menu_book_outlined, label: m.source!.label, onTap: () => _showEvidence(m)),
           ),
-        if (m != null && m.needsLook) AppBadgePill(t('يحتاج مراجعة', 'Needs a look'), icon: Icons.warning_amber_rounded, color: c.warning),
+        if (m != null && m.needsLook) TeaBadge(t('يحتاج مراجعة', 'Needs a look'), icon: Icons.warning_amber_rounded, color: c.warning),
         AppChoiceChip(label: t('قبول', 'Accept'), icon: Icons.check_rounded, selected: mark == GenMark.accepted, onTap: widget.onAccept),
         AppChoiceChip(label: t('تعديل', 'Edit'), icon: Icons.edit_outlined, selected: mark == GenMark.edited, onTap: widget.onEdit),
         if (widget.onRegenerate != null)
@@ -476,23 +470,23 @@ class _GenRejectSheetState extends State<GenRejectSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppSheetHeader(tone: AppTone.danger, icon: Icons.block_rounded, t('رفض السؤال', 'Reject the question')),
-        Text(t('لماذا؟ يساعد ذلك المولّد على كتابة أسئلة أفضل.', 'Why? It helps the generator write better questions.'),
-            style: appText(13, c: c.textMedium)),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
+    return AppSheetContent(
+      tone: AppTone.danger,
+      icon: Icons.block_rounded,
+      title: t('رفض السؤال', 'Reject the question'),
+      footer: Row(children: [
+        AppButton.secondary(label: t('إلغاء', 'Cancel'), onPressed: () => Navigator.of(context).pop()),
+        AppSpace.gapSm,
+        Expanded(child: AppPrimaryButton(label: t('رفض وحذف', 'Reject and remove'), icon: Icons.delete_outline_rounded, onPressed: () => Navigator.of(context).pop(_reason ?? ''))),
+      ]),
+      children: [
+        Text(t('لماذا؟ يساعد ذلك المولّد على كتابة أسئلة أفضل.', 'Why? It helps the generator write better questions.'), style: appText(13, c: c.textMedium)),
+        AppSpace.gapSm,
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final r in examReasons)
             AppChoiceChip(label: examReasonLabel(r), selected: _reason == r, onTap: () => setState(() => _reason = _reason == r ? null : r)),
         ]),
-        const SizedBox(height: 14),
-        Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(t('إلغاء', 'Cancel'))),
-          AppPrimaryButton(label: t('رفض وحذف', 'Reject and remove'), icon: Icons.delete_outline_rounded, onPressed: () => Navigator.of(context).pop(_reason ?? '')),
-        ]),
-      ]),
+      ],
     );
   }
 }

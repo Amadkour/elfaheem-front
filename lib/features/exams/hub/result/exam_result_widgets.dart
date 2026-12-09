@@ -20,8 +20,8 @@ import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart' show omrLtr, omrNum;
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_data.dart';
-import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart' show KeyFixCandidate;
+import '../tea_sections.dart';
 
 String resultPct(double? v) => v == null ? '—' : omrLtr(appPercent(v.round()));
 String resultScore(double? score, double? max) => score == null ? '—' : omrLtr(appDigits('${omrNum(score)} / ${omrNum(max)}'));
@@ -33,86 +33,6 @@ const _chartHeight = 114.0;
 const _wholeBands = 20.0;
 const _donutSize = 116.0;
 
-/// The headline: the average large in a hero block, then the four numbers that answer "how did they do".
-class ResultSummaryHero extends StatelessWidget {
-  const ResultSummaryHero({super.key, required this.stats, required this.sourceLabel});
-  final ResultStats stats;
-  final String sourceLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = stats;
-    final progress = s.partial ? t('المصحّح حتى الآن: ${s.graded} من ${s.students}', 'Graded so far: ${s.graded} of ${s.students}') : t('اكتمل تصحيح ${resultStudentsText(s.graded)}', 'All ${resultStudentsText(s.graded)} graded');
-    final cells = <(String, String, IconData)>[
-      (t('الطلاب', 'Students'), '${s.students}', Icons.groups_rounded),
-      (t('الأعلى', 'Highest'), resultPct(s.highest), Icons.north_rounded),
-      (t('الأدنى', 'Lowest'), resultPct(s.lowest), Icons.south_rounded),
-      (t('نسبة النجاح', 'Pass rate'), resultPct(s.passRate), Icons.emoji_events_outlined),
-    ];
-    return AppTilt(
-      radius: AppRadius.block,
-      maxTilt: 3,
-      child: AppBlock(
-        key: const ValueKey('result.summary'),
-        tone: s.partial ? AppBlockTone.peach : AppBlockTone.emerald,
-        hero: true,
-        child: Builder(builder: (context) {
-          final b = AppBlock.colorsOf(context);
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(Icons.assessment_outlined, size: AppIconSize.md, color: b.muted),
-              AppSpace.gapXs,
-              Flexible(child: Text(sourceLabel, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: b.muted))),
-            ]),
-            AppSpace.gapSm,
-            // the one key figure: the editorial display face, drawn to the xxxl line (64) and rolled in once
-            SizedBox(
-              height: AppSpace.xxxl,
-              child: FittedBox(
-                alignment: AlignmentDirectional.centerStart,
-                child: AppOdometer(resultPct(s.average), style: AppType.display(context).copyWith(color: b.ink, height: 1)),
-              ),
-            ),
-            Text(t('متوسط الدرجات', 'Average score'), style: AppType.section(context).copyWith(color: b.ink)),
-            const SizedBox(height: AppSpace.xxs),
-            Text(progress, style: AppType.meta(context).copyWith(color: b.muted)),
-            AppSpace.gapLg,
-            LayoutBuilder(builder: (context, box) {
-              final perRow = box.maxWidth < 420 ? 2 : 4;
-              final rule = b.ink.withValues(alpha: .12);
-              Widget cell((String, String, IconData) x) => Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Row(children: [
-                        Icon(x.$3, size: AppIconSize.sm, color: b.muted),
-                        const SizedBox(width: AppSpace.xxs),
-                        Flexible(child: Text(x.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: b.muted))),
-                      ]),
-                      const SizedBox(height: AppSpace.xxs),
-                      Text(x.$2, maxLines: 1, style: AppType.figure(context).copyWith(color: b.ink)),
-                    ]),
-                  );
-              return Column(mainAxisSize: MainAxisSize.min, children: [
-                for (var r = 0; r < cells.length; r += perRow) ...[
-                  if (r > 0) Divider(height: AppSpace.xs, thickness: AppBorder.hairline, color: rule),
-                  IntrinsicHeight(
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      for (var i = r; i < r + perRow && i < cells.length; i++) ...[
-                        if (i > r) VerticalDivider(width: AppBorder.hairline, thickness: AppBorder.hairline, color: rule),
-                        Expanded(child: cell(cells[i])),
-                      ],
-                    ]),
-                  ),
-                ],
-              ]);
-            }),
-          ]);
-        }),
-      ),
-    );
-  }
-}
-
 /// A rail card's mark: the icon's tint carries the colour, never a wash.
 class _Mark extends StatelessWidget {
   const _Mark(this.icon, {this.color});
@@ -121,8 +41,7 @@ class _Mark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final ink = appInk(context, color ?? c.primary);
+    final ink = appInk(context, color ?? AppAreaScope.of(context).ink);
     return Container(
       width: AppIconSize.hero,
       height: AppIconSize.hero,
@@ -200,7 +119,7 @@ class ResultStatusStrip extends StatelessWidget {
             Flexible(
               child: Text.rich(
                 TextSpan(children: [
-                  TextSpan(text: '$label: ', style: AppType.meta(context)),
+                  TextSpan(text: teaDigits('$label: '), style: AppType.meta(context)),
                   TextSpan(text: value, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
                 ]),
                 maxLines: 2,
@@ -231,7 +150,7 @@ class ResultDistributionCard extends StatelessWidget {
     Widget bars(bool narrow) => AppBarChart(
           height: _chartHeight,
           labels: [for (final b in bins) narrow ? '${b.from}' : omrLtr('${b.from}–${b.to}')],
-          series: [AppChartSeries(t('الطلاب', 'Students'), [for (final b in bins) b.count.toDouble()], color: c.primary)],
+          series: [AppChartSeries(t('الطلاب', 'Students'), [for (final b in bins) b.count.toDouble()], color: AppAreaScope.of(context).ink)],
           integerAxis: true,
         );
     final hasOutcome = s.passed + s.failed > 0;
@@ -282,7 +201,7 @@ class ResultHardestCard extends StatelessWidget {
           if (i > 0) Divider(height: AppSpace.lg, thickness: AppBorder.hairline, color: c.divider) else AppSpace.gapSm,
           // the number at the start, the share at the end; both keep their width until the line is too short
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Flexible(child: Text(t('السؤال ${q.n}', 'Question ${q.n}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context))),
+            Flexible(child: Text(teaDigits(t('السؤال ${q.n}', 'Question ${q.n}')), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context))),
             AppSpace.gapXs,
             Flexible(
               child: Text(q.isMeanMark ? t('متوسط الدرجة ${q.share.round()}%', 'Mean mark ${q.share.round()}%') : t('${q.share.round()}% أجابوا صحيحًا', '${q.share.round()}% right'),
@@ -297,7 +216,7 @@ class ResultHardestCard extends StatelessWidget {
           AppProgressBar(value: q.share, color: appScoreColor(context, q.share)),
           if (q.wrong != null) ...[
             const SizedBox(height: AppSpace.xxs),
-            Text(t('الخطأ الأكثر: ${q.wrong} (${q.wrongCount})', 'Most chosen wrong: ${q.wrong} (${q.wrongCount})'), style: AppType.meta(context)),
+            Text(teaDigits(t('الخطأ الأكثر: ${q.wrong} (${q.wrongCount})', 'Most chosen wrong: ${q.wrong} (${q.wrongCount})')), style: AppType.meta(context)),
           ],
         ],
       ]),
@@ -766,7 +685,7 @@ class ResultQuestionsCard extends StatelessWidget {
             child: Row(children: [
               SizedBox(
                 width: _numberWidth,
-                child: Text(t('س${appNumber(q.n)}', 'Q${q.n}'), maxLines: 1, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                child: Text(teaDigits(t('س${appNumber(q.n)}', 'Q${q.n}')), maxLines: 1, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
               ),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -901,7 +820,7 @@ class ResultStillOpenCard extends StatelessWidget {
                 link: t('راجع', 'Review'), onTap: onAppeals, linkKey: const ValueKey('result.open.appeals')),
           for (final q in keyChecks.take(3))
             ResultRailRow(
-                icon: Icons.key_rounded, tone: c.kit.error, text: t('س${appNumber(q.n)}: ${appDigits(q.reason)}', 'Q${q.n}: ${q.reason}'),
+                icon: Icons.key_rounded, tone: c.kit.error, text: teaDigits(t('س${appNumber(q.n)}: ${appDigits(q.reason)}', 'Q${q.n}: ${q.reason}')),
                 link: t('صحّح المفتاح', 'Fix the key'), onTap: onFixKey == null ? null : () => onFixKey!(q), linkKey: ValueKey('result.keys.fix.${q.questionId}')),
         ]),
         if (keyChecks.length > 3)

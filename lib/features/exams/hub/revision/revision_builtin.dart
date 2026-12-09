@@ -12,6 +12,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/marks/mark_sessions_api.dart' show markNumberText;
 import 'package:flutter_education_app/features/exams/marks/mark_templates_api.dart' show MarkBuiltin, parseFullMark;
+import '../tea_sections.dart';
 
 typedef RevisionBuiltinImage = Future<Uint8List?> Function(String key);
 
@@ -57,21 +58,21 @@ class RevisionBuiltinCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final accent = Theme.of(context).textButtonTheme.style?.foregroundColor?.resolve(const {}) ?? c.primary;
+    final accent = AppAreaScope.of(context).ink;
     final n = builtin.fieldsCount;
-    return AppCard(
+    return TeaBox(
       onTap: busy ? null : onTap,
-      padding: const EdgeInsets.all(AppSpace.sm),
+      selected: selected,
       child: Row(children: [
         RevisionBuiltinThumb(builtinKey: builtin.key, width: 76, load: load),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            AppBadgePill(t('جاهز بلمسة واحدة', 'Ready in one tap'), color: accent),
+            TeaBadge(t('جاهز بلمسة واحدة', 'Ready in one tap'), color: accent),
             const SizedBox(height: AppSpace.xxs),
             Text(builtin.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
             if (builtin.note.isNotEmpty) Text(builtin.note, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-            if (n > 0) Text(t('الخانات محددة مسبقًا: ${countText(n, ar1: 'خانة واحدة', ar2: 'خانتان', arFew: '$n خانات', arMany: '$n خانة', en1: '1 field', en: '$n fields')}', 'Already marked: ${countText(n, ar1: 'خانة واحدة', ar2: 'خانتان', arFew: '$n خانات', arMany: '$n خانة', en1: '1 field', en: '$n fields')}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            if (n > 0) Text(teaDigits(t('الخانات محددة مسبقًا: ${countText(n, ar1: 'خانة واحدة', ar2: 'خانتان', arFew: '$n خانات', arMany: '$n خانة', en1: '1 field', en: '$n fields')}', 'Already marked: ${countText(n, ar1: 'خانة واحدة', ar2: 'خانتان', arFew: '$n خانات', arMany: '$n خانة', en1: '1 field', en: '$n fields')}')), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
           ]),
         ),
         const SizedBox(width: AppSpace.xs),
@@ -140,7 +141,7 @@ class _RevisionBuiltinMarkSheetState extends State<RevisionBuiltinMarkSheet> {
       if (_invalid)
         Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Text(t('اكتب رقمًا أكبر من صفر وحتى 1000.', 'Enter a number above 0, up to 1000.'), key: const ValueKey('rv.builtin.invalid'), style: AppType.meta(context).copyWith(color: c.danger)))
       else if (col != null)
-        Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Text(t('اقترحناها من عمود الدرجة في Data Lab (${markNumberText(col)}).', 'Suggested from your Data Lab column (${markNumberText(col)}).'), style: AppType.meta(context))),
+        Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Text(teaDigits(t('اقترحناها من عمود الدرجة في Data Lab (${markNumberText(col)}).', 'Suggested from your Data Lab column (${markNumberText(col)}).')), style: AppType.meta(context))),
       AppSpace.gapMd,
       AppPrimaryButton(key: const ValueKey('rv.builtin.use'), label: t('استخدام هذا الغلاف', 'Use this cover'), icon: Icons.check_rounded, onPressed: _submit),
     ]);

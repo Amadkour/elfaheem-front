@@ -39,8 +39,8 @@ import 'package:flutter_education_app/features/exams/paper/exam_setup.dart';
 import 'package:flutter_education_app/features/exams/paper/omr_counts.dart';
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_import_screen.dart' show openBubbleSheetFinder;
 import 'package:flutter_education_app/features/exams/paper/templates/own_sheet.dart' show kOwnSheetFeatureKey;
-import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroScroll, T2Scope;
+import '../hub/tea_sections.dart';
 
 /// Opens the wizard; true when it was finished (or the choice of Online was saved).
 Future<bool?> openExamSetupWizard(BuildContext context,
@@ -60,7 +60,7 @@ Future<void> openExamIdentifiersFromLink(NavigatorState nav, int? examId) async 
       settings: const RouteSettings(name: '/exam-setup'), builder: (_) => ExamSetupWizard(examId: examId, initialStep: SetupStep.identify)));
 }
 
-class ExamSetupWizard extends StatefulWidget {
+class ExamSetupWizard extends StatelessWidget {
   const ExamSetupWizard({
     super.key,
     required this.examId,
@@ -86,11 +86,20 @@ class ExamSetupWizard extends StatefulWidget {
   final LiveEvents? liveBus;
 
   @override
-  State<ExamSetupWizard> createState() => _ExamSetupWizardState();
+  Widget build(BuildContext context) => T2Scope(child: _ExamSetupWizardPage(this));
 }
 
-class _ExamSetupWizardState extends State<ExamSetupWizard> {
-  late final ExamSetupApi _api = widget.api ?? ExamSetupApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ExamSetupWizardPage extends StatefulWidget {
+  const _ExamSetupWizardPage(this.page);
+  final ExamSetupWizard page;
+
+  @override
+  State<_ExamSetupWizardPage> createState() => _ExamSetupWizardState();
+}
+
+class _ExamSetupWizardState extends State<_ExamSetupWizardPage> {
+  late final ExamSetupApi _api = widget.page.api ?? ExamSetupApi();
 
   bool _loading = true;
   String? _loadError;
@@ -158,7 +167,7 @@ class _ExamSetupWizardState extends State<ExamSetupWizard> {
       _loading = true;
       _loadError = null;
     });
-    final res = await Future.wait([_api.setup(widget.examId), _api.exam(widget.examId), if (_identifiersOn) _api.identityFields()]);
+    final res = await Future.wait([_api.setup(widget.page.examId), _api.exam(widget.page.examId), if (_identifiersOn) _api.identityFields()]);
     if (!mounted) return;
     final s = res[0], e = res[1];
     if (!s.ok) {
@@ -185,13 +194,13 @@ class _ExamSetupWizardState extends State<ExamSetupWizard> {
     if (!mounted) return;
     _options = identifierOptions(fields, dataLabColumns: cols, dataLab: _courseId != null);
     _identifier = _setup.identifier;
-    _delivery = _setup.delivery == 'paper' ? 'paper' : widget.initialDelivery;
+    _delivery = _setup.delivery == 'paper' ? 'paper' : widget.page.initialDelivery;
     _format = _setup.paperFormat;
     _templateId = _setup.templateId;
     _markers = List.of(_setup.markers);
     _policy = _setup.policy;
     final steps = _steps;
-    _step = widget.initialStep != null && steps.contains(widget.initialStep) ? widget.initialStep! : steps.first;
+    _step = widget.page.initialStep != null && steps.contains(widget.page.initialStep) ? widget.page.initialStep! : steps.first;
     setState(() => _loading = false);
     _enter(_step);
   }
@@ -261,7 +270,7 @@ class _ExamSetupWizardState extends State<ExamSetupWizard> {
       _busy = true;
       _error = null;
     });
-    final r = await _api.putSetup(widget.examId, body);
+    final r = await _api.putSetup(widget.page.examId, body);
     if (!mounted) return false;
     setState(() {
       _busy = false;
@@ -294,7 +303,7 @@ class _ExamSetupWizardState extends State<ExamSetupWizard> {
 
   Future<void> _loadReport({bool silent = false}) async {
     if (!silent) setState(() => _reportLoading = true);
-    final r = await _api.identifiers(widget.examId);
+    final r = await _api.identifiers(widget.page.examId);
     if (!mounted) return;
     setState(() {
       _reportLoading = false;
@@ -312,9 +321,9 @@ class _ExamSetupWizardState extends State<ExamSetupWizard> {
         every: const Duration(seconds: 20),
         fallbackEvery: const Duration(seconds: 90),
         names: const {kExamIdentifiersEvent},
-        match: (e) => '${e.data['exam_ref'] ?? ''}' == examRefOf(widget.examId),
-        bus: widget.liveBus,
-        stream: widget.liveStream,
+        match: (e) => '${e.data['exam_ref'] ?? ''}' == examRefOf(widget.page.examId),
+        bus: widget.page.liveBus,
+        stream: widget.page.liveStream,
       );
       if (_step == SetupStep.identify) _watch!.start();
     }
@@ -325,7 +334,7 @@ class _ExamSetupWizardState extends State<ExamSetupWizard> {
       _requesting = true;
       _requestNote = null;
     });
-    final r = await _api.requestIdentifiers(widget.examId, dueUtc: _dueUtc);
+    final r = await _api.requestIdentifiers(widget.page.examId, dueUtc: _dueUtc);
     if (!mounted) return;
     setState(() {
       _requesting = false;
@@ -344,7 +353,7 @@ class _ExamSetupWizardState extends State<ExamSetupWizard> {
 
   Future<void> _remind() async {
     setState(() => _reminding = true);
-    final r = await _api.remind(widget.examId);
+    final r = await _api.remind(widget.page.examId);
     if (!mounted) return;
     setState(() {
       _reminding = false;
@@ -416,7 +425,7 @@ class _ExamSetupWizardState extends State<ExamSetupWizard> {
 
   Future<void> _loadForms() async {
     setState(() => _formsError = null);
-    final r = await _api.forms(widget.examId);
+    final r = await _api.forms(widget.page.examId);
     if (!mounted) return;
     setState(() {
       if (r.ok) {
@@ -431,7 +440,7 @@ class _ExamSetupWizardState extends State<ExamSetupWizard> {
 
   /// "Generate versions": the sheet makes the versions on the server (orders + keys), the models are read back.
   Future<void> _generateVersions() async {
-    final r = await openExamVersions(context, examId: widget.examId, bubble: _bubble);
+    final r = await openExamVersions(context, examId: widget.page.examId, bubble: _bubble);
     if (r != null && mounted) {
       setState(() => _forms = null);
       await _loadForms();
@@ -479,7 +488,7 @@ class _ExamSetupWizardState extends State<ExamSetupWizard> {
       _error = null;
     });
     if (send != null) {
-      final r = await _api.putForms(widget.examId, send);
+      final r = await _api.putForms(widget.page.examId, send);
       if (!mounted) return;
       if (!r.ok) {
         setState(() {
@@ -681,14 +690,14 @@ class SetupFrame extends StatelessWidget {
         child: T2Scope(
           child: T2HeroScroll(
             width: AppWidth.form,
-            hero: AppHero(kicker: stepLabel, title: title, subtitle: subtitle, wipe: false),
+            hero: TeaHero(kicker: stepLabel, title: title, subtitle: subtitle, keepSubtitle: true),
             children: [
               AppCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   SetupProgress(index: index, total: total, label: stepLabel),
                   const SizedBox(height: AppSpace.md),
                   if (error != null) ...[
-                    AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+                    TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
                     const SizedBox(height: AppSpace.md),
                   ],
                   body,
@@ -698,33 +707,18 @@ class SetupFrame extends StatelessWidget {
           ),
         ),
       ),
-      DecoratedBox(
-        decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider))),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: Row(children: [
-                  TextButton(
-                    key: const ValueKey('setup.back'),
-                    onPressed: onBack,
-                    style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-                    child: Text(backLabel),
-                  ),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: KeyedSubtree(
-                      key: const ValueKey('setup.primary'),
-                      child: AppPrimaryButton(label: primaryLabel, busy: busy, onPressed: onPrimary),
-                    ),
-                  ),
-                ]),
+      T2Scope(
+        child: TeaFootBar(
+          child: Row(children: [
+            AppButton.secondary(key: const ValueKey('setup.back'), label: backLabel, onPressed: onBack),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: KeyedSubtree(
+                key: const ValueKey('setup.primary'),
+                child: AppPrimaryButton(label: primaryLabel, busy: busy, onPressed: onPrimary),
               ),
             ),
-          ),
+          ]),
         ),
       ),
     ]);
@@ -746,7 +740,7 @@ class SetupProgress extends StatelessWidget {
       label: t('الخطوة ${index + 1} من $n', 'Step ${index + 1} of $n'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ExcludeSemantics(
-          child: Text(t('الخطوة ${index + 1} من $n · $label', 'Step ${index + 1} of $n · $label'),
+          child: Text(teaDigits(t('الخطوة ${index + 1} من $n · $label', 'Step ${index + 1} of $n · $label')),
               style: appText(12.5, w: FontWeight.w700, c: c.textMedium)),
         ),
         const SizedBox(height: AppSpace.xs),
@@ -758,7 +752,7 @@ class SetupProgress extends StatelessWidget {
                 duration: AppMotion.of(context).base,
                 height: 5,
                 decoration: BoxDecoration(
-                  color: i <= index ? c.primaryFill : c.divider,
+                  color: i <= index ? AppAreaScope.of(context).a : c.divider,
                   borderRadius: BorderRadius.circular(5),
                 ),
               ),
@@ -873,7 +867,7 @@ class IdentifierStepBody extends StatelessWidget {
     }
 
     final rep = report;
-    if (noCourse) return AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: setupCodeText('identifiers_need_course'));
+    if (noCourse) return TeaBanner(icon: Icons.info_outline_rounded, color: c.warning, text: setupCodeText('identifiers_need_course'));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       group(t('من حساب الطالب', 'From the student\'s account'), 'account'),
       group(t('حقول المنصة', 'Platform fields'), 'field'),
@@ -883,11 +877,11 @@ class IdentifierStepBody extends StatelessWidget {
         if (reportLoading && rep == null)
           const AppListSkeleton(items: 2, withAvatar: false, padding: EdgeInsets.zero)
         else if (reportError != null)
-          AppBanner(
+          TeaBanner(
             icon: Icons.info_outline_rounded,
             color: c.warning,
             text: reportError!,
-            action: onRetry == null ? null : TextButton(onPressed: onRetry, child: Text(t('إعادة', 'Retry'))),
+            action: onRetry == null ? null : AppButton.link(label: t('إعادة', 'Retry'), onPressed: onRetry),
           )
         else if (rep != null) ...[
           AudienceCheckCard(
@@ -952,12 +946,12 @@ class _AudienceCheckCardState extends State<AudienceCheckCard> {
     final missing = r.missingCount;
     final pending = r.pending ?? 0;
     final names = _all ? r.missing : r.missing.take(_preview).toList();
-    return AppCard(
+    return TeaBox(
       padding: const EdgeInsets.all(AppSpace.md),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: Text(r.label, style: appText(14, w: FontWeight.w800, c: c.textDark), maxLines: 1, overflow: TextOverflow.ellipsis)),
-          if (r.collectable && widget.live) AppBadgePill(t('مباشر', 'Live'), color: c.success, icon: Icons.circle),
+          if (r.collectable && widget.live) TeaBadge(t('مباشر', 'Live'), color: c.success, icon: Icons.circle),
         ]),
         const SizedBox(height: AppSpace.sm),
         if (r.total == 0)
@@ -965,18 +959,18 @@ class _AudienceCheckCardState extends State<AudienceCheckCard> {
         else ...[
           Text(r.summary, key: const ValueKey('setup.audience.summary'), style: appText(20, w: FontWeight.w800, c: missing == 0 ? c.success : c.textDark)),
           const SizedBox(height: AppSpace.xs),
-          AppProgressBar(value: r.ready.toDouble(), max: r.total.toDouble(), color: missing == 0 ? c.success : c.primary),
+          AppProgressBar(value: r.ready.toDouble(), max: r.total.toDouble(), color: missing == 0 ? c.success : AppAreaScope.of(context).ink),
         ],
         if (missing == 0 && r.total > 0) ...[
           const SizedBox(height: AppSpace.sm),
-          AppBanner(icon: Icons.task_alt_rounded, color: c.success, text: t('الجميع جاهز — يمكنك المتابعة', 'Everyone is ready — you can continue')),
+          TeaBanner(icon: Icons.task_alt_rounded, color: c.success, text: t('الجميع جاهز — يمكنك المتابعة', 'Everyone is ready — you can continue')),
         ],
         if (missing > 0) ...[
           const SizedBox(height: AppSpace.md),
-          Text(t('ينقصهم ${r.label}', 'Missing their ${r.label}'), style: appText(12.5, w: FontWeight.w700, c: c.textMedium)),
+          Text(teaDigits(t('ينقصهم ${r.label}', 'Missing their ${r.label}')), style: appText(12.5, w: FontWeight.w700, c: c.textMedium)),
           const SizedBox(height: AppSpace.xs),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            for (final s in names) AppBadgePill(s.name, color: c.warning),
+            for (final s in names) TeaBadge(s.name, color: c.warning),
             if (r.missing.length > _preview)
               InkWell(
                 onTap: () => setState(() => _all = !_all),
@@ -984,13 +978,13 @@ class _AudienceCheckCardState extends State<AudienceCheckCard> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   child: Text(_all ? t('عرض أقل', 'Show less') : t('+${r.missing.length - _preview} آخرين', '+${r.missing.length - _preview} more'),
-                      style: appText(12, w: FontWeight.w700, c: c.primary)),
+                      style: appText(12, w: FontWeight.w700, c: AppAreaScope.of(context).ink)),
                 ),
               ),
           ]),
           const SizedBox(height: AppSpace.md),
           if (!r.collectable)
-            AppBanner(
+            TeaBanner(
                 icon: Icons.table_chart_outlined,
                 text: t('لا تُطلب هذه القيمة من الطلاب — أكملها في جدول بيانات المقرر', 'Students cannot be asked for this — fill it in the course\'s Data Lab sheet'))
           else ...[
@@ -999,34 +993,21 @@ class _AudienceCheckCardState extends State<AudienceCheckCard> {
                 Icon(Icons.event_rounded, size: 18, color: c.textMedium),
                 const SizedBox(width: AppSpace.xs),
                 Expanded(child: Text(widget.dueLabel!, style: appText(12.5, c: c.textMedium))),
-                if (widget.onChangeDue != null) TextButton(onPressed: widget.onChangeDue, child: Text(t('تغيير', 'Change'))),
+                if (widget.onChangeDue != null) AppButton.link(label: t('تغيير', 'Change'), onPressed: widget.onChangeDue),
               ]),
             const SizedBox(height: AppSpace.xs),
-            OutlinedButton.icon(
-              key: const ValueKey('setup.request'),
-              onPressed: widget.requesting || widget.onRequest == null ? null : widget.onRequest,
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-              icon: widget.requesting
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.send_rounded, size: 18),
-              label: Text(pending > 0
+            AppButton.secondary(key: const ValueKey('setup.request'), label: pending > 0
                   ? t('اطلبها من الطلاب الناقصين مرة أخرى', 'Ask the missing students again')
-                  : t('اطلبها من ${omrStudentsText(missing, after: true)}', 'Ask the $missing ${missing == 1 ? 'student' : 'students'}')),
-            ),
+                  : t('اطلبها من ${omrStudentsText(missing, after: true)}', 'Ask the $missing ${missing == 1 ? 'student' : 'students'}'), icon: Icons.send_rounded, expand: true, busy: widget.requesting, onPressed: widget.requesting || widget.onRequest == null ? null : widget.onRequest),
             if (pending > 0)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpace.xs),
                 child: Row(children: [
                   Expanded(
-                    child: Text(t('$pending طلب بانتظار الرد', '$pending ${pending == 1 ? 'request' : 'requests'} waiting for an answer'),
+                    child: Text(teaDigits(t('$pending طلب بانتظار الرد', '$pending ${pending == 1 ? 'request' : 'requests'} waiting for an answer')),
                         style: appText(12.5, c: c.textMedium)),
                   ),
-                  TextButton.icon(
-                    key: const ValueKey('setup.remind'),
-                    onPressed: widget.reminding || widget.onRemind == null ? null : widget.onRemind,
-                    icon: const Icon(Icons.notifications_active_outlined, size: 18),
-                    label: Text(t('تذكير', 'Remind')),
-                  ),
+                  AppButton.link(key: const ValueKey('setup.remind'), label: t('تذكير', 'Remind'), icon: Icons.notifications_active_outlined, onPressed: widget.reminding || widget.onRemind == null ? null : widget.onRemind),
                 ]),
               ),
           ],
@@ -1061,7 +1042,7 @@ class DuplicatesCard extends StatelessWidget {
           Icon(Icons.warning_amber_rounded, color: c.danger, size: 22),
           const SizedBox(width: AppSpace.xs),
           Expanded(
-            child: Text(t('${omrStudentsText(n)} يتشاركون نفس ${report.label}', '$n students share the same ${report.label}'),
+            child: Text(teaDigits(t('${omrStudentsText(n)} يتشاركون نفس ${report.label}', '$n students share the same ${report.label}')),
                 style: appText(14, w: FontWeight.w800, c: c.textDark)),
           ),
         ]),
@@ -1069,7 +1050,7 @@ class DuplicatesCard extends StatelessWidget {
         for (final g in report.duplicates)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xxs),
-            child: Text('• ${g.map((s) => s.name).join(t('، ', ', '))}', style: appText(13, w: FontWeight.w600, c: c.textDark)),
+            child: Text(teaDigits('• ${g.map((s) => s.name).join(t('، ', ', '))}'), style: appText(13, w: FontWeight.w600, c: c.textDark)),
           ),
         const SizedBox(height: AppSpace.xs),
         Text(t('لا يمكن مطابقة الورقة بطالب ما دام اثنان يتشاركان القيمة — اطلب منهم مراجعتها', 'A sheet cannot be matched while two students share a value — ask them to check it'),
@@ -1158,15 +1139,10 @@ class OnlineComingNext extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return AppCard(
+    return Padding(
       padding: const EdgeInsets.all(AppSpace.lg),
       child: Column(children: [
-        Container(
-          width: 72,
-          height: 72,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: c.primaryFill.withValues(alpha: 0.10)),
-          child: Icon(Icons.rocket_launch_outlined, size: 34, color: c.primary),
-        ),
+        const AppIconBox(icon: Icons.rocket_launch_outlined, size: AppTouch.primary),
         const SizedBox(height: AppSpace.md),
         Text(t('الاختبارات الإلكترونية قادمة قريبًا', 'Online exams are coming next'),
             key: const ValueKey('setup.online.next'), textAlign: TextAlign.center, style: appText(17, w: FontWeight.w800, c: c.textDark)),
@@ -1175,7 +1151,7 @@ class OnlineComingNext extends StatelessWidget {
                 'We saved your choice: online. Setting up online exams arrives in a coming update; you can switch to paper any time.'),
             textAlign: TextAlign.center, style: appText(13, c: c.textMedium, h: 1.5)),
         const SizedBox(height: AppSpace.md),
-        TextButton.icon(onPressed: onPaper, icon: const Icon(Icons.description_outlined, size: 18), label: Text(t('استخدم الورقي بدلًا منه', 'Use paper instead'))),
+        AppButton.link(label: t('استخدم الورقي بدلًا منه', 'Use paper instead'), icon: Icons.description_outlined, onPressed: onPaper),
       ]),
     );
   }
@@ -1268,17 +1244,13 @@ class TemplateStepBody extends StatelessWidget {
     final list = templates;
     final learn = onLearn == null
         ? null
-        : TextButton.icon(
-            key: const ValueKey('setup.template.learn'),
-            onPressed: onLearn,
-            icon: const Icon(Icons.upload_file_rounded, size: 18),
-            label: Text(t('رفع تصميم خاص', 'Upload a custom layout')));
+        : AppButton.link(key: const ValueKey('setup.template.learn'), label: t('رفع تصميم خاص', 'Upload a custom layout'), icon: Icons.upload_file_rounded, onPressed: onLearn);
     if (error != null) {
-      return AppBanner(
+      return TeaBanner(
           icon: Icons.error_outline_rounded,
           color: c.danger,
           text: error!,
-          action: onRetry == null ? null : TextButton(onPressed: onRetry, child: Text(t('إعادة', 'Retry'))));
+          action: onRetry == null ? null : AppButton.link(label: t('إعادة', 'Retry'), onPressed: onRetry));
     }
     if (list == null) return const AppListSkeleton(items: 3, padding: EdgeInsets.zero);
     final own = onOwnSheet == null
@@ -1299,7 +1271,8 @@ class TemplateStepBody extends StatelessWidget {
             ),
           );
     if (list.isEmpty) {
-      return AppCard(
+      return Padding(
+        padding: EdgeInsets.zero,
         child: Column(children: [
           AppEmpty(
             icon: Icons.grid_off_rounded,
@@ -1309,7 +1282,7 @@ class TemplateStepBody extends StatelessWidget {
           ),
           ?own,
           ?learn,
-          TextButton(onPressed: onPaperOnly, child: Text(t('استخدم ورقة الأسئلة فقط', 'Use the exam paper only'))),
+          AppButton.link(label: t('استخدم ورقة الأسئلة فقط', 'Use the exam paper only'), onPressed: onPaperOnly),
         ]),
       );
     }
@@ -1404,11 +1377,11 @@ class FormsStepBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     if (error != null) {
-      return AppBanner(
+      return TeaBanner(
           icon: Icons.error_outline_rounded,
           color: c.danger,
           text: error!,
-          action: onRetry == null ? null : TextButton(onPressed: onRetry, child: Text(t('إعادة', 'Retry'))));
+          action: onRetry == null ? null : AppButton.link(label: t('إعادة', 'Retry'), onPressed: onRetry));
     }
     final list = forms;
     if (list == null) return const AppListSkeleton(items: 2, withAvatar: false, padding: EdgeInsets.zero);
@@ -1424,7 +1397,7 @@ class FormsStepBody extends StatelessWidget {
       if (questions.isEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.sm),
-          child: AppBanner(
+          child: TeaBanner(
               icon: Icons.info_outline_rounded,
               text: t('لا توجد أسئلة اختيار أو صح وخطأ بعد — أضفها من محرر الاختبار لتحديد مفاتيح الإجابة',
                   'No multiple-choice or true/false questions yet — add them in the exam editor to set answer keys')),
@@ -1440,23 +1413,11 @@ class FormsStepBody extends StatelessWidget {
         const SizedBox(height: AppSpace.sm),
       ],
       if (onGenerate != null) ...[
-        FilledButton.tonalIcon(
-          key: const ValueKey('setup.form.generate'),
-          onPressed: onGenerate,
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-          icon: const Icon(Icons.shuffle_rounded, size: 18),
-          label: Text(t('إنشاء النماذج تلقائيًا', 'Generate versions')),
-        ),
+        AppButton.tonal(key: const ValueKey('setup.form.generate'), label: t('إنشاء النماذج تلقائيًا', 'Generate versions'), icon: Icons.shuffle_rounded, expand: true, onPressed: onGenerate),
         const SizedBox(height: AppSpace.xs),
       ],
       if (onAdd != null)
-        OutlinedButton.icon(
-          key: const ValueKey('setup.form.add'),
-          onPressed: onAdd,
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: Text(t('إضافة نموذج ${nextFormCode(list) ?? ''}', 'Add model ${nextFormCode(list) ?? ''}')),
-        ),
+        AppButton.secondary(key: const ValueKey('setup.form.add'), label: t('إضافة نموذج ${nextFormCode(list) ?? ''}', 'Add model ${nextFormCode(list) ?? ''}'), icon: Icons.add_rounded, expand: true, onPressed: onAdd),
       if (many) ...[
         const SizedBox(height: AppSpace.lg),
         Text(t('كيف نميّز النماذج؟', 'How do we tell the models apart?'), style: appText(15, w: FontWeight.w800, c: c.textDark)),
@@ -1513,7 +1474,7 @@ class _FormKeyCardState extends State<FormKeyCard> {
     final f = widget.form;
     final qs = widget.questions;
     final set = qs.where((q) => q.answeredIn(f)).length;
-    return AppCard(
+    return TeaBox(
       padding: EdgeInsets.zero,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         InkWell(
@@ -1525,15 +1486,15 @@ class _FormKeyCardState extends State<FormKeyCard> {
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(gradient: c.primaryGradient, borderRadius: BorderRadius.circular(AppRadius.chip)),
-                child: Text(f.code, style: appText(16, w: FontWeight.w800, c: c.onHero)),
+                decoration: BoxDecoration(color: AppAreaScope.of(context).tint, borderRadius: BorderRadius.circular(AppRadius.chip)),
+                child: Text(f.code, style: appText(16, w: FontWeight.w800, c: AppAreaScope.of(context).ink)),
               ),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t('النموذج ${f.code}', 'Model ${f.code}'), style: appText(14.5, w: FontWeight.w800, c: c.textDark)),
+                  Text(teaDigits(t('النموذج ${f.code}', 'Model ${f.code}')), style: appText(14.5, w: FontWeight.w800, c: c.textDark)),
                   if (qs.isNotEmpty)
-                    Text(t('$set من ${omrAnswersText(qs.length, after: true)} محددة', '$set of ${qs.length} answers set'),
+                    Text(teaDigits(t('$set من ${omrAnswersText(qs.length, after: true)} محددة', '$set of ${qs.length} answers set')),
                         style: appText(12, c: set == qs.length ? c.success : c.warning)),
                 ]),
               ),
@@ -1541,7 +1502,7 @@ class _FormKeyCardState extends State<FormKeyCard> {
                 IconButton(
                   onPressed: widget.onRemove,
                   tooltip: t('حذف النموذج', 'Remove model'),
-                  icon: Icon(Icons.delete_outline_rounded, color: c.textMedium),
+                  icon: Icon(Icons.delete_outline_rounded, color: c.danger),
                 ),
               if (qs.isNotEmpty) Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: c.textMedium),
             ]),
@@ -1566,7 +1527,7 @@ class _FormKeyCardState extends State<FormKeyCard> {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('${i + 1}. ${q.prompt}', maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w600, c: c.textDark)),
+        Text(teaDigits('${i + 1}. ${q.prompt}'), maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w600, c: c.textDark)),
         const SizedBox(height: AppSpace.xxs),
         Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
           for (final (v, label) in q.choices)
@@ -1607,7 +1568,7 @@ class OmrPolicyCard extends StatelessWidget {
       row(t('أكثر من تظليل', 'Multiple marks'), 'multiple', [('wrong', t('خطأ', 'Wrong')), ('review', t('إرسال للمراجعة', 'Send to review'))],
           policy.multiple, (v) => onChanged(policy.copyWith(multiple: v))),
       const SizedBox(height: AppSpace.sm),
-      AppBanner(icon: Icons.visibility_outlined, text: t('التظليل غير الواضح يذهب دائمًا للمراجعة — لا نخمّن أبدًا', 'Unclear marks always go to review — we never guess')),
+      TeaBanner(icon: Icons.visibility_outlined, text: t('التظليل غير الواضح يذهب دائمًا للمراجعة — لا نخمّن أبدًا', 'Unclear marks always go to review — we never guess')),
     ]);
   }
 }

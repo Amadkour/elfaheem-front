@@ -31,9 +31,11 @@ import 'package:flutter_education_app/features/exams/paper/templates/own_sheet.d
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_flow.dart';
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_import_screen.dart';
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_widgets.dart';
+import '../../hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// "Correct bubble sheets" for a course, or ([courseId] null, D-672) for students in no course.
-class BubbleHomeScreen extends StatefulWidget {
+class BubbleHomeScreen extends StatelessWidget {
   const BubbleHomeScreen({super.key, this.courseId, required this.courseTitle, this.orgId, this.api, this.picker});
   final int? courseId;
   final String courseTitle;
@@ -42,11 +44,20 @@ class BubbleHomeScreen extends StatefulWidget {
   final OwnSheetPicker? picker;
 
   @override
-  State<BubbleHomeScreen> createState() => _BubbleHomeScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _BubbleHomePage(this));
 }
 
-class _BubbleHomeScreenState extends State<BubbleHomeScreen> {
-  late final BubbleApi _api = widget.api ?? BubbleApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _BubbleHomePage extends StatefulWidget {
+  const _BubbleHomePage(this.page);
+  final BubbleHomeScreen page;
+
+  @override
+  State<_BubbleHomePage> createState() => _BubbleHomeScreenState();
+}
+
+class _BubbleHomeScreenState extends State<_BubbleHomePage> {
+  late final BubbleApi _api = widget.page.api ?? BubbleApi();
   List<OmrTemplateItem>? _sheets;
   List<Map<String, dynamic>> _drafts = const [];
   String? _error;
@@ -60,8 +71,8 @@ class _BubbleHomeScreenState extends State<BubbleHomeScreen> {
 
   Future<void> _load() async {
     setState(() => _error = null);
-    final r = await _api.templates(orgId: widget.orgId);
-    final d = await _api.drafts(orgId: widget.orgId);
+    final r = await _api.templates(orgId: widget.page.orgId);
+    final d = await _api.drafts(orgId: widget.page.orgId);
     if (!mounted) return;
     setState(() {
       if (r.ok) {
@@ -78,7 +89,7 @@ class _BubbleHomeScreenState extends State<BubbleHomeScreen> {
   }
 
   Future<void> _import({int? resumeId}) async {
-    final id = await openBubbleImport(context, orgId: widget.orgId, resumeId: resumeId, api: widget.api, picker: widget.picker);
+    final id = await openBubbleImport(context, orgId: widget.page.orgId, resumeId: resumeId, api: widget.page.api, picker: widget.page.picker);
     if (!mounted) return;
     await _load();
     if (id != null) {
@@ -89,9 +100,9 @@ class _BubbleHomeScreenState extends State<BubbleHomeScreen> {
 
   /// The model answer alone: photographed or uploaded, it gives the sheet, the number of questions and the key.
   Future<void> _fromKey() async {
-    final title = TextEditingController(text: t('تصحيح ${widget.courseTitle}', 'Correct ${widget.courseTitle}'));
+    final title = TextEditingController(text: t('تصحيح ${widget.page.courseTitle}', 'Correct ${widget.page.courseTitle}'));
     final phone = !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
-    var source = widget.courseId == null ? BubbleIdSource.fileName : BubbleIdSource.bubble;
+    var source = widget.page.courseId == null ? BubbleIdSource.fileName : BubbleIdSource.bubble;
     final camera = await showAppSheet<bool>(context, (ctx) => AppSheetContent(title: t('ابدأ من الإجابة النموذجية', 'Start from the model answer'), children: [
           Text(
             t('ظلّل الإجابات الصحيحة على نسخة من ورقة الطلاب نفسها، ثم صوّرها أو ارفعها صورةً أو PDF. نتعرّف على الورقة وعدد الأسئلة ومفتاح الإجابة تلقائيًا.',
@@ -119,11 +130,11 @@ class _BubbleHomeScreenState extends State<BubbleHomeScreen> {
             AppButton.primary(label: t('اختيار ملف (صورة أو PDF)', 'Choose a file (image or PDF)'), icon: Icons.upload_file_rounded, expand: true, onPressed: () => Navigator.pop(ctx, false)),
         ]));
     if (camera == null || !mounted) return;
-    final f = await (widget.picker ?? defaultOwnSheetPicker)(camera: camera);
+    final f = await (widget.page.picker ?? defaultOwnSheetPicker)(camera: camera);
     if (f == null || !mounted) return;
     setState(() => _busy = true);
-    final name = title.text.trim().isEmpty ? t('تصحيح ${widget.courseTitle}', 'Correct ${widget.courseTitle}') : title.text.trim();
-    final r = await _api.createRunFromKey(courseId: widget.courseId, title: name, file: f, idSource: source);
+    final name = title.text.trim().isEmpty ? t('تصحيح ${widget.page.courseTitle}', 'Correct ${widget.page.courseTitle}') : title.text.trim();
+    final r = await _api.createRunFromKey(courseId: widget.page.courseId, title: name, file: f, idSource: source);
     if (!mounted) return;
     setState(() => _busy = false);
     if (!r.ok) {
@@ -132,14 +143,14 @@ class _BubbleHomeScreenState extends State<BubbleHomeScreen> {
     }
     final run = BubbleRun.fromJson(r.map);
     final read = BubbleKeyRead.fromJson(asMap(r.map['key_read']));
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BubbleRunScreen(examId: run.id, initial: run, keyRead: read, api: widget.api, picker: widget.picker)));
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BubbleRunScreen(examId: run.id, initial: run, keyRead: read, api: widget.page.api, picker: widget.page.picker)));
     if (mounted) await _load();
   }
 
   Future<void> _startRun(OmrTemplateItem item) async {
     final title = TextEditingController(text: t('تصحيح ${item.name}', 'Correct ${item.name}'));
     final count = TextEditingController(text: '${item.questions}');
-    final ok = await showAppSheet<bool>(context, (ctx) => AppSheetContent(title: t('تصحيح جديد', 'New correction'), children: [
+    final ok = await showAppSheet<bool>(context, (ctx) => AppSheetContent(icon: Icons.grading_rounded, title: t('تصحيح جديد', 'New correction'), children: [
           AppField(controller: title, label: t('الاسم', 'Name')),
           const SizedBox(height: AppSpace.sm),
           Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: count, label: t('عدد الأسئلة المستخدمة', 'Questions used'), min: 1)),
@@ -148,8 +159,8 @@ class _BubbleHomeScreenState extends State<BubbleHomeScreen> {
         ]));
     if (ok != true || !mounted) return;
     setState(() => _busy = true);
-    final r = await _api.createRun(courseId: widget.courseId, templateId: item.id, title: title.text.trim().isEmpty ? item.name : title.text.trim(),
-        questions: int.tryParse(count.text.trim()), idSource: widget.courseId == null ? BubbleIdSource.fileName : null);
+    final r = await _api.createRun(courseId: widget.page.courseId, templateId: item.id, title: title.text.trim().isEmpty ? item.name : title.text.trim(),
+        questions: int.tryParse(count.text.trim()), idSource: widget.page.courseId == null ? BubbleIdSource.fileName : null);
     if (!mounted) return;
     setState(() => _busy = false);
     if (!r.ok) {
@@ -157,133 +168,87 @@ class _BubbleHomeScreenState extends State<BubbleHomeScreen> {
       return;
     }
     final run = BubbleRun.fromJson(r.map);
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BubbleRunScreen(examId: run.id, initial: run, api: widget.api, picker: widget.picker)));
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BubbleRunScreen(examId: run.id, initial: run, api: widget.page.api, picker: widget.page.picker)));
     if (mounted) await _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final sheets = _sheets;
-    final Widget body;
-    if (sheets == null) {
-      body = _error != null ? AppEmpty(icon: Icons.document_scanner_rounded, title: _error!) : const AppListSkeleton(items: 4, withAvatar: false);
-    } else {
-      final own = [for (final s in sheets) if (s.isOwnSheet) s];
-      final ready = [for (final s in sheets) if (!s.isOwnSheet) s];
-      body = LayoutBuilder(builder: (context, box) {
-        final wide = box.maxWidth >= 840;
-        return ListView(padding: EdgeInsets.all(wide ? AppSpace.lg : AppSpace.md), children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: AppWidth.wide.max),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                AppHero(
-                  icon: Icons.grading_rounded,
-                  title: t('تصحيح أوراق التظليل', 'Correct bubble sheets'),
-                  subtitle: t('استخدم أي ورقة، ثم صحّح فصلًا كاملًا من الصور أو الملفات.', 'Use any sheet, then correct a whole class from photos or files.'),
-                ),
-                const SizedBox(height: AppSpace.md),
-                ParentComponent(
-                  featureKey: kBubbleFromKeyFeature,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                    child: AppActionCard(
-                      icon: Icons.auto_awesome_rounded,
-                      color: c.primary,
-                      title: t('ابدأ من الإجابة النموذجية', 'Start from the model answer'),
-                      subtitle: t('بلا اختيار ورقة ولا كتابة مفتاح: نتعرّف على الورقة وعدد الأسئلة والمفتاح', 'No sheet to pick, no key to type: we find the sheet, the questions and the key'),
-                      trailing: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : null,
-                      onTap: _busy ? null : _fromKey,
-                    ),
-                  ),
-                ),
-                ParentComponent(
-                  featureKey: kBubbleTeachFeature,
-                  child: AppActionCard(
-                    icon: Icons.add_a_photo_rounded,
-                    title: t('استيراد ورقة جديدة', 'Import a new sheet'),
-                    subtitle: t('علّم المنصة ورقة مدرستك في دقائق', 'Teach the platform your school\'s sheet in minutes'),
-                    onTap: () => _import(),
-                  ),
-                ),
-                if (_drafts.isNotEmpty) ...[
-                  const SizedBox(height: AppSpace.sm),
-                  for (final d in _drafts)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpace.xs),
-                      child: AppBanner(
-                        icon: Icons.pending_actions_rounded,
-                        text: t('متابعة استيراد «${d['name'] ?? 'ورقة'}»', 'Continue importing "${d['name'] ?? 'a sheet'}"'),
-                        action: TextButton(onPressed: () => _import(resumeId: d['id'] as int), child: Text(t('متابعة', 'Continue'))),
-                      ),
-                    ),
-                ],
-                const SizedBox(height: AppSpace.md),
-                if (own.isNotEmpty) ...[
-                  AppSectionTitle(t('أوراقي المحفوظة', 'My saved sheets')),
-                  const SizedBox(height: AppSpace.xs),
-                  _SheetGrid(items: own, wide: wide, busy: _busy, onPick: _startRun),
-                  const SizedBox(height: AppSpace.md),
-                ],
-                AppSectionTitle(t('أوراق المنصة الجاهزة', 'Ready platform sheets')),
-                const SizedBox(height: AppSpace.xs),
-                if (ready.isEmpty)
-                  AppEmpty(icon: Icons.grid_on_rounded, title: t('لا توجد أوراق جاهزة بعد', 'No ready sheets yet'))
-                else
-                  _SheetGrid(items: ready, wide: wide, busy: _busy, onPick: _startRun),
-                const SizedBox(height: AppSpace.xl),
-                Text(widget.courseTitle, style: AppType.meta(context).copyWith(color: c.textLight), textAlign: TextAlign.center),
-              ]),
+    final own = [for (final s in sheets ?? const <OmrTemplateItem>[]) if (s.isOwnSheet) s];
+    final ready = [for (final s in sheets ?? const <OmrTemplateItem>[]) if (!s.isOwnSheet) s];
+    return TeaPage(
+      pageKey: const ValueKey(kBubbleFeature),
+      bar: t('أوراق التظليل', 'Bubble sheets'),
+      kicker: widget.page.courseTitle.isEmpty ? null : widget.page.courseTitle,
+      title: t('تصحيح أوراق التظليل', 'Correct bubble sheets'),
+      subtitle: t('استخدم أي ورقة، ثم صحّح فصلًا كاملًا من الصور أو الملفات.', 'Use any sheet, then correct a whole class from photos or files.'),
+      children: [
+        if (sheets == null)
+          AppCard(child: _error != null ? AppEmpty(icon: Icons.document_scanner_rounded, title: _error!) : const AppListSkeleton(items: 4, withAvatar: false, padding: EdgeInsets.zero))
+        else ...[
+          ParentComponent(
+            featureKey: kBubbleFromKeyFeature,
+            child: AppActionCard(
+              icon: Icons.auto_awesome_rounded,
+              color: AppAreaScope.of(context).ink,
+              title: t('ابدأ من الإجابة النموذجية', 'Start from the model answer'),
+              subtitle: t('بلا اختيار ورقة ولا كتابة مفتاح: نتعرّف على الورقة وعدد الأسئلة والمفتاح', 'No sheet to pick, no key to type: we find the sheet, the questions and the key'),
+              trailing: _busy ? const SizedBox(width: AppIconSize.md, height: AppIconSize.md, child: CircularProgressIndicator(strokeWidth: 2)) : null,
+              onTap: _busy ? null : _fromKey,
             ),
           ),
-        ]);
-      });
-    }
-    return BasePage(key: const ValueKey(kBubbleFeature), appBar: ScreenAppBar(title: t('أوراق التظليل', 'Bubble sheets')), child: body);
+          ParentComponent(
+            featureKey: kBubbleTeachFeature,
+            child: AppActionCard(
+              icon: Icons.add_a_photo_rounded,
+              color: AppAreaScope.of(context).ink,
+              title: t('استيراد ورقة جديدة', 'Import a new sheet'),
+              subtitle: t('علّم المنصة ورقة مدرستك في دقائق', 'Teach the platform your school\'s sheet in minutes'),
+              onTap: () => _import(),
+            ),
+          ),
+          for (final d in _drafts)
+            TeaBanner(
+              icon: Icons.pending_actions_rounded,
+              text: teaDigits(t('متابعة استيراد «${d['name'] ?? 'ورقة'}»', 'Continue importing "${d['name'] ?? 'a sheet'}"')),
+              action: AppButton.link(label: t('متابعة', 'Continue'), onPressed: () => _import(resumeId: d['id'] as int)),
+            ),
+          if (own.isNotEmpty) _SheetCard(title: t('أوراقي المحفوظة', 'My saved sheets'), items: own, busy: _busy, onPick: _startRun),
+          _SheetCard(title: t('أوراق المنصة الجاهزة', 'Ready platform sheets'), items: ready, busy: _busy, onPick: _startRun),
+        ],
+      ],
+    );
   }
 }
 
-class _SheetGrid extends StatelessWidget {
-  const _SheetGrid({required this.items, required this.wide, required this.busy, required this.onPick});
+/// The sheets to correct with, one row each.
+class _SheetCard extends StatelessWidget {
+  const _SheetCard({required this.title, required this.items, required this.busy, required this.onPick});
+  final String title;
   final List<OmrTemplateItem> items;
-  final bool wide, busy;
+  final bool busy;
   final void Function(OmrTemplateItem) onPick;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
-      for (final s in items)
-        SizedBox(
-          width: wide ? 320 : double.infinity,
-          child: AppCard(
-            onTap: busy ? null : () => onPick(s),
-            padding: AppSpace.card,
-            child: Row(children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.chip)),
-                child: Icon(s.isOwnSheet ? Icons.draw_rounded : Icons.grid_on_rounded, color: c.primary),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(s.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-                  Text('${s.questions} ${t('سؤال', 'questions')} · ${s.options ?? '?'} ${t('اختيارات', 'choices')}', style: AppType.meta(context)),
-                ]),
-              ),
-              Icon(Icons.chevron_right_rounded, color: c.textLight),
-            ]),
-          ),
-        ),
-    ]);
-  }
+  Widget build(BuildContext context) => AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TeaHead(title),
+          if (items.isEmpty) AppEmpty(icon: Icons.grid_on_rounded, title: t('لا توجد أوراق جاهزة بعد', 'No ready sheets yet')),
+          for (final (i, s) in items.indexed)
+            TeaRow(
+              icon: s.isOwnSheet ? Icons.draw_rounded : Icons.grid_on_rounded,
+              title: s.name,
+              subtitle: teaDigits('${s.questions} ${t('سؤال', 'questions')} · ${s.options ?? '?'} ${t('اختيارات', 'choices')}'),
+              onTap: busy ? null : () => onPick(s),
+              last: i == items.length - 1,
+            ),
+        ]),
+      );
 }
 
 /// One correction: the key, then correct and review, then where the marks go.
-class BubbleRunScreen extends StatefulWidget {
+class BubbleRunScreen extends StatelessWidget {
   const BubbleRunScreen({super.key, required this.examId, this.initial, this.keyRead, this.api, this.picker});
   final int examId;
   final BubbleRun? initial;
@@ -294,11 +259,20 @@ class BubbleRunScreen extends StatefulWidget {
   final OwnSheetPicker? picker;
 
   @override
-  State<BubbleRunScreen> createState() => _BubbleRunScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _BubbleRunPage(this));
 }
 
-class _BubbleRunScreenState extends State<BubbleRunScreen> {
-  late final BubbleApi _api = widget.api ?? BubbleApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _BubbleRunPage extends StatefulWidget {
+  const _BubbleRunPage(this.page);
+  final BubbleRunScreen page;
+
+  @override
+  State<_BubbleRunPage> createState() => _BubbleRunScreenState();
+}
+
+class _BubbleRunScreenState extends State<_BubbleRunPage> {
+  late final BubbleApi _api = widget.page.api ?? BubbleApi();
   BubbleRun? _run;
   String? _error;
   bool _downloading = false;
@@ -306,12 +280,12 @@ class _BubbleRunScreenState extends State<BubbleRunScreen> {
   @override
   void initState() {
     super.initState();
-    _run = widget.initial;
+    _run = widget.page.initial;
     if (_run == null) _load();
   }
 
   Future<void> _load() async {
-    final r = await _api.run(widget.examId);
+    final r = await _api.run(widget.page.examId);
     if (!mounted) return;
     setState(() {
       if (r.ok) {
@@ -393,20 +367,20 @@ class _BubbleRunScreenState extends State<BubbleRunScreen> {
   Future<void> _editPeople() async {
     final run = _run;
     if (run == null) return;
-    final who = await showAppSheet<BubblePerson>(context, (ctx) => AppSheetContent(title: t('طلاب هذا التصحيح', 'Students of this correction'), children: [
+    final who = await showAppSheet<BubblePerson>(context, (ctx) => AppSheetContent(icon: Icons.groups_2_rounded, title: t('طلاب هذا التصحيح', 'Students of this correction'), children: [
           for (final p in run.students.people)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(p.name ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: p.code == null ? null : Text(p.code!, textDirection: TextDirection.ltr),
-              trailing: const Icon(Icons.edit_rounded),
+            TeaRow(
+              leading: TeaFace(name: p.name ?? '', size: TeaRow.glyph),
+              title: p.name ?? '—',
+              subtitle: p.code,
+              trailing: const Icon(Icons.edit_rounded, size: AppIconSize.sm),
               onTap: () => Navigator.pop(ctx, p),
             ),
         ]));
     if (who == null || !mounted) return;
     final name = TextEditingController(text: who.name ?? '');
     final code = TextEditingController(text: who.code ?? '');
-    final ok = await showAppSheet<bool>(context, (ctx) => AppSheetContent(title: t('تعديل الطالب', 'Edit the student'), children: [
+    final ok = await showAppSheet<bool>(context, (ctx) => AppSheetContent(icon: Icons.edit_rounded, title: t('تعديل الطالب', 'Edit the student'), children: [
           AppField(controller: name, label: t('الاسم', 'Name')),
           const SizedBox(height: AppSpace.sm),
           AppField(controller: code, label: t('الرقم', 'ID')),
@@ -478,7 +452,7 @@ class _BubbleRunScreenState extends State<BubbleRunScreen> {
   Future<void> _openKey() async {
     final run = _run;
     if (run == null) return;
-    final saved = await Navigator.of(context).push<BubbleRun>(MaterialPageRoute(builder: (_) => BubbleKeyScreen(run: run, api: widget.api, picker: widget.picker)));
+    final saved = await Navigator.of(context).push<BubbleRun>(MaterialPageRoute(builder: (_) => BubbleKeyScreen(run: run, api: widget.page.api, picker: widget.page.picker)));
     if (saved != null && mounted) setState(() => _run = saved);
   }
 
@@ -486,111 +460,88 @@ class _BubbleRunScreenState extends State<BubbleRunScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final run = _run;
-    final Widget body;
-    if (run == null) {
-      body = _error != null ? AppEmpty(icon: Icons.grading_rounded, title: _error!, actionLabel: t('إعادة', 'Retry'), onAction: _load) : const AppListSkeleton(items: 4, withAvatar: false);
-    } else {
-      body = ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: AppWidth.content.max),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              AppHero(icon: Icons.fact_check_rounded, title: run.title, subtitle: run.sheetName),
-              const SizedBox(height: AppSpace.md),
-              if (widget.keyRead != null) ...[
-                BubbleKeyReadBanner(read: widget.keyRead!, onCheck: _openKey),
-                const SizedBox(height: AppSpace.md),
-              ],
-              BubbleIdSourceCard(source: run.students.idSource, boxSet: run.idBox != null, onChange: _changeSource, onMarkBox: run.templateId == null ? null : _markBox),
-              const SizedBox(height: AppSpace.md),
-              if (run.students.open) ...[
-                BubbleStudentsCard(students: run.students, onPaste: _pasteList, onEdit: _editPeople),
-                const SizedBox(height: AppSpace.md),
-              ],
-              AppCard(
-                padding: AppSpace.card,
-                child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(t('مفتاح الإجابة', 'Answer key'), style: AppType.section(context)),
-                      Text(run.hasKey ? t('جاهز · يمكن تعديله في أي وقت', 'Ready · can be edited any time') : t('مطلوب قبل التصحيح', 'Required before correcting'), style: AppType.meta(context).copyWith(color: run.hasKey ? c.success : c.warning)),
-                    ]),
-                  ),
-                  AppButton.primary(label: run.hasKey ? t('تعديل', 'Edit') : t('إدخال المفتاح', 'Enter the key'), icon: Icons.key_rounded, onPressed: _openKey),
-                ]),
-              ),
-              const SizedBox(height: AppSpace.md),
-              if (run.hasKey) ...[
-                OmrScanSection(examId: run.id, examTitle: run.title, ownSheet: run.ownSheet, api: OmrScanApi(), onChanged: _load),
-                const SizedBox(height: AppSpace.md),
-                AppActionCard(
-                  key: const ValueKey('bubble.export'),
-                  icon: Icons.ios_share_rounded,
-                  title: t('تصدير النتائج', 'Export the results'),
-                  subtitle: t('Excel أو PDF أو Word: الطالب والدرجة والصحيحة والمُجابة', 'Excel, PDF or Word: student, score, right and answered'),
-                  onTap: _exportResults,
-                ),
-                const SizedBox(height: AppSpace.sm),
-                AppActionCard(
-                  key: const ValueKey('bubble.corrected'),
-                  icon: Icons.fact_check_rounded,
-                  title: t('الأوراق المصححة', 'Corrected sheets'),
-                  subtitle: t('ورقة كل طالب مصححة مع درجته: صور أو PDF', "Each student's corrected sheet with the score: images or PDF"),
-                  trailing: _downloading ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : null,
-                  onTap: _downloading ? null : _corrected,
-                ),
-                const SizedBox(height: AppSpace.sm),
-                if (run.courseId != null) ParentComponent(
-                  featureKey: kBubbleDataLabFeature,
-                  child: AppActionCard(
-                    icon: Icons.table_chart_rounded,
-                    title: t('كتابة الدرجات في Data Lab', 'Write the marks into Data Lab'),
-                    subtitle: t('معاينة قبل وبعد، مع تأكيد قبل الكتابة فوق أي درجة', 'Before and after, confirmed before overwriting'),
-                    onTap: () => showBubbleDataLab(context, run: run, api: _api),
-                  ),
-                ),
-                const SizedBox(height: AppSpace.sm),
-                AppActionCard(
-                  icon: Icons.insights_rounded,
-                  title: t('النتائج والتحليلات', 'Results and analytics'),
-                  subtitle: t('أصعب الأسئلة، أكثر خطأ، التوزيع، وExcel', 'Hardest questions, most-chosen wrong answer, distribution, Excel'),
-                  onTap: () => openOmrResults(context, run.id),
-                ),
-              ] else
-                AppEmpty(icon: Icons.key_rounded, title: t('أدخل مفتاح الإجابة أولًا', 'Enter the answer key first'), message: t('ثم ارفع صور أوراق الطلاب أو ملف PDF.', 'Then upload the students\' sheets as images or a PDF.')),
-              if (run.learned > 0) ...[
-                const SizedBox(height: AppSpace.sm),
-                AppBanner(icon: Icons.auto_awesome_rounded, text: t('تحسّنت هذه الورقة من ${run.learned} تصحيحًا سابقًا.', 'This sheet improved from ${run.learned} earlier corrections.')),
-              ],
-              if (run.openItems > 0) ...[
-                const SizedBox(height: AppSpace.sm),
-                AppBanner(icon: Icons.fact_check_rounded, color: c.warning, text: t('${run.openItems} بانتظار مراجعتك', '${run.openItems} waiting for your review'), action: TextButton(onPressed: () => openOmrReview(context, run.id), child: Text(t('مراجعة', 'Review')))),
-              ],
-            ]),
+    Widget go(IconData icon, String title, String sub, VoidCallback? onTap, {Key? key, bool last = false, Widget? trailing}) =>
+        TeaRow(key: key, icon: icon, title: title, subtitle: sub, onTap: onTap, trailing: trailing, last: last);
+    return TeaPage(
+      bar: t('تصحيح الأوراق', 'Correct the sheets'),
+      title: run?.title ?? t('تصحيح الأوراق', 'Correct the sheets'),
+      subtitle: run?.sheetName,
+      width: AppWidth.content,
+      children: [
+        if (run == null)
+          AppCard(
+              child: _error != null
+                  ? AppEmpty(icon: Icons.grading_rounded, title: _error!, actionLabel: t('إعادة', 'Retry'), onAction: _load)
+                  : const AppListSkeleton(items: 4, withAvatar: false, padding: EdgeInsets.zero))
+        else ...[
+          if (widget.page.keyRead != null) BubbleKeyReadBanner(read: widget.page.keyRead!, onCheck: _openKey),
+          if (run.openItems > 0)
+            TeaBanner(icon: Icons.fact_check_rounded, color: c.warning, text: teaDigits(t('${run.openItems} بانتظار مراجعتك', '${run.openItems} waiting for your review')), action: AppButton.link(label: t('مراجعة', 'Review'), onPressed: () => openOmrReview(context, run.id))),
+          BubbleIdSourceCard(source: run.students.idSource, boxSet: run.idBox != null, onChange: _changeSource, onMarkBox: run.templateId == null ? null : _markBox),
+          if (run.students.open) BubbleStudentsCard(students: run.students, onPaste: _pasteList, onEdit: _editPeople),
+          AppCard(
+            child: TeaRow(
+              icon: Icons.key_rounded,
+              title: t('مفتاح الإجابة', 'Answer key'),
+              subtitle: run.hasKey ? t('جاهز · يمكن تعديله في أي وقت', 'Ready · can be edited any time') : t('مطلوب قبل التصحيح', 'Required before correcting'),
+              tone: run.hasKey ? c.kit.ok : c.kit.warn,
+              trailing: run.hasKey
+                  ? AppButton.secondary(label: t('تعديل', 'Edit'), size: AppButtonSize.sm, onPressed: _openKey)
+                  : AppButton.primary(label: t('إدخال المفتاح', 'Enter the key'), size: AppButtonSize.sm, onPressed: _openKey),
+              last: true,
+            ),
           ),
-        ),
-      ]);
-    }
-    return BasePage(appBar: ScreenAppBar(title: t('تصحيح الأوراق', 'Correct the sheets')), child: body);
+          if (run.hasKey) ...[
+            OmrScanSection(examId: run.id, examTitle: run.title, ownSheet: run.ownSheet, api: OmrScanApi(), onChanged: _load),
+            AppCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                go(Icons.ios_share_rounded, t('تصدير النتائج', 'Export the results'), t('Excel أو PDF أو Word: الطالب والدرجة والصحيحة والمُجابة', 'Excel, PDF or Word: student, score, right and answered'), _exportResults,
+                    key: const ValueKey('bubble.export')),
+                go(Icons.fact_check_rounded, t('الأوراق المصححة', 'Corrected sheets'), t('ورقة كل طالب مصححة مع درجته: صور أو PDF', "Each student's corrected sheet with the score: images or PDF"), _downloading ? null : _corrected,
+                    key: const ValueKey('bubble.corrected'), trailing: _downloading ? const SizedBox(width: AppIconSize.md, height: AppIconSize.md, child: CircularProgressIndicator(strokeWidth: 2)) : null),
+                if (run.courseId != null)
+                  ParentComponent(
+                    featureKey: kBubbleDataLabFeature,
+                    child: go(Icons.table_chart_rounded, t('كتابة الدرجات في Data Lab', 'Write the marks into Data Lab'), t('معاينة قبل وبعد، مع تأكيد قبل الكتابة فوق أي درجة', 'Before and after, confirmed before overwriting'),
+                        () => showBubbleDataLab(context, run: run, api: _api)),
+                  ),
+                go(Icons.insights_rounded, t('النتائج والتحليلات', 'Results and analytics'), t('أصعب الأسئلة، أكثر خطأ، التوزيع، وExcel', 'Hardest questions, most-chosen wrong answer, distribution, Excel'), () => openOmrResults(context, run.id), last: true),
+              ]),
+            ),
+          ] else
+            AppCard(child: AppEmpty(icon: Icons.key_rounded, title: t('أدخل مفتاح الإجابة أولًا', 'Enter the answer key first'), message: t('ثم ارفع صور أوراق الطلاب أو ملف PDF.', 'Then upload the students\' sheets as images or a PDF.'))),
+          if (run.learned > 0) TeaBanner(icon: Icons.auto_awesome_rounded, text: teaDigits(t('تحسّنت هذه الورقة من ${run.learned} تصحيحًا سابقًا.', 'This sheet improved from ${run.learned} earlier corrections.'))),
+        ],
+      ],
+    );
   }
 }
 
 // ── the key ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-class BubbleKeyScreen extends StatefulWidget {
+class BubbleKeyScreen extends StatelessWidget {
   const BubbleKeyScreen({super.key, required this.run, this.api, this.picker});
   final BubbleRun run;
   final BubbleApi? api;
   final OwnSheetPicker? picker;
 
   @override
-  State<BubbleKeyScreen> createState() => _BubbleKeyScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _BubbleKeyPage(this));
 }
 
-class _BubbleKeyScreenState extends State<BubbleKeyScreen> {
-  late final BubbleApi _api = widget.api ?? BubbleApi();
-  late final List<BubbleKeyQuestion> _questions = widget.run.questions;
-  late final List<BubbleKeyForm> _forms = widget.run.forms.isEmpty ? [BubbleKeyForm(code: 'A')] : widget.run.forms;
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _BubbleKeyPage extends StatefulWidget {
+  const _BubbleKeyPage(this.page);
+  final BubbleKeyScreen page;
+
+  @override
+  State<_BubbleKeyPage> createState() => _BubbleKeyScreenState();
+}
+
+class _BubbleKeyScreenState extends State<_BubbleKeyPage> {
+  late final BubbleApi _api = widget.page.api ?? BubbleApi();
+  late final List<BubbleKeyQuestion> _questions = widget.page.run.questions;
+  late final List<BubbleKeyForm> _forms = widget.page.run.forms.isEmpty ? [BubbleKeyForm(code: 'A')] : widget.page.run.forms;
   int _form = 0;
   final Set<int> _flagged = {};
   bool _busy = false;
@@ -619,13 +570,13 @@ class _BubbleKeyScreenState extends State<BubbleKeyScreen> {
   }
 
   Future<void> _fromSheet() async {
-    final f = await (widget.picker ?? defaultOwnSheetPicker)(camera: false);
+    final f = await (widget.page.picker ?? defaultOwnSheetPicker)(camera: false);
     if (f == null || !mounted) return;
     setState(() {
       _busy = true;
       _error = null;
     });
-    final r = await _api.keySheet(widget.run.id, f);
+    final r = await _api.keySheet(widget.page.run.id, f);
     if (!mounted) return;
     if (!r.ok) {
       setState(() {
@@ -654,13 +605,13 @@ class _BubbleKeyScreenState extends State<BubbleKeyScreen> {
   Future<void> _details(BubbleKeyQuestion q) async {
     final points = TextEditingController(text: bubbleNumText(q.points));
     var all = q.multiAll;
-    final result = await showAppSheet<bool>(context, (ctx) => StatefulBuilder(builder: (ctx, setS) => AppSheetContent(title: t('السؤال ${q.n}', 'Question ${q.n}'), children: [
+    final result = await showAppSheet<bool>(context, (ctx) => StatefulBuilder(builder: (ctx, setS) => AppSheetContent(icon: Icons.tune_rounded, title: t('السؤال ${q.n}', 'Question ${q.n}'), children: [
           Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: points, label: t('درجة السؤال', 'Marks for this question'), min: 0, step: 0.5, decimals: 2)),
           const SizedBox(height: AppSpace.sm),
           AppSwitchRow(title: t('يجب تظليل كل الإجابات المحددة', 'The student must shade every chosen answer'), value: all, onChanged: (v) => setS(() => all = v)),
           const SizedBox(height: AppSpace.md),
           AppPrimaryButton(label: t('تم', 'Done'), onPressed: () => Navigator.pop(ctx, true)),
-          if (widget.run.pages > 0) ...[
+          if (widget.page.run.pages > 0) ...[
             const SizedBox(height: AppSpace.xs),
             AppButton.ghost(
               label: q.voided ? t('استعادة السؤال', 'Restore the question') : t('إلغاء السؤال', 'Cancel the question'),
@@ -670,7 +621,7 @@ class _BubbleKeyScreenState extends State<BubbleKeyScreen> {
                 final ok = await appConfirm(ctx, message: q.voided ? t('استعادة هذا السؤال وإعادة حساب النتائج؟', 'Restore this question and recalculate?') : t('إلغاء هذا السؤال وإعادة حساب نتائج الجميع؟', 'Cancel this question and recalculate everyone?'), danger: !q.voided);
                 if (!ok || !ctx.mounted) return;
                 final reason = t('إلغاء من مفتاح الإجابة', 'cancelled from the answer key');
-                final r = q.voided ? await _api.restoreQuestion(widget.run.id, q.questionId, reason) : await _api.voidQuestion(widget.run.id, q.questionId, reason);
+                final r = q.voided ? await _api.restoreQuestion(widget.page.run.id, q.questionId, reason) : await _api.voidQuestion(widget.page.run.id, q.questionId, reason);
                 if (!mounted) return;
                 if (r.ok) {
                   setState(() => q.voided = !q.voided);
@@ -706,7 +657,7 @@ class _BubbleKeyScreenState extends State<BubbleKeyScreen> {
       _busy = true;
       _error = null;
     });
-    final r = await _api.putKey(widget.run.id, forms: _forms, points: {for (final q in _questions) q.n: q.points}, allModes: {for (final q in _questions) q.n: q.multiAll});
+    final r = await _api.putKey(widget.page.run.id, forms: _forms, points: {for (final q in _questions) q.n: q.points}, allModes: {for (final q in _questions) q.n: q.multiAll});
     if (!mounted) return;
     if (!r.ok) {
       setState(() {
@@ -731,41 +682,35 @@ class _BubbleKeyScreenState extends State<BubbleKeyScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final set = _questions.where((q) => (_cur.key[q.n]?.isNotEmpty ?? false)).length;
-    return BasePage(
-      appBar: ScreenAppBar(title: t('مفتاح الإجابة', 'Answer key')),
-      child: LayoutBuilder(builder: (context, box) {
-        final cols = box.maxWidth >= 1100 ? 3 : (box.maxWidth >= 720 ? 2 : 1);
-        return ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: AppWidth.wide.max),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(children: [
-                  Expanded(child: Text(appDigits('$set / ${_questions.length} ${t('مدخلة', 'entered')}'), style: AppType.section(context))),
-                  ParentComponent(
-                    featureKey: kBubbleKeySheetFeature,
-                    child: AppButton.ghost(label: t('من ورقة مظلّلة', 'From a marked sheet'), icon: Icons.document_scanner_rounded, onPressed: _busy ? null : _fromSheet),
-                  ),
-                ]),
-                const SizedBox(height: AppSpace.xs),
-                Row(children: [
-                  Expanded(
-                    child: Wrap(spacing: AppSpace.xxs, children: [
-                      for (final (i, f) in _forms.indexed) AppChoiceChip(label: '${t('نموذج', 'Version')} ${f.code}', selected: i == _form, onTap: () => setState(() => _form = i)),
-                      ActionChip(label: Text(t('+ نموذج', '+ Version'), style: AppType.meta(context)), onPressed: _forms.length < 4 ? _addForm : null),
-                    ]),
-                  ),
-                ]),
-                const SizedBox(height: AppSpace.sm),
-                BubbleKeyGrid(questions: _questions, form: _cur, flagged: _flagged, columns: cols, onToggle: _toggle, onDetails: _details),
-                const SizedBox(height: AppSpace.md),
-                if (_error != null) ...[AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!), const SizedBox(height: AppSpace.sm)],
-                AppPrimaryButton(label: widget.run.pages > 0 ? t('حفظ وإعادة التصحيح', 'Save and regrade') : t('حفظ المفتاح', 'Save the key'), icon: Icons.task_alt_rounded, busy: _busy, onPressed: _busy ? null : _save),
-              ]),
-            ),
-          ),
-        ]);
-      }),
+    return TeaPage(
+      bar: t('مفتاح الإجابة', 'Answer key'),
+      kicker: t('مفتاح الإجابة', 'Answer key'),
+      title: widget.page.run.title,
+      subtitle: appDigits('$set / ${_questions.length} ${t('مدخلة', 'entered')}'),
+      ghosts: [
+        ParentComponent(
+          featureKey: kBubbleKeySheetFeature,
+          child: AppButton.onHero(label: t('من ورقة مظلّلة', 'From a marked sheet'), icon: Icons.document_scanner_rounded, onPressed: _busy ? null : _fromSheet),
+        ),
+      ],
+      foot: TeaFootBar(
+        child: AppPrimaryButton(label: widget.page.run.pages > 0 ? t('حفظ وإعادة التصحيح', 'Save and regrade') : t('حفظ المفتاح', 'Save the key'), icon: Icons.task_alt_rounded, busy: _busy, onPressed: _busy ? null : _save),
+      ),
+      children: [
+        if (_error != null) TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              for (final (i, f) in _forms.indexed) AppChoiceChip(label: '${t('نموذج', 'Version')} ${f.code}', selected: i == _form, onTap: () => setState(() => _form = i)),
+              if (_forms.length < 4) AppButton.ghost(label: t('نموذج', 'Version'), icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: _addForm),
+            ]),
+            const SizedBox(height: AppSpace.md),
+            LayoutBuilder(
+                builder: (context, box) => BubbleKeyGrid(
+                    questions: _questions, form: _cur, flagged: _flagged, columns: box.maxWidth >= 1000 ? 3 : (box.maxWidth >= 660 ? 2 : 1), onToggle: _toggle, onDetails: _details)),
+          ]),
+        ),
+      ],
     );
   }
 }
@@ -836,7 +781,7 @@ class _DataLabSheetState extends State<_DataLabSheet> {
     final col = _sel;
     if (p == null || col == null) return;
     if (p.overwrites > 0) {
-      final ok = await appConfirm(context, message: t('ستُستبدل ${p.overwrites} درجات موجودة في «${col.label}». متابعة؟', '${p.overwrites} existing marks in "${col.label}" will be replaced. Continue?'), danger: true, confirmLabel: t('استبدال', 'Replace'));
+      final ok = await appConfirm(context, message: teaDigits(t('ستُستبدل ${p.overwrites} درجات موجودة في «${col.label}». متابعة؟', '${p.overwrites} existing marks in "${col.label}" will be replaced. Continue?')), danger: true, confirmLabel: t('استبدال', 'Replace'));
       if (!ok || !mounted) return;
     }
     setState(() {
@@ -873,7 +818,7 @@ class _DataLabSheetState extends State<_DataLabSheet> {
     final c = context.colors;
     final cols = _cols;
     final p = _preview;
-    return AppSheetContent(title: t('كتابة في Data Lab', 'Write to Data Lab'), children: [
+    return AppSheetContent(icon: Icons.table_chart_rounded, title: t('كتابة في Data Lab', 'Write to Data Lab'), children: [
       if (cols == null) const AppListSkeleton(items: 3, withAvatar: false) else if (cols.isEmpty) AppEmpty(icon: Icons.table_chart_rounded, title: t('لا توجد أعمدة درجات في هذا المقرر', 'This course has no grade columns')),
       if (cols != null && cols.isNotEmpty) ...[
         Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
@@ -886,7 +831,7 @@ class _DataLabSheetState extends State<_DataLabSheet> {
         BubbleLabPreviewView(preview: p, onSheet: _showSheet),
         const SizedBox(height: AppSpace.sm),
       ],
-      if (_error != null) AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
+      if (_error != null) TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
       if (p != null && p.changes > 0) ...[
         const SizedBox(height: AppSpace.sm),
         AppPrimaryButton(label: t('تأكيد الكتابة', 'Confirm and write'), icon: Icons.save_rounded, busy: _busy, onPressed: _busy ? null : _apply),

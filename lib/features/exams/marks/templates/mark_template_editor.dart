@@ -8,7 +8,6 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asMap, t;
@@ -20,11 +19,13 @@ import 'package:flutter_education_app/features/exams/marks/templates/mark_editor
 import 'package:flutter_education_app/features/exams/marks/templates/mark_field_form.dart';
 import 'package:flutter_education_app/features/exams/marks/templates/mark_template_common.dart';
 import 'package:flutter_education_app/features/exams/marks/templates/mark_template_test.dart';
+import '../../hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// Wide enough for the panel beside the sheet.
 const double kEditorSideBreakpoint = 900;
 
-class MarkTemplateEditorPage extends StatefulWidget {
+class MarkTemplateEditorPage extends StatelessWidget {
   const MarkTemplateEditorPage({
     super.key,
     this.api,
@@ -53,12 +54,21 @@ class MarkTemplateEditorPage extends StatefulWidget {
   final MarkTemplate? template;
 
   @override
-  State<MarkTemplateEditorPage> createState() => _MarkTemplateEditorPageState();
+  Widget build(BuildContext context) => T2Scope(child: _MarkTemplateEditorView(this));
 }
 
-class _MarkTemplateEditorPageState extends State<MarkTemplateEditorPage> {
-  late final MarkTemplatesApi _api = widget.api ?? MarkTemplatesApi();
-  late final TextEditingController _name = TextEditingController(text: widget.template?.name ?? widget.name);
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _MarkTemplateEditorView extends StatefulWidget {
+  const _MarkTemplateEditorView(this.page);
+  final MarkTemplateEditorPage page;
+
+  @override
+  State<_MarkTemplateEditorView> createState() => _MarkTemplateEditorPageState();
+}
+
+class _MarkTemplateEditorPageState extends State<_MarkTemplateEditorView> {
+  late final MarkTemplatesApi _api = widget.page.api ?? MarkTemplatesApi();
+  late final TextEditingController _name = TextEditingController(text: widget.page.template?.name ?? widget.page.name);
   MarkEditorModel? _model;
   Uint8List? _image;
   MarkTemplate? _saved;
@@ -70,8 +80,8 @@ class _MarkTemplateEditorPageState extends State<MarkTemplateEditorPage> {
   @override
   void initState() {
     super.initState();
-    _saved = widget.template;
-    _image = widget.image;
+    _saved = widget.page.template;
+    _image = widget.page.image;
     _load();
   }
 
@@ -83,9 +93,9 @@ class _MarkTemplateEditorPageState extends State<MarkTemplateEditorPage> {
   }
 
   Future<void> _load() async {
-    if (widget.spec != null) {
+    if (widget.page.spec != null) {
       setState(() {
-        _model = MarkEditorModel(widget.spec!);
+        _model = MarkEditorModel(widget.page.spec!);
         _loading = false;
       });
       return;
@@ -94,7 +104,7 @@ class _MarkTemplateEditorPageState extends State<MarkTemplateEditorPage> {
       _loading = true;
       _loadError = null;
     });
-    final tpl = widget.template!;
+    final tpl = widget.page.template!;
     final results = await Future.wait([_api.detail(tpl.id), _image != null ? Future.value(_image) : _api.image(tpl.id)]);
     if (!mounted) return;
     final r = results[0] as EngineResult;
@@ -115,7 +125,7 @@ class _MarkTemplateEditorPageState extends State<MarkTemplateEditorPage> {
     });
   }
 
-  MarkKind get _kind => _model?.spec.kind ?? widget.kind ?? widget.template?.kind ?? MarkKind.markSheet;
+  MarkKind get _kind => _model?.spec.kind ?? widget.page.kind ?? widget.page.template?.kind ?? MarkKind.markSheet;
 
   bool get _dirty => (_model?.dirty ?? false) || (_saved == null) || (_name.text.trim() != (_saved?.name ?? ''));
 
@@ -139,7 +149,7 @@ class _MarkTemplateEditorPageState extends State<MarkTemplateEditorPage> {
     });
     final saved = _saved;
     final r = saved == null
-        ? await _api.create(orgId: widget.orgId, name: name, kind: _kind, blankKey: widget.blankKey ?? '', spec: model.spec)
+        ? await _api.create(orgId: widget.page.orgId, name: name, kind: _kind, blankKey: widget.page.blankKey ?? '', spec: model.spec)
         : await _api.update(saved.id, name: name, spec: model.spec);
     if (!mounted) return;
     if (!r.ok) {
@@ -172,7 +182,7 @@ class _MarkTemplateEditorPageState extends State<MarkTemplateEditorPage> {
       return;
     }
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => MarkTemplateTestPage(template: saved, spec: model.spec, blank: _image, api: _api, picker: widget.picker),
+      builder: (_) => MarkTemplateTestPage(template: saved, spec: model.spec, blank: _image, api: _api, picker: widget.page.picker),
     ));
   }
 
@@ -214,7 +224,7 @@ class _MarkTemplateEditorPageState extends State<MarkTemplateEditorPage> {
       return SizedBox(
         height: MediaQuery.sizeOf(ctx).height * 0.8,
         child: Column(children: [
-          AppSheetHeader(t('المربعات والمشاكل', 'Boxes and problems')),
+          AppSheetHeader(t('المربعات والمشاكل', 'Boxes and problems'), icon: Icons.list_alt_rounded),
           Expanded(child: MarkEditorPanel(model: model, nameController: _name, showForm: false, onNameChanged: () => setState(() {}))),
         ]),
       );
@@ -263,7 +273,7 @@ class _MarkTemplateEditorPageState extends State<MarkTemplateEditorPage> {
       },
       child: BasePage(
         key: const ValueKey(kMarkTemplatesFeatureKey),
-        appBar: ScreenAppBar(compact: true,
+        appBar: AppHeader(
           title: _saved == null ? t('قالب جديد', 'New template') : t('تعديل القالب', 'Edit template'),
           actions: [
             if (model != null)
@@ -323,7 +333,7 @@ class _MarkTemplateEditorPageState extends State<MarkTemplateEditorPage> {
                     Expanded(child: canvas),
                     Container(
                       width: 380,
-                      decoration: BoxDecoration(border: BorderDirectional(start: BorderSide(color: context.colors.divider))),
+                      decoration: BoxDecoration(border: BorderDirectional(start: BorderSide(color: context.colors.kit.line))),
                       child: Column(children: [
                         if (_serverLines.isNotEmpty) _ServerLines(lines: _serverLines),
                         Expanded(child: MarkEditorPanel(model: model, nameController: _name, onNameChanged: () => setState(() {}))),
@@ -349,7 +359,7 @@ class _ServerLines extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.all(AppSpace.sm),
-        child: AppBanner(icon: Icons.error_outline_rounded, text: lines.join('\n'), color: context.colors.danger),
+        child: TeaBanner(icon: Icons.error_outline_rounded, text: lines.join('\n'), color: context.colors.danger),
       );
 }
 
@@ -372,7 +382,7 @@ class _BottomBar extends StatelessWidget {
       top: false,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-        decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider))),
+        decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
         child: AnimatedBuilder(
           animation: model,
           builder: (_, _) {
@@ -391,14 +401,14 @@ class _BottomBar extends StatelessWidget {
               children: [
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 260),
-                  child: Text(summary, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: errs > 0 ? c.danger : c.textDark)),
+                  child: Text(teaDigits(summary), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: errs > 0 ? c.danger : c.textDark)),
                 ),
                 Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
                   if (!wide && model.selected != null)
-                    TextButton.icon(onPressed: onEdit, icon: const Icon(Icons.tune_rounded), label: Text(t('تعديل المربع', 'Edit box'))),
-                  if (!wide) TextButton.icon(onPressed: onPanel, icon: const Icon(Icons.list_alt_rounded), label: Text(t('القائمة', 'List'))),
-                  if (saved && !dirty) TextButton.icon(onPressed: onTest, icon: const Icon(Icons.fact_check_outlined), label: Text(t('تجربة', 'Test'))),
-                  AppPrimaryButton(label: saved ? t('حفظ كإصدار جديد', 'Save new version') : t('حفظ القالب', 'Save template'), icon: Icons.save_outlined, busy: saving, onPressed: saving ? null : onSave),
+                    AppButton.link(label: t('تعديل المربع', 'Edit box'), icon: Icons.tune_rounded, onPressed: onEdit),
+                  if (!wide) AppButton.link(label: t('القائمة', 'List'), icon: Icons.list_alt_rounded, onPressed: onPanel),
+                  if (saved && !dirty) AppButton.link(label: t('تجربة', 'Test'), icon: Icons.fact_check_outlined, onPressed: onTest),
+                  AppButton.primary(label: saved ? t('حفظ كإصدار جديد', 'Save new version') : t('حفظ القالب', 'Save template'), icon: Icons.save_outlined, busy: saving, onPressed: saving ? null : onSave),
                 ]),
               ],
             );

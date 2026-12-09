@@ -34,6 +34,7 @@ import 'package:flutter_education_app/features/exams/exam_gen_api.dart';
 import 'package:flutter_education_app/features/exams/exam_generate.dart';
 import 'package:flutter_education_app/features/exams/exam_generate_sheet.dart' show ExamGenSheet;
 import 'package:flutter_education_app/features/exams/exam_quick.dart' show QuickQuestion;
+import 'hub/tea_sections.dart';
 
 /// The widest the wizard gets on a desktop (it is a sheet on phones).
 const genWizardMaxWidth = 720.0;
@@ -81,14 +82,14 @@ class GenStepHeader extends StatelessWidget {
               Expanded(
                 child: AnimatedContainer(
                   duration: AppMotion.of(context).base,
-                  height: 4,
-                  decoration: BoxDecoration(color: k <= i ? c.primaryFill : c.textLight.withValues(alpha: .25), borderRadius: BorderRadius.circular(2)),
+                  height: AppSpace.xs,
+                  decoration: BoxDecoration(color: k <= i ? AppAreaScope.of(context).a : AppAreaScope.of(context).tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
                 ),
               ),
             ],
           ]),
           const SizedBox(height: AppSpace.xs),
-          Text('${t('الخطوة ${i + 1} من $n', 'Step ${i + 1} of $n')} · ${genWizardStepTitle(step)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(12.5, c: c.textMedium)),
+          Text(teaDigits('${t('الخطوة ${i + 1} من $n', 'Step ${i + 1} of $n')} · ${genWizardStepTitle(step)}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(12.5, c: c.textMedium)),
         ]),
       ),
     );
@@ -203,9 +204,9 @@ class GenSourcesStep extends StatelessWidget {
       Text(t('مستندات المقرر', 'Course documents'), style: _label(context)),
       const SizedBox(height: AppSpace.xxs),
       if (documents.isEmpty)
-        AppBanner(
+        TeaBanner(
             icon: Icons.upload_file_rounded,
-            color: c.primary,
+            color: AppAreaScope.of(context).ink,
             text: t('لا يوجد مستند للمقرر بعد. استخدم أحد ملفات المقرر أو ارفع ملفاً، ونكتب الأسئلة منه.',
                 'The course has no document yet. Use one of its files or upload one, and we write the questions from it.'))
       else
@@ -217,7 +218,7 @@ class GenSourcesStep extends StatelessWidget {
             title: d.title,
             subtitle: _stateText(d.state),
           ),
-      if (warning != null) ...[const SizedBox(height: AppSpace.xs), AppBanner(icon: Icons.document_scanner_outlined, color: c.warning, text: warning!)],
+      if (warning != null) ...[const SizedBox(height: AppSpace.xs), TeaBanner(icon: Icons.document_scanner_outlined, color: c.warning, text: warning!)],
       if (free.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),
         Text(t('ملفات المقرر', 'Course materials'), style: _label(context)),
@@ -239,14 +240,14 @@ class GenSourcesStep extends StatelessWidget {
               if (busyMaterials.contains(m.id))
                 Text(t('نقرأه…', 'Reading…'), style: appText(12.5, c: c.textMedium))
               else
-                TextButton(onPressed: () => onUseMaterial(m), child: Text(t('استخدم', 'Use'))),
+                AppButton.link(label: t('استخدم', 'Use'), onPressed: () => onUseMaterial(m)),
             ]),
           ),
       ],
       const SizedBox(height: AppSpace.sm),
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(onPressed: onUpload, icon: const Icon(Icons.attach_file_rounded, size: 18), label: Text(t('ارفع ملفاً جديداً', 'Upload a new file'))),
+        child: AppButton.link(label: t('ارفع ملفاً جديداً', 'Upload a new file'), icon: Icons.attach_file_rounded, onPressed: onUpload),
       ),
       Text(ragFormatAdvice(picked), style: appText(12, c: c.textLight)),
       if (topic != null && onUseTopic != null) ...[
@@ -272,13 +273,13 @@ class GenTopicCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(
-        color: prominent ? c.primaryWash : c.surface,
+        color: prominent ? AppAreaScope.of(context).tint : c.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: prominent ? c.primary.withValues(alpha: 0.35) : c.divider),
+        border: Border.all(color: prominent ? AppAreaScope.of(context).ink.withValues(alpha: 0.35) : c.divider),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Icon(Icons.lightbulb_outline_rounded, size: 20, color: c.primary),
+          Icon(Icons.lightbulb_outline_rounded, size: 20, color: AppAreaScope.of(context).ink),
           const SizedBox(width: AppSpace.xs),
           Expanded(child: Text(t('لا يوجد ملف؟ اكتب من موضوع', 'No file? Write from a topic'), style: appText(14, w: FontWeight.w700, c: c.textDark))),
         ]),
@@ -294,10 +295,7 @@ class GenTopicCard extends StatelessWidget {
           alignment: AlignmentDirectional.centerEnd,
           child: ValueListenableBuilder<TextEditingValue>(
             valueListenable: topic,
-            builder: (_, v, _) => OutlinedButton.icon(
-                onPressed: v.text.trim().length >= 3 ? onUse : null,
-                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: Text(t('اكتب من هذا الموضوع', 'Write from this topic'))),
+            builder: (_, v, _) => AppButton.secondary(label: t('اكتب من هذا الموضوع', 'Write from this topic'), icon: Icons.arrow_forward_rounded, onPressed: v.text.trim().length >= 3 ? onUse : null),
           ),
         ),
       ]),
@@ -336,23 +334,23 @@ class GenChaptersStep extends StatelessWidget {
     }
     final all = outline.allSections;
     if (all.isEmpty) {
-      return AppBanner(
+      return TeaBanner(
           icon: Icons.menu_book_outlined,
           color: c.warning,
           text: t('لم نجد فصولاً في المستندات المختارة بعد. ارجع واختر مستنداً جاهزاً.', 'No chapters were found in the chosen documents yet. Go back and pick a ready document.'));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        Expanded(child: Text(t('${selected.length} من ${all.length} محدد', '${selected.length} of ${all.length} selected'), style: appText(12.5, c: c.textMedium))),
-        TextButton(onPressed: onAll, child: Text(t('الكل', 'All'))),
-        TextButton(onPressed: onNone, child: Text(t('لا شيء', 'None'))),
+        Expanded(child: Text(teaDigits(t('${selected.length} من ${all.length} محدد', '${selected.length} of ${all.length} selected')), style: appText(12.5, c: c.textMedium))),
+        AppButton.link(label: t('الكل', 'All'), onPressed: onAll),
+        AppButton.link(label: t('لا شيء', 'None'), onPressed: onNone),
       ]),
       for (final d in outline.documents) ...[
         if (d.sections.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xs, bottom: AppSpace.xxs),
             child: Row(children: [
-              Icon(Icons.description_outlined, size: 18, color: c.primary),
+              Icon(Icons.description_outlined, size: 18, color: AppAreaScope.of(context).ink),
               const SizedBox(width: AppSpace.xs),
               Expanded(child: Text(d.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w800, c: c.textDark))),
             ]),
@@ -392,12 +390,8 @@ class GenStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      IconButton.outlined(tooltip: '${t('أقل', 'Fewer')} · $label', onPressed: onMinus, icon: const Icon(Icons.remove_rounded, size: 18)),
-      Semantics(label: label, value: value, child: SizedBox(width: width, child: Text(value, textAlign: TextAlign.center, maxLines: 1, style: appText(16, w: FontWeight.w800, c: c.textDark)))),
-      IconButton.outlined(tooltip: '${t('أكثر', 'More')} · $label', onPressed: onPlus, icon: const Icon(Icons.add_rounded, size: 18)),
-    ]);
+    return TeaStepper(
+        label: label, value: value, width: width, less: '${t('أقل', 'Fewer')} · $label', more: '${t('أكثر', 'More')} · $label', onMinus: onMinus, onPlus: onPlus);
   }
 }
 
@@ -429,7 +423,7 @@ class GenQuestionsStep extends StatelessWidget {
       const SizedBox(height: AppSpace.xs),
       Container(
         padding: const EdgeInsets.all(AppSpace.sm),
-        decoration: BoxDecoration(color: (tooMany ? c.danger : c.primaryFill).withValues(alpha: .08), borderRadius: BorderRadius.circular(AppRadius.chip)),
+        decoration: BoxDecoration(color: (tooMany ? c.danger : AppAreaScope.of(context).a).withValues(alpha: .08), borderRadius: BorderRadius.circular(AppRadius.chip)),
         child: Text(
           tooMany
               ? genV2CodeText('too_many_questions', '')
@@ -448,11 +442,11 @@ class GenQuestionsStep extends StatelessWidget {
     final c = context.colors;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.xs),
-      child: AppCard(
+      child: TeaBox(
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Icon(_typeIcon(r.type), size: 20, color: r.enabled ? c.primary : c.textLight),
+            AppIconBox(icon: _typeIcon(r.type), tone: r.enabled ? null : appKitTone(context, AppTone.neutral)),
             const SizedBox(width: AppSpace.xs),
             Expanded(child: Text(genV2TypeLabel(r.type), maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w700, c: c.textDark))),
             AppSwitch(value: r.enabled, semanticLabel: genV2TypeLabel(r.type), onChanged: (v) => onToggle(i, v)),
@@ -567,10 +561,7 @@ class GenLanguageStep extends StatelessWidget {
       ],
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
-            onPressed: onAdvanced,
-            icon: Icon(advanced ? Icons.expand_less_rounded : Icons.tune_rounded, size: 18),
-            label: Text(t('خيارات متقدمة', 'Advanced'))),
+        child: AppButton.link(label: t('خيارات متقدمة', 'Advanced'), icon: advanced ? Icons.expand_less_rounded : Icons.tune_rounded, onPressed: onAdvanced),
       ),
       if (advanced)
         AppField(controller: focus, label: t('ركّز على (اختياري)', 'Focus on (optional)'), hint: t('مثال: التعاريف فقط، أو موضوع التمثيل الضوئي', 'e.g. definitions only, or photosynthesis')),
@@ -623,7 +614,7 @@ class GenProgressView extends StatelessWidget {
     final st = status;
     final running = st == null || st == GenJobStatus.queued || st == GenJobStatus.writing;
     final bad = st == GenJobStatus.failed || (st == GenJobStatus.cancelled && progress.readyCount == 0);
-    final tone = bad ? c.danger : (st == GenJobStatus.cancelled || st == GenJobStatus.partial ? c.warning : (running ? c.primary : c.success));
+    final tone = bad ? c.danger : (st == GenJobStatus.cancelled || st == GenJobStatus.partial ? c.warning : (running ? AppAreaScope.of(context).ink : c.success));
     final readyN = progress.readyCount;
     final eta = running ? genEtaText(progress.etaSeconds) : null;
     final label = st == null ? genPhaseLabel(progress.phase) : genJobStatusLabel(st);
@@ -702,9 +693,9 @@ class GenProgressView extends StatelessWidget {
             ]),
           ),
         if (ready.length > shown.length)
-          Text(t('و${ready.length - shown.length} غيرها', '+${ready.length - shown.length} more'), style: appText(12, c: c.textLight)),
+          Text(teaDigits(t('و${ready.length - shown.length} غيرها', '+${ready.length - shown.length} more')), style: appText(12, c: c.textLight)),
       ],
-      for (final w in warnings.take(3)) Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: w.text)),
+      for (final w in warnings.take(3)) Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: TeaBanner(icon: Icons.info_outline_rounded, color: c.warning, text: w.text)),
       if (running && onBackground != null)
         Padding(
           padding: const EdgeInsets.only(top: AppSpace.sm),
@@ -715,9 +706,9 @@ class GenProgressView extends StatelessWidget {
         ),
       const SizedBox(height: AppSpace.sm),
       Wrap(alignment: WrapAlignment.end, spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        if (onSettings != null) TextButton(onPressed: busy ? null : onSettings, child: Text(t('عدّل الإعدادات', 'Change the settings'))),
-        if (onBackground != null) TextButton(onPressed: busy ? null : onBackground, child: Text(t('تابع في الخلفية', 'Keep it running'))),
-        if (onStop != null) TextButton(onPressed: busy ? null : onStop, child: Text(t('إيقاف', 'Stop'), style: TextStyle(color: c.danger))),
+        if (onSettings != null) AppButton.link(label: t('عدّل الإعدادات', 'Change the settings'), onPressed: busy ? null : onSettings),
+        if (onBackground != null) AppButton.link(label: t('تابع في الخلفية', 'Keep it running'), onPressed: busy ? null : onBackground),
+        if (onStop != null) AppButton.link(label: t('إيقاف', 'Stop'), onPressed: busy ? null : onStop),
         if (onRetry != null) AppPrimaryButton(label: t('حاول مرة أخرى', 'Try again'), icon: Icons.refresh_rounded, onPressed: busy ? null : onRetry),
         if (onUseReady != null && readyN > 0)
           AppPrimaryButton(
@@ -741,9 +732,9 @@ class GenNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(alignment: WrapAlignment.end, spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      if (onBack != null) TextButton(onPressed: onBack, child: Text(t('رجوع', 'Back'))),
-      AppPrimaryButton(label: primaryLabel, icon: primaryIcon, onPressed: onPrimary),
+    return Row(children: [
+      if (onBack != null) ...[AppButton.secondary(label: t('رجوع', 'Back'), onPressed: onBack), AppSpace.gapSm],
+      Expanded(child: AppPrimaryButton(label: primaryLabel, icon: primaryIcon, onPressed: onPrimary)),
     ]);
   }
 }
@@ -1296,34 +1287,28 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final generating = _step == GenWizardStep.generate;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: genWizardMaxWidth),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.md),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AppSheetHeader(t('أسئلة من مستندات المقرر', 'Questions from the course documents')),
-            GenStepHeader(step: _step),
-            const SizedBox(height: AppSpace.sm),
-            _body(),
-            if (_err != null) Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _err!)),
-            if (_otherJob != null)
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: TextButton(onPressed: _acting ? null : _stopOther, child: Text(t('أوقف الأخرى وابدأ هنا', 'Stop the other one and start here'))),
-              ),
-            if (!generating) ...[
-              const SizedBox(height: AppSpace.md),
-              GenNavBar(
-                primaryLabel: _primaryLabel,
-                primaryIcon: _step == GenWizardStep.language ? Icons.auto_awesome_rounded : null,
-                onPrimary: _canNext ? _next : null,
-                onBack: _step == GenWizardStep.sources ? null : _back,
-              ),
-            ],
-          ]),
-        ),
-      ),
+    return AppSheetContent(
+      icon: Icons.auto_awesome_rounded,
+      title: t('أسئلة من مستندات المقرر', 'Questions from the course documents'),
+      footer: generating
+          ? null
+          : GenNavBar(
+              primaryLabel: _primaryLabel,
+              primaryIcon: _step == GenWizardStep.language ? Icons.auto_awesome_rounded : null,
+              onPrimary: _canNext ? _next : null,
+              onBack: _step == GenWizardStep.sources ? null : _back,
+            ),
+      children: [
+        GenStepHeader(step: _step),
+        const SizedBox(height: AppSpace.md),
+        _body(),
+        if (_err != null) Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _err!)),
+        if (_otherJob != null)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: AppButton.link(label: t('أوقف الأخرى وابدأ هنا', 'Stop the other one and start here'), onPressed: _acting ? null : _stopOther),
+          ),
+      ],
     );
   }
 }

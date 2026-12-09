@@ -10,6 +10,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/parent/parent_widgets.dart' show plList;
 import 'package:flutter_education_app/features/parent/parent_reports_page.dart' show ParentChildReportScreen;
+import 'package:flutter_education_app/features/exams/hub/tea_sections.dart';
 
 /// The child the link means, or null while it is open: [wanted] when that child is linked, else the only child.
 Map<String, dynamic>? parentGradesChild(List<Map<String, dynamic>> children, int? wanted) {
@@ -33,14 +34,14 @@ Future<bool> openParentGradesLink(NavigatorState nav, BuildContext context, Map<
   var child = parentGradesChild(children, int.tryParse('${data['student_id'] ?? ''}'));
   child ??= await showAppSheet<Map<String, dynamic>>(
       context,
-      (ctx) => AppSheetContent(title: t('نتيجة أي ابن؟', 'Whose result?'), children: [
+      (ctx) => AppSheetContent(icon: Icons.family_restroom_rounded, title: t('نتيجة أي ابن؟', 'Whose result?'), children: [
             for (final c in children)
-              ListTile(
+              TeaRow(
                 key: ValueKey('parent.grades.${c['id']}'),
-                contentPadding: EdgeInsets.zero,
                 leading: AppAvatar(name: '${c['name'] ?? ''}', size: 38),
-                title: Text('${c['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                title: '${c['name'] ?? ''}',
                 onTap: () => Navigator.of(ctx).pop(c),
+                last: c == children.last,
               ),
           ]));
   if (child == null) return true; // the parent dismissed the choice: stay where they are

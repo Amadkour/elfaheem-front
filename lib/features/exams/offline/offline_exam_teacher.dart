@@ -7,7 +7,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, asMapList, t;
@@ -17,7 +16,9 @@ import 'package:flutter_education_app/features/exams/exam_review_screen.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_core.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_relay.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_service.dart';
-import 'package:flutter_education_app/features/exams/exam_page_width.dart';
+import '../hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 
 String offlineFlagText(String code) => switch (code) {
       'unsealed' => t('غير مختومة', 'Not sealed'),
@@ -67,20 +68,20 @@ class OfflineSubmissionTile extends StatelessWidget {
     final open = asInt(item['open_answers']);
     final pct = item['percentage'];
     final who = item['student_id'] == null ? t('طالب (تصحيح مُعمّى)', 'Student (anonymous marking)') : t('الطالب #${item['student_id']}', 'Student #${item['student_id']}');
-    return AppCard(
+    return TeaBox(
       onTap: onTap,
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: AppSpace.xs),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text(who, style: appText(14, w: FontWeight.w700, c: c.textDark), maxLines: 1, overflow: TextOverflow.ellipsis)),
-          if (pct != null && open == 0) Text('$pct%', style: appText(13.5, w: FontWeight.w700, c: c.primary)),
+          Expanded(child: Text(teaDigits(who), style: AppType.bodyStrong(context), maxLines: 1, overflow: TextOverflow.ellipsis)),
+          if (pct != null && open == 0) Text(teaDigits('$pct%'), style: appText(13.5, w: FontWeight.w700, c: AppAreaScope.of(context).ink)),
         ]),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          AppBadgePill(open > 0 ? t('$open بانتظار التصحيح', '$open to mark') : t('مُصحّح', 'Marked'), color: open > 0 ? c.warning : c.success),
-          AppBadgePill(item['sealed'] == true ? t('مختومة', 'Sealed') : t('غير مختومة', 'Not sealed'),
+          TeaBadge(open > 0 ? t('$open بانتظار التصحيح', '$open to mark') : t('مُصحّح', 'Marked'), color: open > 0 ? c.warning : c.success),
+          TeaBadge(item['sealed'] == true ? t('مختومة', 'Sealed') : t('غير مختومة', 'Not sealed'),
               color: item['sealed'] == true ? c.textMedium : c.warning, icon: item['sealed'] == true ? Icons.verified_user_outlined : Icons.gpp_maybe_outlined),
-          for (final f in flags) AppBadgePill(offlineFlagText(f), color: c.danger, icon: Icons.flag_outlined),
+          for (final f in flags) TeaBadge(offlineFlagText(f), color: c.danger, icon: Icons.flag_outlined),
         ]),
       ]),
     );
@@ -96,10 +97,10 @@ class OfflineSummaryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Wrap(spacing: 8, runSpacing: 8, children: [
-      AppBadgePill(t('وصلت ${asInt(summary['total'])}', '${asInt(summary['total'])} received'), icon: Icons.inbox_rounded),
-      AppBadgePill(t('مُصحّحة ${asInt(summary['graded'])}', '${asInt(summary['graded'])} marked'), color: c.success),
-      AppBadgePill(t('للمراجعة ${asInt(summary['to_review'])}', '${asInt(summary['to_review'])} to review'), color: c.warning),
-      if (asInt(summary['flagged']) > 0) AppBadgePill(t('مُعلَّمة ${asInt(summary['flagged'])}', '${asInt(summary['flagged'])} flagged'), color: c.danger),
+      TeaBadge(t('وصلت ${asInt(summary['total'])}', '${asInt(summary['total'])} received'), icon: Icons.inbox_rounded),
+      TeaBadge(t('مُصحّحة ${asInt(summary['graded'])}', '${asInt(summary['graded'])} marked'), color: c.success),
+      TeaBadge(t('للمراجعة ${asInt(summary['to_review'])}', '${asInt(summary['to_review'])} to review'), color: c.warning),
+      if (asInt(summary['flagged']) > 0) TeaBadge(t('مُعلَّمة ${asInt(summary['flagged'])}', '${asInt(summary['flagged'])} flagged'), color: c.danger),
     ]);
   }
 }
@@ -112,36 +113,44 @@ class OfflineExamEntryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: 12),
+    return TeaBox(
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OfflineExamPanel(examId: examId, title: title))),
       child: Row(children: [
-        Icon(Icons.offline_pin_rounded, color: c.primary),
-        const SizedBox(width: 12),
+        const AppIconBox(icon: Icons.offline_pin_rounded, size: TeaRow.glyph),
+        AppSpace.gapSm,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t('الاختبار دون اتصال', 'Offline sitting'), style: appText(14, w: FontWeight.w700, c: c.textDark)),
+            Text(t('الاختبار دون اتصال', 'Offline sitting'), style: AppType.bodyStrong(context)),
             Text(t('توزيع الاختبار وجمع الإجابات دون إنترنت، ثم التصحيح', 'Hand out and collect without internet, then grade'),
-                style: appText(12, c: c.textMedium), maxLines: 2, overflow: TextOverflow.ellipsis),
+                style: AppType.meta(context), maxLines: 2, overflow: TextOverflow.ellipsis),
           ]),
         ),
-        Icon(Icons.chevron_right_rounded, color: c.textLight),
+        Icon(Icons.chevron_right_rounded, color: context.colors.textLight),
       ]),
     );
   }
 }
 
-class OfflineExamPanel extends StatefulWidget {
+class OfflineExamPanel extends StatelessWidget {
   const OfflineExamPanel({super.key, required this.examId, required this.title});
   final int examId;
   final String title;
 
   @override
-  State<OfflineExamPanel> createState() => _OfflineExamPanelState();
+  Widget build(BuildContext context) => T2Scope(child: _OfflineExamPanelPage(this));
 }
 
-class _OfflineExamPanelState extends State<OfflineExamPanel> {
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _OfflineExamPanelPage extends StatefulWidget {
+  const _OfflineExamPanelPage(this.page);
+  final OfflineExamPanel page;
+
+  @override
+  State<_OfflineExamPanelPage> createState() => _OfflineExamPanelState();
+}
+
+class _OfflineExamPanelState extends State<_OfflineExamPanelPage> {
   final _api = OfflineExamApi();
   final _hostState = OfflineExamHost.instance;
   late final RelayHostProvider? _host = _relayHost();
@@ -177,7 +186,7 @@ class _OfflineExamPanelState extends State<OfflineExamPanel> {
 
   Future<void> _load() async {
     if (offlineExamsSupported) await OfflineExamSync.instance.flush();      // answers collected here go up first
-    final r = await _api.overview(widget.examId);
+    final r = await _api.overview(widget.page.examId);
     final held = offlineExamsSupported ? (await OfflineExamStore.instance.held()).length : 0;
     if (!mounted) return;
     setState(() {
@@ -194,14 +203,14 @@ class _OfflineExamPanelState extends State<OfflineExamPanel> {
   /// This phone keeps the package and its key, so it can hand the exam out with no internet in the hall.
   Future<bool> _keepCopy() async {
     if (!offlineExamsSupported) return false;
-    final r = await _api.package(widget.examId);
+    final r = await _api.package(widget.page.examId);
     if (!r.ok) return false;
     return await OfflineExamSync.instance.savePackageReply(r.map, from: 'teacher') != null;
   }
 
   Future<void> _toggle(bool on) async {
     setState(() => _busy = 'switch');
-    final r = await _api.setEnabled(widget.examId, on);
+    final r = await _api.setEnabled(widget.page.examId, on);
     if (r.ok && on && _ov?['status'] == 'published') await _keepCopy();
     if (!mounted) return;
     setState(() {
@@ -214,7 +223,7 @@ class _OfflineExamPanelState extends State<OfflineExamPanel> {
   Future<void> _hall(bool on) async {
     if (on) {
       setState(() => _busy = 'hall');
-      final ok = await _keepCopy() || await OfflineExamStore.instance.latestPackage(widget.examId) != null;
+      final ok = await _keepCopy() || await OfflineExamStore.instance.latestPackage(widget.page.examId) != null;
       if (!mounted) return;
       setState(() => _busy = null);
       if (!ok) return appToast(t('افتح هذه الصفحة متصلاً بالإنترنت مرة واحدة قبل الاختبار', 'Open this page once while online before the exam'), error: true);
@@ -271,7 +280,7 @@ class _OfflineExamPanelState extends State<OfflineExamPanel> {
   Future<void> _grade() async {
     if (!examAutoCorrectAllowed()) return;               // D-301: the Super Admin's switch
     setState(() => _busy = 'grade');
-    final r = await _api.grade(widget.examId);
+    final r = await _api.grade(widget.page.examId);
     if (!mounted) return;
     setState(() {
       _busy = null;
@@ -282,31 +291,25 @@ class _OfflineExamPanelState extends State<OfflineExamPanel> {
   }
 
   void _chain(Map<String, dynamic> item) {
-    showAppSheet<void>(context, (ctx) {
-      final c = ctx.colors;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AppSectionTitle(t('مسار التسليم', 'Delivery chain')),
-          for (final h in asMapList(item['chain']))
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(h['sealed'] == true ? Icons.lock_outline_rounded : Icons.swap_horiz_rounded, size: 18, color: c.textMedium),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(offlineStepText(h), style: appText(13.5, c: c.textDark)),
-                    if (h['at'] != null && DateTime.tryParse('${h['at']}') != null)
-                      Text(AppTime.dateTime(DateTime.parse('${h['at']}'.endsWith('Z') || '${h['at']}'.contains('+') ? '${h['at']}' : '${h['at']}Z')),
-                          style: appText(11.5, c: c.textLight)),
-                  ]),
-                ),
-              ]),
+    final steps = asMapList(item['chain']);
+    showAppSheet<void>(
+      context,
+      (ctx) => AppSheetContent(
+        icon: Icons.route_outlined,
+        title: t('مسار التسليم', 'Delivery chain'),
+        children: [
+          for (final h in steps)
+            TeaRow(
+              icon: h['sealed'] == true ? Icons.lock_outline_rounded : Icons.swap_horiz_rounded,
+              title: offlineStepText(h),
+              subtitle: h['at'] != null && DateTime.tryParse('${h['at']}') != null
+                  ? AppTime.dateTime(DateTime.parse('${h['at']}'.endsWith('Z') || '${h['at']}'.contains('+') ? '${h['at']}' : '${h['at']}Z'))
+                  : null,
+              last: h == steps.last,
             ),
-        ]),
-      );
-    });
+        ],
+      ),
+    );
   }
 
   @override
@@ -316,90 +319,87 @@ class _OfflineExamPanelState extends State<OfflineExamPanel> {
     final enabled = ov?['enabled'] == true;
     final items = asMapList(ov?['items']);
     final pkg = asMap(ov?['package']);
-    return BasePage(
-      key: const ValueKey('exam.offline.teacher'),
-      appBar: AppHeader(title: widget.title),
-      child: ov == null && _error == null
-          ? const AppListSkeleton(items: 4)
-          : AppRefresh(
-              onRefresh: _load,
-              child: ExamPageWidth(width: AppWidth.reading, builder: (side) => ListView(padding: EdgeInsets.fromLTRB(side, 12, side, 32), physics: const AlwaysScrollableScrollPhysics(), children: [
-                if (_error != null) AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
-                if (ov != null) ...[
-                  AppCard(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      AppSwitchTile(
-                        title: t('السماح بالحل دون إنترنت', 'Allow taking it without internet'),
-                        subtitle: t('تحفظ أجهزة الطلاب نسخة مشفرة لا تُفتح إلا عند بدء الاختبار', 'Students\' phones keep an encrypted copy that opens only when the exam starts'),
-                        icon: Icons.offline_pin_rounded,
-                        value: enabled,
-                        onChanged: _busy != null ? null : _toggle,
-                      ),
-                      if (enabled && offlineExamsSupported)
-                        AppSwitchTile(
-                          title: t('توزيع وجمع في القاعة', 'Hand out and collect in the hall'),
-                          subtitle: t('هذا الجهاز يعطي الاختبار لأجهزة الطلاب القريبة عند البدء ويجمع إجاباتهم', 'This phone gives the exam to nearby students at the start and collects their answers'),
-                          icon: Icons.bluetooth_audio_rounded,
-                          value: _hosting,
-                          onChanged: _busy != null || ov['status'] != 'published' ? null : _hall,
-                        ),
-                      if (_hosting)
-                        ValueListenableBuilder<int>(
-                          valueListenable: _hostState.received,
-                          builder: (_, n, _) => Text(t('استُلمت إجابات $n جهاز في هذه الجلسة', 'Answers received from $n phone(s) in this session'),
-                              style: appText(12.5, c: c.textMedium)),
-                        ),
-                      if (enabled && pkg.isNotEmpty)
-                        Text(t('النسخة ${pkg['package_id']} · ${asInt(pkg['questions'])} سؤال', 'Copy ${pkg['package_id']} · ${asInt(pkg['questions'])} questions'),
-                            style: appText(12, c: c.textLight)),
-                    ]),
-                  ),
-                  OfflineSummaryRow(summary: asMap(ov['summary'])),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 48,
-                    child: OutlinedButton.icon(
-                      onPressed: _busy != null ? null : _uploadFiles,
-                      icon: const Icon(Icons.upload_file_rounded),
-                      label: Text(t('رفع ملفات الإجابات', 'Upload answers files'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ),
-                  ),
-                  if (_held > 0) ...[
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      height: 48,
-                      child: OutlinedButton.icon(
-                        onPressed: _busy != null ? null : () async => _upload(await OfflineExamStore.instance.held()),
-                        icon: const Icon(Icons.cloud_upload_outlined),
-                        label: Text(t('رفع $_held إجابة محفوظة على هذا الجهاز', 'Upload $_held answer(s) kept on this phone'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                  ],
-                  if (items.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    AppPrimaryButton(label: t('تصحيح آلي للكل', 'Auto-grade all'), icon: Icons.auto_awesome_rounded, busy: _busy == 'grade',
-                        onPressed: _busy != null ? null : _grade),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      height: 48,
-                      child: OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamReviewScreen(examId: widget.examId, examTitle: widget.title)))
-                            .then((_) => _load()),
-                        icon: const Icon(Icons.rate_review_outlined),
-                        label: Text(t('مراجعة وتعديل الدرجات', 'Review and override'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    for (final it in items) OfflineSubmissionTile(item: it, onTap: () => _chain(it)),
-                  ] else if (enabled)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: AppEmpty(icon: Icons.inbox_outlined, title: t('لم تصل إجابات بعد', 'No answers yet')),
-                    ),
-                ],
-              ])),
-            ),
+    final busy = _busy != null;
+    final sum = asMap(ov?['summary']);
+    return TeaPage(
+      pageKey: const ValueKey('exam.offline.teacher'),
+      bar: t('الاختبار دون اتصال', 'Offline sitting'),
+      kicker: t('الاختبار دون اتصال', 'Offline sitting'),
+      title: widget.page.title,
+      subtitle: t('توزيع الاختبار وجمع الإجابات دون إنترنت، ثم التصحيح', 'Hand out and collect without internet, then grade'),
+      primary: items.isEmpty
+          ? null
+          : AppButton.onHero(label: t('تصحيح آلي للكل', 'Auto-grade all'), icon: Icons.auto_awesome_rounded, busy: _busy == 'grade', onPressed: busy ? null : _grade),
+      stats: ov == null
+          ? const []
+          : [
+              (value: appNumber(asInt(sum['total'])), label: t('وصلت', 'Received')),
+              (value: appNumber(asInt(sum['graded'])), label: t('مُصحّحة', 'Marked')),
+              (value: appNumber(asInt(sum['to_review'])), label: t('للمراجعة', 'To review')),
+            ],
+      width: AppWidth.content,
+      onRefresh: _load,
+      children: [
+        if (_error != null) TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
+        if (ov == null && _error == null) const AppCard(child: AppListSkeleton(items: 4, padding: EdgeInsets.zero)),
+        if (ov != null) ...[
+          AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              AppSwitchTile(
+                title: t('السماح بالحل دون إنترنت', 'Allow taking it without internet'),
+                subtitle: t('تحفظ أجهزة الطلاب نسخة مشفرة لا تُفتح إلا عند بدء الاختبار', 'Students\' phones keep an encrypted copy that opens only when the exam starts'),
+                icon: Icons.offline_pin_rounded,
+                value: enabled,
+                onChanged: busy ? null : _toggle,
+              ),
+              if (enabled && offlineExamsSupported)
+                AppSwitchTile(
+                  title: t('توزيع وجمع في القاعة', 'Hand out and collect in the hall'),
+                  subtitle: t('هذا الجهاز يعطي الاختبار لأجهزة الطلاب القريبة عند البدء ويجمع إجاباتهم', 'This phone gives the exam to nearby students at the start and collects their answers'),
+                  icon: Icons.bluetooth_audio_rounded,
+                  value: _hosting,
+                  onChanged: busy || ov['status'] != 'published' ? null : _hall,
+                ),
+              if (_hosting)
+                ValueListenableBuilder<int>(
+                  valueListenable: _hostState.received,
+                  builder: (_, n, _) =>
+                      Text(teaDigits(t('استُلمت إجابات $n جهاز في هذه الجلسة', 'Answers received from $n phone(s) in this session')), style: AppType.meta(context)),
+                ),
+              if (enabled && pkg.isNotEmpty)
+                Text(t('النسخة ${pkg['package_id']} · ${asInt(pkg['questions'])} سؤال', 'Copy ${pkg['package_id']} · ${asInt(pkg['questions'])} questions'),
+                    style: AppType.meta(context)),
+            ]),
+          ),
+          AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              TeaHead(t('إجابات الطلاب', 'Students\' answers')),
+              AppSpace.gapSm,
+              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+                AppButton.secondary(label: t('رفع ملفات الإجابات', 'Upload answers files'), icon: Icons.upload_file_rounded, size: AppButtonSize.sm, onPressed: busy ? null : _uploadFiles),
+                if (_held > 0)
+                  AppButton.secondary(
+                      label: teaDigits(t('رفع $_held إجابة محفوظة على هذا الجهاز', 'Upload $_held answer(s) kept on this phone')),
+                      icon: Icons.cloud_upload_outlined,
+                      size: AppButtonSize.sm,
+                      onPressed: busy ? null : () async => _upload(await OfflineExamStore.instance.held())),
+                if (items.isNotEmpty)
+                  AppButton.secondary(
+                      label: t('مراجعة وتعديل الدرجات', 'Review and override'),
+                      icon: Icons.rate_review_outlined,
+                      size: AppButtonSize.sm,
+                      onPressed: () => Navigator.of(context)
+                          .push(MaterialPageRoute(builder: (_) => ExamReviewScreen(examId: widget.page.examId, examTitle: widget.page.title)))
+                          .then((_) => _load())),
+              ]),
+              if (asInt(sum['flagged']) > 0) ...[AppSpace.gapSm, OfflineSummaryRow(summary: sum)],
+              if (items.isNotEmpty) AppSpace.gapSm,
+              for (final it in items) OfflineSubmissionTile(item: it, onTap: () => _chain(it)),
+              if (items.isEmpty && enabled) AppEmpty(icon: Icons.inbox_outlined, title: t('لم تصل إجابات بعد', 'No answers yet')),
+            ]),
+          ),
+        ],
+      ],
     );
   }
 }

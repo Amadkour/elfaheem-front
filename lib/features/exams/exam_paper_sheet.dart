@@ -41,6 +41,7 @@ import 'package:flutter_education_app/features/exams/exam_versions_sheet.dart';
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show ExamSetup, ExamSetupApi, formatBody, setupErrorText;
 import 'package:flutter_education_app/features/exams/paper/omr_counts.dart';
 import 'package:flutter_education_app/features/exams/paper/scan/omr_audience_picker.dart';
+import 'hub/tea_sections.dart';
 
 const _kTemplate = 'exam_paper.template', _kInstitution = 'exam_paper.institution', _kCustom = 'exam_paper.custom', _kCustomName = 'exam_paper.custom_name';
 const _maxCustomBytes = 1500000;
@@ -67,7 +68,7 @@ Future<void> openExamPaper(BuildContext context, {required int examId, String co
             logoUrl: org['logo_url'] as String?,
             accentHex: RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(brand)
                 ? brand.toUpperCase()
-                : (context.colors.primary.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase(),
+                : (AppAreaScope.of(context).ink.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase(),
           ));
 }
 
@@ -306,18 +307,13 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
   Future<void> _saveTemplate() async {
     final d = _design;
     if (d == null) return;
-    final ctl = TextEditingController(text: widget.view.exam.title);
-    final name = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-              title: Text(t('حفظ كقالب لي', 'Save as my template')),
-              content: AppField(controller: ctl, label: t('اسم القالب', 'Template name')),
-              actions: [
-                TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(t('إلغاء', 'Cancel'))),
-                FilledButton(onPressed: () => Navigator.of(ctx).pop(ctl.text.trim()), child: Text(t('حفظ', 'Save'))),
-              ],
-            ));
-    ctl.dispose();
+    final name = (await teaPrompt(context,
+            title: t('حفظ كقالب لي', 'Save as my template'),
+            label: t('اسم القالب', 'Template name'),
+            initial: widget.view.exam.title,
+            confirmLabel: t('حفظ', 'Save'),
+            cancelLabel: t('إلغاء', 'Cancel')))
+        ?.trim();
     if (name == null || name.isEmpty || !mounted) return;
     await _withBusy('template', () async {
       final r = await _lApi.saveTemplate(pageKey: 'exam.paper', name: name, doc: d, orgId: widget.view.exam.orgId);
@@ -367,7 +363,7 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
     final id = widget.view.exam.id;
     if (id == null) return;
     await showAppSheet<void>(context, (ctx) => StatefulBuilder(builder: (ctx, set) {
-          return AppSheetContent(title: t('اختر الطلاب', 'Pick students'), children: [
+          return AppSheetContent(icon: Icons.groups_rounded, title: t('اختر الطلاب', 'Pick students'), children: [
             OmrAudiencePicker(examId: id, selected: _students, onChanged: (v) {
               set(() {});
               setState(() => _students = v);
@@ -541,7 +537,7 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
     final c = context.colors;
     final resolved = resolvePaperTemplate(_tpl, highStakes: widget.view.exam.highStakes);
     final designActive = _designerOn && _design != null && _tpl != PaperTemplate.custom;
-    return AppSheetContent(title: t('ورقة الامتحان للطباعة', 'Printable exam paper'), children: [
+    return AppSheetContent(icon: Icons.print_rounded, title: t('ورقة الامتحان للطباعة', 'Printable exam paper'), children: [
       ParentComponent(
         featureKey: 'exam.paper_designer',
         child: ExamPaperDesignBlock(
@@ -646,7 +642,7 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
           child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
             Text('{{institution}} {{course}} {{title}} {{date}} {{duration}} {{total}} {{instructions}} {{questions}}',
                 style: appText(11.5, c: c.textLight)),
-            TextButton(onPressed: _pickCustom, child: Text(t('ملف آخر', 'Another file'))),
+            AppButton.link(label: t('ملف آخر', 'Another file'), onPressed: _pickCustom),
           ]),
         ),
     ];
@@ -659,6 +655,7 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           tilePadding: EdgeInsets.zero,
+          leading: AppIconBox(icon: Icons.tune_rounded, tone: appKitTone(context, AppTone.neutral)),
           title: Text(t('متقدم', 'Advanced'), style: appText(14, w: FontWeight.w700, c: c.textDark)),
           subtitle: Text(t('المؤسسة، التاريخ، التعليمات', 'Institution, date, instructions'), style: appText(12, c: c.textMedium)),
           expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
@@ -709,11 +706,7 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
           busy: _busy == 'paper',
           onPressed: _busy != null ? null : () => _make(answerKey: false)),
       const SizedBox(height: 8),
-      OutlinedButton.icon(
-        onPressed: _busy != null ? null : () => _make(answerKey: true),
-        icon: _busy == 'key' ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.key_rounded, size: 18),
-        label: Text(t('نموذج الإجابة (نسخة المعلم)', 'Answer key (teacher\'s copy)')),
-      ),
+      AppButton.secondary(label: t('نموذج الإجابة (نسخة المعلم)', 'Answer key (teacher\'s copy)'), icon: Icons.key_rounded, busy: _busy == 'key', onPressed: _busy != null ? null : () => _make(answerKey: true)),
     ];
   }
 }
@@ -739,14 +732,14 @@ class PaperTemplateCard extends StatelessWidget {
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: selected ? c.primary : c.divider, width: selected ? 2 : 1),
-            color: selected ? c.primaryWash : null,
+            border: Border.all(color: selected ? AppAreaScope.of(context).a : c.kit.line, width: AppBorder.strong),
+            color: selected ? AppAreaScope.of(context).tint : null,
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             AspectRatio(aspectRatio: 0.78, child: PaperPreview(template: template, accent: Color(0xFF000000 | int.parse(accentHex, radix: 16)))),
             const SizedBox(height: 6),
             Row(children: [
-              if (selected) Icon(Icons.check_circle_rounded, size: 15, color: c.primary),
+              if (selected) Icon(Icons.check_circle_rounded, size: 15, color: AppAreaScope.of(context).ink),
               if (selected) const SizedBox(width: 4),
               Expanded(
                   child: Text(paperTemplateLabel(template),
@@ -917,11 +910,11 @@ class PaperVersionsSection extends StatelessWidget {
         if (versions.stale)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: AppBanner(
+            child: TeaBanner(
                 key: const ValueKey('paper.versions.stale'),
                 icon: Icons.warning_amber_rounded,
                 text: versionsStaleText,
-                action: TextButton(onPressed: onEdit, child: Text(t('إعادة الإنشاء', 'Regenerate')))),
+                action: AppButton.link(label: t('إعادة الإنشاء', 'Regenerate'), onPressed: onEdit)),
           ),
         Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
           if (versions.items.isNotEmpty) AppChoiceChip(label: t('ترتيب الاختبار', 'Exam order'), selected: selected == null, onTap: () => onSelect(null)),
@@ -933,12 +926,7 @@ class PaperVersionsSection extends StatelessWidget {
                     onSelect(v.code);
                   }
                 }),
-          OutlinedButton.icon(
-            key: const ValueKey('paper.versions.edit'),
-            onPressed: onEdit,
-            icon: const Icon(Icons.shuffle_rounded, size: 18),
-            label: Text(versions.items.isEmpty ? t('إنشاء نماذج', 'Make versions') : t('تعديل النماذج', 'Edit versions')),
-          ),
+          AppButton.secondary(key: const ValueKey('paper.versions.edit'), label: versions.items.isEmpty ? t('إنشاء نماذج', 'Make versions') : t('تعديل النماذج', 'Edit versions'), icon: Icons.shuffle_rounded, onPressed: onEdit),
         ]),
       ]),
     );
@@ -1009,17 +997,11 @@ class PaperCopiesSection extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         if (named)
-          OutlinedButton.icon(
-              key: const ValueKey('paper.copies.pick'),
-              onPressed: onPick,
-              icon: const Icon(Icons.groups_rounded, size: 18),
-              label: Text(picked == 0 ? t('اختر الطلاب', 'Pick students') : omrSelectedText(picked)))
+          AppButton.secondary(key: const ValueKey('paper.copies.pick'), label: picked == 0 ? t('اختر الطلاب', 'Pick students') : omrSelectedText(picked), icon: Icons.groups_rounded, onPressed: onPick)
         else
           Row(children: [
             Expanded(child: Text(t('عدد النسخ', 'Number of copies'), style: appText(13, c: c.textMedium))),
-            IconButton(onPressed: blank > 1 ? () => onBlank(blank - 1) : null, icon: const Icon(Icons.remove_circle_outline_rounded), tooltip: t('أقل', 'Less')),
-            SizedBox(width: 40, child: Text('$blank', textAlign: TextAlign.center, style: appText(16, w: FontWeight.w800, c: c.textDark))),
-            IconButton(onPressed: blank < 500 ? () => onBlank(blank + 1) : null, icon: const Icon(Icons.add_circle_outline_rounded), tooltip: t('أكثر', 'More')),
+            TeaStepper(value: '$blank', less: t('أقل', 'Less'), more: t('أكثر', 'More'), onMinus: blank > 1 ? () => onBlank(blank - 1) : null, onPlus: blank < 500 ? () => onBlank(blank + 1) : null),
           ]),
         if (wordNote)
           Padding(
@@ -1029,12 +1011,7 @@ class PaperCopiesSection extends StatelessWidget {
                 style: appText(11.5, c: c.textLight)),
           ),
         const SizedBox(height: 8),
-        OutlinedButton.icon(
-          key: const ValueKey('paper.copies.print'),
-          onPressed: onPrint,
-          icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.qr_code_2_rounded, size: 18),
-          label: Text(t('طباعة النسخ', 'Print the copies')),
-        ),
+        AppButton.secondary(key: const ValueKey('paper.copies.print'), label: t('طباعة النسخ', 'Print the copies'), icon: Icons.qr_code_2_rounded, busy: busy, onPressed: onPrint),
       ]),
     );
   }

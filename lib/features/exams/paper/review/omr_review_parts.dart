@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/exams/paper/scan/omr_scan.dart' s
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart';
 import 'package:flutter_education_app/features/exams/paper/review/omr_review_written.dart';
 import 'package:flutter_education_app/features/exams/paper/omr_counts.dart';
+import '../../hub/tea_sections.dart';
 
 IconData omrKindIcon(String kind) => switch (kind) {
       'identifier' => Icons.badge_outlined,
@@ -195,12 +196,7 @@ class OmrReviewItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final head = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(color: c.warning.withValues(alpha: .14), borderRadius: BorderRadius.circular(AppRadius.chip)),
-        child: Icon(omrKindIcon(item.kind), color: c.warning, size: 22),
-      ),
+      AppIconBox(icon: omrKindIcon(item.kind), tone: c.kit.warn),
       const SizedBox(width: AppSpace.sm),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -215,7 +211,7 @@ class OmrReviewItemCard extends StatelessWidget {
           ],
         ]),
       ),
-      if (position != null) ...[const SizedBox(width: AppSpace.xs), AppBadgePill(position!, color: c.textMedium)],
+      if (position != null) ...[const SizedBox(width: AppSpace.xs), TeaBadge(position!, color: c.textMedium)],
     ]);
     final reading = _ReadingBlock(item: item);
     final fixBody = item.open ? _fixFor(context) : OmrResolvedNote(item: item, meId: meId);
@@ -248,12 +244,7 @@ class OmrReviewItemCard extends StatelessWidget {
                 const SizedBox(height: AppSpace.xs),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    key: const ValueKey('omr.item.paper'),
-                    onPressed: fix.onOpenPaper,
-                    icon: const Icon(Icons.description_outlined, size: 18),
-                    label: Text(t('عرض الورقة كاملة', 'View the whole paper')),
-                  ),
+                  child: AppButton.link(key: const ValueKey('omr.item.paper'), label: t('عرض الورقة كاملة', 'View the whole paper'), icon: Icons.description_outlined, onPressed: fix.onOpenPaper),
                 ),
               ],
             ]);
@@ -328,7 +319,7 @@ class _ReadingBlock extends StatelessWidget {
           if (!item.nothingRead && item.digits.any((d) => d.confidence != null)) ...[const SizedBox(height: AppSpace.xs), OmrDigitsRow(digits: item.digits)],
           if (cands.length > 1 && item.code == 'identifier_duplicate') ...[
             const SizedBox(height: AppSpace.xs),
-            Text(t('${omrStudentsText(cands.length)} لديهم هذا الرقم', '${cands.length} students have this ID'), style: appText(13, c: c.textMedium)),
+            Text(teaDigits(t('${omrStudentsText(cands.length)} لديهم هذا الرقم', '${cands.length} students have this ID')), style: appText(13, c: c.textMedium)),
           ],
           if (item.namedText != null) ...[
             const SizedBox(height: AppSpace.sm),
@@ -342,7 +333,7 @@ class _ReadingBlock extends StatelessWidget {
           ],
           if (gradedPage != null) ...[
             const SizedBox(height: AppSpace.xxs),
-            Text(t('الورقة المصحّحة: $gradedPage', 'The graded sheet: $gradedPage'), key: const ValueKey('omr.dup.page'), style: appText(13, c: c.textMedium)),
+            Text(teaDigits(t('الورقة المصحّحة: $gradedPage', 'The graded sheet: $gradedPage')), key: const ValueKey('omr.dup.page'), style: appText(13, c: c.textMedium)),
           ],
         ];
       case 'form':
@@ -352,7 +343,7 @@ class _ReadingBlock extends StatelessWidget {
           for (final e in read.entries)
             Padding(
               padding: const EdgeInsets.only(bottom: 2),
-              child: Text(t('${omrMarkerText(e.key)}: النموذج ${e.value}', '${omrMarkerText(e.key)}: form ${e.value}'),
+              child: Text(teaDigits(t('${omrMarkerText(e.key)}: النموذج ${e.value}', '${omrMarkerText(e.key)}: form ${e.value}')),
                   style: appText(15, w: FontWeight.w600, c: c.textDark)),
             ),
         ];
@@ -394,9 +385,9 @@ class _FillRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(children: [
           SizedBox(width: 22, child: Text(letter, style: appText(13, w: FontWeight.w700, c: c.textDark))),
-          Expanded(child: AppProgressBar(value: pct.toDouble(), color: marked ? c.primary : c.warning)),
+          Expanded(child: AppProgressBar(value: pct.toDouble(), color: marked ? AppAreaScope.of(context).ink : c.warning)),
           const SizedBox(width: AppSpace.xs),
-          SizedBox(width: 44, child: Text('$pct%', textAlign: TextAlign.end, style: appText(12.5, c: c.textMedium))),
+          SizedBox(width: 44, child: Text(teaDigits('$pct%'), textAlign: TextAlign.end, style: appText(12.5, c: c.textMedium))),
         ]),
       ),
     );
@@ -431,7 +422,7 @@ class OmrDigitsRow extends StatelessWidget {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(d.digit.isEmpty ? '?' : d.digit, style: appText(16, w: FontWeight.w700, c: c.textDark)),
                 if (d.confidence != null)
-                  Text('${(d.confidence! * 100).round()}', style: appText(9.5, c: d.low ? c.warning : c.textLight)),
+                  Text(teaDigits('${(d.confidence! * 100).round()}'), style: appText(9.5, c: d.low ? c.warning : c.textLight)),
               ]),
             ),
           ),
@@ -463,9 +454,9 @@ class OmrOptionButton extends StatelessWidget {
       label: semantics,
       excludeSemantics: true,
       child: Material(
-        color: selected ? c.primary : c.cardBg,
+        color: selected ? AppAreaScope.of(context).ink : c.cardBg,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.chip), side: BorderSide(color: selected ? c.primary : c.divider, width: 1.4)),
+            borderRadius: BorderRadius.circular(AppRadius.chip), side: BorderSide(color: selected ? AppAreaScope.of(context).ink : c.divider, width: 1.4)),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.chip),
           onTap: onTap,
@@ -517,18 +508,8 @@ class OmrBubbleFix extends StatelessWidget {
       const SizedBox(height: AppSpace.sm),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
         if (item.multi)
-          FilledButton.icon(
-            key: const ValueKey('omr.multi.save'),
-            onPressed: picked.isEmpty || onChoose == null ? null : () => onChoose!(letters.where(picked.contains).toList()),
-            icon: const Icon(Icons.check_rounded, size: 18),
-            label: Text(t('حفظ الإجابات', 'Save answers')),
-          ),
-        OutlinedButton.icon(
-          key: const ValueKey('omr.blank'),
-          onPressed: onBlank,
-          icon: const Icon(Icons.block_rounded, size: 18),
-          label: Text(t('بلا إجابة (0)', 'No answer (0)')),
-        ),
+          AppButton.primary(key: const ValueKey('omr.multi.save'), label: t('حفظ الإجابات', 'Save answers'), icon: Icons.check_rounded, onPressed: picked.isEmpty || onChoose == null ? null : () => onChoose!(letters.where(picked.contains).toList())),
+        AppButton.secondary(key: const ValueKey('omr.blank'), label: t('بلا إجابة (0)', 'No answer (0)'), icon: Icons.block_rounded, onPressed: onBlank),
       ]),
     ]);
   }
@@ -662,11 +643,7 @@ class _OmrIdentifierFixState extends State<OmrIdentifierFix> {
             ),
           ),
           const SizedBox(width: AppSpace.xs),
-          OutlinedButton(
-            key: const ValueKey('omr.id.fix'),
-            onPressed: () => _value.text.trim().isEmpty ? null : f.onFix!(_value.text.trim()),
-            child: Text(t('طابِق', 'Match')),
-          ),
+          AppButton.secondary(key: const ValueKey('omr.id.fix'), label: t('طابِق', 'Match'), onPressed: () => _value.text.trim().isEmpty ? null : f.onFix!(_value.text.trim())),
         ]),
         const SizedBox(height: AppSpace.md),
       ],
@@ -699,14 +676,10 @@ class _OmrIdentifierFixState extends State<OmrIdentifierFix> {
               ),
             ),
             const SizedBox(width: AppSpace.xs),
-            OutlinedButton(
-              key: const ValueKey('omr.id.assignTyped'),
-              onPressed: () {
+            AppButton.secondary(key: const ValueKey('omr.id.assignTyped'), label: t('تعيين', 'Assign'), onPressed: () {
                 final id = int.tryParse(_typedId.text.trim());
                 if (id != null) f.onAssign!(OmrStudent(id, ''));
-              },
-              child: Text(t('تعيين', 'Assign')),
-            ),
+              }),
           ]),
         if (_searching) const Padding(padding: EdgeInsets.only(top: AppSpace.xs), child: AppSkeletonBox(height: 44)),
         if (!_searching && _hits != null) ...[
@@ -737,14 +710,10 @@ class _OmrIdentifierFixState extends State<OmrIdentifierFix> {
             ),
           ),
           const SizedBox(width: AppSpace.xs),
-          OutlinedButton(
-            key: const ValueKey('omr.id.newAdd'),
-            onPressed: () {
+          AppButton.secondary(key: const ValueKey('omr.id.newAdd'), label: t('إضافة', 'Add'), onPressed: () {
               final n = _newName.text.trim(), c = _newCode.text.trim();
               if (n.isNotEmpty || c.isNotEmpty) f.onNewStudent!(n, c);
-            },
-            child: Text(t('إضافة', 'Add')),
-          ),
+            }),
         ]),
         const SizedBox(height: AppSpace.sm),
       ],
@@ -757,23 +726,13 @@ class _OmrIdentifierFixState extends State<OmrIdentifierFix> {
         const SizedBox(height: AppSpace.md),
       ],
       if (canAccept) ...[
-        FilledButton.icon(
-          key: const ValueKey('omr.id.accept'),
-          onPressed: f.onAccept,
-          icon: const Icon(Icons.check_rounded),
-          label: Text(t('الرقم صحيح: ${it.readValue}', 'The ID is right: ${it.readValue}')),
-        ),
+        AppButton.primary(key: const ValueKey('omr.id.accept'), label: t('الرقم صحيح: ${it.readValue}', 'The ID is right: ${it.readValue}'), icon: Icons.check_rounded, onPressed: f.onAccept),
         const SizedBox(height: AppSpace.md),
       ],
       if (dup && it.can('replace')) ...[
-        FilledButton.icon(
-          key: const ValueKey('omr.id.replace'),
-          onPressed: f.onReplace,
-          icon: const Icon(Icons.swap_horiz_rounded),
-          label: Text(dupName == null
+        AppButton.primary(key: const ValueKey('omr.id.replace'), label: dupName == null
               ? t('اعتمد هذه الورقة لهذا الطالب (تحلّ محل المصحّحة)', 'Use this sheet for this student (replaces the graded one)')
-              : t('اعتمد هذه الورقة للطالب $dupName (تحلّ محل المصحّحة)', 'Use this sheet for $dupName (replaces the graded one)')),
-        ),
+              : t('اعتمد هذه الورقة للطالب $dupName (تحلّ محل المصحّحة)', 'Use this sheet for $dupName (replaces the graded one)'), icon: Icons.swap_horiz_rounded, onPressed: f.onReplace),
         const SizedBox(height: AppSpace.md),
       ],
       if (proposed != null && it.can('assign') && f.onAssign != null) ...[
@@ -793,12 +752,7 @@ class _OmrIdentifierFixState extends State<OmrIdentifierFix> {
       if (it.can('dismiss'))
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            key: const ValueKey('omr.dismiss'),
-            onPressed: f.onDismiss,
-            icon: const Icon(Icons.do_not_disturb_on_outlined, size: 18),
-            label: Text(t('تنحية الورقة (لا تُصحَّح)', 'Set the paper aside (not graded)')),
-          ),
+          child: AppButton.link(key: const ValueKey('omr.dismiss'), label: t('تنحية الورقة (لا تُصحَّح)', 'Set the paper aside (not graded)'), icon: Icons.do_not_disturb_on_outlined, onPressed: f.onDismiss),
         ),
     ]);
   }
@@ -845,7 +799,7 @@ class _StudentRow extends StatelessWidget {
                   if (_sub.isNotEmpty) Text(_sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(12, c: c.textMedium)),
                 ]),
               ),
-              Icon(Icons.person_add_alt_1_rounded, size: 20, color: c.primary),
+              Icon(Icons.person_add_alt_1_rounded, size: 20, color: AppAreaScope.of(context).ink),
             ]),
           ),
         ),
@@ -886,12 +840,7 @@ class OmrFormFix extends StatelessWidget {
       ],
       if (item.can('dismiss')) ...[
         const SizedBox(height: AppSpace.sm),
-        TextButton.icon(
-          key: const ValueKey('omr.dismiss'),
-          onPressed: onDismiss,
-          icon: const Icon(Icons.do_not_disturb_on_outlined, size: 18),
-          label: Text(t('تنحية الورقة (لا تُصحَّح)', 'Set the paper aside (not graded)')),
-        ),
+        AppButton.link(key: const ValueKey('omr.dismiss'), label: t('تنحية الورقة (لا تُصحَّح)', 'Set the paper aside (not graded)'), icon: Icons.do_not_disturb_on_outlined, onPressed: onDismiss),
       ],
     ]);
   }
@@ -942,22 +891,11 @@ class OmrDismissFix extends StatelessWidget {
           style: appText(14, c: c.textDark, h: 1.35)),
       const SizedBox(height: AppSpace.sm),
       if (replace) ...[
-        FilledButton.icon(
-          key: const ValueKey('omr.quality.replace'),
-          style: FilledButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-          onPressed: onReplacePage,
-          icon: const Icon(Icons.find_replace_rounded),
-          label: Text(t('استبدال هذه الصفحة', 'Replace this page')),
-        ),
+        AppButton.primary(key: const ValueKey('omr.quality.replace'), label: t('استبدال هذه الصفحة', 'Replace this page'), icon: Icons.find_replace_rounded, onPressed: onReplacePage),
         const SizedBox(height: AppSpace.xs),
       ],
       if (item.can('dismiss'))
-        OutlinedButton.icon(
-          key: const ValueKey('omr.dismiss'),
-          onPressed: onDismiss,
-          icon: const Icon(Icons.check_rounded, size: 18),
-          label: Text(t('تمت إعادة المسح أو لا حاجة لها', 'Rescanned, or not needed')),
-        ),
+        AppButton.secondary(key: const ValueKey('omr.dismiss'), label: t('تمت إعادة المسح أو لا حاجة لها', 'Rescanned, or not needed'), icon: Icons.check_rounded, onPressed: onDismiss),
     ]);
   }
 }
@@ -997,10 +935,10 @@ class OmrScoreBanner extends StatelessWidget {
     final graded = reply.attempt?.graded == true;
     return Semantics(
       liveRegion: true,
-      child: AppBanner(
+      child: TeaBanner(
         key: const ValueKey('omr.score'),
         icon: graded ? Icons.verified_rounded : Icons.check_circle_outline_rounded,
-        color: graded ? c.success : c.primary,
+        color: graded ? c.success : AppAreaScope.of(context).ink,
         text: reply.summary,
       ),
     );
@@ -1059,7 +997,7 @@ class OmrQueueList extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final it in items)
         Material(
-          color: it.id == currentId ? c.primaryTint : Colors.transparent,
+          color: it.id == currentId ? AppAreaScope.of(context).tint : Colors.transparent,
           borderRadius: BorderRadius.circular(AppRadius.chip),
           child: InkWell(
             key: ValueKey('omr.queue.${it.id}'),
@@ -1070,7 +1008,7 @@ class OmrQueueList extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                 child: Row(children: [
-                  Icon(omrKindIcon(it.kind), size: 20, color: it.open ? c.warning : c.success),
+                  AppIconBox(icon: omrKindIcon(it.kind), tone: it.open ? c.kit.warn : c.kit.ok, size: TeaRow.glyph),
                   const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -1140,7 +1078,7 @@ class OmrPaperOverlay extends StatelessWidget {
       Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, children: [
         _Legend(color: c.success, label: t('إجابة واضحة', 'Clear answer')),
         _Legend(color: c.warning, label: t('تحتاج مراجعة ($flagged)', 'Needs review ($flagged)')),
-        _Legend(color: c.primary, label: t('رقم الطالب / النموذج', 'Student ID / form')),
+        _Legend(color: AppAreaScope.of(context).ink, label: t('رقم الطالب / النموذج', 'Student ID / form')),
       ]),
       const SizedBox(height: AppSpace.xs),
       Expanded(
@@ -1167,7 +1105,7 @@ class OmrPaperOverlay extends StatelessWidget {
                           sourceH: h,
                           clear: c.success,
                           flagged: c.warning,
-                          other: c.primary,
+                          other: AppAreaScope.of(context).ink,
                           focusN: focusN,
                         ),
                       ),
@@ -1268,19 +1206,19 @@ class OmrPageStatusCard extends StatelessWidget {
     final (Color color, IconData icon, String text) = switch (page.status) {
       'rejected' => (c.danger, Icons.image_not_supported_outlined,
           page.problem.isNotEmpty ? page.problem : t('رُفضت صورة هذه الصفحة ولم تُصحَّح', 'This page was refused and not graded')),
-      'replaced' => (c.primary, Icons.find_replace_rounded, t('استُبدلت هذه الصفحة بصورة أوضح', 'This page was replaced with a clearer image')),
+      'replaced' => (AppAreaScope.of(context).ink, Icons.find_replace_rounded, t('استُبدلت هذه الصفحة بصورة أوضح', 'This page was replaced with a clearer image')),
       'review' => (c.warning, Icons.rate_review_outlined, t('تنتظر قرارك قبل حساب الدرجة', 'Waits for your decision before it is scored')),
       'processed' => (c.success, Icons.check_circle_outline_rounded, t('قُرئت وصُححت', 'Read and graded')),
       'dismissed' => (c.textMedium, Icons.do_not_disturb_on_outlined, t('نُحّيت — لا تُصحَّح', 'Set aside — not graded')),
       'purged' => (c.textMedium, Icons.auto_delete_outlined, t('حُذفت الصورة بعد مدة الاحتفاظ', 'The image was removed after the retention period')),
       'failed' => (c.danger, Icons.error_outline_rounded, t('تعذّرت قراءة هذه الصفحة', 'This page could not be read')),
-      _ => (c.primary, Icons.hourglass_top_rounded, t('تُقرأ الآن', 'Being read now')),
+      _ => (AppAreaScope.of(context).ink, Icons.hourglass_top_rounded, t('تُقرأ الآن', 'Being read now')),
     };
     return AppCard(
       key: const ValueKey('omr.page.status'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: color),
+          AppIconBox(icon: icon, tone: teaTone(context, color)),
           const SizedBox(width: AppSpace.sm),
           Expanded(child: Text(text, style: appText(14.5, w: FontWeight.w700, c: c.textDark, h: 1.35))),
         ]),
@@ -1288,7 +1226,7 @@ class OmrPageStatusCard extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           Semantics(
             liveRegion: true,
-            child: AppBanner(
+            child: TeaBanner(
               key: const ValueKey('omr.page.replaceResult'),
               icon: res.accepted ? Icons.check_circle_outline_rounded : Icons.block_rounded,
               color: res.accepted ? c.success : c.danger,
@@ -1299,12 +1237,7 @@ class OmrPageStatusCard extends StatelessWidget {
             const SizedBox(height: AppSpace.xs),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                key: const ValueKey('omr.page.openNew'),
-                onPressed: onOpenNew,
-                icon: const Icon(Icons.description_outlined, size: 18),
-                label: Text(t('افتح الصفحة الجديدة', 'Open the new page')),
-              ),
+              child: AppButton.link(key: const ValueKey('omr.page.openNew'), label: t('افتح الصفحة الجديدة', 'Open the new page'), icon: Icons.description_outlined, onPressed: onOpenNew),
             ),
           ],
         ],
@@ -1318,13 +1251,7 @@ class OmrPageStatusCard extends StatelessWidget {
                     const SizedBox(width: AppSpace.xs),
                     Text(t('تُفحص الصورة…', 'Checking the photo…'), style: appText(13.5, c: c.textMedium)),
                   ])
-                : FilledButton.tonalIcon(
-                    key: const ValueKey('omr.page.replace'),
-                    style: FilledButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-                    onPressed: onReplace,
-                    icon: const Icon(Icons.find_replace_rounded),
-                    label: Text(t('استبدال هذه الصفحة', 'Replace this page')),
-                  ),
+                : AppButton.tonal(key: const ValueKey('omr.page.replace'), label: t('استبدال هذه الصفحة', 'Replace this page'), icon: Icons.find_replace_rounded, onPressed: onReplace),
           ),
         ],
       ]),
@@ -1344,39 +1271,29 @@ class OmrPageItemsList extends StatelessWidget {
     final c = context.colors;
     final open = [for (final i in page.items) if (i.status == 'open' && i.kind != 'bubble') i];
     if (open.isEmpty) return const SizedBox.shrink();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(t('ينتظر قرارك', 'Waiting for your decision'), style: appText(14, w: FontWeight.w700, c: c.textDark)),
-      const SizedBox(height: AppSpace.xs),
-      for (final i in open)
-        Semantics(
-          button: onItem != null,
-          label: '${omrKindLabel(i.kind)}: ${omrCodeText(i.code)}',
-          excludeSemantics: true,
-          child: InkWell(
-            key: ValueKey('omr.page.item.${i.id}'),
-            onTap: onItem == null ? null : () => onItem!(i.id),
-            borderRadius: BorderRadius.circular(AppRadius.chip),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppTouch.min),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-                child: Row(children: [
-                  Icon(omrKindIcon(i.kind), size: 20, color: c.warning),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(omrCodeText(i.code), maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(13.5, w: FontWeight.w600, c: c.textDark)),
-                      Text(omrKindLabel(i.kind), style: appText(12, c: c.textMedium)),
-                    ]),
-                  ),
-                  if (onItem != null) Icon(Icons.chevron_right_rounded, color: c.textMedium),
-                ]),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.sm),
+      child: AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TeaHead(t('ينتظر قرارك', 'Waiting for your decision')),
+          for (final (k, i) in open.indexed)
+            Semantics(
+              button: onItem != null,
+              label: '${omrKindLabel(i.kind)}: ${omrCodeText(i.code)}',
+              excludeSemantics: true,
+              child: TeaRow(
+                key: ValueKey('omr.page.item.${i.id}'),
+                icon: omrKindIcon(i.kind),
+                tone: c.kit.warn,
+                title: omrCodeText(i.code),
+                subtitle: omrKindLabel(i.kind),
+                onTap: onItem == null ? null : () => onItem!(i.id),
+                last: k == open.length - 1,
               ),
             ),
-          ),
-        ),
-      const SizedBox(height: AppSpace.sm),
-    ]);
+        ]),
+      ),
+    );
   }
 }
 
@@ -1402,7 +1319,7 @@ class OmrPageAnswers extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
             decoration: BoxDecoration(color: col.withValues(alpha: .10), borderRadius: BorderRadius.circular(AppRadius.chip), border: Border.all(color: col.withValues(alpha: .5))),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('${t('س', 'Q')}${a.n}', style: appText(12.5, w: FontWeight.w800, c: c.textDark)),
+              Text(teaDigits('${t('س', 'Q')}${a.n}'), style: appText(12.5, w: FontWeight.w800, c: c.textDark)),
               const SizedBox(width: AppSpace.xs),
               Text(picked, textDirection: TextDirection.ltr, style: appText(12.5, w: FontWeight.w600, c: c.textDark)),
               const SizedBox(width: AppSpace.xs),
@@ -1438,7 +1355,7 @@ class OmrChangesList extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.edit_note_rounded, size: 20, color: c.primary),
+            const AppIconBox(icon: Icons.edit_note_rounded, size: TeaRow.glyph),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -153,7 +153,7 @@ Future<void> _hubPublish(BuildContext context, AllExam e, {VoidCallback? onDone,
   if (r.ok) onDone?.call();
 }
 
-class ExamHubScreen extends StatefulWidget {
+class ExamHubScreen extends StatelessWidget {
   const ExamHubScreen({super.key, this.orgId, this.orgName, this.initialTab = 0, this.loader, this.now});
 
   /// Opened from an organization's dashboard: only that organization's exams, and new exams are made there.
@@ -171,10 +171,19 @@ class ExamHubScreen extends StatefulWidget {
   final DateTime? now;
 
   @override
-  State<ExamHubScreen> createState() => _ExamHubScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _ExamHubPage(this));
 }
 
-class _ExamHubScreenState extends State<ExamHubScreen> {
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ExamHubPage extends StatefulWidget {
+  const _ExamHubPage(this.page);
+  final ExamHubScreen page;
+
+  @override
+  State<_ExamHubPage> createState() => _ExamHubScreenState();
+}
+
+class _ExamHubScreenState extends State<_ExamHubPage> {
   final _search = TextEditingController();
 
   /// Bumped on every change a pushed detail page draws (the list, the busy set).
@@ -208,17 +217,17 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
 
   Future<void> _load() async {
     try {
-      if (widget.loader == null) {
+      if (widget.page.loader == null) {
         final mode = AppModeController.instance;
         if (!mode.loaded) await mode.ready();
       }
-      final orgs = {...staffOrgs(), if (widget.orgId != null) widget.orgId!: widget.orgName ?? ''};
-      final d = await (widget.loader?.call() ?? loadAllExams(orgs: orgs));
+      final orgs = {...staffOrgs(), if (widget.page.orgId != null) widget.page.orgId!: widget.page.orgName ?? ''};
+      final d = await (widget.page.loader?.call() ?? loadAllExams(orgs: orgs));
       if (!mounted) return;
       _changed(() {
-        _data = hubScoped(d, widget.orgId);
+        _data = hubScoped(d, widget.page.orgId);
         _error = null;
-        _stage ??= widget.initialTab == 1 ? HubStage.finished : hubInitialStage(_data!, now: widget.now);
+        _stage ??= widget.page.initialTab == 1 ? HubStage.finished : hubInitialStage(_data!, now: widget.page.now);
         // a card whose exams are all dealt with has nothing left to show
         if (_focus != null && !_data!.exams.any((e) => hubInFocus(e, _focus!))) _focus = null;
       });
@@ -242,7 +251,7 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
 
   Future<void> _newExam() {
     final course = _courseFilter;
-    final org = widget.orgId ?? (course == null ? null : _data?.courseOrgs[course]);
+    final org = widget.page.orgId ?? (course == null ? null : _data?.courseOrgs[course]);
     return _flow(() => openExamCreateWizard(context, orgId: org, courseId: course));
   }
 
@@ -295,7 +304,7 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
               course: () => _data?.courseName(e),
               org: () => _data?.orgName(e),
               busy: () => _busy.contains(e.id),
-              now: widget.now,
+              now: widget.page.now,
               onAction: (x, a, from) => _act(x, a, from: from),
             )));
   }
@@ -303,7 +312,7 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
   /// Tea2Exams: one line on what the hub holds (the organization's name first when the hub is scoped to one).
   String? get _subtitle {
     final line = t('إلكتروني أو ورقي أو درجات من Excel، بنفس الخطوات ونفس الشكل.', 'Online, on paper or grades from Excel: the same steps and the same look.');
-    final org = widget.orgName ?? '';
+    final org = widget.page.orgName ?? '';
     return org.isEmpty ? line : '$org · $line';
   }
 
@@ -316,7 +325,7 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
     final pass = hubPassPercent(d);
     return [
       (value: appNumber(live.length), label: t('اختبار', 'Exams')),
-      (value: appNumber(hubStageCounts(d, now: widget.now)[HubStage.running] ?? 0), label: t('جارية الآن', 'Running now')),
+      (value: appNumber(hubStageCounts(d, now: widget.page.now)[HubStage.running] ?? 0), label: t('جارية الآن', 'Running now')),
       (value: appNumber(d.exams.fold<int>(0, (n, e) => n + e.attempts)), label: t('محاولة', 'Attempts')),
       pass == null
           ? (value: appNumber(d.exams.where((e) => hubInFocus(e, HubAttentionKind.toCorrect)).length), label: t('تنتظر التصحيح', 'To grade'))
@@ -329,7 +338,7 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
     final empty = _data != null && _data!.exams.isEmpty;
     final canGrade = hubGradeKinds().isNotEmpty;
     final canReview = !AppConfig.disableList.contains(kHubRevisionKey);
-    void review() => _flow(() => openExamRevision(context, orgId: widget.orgId));
+    void review() => _flow(() => openExamRevision(context, orgId: widget.page.orgId));
     // a wide page carries all three on the hero; a phone keeps the one primary there, the other two in its bar
     final wide = teaWide(context);
     final hero = TeaHero(
@@ -372,7 +381,7 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
           busy: _busy,
           selectedId: _selected,
           searchController: _search,
-          now: widget.now,
+          now: widget.page.now,
           onSelect: (e) => setState(() => _selected = e.id),
           onOpen: _openPage,
           onStage: (s) => setState(() {

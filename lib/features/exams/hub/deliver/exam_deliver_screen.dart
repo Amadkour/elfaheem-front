@@ -45,8 +45,8 @@ import 'package:flutter_education_app/features/exams/hub/deliver/deliver_logic.d
 import 'package:flutter_education_app/features/exams/hub/deliver/deliver_summary_card.dart';
 import 'package:flutter_education_app/features/exams/hub/deliver/identifier_plan_step.dart' show openIdentifierPlanSheet;
 import 'package:flutter_education_app/features/exams/hub/deliver/paper_page_replay.dart';
-import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import '../tea_sections.dart';
 
 void _notice(String m, {bool error = false}) => showAppNotice(m, error: error);
 
@@ -57,17 +57,26 @@ const _docxMime = 'application/vnd.openxmlformats-officedocument.wordprocessingm
 Future<void> openExamDeliver(BuildContext context, {required int examId, required String title, int? courseId, String course = ''}) =>
     Navigator.of(context).push(MaterialPageRoute(settings: const RouteSettings(name: '/exam-deliver'), builder: (_) => ExamDeliverScreen(examId: examId, title: title, courseId: courseId, course: course)));
 
-class ExamDeliverScreen extends StatefulWidget {
+class ExamDeliverScreen extends StatelessWidget {
   const ExamDeliverScreen({super.key, required this.examId, required this.title, this.courseId, this.course = ''});
   final int examId;
   final String title, course;
   final int? courseId;
 
   @override
-  State<ExamDeliverScreen> createState() => _ExamDeliverScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _ExamDeliverPage(this));
 }
 
-class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ExamDeliverPage extends StatefulWidget {
+  const _ExamDeliverPage(this.page);
+  final ExamDeliverScreen page;
+
+  @override
+  State<_ExamDeliverPage> createState() => _ExamDeliverScreenState();
+}
+
+class _ExamDeliverScreenState extends State<_ExamDeliverPage> {
   final _vApi = ExamVersionsApi();
   final _dApi = ExamPaperDesignApi();
   final _api = ExamDeliverApi();
@@ -100,7 +109,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
   List<ExamDelivery> _deliveries = const [];
   EventOrPoll? _watch;
 
-  int get _id => widget.examId;
+  int get _id => widget.page.examId;
 
   bool get _bookletOn => (_s?.bookletOffered ?? false) && (_booklet ?? _s?.bookletDefault ?? false);
 
@@ -118,9 +127,9 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
   }
 
   Future<void> _reloadAll() async {
-    final accent = (context.colors.primary.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
+    final accent = (AppAreaScope.of(context).ink.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
     setState(() => _previewBusy = true);
-    final load = await loadDeliverSource(_id, accentFallback: accent, course: widget.course);
+    final load = await loadDeliverSource(_id, accentFallback: accent, course: widget.page.course);
     if (!mounted) return;
     setState(() {
       _load = load;
@@ -212,7 +221,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
     if (!mounted) return;
     final student = _roster.isEmpty ? null : _roster[_sampleIndex.clamp(0, _roster.length - 1)];
     final out = await openPaperDesigner(context,
-        purpose: DesignPurpose.examPaper, title: widget.title, initial: doc, sample: deliverDesignerSample(s, identifiers: student?.identifiers ?? s.blankLabels), orgId: s.orgId);
+        purpose: DesignPurpose.examPaper, title: widget.page.title, initial: doc, sample: deliverDesignerSample(s, identifiers: student?.identifiers ?? s.blankLabels), orgId: s.orgId);
     if (out == null || !mounted) return;
     var r = await _dApi.save(_id, document: out, cover: s.cover, version: s.designVersion);
     if (!mounted) return;
@@ -230,7 +239,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
   }
 
   Future<void> _questions() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: _id, courseId: widget.courseId, orgId: _s?.orgId)));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: _id, courseId: widget.page.courseId, orgId: _s?.orgId)));
     if (mounted) await _reloadAll();
   }
 
@@ -242,7 +251,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
   }
 
   Future<void> _identifiers() async {
-    await openIdentifierPlanSheet(context, examId: _id, courseId: _s?.hasCourse == true ? (widget.courseId ?? _s!.view.exam.courseId) : null);
+    await openIdentifierPlanSheet(context, examId: _id, courseId: _s?.hasCourse == true ? (widget.page.courseId ?? _s!.view.exam.courseId) : null);
     if (mounted) await _reloadAll();
   }
 
@@ -251,12 +260,12 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
     final s = _s;
     if (s == null) return;
     final changed = await openExamCoverSheet(context,
-        examId: _id, answerSide: s.isPaper, title: widget.title, sample: deliverDesignerSample(s), orgId: s.orgId);
+        examId: _id, answerSide: s.isPaper, title: widget.page.title, sample: deliverDesignerSample(s), orgId: s.orgId);
     if (changed && mounted) await _reloadAll();
   }
 
   Future<void> _moreOptions() async {
-    await openExamPaper(context, examId: _id, course: widget.course);
+    await openExamPaper(context, examId: _id, course: widget.page.course);
     if (mounted) await _reloadAll();
   }
 
@@ -313,7 +322,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
         DeliverScope.versions => t('كل النماذج', 'all versions'),
         DeliverScope.blank => t('نسخ فارغة', 'blank copies'),
       };
-      final path = await saver.dlSaveBytes(bytes!, '${deliverFileStem(widget.title, suffix)}.${word ? 'docx' : 'pdf'}', word ? _docxMime : _pdfMime);
+      final path = await saver.dlSaveBytes(bytes!, '${deliverFileStem(widget.page.title, suffix)}.${word ? 'docx' : 'pdf'}', word ? _docxMime : _pdfMime);
       showAppNotice(path == null ? t('جاهز للطباعة', 'Ready to print') : '${t('حُفظ في', 'Saved to')} $path');
       if (warning != null) showAppNotice(warning, error: true);
     } catch (e) {
@@ -342,7 +351,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
       return;
     }
     try {
-      final path = await saver.dlSaveBytes(bytes, '${deliverFileStem(widget.title, t('أوراق الإجابة', 'answer sheets'))}.pdf', _pdfMime);
+      final path = await saver.dlSaveBytes(bytes, '${deliverFileStem(widget.page.title, t('أوراق الإجابة', 'answer sheets'))}.pdf', _pdfMime);
       _notice(path == null ? t('أوراق الإجابة جاهزة', 'The answer sheets are ready') : '${t('حُفظ في', 'Saved to')} $path');
     } catch (_) {
       _nb2Error = t('تعذّر حفظ الملف', 'The file could not be saved');
@@ -395,7 +404,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
     if (compose == null || !mounted) return;
     final bytes = await _withProgress<Uint8List>(t('جارٍ تجهيز الملف ...', 'Building the file ...'), (control, _) => buildAllVersionsFile(s, word: compose.word, control: control, booklet: _bookletOn));
     if (bytes == null || !mounted) return;
-    final name = '${deliverFileStem(widget.title, t('الاختبار', 'exam'))}.${compose.word ? 'docx' : 'pdf'}';
+    final name = '${deliverFileStem(widget.page.title, t('الاختبار', 'exam'))}.${compose.word ? 'docx' : 'pdf'}';
     final r = await _api.sendWhole(_id, to: compose.to!, file: bytes, fileName: name, message: compose.message);
     if (!mounted) return;
     if (deliverTooLarge(r)) {
@@ -451,9 +460,9 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
     final actions = _actions(context, s);
     final canStudio = !AppConfig.disableList.contains('exam.paper_designer');
     return DeliverPageView(
-      title: widget.title,
+      title: widget.page.title,
       line: deliverHeroLine(
-          course: widget.course, students: s.isPaper ? _roster.length : 0, versions: [for (final v in s.versions.items) v.code], named: s.isPaper && _roster.isNotEmpty),
+          course: widget.page.course, students: s.isPaper ? _roster.length : 0, versions: [for (final v in s.versions.items) v.code], named: s.isPaper && _roster.isNotEmpty),
       onStudio: canStudio ? _studio : null,
       onVersions: _versions,
       hasVersions: s.versions.items.isNotEmpty,
@@ -471,27 +480,27 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
     final noOneToName = paper && s.hasCourse && s.plan?.personal == true && _scopeSettled && _roster.isEmpty && _rosterError == null;
     return [
       if (noOneToName)
-        AppBanner(
+        TeaBanner(
               key: const ValueKey('deliver.plan.noStudents'),
               icon: Icons.groups_outlined,
               text: t('خططت لنسخة لكل طالب، لكن لا يوجد طلاب مسجلون في هذا المقرر بعد. ستظهر النسخ الشخصية هنا عند تسجيلهم، ويمكنك حتى ذلك الحين طباعة نسخة عامة.',
                   'You planned a copy for each student, but no students are enrolled in this course yet. Personal copies appear here once they join; until then you can print a general copy.')),
       if (owed != null)
-        AppBanner(
+        TeaBanner(
               key: const ValueKey('deliver.plan.versions'),
               icon: Icons.shuffle_rounded,
-              text: t('خططت لهذا الاختبار ${versionsCountText(owed)}، ولم تُنشأ بعد.', 'You planned ${versionsCountText(owed)} for this exam. They are not made yet.'),
-              action: TextButton(onPressed: () => _versions(count: owed), child: Text(t('إنشاؤها', 'Make them')))),
+              text: teaDigits(t('خططت لهذا الاختبار ${versionsCountText(owed)}، ولم تُنشأ بعد.', 'You planned ${versionsCountText(owed)} for this exam. They are not made yet.')),
+              action: AppButton.link(label: t('إنشاؤها', 'Make them'), onPressed: () => _versions(count: owed))),
       if (s.versions.stale)
-        AppBanner(
+        TeaBanner(
               icon: Icons.warning_amber_rounded,
               color: c.warning,
               text: versionsStaleText,
-              action: TextButton(onPressed: _versions, child: Text(t('إعادة الإنشاء', 'Regenerate')))),
+              action: AppButton.link(label: t('إعادة الإنشاء', 'Regenerate'), onPressed: _versions)),
       if (_rosterError != null && !s.versions.stale)
-        AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _rosterError!),
+        TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _rosterError!),
       if (!paper)
-        AppBanner(icon: Icons.phone_iphone_rounded, text: t('هذا اختبار إلكتروني يؤديه الطلاب في التطبيق. الطباعة هنا للمراجعة أو كنسخة احتياطية.', 'This exam is taken in the app. Printing here is for review or as a backup.')),
+        TeaBanner(icon: Icons.phone_iphone_rounded, text: t('هذا اختبار إلكتروني يؤديه الطلاب في التطبيق. الطباعة هنا للمراجعة أو كنسخة احتياطية.', 'This exam is taken in the app. Printing here is for review or as a backup.')),
       AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (canEmail) ...[
@@ -907,9 +916,7 @@ class DeliverPrintCard extends StatelessWidget {
           padding: const EdgeInsets.only(top: AppSpace.xs),
           child: Row(children: [
             Expanded(child: Text(t('عدد النسخ', 'Number of copies'), style: AppType.label(context))),
-            IconButton(onPressed: blank > 1 ? () => onBlank(blank - 1) : null, icon: const Icon(Icons.remove_circle_outline_rounded), tooltip: t('أقل', 'Less')),
-            SizedBox(width: AppIconSize.hero, child: Text(appNumber(blank), textAlign: TextAlign.center, style: AppType.figure(context))),
-            IconButton(onPressed: blank < 500 ? () => onBlank(blank + 1) : null, icon: const Icon(Icons.add_circle_outline_rounded), tooltip: t('أكثر', 'More')),
+            TeaStepper(value: '$blank', less: t('أقل', 'Less'), more: t('أكثر', 'More'), onMinus: blank > 1 ? () => onBlank(blank - 1) : null, onPlus: blank < 500 ? () => onBlank(blank + 1) : null),
           ]),
         ),
       if (summary != null) ...[AppSpace.gapSm, summary!],
@@ -979,7 +986,7 @@ class DeliverEmailCard extends StatelessWidget {
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (earlyWarning != null) ...[
-        AppBanner(icon: Icons.schedule_rounded, color: c.warning, text: earlyWarning!),
+        TeaBanner(icon: Icons.schedule_rounded, color: c.warning, text: earlyWarning!),
         const SizedBox(height: AppSpace.xs),
       ],
       if (canStudents)
@@ -1024,7 +1031,7 @@ class DeliveryRow extends StatelessWidget {
         ]),
         if (when.isNotEmpty || d.createdBy.isNotEmpty) Text([if (when.isNotEmpty) when, if (d.createdBy.isNotEmpty) d.createdBy].join(' · '), style: AppType.meta(context).copyWith(color: c.textLight)),
         if (d.failedText != null) Text(d.failedText!, key: const ValueKey('deliver.row.failed'), style: AppType.meta(context).copyWith(color: appInk(context, c.danger))),
-        if (d.noEmail.isNotEmpty) Text(t('بلا بريد: ${namesText([for (final x in d.noEmail) x.name])}', 'No email: ${namesText([for (final x in d.noEmail) x.name])}'), style: AppType.meta(context).copyWith(color: c.warning)),
+        if (d.noEmail.isNotEmpty) Text(teaDigits(t('بلا بريد: ${namesText([for (final x in d.noEmail) x.name])}', 'No email: ${namesText([for (final x in d.noEmail) x.name])}')), style: AppType.meta(context).copyWith(color: c.warning)),
       ]),
     );
   }
@@ -1060,7 +1067,7 @@ class BuildProgressDialog extends StatelessWidget {
             const SizedBox(height: AppSpace.xs),
             Text(t('يعمل على هذا الجهاز، لا تغلق هذه الصفحة.', 'This runs on this device. Keep this page open.'), style: AppType.meta(context)),
             const SizedBox(height: AppSpace.xs),
-            Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(key: const ValueKey('deliver.cancel'), onPressed: onCancel, child: Text(t('إلغاء', 'Cancel')))),
+            Align(alignment: AlignmentDirectional.centerEnd, child: AppButton.link(key: const ValueKey('deliver.cancel'), label: t('إلغاء', 'Cancel'), onPressed: onCancel)),
           ]),
         ),
       ),
@@ -1108,13 +1115,13 @@ class _EmailComposeSheetState extends State<EmailComposeSheet> {
     final whole = widget.mode == EmailMode.whole;
     final address = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$').hasMatch(_to.text.trim());
     final ready = (!whole || address) && (widget.earlyWarning == null || _ack);
-    return AppSheetContent(title: whole ? t('إرسال الاختبار كاملًا', 'Send the whole exam') : t('إرسال نسخة لكل طالب', 'Send each student their copy'), children: [
+    return AppSheetContent(icon: Icons.outgoing_mail, title: whole ? t('إرسال الاختبار كاملًا', 'Send the whole exam') : t('إرسال نسخة لكل طالب', 'Send each student their copy'), children: [
       if (!whole)
-        Text(t('تُنشأ نسخة كل طالب (${widget.count}) على هذا الجهاز ثم تُرفع وتُرسل. لا يبقى الملف على الخادم بعد الإرسال.',
-            'Each student\'s copy (${widget.count}) is built on this device, uploaded and sent. The file is not kept on the server afterwards.'), style: AppType.label(context).copyWith(height: 1.5)),
+        Text(teaDigits(t('تُنشأ نسخة كل طالب (${widget.count}) على هذا الجهاز ثم تُرفع وتُرسل. لا يبقى الملف على الخادم بعد الإرسال.',
+            'Each student\'s copy (${widget.count}) is built on this device, uploaded and sent. The file is not kept on the server afterwards.')), style: AppType.label(context).copyWith(height: 1.5)),
       if (!whole && widget.coverageKnown && widget.noEmailNames.isNotEmpty) ...[
         const SizedBox(height: AppSpace.xs),
-        AppBanner(icon: Icons.mail_outline_rounded, color: c.warning, text: t('لن يصل إلى من لا بريد له: ${namesText(widget.noEmailNames)}', 'Will not reach those without an email: ${namesText(widget.noEmailNames)}')),
+        TeaBanner(icon: Icons.mail_outline_rounded, color: c.warning, text: teaDigits(t('لن يصل إلى من لا بريد له: ${namesText(widget.noEmailNames)}', 'Will not reach those without an email: ${namesText(widget.noEmailNames)}'))),
       ],
       if (whole) AppField(key: const ValueKey('deliver.to'), controller: _to, label: t('البريد الإلكتروني', 'Email address'), ltr: true, keyboard: TextInputType.emailAddress, onChanged: (_) => setState(() {})),
       const SizedBox(height: AppSpace.sm),
@@ -1126,7 +1133,7 @@ class _EmailComposeSheetState extends State<EmailComposeSheet> {
       ]),
       if (widget.earlyWarning != null) ...[
         const SizedBox(height: AppSpace.sm),
-        AppBanner(icon: Icons.schedule_rounded, color: c.warning, text: widget.earlyWarning!),
+        TeaBanner(icon: Icons.schedule_rounded, color: c.warning, text: widget.earlyWarning!),
         AppSwitchTile(key: const ValueKey('deliver.ack'), title: t('أفهم ذلك، أرسل قبل الموعد', 'I understand, send before the start'), value: _ack, dense: true, onChanged: (v) => setState(() => _ack = v)),
       ],
       const SizedBox(height: AppSpace.sm),

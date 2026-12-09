@@ -28,6 +28,8 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show asI
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult, engineCall;
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show OmrTemplateItem;
 import 'package:flutter_education_app/features/exams/paper/omr_counts.dart' show omrDigitsText, omrOptionsText, omrQuestionsText;
+import '../../hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// The Super Admin's switch for automatic correction (detection, reading own sheets).
 const kOwnSheetFeatureKey = 'exam.auto_correct';
@@ -296,7 +298,7 @@ bool get _phone => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android |
 Future<OmrTemplateItem?> openOwnSheet(BuildContext context, {int? orgId, OwnSheetApi? api, OwnSheetPicker? picker}) =>
     Navigator.of(context).push<OmrTemplateItem>(MaterialPageRoute(builder: (_) => OwnSheetPage(orgId: orgId, api: api, picker: picker)));
 
-class OwnSheetPage extends StatefulWidget {
+class OwnSheetPage extends StatelessWidget {
   const OwnSheetPage({super.key, this.orgId, this.api, this.picker, this.camera});
   final int? orgId;
   final OwnSheetApi? api;
@@ -306,11 +308,20 @@ class OwnSheetPage extends StatefulWidget {
   final bool? camera;
 
   @override
-  State<OwnSheetPage> createState() => _OwnSheetPageState();
+  Widget build(BuildContext context) => T2Scope(child: _OwnSheetView(this));
 }
 
-class _OwnSheetPageState extends State<OwnSheetPage> {
-  late final OwnSheetApi _api = widget.api ?? OwnSheetApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _OwnSheetView extends StatefulWidget {
+  const _OwnSheetView(this.page);
+  final OwnSheetPage page;
+
+  @override
+  State<_OwnSheetView> createState() => _OwnSheetPageState();
+}
+
+class _OwnSheetPageState extends State<_OwnSheetView> {
+  late final OwnSheetApi _api = widget.page.api ?? OwnSheetApi();
   final _name = TextEditingController();
   OwnSheetDraft? _draft;
   bool _busy = false;
@@ -323,13 +334,13 @@ class _OwnSheetPageState extends State<OwnSheetPage> {
   }
 
   Future<void> _pick({required bool camera}) async {
-    final f = await (widget.picker ?? defaultOwnSheetPicker)(camera: camera);
+    final f = await (widget.page.picker ?? defaultOwnSheetPicker)(camera: camera);
     if (f == null || !mounted) return;
     setState(() {
       _busy = true;
       _error = null;
     });
-    final r = await _api.detect(f, orgId: widget.orgId);
+    final r = await _api.detect(f, orgId: widget.page.orgId);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -356,7 +367,7 @@ class _OwnSheetPageState extends State<OwnSheetPage> {
       _busy = true;
       _error = null;
     });
-    final r = await _api.create(orgId: widget.orgId, name: name, draft: d);
+    final r = await _api.create(orgId: widget.page.orgId, name: name, draft: d);
     if (!mounted) return;
     if (!r.ok) {
       setState(() {
@@ -372,28 +383,37 @@ class _OwnSheetPageState extends State<OwnSheetPage> {
   @override
   Widget build(BuildContext context) {
     final d = _draft;
-    return BasePage(
-      key: const ValueKey(kOwnSheetFeatureKey),
-      appBar: ScreenAppBar(title: t('استخدم ورقتك الخاصة', 'Use your own sheet')),
-      child: d == null
-          ? OwnSheetIntro(
-              busy: _busy,
-              error: _error,
-              onCamera: (widget.camera ?? _phone) ? () => _pick(camera: true) : null,
-              onUpload: () => _pick(camera: false),
-            )
-          : OwnSheetReview(
-              draft: d,
-              name: _name,
-              busy: _busy,
-              error: _error,
-              onChanged: () => setState(() {}),
-              onSave: _save,
-              onRetake: () => setState(() {
-                _draft = null;
-                _error = null;
-              }),
-            ),
+    final review = d != null;
+    return TeaPage(
+      pageKey: const ValueKey(kOwnSheetFeatureKey),
+      bar: t('استخدم ورقتك الخاصة', 'Use your own sheet'),
+      title: review ? t('راجع ما وجدناه', 'Check what we found') : t('صحّح على ورقتك أنت', 'Mark papers on your own sheet'),
+      subtitle: review
+          ? t('الأسئلة والخيارات ورقم الطالب ملوّنة على الصورة', 'Questions, options and the student ID, coloured on the picture')
+          : t('صوّرها مرة واحدة ونتعرف عليها.', 'Photograph it once and we work it out.'),
+      width: review ? AppWidth.wide : AppWidth.form,
+      children: [
+        if (d == null)
+          OwnSheetIntro(
+            busy: _busy,
+            error: _error,
+            onCamera: (widget.page.camera ?? _phone) ? () => _pick(camera: true) : null,
+            onUpload: () => _pick(camera: false),
+          )
+        else
+          OwnSheetReview(
+            draft: d,
+            name: _name,
+            busy: _busy,
+            error: _error,
+            onChanged: () => setState(() {}),
+            onSave: _save,
+            onRetake: () => setState(() {
+              _draft = null;
+              _error = null;
+            }),
+          ),
+      ],
     );
   }
 }
@@ -411,43 +431,26 @@ class OwnSheetIntro extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     if (busy) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.lg),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            SizedBox(width: 56, height: 56, child: CircularProgressIndicator(strokeWidth: 3, color: c.primary)),
+      return AppCard(
+        padding: const EdgeInsets.all(AppSpace.xl),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(width: 56, height: 56, child: CircularProgressIndicator(strokeWidth: 3, color: AppAreaScope.of(context).ink)),
             AppSpace.gapMd,
             Text(t('نبحث عن الأسئلة والخيارات ورقم الطالب…', 'Finding the questions, options and student ID…'),
                 style: AppType.section(context), textAlign: TextAlign.center),
             AppSpace.gapXs,
             Text(t('يستغرق ذلك بضع ثوانٍ', 'This takes a few seconds'), style: AppType.meta(context), textAlign: TextAlign.center),
-          ]),
-        ),
+        ]),
       );
     }
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           AppCard(
             padding: const EdgeInsets.all(AppSpace.lg),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Center(
-                child: Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), shape: BoxShape.circle),
-                  child: Icon(Icons.document_scanner_outlined, size: 36, color: c.primary),
-                ),
-              ),
-              AppSpace.gapMd,
-              Text(t('صحّح على ورقتك أنت', 'Mark papers on your own sheet'), style: AppType.pageTitle(context), textAlign: TextAlign.center),
-              AppSpace.gapXs,
               Text(
                 t('أي ورقة تظليل لديك — فقاعات دائرية أو مستطيلة — أو جدول يكتب فيه الطالب رقم الإجابة أو حرفها. صوّرها مرة واحدة ونتعرف عليها.',
                     'Any bubble sheet you already use — round or square bubbles — or a table where students write the number or letter of their answer. Photograph it once and we work it out.'),
                 style: AppType.body(context).copyWith(color: c.textMedium),
-                textAlign: TextAlign.center,
               ),
               AppSpace.gapLg,
               _Step(n: 1, icon: Icons.photo_camera_outlined, title: t('صوّر الورقة', 'Photograph the sheet'),
@@ -458,7 +461,7 @@ class OwnSheetIntro extends StatelessWidget {
                   text: t('تُحفظ مع أوراقك وتختارها عند إعداد الاختبار', 'It is saved with your sheets for any exam you set up'), last: true),
               AppSpace.gapLg,
               if (error != null) ...[
-                AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+                TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
                 AppSpace.gapSm,
               ],
               if (onCamera != null) ...[
@@ -471,13 +474,11 @@ class OwnSheetIntro extends StatelessWidget {
             ]),
           ),
           AppSpace.gapSm,
-          AppBanner(
+          TeaBanner(
             icon: Icons.lightbulb_outline_rounded,
             text: t('أوراق NextBrain المطبوعة لا تحتاج هذا: اخترها مباشرة من القائمة.', "NextBrain's printed sheets don't need this: pick them straight from the list."),
           ),
-        ]),
-      ),
-    );
+    ]);
   }
 }
 
@@ -490,21 +491,14 @@ class _Step extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Padding(
       padding: EdgeInsets.only(bottom: last ? 0 : AppSpace.sm),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 36,
-          height: 36,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.10), borderRadius: AppRadius.chipAll),
-          child: Icon(icon, size: 20, color: c.primary),
-        ),
+        AppIconBox(icon: icon, size: TeaRow.glyph),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('$n · $title', style: AppType.row(context)),
+            Text(teaDigits('$n · $title'), style: AppType.row(context)),
             Text(text, style: AppType.meta(context)),
           ]),
         ),
@@ -539,20 +533,17 @@ class OwnSheetReview extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 900;
-      final tall = box.maxHeight.isFinite ? box.maxHeight : 900.0;
+      final tall = box.maxHeight.isFinite ? box.maxHeight : MediaQuery.sizeOf(context).height;
       final panel = _Panel(draft: draft, name: name, onChanged: onChanged, onSave: onSave, onRetake: onRetake, busy: busy, error: error);
       if (wide) {
         // the whole sheet in view next to the settings: the picture fits the height it is given
-        return Padding(
-          padding: const EdgeInsets.all(AppSpace.lg),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(flex: 5, child: _SheetPicture(draft: draft, maxHeight: tall - 2 * AppSpace.lg)),
-            const SizedBox(width: AppSpace.lg),
-            Expanded(flex: 4, child: SingleChildScrollView(child: panel)),
-          ]),
-        );
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 5, child: _SheetPicture(draft: draft, maxHeight: tall)),
+          const SizedBox(width: AppSpace.lg),
+          Expanded(flex: 4, child: panel),
+        ]);
       }
-      return ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _SheetPicture(draft: draft, maxHeight: tall * 0.62),
         AppSpace.gapMd,
         panel,
@@ -596,7 +587,7 @@ class _SheetPicture extends StatelessWidget {
                   painter: OwnSheetOverlayPainter(
                     draft: draft,
                     labels: draft.blockLabels,
-                    answers: c.primary,
+                    answers: AppAreaScope.of(context).ink,
                     identifier: c.purple,
                     ignored: c.textLight,
                     question: c.success,
@@ -725,14 +716,14 @@ class _Panel extends StatelessWidget {
       AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Icon(ok ? Icons.check_circle_rounded : Icons.error_outline_rounded, color: ok ? c.success : c.warning, size: 22),
-            const SizedBox(width: AppSpace.xs),
+            AppIconBox(icon: ok ? Icons.check_circle_rounded : Icons.error_outline_rounded, tone: ok ? c.kit.ok : c.kit.warn),
+            const SizedBox(width: AppSpace.sm),
             Expanded(child: Text(table ? t('وجدنا جدول إجابات', 'We found an answer table') : t('وجدنا ورقة تظليل', 'We found a bubble sheet'), style: AppType.section(context))),
           ]),
           AppSpace.gapSm,
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            AppTag(omrQuestionsText(qs.length), c.primary, icon: Icons.format_list_numbered_rounded),
-            if (draft.options > 0) AppTag(omrOptionsText(draft.options), c.primary, icon: Icons.radio_button_checked_rounded),
+            AppTag(omrQuestionsText(qs.length), AppAreaScope.of(context).ink, icon: Icons.format_list_numbered_rounded),
+            if (draft.options > 0) AppTag(omrOptionsText(draft.options), AppAreaScope.of(context).ink, icon: Icons.radio_button_checked_rounded),
             if (!table && draft.idDigits > 0)
               AppTag(t('رقم طالب من ${omrDigitsText(draft.idDigits)}', '${draft.idDigits}-digit student ID'), c.purple, icon: Icons.badge_outlined),
             if (!table && draft.idDigits == 0 && draft.codeKind == 'qr') AppTag(t('رمز QR للطالب', 'Student QR code'), c.purple, icon: Icons.qr_code_2_rounded),
@@ -762,7 +753,7 @@ class _Panel extends StatelessWidget {
       ),
       if (error != null) ...[
         AppSpace.gapSm,
-        AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+        TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
       ],
       AppSpace.gapMd,
       AppButton.primary(key: const ValueKey('own.save'), label: t('حفظ واستخدام هذه الورقة', 'Save and use this sheet'), icon: Icons.check_rounded, expand: true, busy: busy, onPressed: ok && !busy ? onSave : null),
@@ -839,9 +830,7 @@ class _StartStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(children: [
       Expanded(child: Text(t('يبدأ الترقيم من', 'Numbering starts at'), style: AppType.row(context))),
-      AppIconButton(icon: Icons.remove_rounded, tooltip: t('أقل', 'Less'), onPressed: value > 1 ? () => onChanged(value - 1) : null),
-      SizedBox(width: 44, child: Text('$value', textAlign: TextAlign.center, style: AppType.figure(context))),
-      AppIconButton(icon: Icons.add_rounded, tooltip: t('أكثر', 'More'), onPressed: value < 999 ? () => onChanged(value + 1) : null),
+      TeaStepper(value: '$value', less: t('أقل', 'Less'), more: t('أكثر', 'More'), onMinus: value > 1 ? () => onChanged(value - 1) : null, onPlus: value < 999 ? () => onChanged(value + 1) : null),
     ]);
   }
 }
@@ -854,7 +843,7 @@ class _BlockRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final col = role == 'identifier' ? c.purple : (role == 'ignore' ? c.textLight : c.primary);
+    final col = role == 'identifier' ? c.purple : (role == 'ignore' ? c.textLight : AppAreaScope.of(context).ink);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.xs),
       child: Row(children: [
@@ -863,7 +852,7 @@ class _BlockRow extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: AppType.row(context), maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text(t('$shape فقاعة', '$shape bubbles'), style: AppType.meta(context)),
+            Text(teaDigits(t('$shape فقاعة', '$shape bubbles')), style: AppType.meta(context)),
           ]),
         ),
         const SizedBox(width: AppSpace.xs),

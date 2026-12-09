@@ -19,6 +19,7 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_autograde_widgets.dart' show AutoAnswerText, AutoPointsList, AutoTierLine;
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart';
+import '../../hub/tea_sections.dart';
 
 /// The text direction of an answer: its language when the server says, else what the letters look like.
 TextDirection omrAnswerDirection(String text, {String? lang}) {
@@ -94,7 +95,7 @@ class OmrWrittenReading extends StatelessWidget {
     final children = <Widget>[
       // a new photo is needed: what was read is shown, never a mark to accept
       if (item.retake) ...[
-        AppBanner(key: const ValueKey('omr.w.retake'), icon: Icons.photo_camera_outlined, color: c.warning, text: omrCodeText(item.code)),
+        TeaBanner(key: const ValueKey('omr.w.retake'), icon: Icons.photo_camera_outlined, color: c.warning, text: omrCodeText(item.code)),
         const SizedBox(height: AppSpace.sm),
       ],
     ];
@@ -131,14 +132,14 @@ class OmrWrittenReading extends StatelessWidget {
     if (item.corrected) {
       children.add(Padding(
         padding: const EdgeInsets.only(top: AppSpace.xxs),
-        child: OmrTag(label: t('النص صحّحه معلّم', 'Text corrected by a teacher'), color: c.primary, icon: Icons.edit_note_rounded),
+        child: OmrTag(label: t('النص صحّحه معلّم', 'Text corrected by a teacher'), color: AppAreaScope.of(context).ink, icon: Icons.edit_note_rounded),
       ));
     }
     final second = item.secondPassText;
     if (second != null) {
       children.add(Padding(
         padding: const EdgeInsets.only(top: AppSpace.xs),
-        child: Text(t('قراءة ثانية (لا تغيّر الدرجة): $second', 'Second reading (never changes the score): $second'), style: appText(12.5, c: c.textMedium)),
+        child: Text(teaDigits(t('قراءة ثانية (لا تغيّر الدرجة): $second', 'Second reading (never changes the score): $second')), style: appText(12.5, c: c.textMedium)),
       ));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
@@ -171,12 +172,12 @@ class _BlankRow extends StatelessWidget {
     final credit = b.suggestedCredit;
     final suggested = credit == null ? null : omrNum(double.parse((credit * max).toStringAsFixed(2)));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (many) ...[Text(t('الفراغ ${b.index + 1}', 'Blank ${b.index + 1}'), style: appText(12.5, w: FontWeight.w700, c: c.textMedium)), const SizedBox(height: 2)],
+      if (many) ...[Text(teaDigits(t('الفراغ ${b.index + 1}', 'Blank ${b.index + 1}')), style: appText(12.5, w: FontWeight.w700, c: c.textMedium)), const SizedBox(height: 2)],
       OmrAnswerText(text: b.given, lang: lang),
       const SizedBox(height: AppSpace.xxs),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
         OmrTag(key: ValueKey('omr.w.blank.${b.index}.${b.status}'), label: label, color: color, icon: icon),
-        if (suggested != null) OmrTag(label: t('مقترح ${omrLtr('$suggested / ${omrNum(max)}')}', 'Suggested ${omrLtr('$suggested / ${omrNum(max)}')}'), color: c.primary),
+        if (suggested != null) OmrTag(label: t('مقترح ${omrLtr('$suggested / ${omrNum(max)}')}', 'Suggested ${omrLtr('$suggested / ${omrNum(max)}')}'), color: AppAreaScope.of(context).ink),
       ]),
       if (b.confidence != null || b.checkAgree != null) ...[
         const SizedBox(height: 2),
@@ -244,7 +245,7 @@ class _ShortSuggestion extends StatelessWidget {
         const SizedBox(height: AppSpace.xxs),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
           if (bandText.isNotEmpty) OmrTag(label: bandText, color: bandColor, icon: Icons.insights_rounded),
-          if (sim != null) OmrTag(label: t('التشابه ${(sim * 100).round()}٪', 'Similarity ${(sim * 100).round()}%'), color: c.primary),
+          if (sim != null) OmrTag(label: t('التشابه ${(sim * 100).round()}٪', 'Similarity ${(sim * 100).round()}%'), color: AppAreaScope.of(context).ink),
         ]),
       ],
       if (!item.pending && kws.isNotEmpty) ...[
@@ -273,7 +274,7 @@ class _ShortSuggestion extends StatelessWidget {
       ],
       if (model != null) ...[
         const SizedBox(height: AppSpace.xs),
-        Text(t('الإجابة النموذجية: ${bidiIsolate(model)}', 'Model answer: ${bidiIsolate(model)}'), style: appText(12.5, c: c.textMedium, h: 1.35)),
+        Text(teaDigits(t('الإجابة النموذجية: ${bidiIsolate(model)}', 'Model answer: ${bidiIsolate(model)}')), style: appText(12.5, c: c.textMedium, h: 1.35)),
       ],
     ]);
   }
@@ -298,13 +299,7 @@ class OmrScoreStepper extends StatelessWidget {
     final shown = omrLtr('${omrNum(value)} / ${omrNum(max)}');
     return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
       Row(mainAxisSize: MainAxisSize.min, children: [
-        IconButton.outlined(
-          key: const ValueKey('omr.w.minus'),
-          tooltip: t('أقل بنصف درجة', 'Half a point less'),
-          constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-          onPressed: at > 0 ? () => onChanged(steps[at - 1]) : null,
-          icon: const Icon(Icons.remove_rounded),
-        ),
+        TeaRound(key: const ValueKey('omr.w.minus'), tooltip: t('أقل بنصف درجة', 'Half a point less'), icon: Icons.remove_rounded, onTap: at > 0 ? () => onChanged(steps[at - 1]) : null),
         Flexible(
           child: Semantics(
             liveRegion: true,
@@ -318,13 +313,7 @@ class OmrScoreStepper extends StatelessWidget {
             ),
           ),
         ),
-        IconButton.outlined(
-          key: const ValueKey('omr.w.plus'),
-          tooltip: t('أكثر بنصف درجة', 'Half a point more'),
-          constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-          onPressed: at < steps.length - 1 ? () => onChanged(steps[at + 1]) : null,
-          icon: const Icon(Icons.add_rounded),
-        ),
+        TeaRound(key: const ValueKey('omr.w.plus'), tooltip: t('أكثر بنصف درجة', 'Half a point more'), icon: Icons.add_rounded, onTap: at < steps.length - 1 ? () => onChanged(steps[at + 1]) : null),
       ]),
       AppChoiceChip(key: const ValueKey('omr.w.zero'), label: t('صفر', 'Zero'), selected: value == 0, onTap: () => onChanged(0)),
       AppChoiceChip(key: const ValueKey('omr.w.full'), label: t('كاملة', 'Full'), selected: value == max, onTap: () => onChanged(max)),
@@ -384,27 +373,21 @@ class _OmrWrittenFixState extends State<OmrWrittenFix> {
     final short = it.kind == 'short_answer';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (short) ...[
-        AppBanner(
+        TeaBanner(
           key: const ValueKey('omr.w.neverFinal'),
           icon: Icons.info_outline_rounded,
-          color: c.primary,
+          color: AppAreaScope.of(context).ink,
           text: t('الإجابات القصيرة لا تُعتمد تلقائيًا أبدًا: الدرجة المقترحة مجرد اقتراح حتى تقبلها أو تحدد الدرجة بنفسك.',
               'Short answers are never final on their own: the suggested score is only a suggestion until you accept it or set the score.'),
         ),
         const SizedBox(height: AppSpace.md),
       ],
       if (it.can('accept')) ...[
-        FilledButton.icon(
-          key: const ValueKey('omr.w.accept'),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-          onPressed: it.canAcceptSuggestion ? widget.onAccept : null,
-          icon: const Icon(Icons.check_rounded),
-          label: Text(it.pending
+        AppButton.primary(key: const ValueKey('omr.w.accept'), label: it.pending
               ? t('بانتظار الاقتراح الجديد…', 'Waiting for the new suggestion…')
               : (s == null
                   ? t('لا توجد درجة مقترحة', 'No suggested score')
-                  : t('اقبل الدرجة المقترحة ${omrLtr('${omrNum(s)} / ${omrNum(it.maxPoints)}')}', 'Accept the suggested ${omrLtr('${omrNum(s)} / ${omrNum(it.maxPoints)}')}'))),
-        ),
+                  : t('اقبل الدرجة المقترحة ${omrLtr('${omrNum(s)} / ${omrNum(it.maxPoints)}')}', 'Accept the suggested ${omrLtr('${omrNum(s)} / ${omrNum(it.maxPoints)}')}')), icon: Icons.check_rounded, expand: true, onPressed: it.canAcceptSuggestion ? widget.onAccept : null),
         const SizedBox(height: AppSpace.md),
       ],
       if (it.can('set_score') && widget.onSetScore != null) ...[
@@ -412,13 +395,7 @@ class _OmrWrittenFixState extends State<OmrWrittenFix> {
         const SizedBox(height: AppSpace.xs),
         Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
           OmrScoreStepper(value: _score, max: it.maxPoints, step: it.scoreStep, onChanged: (v) => setState(() => _score = v)),
-          OutlinedButton.icon(
-            key: const ValueKey('omr.w.saveScore'),
-            style: OutlinedButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-            onPressed: () => widget.onSetScore!(_score),
-            icon: const Icon(Icons.save_outlined, size: 18),
-            label: Text(t('احفظ ${omrLtr(omrNum(_score))}', 'Save ${omrNum(_score)}')),
-          ),
+          AppButton.secondary(key: const ValueKey('omr.w.saveScore'), label: t('احفظ ${omrLtr(omrNum(_score))}', 'Save ${omrNum(_score)}'), icon: Icons.save_outlined, onPressed: () => widget.onSetScore!(_score)),
         ]),
         const SizedBox(height: AppSpace.md),
       ],
@@ -450,13 +427,7 @@ class _OmrWrittenFixState extends State<OmrWrittenFix> {
         ],
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton.icon(
-            key: const ValueKey('omr.w.fixText'),
-            style: OutlinedButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-            onPressed: it.pending ? null : _fix,
-            icon: const Icon(Icons.spellcheck_rounded, size: 18),
-            label: Text(short ? t('احفظ النص', 'Save the text') : t('طابِق من جديد', 'Match again')),
-          ),
+          child: AppButton.secondary(key: const ValueKey('omr.w.fixText'), label: short ? t('احفظ النص', 'Save the text') : t('طابِق من جديد', 'Match again'), icon: Icons.spellcheck_rounded, onPressed: it.pending ? null : _fix),
         ),
       ],
     ]);

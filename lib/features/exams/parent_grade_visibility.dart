@@ -10,6 +10,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
+import 'hub/tea_sections.dart';
 
 const kParentVisibilityKey = 'grades.parent_visibility';
 
@@ -72,30 +73,20 @@ class ParentVisibilityBody extends StatelessWidget {
       for (final v in choices)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: AppCard(
+          child: TeaOption(
             key: ValueKey('pv.$v'),
+            inline: true,
+            muted: false,
+            title: parentVisibilityLabel(v),
+            hint: v == 'inherit' && platformDefault != null
+                ? t('تُطبَّق قاعدة المنصة العامة، وهي الآن: ${parentVisibilityLabel(platformDefault!)}', 'The platform-wide rule applies, currently: ${parentVisibilityLabel(platformDefault!)}')
+                : parentVisibilityHint(v),
+            selected: value == v,
             onTap: () => onPick(v),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(value == v ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, size: 22, color: value == v ? c.primary : c.textLight),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(parentVisibilityLabel(v), style: appText(14, w: FontWeight.w700, c: c.textDark)),
-                  const SizedBox(height: 2),
-                  Text(
-                      v == 'inherit' && platformDefault != null
-                          ? t('تُطبَّق قاعدة المنصة العامة، وهي الآن: ${parentVisibilityLabel(platformDefault!)}',
-                              'The platform-wide rule applies, currently: ${parentVisibilityLabel(platformDefault!)}')
-                          : parentVisibilityHint(v),
-                      style: appText(12.5, c: c.textMedium)),
-                ]),
-              ),
-            ]),
           ),
         ),
       if (effective != null && value == 'inherit')
-        Text(t('المطبَّق الآن: ${parentVisibilityLabel(effective!)}', 'In effect now: ${parentVisibilityLabel(effective!)}'), style: appText(12, c: c.textLight)),
+        Text(teaDigits(t('المطبَّق الآن: ${parentVisibilityLabel(effective!)}', 'In effect now: ${parentVisibilityLabel(effective!)}')), style: appText(12, c: c.textLight)),
     ]);
   }
 }
@@ -160,13 +151,13 @@ class _ParentVisibilitySheetState extends State<ParentVisibilitySheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final v = _v;
-    return AppSheetContent(title: t('رؤية أولياء الأمور للدرجات', 'What parents see of grades'), children: [
+    return AppSheetContent(icon: Icons.family_restroom_rounded, title: t('رؤية أولياء الأمور للدرجات', 'What parents see of grades'), children: [
       Text(
           _org ? t('تخص هذه المؤسسة. يمكنك اتباع إعداد المنصة أو تحديد قاعدتك.', 'This applies to your organization. Follow the platform setting or choose your own rule.')
               : t('القاعدة الافتراضية لكل المنصة؛ يمكن للمؤسسات تغييرها لنفسها.', 'The default for the whole platform; organizations can change it for themselves.'),
           style: appText(13, c: c.textMedium)),
       const SizedBox(height: 12),
-      if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!)),
+      if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!)),
       if (v == null && _error == null) const AppListSkeleton(items: 3, withAvatar: false, padding: EdgeInsets.zero),
       if (v != null)
         ParentVisibilityBody(

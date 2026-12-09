@@ -18,6 +18,8 @@ import 'package:flutter_education_app/features/exams/paper/templates/own_sheet.d
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_flow.dart';
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_one_photo.dart';
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_widgets.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import '../../hub/tea_sections.dart';
 
 /// Opens the wizard (a new draft, or [resumeId]). The confirmed template id, or null.
 Future<int?> openBubbleImport(BuildContext context, {int? orgId, int? resumeId, BubbleApi? api, OwnSheetPicker? picker}) =>
@@ -36,7 +38,7 @@ Future<OmrTemplateItem?> openBubbleSheetFinder(BuildContext context, {int? orgId
   return null;
 }
 
-class BubbleImportScreen extends StatefulWidget {
+class BubbleImportScreen extends StatelessWidget {
   const BubbleImportScreen({super.key, this.orgId, this.resumeId, this.api, this.picker, this.camera});
   final int? orgId, resumeId;
   final BubbleApi? api;
@@ -46,11 +48,20 @@ class BubbleImportScreen extends StatefulWidget {
   final bool? camera;
 
   @override
-  State<BubbleImportScreen> createState() => _BubbleImportScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _BubbleImportPage(this));
 }
 
-class _BubbleImportScreenState extends State<BubbleImportScreen> {
-  late final BubbleApi _api = widget.api ?? BubbleApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _BubbleImportPage extends StatefulWidget {
+  const _BubbleImportPage(this.page);
+  final BubbleImportScreen page;
+
+  @override
+  State<_BubbleImportPage> createState() => _BubbleImportScreenState();
+}
+
+class _BubbleImportScreenState extends State<_BubbleImportPage> {
+  late final BubbleApi _api = widget.page.api ?? BubbleApi();
   final _note = TextEditingController();
   final _name = TextEditingController();
   BubbleImport? _data;
@@ -65,7 +76,7 @@ class _BubbleImportScreenState extends State<BubbleImportScreen> {
   BubbleBlock? _picked;
 
   /// One picture (D-500) for anything new; an older four-picture draft finishes the way it began.
-  bool get _onePhoto => widget.resumeId == null || (_data?.onePhoto ?? false);
+  bool get _onePhoto => widget.page.resumeId == null || (_data?.onePhoto ?? false);
 
   @override
   void initState() {
@@ -81,7 +92,7 @@ class _BubbleImportScreenState extends State<BubbleImportScreen> {
   }
 
   Future<void> _start() async {
-    final r = widget.resumeId != null ? await _api.getImport(widget.resumeId!) : await _api.createImport(orgId: widget.orgId);
+    final r = widget.page.resumeId != null ? await _api.getImport(widget.page.resumeId!) : await _api.createImport(orgId: widget.page.orgId);
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -92,7 +103,7 @@ class _BubbleImportScreenState extends State<BubbleImportScreen> {
       }
     });
     if (_data != null && _data!.detected) await _loadSheet();
-    if (_data != null && !_data!.detected && widget.resumeId != null) await _loadPreviews();
+    if (_data != null && !_data!.detected && widget.page.resumeId != null) await _loadPreviews();
   }
 
   void _apply(BubbleImport d) {
@@ -123,7 +134,7 @@ class _BubbleImportScreenState extends State<BubbleImportScreen> {
   }
 
   Future<void> _pick({required bool camera}) async {
-    final f = await (widget.picker ?? defaultOwnSheetPicker)(camera: camera);
+    final f = await (widget.page.picker ?? defaultOwnSheetPicker)(camera: camera);
     if (f == null || !mounted) return;
     if (_onePhoto) {
       await _sendSheet(f.$1, f.$2);
@@ -197,7 +208,7 @@ class _BubbleImportScreenState extends State<BubbleImportScreen> {
   }
 
   Future<void> _written() async {
-    final made = await openOwnSheet(context, orgId: widget.orgId);
+    final made = await openOwnSheet(context, orgId: widget.page.orgId);
     if (made != null && mounted) Navigator.of(context).pop(made.id);
   }
 
@@ -356,9 +367,9 @@ class _BubbleImportScreenState extends State<BubbleImportScreen> {
     final d = _data;
     final Widget body;
     if (_loading) {
-      body = const AppListSkeleton(items: 4, withAvatar: false);
+      body = const AppCard(child: AppListSkeleton(items: 4, withAvatar: false, padding: EdgeInsets.zero));
     } else if (d == null) {
-      body = AppEmpty(icon: Icons.document_scanner_rounded, title: _error ?? t('تعذّر بدء الاستيراد', "Couldn't start the import"));
+      body = AppCard(child: AppEmpty(icon: Icons.document_scanner_rounded, title: _error ?? t('تعذّر بدء الاستيراد', "Couldn't start the import")));
     } else if (_onePhoto) {
       body = LayoutBuilder(builder: (context, box) {
         final wide = box.maxWidth >= 900;
@@ -400,31 +411,18 @@ class _BubbleImportScreenState extends State<BubbleImportScreen> {
                     busy: _busy,
                     error: _error,
                     issues: d.issues,
-                    onCamera: (widget.camera ?? _phoneLike(context)) ? () => _pick(camera: true) : null,
+                    onCamera: (widget.page.camera ?? _phoneLike(context)) ? () => _pick(camera: true) : null,
                     onFiles: () => _pick(camera: false),
                     onWrittenTable: _written,
                   ),
                 ),
               );
-        return SingleChildScrollView(
-          padding: EdgeInsets.all(wide ? AppSpace.lg : AppSpace.md),
-          child: Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: AppWidth.wide.max), child: child)),
-        );
+        return child;
       });
     } else if (d.detected) {
       body = LayoutBuilder(builder: (context, box) {
         final wide = box.maxWidth >= 900;
-        return SingleChildScrollView(
-          padding: EdgeInsets.all(wide ? AppSpace.lg : AppSpace.md),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: AppWidth.wide.max),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(t('راجع ما اكتشفناه', 'Check what was detected'), style: AppType.headline(context)),
-                const SizedBox(height: AppSpace.xxs),
-                Text(t('كل منطقة ملوّنة حسب نوعها. كرّر حتى تصبح صحيحة، ثم أكّد.', 'Each region is coloured by what it is. Repeat until it\'s right, then confirm.'), style: AppType.body(context).copyWith(color: c.textMedium)),
-                const SizedBox(height: AppSpace.md),
-                BubbleReviewPanel(
+        return BubbleReviewPanel(
                   data: d,
                   image: _sheet,
                   wide: wide,
@@ -441,11 +439,7 @@ class _BubbleImportScreenState extends State<BubbleImportScreen> {
                   onDetect: _reDetect,
                   onUndo: _undo,
                   onConfirm: _confirm,
-                ),
-              ]),
-            ),
-          ),
-        );
+                );
       });
     } else {
       final done = {for (final s in BubbleStep.values) if (d.steps[s.wire]?.ok ?? false) s};
@@ -459,7 +453,7 @@ class _BubbleImportScreenState extends State<BubbleImportScreen> {
             preview: _previews[_step],
             busy: _busy,
             error: _error,
-            onCamera: (widget.camera ?? _phoneLike(context)) ? () => _pick(camera: true) : null,
+            onCamera: (widget.page.camera ?? _phoneLike(context)) ? () => _pick(camera: true) : null,
             onFiles: () => _pick(camera: false),
             onCrop: _step == BubbleStep.question || _step == BubbleStep.identifier ? _crop : null,
             onContinue: _continue,
@@ -478,28 +472,25 @@ class _BubbleImportScreenState extends State<BubbleImportScreen> {
         final progress = BubbleWizardProgress(current: _step, done: done, onTap: (s) {
           if (BubbleStep.values.indexOf(s) <= (d.doneSteps.length).clamp(0, 3)) setState(() => _step = s);
         });
-        return SingleChildScrollView(
-          padding: EdgeInsets.all(wide ? AppSpace.lg : AppSpace.md),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: AppWidth.content.max),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                progress,
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                AppCard(child: progress),
                 const SizedBox(height: AppSpace.md),
                 if (wide)
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 3, child: card), const SizedBox(width: AppSpace.md), Expanded(flex: 2, child: guide)])
                 else
                   card,
-              ]),
-            ),
-          ),
-        );
+              ]);
       });
     }
-    return BasePage(
-      key: const ValueKey(kBubbleTeachFeature),
-      appBar: ScreenAppBar(title: t('إضافة ورقة إجابة', 'Add an answer sheet')),
-      child: body,
+    final check = !_onePhoto && (d?.detected ?? false);
+    return TeaPage(
+      pageKey: const ValueKey(kBubbleTeachFeature),
+      bar: t('إضافة ورقة إجابة', 'Add an answer sheet'),
+      title: check ? t('راجع ما اكتشفناه', 'Check what was detected') : t('إضافة ورقة إجابة', 'Add an answer sheet'),
+      subtitle: check
+          ? t('كل منطقة ملوّنة حسب نوعها. كرّر حتى تصبح صحيحة، ثم أكّد.', 'Each region is coloured by what it is. Repeat until it\'s right, then confirm.')
+          : t('علّم المنصة ورقتك مرة واحدة، ثم صحّح بها أي فصل.', 'Teach the platform your sheet once, then correct any class with it.'),
+      children: [body],
     );
   }
 

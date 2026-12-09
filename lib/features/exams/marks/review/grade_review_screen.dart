@@ -29,6 +29,8 @@ import 'package:flutter_education_app/features/exams/marks/review/grade_review_c
 import 'package:flutter_education_app/features/exams/marks/review/grade_review_rows.dart';
 import 'package:flutter_education_app/features/exams/marks/review/grade_review_start.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appCountLabel;
+import '../../hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// All the students of a course (the Data Lab grid, a page at a time), for "Assign student".
 Future<List<GradeStudent>> loadCourseStudents(int courseId) async {
@@ -46,7 +48,7 @@ Future<List<GradeStudent>> loadCourseStudents(int courseId) async {
   return out;
 }
 
-class GradeReviewScreen extends StatefulWidget {
+class GradeReviewScreen extends StatelessWidget {
   const GradeReviewScreen({super.key, required this.sessionId, this.api, this.students, this.studentsLoader, this.camera, this.initialList});
 
   final int sessionId;
@@ -59,12 +61,21 @@ class GradeReviewScreen extends StatefulWidget {
   final MarkList? initialList;
 
   @override
-  State<GradeReviewScreen> createState() => _GradeReviewScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _GradeReviewPage(this));
 }
 
-class _GradeReviewScreenState extends State<GradeReviewScreen> with SingleTickerProviderStateMixin {
-  late final MarkSessionsApi _api = widget.api ?? MarkSessionsApi();
-  late final TabController _tabs = TabController(length: 3, vsync: this, initialIndex: widget.initialList?.index ?? 0)..addListener(_tabChanged);
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _GradeReviewPage extends StatefulWidget {
+  const _GradeReviewPage(this.page);
+  final GradeReviewScreen page;
+
+  @override
+  State<_GradeReviewPage> createState() => _GradeReviewScreenState();
+}
+
+class _GradeReviewScreenState extends State<_GradeReviewPage> with SingleTickerProviderStateMixin {
+  late final MarkSessionsApi _api = widget.page.api ?? MarkSessionsApi();
+  late final TabController _tabs = TabController(length: 3, vsync: this, initialIndex: widget.page.initialList?.index ?? 0)..addListener(_tabChanged);
   final _focus = FocusNode(debugLabel: 'grade-review');
   final _scroll = ScrollController();
   EventOrPoll? _watch;
@@ -87,8 +98,8 @@ class _GradeReviewScreenState extends State<GradeReviewScreen> with SingleTicker
   @override
   void initState() {
     super.initState();
-    _students = widget.students;
-    _watch = EventOrPoll(kind: kMarkSessionJobKind, id: '${widget.sessionId}', every: const Duration(seconds: 5), fallbackEvery: const Duration(seconds: 20), poll: () => _load(silent: true))..start();
+    _students = widget.page.students;
+    _watch = EventOrPoll(kind: kMarkSessionJobKind, id: '${widget.page.sessionId}', every: const Duration(seconds: 5), fallbackEvery: const Duration(seconds: 20), poll: () => _load(silent: true))..start();
     _load();
   }
 
@@ -112,9 +123,9 @@ class _GradeReviewScreenState extends State<GradeReviewScreen> with SingleTicker
     if (!silent) setState(() => _loading = true);
     final list = _list;
     // an older server treats status=all as a status no row has, so the first read asks the session first
-    final s = await _api.get(widget.sessionId);
+    final s = await _api.get(widget.page.sessionId);
     final info = s.ok ? RevisionSession.fromJson(s.map) : null;
-    final r = await _api.rows(widget.sessionId, list: list, status: (info?.hubServer ?? false) ? 'all' : null);
+    final r = await _api.rows(widget.page.sessionId, list: list, status: (info?.hubServer ?? false) ? 'all' : null);
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -145,7 +156,7 @@ class _GradeReviewScreenState extends State<GradeReviewScreen> with SingleTicker
 
   Future<bool> _decide(MarkRow row, String action, {int? studentId, Map<String, double>? marks, double? value, String? reason, bool quiet = false}) async {
     setState(() => _busy = true);
-    final r = await _api.decide(widget.sessionId, row.id, action, studentId: studentId, marks: marks, value: value, reason: reason);
+    final r = await _api.decide(widget.page.sessionId, row.id, action, studentId: studentId, marks: marks, value: value, reason: reason);
     if (!mounted) return false;
     setState(() => _busy = false);
     if (r.ok) {
@@ -196,7 +207,7 @@ class _GradeReviewScreenState extends State<GradeReviewScreen> with SingleTicker
       setState(() => _busy = true);
       try {
         final info = _info;
-        students = await (info != null && info.excel ? _revision.students(info) : (widget.studentsLoader ?? loadCourseStudents)(s.courseId));
+        students = await (info != null && info.excel ? _revision.students(info) : (widget.page.studentsLoader ?? loadCourseStudents)(s.courseId));
       } catch (_) {
         students = const [];
       }
@@ -232,8 +243,8 @@ class _GradeReviewScreenState extends State<GradeReviewScreen> with SingleTicker
     if (rows.isEmpty) return;
     final ok = await appConfirm(
       context,
-      message: t('سيتم تطبيق ${rows.length} درجة نظيفة (طالب معروف، كل الدرجات مقروءة) وكتابتها في الدفتر. هل تتابع؟',
-          'This writes ${rows.length} clean mark(s) (known student, every mark read) to the gradebook. Continue?'),
+      message: teaDigits(t('سيتم تطبيق ${rows.length} درجة نظيفة (طالب معروف، كل الدرجات مقروءة) وكتابتها في الدفتر. هل تتابع؟',
+          'This writes ${rows.length} clean mark(s) (known student, every mark read) to the gradebook. Continue?')),
       confirmLabel: t('تطبيق الكل (${rows.length})', 'Apply all (${rows.length})'),
     );
     if (!ok || !mounted) return;
@@ -262,7 +273,7 @@ class _GradeReviewScreenState extends State<GradeReviewScreen> with SingleTicker
         message: t('بعد الإغلاق لا تُضاف أوراق جديدة ولا تُتخذ قرارات. هل تغلق الجلسة؟', 'After closing, no more sheets are added and no decisions are made. Close the session?'),
         confirmLabel: t('إغلاق الجلسة', 'Close session'));
     if (!ok || !mounted) return;
-    final r = await _api.close(widget.sessionId);
+    final r = await _api.close(widget.page.sessionId);
     if (!mounted) return;
     if (!r.ok) {
       showAppNotice(r.message, error: true);
@@ -277,13 +288,13 @@ class _GradeReviewScreenState extends State<GradeReviewScreen> with SingleTicker
     if (s == null) return;
     final info = _info;
     if (info != null && _hub) {
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RevisionRunScreen(info: info, api: _revision, camera: widget.camera, popOnFinish: true))).then((_) {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RevisionRunScreen(info: info, api: _revision, camera: widget.page.camera, popOnFinish: true))).then((_) {
         if (mounted) _load(silent: true);
       });
       return;
     }
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => GradeCaptureScreen(session: s, api: _api, camera: widget.camera, onDone: (ctx) => Navigator.of(ctx).maybePop()),
+      builder: (_) => GradeCaptureScreen(session: s, api: _api, camera: widget.page.camera, onDone: (ctx) => Navigator.of(ctx).maybePop()),
     ));
   }
 
@@ -360,38 +371,35 @@ class _GradeReviewScreenState extends State<GradeReviewScreen> with SingleTicker
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final s = _session;
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppHeader(
-        title: s == null || s.mode == MarkMode.review ? t('مراجعة الدرجات', 'Review grades') : t('استيراد الدرجات', 'Import marks'),
-        actions: [
-          if (s != null && s.open) IconButton(tooltip: t('تصوير المزيد', 'Scan more'), onPressed: _scanMore, icon: const Icon(Icons.photo_camera_outlined)),
-          if (_hub) IconButton(tooltip: t('السجل', 'History'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RevisionHistoryScreen(sessionId: widget.sessionId, api: _revision))), icon: const Icon(Icons.history_rounded)),
-          if (_info?.excel ?? false) IconButton(tooltip: t('تنزيل الملف المصحّح', 'Download the corrected sheet'), onPressed: _downloadSheet, icon: const Icon(Icons.download_rounded)),
-          IconButton(tooltip: t('تحديث', 'Refresh'), onPressed: () => _load(silent: true), icon: const Icon(Icons.refresh_rounded)),
-          if (s != null && s.open) IconButton(tooltip: t('إغلاق الجلسة', 'Close session'), onPressed: _close, icon: const Icon(Icons.lock_outline_rounded)),
-        ],
-        bottom: s == null
-            ? null
-            : TabBar(
-                controller: _tabs,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                tabs: [
-                  _tab(Icons.check_circle_outline_rounded, t('مطابقة', 'Match'), s.counts.match),
-                  _tab(Icons.compare_arrows_rounded, t('غير مطابقة', 'Mismatch'), s.counts.mismatch),
-                  _tab(Icons.warning_amber_rounded, t('غير مقروءة', 'Unreadable'), s.counts.unreadable),
-                ],
-              ),
-      ),
-      body: _body(s, wide),
+    final name = s == null || s.mode == MarkMode.review ? t('مراجعة الدرجات', 'Review grades') : t('استيراد الدرجات', 'Import marks');
+    return TeaPage(
+      bar: name,
+      barActions: [
+        if (s != null && s.open) IconButton(tooltip: t('تصوير المزيد', 'Scan more'), onPressed: _scanMore, icon: const Icon(Icons.photo_camera_outlined)),
+        if (_hub) IconButton(tooltip: t('السجل', 'History'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RevisionHistoryScreen(sessionId: widget.page.sessionId, api: _revision))), icon: const Icon(Icons.history_rounded)),
+        if (_info?.excel ?? false) IconButton(tooltip: t('تنزيل الملف المصحّح', 'Download the corrected sheet'), onPressed: _downloadSheet, icon: const Icon(Icons.download_rounded)),
+        IconButton(tooltip: t('تحديث', 'Refresh'), onPressed: () => _load(silent: true), icon: const Icon(Icons.refresh_rounded)),
+        if (s != null && s.open) IconButton(tooltip: t('إغلاق الجلسة', 'Close session'), onPressed: _close, icon: const Icon(Icons.lock_outline_rounded)),
+      ],
+      title: name,
+      tabs: s == null
+          ? null
+          : AppTabs(
+              onHero: true,
+              narrow: true,
+              index: _tabs.index,
+              onChanged: (i) => setState(() => _tabs.index = i),
+              items: [
+                AppTabItem(t('مطابقة', 'Match'), icon: Icons.check_circle_outline_rounded, count: s.counts.match),
+                AppTabItem(t('غير مطابقة', 'Mismatch'), icon: Icons.compare_arrows_rounded, count: s.counts.mismatch),
+                AppTabItem(t('غير مقروءة', 'Unreadable'), icon: Icons.warning_amber_rounded, count: s.counts.unreadable),
+              ],
+            ),
+      fill: _body(s, wide),
     );
   }
-
-  Tab _tab(IconData icon, String label, int n) => Tab(height: AppTouch.min, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: AppIconSize.sm), const SizedBox(width: AppSpace.xxs), Text(appCountLabel('$label ($n)'))]));
 
   Widget _body(MarkSession? s, bool wide) {
     final c = context.colors;
@@ -475,25 +483,24 @@ class _Summary extends StatelessWidget {
     final total = k.read + k.pending;
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.sm),
-      child: AppBlock(
+      child: TeaBlock(
         tone: _tone,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
         child: Builder(builder: (context) {
-          final b = AppBlock.colorsOf(context);
+          final (ink: ink, muted: muted) = (ink: context.colors.textDark, muted: context.colors.textMedium);
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
-              '${gradeCounterText(total, k.read, k.pending)} · ${t('${k.applied} طُبّقت', '${k.applied} applied')} · ${t('${k.kept} أُبقيت', '${k.kept} kept')}',
+              teaDigits('${gradeCounterText(total, k.read, k.pending)} · ${t('${k.applied} طُبّقت', '${k.applied} applied')} · ${t('${k.kept} أُبقيت', '${k.kept} kept')}'),
               key: const ValueKey('gr.summary'),
-              style: AppType.bodyStrong(context).copyWith(color: b.ink, height: 1.35),
+              style: AppType.bodyStrong(context).copyWith(color: ink, height: 1.35),
             ),
             if (session.converts)
-              Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Text(gradeConversionText(session.paperMax, session.columnMax), style: AppType.meta(context).copyWith(color: b.muted))),
+              Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Text(gradeConversionText(session.paperMax, session.columnMax), style: AppType.meta(context).copyWith(color: muted))),
             if (k.pending > 0)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpace.sm),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(AppRadius.pill),
-                  child: LinearProgressIndicator(value: total == 0 ? null : k.read / total, minHeight: AppSpace.xxs, color: b.accentInk(context.colors.primary), backgroundColor: b.ink.withValues(alpha: .10)),
+                  child: LinearProgressIndicator(value: total == 0 ? null : k.read / total, minHeight: AppSpace.xxs, color: AppAreaScope.of(context).ink, backgroundColor: context.colors.kit.line),
                 ),
               ),
             if (!session.open) ...[

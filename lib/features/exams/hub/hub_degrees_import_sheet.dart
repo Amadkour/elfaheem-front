@@ -19,6 +19,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/admin/admin_money_p8.dart' show p8SaveBytes;
 import 'package:flutter_education_app/features/exams/hub/hub_degrees_import.dart';
+import 'tea_sections.dart';
 
 /// Opens the sheet; true once degrees were saved (the caller reloads its list).
 Future<bool> openHubDegreesImport(BuildContext context, {required int examId, required String title}) async {
@@ -179,7 +180,7 @@ class _HubDegreesImportSheetState extends State<HubDegreesImportSheet> {
       Text(widget.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context)),
       AppSpace.gapMd,
       if (_error != null) ...[
-        AppBanner(icon: Icons.error_outline_rounded, color: context.colors.danger, text: _error!),
+        TeaBanner(icon: Icons.error_outline_rounded, color: context.colors.danger, text: _error!),
         AppSpace.gapSm,
       ],
       if (p == null)
@@ -217,8 +218,8 @@ class _StepLine extends StatelessWidget {
           width: AppIconSize.lg,
           height: AppIconSize.lg,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: c.primaryTint, shape: BoxShape.circle),
-          child: Text('$n', style: AppType.meta(context).copyWith(color: appInk(context, c.primary), fontWeight: FontWeight.w600)),
+          decoration: BoxDecoration(color: AppAreaScope.of(context).tint, shape: BoxShape.circle),
+          child: Text(teaDigits('$n'), style: AppType.meta(context).copyWith(color: appInk(context, AppAreaScope.of(context).ink), fontWeight: FontWeight.w600)),
         ),
         AppSpace.gapSm,
         Expanded(child: Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Text(text, style: AppType.body(context).copyWith(color: c.textDark, height: 1.45)))),
@@ -271,7 +272,7 @@ class _CountTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
       decoration: BoxDecoration(color: color.withValues(alpha: .10), borderRadius: AppRadius.chipAll),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text('$value', style: AppType.figure(context)),
+        Text(teaDigits('$value'), style: AppType.figure(context)),
         Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
       ]),
     );
@@ -305,7 +306,7 @@ class _IssueGroupState extends State<_IssueGroup> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t('صف ${x.row}', 'Row ${x.row}'), style: AppType.meta(context).copyWith(color: widget.color, fontWeight: FontWeight.w600)),
+            Text(teaDigits(t('صف ${x.row}', 'Row ${x.row}')), style: AppType.meta(context).copyWith(color: widget.color, fontWeight: FontWeight.w600)),
             AppSpace.gapXs,
             Expanded(
               child: Text(x.value.isEmpty ? widget.reason(x) : '${x.value} · ${widget.reason(x)}',
@@ -368,7 +369,7 @@ class HubDegreesPreviewBody extends StatelessWidget {
     final degree = _columnPicker(t('عمود الدرجة', 'Degree column'), Icons.numbers_rounded, p.degreeColumn, onDegreeColumn);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Row(children: [
-        Icon(Icons.table_chart_outlined, size: AppIconSize.md, color: appInk(context, c.primary)),
+        Icon(Icons.table_chart_outlined, size: AppIconSize.md, color: appInk(context, AppAreaScope.of(context).ink)),
         AppSpace.gapXs,
         Expanded(child: Text(fileName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context))),
         AppButton.ghost(key: const ValueKey('exam.hub.degrees.change'), label: t('تغيير', 'Change'), size: AppButtonSize.sm, onPressed: reading || saving ? null : onChangeFile),

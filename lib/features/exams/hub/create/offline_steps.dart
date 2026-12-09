@@ -12,7 +12,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dart' show SetupChoiceTile;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_logic.dart';
-import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
+import '../tea_sections.dart';
 
 const _gap = SizedBox(height: AppSpace.sm);
 
@@ -152,9 +152,9 @@ class CreateBubbleWays extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
         if (onImport != null)
-          AppPill(key: const ValueKey('create.bubble.import'), icon: Icons.photo_camera_outlined, label: t('استورد ورقة نموذجية', 'Import an example sheet'), onTap: onImport!),
+          TeaPill(key: const ValueKey('create.bubble.import'), icon: Icons.photo_camera_outlined, label: t('استورد ورقة نموذجية', 'Import an example sheet'), onTap: onImport!),
         if (onDesign != null)
-          AppPill(key: const ValueKey('create.bubble.design'), icon: Icons.draw_outlined, label: t('صمّم ورقة جديدة', 'Design a new sheet'), onTap: onDesign!),
+          TeaPill(key: const ValueKey('create.bubble.design'), icon: Icons.draw_outlined, label: t('صمّم ورقة جديدة', 'Design a new sheet'), onTap: onDesign!),
       ]);
 }
 
@@ -188,7 +188,6 @@ class CreateCopiesBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     Widget tile(SheetCopies v) {
       final off = v == SheetCopies.personal && !personalAllowed;
       return Opacity(
@@ -205,7 +204,7 @@ class CreateCopiesBody extends StatelessWidget {
                       : t('ترفع قائمة طلابك (Excel أو CSV) وتختار أعمدتها التي تُطبع على كل نسخة', 'Upload your student list (Excel or CSV) and pick the columns printed on each copy'))
                   : t('تُطبع بعدد الحاضرين، ويكتب الطالب اسمه ورقمه', 'Printed for those attending; students write their name and number')),
           selected: copies == v,
-          badge: v == lastUsed && !off ? AppBadgePill(t('آخر اختيار', 'Last used'), color: c.primary) : null,
+          badge: v == lastUsed && !off ? TeaBadge(t('آخر اختيار', 'Last used'), color: AppAreaScope.of(context).ink) : null,
           onTap: off ? null : () => onCopies(v),
         ),
       );
@@ -234,7 +233,7 @@ class CreateCopyParts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return AppCard(
+    return TeaBox(
       key: const ValueKey('create.copies.parts'),
       padding: const EdgeInsets.all(AppSpace.md),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -246,7 +245,7 @@ class CreateCopyParts extends StatelessWidget {
             Icon(
               part.printedByUs ? (part.named ? Icons.badge_outlined : Icons.description_outlined) : Icons.do_not_disturb_on_outlined,
               size: AppIconSize.md,
-              color: part.printedByUs ? c.primary : c.textMedium,
+              color: part.printedByUs ? AppAreaScope.of(context).ink : c.textMedium,
             ),
             const SizedBox(width: AppSpace.sm),
             Expanded(
@@ -260,7 +259,7 @@ class CreateCopyParts extends StatelessWidget {
         ],
         if (personal && fromFile) ...[
           const SizedBox(height: AppSpace.md),
-          AppBanner(
+          TeaBanner(
             key: const ValueKey('create.copies.next'),
             icon: Icons.upload_file_rounded,
             text: t('التالي: ارفع قائمة طلابك (Excel أو CSV)، ثم اختر أعمدتها التي تُطبع في رأس كل ورقة، ويمكنك إضافة صفة جديدة.',
@@ -353,11 +352,11 @@ class CreateAttributesBody extends StatelessWidget {
         for (final a in available)
           _AttributeChip(key: ValueKey('create.attr.off.${a.id}'), item: a, onTap: full ? null : () => onToggle(a)),
         if (onCustom != null)
-          AppPill(key: const ValueKey('create.attr.custom'), icon: Icons.add_rounded, label: t('بيان مخصص', 'Custom attribute'), onTap: onCustom!),
+          TeaPill(key: const ValueKey('create.attr.custom'), icon: Icons.add_rounded, label: t('بيان مخصص', 'Custom attribute'), onTap: onCustom!),
       ]),
       if (full) ...[
         const SizedBox(height: AppSpace.xs),
-        Text(t('وصلت إلى الحد الأقصى ($max). أزل بيانًا لتضيف غيره.', 'That is the most a copy holds ($max). Remove one to add another.'), style: AppType.meta(context).copyWith(color: c.warning)),
+        Text(teaDigits(t('وصلت إلى الحد الأقصى ($max). أزل بيانًا لتضيف غيره.', 'That is the most a copy holds ($max). Remove one to add another.')), style: AppType.meta(context).copyWith(color: c.warning)),
       ],
       const SizedBox(height: AppSpace.md),
       AttributeHeaderPreview(name: studentName, lines: [for (final a in chosen) if (!a.fixed) (a.label, a.sample)], saving: saving),
@@ -378,7 +377,7 @@ class _AttributeRow extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: AppTouch.min),
       padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs, end: AppSpace.xxs),
-      decoration: BoxDecoration(color: c.primaryWash, borderRadius: AppRadius.controlAll, border: Border.all(color: c.primary.withValues(alpha: .4))),
+      decoration: BoxDecoration(color: AppAreaScope.of(context).tint, borderRadius: AppRadius.controlAll, border: Border.all(color: AppAreaScope.of(context).ink.withValues(alpha: .4))),
       child: Row(children: [
         ReorderableDragStartListener(
           index: index,
@@ -427,7 +426,7 @@ class _AttributeChip extends StatelessWidget {
               child: ExcludeSemantics(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                   Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.add_rounded, size: AppIconSize.sm, color: onTap == null ? c.textLight : c.primary),
+                    Icon(Icons.add_rounded, size: AppIconSize.sm, color: onTap == null ? c.textLight : AppAreaScope.of(context).ink),
                     const SizedBox(width: AppSpace.xxs),
                     Flexible(child: Text(item.label, style: AppType.label(context).copyWith(color: c.textDark), overflow: TextOverflow.ellipsis)),
                   ]),
@@ -455,7 +454,7 @@ class AttributeHeaderPreview extends StatelessWidget {
     Widget row(String label, String value) => Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.xxs),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Flexible(child: Text('$label:', style: AppType.meta(context).copyWith(color: c.textLight))),
+            Flexible(child: Text(teaDigits('$label:'), style: AppType.meta(context).copyWith(color: c.textLight))),
             const SizedBox(width: AppSpace.xs),
             Expanded(
               flex: 2,
@@ -463,7 +462,7 @@ class AttributeHeaderPreview extends StatelessWidget {
             ),
           ]),
         );
-    return AppCard(
+    return TeaBox(
       key: const ValueKey('create.attr.preview'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -566,11 +565,11 @@ class CreatePaperDesignBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppCard(
+      TeaBox(
         key: const ValueKey('create.design.card'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Icon(designed ? Icons.check_circle_rounded : Icons.design_services_outlined, color: designed ? c.success : c.primary, size: AppIconSize.lg),
+            Icon(designed ? Icons.check_circle_rounded : Icons.design_services_outlined, color: designed ? c.success : AppAreaScope.of(context).ink, size: AppIconSize.lg),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Text(designed ? t('صمّمت ورقة هذا الاختبار', 'This exam\'s paper is designed') : t('التصميم الافتراضي', 'The default design'),
@@ -587,7 +586,7 @@ class CreatePaperDesignBody extends StatelessWidget {
             const SizedBox(height: AppSpace.sm),
             Text(t('في رأس كل نسخة', 'In each copy\'s header'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: AppSpace.xxs),
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [for (final a in attributes) AppBadgePill(a, color: c.primary)]),
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [for (final a in attributes) TeaBadge(a, color: AppAreaScope.of(context).ink)]),
           ],
           const SizedBox(height: AppSpace.md),
           Align(
@@ -623,7 +622,7 @@ class CreateReviewBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppCard(
+      TeaBox(
         key: const ValueKey('create.review'),
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -651,7 +650,7 @@ class CreateReviewBody extends StatelessWidget {
           ],
         ]),
       ),
-      for (final n in notes) ...[const SizedBox(height: AppSpace.sm), AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: n)],
+      for (final n in notes) ...[const SizedBox(height: AppSpace.sm), TeaBanner(icon: Icons.info_outline_rounded, color: c.warning, text: n)],
     ]);
   }
 }

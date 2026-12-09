@@ -8,7 +8,6 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult;
@@ -17,6 +16,8 @@ import 'package:flutter_education_app/features/exams/paper/scan/omr_scan.dart' s
 import 'package:flutter_education_app/features/exams/paper/scan/scan_files.dart';
 import 'package:flutter_education_app/features/exams/paper/scan/scan_prepare.dart';
 import 'package:flutter_education_app/features/exams/paper/scan/scan_sources.dart';
+import '../../hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// "12 files found" / "وُجد 12 ملفًا".
 String scanFoundText(int n) => countText(n,
@@ -108,42 +109,37 @@ class ScanPickSummary extends StatelessWidget {
         key: const ValueKey('scan.summary'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(color: (n > 0 ? c.primaryFill : c.warning).withValues(alpha: .12), shape: BoxShape.circle),
-              child: Icon(scanSourceIcon(source), color: n > 0 ? c.primary : c.warning),
-            ),
+            AppIconBox(icon: scanSourceIcon(source), tone: n > 0 ? null : c.kit.warn, size: AppTouch.min),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(plan.tooMany ? t('ملفات أكثر من اللازم', 'Too many files') : scanFoundText(n),
-                    style: appText(18, w: FontWeight.w800, c: c.textDark, h: 1.25)),
+                Text(plan.tooMany ? t('ملفات أكثر من اللازم', 'Too many files') : teaDigits(scanFoundText(n)),
+                    style: AppType.section(context)),
                 if (folder != null && folder.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Text(t('من المجلد «$folder»', 'From the folder “$folder”'),
+                  Text(teaDigits(t('من المجلد «$folder»', 'From the folder “$folder”')),
                       maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(13, c: c.textMedium)),
                 ] else if (n > 0 && bytes != null) ...[
                   const SizedBox(height: 2),
-                  Text(t('${_mb(bytes)} ميجابايت', '${_mb(bytes)} MB'), style: appText(13, c: c.textMedium)),
+                  Text(teaDigits(t('${_mb(bytes)} ميجابايت', '${_mb(bytes)} MB')), style: appText(13, c: c.textMedium)),
                 ],
               ]),
             ),
           ]),
           const SizedBox(height: AppSpace.md),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            AppStatChip(icon: Icons.image_outlined, value: '${plan.images}', label: t('صور', 'Images'), color: c.primary),
-            AppStatChip(icon: Icons.picture_as_pdf_outlined, value: '${plan.pdfs}', label: t('ملفات PDF', 'PDFs'), color: c.primary),
+            AppStatChip(icon: Icons.image_outlined, value: teaDigits('${plan.images}'), label: t('صور', 'Images'), color: AppAreaScope.of(context).ink),
+            AppStatChip(icon: Icons.picture_as_pdf_outlined, value: teaDigits('${plan.pdfs}'), label: t('ملفات PDF', 'PDFs'), color: AppAreaScope.of(context).ink),
             if (plan.skipped.isNotEmpty)
-              AppStatChip(icon: Icons.block_rounded, value: '${plan.skipped.length}', label: t('تم تخطيها', 'Skipped'), color: c.warning),
+              AppStatChip(icon: Icons.block_rounded, value: teaDigits('${plan.skipped.length}'), label: t('تم تخطيها', 'Skipped'), color: c.warning),
           ]),
           if (plan.tooMany) ...[
             const SizedBox(height: AppSpace.sm),
-            AppBanner(
+            TeaBanner(
               icon: Icons.warning_amber_rounded,
               color: c.warning,
-              text: t('أكثر من $kScanMaxPick ملف في هذا المجلد — اختر مجلد فصل أو اختبار واحد',
-                  'More than $kScanMaxPick files in this folder — choose the folder of one class or one exam'),
+              text: teaDigits(t('أكثر من $kScanMaxPick ملف في هذا المجلد — اختر مجلد فصل أو اختبار واحد',
+                  'More than $kScanMaxPick files in this folder — choose the folder of one class or one exam')),
             ),
           ] else if (n > 0) ...[
             const SizedBox(height: AppSpace.sm),
@@ -156,7 +152,7 @@ class ScanPickSummary extends StatelessWidget {
           if (plan.hidden > 0) ...[
             const SizedBox(height: AppSpace.xxs),
             Text(
-              t('تجاهلنا ملفات النظام المخفية (${plan.hidden})', 'Hidden system files ignored (${plan.hidden})'),
+              teaDigits(t('تجاهلنا ملفات النظام المخفية (${plan.hidden})', 'Hidden system files ignored (${plan.hidden})')),
               style: appText(12, c: c.textLight),
             ),
           ],
@@ -173,20 +169,15 @@ class ScanPickSummary extends StatelessWidget {
       ],
       const SizedBox(height: AppSpace.md),
       if (n > 0)
-        AppPrimaryButton(
+        AppButton.primary(
           key: const ValueKey('scan.upload'),
-          label: t('رفع ${omrFilesText(n, after: true)}', 'Upload ${omrFilesText(n)}'),
+          expand: true,
+          label: teaDigits(t('رفع ${omrFilesText(n, after: true)}', 'Upload ${omrFilesText(n)}')),
           icon: Icons.cloud_upload_outlined,
           onPressed: onUpload,
         ),
       const SizedBox(height: AppSpace.sm),
-      OutlinedButton.icon(
-        key: const ValueKey('scan.again'),
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-        onPressed: onChooseAgain,
-        icon: const Icon(Icons.refresh_rounded),
-        label: Text(t('اختيار ملفات أخرى', 'Choose other files')),
-      ),
+      AppButton.secondary(key: const ValueKey('scan.again'), label: t('اختيار ملفات أخرى', 'Choose other files'), icon: Icons.refresh_rounded, expand: true, onPressed: onChooseAgain),
     ]);
   }
 }
@@ -213,7 +204,7 @@ class _ScanFileListState extends State<ScanFileList> {
     final more = widget.rows.length - rows.length;
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(widget.title, style: appText(14, w: FontWeight.w700, c: c.textDark)),
+        TeaHead(widget.title),
         const SizedBox(height: AppSpace.xs),
         for (final (label, reason) in rows)
           Padding(
@@ -240,11 +231,7 @@ class _ScanFileListState extends State<ScanFileList> {
         if (more > 0)
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TextButton(
-              style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-              onPressed: () => setState(() => _all = true),
-              child: Text(t('عرض ${omrFilesText(more, after: true)} أخرى', 'Show ${omrFilesText(more)} more')),
-            ),
+            child: AppButton.link(label: t('عرض ${omrFilesText(more, after: true)} أخرى', 'Show ${omrFilesText(more)} more'), onPressed: () => setState(() => _all = true)),
           ),
       ]),
     );
@@ -265,23 +252,18 @@ class ScanUploadProgress extends StatelessWidget {
       key: const ValueKey('scan.progress'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: .12), shape: BoxShape.circle),
-            child: Icon(Icons.cloud_upload_outlined, color: c.primary),
-          ),
+          const AppIconBox(icon: Icons.cloud_upload_outlined, size: AppTouch.min),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Semantics(liveRegion: true, child: Text(scanUploadingText(done, total), style: appText(17, w: FontWeight.w800, c: c.textDark, h: 1.25))),
+              Semantics(liveRegion: true, child: Text(teaDigits(scanUploadingText(done, total)), style: AppType.section(context))),
               const SizedBox(height: 2),
               Text(t('ابقَ على هذه الصفحة حتى يكتمل الرفع', 'Stay on this page until the upload finishes'), style: appText(13, c: c.textMedium)),
             ]),
           ),
         ]),
         const SizedBox(height: AppSpace.md),
-        AppProgressBar(value: frac * 100, height: 8, color: c.primary),
+        AppProgressBar(value: frac * 100, height: 8, color: AppAreaScope.of(context).ink),
         if (current != null) ...[
           const SizedBox(height: AppSpace.xs),
           Text(current!,
@@ -310,7 +292,7 @@ class ScanUploadFailures extends StatelessWidget {
     final retake = [for (final f in failures) if (f.retake) f];
     final other = [for (final f in failures) if (!f.retake) f];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: scanNotUploadedText(n)),
+      TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: scanNotUploadedText(n)),
       if (retake.isNotEmpty) ...[
         const SizedBox(height: AppSpace.xs),
         ScanFileList(
@@ -335,9 +317,10 @@ class ScanUploadFailures extends StatelessWidget {
       ],
       if (other.isNotEmpty) ...[
       const SizedBox(height: AppSpace.sm),
-      AppPrimaryButton(
+      AppButton.primary(
         key: const ValueKey('scan.retry'),
-        label: t('إعادة رفع ${omrFilesText(other.length, after: true)}', 'Retry ${omrFilesText(other.length)}'),
+        expand: true,
+        label: teaDigits(t('إعادة رفع ${omrFilesText(other.length, after: true)}', 'Retry ${omrFilesText(other.length)}')),
         icon: Icons.refresh_rounded,
         busy: busy,
         onPressed: busy ? null : onRetry,
@@ -356,7 +339,7 @@ class ScanUploadOutcome {
 
 /// The written-answer / QR sheets upload (exam_scan_review.dart): the pick's summary, the parts, the failures with
 /// Retry; pops with a [ScanUploadOutcome] (straight away when everything went).
-class ScanUploadPage extends StatefulWidget {
+class ScanUploadPage extends StatelessWidget {
   const ScanUploadPage({super.key, required this.pick, required this.send, this.prepare, this.onChooseAgain});
   final ScanPick pick;
   final ScanSend send;
@@ -366,11 +349,20 @@ class ScanUploadPage extends StatefulWidget {
   final Future<ScanPick?> Function(BuildContext context)? onChooseAgain;
 
   @override
-  State<ScanUploadPage> createState() => _ScanUploadPageState();
+  Widget build(BuildContext context) => T2Scope(child: _ScanUploadView(this));
 }
 
-class _ScanUploadPageState extends State<ScanUploadPage> {
-  late ScanPick _pick = widget.pick;
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ScanUploadView extends StatefulWidget {
+  const _ScanUploadView(this.page);
+  final ScanUploadPage page;
+
+  @override
+  State<_ScanUploadView> createState() => _ScanUploadPageState();
+}
+
+class _ScanUploadPageState extends State<_ScanUploadView> {
+  late ScanPick _pick = widget.page.pick;
   late ScanPlan _plan = _pick.plan();
   ScanUploader? _up;
 
@@ -380,8 +372,8 @@ class _ScanUploadPageState extends State<ScanUploadPage> {
   Future<void> _start() async {
     final up = ScanUploader(
       files: _plan.files,
-      prepare: widget.prepare ?? prepareScanFile,
-      send: widget.send,
+      prepare: widget.page.prepare ?? prepareScanFile,
+      send: widget.page.send,
       errorText: scanSendErrorText,
       prepareErrorText: scanPrepareErrorText,
       onChange: () {
@@ -400,7 +392,7 @@ class _ScanUploadPageState extends State<ScanUploadPage> {
   }
 
   Future<void> _again() async {
-    final again = widget.onChooseAgain;
+    final again = widget.page.onChooseAgain;
     if (again == null) {
       Navigator.of(context).pop(_up?.anySent ?? false ? _outcome() : null);
       return;
@@ -425,11 +417,10 @@ class _ScanUploadPageState extends State<ScanUploadPage> {
       if (up.anySent) ...[
         AppCard(
           child: Row(children: [
-            Icon(Icons.task_alt_rounded, color: c.success),
+            AppIconBox(icon: Icons.task_alt_rounded, tone: c.kit.ok, size: 36),
             const SizedBox(width: AppSpace.sm),
             Expanded(
-              child: Text(scanUploadedText(up.sent.length),
-                  style: appText(15, w: FontWeight.w700, c: c.textDark)),
+              child: Text(teaDigits(scanUploadedText(up.sent.length)), style: AppType.bodyStrong(context)),
             ),
           ]),
         ),
@@ -437,12 +428,7 @@ class _ScanUploadPageState extends State<ScanUploadPage> {
       ],
       ScanUploadFailures(failures: up.failures, onRetry: _retry, busy: up.phase == ScanUploadPhase.sending),
       const SizedBox(height: AppSpace.sm),
-      OutlinedButton(
-        key: const ValueKey('scan.done'),
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-        onPressed: () => Navigator.of(context).pop(_outcome()),
-        child: Text(t('تم', 'Done')),
-      ),
+      AppButton.secondary(key: const ValueKey('scan.done'), label: t('تم', 'Done'), expand: true, onPressed: () => Navigator.of(context).pop(_outcome())),
     ]);
   }
 
@@ -452,16 +438,14 @@ class _ScanUploadPageState extends State<ScanUploadPage> {
     return PopScope(
       // leaving mid-upload would drop the parts not sent yet
       canPop: !sending,
-      child: BasePage(
-        key: const ValueKey('exam.scans.upload'),
-        appBar: AppHeader(title: t('رفع الأوراق', 'Upload papers')),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: ListView(padding: const EdgeInsets.all(AppSpace.md), children: [_body()]),
-          ),
-        ),
+      child: TeaPage(
+        pageKey: const ValueKey('exam.scans.upload'),
+        bar: t('رفع الأوراق', 'Upload papers'),
+        kicker: t('تصحيح أوراق', 'Grade papers'),
+        title: t('رفع الأوراق', 'Upload papers'),
+        subtitle: t('صور وملفات PDF معًا، من المعرض أو الملفات أو مجلد الماسح الضوئي.', "Photos and PDFs together, from the gallery, files or a scanner's folder."),
+        width: AppWidth.reading,
+        children: [_body()],
       ),
     );
   }

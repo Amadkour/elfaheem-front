@@ -8,8 +8,6 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/marks/mark_sessions_api.dart';
@@ -18,19 +16,30 @@ import 'package:flutter_education_app/features/exams/marks/review/grade_review_s
 import 'package:flutter_education_app/features/exams/hub/revision/revision_api.dart';
 import 'package:flutter_education_app/features/exams/hub/revision/revision_history_screen.dart';
 import 'package:flutter_education_app/features/exams/hub/revision/revision_models.dart';
+import '../tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
-class RevisionPapersScreen extends StatefulWidget {
+class RevisionPapersScreen extends StatelessWidget {
   const RevisionPapersScreen({super.key, required this.sessionId, this.api, this.initialRowId});
   final int sessionId;
   final RevisionApi? api;
   final int? initialRowId;
 
   @override
-  State<RevisionPapersScreen> createState() => _RevisionPapersScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _RevisionPapersPage(this));
 }
 
-class _RevisionPapersScreenState extends State<RevisionPapersScreen> {
-  late final RevisionApi _api = widget.api ?? RevisionApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _RevisionPapersPage extends StatefulWidget {
+  const _RevisionPapersPage(this.page);
+  final RevisionPapersScreen page;
+
+  @override
+  State<_RevisionPapersPage> createState() => _RevisionPapersScreenState();
+}
+
+class _RevisionPapersScreenState extends State<_RevisionPapersPage> {
+  late final RevisionApi _api = widget.page.api ?? RevisionApi();
   EventOrPoll? _watch;
   RevisionSession? _info;
   List<RevisionRow> _rows = const [];
@@ -41,7 +50,7 @@ class _RevisionPapersScreenState extends State<RevisionPapersScreen> {
   @override
   void initState() {
     super.initState();
-    _watch = EventOrPoll(kind: kMarkSessionJobKind, id: '${widget.sessionId}', every: const Duration(seconds: 5), fallbackEvery: const Duration(seconds: 20), poll: () => _load(silent: true))..start();
+    _watch = EventOrPoll(kind: kMarkSessionJobKind, id: '${widget.page.sessionId}', every: const Duration(seconds: 5), fallbackEvery: const Duration(seconds: 20), poll: () => _load(silent: true))..start();
     _load();
   }
 
@@ -52,10 +61,10 @@ class _RevisionPapersScreenState extends State<RevisionPapersScreen> {
   }
 
   Future<void> _load({bool silent = false, int? keepRowId}) async {
-    final keep = keepRowId ?? (_rows.isNotEmpty && _index < _rows.length ? _rows[_index].id : widget.initialRowId);
+    final keep = keepRowId ?? (_rows.isNotEmpty && _index < _rows.length ? _rows[_index].id : widget.page.initialRowId);
     if (!silent) setState(() => _loading = true);
-    final info = await _api.session(widget.sessionId);
-    final rows = await _api.papers(widget.sessionId);
+    final info = await _api.session(widget.page.sessionId);
+    final rows = await _api.papers(widget.page.sessionId);
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -77,7 +86,7 @@ class _RevisionPapersScreenState extends State<RevisionPapersScreen> {
 
   Future<void> _decide(RevisionRow row, String action, {int? studentId, Map<String, double>? marks, double? value, String? reason, String? done}) async {
     setState(() => _busy = true);
-    final o = await _api.decide(widget.sessionId, row.id, action, studentId: studentId, marks: marks, value: value, reason: reason);
+    final o = await _api.decide(widget.page.sessionId, row.id, action, studentId: studentId, marks: marks, value: value, reason: reason);
     if (!mounted) return;
     setState(() => _busy = false);
     switch (o.kind) {
@@ -154,15 +163,18 @@ class _RevisionPapersScreenState extends State<RevisionPapersScreen> {
   Widget build(BuildContext context) {
     final info = _info;
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.desktop;
-    return BasePage(
-      appBar: ScreenAppBar(title: t('الأوراق', 'Papers'), actions: [
+    return TeaPage(
+      bar: t('الأوراق', 'Papers'),
+      title: t('أوراق المراجعة', 'The revision\'s papers'),
+      subtitle: t('قارن كل ورقة بالدرجة المسجّلة، ثم قرّر', 'Compare each paper with the record, then decide'),
+      barActions: [
         IconButton(
           tooltip: t('السجل', 'History'),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RevisionHistoryScreen(sessionId: widget.sessionId, api: _api))),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RevisionHistoryScreen(sessionId: widget.page.sessionId, api: _api))),
           icon: const Icon(Icons.history_rounded),
         ),
-      ]),
-      child: Builder(builder: (context) {
+      ],
+      fill: Builder(builder: (context) {
         if (_loading && info == null) return const AppListSkeleton(items: 6);
         if (_rows.isEmpty) {
           return AppEmpty(icon: Icons.inbox_outlined, title: t('لا أوراق بعد', 'No papers yet'), message: t('تظهر هنا كل ورقة بعد قراءتها.', 'Every paper appears here once it is read.'), actionLabel: t('تحديث', 'Refresh'), onAction: _load);
@@ -194,7 +206,7 @@ class _RevisionPapersScreenState extends State<RevisionPapersScreen> {
                         itemBuilder: (_, i) => GradeRowTile(key: ValueKey('rv.tile.${_rows[i].id}'), row: _rows[i].row, list: _rows[i].list, selected: i == _index, onTap: () => setState(() => _index = i)),
                       ),
                     ),
-                    VerticalDivider(width: 1, color: context.colors.divider),
+                    VerticalDivider(width: 1, color: context.colors.kit.line),
                     Expanded(child: Column(children: [Expanded(child: detail), bar])),
                   ])
                 : Column(children: [Expanded(child: detail), bar]),
@@ -217,11 +229,11 @@ class RevisionArrowBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Container(
-        decoration: BoxDecoration(color: c.surface, border: Border(top: BorderSide(color: c.divider))),
+        decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.kit.line))),
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
         child: Row(children: [
           IconButton(key: const ValueKey('rv.prev'), tooltip: t('السابقة', 'Previous'), constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min), onPressed: onPrev, icon: const Icon(Icons.arrow_back_rounded)),
-          Expanded(child: Text(t('الورقة ${index + 1} من $total', 'Paper ${index + 1} of $total'), key: const ValueKey('rv.position'), textAlign: TextAlign.center, style: AppType.label(context))),
+          Expanded(child: Text(teaDigits(t('الورقة ${index + 1} من $total', 'Paper ${index + 1} of $total')), key: const ValueKey('rv.position'), textAlign: TextAlign.center, style: AppType.label(context))),
           IconButton(key: const ValueKey('rv.next'), tooltip: t('التالية', 'Next'), constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min), onPressed: onNext, icon: const Icon(Icons.arrow_forward_rounded)),
         ]),
       ),

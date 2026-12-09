@@ -362,7 +362,7 @@ void correctScenes() {
         final p = OmrBatchProgress.fromJson({'batch_id': 2, 'kind': 'pdf', 'total': 12, 'done': 12, 'graded': 12, 'review': 0, 'rejected': 0, 'pending': 0, 'status': 'done', 'en': '12 of 12 papers processed', 'ar': 'تمت معالجة 12 من 12 ورقة'});
         return Scaffold(
           appBar: AppHeader(title: ar ? 'تصحيح الاختبار' : 'Correct the exam'),
-          body: CorrectionStartView(title: ar ? 'امتحان منتصف الفصل الورقي' : 'Midterm paper exam', batches: [b, p], onImport: () {}, onScan: () {}, onResume: () {}, onBatch: (_) {}, onReview: () {}, onResults: () {}),
+          body: SingleChildScrollView(child: CorrectionStartView(batches: [b, p], onImport: () {}, onScan: () {}, onResume: () {}, onBatch: (_) {}, onReview: () {}, onResults: () {})),
         );
       }));
 }
