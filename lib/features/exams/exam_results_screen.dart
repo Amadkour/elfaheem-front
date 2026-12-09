@@ -21,7 +21,6 @@ import 'package:flutter_education_app/features/exams/exam_review.dart' show Exam
 import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ExamReviewScreen;
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText;
 import 'package:flutter_education_app/features/exams/paper/paper_exam_entry.dart' show PaperExamEntry;
-import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart' show omrLtr;
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
@@ -311,7 +310,7 @@ class ResultRowCard extends StatelessWidget {
               else if (!row.finished) TeaBadge(t('لم يسلّم', 'Not submitted'), color: c.textLight),
               if (row.score != null && row.maxScore != null)
                 // one left-to-right run: in Arabic a bare "2 / 3" is drawn "3 / 2"
-                Text(teaDigits(omrLtr('${fmtPoints(row.score!)} / ${fmtPoints(row.maxScore!)}')), style: appText(12.5, c: c.textMedium)),
+                Text(teaFraction(fmtPoints(row.score!), fmtPoints(row.maxScore!)), style: appText(12.5, c: c.textMedium)),
             ]),
           ]),
         ),
@@ -436,10 +435,10 @@ class AnswerGradeCard extends StatelessWidget {
             child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text(
                 teaDigits(finalScore != null
-                    ? omrLtr('${fmtPoints(finalScore)} / ${fmtPoints(pts)}')
+                    ? teaFraction(fmtPoints(finalScore), fmtPoints(pts))
                     : (proposal != null
-                        ? t('مقترح ${omrLtr('${fmtPoints(proposal)} / ${fmtPoints(pts)}')}', 'Suggested ${fmtPoints(proposal)} / ${fmtPoints(pts)}')
-                        : omrLtr('— / ${fmtPoints(pts)}'))),
+                        ? t('مقترح ${teaFraction(fmtPoints(proposal), fmtPoints(pts))}', 'Suggested ${fmtPoints(proposal)} / ${fmtPoints(pts)}')
+                        : teaFraction('—', fmtPoints(pts)))),
                 style: appText(13.5, w: FontWeight.w800, c: finalScore != null ? appInk(context, AppAreaScope.of(context).ink) : c.textMedium),
               ),
               if (waiting) TeaBadge(t('ينتظر', 'Waiting'), color: c.warning),

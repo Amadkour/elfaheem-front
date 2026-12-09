@@ -19,7 +19,6 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace;
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, t;
 import 'package:flutter_education_app/features/rag/rag_learning.dart' show LearningApi, kRagLearningFeatureKey;
@@ -45,7 +44,7 @@ import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 const _numKeyboard = TextInputType.numberWithOptions(decimal: true);
 /// The builder's column on a wide window.
-const quickScreenMaxWidth = 820.0;
+const quickScreenMaxWidth = 860.0; // AppWidth.reading, the page's role
 
 /// Two fields side by side, or stacked where a number field's two buttons would leave no room to read the value.
 Widget _fieldPair(Widget a, Widget? b) => LayoutBuilder(builder: (context, box) {
@@ -1212,7 +1211,6 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final online = q.mode != QuickMode.offline;
     if (widget.open) return _openPanel(context, online);
     return AppCard(

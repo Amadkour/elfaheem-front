@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_overlays.dart' show showAppDialog;
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
@@ -55,6 +56,7 @@ class TeaPage extends StatelessWidget {
     this.width = AppWidth.wide,
     this.onRefresh,
     this.foot,
+    this.phoneHero = true,
   });
 
   final Key? pageKey;
@@ -79,6 +81,9 @@ class TeaPage extends StatelessWidget {
   final Future<void> Function()? onRefresh;
   final Widget? foot;
 
+  /// With [fill]: false keeps a phone to the bar, so a one-decision-at-a-time tool shows its choice on the first screen.
+  final bool phoneHero;
+
   @override
   Widget build(BuildContext context) => T2Scope(
         child: BasePage(
@@ -88,7 +93,7 @@ class TeaPage extends StatelessWidget {
             if (fill == null)
               Expanded(child: _refresh(T2HeroScroll(width: width, hero: _hero(), children: children)))
             else ...[
-              if (MediaQuery.sizeOf(context).height >= _shortest) _hero(),
+              if (MediaQuery.sizeOf(context).height >= _shortest && (phoneHero || MediaQuery.sizeOf(context).width >= Breakpoints.desktop)) _hero(),
               Expanded(child: _refresh(fill!)),
             ],
             ?foot,

@@ -14,6 +14,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -24,6 +25,14 @@ final RegExp _latin = RegExp('[A-Za-z]');
 
 /// [s] in the person's digits; a text with Latin letters (a code, a file name, "Excel 2019") keeps its own.
 String teaDigits(String s) => s.contains(_latin) ? s : appDigits(s);
+
+/// A score over its maximum ("2 / 3") in the person's digits, the score on the left. Arabic-Indic digits are "Arabic
+/// numbers" to the bidi algorithm, so a left-to-right isolate alone still draws "3 / 2": the run is forced (LRO).
+String teaFraction(String score, String max) {
+  final s = '$score / $max';
+  if (AppConfig.lang != 'ar') return s;
+  return '${String.fromCharCode(0x2066)}${String.fromCharCode(0x202D)}${appDigits(s)}${String.fromCharCode(0x202C)}${String.fromCharCode(0x2069)}';
+}
 
 /// The gap of the design's grids (`.k-grid` 18 wide, `.k-body` 14 on a phone).
 double teaGap(BuildContext context) => teaWide(context) ? _gap : _gapPhone;

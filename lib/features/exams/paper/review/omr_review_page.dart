@@ -27,7 +27,6 @@ import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/utils/live_events.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, t;
@@ -575,6 +574,7 @@ class _OmrReviewPageState extends State<_OmrReviewView> {
       ],
       title: t('مراجعة الأوراق الممسوحة', 'Review scanned papers'),
       subtitle: t('قرار واحد في كل مرة: المقصوص من الورقة، وما قُرئ، ثم اختيارك', 'One decision at a time: the crop, what was read, then your choice'),
+      phoneHero: false,
       fill: Focus(
         focusNode: _keys,
         autofocus: true,
