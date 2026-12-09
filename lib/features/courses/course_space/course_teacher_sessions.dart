@@ -38,6 +38,7 @@ class CtSessionsCard extends StatelessWidget {
     this.onAdd,
     this.onRepeating,
     this.onMeetNow,
+    this.onMerge,
     this.starting = false,
     this.filter,
     this.lectures = 0,
@@ -52,6 +53,10 @@ class CtSessionsCard extends StatelessWidget {
 
   /// The course's online meetings (D-1725): null hides one (its kill switch).
   final VoidCallback? onRepeating, onMeetNow;
+
+  /// "Merge videos": pick two or more of the course's videos and join them in the Studio (course_merge_page.dart);
+  /// null hides it (its kill switch `materials.merge`, or a course without two classes' worth of videos to pick).
+  final VoidCallback? onMerge;
 
   /// "Meet now" is creating its meeting.
   final bool starting;
@@ -97,6 +102,15 @@ class CtSessionsCard extends StatelessWidget {
                 busy: starting,
                 onPressed: onMeetNow,
               );
+        final merge = onMerge == null
+            ? null
+            : AppButton.secondary(
+                key: const ValueKey('course_sessions.merge_videos'),
+                label: 'vmerge_entry'.tr,
+                icon: Icons.merge_type_rounded,
+                size: AppButtonSize.sm,
+                onPressed: onMerge,
+              );
         final add = onAdd == null
             ? null
             : AppButton.primary(label: _t('حصة جديدة', 'New class'), icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: onAdd);
@@ -105,6 +119,7 @@ class CtSessionsCard extends StatelessWidget {
           if (wide) ...[
             if (meet != null) ...[const SizedBox(width: AppSpace.xs), meet],
             if (repeat != null) ...[const SizedBox(width: AppSpace.xs), repeat],
+            if (merge != null) ...[const SizedBox(width: AppSpace.xs), merge],
           ],
           if (add != null && !tight) ...[const SizedBox(width: AppSpace.xs), add],
         ]);
@@ -129,9 +144,9 @@ class CtSessionsCard extends StatelessWidget {
             : null;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           head,
-          if (!wide && (meet != null || repeat != null || (tight && add != null))) ...[
+          if (!wide && (meet != null || repeat != null || merge != null || (tight && add != null))) ...[
             const SizedBox(height: AppSpace.sm),
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [if (tight) ?add, ?meet, ?repeat]),
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [if (tight) ?add, ?meet, ?repeat, ?merge]),
           ],
           if (tabs != null || hint != null) ...[
             const SizedBox(height: AppSpace.sm),

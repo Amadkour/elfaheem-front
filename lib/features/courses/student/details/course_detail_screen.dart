@@ -83,6 +83,8 @@ import 'package:flutter_education_app/features/courses/student/details/subject_p
 import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppSheetContent, showAppSheet;
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/home/student/library_saves.dart' show LibrarySaveButton;
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_request_sheet.dart';
 
 void _openRecommendedCourse(BuildContext context, CourseSummary summary) {
   Navigator.of(context).push(
@@ -104,6 +106,14 @@ Future<void> _openEnrollment(BuildContext context, CourseModel course) async {
   // which the server would refuse with the same reason
   if (course.access?.reason == kOrgSubscriptionRequired) {
     await Navigator.of(context).pushNamed('/subscription');
+  } else if (course.setup.joinByRequest &&
+      !seatRequestsOff() &&
+      !await showSeatRequestSheet(context,
+          courseId: course.id, courseTitle: (AppConfig.lang == 'ar' ? course.titleAr ?? course.titleEn : course.titleEn ?? course.titleAr) ?? '')) {
+    // joined by request (server 0227): the sheet asks for a seat, shows the request's state, and lets the student
+    // through to the usual enrolment below only once the teacher accepted
+  } else if (!context.mounted) {
+    return;
   } else {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => EnrollmentScreen(course: course)));
   }

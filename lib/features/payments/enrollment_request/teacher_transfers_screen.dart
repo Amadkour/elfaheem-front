@@ -37,6 +37,8 @@ import 'package:flutter_education_app/features/admin/approvals/admin_transfer_re
 import 'package:flutter_education_app/features/admin/sup/sup_parts_fin.dart' show finMoney;
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_inbox.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 
 class TeacherTransfersScreen extends StatefulWidget {
   const TeacherTransfersScreen({super.key});
@@ -80,13 +82,49 @@ String reviewTimeText(int minutes) {
       ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes');
 }
 
-class _TransfersView extends StatelessWidget {
+class _TransfersView extends StatefulWidget {
   const _TransfersView();
+
+  @override
+  State<_TransfersView> createState() => _TransfersViewState();
+}
+
+class _TransfersViewState extends State<_TransfersView> {
+  /// The seat requests (remote / in person, server 0227), the page's second part; null while the kill switch
+  /// `courses.seat_requests` is off, and then the page is the transfers alone, as before.
+  SeatInboxController? _seats;
+  int _tab = 0;
+
+  /// The teacher chose a part; until then the page opens on the one that has something waiting.
+  bool _picked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!seatRequestsOff()) {
+      _seats = SeatInboxController()
+        ..addListener(_onSeats)
+        ..load();
+    }
+  }
+
+  void _onSeats() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _seats?.removeListener(_onSeats);
+    _seats?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = context.watch<TeacherTransfersProvider>();
     final c = context.colors;
+    final seats = _seats;
+    final tab = seats == null ? 0 : (_picked ? _tab : (seats.pending > 0 && p.hasLoaded && p.items.isEmpty ? 1 : 0));
 
     // Not loaded yet: loader, or error + retry if the first load failed.
     final failedFirstLoad =
@@ -99,13 +137,17 @@ class _TransfersView extends StatelessWidget {
       // T1 (Tea1Home?screen=transfers): the teacher hero with the two counts, the requests ride up over it
       child: T2HeroPage(
         pageKey: const ValueKey('transfer_requests'),
-        title: 'transfer_requests_title'.tr,
-        onRefresh: p.load,
+        title: seats == null ? 'transfer_requests_title'.tr : 'enrollment_requests'.tr,
+        onRefresh: tab == 1 ? seats!.load : p.load,
         hero: AppHero(
-          title: 'transfer_requests_title'.tr,
-          subtitle: 't1_hm_transfers_sub'.tr,
+          title: seats == null ? 'transfer_requests_title'.tr : 'enrollment_requests'.tr,
+          subtitle: tab == 1 ? 'seat_inbox_sub'.tr : 't1_hm_transfers_sub'.tr,
           // one row of small tiles on a phone
-          bottom: !p.hasLoaded ? null : T2bHeroFigures(stats: [
+          bottom: tab == 1
+              ? (seats!.data == null
+                  ? null
+                  : T2bHeroFigures(stats: [AppHeroStat(value: appDigits('${seats.pending}'), label: 't1_hm_tr_waiting'.tr)]))
+              : !p.hasLoaded ? null : T2bHeroFigures(stats: [
             AppHeroStat(value: appDigits('${p.items.length}'), label: 't1_hm_tr_waiting'.tr),
             if (p.items.isNotEmpty && currencies.length == 1)
               AppHeroStat(value: finMoney(total, currencies.first), label: 't1_hm_tr_total'.tr),
@@ -113,7 +155,25 @@ class _TransfersView extends StatelessWidget {
           ]),
         ),
         children: [
-          if (!p.hasLoaded && !failedFirstLoad)
+          if (seats != null) ...[
+            AppTabs(
+              key: const ValueKey('transfer_requests.parts'),
+              expand: true,
+              index: tab,
+              onChanged: (i) => setState(() {
+                _picked = true;
+                _tab = i;
+              }),
+              items: [
+                AppTabItem('seat_tab_transfers'.tr, count: p.items.isEmpty ? null : p.items.length),
+                AppTabItem('seat_tab_seats'.tr, count: seats.pending == 0 ? null : seats.pending),
+              ],
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          if (tab == 1)
+            SeatInboxSection(controller: seats!)
+          else if (!p.hasLoaded && !failedFirstLoad)
             const AppListSkeleton(padding: EdgeInsets.zero)
           else if (failedFirstLoad)
             RequestStateView(

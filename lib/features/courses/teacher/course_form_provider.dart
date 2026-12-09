@@ -25,6 +25,7 @@ import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart'
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/core/edu/edu_countries.dart';
 import 'package:flutter_education_app/features/courses/course_setup.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PendingSchedule  — a locally-added weekly appointment for a course that
@@ -173,6 +174,56 @@ class CourseFormProvider extends BaseProvider {
   /// ([programKindLocked]); course <-> subject stays free.
   String programKind = 'course';
 
+  // ── Seats by request (server 0227, lib/features/courses/seats/) ───────────
+  bool joinByRequest = false;
+  int? capacityOnline, capacityInPerson;
+
+  /// The save was stopped for want of the in-person seats (the wizard's check, or 422 `capacity_in_person_required`).
+  bool seatsMissing = false;
+
+  /// The teacher changed the seats block: only then an update sends its three fields.
+  bool _seatsDirty = false;
+
+  /// By request, in person offered, and no number yet.
+  bool get seatsInPersonMissing =>
+      !seatRequestsOff() && joinByRequest && deliveryMode != 'online' && capacityInPerson == null;
+
+  void setJoinByRequest(bool v) {
+    joinByRequest = v;
+    _seatsDirty = true;
+    seatsMissing = false;
+    notifyListeners();
+  }
+
+  void setSeatCapacity(String mode, int? seats) {
+    if (mode == 'in_person') {
+      capacityInPerson = seats;
+    } else {
+      capacityOnline = seats;
+    }
+    _seatsDirty = true;
+    notifyListeners();
+  }
+
+  void markSeatsMissing() {
+    seatsMissing = true;
+    notifyListeners();
+  }
+
+  /// A new course starts on the modes of my teacher profile (remote, in person or both). Best effort: no profile,
+  /// a failed call or a choice the teacher already made leaves the form as it is.
+  Future<void> _defaultModeFromProfile() async {
+    if (seatRequestsOff()) return;
+    try {
+      final r = await _api.get('/api/v1/me/teacher-profile');
+      final d = r is Map ? [for (final x in (r['delivery'] as List? ?? const [])) '$x'] : const <String>[];
+      final mode = d.contains('offline') ? (d.contains('online') ? 'both' : 'in_person') : null;
+      if (mode == null || _setupDirty || _setupCourse != null || deliveryMode != 'online') return;
+      deliveryMode = mode;
+      notifyListeners();
+    } catch (_) {}
+  }
+
   /// An edit of a course that already has students: a change to or from a Quran program is refused.
   bool get programKindLocked => (_setupCourse?.studentsCount ?? 0) > 0;
 
@@ -277,6 +328,12 @@ class CourseFormProvider extends BaseProvider {
       if (update || area != null) 'area_id': area?.id,
       if (update || addr != null) 'address': addr,
       'targets': [for (final t in targets) t.toJson()],
+      // seats by request: a new course sends them when it is switched on, an edit only when the block was touched
+      if (!seatRequestsOff() && (update ? _seatsDirty : joinByRequest)) ...{
+        'join_by_request': joinByRequest,
+        'capacity_online': deliveryMode == 'in_person' ? null : capacityOnline,
+        'capacity_in_person': inPerson ? capacityInPerson : null,
+      },
     };
   }
 
@@ -299,6 +356,11 @@ class CourseFormProvider extends BaseProvider {
     subjectId = s.subject?.id;
     deliveryMode = s.deliveryMode;
     programKind = s.programKind;
+    if (!_seatsDirty) {
+      joinByRequest = s.joinByRequest;
+      capacityOnline = s.capacityOnline;
+      capacityInPerson = s.capacityInPerson;
+    }
     countryCode = s.countryCode ?? countryCode;
     final a = s.area;
     if (a == null) {
@@ -457,8 +519,11 @@ class CourseFormProvider extends BaseProvider {
     _setupDirty = false;
     setupLoadFailed = false;
     _setupCourse = null;
+    joinByRequest = false;
+    capacityOnline = capacityInPerson = null;
+    _seatsDirty = seatsMissing = false;
     notifyListeners();
-    await Future.wait([_loadCategories(context), _loadOtherCourses(), _loadSetupCatalog(null)]);
+    await Future.wait([_loadCategories(context), _loadOtherCourses(), _loadSetupCatalog(null), _defaultModeFromProfile()]);
   }
 
   /// Call once from initState when opening in UPDATE mode.
@@ -481,6 +546,7 @@ class CourseFormProvider extends BaseProvider {
     tags = [...course.tags];
     _listsChanged = false;
     _setupDirty = false;
+    _seatsDirty = seatsMissing = false;
     _pendingSchedules = [];
     notifyListeners();
 

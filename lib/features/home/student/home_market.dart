@@ -22,6 +22,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_fit_text.dart';
+import 'package:flutter_education_app/design/app_dashed.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart' show CategoryModel;
@@ -29,33 +30,17 @@ import 'package:flutter_education_app/features/courses/category/subject_tiles.da
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf, courseToneKeyOf;
 import 'package:flutter_education_app/features/home/student/home_provider.dart' show InstructorData;
 
-/// A section's head: the title, then a link at the end.
+/// A section's head: the title. No "show all" link: a row's way to everything is its last item, a dashed ghost of
+/// its own cards (_GhostFrame).
 class _SectionHead extends StatelessWidget {
-  const _SectionHead({required this.title, this.link, this.onLink, this.linkKey});
+  const _SectionHead({required this.title});
   final String title;
-  final String? link;
-  final VoidCallback? onLink;
-  final Key? linkKey;
 
   @override
-  Widget build(BuildContext context) {
-    final ink = AppAreaScope.of(context).ink;
-    return Row(children: [
-      Expanded(
-        child: Semantics(
-          header: true,
-          child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.cardTitle(context).copyWith(color: context.colors.textDark)),
-        ),
-      ),
-      if (link != null && onLink != null)
-        TextButton(
-          key: linkKey,
-          onPressed: onLink,
-          style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), padding: EdgeInsets.zero, alignment: AlignmentDirectional.centerEnd, foregroundColor: ink),
-          child: Text(link!, maxLines: 1, style: StuHomeType.link(context).copyWith(color: ink)),
-        ),
-    ]);
-  }
+  Widget build(BuildContext context) => Semantics(
+        header: true,
+        child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.cardTitle(context).copyWith(color: context.colors.textDark)),
+      );
 }
 
 /// A row of cards that scrolls sideways, every card as tall as the tallest.
@@ -76,57 +61,159 @@ class _CardRow extends StatelessWidget {
       );
 }
 
-/// A row's last card: "More" under a round knob with the way forward. [top] lowers it to the cards beside it
-/// (the teachers' cards start under their portraits).
-class _MoreCard extends StatelessWidget {
-  const _MoreCard({required this.label, required this.onTap, required this.tapKey, this.semantic, this.top = 0});
-  final String label;
-  final String? semantic;
-  final VoidCallback onTap;
-  final Key tapKey;
-  final double top;
+/// The ghost's colours: the area's ink for the dashed line and the way forward, a soft tint of it for the paper
+/// and a deeper one for the well where the picture stands.
+({Color ink, Color line, Color paper, Color well}) _ghostInks(BuildContext context) {
+  final c = context.colors;
+  final ink = AppAreaScope.of(context).ink;
+  return (
+    ink: ink,
+    line: ink.withValues(alpha: .55),
+    paper: Color.alphaBlend(ink.withValues(alpha: .05), c.cardBg),
+    well: Color.alphaBlend(ink.withValues(alpha: .12), c.cardBg),
+  );
+}
+
+/// The way forward where a card's picture stands: a dashed disc (a dashed square of [radius] when given) with the
+/// arrow in it. Opaque, so a line it stands on does not show through.
+class _GhostKnob extends StatelessWidget {
+  const _GhostKnob({required this.size, this.radius, this.icon = AppIconSize.lg});
+  final double size, icon;
+  final BorderRadius? radius;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final ink = AppAreaScope.of(context).ink;
-    return Padding(
-      padding: EdgeInsets.only(top: top),
-      child: SizedBox(
-        width: StuHome.moreCardW,
-        child: Semantics(
-          button: true,
-          label: semantic ?? label,
-          child: Material(
-            color: Color.alphaBlend(ink.withValues(alpha: .07), c.cardBg),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card), side: BorderSide(color: ink.withValues(alpha: .28))),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              key: tapKey,
-              onTap: onTap,
-              child: ExcludeSemantics(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpace.xs),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Container(
-                      width: StuHome.moreKnob,
-                      height: StuHome.moreKnob,
-                      decoration: BoxDecoration(
-                        color: ink,
-                        shape: BoxShape.circle,
-                        boxShadow: [BoxShadow(color: ink.withValues(alpha: .30), offset: const Offset(0, 4), blurRadius: 8, spreadRadius: -2)],
-                      ),
-                      child: Icon(Icons.arrow_forward_rounded, size: AppIconSize.md, color: appInkOnFill(context, ink)),
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: StuHomeType.tileNext(context).copyWith(color: ink)),
-                  ]),
-                ),
-              ),
-            ),
+    final g = _ghostInks(context);
+    return SizedBox.square(
+      dimension: size,
+      child: AppDashedBox(
+        color: g.line,
+        fill: g.well,
+        circle: radius == null,
+        radius: radius ?? BorderRadius.zero,
+        // arrow_forward turns with the reading direction by itself
+        child: Center(child: Icon(Icons.arrow_forward_rounded, size: icon, color: g.ink)),
+      ),
+    );
+  }
+}
+
+/// A row's last item ("More"): a ghost of the row's own card. The same size and shape as its siblings, drawn as a
+/// dashed outline on a soft tint; one tap target ([tapKey]) and one label for a screen reader.
+class _GhostFrame extends StatelessWidget {
+  const _GhostFrame({required this.label, required this.onTap, required this.tapKey, required this.radius, required this.child});
+  final String label;
+  final VoidCallback onTap;
+  final Key tapKey;
+  final BorderRadiusGeometry radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = _ghostInks(context);
+    return Semantics(
+      button: true,
+      label: label,
+      child: AppDashedBox(
+        color: g.line,
+        fill: g.paper,
+        radius: radius,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            key: tapKey,
+            onTap: onTap,
+            customBorder: RoundedRectangleBorder(borderRadius: radius),
+            child: ExcludeSemantics(child: child),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The teachers' "More": a teacher card with no teacher. The portrait's medallion is a dashed disc with the way
+/// forward in it (the figure's head), the name's place says "More teachers".
+class _TeacherGhost extends StatelessWidget {
+  const _TeacherGhost({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = _ghostInks(context);
+    final label = 'hv2_more_teachers'.tr;
+    const inside = StuHome.teacherPopH - StuHome.teacherLift;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: StuHome.teacherCardMax),
+      child: Stack(fit: StackFit.passthrough, alignment: Alignment.topCenter, children: [
+        Padding(
+          padding: const EdgeInsets.only(top: StuHome.teacherLift),
+          child: _GhostFrame(
+            label: label,
+            onTap: onTap,
+            tapKey: const ValueKey('home.teachers.more'),
+            radius: BorderRadius.circular(AppRadius.card),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpace.xs, inside + AppSpace.sm, AppSpace.xs, AppSpace.sm),
+              child: Text(label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: StuHomeType.tileNext(context).copyWith(color: g.ink, height: 1.25)),
+            ),
+          ),
+        ),
+        // the head: the medallion's place, standing out of the card's top edge like a portrait
+        const Positioned(
+          top: 0,
+          child: IgnorePointer(
+            child: SizedBox(
+              width: StuHome.teacherFace,
+              height: StuHome.teacherPopH,
+              child: Align(alignment: Alignment.bottomCenter, child: _GhostKnob(size: StuHome.teacherPhoto, icon: AppIconSize.xl)),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The courses' "More": a course card with no course. Its coloured head is a dashed well with the way forward in
+/// it, the name's place says "All courses".
+class _CourseTicketGhost extends StatelessWidget {
+  const _CourseTicketGhost({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = _ghostInks(context);
+    final label = 'hv2_explore_all'.tr;
+    return _GhostFrame(
+      label: label,
+      onTap: onTap,
+      tapKey: const ValueKey('home.explore.all'),
+      radius: BorderRadius.circular(AppRadius.card),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.xxs, AppSpace.xxs, AppSpace.xxs, 0),
+          child: SizedBox(
+            height: StuHome.ticketTop - AppSpace.xxs,
+            child: AppDashedBox(
+              color: g.line,
+              fill: g.well,
+              radius: BorderRadius.circular(AppRadius.glyph),
+              child: Center(child: Icon(Icons.arrow_forward_rounded, size: AppIconSize.xl, color: g.ink)),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.sm),
+            child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.tileTitle(context).copyWith(color: g.ink)),
+          ),
+        ),
+      ]),
     );
   }
 }
@@ -158,14 +245,7 @@ class HomeTeachersStrip extends StatelessWidget {
       _CardRow(gap: AppSpace.xs, children: [
         for (final (i, x) in shown.indexed)
           SizedBox(width: StuHome.teacherCardW, child: TeacherFigureCard(data: x, toneKey: keys[i], onTap: () => onOpen(x))),
-        if (onMore != null)
-          _MoreCard(
-            label: 'hv2_more'.tr,
-            semantic: 'hv2_more_teachers'.tr,
-            onTap: onMore!,
-            tapKey: const ValueKey('home.teachers.more'),
-            top: StuHome.teacherLift,
-          ),
+        if (onMore != null) SizedBox(width: StuHome.teacherCardW, child: _TeacherGhost(onTap: onMore!)),
       ]),
     ]);
   }
@@ -569,7 +649,7 @@ class HomeExploreGrid extends StatelessWidget {
       _CardRow(children: [
         for (final (i, x) in courses.take(max).indexed) SizedBox(width: StuHome.ticketW, child: _CourseTicket(course: x, onTap: () => onOpen(i))),
         if (onAll != null)
-          _MoreCard(label: 'hv2_more'.tr, semantic: 'hv2_explore_all'.tr, onTap: onAll!, tapKey: const ValueKey('home.explore.all')),
+          SizedBox(width: StuHome.ticketW, child: _CourseTicketGhost(onTap: onAll!)),
       ]),
     ]);
   }
@@ -759,7 +839,7 @@ class HomeBooksRow extends StatelessWidget {
     if (books.isEmpty) return const SizedBox.shrink();
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      _SectionHead(title: 'hv2_books_title'.tr, link: 'hv2_books_more'.tr, onLink: onMore, linkKey: const ValueKey('home.books.more')),
+      _SectionHead(title: 'hv2_books_title'.tr),
       SizedBox(
         // the covers lean, so the row keeps room above and below them
         height: StuHome.bookCoverH * scale + 2 * StuHome.bookLean,
@@ -767,16 +847,66 @@ class HomeBooksRow extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           clipBehavior: Clip.none,
           padding: const EdgeInsets.symmetric(vertical: StuHome.bookLean, horizontal: AppSpace.xs),
-          itemCount: books.length,
+          // the last "book" is the store's: a dashed cover that leans with the others
+          itemCount: books.length + (onMore != null ? 1 : 0),
           separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
           itemBuilder: (context, i) => Transform.rotate(
             // every cover leans the same way
             angle: StuHome.bookTilt,
-            child: _BookCover(book: books[i], kind: kindLabel(books[i].kind), width: StuHome.bookCoverW * scale, onTap: () => onOpen(books[i])),
+            child: i == books.length
+                ? _BookCoverGhost(width: StuHome.bookCoverW * scale, onTap: onMore!)
+                : _BookCover(book: books[i], kind: kindLabel(books[i].kind), width: StuHome.bookCoverW * scale, onTap: () => onOpen(books[i])),
           ),
         ),
       ),
     ]);
+  }
+}
+
+/// A cover's corners: tight at the binding, round at the open edge.
+const _coverRadius = BorderRadiusDirectional.only(
+    topStart: Radius.circular(4), bottomStart: Radius.circular(4), topEnd: Radius.circular(12), bottomEnd: Radius.circular(12));
+
+/// The books' "More": the row's last cover, a book with nothing printed yet. A dashed cover with the binding's fold
+/// as a dashed rule along its spine side, the way forward where the title stands and "More books" under it.
+class _BookCoverGhost extends StatelessWidget {
+  const _BookCoverGhost({required this.width, required this.onTap});
+  final double width;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = _ghostInks(context);
+    final label = 'hv2_books_more_all'.tr;
+    return _GhostFrame(
+      label: label,
+      onTap: onTap,
+      tapKey: const ValueKey('home.books.more'),
+      radius: _coverRadius,
+      child: SizedBox(
+        width: width,
+        child: Stack(children: [
+          // the binding's fold
+          PositionedDirectional(
+            top: AppSpace.xs,
+            bottom: AppSpace.xs,
+            start: StuHome.bookFold,
+            width: AppBorder.strong,
+            child: AppDashedBox(color: g.line, shape: (s) => Path()..moveTo(s.width / 2, 0)..lineTo(s.width / 2, s.height)),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(StuHome.bookFold + AppSpace.xs, AppSpace.xs, AppSpace.xs, AppSpace.xs),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Center(child: _GhostKnob(size: StuHome.moreKnob + AppSpace.xs)),
+              const SizedBox(height: AppSpace.xs),
+              Flexible(
+                child: AppFitText(label, style: StuHomeType.tileTitle(context).copyWith(color: g.ink), min: 9, max: 16, maxLines: 3),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
   }
 }
 
@@ -796,8 +926,7 @@ class _BookCover extends StatelessWidget {
     final ink = appInkOnFill(context, deep);
     final where = [book.subject, book.grade].where((x) => x.isNotEmpty).join(AppConfig.lang == 'ar' ? '، ' : ', ');
     final by = book.author.isEmpty ? '' : 'hv2_books_by'.tr.replaceAll('{name}', book.author);
-    const r = BorderRadiusDirectional.only(
-        topStart: Radius.circular(4), bottomStart: Radius.circular(4), topEnd: Radius.circular(12), bottomEnd: Radius.circular(12));
+    const r = _coverRadius;
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -1014,22 +1143,25 @@ class HomeSubjectBadges extends StatelessWidget {
     final shown = categories.take(max).toList();
     final keys = subjectToneKeys([for (final x in shown) _nameOf(x)]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      _SectionHead(title: 'hv2_subjects_title'.tr, link: 'sa_explore_all_subjects'.tr, onLink: onAll, linkKey: const ValueKey('home.subjects.all')),
+      _SectionHead(title: 'hv2_subjects_title'.tr),
       const SizedBox(height: AppSpace.xs),
       LayoutBuilder(builder: (context, box) {
         final cols = box.maxWidth >= 900 ? 3 : 2;
+        // the last tile is "All subjects", a category tile drawn as a dashed ghost
+        final cells = shown.length + (onAll != null ? 1 : 0);
+        Widget cell(int k) => k < shown.length
+            ? _CategoryTile(name: _nameOf(shown[k]), toneKey: keys[k], onTap: () => onOpen(shown[k]))
+            : k == shown.length && onAll != null
+                ? _CategoryGhost(onTap: onAll!)
+                : const SizedBox.shrink();
         return Column(mainAxisSize: MainAxisSize.min, children: [
-          for (var r = 0; r * cols < shown.length; r++) ...[
+          for (var r = 0; r * cols < cells; r++) ...[
             if (r > 0) const SizedBox(height: AppSpace.xs),
             IntrinsicHeight(
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 for (var i = 0; i < cols; i++) ...[
                   if (i > 0) const SizedBox(width: AppSpace.xs),
-                  Expanded(
-                    child: r * cols + i < shown.length
-                        ? _CategoryTile(name: _nameOf(shown[r * cols + i]), toneKey: keys[r * cols + i], onTap: () => onOpen(shown[r * cols + i]))
-                        : const SizedBox.shrink(),
-                  ),
+                  Expanded(child: cell(r * cols + i)),
                 ],
               ]),
             ),
@@ -1037,6 +1169,38 @@ class HomeSubjectBadges extends StatelessWidget {
         ]);
       }),
     ]);
+  }
+}
+
+/// The categories' "More": a category tile with no category. The colour seal is a dashed square with the way
+/// forward in it, the name's place says "All subjects".
+class _CategoryGhost extends StatelessWidget {
+  const _CategoryGhost({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = _ghostInks(context);
+    final label = 'sa_explore_all_subjects'.tr;
+    return _GhostFrame(
+      label: label,
+      onTap: onTap,
+      tapKey: const ValueKey('home.subjects.all'),
+      radius: BorderRadius.circular(AppRadius.card),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.sm),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs, AppSpace.xs, AppSpace.xxs, AppSpace.xs),
+          child: Row(children: [
+            _GhostKnob(size: StuHome.catSeal, radius: BorderRadius.circular(AppRadius.glyph), icon: AppIconSize.md),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(
+              child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.tileNext(context).copyWith(color: g.ink, height: 1.25)),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }
 

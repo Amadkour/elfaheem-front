@@ -536,7 +536,29 @@ class _QuranReaderViewState extends State<QuranReaderView> {
   /// A wide focus page: the meaning and the explanation stand beside the text, not inside it.
   bool _beside = false;
 
+  /// The mouse is near the top edge: the leave button shows without a tap.
+  bool _nearTop = false;
+
+  /// Wide focus: where the meaning card stands, the top of its ayah inside the view (null = not placed yet).
+  final _cardTop = ValueNotifier<double?>(null);
+  final _card = GlobalKey(debugLabel: 'meaning card');
+
   void _toggleControls() => setState(() => _controls = !_controls);
+
+  /// The card follows its ayah: called after every frame that may have moved it, and while the text scrolls.
+  void _placeCard() {
+    if (!mounted || !_beside) return;
+    final w = widget;
+    final i = w.tafsirAt ?? w.player.current;
+    final view = _box(_view), row = i == null ? null : _box(_keys[i]);
+    if (view == null) return;
+    // an ayah outside the built window keeps the card where it was
+    if (row == null) return;
+    final y = view.globalToLocal(row.localToGlobal(Offset.zero)).dy;
+    final h = _box(_card)?.size.height ?? QuranMeaningDims.floatFallback;
+    final top = y.clamp(AppSpace.md, (view.size.height - h - AppSpace.md).clamp(AppSpace.md, double.infinity)).toDouble();
+    if (_cardTop.value == null || (top - _cardTop.value!).abs() >= 1) _cardTop.value = top;
+  }
 
   List<QuranAyah> get _ayat => widget.passage.ayat;
 
@@ -551,6 +573,7 @@ class _QuranReaderViewState extends State<QuranReaderView> {
   void initState() {
     super.initState();
     widget.player.addListener(_follow);
+    _scroll.addListener(_placeCard);
     WidgetsBinding.instance.addPostFrameCallback((_) => _fillWindow());
   }
 
@@ -561,13 +584,17 @@ class _QuranReaderViewState extends State<QuranReaderView> {
       old.player.removeListener(_follow);
       widget.player.addListener(_follow);
     }
-    if (old.focus != widget.focus) _controls = false;
+    if (old.focus != widget.focus) {
+      _controls = false;
+      _nearTop = false;
+    }
   }
 
   @override
   void dispose() {
     widget.player.removeListener(_follow);
     _scroll.dispose();
+    _cardTop.dispose();
     super.dispose();
   }
 
@@ -639,11 +666,14 @@ class _QuranReaderViewState extends State<QuranReaderView> {
               onRetry: w.onTafsir == null ? null : () => w.onTafsir!(at),
               onDone: () => w.onTafsirClose?.call(),
               resume: w.tafsirResume,
+              floating: _beside,
             );
+        if (_beside) WidgetsBinding.instance.addPostFrameCallback((_) => _placeCard());
         // rows: 0 = the top, 1..n = the ayat, n + 1 = the end
         Widget row(int r) {
           if (r == 0) return w.focus ? const SizedBox(height: AppSpace.md) : _top(side, step);
-          if (r == n + 1) return KeyedSubtree(key: _foot, child: _end(side));
+          // focus is the text alone: no source line and no way to the next surah
+          if (r == n + 1) return KeyedSubtree(key: _foot, child: w.focus ? const SizedBox(height: AppSpace.xl) : _end(side));
           return KeyedSubtree(key: _keys[r - 1] ??= GlobalKey(debugLabel: 'ayah ${r - 1}'), child: _ayah(r - 1, side, QuranTextSize.steps[step]));
         }
 
@@ -688,11 +718,19 @@ class _QuranReaderViewState extends State<QuranReaderView> {
         return ColoredBox(
           key: const ValueKey('quran.read.focus'),
           color: quranPaperColors(context, w.paper).bg,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          child: MouseRegion(
+            onHover: (e) {
+              final near = e.localPosition.dy <= QuranMeaningDims.nearTop;
+              if (near != _nearTop) setState(() => _nearTop = near);
+            },
+            onExit: (_) {
+              if (_nearTop) setState(() => _nearTop = false);
+            },
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(
               child: Stack(children: [
             page,
-            if (_controls)
+            if (_controls || _nearTop)
               PositionedDirectional(
                 top: AppSpace.xs,
                 end: AppSpace.xs,
@@ -704,6 +742,7 @@ class _QuranReaderViewState extends State<QuranReaderView> {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (_controls) ...[
                       if (w.onPaper != null) _PaperDots(value: w.paper, onChanged: w.onPaper!),
                       AppIconButton(
                         key: const ValueKey('quran.read.focus.size.less'),
@@ -717,9 +756,10 @@ class _QuranReaderViewState extends State<QuranReaderView> {
                         tooltip: 'hub_q_size_more'.tr,
                         onPressed: step < last && w.onSize != null ? () => w.onSize!(step + 1) : null,
                       ),
+                      ],
                       AppIconButton(
                         key: const ValueKey('quran.read.focus.exit'),
-                        icon: Icons.fullscreen_exit_rounded,
+                        icon: Icons.close_rounded,
                         tooltip: 'hub_q_focus_exit'.tr,
                         onPressed: w.onFocus == null ? null : () => w.onFocus!(false),
                       ),
@@ -735,19 +775,54 @@ class _QuranReaderViewState extends State<QuranReaderView> {
               SizedBox(
                 key: const ValueKey('quran.read.beside'),
                 width: panelW,
-                child: at != null
-                    ? tafsirPanel()
-                    : SingleChildScrollView(
-                        padding: const EdgeInsets.all(AppSpace.md),
-                        child: AyahMeaningCard(
-                          meaning: meaning!,
-                          source: w.meanings.brief,
-                          roomy: true,
-                          onOpen: w.onTafsir == null ? null : () => w.onTafsir!(cur!),
+                // the card stands beside its ayah and glides to the next one
+                child: ValueListenableBuilder<double?>(
+                  valueListenable: _cardTop,
+                  builder: (context, top, _) {
+                    final motion = AppMotion.of(context);
+                    final room = box.maxHeight - AppSpace.md * 2;
+                    return Stack(children: [
+                      AnimatedPositionedDirectional(
+                        duration: top == null ? Duration.zero : motion.slow,
+                        curve: Curves.easeOutCubic,
+                        top: top ?? AppSpace.md,
+                        start: AppSpace.sm,
+                        end: AppSpace.md,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: room),
+                          child: AnimatedSize(
+                            key: _card,
+                            duration: motion.slow,
+                            curve: Curves.easeOutCubic,
+                            alignment: AlignmentDirectional.topStart,
+                            child: AnimatedSwitcher(
+                              duration: motion.base,
+                              layoutBuilder: (now, old) => Stack(alignment: AlignmentDirectional.topStart, children: [...old, ?now]),
+                              child: KeyedSubtree(
+                                key: ValueKey(at != null ? 'tafsir $at' : 'meaning $cur'),
+                                child: Builder(
+                                  builder: (_) => at != null
+                                      ? SizedBox(height: room * QuranMeaningDims.floatShare, child: tafsirPanel())
+                                      : SingleChildScrollView(
+                                          child: AyahMeaningCard(
+                                            meaning: meaning!,
+                                            source: w.meanings.brief,
+                                            roomy: true,
+                                            onOpen: w.onTafsir == null ? null : () => w.onTafsir!(cur!),
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
+                    ]);
+                  },
+                ),
               ),
           ]),
+          ),
         );
       }),
     );

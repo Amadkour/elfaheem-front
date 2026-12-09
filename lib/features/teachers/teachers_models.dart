@@ -188,6 +188,8 @@ class TeacherProfile {
     this.goals = const [],
     this.sessionTypes = const [],
     this.delivery = const [],
+    this.inpersonPlace = '',
+    this.inpersonAddress = '',
     this.status = 'draft',
     this.rejectionReason,
     this.submittedAt,
@@ -229,6 +231,8 @@ class TeacherProfile {
       goals: _strs(j['goals']),
       sessionTypes: _strs(j['session_types']),
       delivery: [for (final d in _strs(j['delivery'])) if (kTeacherDeliveryModes.contains(d)) d],
+      inpersonPlace: _str(j['inperson_place']),
+      inpersonAddress: _str(j['inperson_address']),
       status: _str(j['status']).isEmpty ? 'draft' : _str(j['status']),
       rejectionReason: _strOrNull(j['rejection_reason']),
       submittedAt: teachersParseUtc(j['submitted_at']),
@@ -261,6 +265,10 @@ class TeacherProfile {
 
   /// online / offline (Corrections v2 C1).
   final List<String> delivery;
+
+  /// Where the teacher teaches in person (server 0227): the city / area, public; and the exact address, which only
+  /// the teacher's own view carries (students get it on an accepted seat request).
+  final String inpersonPlace, inpersonAddress;
 
   /// draft | pending | approved | rejected ("none" = no profile yet, never from the server).
   final String status;
@@ -316,6 +324,8 @@ class TeacherProfileDraft {
     List<String>? goals,
     List<String>? sessionTypes,
     List<String>? delivery,
+    this.inpersonPlace = '',
+    this.inpersonAddress = '',
   })  : subjects = subjects ?? [],
         languages = languages ?? [],
         goals = goals ?? [],
@@ -334,7 +344,12 @@ class TeacherProfileDraft {
         goals: [...p.goals],
         sessionTypes: [...p.sessionTypes],
         delivery: [...p.delivery],
+        inpersonPlace: p.inpersonPlace,
+        inpersonAddress: p.inpersonAddress,
       );
+
+  /// The in-person place and address (see [TeacherProfile.inpersonPlace]).
+  String inpersonPlace, inpersonAddress;
 
   String name;
   String? gender;
@@ -362,6 +377,11 @@ class TeacherProfileDraft {
         'goals': goals,
         'session_types': [for (final s in kTeacherSessionTypes) if (sessionTypes.contains(s)) s],
         'delivery': [for (final d in kTeacherDeliveryModes) if (delivery.contains(d)) d],
+        // sent only while the seats feature is on: without the keys the server leaves both as they are
+        if (!AppConfig.disableList.contains('courses.seat_requests')) ...{
+          'inperson_place': inpersonPlace.trim(),
+          'inperson_address': inpersonAddress.trim(),
+        },
       };
 
   /// Changing one of these on an approved profile sends it back to review (contract §1).

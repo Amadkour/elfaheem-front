@@ -327,6 +327,36 @@ String apiErrorText(ApiException e) {
           : _t('اكتملت مقاعد هذه الدورة', 'This course is full');
     case 'package_full':
       return _t('اكتملت مقاعد هذه الباقة', 'This package is full');
+    // seats by request (server 0227, lib/features/courses/seats/)
+    case 'seat_mode_full':
+      return d['mode'] == 'in_person'
+          ? _t('اكتملت المقاعد الحضورية في هذه الدورة', 'The in-person seats of this course are full')
+          : _t('اكتملت مقاعد الدراسة عن بعد في هذه الدورة', 'The remote seats of this course are full');
+    case 'seat_request_required':
+      return _t('الانضمام إلى هذه الدورة يكون بطلب يقبله المعلم أولاً. أرسل طلبك من صفحة الدورة.',
+          'This course is joined by a request the teacher accepts first. Send yours from the course page.');
+    case 'seat_request_exists':
+      return _t('لديك طلب قائم لهذه الدورة', 'You already have a request for this course');
+    case 'seat_request_closed':
+      return _t('تغيّرت حالة هذا الطلب. حُدّثت القائمة.', 'This request was already answered. The list was refreshed.');
+    case 'seat_request_not_found':
+      return _t('الطلب غير موجود', 'The request was not found');
+    case 'seat_requests_off':
+      return _t('هذه الدورة لا تستقبل طلبات مقاعد', 'This course takes no seat requests');
+    case 'seat_mode_not_offered':
+      return _t('هذه الطريقة غير متاحة في هذه الدورة', 'This course does not offer that way of attending');
+    case 'capacity_below_accepted':
+      final n = int.tryParse('${d['accepted'] ?? ''}');
+      return n == null
+          ? _t('لا يمكن أن يقلّ عدد المقاعد عن عدد الطلاب المقبولين', 'The seats cannot go below the students already accepted')
+          : _t('قبلتَ $n من الطلاب بالفعل، ولا يمكن أن يقلّ عدد المقاعد عن ذلك',
+              'You already accepted $n students; the seats cannot go below that');
+    case 'capacity_in_person_required':
+      return _t('حدّد عدد المقاعد الحضورية', 'Set the number of in-person seats');
+    case 'capacity_invalid':
+      return _t('عدد المقاعد يجب أن يكون رقماً موجباً', 'The number of seats must be a positive number');
+    case 'seat_already_enrolled':
+      return _t('أنت منضم إلى هذه الدورة بالفعل', 'You are already in this course');
     case 'seat_hold_limit':
       return _t('حجزت مقعداً في هذه الباقة عدة مرات دون إتمام الدفع. لم يُخصم منك شيء، ويمكنك الحجز مرة أخرى بعد انتهاء المهلة.',
           'You held a seat in this package several times without paying. You were not charged, and you can book again when the wait is over.');

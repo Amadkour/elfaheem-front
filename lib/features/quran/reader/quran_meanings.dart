@@ -28,6 +28,10 @@ bool quranMeaningsOff() => AppConfig.disableList.contains(kQuranMeaningsKey);
 abstract final class QuranMeaningDims {
   static const double sideShare = .34, sideMin = 300, sideMax = 460;
   static const double sheetShare = .5;
+
+  /// Wide focus: the card rides beside its ayah; an open explanation takes this share of the height at most, and
+  /// the mouse this near the top edge brings the leave button.
+  static const double floatShare = .72, floatFallback = 220, nearTop = 72;
   static const int inlineBriefLines = 4, inlineWordLines = 3;
 }
 
@@ -224,6 +228,7 @@ class AyahTafsirPanel extends StatelessWidget {
     this.onRetry,
     required this.onDone,
     this.resume = false,
+    this.floating = false,
   });
 
   final int ayah;
@@ -234,6 +239,9 @@ class AyahTafsirPanel extends StatelessWidget {
   final VoidCallback? onRetry;
   final VoidCallback onDone;
   final bool resume;
+
+  /// A card of its own (beside the ayah), not a panel joined to an edge.
+  final bool floating;
 
   @override
   Widget build(BuildContext context) {
@@ -283,7 +291,10 @@ class AyahTafsirPanel extends StatelessWidget {
     return Material(
       key: const ValueKey('quran.read.tafsir'),
       color: c.cardBg,
-      shape: Border(top: BorderSide(color: c.divider), left: BorderSide(color: c.divider), right: BorderSide(color: c.divider)),
+      clipBehavior: floating ? Clip.antiAlias : Clip.none,
+      shape: floating
+          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card), side: BorderSide(color: accent))
+          : Border(top: BorderSide(color: c.divider), left: BorderSide(color: c.divider), right: BorderSide(color: c.divider)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xs),

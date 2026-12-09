@@ -21,6 +21,8 @@ import 'package:flutter_education_app/features/quran/quran_api.dart' show quranO
 import 'package:flutter_education_app/utils/widget/primary_menue.dart';
 import 'package:flutter_education_app/utils/widget/text_field.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_plan_section.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
@@ -202,6 +204,23 @@ class CfAudienceFields extends StatelessWidget {
           areaMissing: provider.areaMissing,
           subjectTargetMissing: provider.subjectTargetMissing,
           part: part,
+        ),
+      // seats by request (server 0227): under "where", a switch and a seat count per offered mode
+      if (part != CourseSetupPart.who && !provider.setupLoadFailed)
+        ParentComponent(
+          featureKey: kSeatRequestsFeature,
+          child: Padding(
+            padding: const EdgeInsets.only(top: AppSpace.lg),
+            child: CourseSeatPlanSection(
+              deliveryMode: provider.deliveryMode,
+              byRequest: provider.joinByRequest,
+              onByRequest: provider.setJoinByRequest,
+              capacityOnline: provider.capacityOnline,
+              capacityInPerson: provider.capacityInPerson,
+              onCapacity: provider.setSeatCapacity,
+              inPersonMissing: provider.seatsMissing,
+            ),
+          ),
         ),
     ]);
   }

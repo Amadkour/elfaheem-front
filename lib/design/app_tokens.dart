@@ -396,6 +396,11 @@ abstract final class AppBorder {
 
   /// A drawn line that carries meaning (the match game's connectors, D-1740).
   static const double line = 3;
+
+  /// A dashed outline (AppDashedPainter): one dash and the gap after it, drawn [strong] wide. A row's last
+  /// "More" item is a ghost of its siblings in this line.
+  static const double dash = 6;
+  static const double dashGap = 4;
 }
 
 /// Type roles over the theme's styles (fonts follow DisplaySettings, never a family name here). Weights stay at

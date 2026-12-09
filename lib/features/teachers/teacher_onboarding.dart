@@ -45,6 +45,8 @@ import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_booking_slots.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
+import 'package:flutter_education_app/features/teachers/teacher_in_person_fields.dart';
 
 // ── the hub ──────────────────────────────────────────────────────────────────
 
@@ -592,6 +594,8 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
   late final _name = TextEditingController(text: _d.name);
   late final _bio = TextEditingController(text: _d.bio);
   late final _quals = TextEditingController(text: _d.qualifications);
+  late final _place = TextEditingController(text: _d.inpersonPlace);
+  late final _address = TextEditingController(text: _d.inpersonAddress);
   String _docType = 'ijazah';
   String? _error;
   bool _busy = false, _changed = false, _photoBusy = false;
@@ -637,6 +641,8 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
     _name.dispose();
     _bio.dispose();
     _quals.dispose();
+    _place.dispose();
+    _address.dispose();
     super.dispose();
   }
 
@@ -644,7 +650,9 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
     _d
       ..name = _name.text
       ..bio = _bio.text
-      ..qualifications = _quals.text;
+      ..qualifications = _quals.text
+      ..inpersonPlace = _place.text
+      ..inpersonAddress = _address.text;
   }
 
   bool get _locked => _saved.pending;
@@ -1038,6 +1046,11 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
           enabled: !_locked,
           onTap: (v) => setState(() => _d.delivery = _d.delivery.contains(v) ? [for (final x in _d.delivery) if (x != v) x] : [..._d.delivery, v]),
         ),
+        // in person (server 0227): the place students see, and the address only accepted students get
+        if (_d.delivery.contains('offline') && !seatRequestsOff()) ...[
+          const SizedBox(height: AppSpace.md),
+          TeacherInPersonFields(place: _place, address: _address, enabled: !_locked),
+        ],
         const SizedBox(height: AppSpace.md),
         AppField(
           key: const ValueKey('teacher.wizard.quals'),

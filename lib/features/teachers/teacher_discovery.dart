@@ -910,6 +910,8 @@ class TeacherProfileView extends StatelessWidget {
         if (p.languages.isNotEmpty) AppInfoRow(Icons.translate_rounded, teachersJoin(p.languages.map(teacherLanguageLabel))),
         if (p.sessionTypes.isNotEmpty || p.delivery.isNotEmpty)
           AppInfoRow(Icons.groups_rounded, [...p.sessionTypes.map(teacherSessionTypeLabel), ...p.delivery.map(packageDeliveryLabel)].join(' · ')),
+        // where the teacher teaches in person (the city / area; never the address)
+        if (p.inpersonPlace.isNotEmpty && p.delivery.contains('offline')) AppInfoRow(Icons.place_outlined, p.inpersonPlace),
       ]),
     );
     return LayoutBuilder(builder: (context, box) {

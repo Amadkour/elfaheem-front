@@ -15,6 +15,7 @@ import 'package:flutter_education_app/features/courses/teacher/wizard/course_for
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceDayName;
 import 'package:flutter_education_app/features/home/teacher/schedules/schedules_provider.dart' show kDayOrder;
+import 'package:flutter_education_app/features/courses/seats/seat_plan_section.dart';
 
 enum CourseWizardStep {
   basics(Icons.notes_rounded, 't1_wz_s_basics'),
@@ -56,7 +57,8 @@ String? wizardStepIssue(CourseWizardStep step, CourseFormDraft d, CourseFormProv
       return (n == null || n <= 0 || n > 100) ? 'discount_percentage_validator'.tr : null;
     case CourseWizardStep.audience:
       if (!p.subjectTargetsValid) return courseSubjectTargetRequiredText();
-      return p.deliveryMode != 'online' && p.area1 == null ? courseAreaRequiredText() : null;
+      if (p.deliveryMode != 'online' && p.area1 == null) return courseAreaRequiredText();
+      return p.seatsInPersonMissing ? seatInPersonRequiredText() : null;
     case CourseWizardStep.privacy:
       return CoursePrivacyCard.validateCode(d.isPrivate, d.accessCode.text);
     case CourseWizardStep.schedule:

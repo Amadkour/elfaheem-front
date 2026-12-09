@@ -90,6 +90,9 @@ class CourseSetup {
     this.address,
     this.targets = const [],
     this.programKind = 'course',
+    this.joinByRequest = false,
+    this.capacityOnline,
+    this.capacityInPerson,
   });
 
   factory CourseSetup.fromJson(Map<String, dynamic> j) {
@@ -105,8 +108,19 @@ class CourseSetup {
           if (t is Map) CourseTarget.fromJson(Map<String, dynamic>.from(t)),
       ],
       programKind: courseProgramKind(j['program_kind']),
+      joinByRequest: j['join_by_request'] == true,
+      capacityOnline: _seats(j['capacity_online']),
+      capacityInPerson: _seats(j['capacity_in_person']),
     );
   }
+
+  static int? _seats(Object? v) => v is num && v > 0 ? v.toInt() : null;
+
+  /// Seats by request (server 0227, lib/features/courses/seats/): students ask for a seat, remote or in person, and
+  /// join once the teacher accepted. A capacity is the mode's seats (null = no limit). Read only while the kill
+  /// switch `courses.seat_requests` is on.
+  final bool joinByRequest;
+  final int? capacityOnline, capacityInPerson;
 
   /// course | subject | quran (D-1343: a Quran program is a course with `program_kind = 'quran'`; home v2: a study
   /// subject is a course with `program_kind = 'subject'` that serves at least one grade).

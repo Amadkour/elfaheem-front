@@ -4,9 +4,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/design/app_buttons.dart' show AppIconButton;
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
 import 'package:flutter_education_app/features/games/paths/path_kit.dart';
 import 'package:flutter_education_app/features/games/paths/path_player.dart';
@@ -469,6 +471,30 @@ void main() {
       }
       expect(QuranTextSize.steps.last, 72);
       expect(t.widgetList<AyahText>(find.byType(AyahText)).first.size, 72);
+      expect(t.takeException(), isNull);
+      await _close(t);
+    });
+
+    testWidgets('a wide focus is the text alone: no source line, no next surah; the mouse near the top brings the X', (t) async {
+      await _pump(t, _reader(const QuranPlace.surah(112), 'surah_112', meanings: true, focus: true, at: 1), size: const Size(1400, 900));
+      expect(find.byType(QuranSourceLine), findsNothing);
+      expect(find.byKey(const ValueKey('quran.read.next')), findsNothing);
+      expect(find.byKey(const ValueKey('quran.read.previous')), findsNothing);
+      expect(find.byKey(const ValueKey('quran.read.focus.exit')), findsNothing);
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(700, 500));
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(const Offset(700, 20));
+      await _frames(t, 3);
+      expect(find.byKey(const ValueKey('quran.read.focus.exit')), findsOneWidget);
+      expect(t.widget<AppIconButton>(find.byKey(const ValueKey('quran.read.focus.exit'))).icon, Icons.close_rounded);
+      expect(find.byKey(const ValueKey('quran.read.focus.size.more')), findsNothing, reason: 'the other tools wait for a tap');
+      await mouse.moveTo(const Offset(700, 500));
+      await _frames(t, 3);
+      expect(find.byKey(const ValueKey('quran.read.focus.exit')), findsNothing);
+      // the card stands beside its ayah
+      final card = t.getTopLeft(find.byKey(const ValueKey('quran.read.meaning'))).dy, row = t.getTopLeft(find.byKey(const ValueKey('quran.read.ayah.1'))).dy;
+      expect((card - row).abs() < 80, isTrue, reason: 'card $card, ayah $row');
       expect(t.takeException(), isNull);
       await _close(t);
     });

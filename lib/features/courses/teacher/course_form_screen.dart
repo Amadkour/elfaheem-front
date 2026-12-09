@@ -30,6 +30,7 @@ import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyA
 import 'package:flutter_education_app/utils/widget/editable_image.dart' show ImageSheetChoice, ImageSourceSheet;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_plan_section.dart';
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -239,6 +240,10 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     } else if (formProvider.lastApiError?.code == 'course_area_required') {
       formProvider.markAreaMissing();
       _showSnack(courseAreaRequiredText(), context.colors.danger);
+    } else if (formProvider.lastApiError?.code == 'capacity_in_person_required') {
+      formProvider.markSeatsMissing();
+      setState(() => _step = CourseWizardStep.audience);
+      _showSnack(seatInPersonRequiredText(), context.colors.danger);
     } else if (formProvider.lastApiError?.code == 'subject_target_required') {
       formProvider.markAudienceMissing();
       setState(() => _step = CourseWizardStep.audience);

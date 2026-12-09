@@ -66,7 +66,16 @@ class RecordStudioPage extends StatefulWidget {
     this.jobActions,
     this.libraryLabel,
     this.popResult,
+    this.cuts = const [],
+    this.storeKind,
   });
+
+  /// A merged source (course_merge_page.dart): the source seconds where each of its videos ends. The Studio opens
+  /// (and resets) with one clip per video instead of one clip.
+  final List<double> cuts;
+
+  /// Where the device keeps this source's work (null: the source's job kind). A merged draft's id is not a material's.
+  final String? storeKind;
 
   /// What the page pops with (null: every item it made / changed). The material Studio pops with "changed": the
   /// page keeps the ONE PopScope, so a Back never pops twice (and the route underneath with it).
@@ -135,7 +144,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
   bool _wasPlaying = false;
 
   // ── the project ──
-  late StudioHistory _hist = StudioHistory.start(widget.item.durationSeconds);
+  late StudioHistory _hist = StudioHistory.start(widget.item.durationSeconds, cuts: widget.cuts);
   StudioEdit? _live; // a drag / slider in progress (not a step yet)
   double? _markIn, _markOut;
   int? _selClip;
@@ -209,7 +218,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
 
   bool get _offersQuality => !_item.isAudio && _src.tools.contains(StudioTool.quality);
   bool get _offersTwoFiles => _src.tools.contains(StudioTool.split);
-  String get _storeKind => _src.jobEventKind;
+  String get _storeKind => widget.storeKind ?? _src.jobEventKind;
 
   Object? _popValue() => widget.popResult != null ? widget.popResult!() : List<RecordItem>.of(_made);
 
@@ -275,7 +284,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
         }
         if (d > 0 && (_srcDur <= 0 || (d - _srcDur).abs() > 1)) {
           _srcDur = d;
-          if (_hist.steps.length == 1) _hist = StudioHistory.start(d);
+          if (_hist.steps.length == 1) _hist = StudioHistory.start(d, cuts: widget.cuts);
         }
       });
       _loadProject(); // a record whose length was unknown until now
@@ -596,7 +605,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
     if (_hist.canRedo) _moveHead(_hist.redo());
   }
 
-  void _reset() => _commit(StudioStepKind.reset, StudioEdit.original(_srcDur));
+  void _reset() => _commit(StudioStepKind.reset, StudioEdit.original(_srcDur, cuts: widget.cuts));
 
   void _scheduleSave() {
     _saveTimer?.cancel();
