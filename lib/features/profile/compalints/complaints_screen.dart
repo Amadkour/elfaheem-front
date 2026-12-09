@@ -13,6 +13,7 @@ import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'dart:async';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/profile/sd_area.dart' show SdHeroColumn;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry;
 import 'package:flutter_education_app/design/app_kit.dart' show AppAreaScope, AppEmpty, AppListSkeleton, AppRefresh, AppTime, AppTone, showAppNotice;
 import 'package:provider/provider.dart';
@@ -239,9 +240,12 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     final swipeable =
         p.complaints.where((cm) => _canSwipe(cm, staff, myId)).length;
 
-    return BasePage(key: const ValueKey('complaints'), useWebCard: true, width: AppWidth.content,
+    return AppAreaScope(area: AppArea.me, child: BasePage(key: const ValueKey('complaints'), useWebCard: true, width: AppWidth.content,
       appBar: ScreenAppBar(title: 'complaints_and_support'.tr),
-      child: SafeArea(
+      child: SdHeroColumn(
+        title: 'complaints_and_support'.tr,
+        subtitle: AppConfig.lang == 'ar' ? 'تابع شكاواك وطلبات الدعم وردود الفريق عليها' : 'Follow your complaints, support requests and the replies',
+        child: SafeArea(
         child: Column(
           children: [
             ParentComponent(
@@ -275,7 +279,8 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           ],
         ),
       ),
-    );
+      ),
+    ));
   }
 
   Widget _buildList(ComplaintProvider p, bool staff, int myId) {

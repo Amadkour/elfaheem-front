@@ -14,6 +14,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/profile/sd_area.dart' show SdHeroColumn;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -161,20 +162,27 @@ class _ExportLinkOpenPageState extends State<ExportLinkOpenPage> {
   Widget build(BuildContext context) => BasePage(
         key: const ValueKey(kExportLinksKey),
         appBar: ScreenAppBar(title: tx('exs_open_title', 'Shared file', 'ملف مشارَك')),
-        child: LayoutBuilder(
-          builder: (context, box) => SingleChildScrollView(
-            padding: exportsListPadding(box.maxWidth, top: AppSpace.xl),
-            child: ExportLinkOpenView(
-              phase: _phase,
-              fileName: _name,
-              size: _bytes?.length,
-              error: _error,
-              code: _code,
-              missing: _missing,
-              saving: _saving,
-              onDownloadAgain: _save,
-              onRetry: _open,
-              onBack: _back,
+        child: AppAreaScope(
+          area: AppArea.me,
+          child: SdHeroColumn(
+            title: tx('exs_open_title', 'Shared file', 'ملف مشارَك'),
+            subtitle: tx('exs_open_sub', 'A file someone shared with you', 'ملف شاركه معك أحدهم'),
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                padding: exportsListPadding(box.maxWidth, top: AppSpace.xl),
+                child: ExportLinkOpenView(
+                  phase: _phase,
+                  fileName: _name,
+                  size: _bytes?.length,
+                  error: _error,
+                  code: _code,
+                  missing: _missing,
+                  saving: _saving,
+                  onDownloadAgain: _save,
+                  onRetry: _open,
+                  onBack: _back,
+                ),
+              ),
             ),
           ),
         ),

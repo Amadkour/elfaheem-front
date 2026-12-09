@@ -11,6 +11,8 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRole;
+import 'package:flutter_education_app/features/profile/sd_area.dart' show SdHeroColumn;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
@@ -204,7 +206,14 @@ class _RagLibraryScreenState extends State<RagLibraryScreen> {
         IconButton(tooltip: t('تحديث', 'Refresh'), icon: const Icon(Icons.refresh_rounded), onPressed: _load),
         if (widget.orgId != null) const ContextExitButton(),
       ]),
-      child: Column(children: [
+      child: AppAreaScope.role(
+       role: admRole(context),
+       child: SdHeroColumn(
+        title: widget.title ?? (widget.app ? t('مستندات التطبيق', 'App documents') : t('مكتبة المستندات', 'Documents library')),
+        subtitle: widget.app
+            ? t('المستندات التي يجيب منها المساعد عن أسئلة التطبيق', 'The documents the assistant answers app questions from')
+            : t('المستندات التي يعتمد عليها المساعد في إجاباته', 'The documents the assistant relies on for its answers'),
+        child: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.xxs),
           child: Align(
@@ -260,6 +269,8 @@ class _RagLibraryScreenState extends State<RagLibraryScreen> {
                     ]),
         ),
       ]),
+      ),
+      ),
       floatingActionButton: lib?.manager == true
           ? FloatingActionButton.extended(
               backgroundColor: c.primaryFill,

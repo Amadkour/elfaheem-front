@@ -16,11 +16,9 @@ import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
 
 import '../../../config/app_config.dart';
 import '../../../config/theme/theme_config_provider.dart';
-import '../../../utils/widget/app_bar.dart';
 import '../../../core/api_client.dart';
 import '../../../core/plural.dart' show countText;
 import '../../../design/app_kit.dart';
-import '../../../utils/widget/base_page.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/help/help_info_button.dart' show showHelpFor;
 import 'package:flutter_education_app/features/help/help_models.dart';
@@ -419,13 +417,17 @@ class AdminHelpEditPage extends StatelessWidget {
   final bool isNew;
 
   @override
-  Widget build(BuildContext context) => BasePage(
-        useWebCard: true,
+  Widget build(BuildContext context) => SupPage(
+        role: admRole(context),
         width: AppWidth.reading,
-        appBar: ScreenAppBar(title: pageId),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: AdminHelpEditPane(api: api, pageId: pageId, role: role, isNew: isNew),
+        title: pageId,
+        kicker: AppConfig.lang == 'ar' ? 'إدارة المساعدة' : 'Help management',
+        headline: isNew
+            ? (AppConfig.lang == 'ar' ? 'صفحة مساعدة جديدة' : 'New help page')
+            : (AppConfig.lang == 'ar' ? 'تعديل صفحة المساعدة' : 'Edit a help page'),
+        body: ListView(
+          padding: SupPage.bodyPadding(context),
+          children: [AdminHelpEditPane(api: api, pageId: pageId, role: role, isNew: isNew)],
         ),
       );
 }
@@ -585,13 +587,18 @@ class AdminHelpFlowPage extends StatelessWidget {
   final bool isNew;
 
   @override
-  Widget build(BuildContext context) => BasePage(
-        useWebCard: true,
+  Widget build(BuildContext context) => SupPage(
+        role: admRole(context),
         width: AppWidth.reading,
-        appBar: ScreenAppBar(title: isNew ? (AppConfig.lang == 'ar' ? 'مسار جديد' : 'New flow') : flow.key),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: AdminHelpFlowPane(api: api, flow: flow, isNew: isNew),
+        title: isNew ? (AppConfig.lang == 'ar' ? 'مسار جديد' : 'New flow') : flow.key,
+        kicker: AppConfig.lang == 'ar' ? 'إدارة المساعدة' : 'Help management',
+        headline: isNew
+            ? (AppConfig.lang == 'ar' ? 'جولة تعريفية جديدة' : 'New guided tour')
+            : (AppConfig.lang == 'ar' ? 'تعديل جولة تعريفية' : 'Edit a guided tour'),
+        line: isNew ? null : flow.key,
+        body: ListView(
+          padding: SupPage.bodyPadding(context),
+          children: [AdminHelpFlowPane(api: api, flow: flow, isNew: isNew)],
         ),
       );
 }
