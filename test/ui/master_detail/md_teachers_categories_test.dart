@@ -203,7 +203,7 @@ void main() {
       final before = api.calls.where((c) => c.path == '/api/v1/entities/teachers/101').length;
       final listBefore = api.calls.where((c) => c.path == '/api/v1/admin/users').length;
       await tapKey(tester, 'admin.user_verify');
-      await tester.tap(find.byType(FilledButton).last);
+      await tester.tap(find.byKey(const ValueKey('app.confirm.ok')));
       await frames(tester, 14);
       expect(api.calls.where((c) => c.method == 'PUT' || c.method == 'POST').isNotEmpty, isTrue);
       expect(api.calls.where((c) => c.path == '/api/v1/entities/teachers/101').length, greaterThan(before), reason: 'the detail reloaded');
@@ -217,7 +217,7 @@ void main() {
       await tapRow(tester, 'Omar Khaled 2');
       await tapKey(tester, 'md.manage');
       await tapKey(tester, 'admin.user_delete');
-      await tester.tap(find.byType(FilledButton).last);
+      await tester.tap(find.byKey(const ValueKey('app.confirm.ok')));
       await frames(tester, 14);
       expect(api.calls.map((c) => '${c.method} ${c.path}'), contains('DELETE /api/v1/admin/users/101'));
       expect(panelOf(tester).isOpen, isFalse);

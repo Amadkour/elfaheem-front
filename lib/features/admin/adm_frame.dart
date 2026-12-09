@@ -99,7 +99,7 @@ class AdmSplit extends StatelessWidget {
                   child: fill
                       ? Padding(padding: EdgeInsetsDirectional.only(top: pad.top, end: end, bottom: AppSpace.md), child: p)
                       : SingleChildScrollView(
-                          key: p.key == null ? null : ObjectKey(p.key), // another row opens from its top
+                          key: p.key == null ? null : ValueKey(p.key), // another row opens from its top (ValueKey: equal keys, not the same instance, so a rebuild keeps the pane)
                           padding: EdgeInsetsDirectional.only(top: pad.top, end: end, bottom: pad.bottom),
                           child: p,
                         ),

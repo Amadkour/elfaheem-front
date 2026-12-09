@@ -80,9 +80,7 @@ void main() {
     ]);
     await _pump(t, ChangeNotifierProvider<TeacherTransfersProvider>.value(value: prov, child: const TeacherTransfersScreen()));
     expect(_chips(t).map((c) => c.ref.toToken()), unorderedEquals(['student:7', 'course:40']));
-    expect(_asked, [
-      ['student:7', 'course:40'],
-    ]);
+    expect(_asked.single, unorderedEquals(['student:7', 'course:40']));
   });
 
   testWidgets('certificate list: a person on the platform is a guarded student chip, a newcomer plain text', (t) async {
