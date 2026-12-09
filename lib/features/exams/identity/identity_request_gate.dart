@@ -11,6 +11,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_shell_nav.dart' show AppShellNav;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
@@ -296,8 +297,7 @@ class IdentityRequestCard extends StatelessWidget {
       if (item.examTitle != null) item.examTitle!,
       if (due != null) item.paper ? t('قبل ${AppTime.date(due)}', 'Before ${AppTime.date(due)}') : t('حتى ${AppTime.date(due)}', 'By ${AppTime.date(due)}'),
     ];
-    final tone = AppBlockColors.of(context, AppBlockTone.emerald);
-    // paper at the dialog radius, the modal lift (it floats over the scrim), the editorial title beside a tinted mark
+    // paper at the dialog radius, the modal lift (it floats over the scrim), the title beside a tinted mark
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 440),
       child: DecoratedBox(
@@ -314,22 +314,18 @@ class IdentityRequestCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.md),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Container(
-                width: AppTouch.min,
-                height: AppTouch.min,
-                decoration: BoxDecoration(color: tone.surface, shape: BoxShape.circle),
-                child: Icon(f.kind == 'phone' ? Icons.phone_iphone_rounded : (f.kind == 'email' ? Icons.alternate_email_rounded : Icons.badge_outlined),
-                    color: tone.accentInk(c.primary), size: AppIconSize.lg),
-              ),
+              AppIconBox(
+                  icon: f.kind == 'phone' ? Icons.phone_iphone_rounded : (f.kind == 'email' ? Icons.alternate_email_rounded : Icons.badge_outlined),
+                  size: AppTouch.primary),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Semantics(
                   header: true,
                   child: Text(t('مطلوب: ${f.labelAr}', '${f.labelEn} needed'),
-                      style: AppType.pageTitle(context), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      style: AppType.section(context), maxLines: 2, overflow: TextOverflow.ellipsis),
                 ),
               ),
-              if (total > 1) AppBadgePill(t('$index من $total', '$index of $total')),
+              if (total > 1) AppStatusBadge(label: appDigits(t('$index من $total', '$index of $total'))),
             ]),
             const SizedBox(height: AppSpace.md),
             Text(item.message, style: AppType.body(context).copyWith(color: c.textDark, height: 1.55)),
@@ -359,12 +355,7 @@ class IdentityRequestCard extends StatelessWidget {
             const SizedBox(height: AppSpace.md),
             AppPrimaryButton(label: t('حفظ', 'Save'), icon: Icons.check_rounded, busy: busy, onPressed: onSubmit),
             const SizedBox(height: AppSpace.xxs),
-            TextButton(
-              key: const ValueKey('identity.later'),
-              onPressed: busy ? null : onLater,
-              style: TextButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-              child: Text(t('لاحقًا', 'Later')),
-            ),
+            AppButton.ghost(key: const ValueKey('identity.later'), label: t('لاحقًا', 'Later'), expand: true, onPressed: busy ? null : onLater),
           ]),
         ),
       ),

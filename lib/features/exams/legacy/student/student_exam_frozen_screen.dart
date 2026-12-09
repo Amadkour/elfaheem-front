@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_header.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/exam_tr.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_api.dart';
@@ -36,7 +38,10 @@ class StudentExamFrozenScreen extends StatelessWidget {
       kicker: e.name,
       kickerPill: true,
       title: _isDeadline ? tx('exam_frozen_deadline_title') : tx('exam_frozen_attempts_title'),
-      subtitle: _isDeadline ? tx('exam_frozen_deadline_msg') : tx('exam_frozen_attempts_msg', {'count': e.submissionCount}),
+      subtitle: _isDeadline ? tx('exam_frozen_deadline_msg') : appDigits(countText(e.submissionCount,
+              ar1: 'سلّمت هذا الاختبار مرة واحدة، وهو الحد المسموح به.', ar2: 'سلّمت هذا الاختبار مرتين، وهو الحد المسموح به.',
+              arFew: 'سلّمت هذا الاختبار {n} مرات، وهو الحد المسموح به.', arMany: 'سلّمت هذا الاختبار {n} مرة، وهو الحد المسموح به.',
+              en1: 'You handed this exam in once, which is the limit.', en: 'You handed this exam in {n} times, which is the limit.')),
     );
     final facts = <(IconData, String, String, AppTone)>[
       if (_isDeadline && e.endDate != null) (Icons.event_busy_rounded, tx('exam_deadline'), AppTime.dateTime(e.endDate!), AppTone.danger),
@@ -55,18 +60,19 @@ class StudentExamFrozenScreen extends StatelessWidget {
     ];
     return BasePage(
       key: const ValueKey('exam_frozen'),
-      appBar: AppHeader(title: e.name, onBack: onBack),
+      appBar: AppHeader(title: t('الاختبار مغلق', 'Exam closed'), onBack: onBack),
       child: ExamPageWidth(
         width: AppWidth.reading,
         builder: (side) => ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
           AppHeroOverlap(
             hero: hero,
-            body: Padding(
+            // its own nodes: a page with one button was read (and tapped) as one long button
+            body: Semantics(container: true, explicitChildNodes: true, child: Padding(
               padding: EdgeInsets.symmetric(horizontal: side),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 for (final (i, w) in cards.indexed) ...[if (i > 0) AppSpace.gapMd, w],
               ]),
-            ),
+            )),
           ),
         ]),
       ),
@@ -93,15 +99,15 @@ class FrozenScoreCard extends StatelessWidget {
     final ok = (passed ?? x?.passed) == true;
     final line = marks ??
         (x?.marksObtained != null && x?.totalMarks != null
-            ? tx('exam_marks_of_total', {'obtained': x!.marksObtained!.toStringAsFixed(1), 'total': x.totalMarks!.toStringAsFixed(0)})
+            ? tx('exam_marks_of_total', {'obtained': appNumber(x!.marksObtained!, decimals: 1), 'total': x.totalMarks!.toStringAsFixed(0)})
             : null);
     return AppCard(
       child: Column(children: [
         Text(tx('exam_last_result'), style: AppType.label(context).copyWith(color: c.textMedium)),
         AppSpace.gapSm,
-        AppProgressRing(value: pct / 100, size: 120, stroke: AppSpace.sm, tone: ok ? c.kit.ok : c.kit.error),
+        AppProgressRing(value: pct / 100, size: 120, stroke: AppSpace.sm, tone: ok ? c.kit.ok : c.kit.error, labelStyle: AppType.figure(context)),
         AppSpace.gapSm,
-        AppStatusBadge(label: ok ? tx('exam_passed_mark') : tx('exam_failed_mark'), tone: ok ? AppTone.success : AppTone.danger),
+        AppStatusBadge(label: ok ? t('نجحت', 'Passed') : t('لم تجتز', 'Not passed'), tone: ok ? AppTone.success : AppTone.danger),
         if (line != null) ...[
           AppSpace.gapXs,
           Text(appDigits(line), style: AppType.meta(context), textAlign: TextAlign.center),
@@ -126,7 +132,7 @@ class FrozenFacts extends StatelessWidget {
             const SizedBox(width: AppSpace.sm),
             Expanded(child: Text(r.$2, style: AppType.body(context).copyWith(color: context.colors.textMedium))),
             const SizedBox(width: AppSpace.xs),
-            Flexible(child: Text(r.$3, style: AppType.bodyStrong(context), textAlign: TextAlign.end)),
+            Expanded(child: Text(r.$3, style: AppType.bodyStrong(context), textAlign: TextAlign.end)),
           ]),
         ],
       ]);

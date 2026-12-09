@@ -15,6 +15,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppFlipIn;
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeIconButton;
@@ -288,7 +289,9 @@ class _OverviewTab extends StatelessWidget {
     final pending = prov.exams.where((e) => !e.attempted).length;
     if (pending > 0) {
       list.add(_Insight(Icons.pending_actions_rounded, context.colors.primary,
-          _fmt('sa_ins_pending', {'n': pending})));
+          appDigits(countText(pending,
+              ar1: 'لديك اختبار واحد لم تؤدّه بعد.', ar2: 'لديك اختباران لم تؤدّهما بعد.', arFew: 'لديك {n} اختبارات لم تؤدّها بعد.', arMany: 'لديك {n} اختبارًا لم تؤدّه بعد.',
+              en1: 'You have 1 exam you have not taken yet.', en: 'You have {n} exams you have not taken yet.'))));
     }
     return list;
   }
@@ -550,16 +553,13 @@ class _MarksTab extends StatelessWidget {
             title: 'dl_profile_marks'.tr,
             subtitle: 'dl_profile_marks_sub'.tr,
             child: marks.isEmpty
-                ? AppCard(
-                    child: Row(children: [
-                      Icon(Icons.hourglass_empty_rounded, color: c.textLight, size: AppIconSize.md),
-                      AppSpace.gapSm,
-                      Expanded(
-                        child: Text(anTr('sa_marks_none', 'Your teacher has not published any marks for this course yet.'),
-                            style: AppType.body(context)),
-                      ),
-                    ]),
-                  )
+                ? Row(children: [
+                    AppIconBox(icon: Icons.hourglass_empty_rounded, tone: appKitTone(context, AppTone.neutral)),
+                    AppSpace.gapSm,
+                    Expanded(
+                      child: Text(anTr('sa_marks_none', 'Your teacher has not published any marks for this course yet.'), style: AppType.body(context)),
+                    ),
+                  ])
                 : Column(children: [
                     for (var i = 0; i < marks.length; i++) ...[
                       if (i > 0) const Padding(padding: EdgeInsets.symmetric(vertical: AppSpace.sm), child: StuDashLine()),
@@ -570,13 +570,13 @@ class _MarksTab extends StatelessWidget {
           _Section(
             title: 'dl_flags_title'.tr,
             subtitle: 'dl_flags_sub'.tr,
-            child: Row(children: [
+            child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(
                 child: ParentComponent(
                   featureKey: 'analytics.review_chip',
-                  child: AnFlagTile(
+                  child: AnalyticsFlagTile(
                     icon: Icons.bookmark_rounded,
-                    color: c.warning,
+                    tone: c.kit.warn,
                     value: b.reviewFlags,
                     label: 'dl_review_flags'.tr,
                     onTap: () => _flags(context, 0),
@@ -587,16 +587,16 @@ class _MarksTab extends StatelessWidget {
               Expanded(
                 child: ParentComponent(
                   featureKey: 'analytics.read_flags_chip',
-                  child: AnFlagTile(
+                  child: AnalyticsFlagTile(
                     icon: Icons.menu_book_rounded,
-                    color: c.danger,
+                    tone: c.kit.primaryTone,
                     value: b.readFlags,
                     label: 'dl_read_flags'.tr,
                     onTap: () => _flags(context, 1),
                   ),
                 ),
               ),
-            ]),
+            ])),
           ),
           AppSpace.gapLg,
           ParentComponent(

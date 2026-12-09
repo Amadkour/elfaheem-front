@@ -73,6 +73,14 @@ Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {St
   await start(context);
 }
 
+/// Closes whatever stands over the sitting [context] is in (the "Hand in now?" sheet, the questions, a question to
+/// confirm), so a `pushReplacement` that follows replaces the sitting itself.
+void closeExamSheets(BuildContext context) {
+  final page = ModalRoute.of(context);
+  if (page == null || !page.isActive || page.isCurrent) return;
+  Navigator.of(context).popUntil((r) => r == page || r.isFirst);
+}
+
 class ExamTakingScreen extends StatefulWidget {
   const ExamTakingScreen({super.key, required this.examTitle, required this.startReply, required this.deviceId, this.examId, this.hasPaperFile = false, this.paperFile});
   final String examTitle;
@@ -427,6 +435,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     _ticker?.cancel();
     _saver?.cancel();
     _integrity.stop();
+    closeExamSheets(context); // the time ran out under an open sheet: the result replaces the sitting, not the sheet
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => ExamResultScreen(result: result, examTitle: widget.examTitle)));
   }
 
@@ -442,7 +451,9 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        final leave = await appConfirm(context, message: t('إجاباتك محفوظة ويمكنك المتابعة لاحقاً. الخروج الآن؟', 'Your answers are saved and you can continue later. Leave now?'));
+        final leave = await appConfirm(context,
+            message: t('إجاباتك محفوظة ويمكنك المتابعة لاحقًا. هل تريد الخروج الآن؟', 'Your answers are saved and you can continue later. Leave now?'),
+            confirmLabel: t('خروج', 'Leave'));
         if (leave && context.mounted) {
           await _flush();
           if (context.mounted) Navigator.of(context).pop();
@@ -1298,15 +1309,30 @@ class _OrderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final set = AppAreaScope.of(context);
+    // the same white well as a choice: its place in the tinted box, the handle at the end (drawn by the list where a
+    // mouse drags, by the row on a phone, where the whole row is held)
+    final own = switch (Theme.of(context).platform) {
+      TargetPlatform.linux || TargetPlatform.windows || TargetPlatform.macOS => false,
+      _ => true,
+    };
     return Container(
       constraints: const BoxConstraints(minHeight: AppTouch.primary),
-      padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.xs),
-      decoration: BoxDecoration(color: c.inputBg, borderRadius: AppRadius.controlAll, border: Border.all(color: c.divider, width: AppBorder.hairline)),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.xs),
+      decoration: BoxDecoration(
+          color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.tile), border: Border.all(color: c.kit.line, width: AppBorder.strong)),
       child: Row(children: [
-        Text(appDigits('$position'), style: AppType.figure(context).copyWith(color: c.textMedium, fontFeatures: const [FontFeature.tabularFigures()])),
+        Container(
+          width: AppSpace.xl,
+          height: AppSpace.xl,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+          child: Text(appDigits('$position'),
+              style: AppType.label(context).copyWith(color: set.ink, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
+        ),
         const SizedBox(width: AppSpace.sm),
-        Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
-        Icon(Icons.drag_handle_rounded, color: c.textLight),
+        Expanded(child: ExamRichText(text, maxLines: 2, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700))),
+        if (own) Icon(Icons.drag_indicator_rounded, size: AppIconSize.md, color: c.textLight) else const SizedBox(width: AppTouch.min - AppSpace.xs),
       ]),
     );
   }
@@ -1489,7 +1515,7 @@ class _InlineQuestionImage extends StatelessWidget {
 String examTypeHint(String type, String points) {
   final what = switch (type) {
     'mcq_single' => t('اختر', 'Choose'),
-    'mcq_multi' => t('اختر كل الصح', 'Choose all that apply'),
+    'mcq_multi' => t('اختر كل الإجابات الصحيحة', 'Choose all that apply'),
     'true_false' => t('صح أو خطأ', 'True or false'),
     'fill_blank' => t('أكمل الفراغ', 'Fill the blank'),
     'matching' => t('وصّل', 'Match'),
@@ -1552,7 +1578,7 @@ class ExamSubmitSheet extends StatelessWidget {
       Row(children: [
         figure(answered, t('أجبتَ عنها', 'Answered'), AppAreaScope.of(context).tone),
         const SizedBox(width: AppSpace.sm),
-        figure(left, t('المتبقية', 'Left'), k.live),
+        figure(left, t('المتبقية', 'Left'), left == 0 ? k.ok : k.live),
         if (saved > 0) ...[
           const SizedBox(width: AppSpace.sm),
           figure(saved, 's7e_legend_saved'.tr, k.accent(AppAccent.sun)),

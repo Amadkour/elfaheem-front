@@ -24,6 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/utils/widget/app_navigator.dart' show AppNavigator;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
@@ -251,7 +252,7 @@ class _StudentAnalyticsViewState extends State<_StudentAnalyticsView> with Autom
       featureKey: 'analytics.header',
       child: AppHero(
         kicker: _kicker(prov),
-        title: appDigits('sc_an_headline'.tr.replaceAll('{word}', word).replaceAll('{n}', '$good').replaceAll('{m}', '${facts.length}')),
+        title: appDigits((facts.length == 1 && good == 1 ? t('أنت {word} في دورتك', "You're {word} in your course") : facts.length == 2 ? t('أنت {word} في {n} من دورتين', "You're {word} in {n} of 2 courses") : 'sc_an_headline'.tr).replaceAll('{word}', word).replaceAll('{n}', '$good').replaceAll('{m}', '${facts.length}')),
         squiggle: word,
         // wide only: "My full profile" on the hero's end (the same page as the courses card's link)
         trailing: p == null

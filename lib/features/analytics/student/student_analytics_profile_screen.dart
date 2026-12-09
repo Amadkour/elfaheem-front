@@ -238,22 +238,21 @@ class _CourseCompact extends StatelessWidget {
     Widget line(String label, double? v) => Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Row(children: [
-        SizedBox(width: 84, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: anText(11.5, c: c.textMedium))),
+        SizedBox(width: 84, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
         Expanded(child: AnBar(value: v, height: 6)),
         SizedBox(
           width: 44,
-          child: Text(anPct(v), textAlign: TextAlign.end, style: anText(12, w: FontWeight.w800, c: anScoreColor(context, v))),
+          child: Text(anPct(v), textAlign: TextAlign.end, style: AppType.label(context).copyWith(color: appInk(context, anScoreColor(context, v)), fontWeight: FontWeight.w700)),
         ),
       ]),
     );
-    return AnCard(
-      margin: const EdgeInsets.only(bottom: 10),
-      borderColor: attention ? c.warning.withValues(alpha: 0.45) : null,
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text(block.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: anText(14.5, w: FontWeight.w800, c: c.textDark))),
-          if (attention) ...[AnTag(anTr('an_needs_attention', 'Needs attention'), c.warning), const SizedBox(width: 4)],
+          Expanded(child: Text(block.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context))),
+          if (attention) ...[Flexible(child: AppStatusBadge(label: anTr('an_needs_attention', 'Needs attention'), tone: AppTone.warning)), const SizedBox(width: AppSpace.xxs)],
           Icon(Icons.chevron_right_rounded, color: c.textLight),
         ]),
         line('dl_progress'.tr, progress),
@@ -340,9 +339,8 @@ class _CourseDetail extends StatelessWidget {
       if (review != null) AppSpace.gapMd,
       // the student goes on to the full report of the course
       if (!teacherMode)
-        AnCard(
-          margin: const EdgeInsets.only(bottom: 12),
-          borderColor: c.primary.withValues(alpha: 0.3),
+        AppCard(
+          margin: const EdgeInsets.only(bottom: AppSpace.md),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -355,41 +353,34 @@ class _CourseDetail extends StatelessWidget {
             ),
           ),
           child: Row(children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(13)),
-              child: Icon(Icons.assessment_rounded, color: c.primary),
-            ),
-            const SizedBox(width: 12),
+            const AppIconBox(icon: Icons.assessment_rounded),
+            AppSpace.gapSm,
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(anTr('an_open_report', 'Open the full course report'), style: anText(13.5, w: FontWeight.w800, c: c.textDark)),
+                Text(anTr('an_open_report', 'Open the full course report'), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
                 Text(anTr('an_open_report_sub', 'Every session, every exam and your progress over time'),
-                    style: anText(11.5, c: c.textMedium, h: 1.4)),
+                    style: AppType.meta(context)),
               ]),
             ),
-            Icon(Icons.chevron_right_rounded, color: c.primary),
+            Icon(Icons.chevron_right_rounded, color: c.textMedium),
           ]),
         ),
       if (block.held > 0)
-        AnCard(
-          margin: const EdgeInsets.only(bottom: 12),
+        AppCard(
+          margin: const EdgeInsets.only(bottom: AppSpace.md),
           child: Row(children: [
-            Icon(Icons.event_available_rounded, color: c.success),
-            const SizedBox(width: 12),
+            AppIconBox(icon: Icons.event_available_rounded, tone: c.kit.ok),
+            AppSpace.gapSm,
             Expanded(
               child: Text(
                   anFmt(teacherMode ? 'an2_attended_of' : 'an2_you_attended_of', {'a': block.attended, 'sessions': anSessionsWord(block.held)},
                       teacherMode ? 'Attended {a} of {sessions} so far' : 'You attended {a} of {sessions} so far'), // L2
-                  style: anText(13, w: FontWeight.w700, c: c.textDark, h: 1.4)),
+                  style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
             ),
           ]),
         ),
-      if (vsRows.any((r) => r.$2 != null && r.$3 != null)) ...[
-        AnSectionTitle(anTr('an_vs_class', 'You and your class'), icon: Icons.groups_rounded),
-        AnVsClassCard(rows: vsRows),
-      ],
+      if (vsRows.any((r) => r.$2 != null && r.$3 != null))
+        AppCard(title: anTr('an_vs_class', 'You and your class'), child: AnVsClassCard(rows: vsRows, bare: true)),
     ]);
   }
 

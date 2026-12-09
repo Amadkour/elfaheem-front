@@ -263,24 +263,41 @@ class _StageList extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (var i = 0; i < exams.length; i++) ...[
         if (i > 0) const SizedBox(height: AppSpace.sm),
-        AppDeal(index: i, group: 'sc.exams', child: _card(context, exams[i], i == firstOngoing)),
+        AppDeal(index: i, group: 'sc.exams', child: StudentExamCard(exam: exams[i], forward: i == firstOngoing, onOpen: () => onOpen(exams[i]))),
       ],
     ]);
   }
+}
 
-  Widget _card(BuildContext context, StudentExamListItem e, bool forward) {
+/// One exam of the student in its stage (the exams page and the exams of a course).
+class StudentExamCard extends StatelessWidget {
+  const StudentExamCard({super.key, required this.exam, required this.onOpen, this.forward = false, this.showCourse = true});
+
+  final StudentExamListItem exam;
+  final VoidCallback onOpen;
+
+  /// The one exam the page wants the student to continue.
+  final bool forward;
+
+  /// The course line (off inside the course itself).
+  final bool showCourse;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = exam;
+    final stage = scExamStageOf(e, DateTime.now());
     final ongoing = stage == ScExamStage.open && e.answeredCount > 0;
     final facts = <String>[
       if ((e.duration ?? 0) > 0) countText(e.duration!, ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes'),
-      countText(e.questionCount, ar1: 'سؤال واحد', ar2: 'سؤالان', arFew: '{n} أسئلة', arMany: '{n} سؤال', en1: '1 question', en: '{n} questions'),
+      countText(e.questionCount, ar1: 'سؤال واحد', ar2: 'سؤالان', arFew: '{n} أسئلة', arMany: '{n} سؤالًا', en1: '1 question', en: '{n} questions'),
       if ((stage == ScExamStage.handedIn || e.submissionCount > 0 && !ongoing) && e.percentage != null)
         'sc_exam_best_score'.tr.replaceAll('{n}', e.percentage!.toStringAsFixed(0))
       else if ((e.maxSubmissions ?? 0) > 1 && e.submissionCount > 0)
         'sc_exam_attempt_of'.tr.replaceAll('{n}', '${e.submissionCount + (ongoing ? 0 : 1)}').replaceAll('{m}', '${e.maxSubmissions}')
       else if ((e.maxSubmissions ?? 0) > 1)
-        countText(e.maxSubmissions!, ar1: 'محاولة واحدة', ar2: 'محاولتين', arFew: '{n} محاولات', arMany: '{n} محاولة', en1: '1 attempt', en: '{n} attempts'),
+        countText(e.maxSubmissions!, ar1: 'محاولة واحدة', ar2: 'محاولتان', arFew: '{n} محاولات', arMany: '{n} محاولة', en1: '1 attempt', en: '{n} attempts'),
     ];
-    final (foot, tone) = _foot(e);
+    final (foot, tone) = _foot(e, stage);
     final (label, action) = switch (stage) {
       ScExamStage.open when ongoing => ('sc_exam_continue'.tr, forward ? ScExamAction.hot : ScExamAction.ghost),
       ScExamStage.open => (e.submissionCount > 0 ? 'sc_exam_try_again'.tr : 'sc_exam_start'.tr, ScExamAction.ghost),
@@ -300,7 +317,7 @@ class _StageList extends StatelessWidget {
         ScExamStage.coming => Icons.schedule_rounded,
         ScExamStage.open => courseSubjectIcon(courseSubjectKeyOf(e.courseName ?? e.name)),
       },
-      subtitle: e.courseName == null
+      subtitle: e.courseName == null || !showCourse
           ? null
           // Stu2Exams: the course as plain meta text (the whole line still opens the course in the panel)
           : EntityLink(
@@ -314,12 +331,12 @@ class _StageList extends StatelessWidget {
       hot: ongoing && forward,
       actionLabel: label,
       action: action,
-      onAction: () => onOpen(e),
-      onTap: () => onOpen(e),
+      onAction: onOpen,
+      onTap: onOpen,
     );
   }
 
-  (String?, ScFootTone) _foot(StudentExamListItem e) {
+  (String?, ScFootTone) _foot(StudentExamListItem e, ScExamStage stage) {
     final now = DateTime.now();
     switch (stage) {
       case ScExamStage.coming:

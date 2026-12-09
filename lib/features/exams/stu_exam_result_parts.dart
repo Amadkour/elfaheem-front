@@ -11,6 +11,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/features/exams/exam_insights.dart';
 
@@ -127,7 +128,7 @@ class ExamBankCard extends StatelessWidget {
                     en1: 'We saved 1 question for review',
                     en: 'We saved {n} questions for review')),
                 style: AppType.bodyStrong(context).copyWith(height: 1.5, fontWeight: FontWeight.w700)),
-            Text('stu_res_review_now'.tr, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700)),
+            Text(count == 1 ? t('راجعه الآن', 'Review it now') : 'stu_res_review_now'.tr, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700)),
           ]),
         ),
       ]),
