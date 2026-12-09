@@ -298,11 +298,11 @@ void main() {
       await tester.pumpWidget(peopleProviders(auth, layoutHost(_panel(c), scale: 1)));
       await _settle(tester);
       await _tap(tester, find.byKey(const ValueKey('admin.user_deactivate')));
-      expect(find.byType(AlertDialog), findsOneWidget);
-      await _tap(tester, find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
+      expect(find.byType(Dialog), findsOneWidget);
+      await _tap(tester, find.descendant(of: find.byType(Dialog), matching: find.text('confirm'.tr)));
       expect(api.calls.where((x) => x.method == 'PUT' && x.path == '/api/v1/admin/users/100'), hasLength(1));
       await _tap(tester, find.byKey(const ValueKey('admin.user_delete')));
-      await _tap(tester, find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
+      await _tap(tester, find.descendant(of: find.byType(Dialog), matching: find.text('confirm'.tr)));
       expect(api.calls.where((x) => x.method == 'DELETE' && x.path == '/api/v1/admin/users/100'), hasLength(1));
       expect(c.isOpen, isFalse);
       await tester.pumpWidget(const SizedBox());

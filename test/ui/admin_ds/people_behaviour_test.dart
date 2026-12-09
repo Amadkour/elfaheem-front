@@ -185,8 +185,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('admin.user_delete')));
       await pumpFrames(tester, 5);
       expect(find.textContaining('سارة أحمد 1'), findsWidgets);
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.descendant(of: find.byType(AlertDialog), matching: find.textContaining('سارة أحمد 1')), findsOneWidget);
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.descendant(of: find.byType(Dialog), matching: find.textContaining('سارة أحمد 1')), findsOneWidget);
       await tester.tap(find.text('exam_cancel'.tr));
       await pumpFrames(tester, 5);
       expect(api.calls.where((c) => c.method == 'DELETE'), isEmpty);
