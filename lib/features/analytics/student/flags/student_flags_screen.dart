@@ -98,10 +98,10 @@ class _ViewState extends State<_View> {
       title: empty
           ? 'sc_review_empty_title'.tr
           : appDigits(countText(total,
-              ar1: 'سؤال واحد يستاهل نظرة',
-              ar2: 'سؤالان يستاهلون نظرة',
-              arFew: '{n} أسئلة تستاهل نظرة',
-              arMany: '{n} سؤال تستاهل نظرة',
+              ar1: 'سؤال واحد يستحق نظرة',
+              ar2: 'سؤالان يستحقان نظرة',
+              arFew: '{n} أسئلة تستحق نظرة',
+              arMany: '{n} سؤالًا يستحق نظرة',
               en1: '1 question worth a look',
               en: '{n} questions worth a look')),
       subtitle: empty ? 'sc_review_empty_sub'.tr : (widget.courseTitle ?? (wide ? 'sc_review_sub'.tr : null)),
