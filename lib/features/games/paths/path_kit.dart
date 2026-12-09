@@ -114,10 +114,13 @@ class AyahText extends StatelessWidget {
 /// The basmala over a passage that opens a surah: the server's string, centred, read-only, in the Quran role. A
 /// header only: no number, no tap, no highlight, never faded by the hide-words mode.
 class BasmalaHeader extends StatelessWidget {
-  const BasmalaHeader({super.key, required this.text, this.size = 22});
+  const BasmalaHeader({super.key, required this.text, this.size = 22, this.color});
 
   final String text;
   final double size;
+
+  /// The ink on a page of another colour (the Quran reader's page colours); null = the theme's.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +139,7 @@ class BasmalaHeader extends StatelessWidget {
             key: const ValueKey('v5.path.basmala'),
             textDirection: TextDirection.rtl,
             textAlign: TextAlign.center,
-            style: quranTextStyle(size, color: c.textDark),
+            style: quranTextStyle(size, color: color ?? c.textDark),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.xl),

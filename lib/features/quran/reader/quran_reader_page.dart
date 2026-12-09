@@ -3,7 +3,8 @@
 //   QuranReaderPage   loads the passage, the reciters (GET /games/reciters) and, on the first Play, the same passage with
 //                     the reciter's audio; next / previous and the contents switch IN PLACE, never a second reader
 //   QuranReaderView   plain values + a PathPlayer: the hero, the tools card (reciter, text size) riding up over it, the
-//                     text card, then the audio bar
+//                     text card, then the audio bar. Focus: only the page, full screen; a tap shows the controls.
+//                     The page wears one of four colours (QuranPaper)
 //
 // HARD RULE (hubs/quran_hub.dart): the text is drawn by `AyahText` exactly as the server sends it and by nothing else;
 // the ayah's number is a drawn mark. The answer's `basmala` stands above an ayah with `basmala: true`, and the source is
@@ -15,7 +16,9 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -35,6 +38,7 @@ import 'package:flutter_education_app/features/hubs/sources_page.dart' show Qura
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/quran/quran_api.dart' show quranOff;
 import 'package:flutter_education_app/features/quran/quran_routes.dart';
+import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistant;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
@@ -65,6 +69,8 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
   late final String? _owner;
   late QuranPlace _place = widget.place;
   int? _step;
+  QuranPaper? _paper;
+  bool _focus = false;
 
   QuranSurahIndex? _index;
   QuranPassage? _passage;
@@ -80,6 +86,7 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
     super.initState();
     _owner = QuranReading.ownerOf(context);
     _step = QuranReading.sizeOf(_owner);
+    _paper = QuranReading.paperOf(_owner);
     _restore();
     if (quranOff()) return;
     _load();
@@ -89,15 +96,35 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
 
   @override
   void dispose() {
+    if (_focus) _chrome(false);
     _player.dispose();
     super.dispose();
+  }
+
+  /// Focus hides the app's own chrome too: the system bars on a phone and the assistant's bubble.
+  void _chrome(bool focus) {
+    focus ? AppAssistant.hide() : AppAssistant.release();
+    if (!kIsWeb) unawaited(SystemChrome.setEnabledSystemUIMode(focus ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge).catchError((Object _) {}));
+  }
+
+  void _setFocus(bool on) {
+    if (on == _focus) return;
+    _chrome(on);
+    setState(() => _focus = on);
+    if (on) showAppNotice('hub_q_focus_hint'.tr);
   }
 
   /// The text size of the last run (the place is the contents page's business, this one was just opened on one).
   Future<void> _restore() async {
     await QuranReading.restore(_owner);
     final s = QuranReading.sizeOf(_owner);
-    if (mounted && _step == null && s != null) setState(() => _step = s);
+    final paper = QuranReading.paperOf(_owner);
+    if (mounted && (_step == null && s != null || _paper == null && paper != null)) {
+      setState(() {
+        _step ??= s;
+        _paper ??= paper;
+      });
+    }
   }
 
   Future<QuranPassage> _read(QuranPlace p, {String? reciter}) => switch (p.by) {
@@ -220,11 +247,17 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
     final p = _passage, e = _error;
     final off = quranOff();
     final pages = _index?.pages ?? 604;
-    return SdArea(
+    return PopScope(
+      // back leaves the focus first, then the page
+      canPop: !_focus,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) _setFocus(false);
+      },
+      child: SdArea(
       area: AppArea.quran,
       child: BasePage(
         width: AppWidth.reading,
-        appBar: ScreenAppBar(
+        appBar: _focus && p != null ? null : ScreenAppBar(
           title: quranPlaceTitle(_place, _index),
           helpPageId: 'quran.reader',
           actions: [
@@ -258,6 +291,13 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
                                 QuranReading.keepSize(_owner, s);
                                 setState(() => _step = s);
                               },
+                              paper: _paper,
+                              onPaper: (x) {
+                                QuranReading.keepPaper(_owner, x);
+                                setState(() => _paper = x);
+                              },
+                              focus: _focus,
+                              onFocus: _setFocus,
                               reciters: _reciters,
                               reciter: _reciter,
                               onReciter: _setReciter,
@@ -272,6 +312,7 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
                             )),
         ),
       ),
+      ),
     );
   }
 }
@@ -285,6 +326,10 @@ class QuranReaderView extends StatefulWidget {
     this.index,
     this.sizeStep,
     this.onSize,
+    this.paper,
+    this.onPaper,
+    this.focus = false,
+    this.onFocus,
     this.reciters = const [],
     this.reciter,
     this.onReciter,
@@ -306,6 +351,15 @@ class QuranReaderView extends StatefulWidget {
   /// An index into [QuranTextSize.steps] (null = by the window).
   final int? sizeStep;
   final ValueChanged<int>? onSize;
+
+  /// The page's colour (null = the theme's card).
+  final QuranPaper? paper;
+  final ValueChanged<QuranPaper>? onPaper;
+
+  /// Focus: only the page, full screen. A tap shows the controls (the audio bar, the page colours, the way out)
+  /// and the next tap hides them. [onFocus] null = no focus button.
+  final bool focus;
+  final ValueChanged<bool>? onFocus;
 
   /// Empty = no audio bar.
   final List<GameReciter> reciters;
@@ -339,6 +393,11 @@ class _QuranReaderViewState extends State<QuranReaderView> {
   late int _anchor = _startRow();
   int? _followed;
 
+  /// In focus: whether the controls are on the page.
+  bool _controls = false;
+
+  void _toggleControls() => setState(() => _controls = !_controls);
+
   List<QuranAyah> get _ayat => widget.passage.ayat;
 
   int _startRow() {
@@ -362,6 +421,7 @@ class _QuranReaderViewState extends State<QuranReaderView> {
       old.player.removeListener(_follow);
       widget.player.addListener(_follow);
     }
+    if (old.focus != widget.focus) _controls = false;
   }
 
   @override
@@ -429,14 +489,17 @@ class _QuranReaderViewState extends State<QuranReaderView> {
         final n = _ayat.length;
         // rows: 0 = the top, 1..n = the ayat, n + 1 = the end
         Widget row(int r) {
-          if (r == 0) return _top(side, step);
+          if (r == 0) return w.focus ? const SizedBox(height: AppSpace.md) : _top(side, step);
           if (r == n + 1) return KeyedSubtree(key: _foot, child: _end(side));
           return KeyedSubtree(key: _keys[r - 1] ??= GlobalKey(debugLabel: 'ayah ${r - 1}'), child: _ayah(r - 1, side, QuranTextSize.steps[step]));
         }
 
         final anchor = _anchor.clamp(0, n);
-        return Column(children: [
+        final page = Column(children: [
           Expanded(
+            child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: w.focus ? _toggleControls : null,
             child: NotificationListener<ScrollEndNotification>(
               onNotification: (_) {
                 // the rows take their new place in the next frame
@@ -457,9 +520,42 @@ class _QuranReaderViewState extends State<QuranReaderView> {
                 ],
               ),
             ),
+            ),
           ),
-          if (w.reciters.isNotEmpty) _AudioBar(player: w.player, side: side, wide: wide, busy: w.audioBusy, onPlay: w.onPlay),
+          if (w.reciters.isNotEmpty && (!w.focus || _controls))
+            _AudioBar(player: w.player, side: side, wide: wide, busy: w.audioBusy, onPlay: w.onPlay),
         ]);
+        if (!w.focus) return page;
+        final c = context.colors;
+        // focus: the page's colour fills the screen; the controls come and go with a tap
+        return ColoredBox(
+          key: const ValueKey('quran.read.focus'),
+          color: quranPaperColors(context, w.paper).bg,
+          child: Stack(children: [
+            page,
+            if (_controls)
+              PositionedDirectional(
+                top: AppSpace.xs,
+                end: AppSpace.xs,
+                child: Material(
+                  color: c.cardBg,
+                  shape: StadiumBorder(side: BorderSide(color: c.divider)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (w.onPaper != null) _PaperDots(value: w.paper, onChanged: w.onPaper!),
+                      AppIconButton(
+                        key: const ValueKey('quran.read.focus.exit'),
+                        icon: Icons.fullscreen_exit_rounded,
+                        tooltip: 'hub_q_focus_exit'.tr,
+                        onPressed: w.onFocus == null ? null : () => w.onFocus!(false),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
+        );
       }),
     );
   }
@@ -485,16 +581,26 @@ class _QuranReaderViewState extends State<QuranReaderView> {
       hero: AppHero(title: quranPlaceTitle(w.place, w.index ?? QuranSurahIndex(surahs: [?s])), subtitle: facts, wipe: false),
       body: Padding(
         padding: EdgeInsets.fromLTRB(side, 0, side, AppSpace.md),
-        child: _ToolsCard(step: step, onSize: w.onSize, reciters: w.reciters, reciter: w.reciter, onReciter: w.onReciter, onTest: w.onTest, onLearn: w.onLearn),
+        child: _ToolsCard(
+            step: step,
+            onSize: w.onSize,
+            reciters: w.reciters,
+            reciter: w.reciter,
+            onReciter: w.onReciter,
+            onTest: w.onTest,
+            onLearn: w.onLearn,
+            paper: w.paper,
+            onPaper: w.onPaper,
+            onFocus: w.onFocus == null ? null : () => w.onFocus!(true)),
       ),
     );
   }
 
   Widget _ayah(int i, double side, double size) {
-    final c = context.colors;
     final a = _ayat[i];
     final first = i == 0, opens = first || _ayat[i - 1].surah != a.surah;
     final active = widget.player.current == i;
+    final paper = quranPaperColors(context, widget.paper);
     // the surah's name where it opens; a surah's own page names it in the hero
     final info = opens && widget.place.by != QuranReadBy.surah ? _surahInfo(a.surah) : null;
     // the rows join into one card: the first has its upper corners, [_end] its lower ones
@@ -502,8 +608,8 @@ class _QuranReaderViewState extends State<QuranReaderView> {
       padding: EdgeInsets.symmetric(horizontal: side),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: c.cardBg,
-          borderRadius: first ? const BorderRadius.vertical(top: Radius.circular(AppRadius.cardWide)) : null,
+          color: paper.bg,
+          borderRadius: first && !widget.focus ? const BorderRadius.vertical(top: Radius.circular(AppRadius.cardWide)) : null,
         ),
         child: Padding(
           padding: EdgeInsets.fromLTRB(AppSpace.sm, first ? AppSpace.sm : 0, AppSpace.sm, 0),
@@ -513,14 +619,16 @@ class _QuranReaderViewState extends State<QuranReaderView> {
               _SurahPlate(surah: info),
               const SizedBox(height: AppSpace.sm),
             ],
-            if (a.basmala && widget.passage.basmala.isNotEmpty) BasmalaHeader(text: widget.passage.basmala, size: size),
+            if (a.basmala && widget.passage.basmala.isNotEmpty) BasmalaHeader(text: widget.passage.basmala, size: size, color: paper.ink),
             _AyahRow(
               index: i,
               ayah: a,
               size: size,
               active: active,
               playing: active && widget.player.playing,
-              onTap: widget.reciters.isNotEmpty && widget.onPlay != null ? () => widget.onPlay!(i) : null,
+              ink: paper.ink,
+              // in focus a tap is for the controls; the audio bar plays
+              onTap: widget.focus ? _toggleControls : (widget.reciters.isNotEmpty && widget.onPlay != null ? () => widget.onPlay!(i) : null),
             ),
           ]),
         ),
@@ -562,14 +670,27 @@ class _QuranReaderViewState extends State<QuranReaderView> {
 
 /// The reciter, the text size, and the ways to a test and to the notes.
 class _ToolsCard extends StatelessWidget {
-  const _ToolsCard({required this.step, this.onSize, required this.reciters, this.reciter, this.onReciter, this.onTest, this.onLearn});
+  const _ToolsCard({
+    required this.step,
+    this.onSize,
+    required this.reciters,
+    this.reciter,
+    this.onReciter,
+    this.onTest,
+    this.onLearn,
+    this.paper,
+    this.onPaper,
+    this.onFocus,
+  });
 
   final int step;
   final ValueChanged<int>? onSize;
   final List<GameReciter> reciters;
   final String? reciter;
   final ValueChanged<String>? onReciter;
-  final VoidCallback? onTest, onLearn;
+  final VoidCallback? onTest, onLearn, onFocus;
+  final QuranPaper? paper;
+  final ValueChanged<QuranPaper>? onPaper;
 
   @override
   Widget build(BuildContext context) {
@@ -611,9 +732,19 @@ class _ToolsCard extends StatelessWidget {
           const SizedBox(height: AppSpace.xs),
           Text('hub_q_listen_hint'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
         ],
-        if (onTest != null || onLearn != null) ...[
+        if (onPaper != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          Row(children: [
+            Expanded(child: Text('hub_q_paper'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark))),
+            _PaperDots(value: paper, onChanged: onPaper!),
+          ]),
+        ],
+        if (onTest != null || onLearn != null || onFocus != null) ...[
           const SizedBox(height: AppSpace.sm),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            if (onFocus != null)
+              AppButton.secondary(
+                  key: const ValueKey('quran.read.focus.on'), label: 'hub_q_focus'.tr, icon: Icons.fullscreen_rounded, size: AppButtonSize.sm, onPressed: onFocus),
             if (onTest != null)
               AppButton.secondary(
                   key: const ValueKey('quran.read.test'), label: 'hub_q_test'.tr, icon: Icons.quiz_outlined, size: AppButtonSize.sm, onPressed: onTest),
@@ -628,6 +759,47 @@ class _ToolsCard extends StatelessWidget {
         ],
       ]),
     );
+  }
+}
+
+/// The four page colours as round swatches; the picked one wears the area's ring.
+class _PaperDots extends StatelessWidget {
+  const _PaperDots({required this.value, required this.onChanged});
+  final QuranPaper? value;
+  final ValueChanged<QuranPaper> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = AppAreaScope.of(context).tone;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (final p in QuranPaper.values)
+        Semantics(
+          button: true,
+          selected: p == value,
+          label: 'hub_q_paper_${p.name}'.tr,
+          excludeSemantics: true,
+          child: InkResponse(
+            key: ValueKey('quran.read.paper.${p.name}'),
+            onTap: () => onChanged(p),
+            radius: AppTouch.min / 2,
+            child: SizedBox.square(
+              dimension: AppTouch.min,
+              child: Center(
+                child: Container(
+                  width: AppIconSize.lg,
+                  height: AppIconSize.lg,
+                  decoration: BoxDecoration(
+                    color: quranPaperColors(context, p).bg,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: p == value ? tone.color : c.divider, width: p == value ? AppBorder.strong : AppBorder.line),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ]);
   }
 }
 
@@ -656,12 +828,15 @@ class _SurahPlate extends StatelessWidget {
 }
 
 class _AyahRow extends StatelessWidget {
-  const _AyahRow({required this.index, required this.ayah, required this.size, required this.active, required this.playing, this.onTap});
+  const _AyahRow({required this.index, required this.ayah, required this.size, required this.active, required this.playing, this.ink, this.onTap});
 
   final int index;
   final QuranAyah ayah;
   final double size;
   final bool active, playing;
+
+  /// The ink of the page's colour (null = the theme's).
+  final Color? ink;
   final VoidCallback? onTap;
 
   @override
@@ -693,7 +868,7 @@ class _AyahRow extends StatelessWidget {
               border: Border.all(color: playing ? tone.color : tone.color.withValues(alpha: 0), width: AppBorder.strong),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              AyahText(ayah: quranPathAyah(a), size: size, color: active ? appInkOn(context, c.textDark, tone.tint) : null),
+              AyahText(ayah: quranPathAyah(a), size: size, color: active ? appInkOn(context, c.textDark, tone.tint) : ink),
               if (a.sajda != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpace.xs),

@@ -141,11 +141,13 @@ Future<void> _tap(WidgetTester t, String key) async {
   await _frames(t);
 }
 
-Widget _reader(QuranPlace place, String key, {bool audio = true, ValueChanged<QuranPlace>? onGo, ValueChanged<QuranAyah>? onStopped, ValueChanged<int>? onPlay}) =>
-    _ReaderHost(place, _passage(key), audio, onGo, onStopped, onPlay);
+Widget _reader(QuranPlace place, String key, {bool audio = true, ValueChanged<QuranPlace>? onGo, ValueChanged<QuranAyah>? onStopped, ValueChanged<int>? onPlay, bool focus = false, QuranPaper? paper}) =>
+    _ReaderHost(place, _passage(key), audio, onGo, onStopped, onPlay, focus: focus, paper: paper);
 
 class _ReaderHost extends StatefulWidget {
-  const _ReaderHost(this.place, this.passage, this.audio, this.onGo, this.onStopped, this.onPlay);
+  const _ReaderHost(this.place, this.passage, this.audio, this.onGo, this.onStopped, this.onPlay, {this.focus = false, this.paper});
+  final bool focus;
+  final QuranPaper? paper;
   final QuranPlace place;
   final QuranPassage passage;
   final bool audio;
@@ -160,6 +162,8 @@ class _ReaderHost extends StatefulWidget {
 class _ReaderHostState extends State<_ReaderHost> {
   late final _player = PathPlayer()..load([for (final a in widget.passage.ayat) quranPathAyah(a)]);
   int? _step;
+  late bool _focus = widget.focus;
+  late QuranPaper? _paper = widget.paper;
 
   @override
   void dispose() {
@@ -175,6 +179,10 @@ class _ReaderHostState extends State<_ReaderHost> {
         player: _player,
         sizeStep: _step,
         onSize: (s) => setState(() => _step = s),
+        paper: _paper,
+        onPaper: (x) => setState(() => _paper = x),
+        focus: _focus,
+        onFocus: (x) => setState(() => _focus = x),
         reciters: widget.audio ? _reciters : const [],
         reciter: 'a',
         onReciter: (_) {},
@@ -382,6 +390,29 @@ void main() {
       await expectNoLayoutErrors(t, () => _reader(const QuranPlace.surah(112), 'surah_112'));
       await expectNoLayoutErrors(t, () => _reader(const QuranPlace.page(604), 'page_604', audio: false));
       await expectNoLayoutErrors(t, () => _reader(const QuranPlace.surah(67, ayah: 20), 'surah_67'));
+      // focus, and every page colour
+      await expectNoLayoutErrors(t, () => _reader(const QuranPlace.surah(112), 'surah_112', focus: true, paper: QuranPaper.dark));
+      for (final x in QuranPaper.values) {
+        await expectNoLayoutErrors(t, () => _reader(const QuranPlace.page(604), 'page_604', paper: x));
+      }
+    });
+
+    testWidgets('focus: only the page; a tap shows the controls, the colours change the page and never the text', (t) async {
+      await _pump(t, _reader(const QuranPlace.surah(112), 'surah_112'), size: const Size(390, 2400));
+      final before = [for (final x in t.widgetList<AyahText>(find.byType(AyahText))) x.ayah.text];
+      expect(find.byKey(const ValueKey('quran.read.focus')), findsNothing);
+      await _tap(t, 'quran.read.focus.on');
+      expect(find.byKey(const ValueKey('quran.read.focus')), findsOneWidget);
+      expect(find.byKey(const ValueKey('quran.read.reciter')), findsNothing, reason: 'the tools are gone');
+      expect(find.byKey(const ValueKey('quran.read.audio')), findsNothing, reason: 'the controls wait for a tap');
+      await _tap(t, 'quran.read.ayah.0');
+      expect(find.byKey(const ValueKey('quran.read.audio')), findsOneWidget);
+      await _tap(t, 'quran.read.paper.dark');
+      await _tap(t, 'quran.read.paper.cream');
+      expect([for (final x in t.widgetList<AyahText>(find.byType(AyahText))) x.ayah.text], before);
+      await _tap(t, 'quran.read.focus.exit');
+      expect(find.byKey(const ValueKey('quran.read.focus')), findsNothing);
+      expect(find.byKey(const ValueKey('quran.read.focus.on')), findsOneWidget);
     });
 
     testWidgets('the text is the answer\'s, character for character, with its basmalas and its source', (t) async {

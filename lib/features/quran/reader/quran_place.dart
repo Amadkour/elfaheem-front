@@ -7,8 +7,9 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/offline/sync/read_cache.dart';
 import 'package:flutter_education_app/core/plural.dart';
@@ -95,7 +96,8 @@ abstract final class QuranReading {
   static String? _owner;
   static QuranPlace? _place;
   static int? _size;
-  static const _placeKey = 'quran.last_read', _sizeKey = 'quran.text_size';
+  static QuranPaper? _paper;
+  static const _placeKey = 'quran.last_read', _sizeKey = 'quran.text_size', _paperKey = 'quran.paper';
 
   /// Brings back what [owner] left before the app was closed. What happened in this run is newer and stays.
   static Future<void> restore(String? owner) async {
@@ -103,9 +105,12 @@ abstract final class QuranReading {
     final cache = ReadCache.instance;
     final place = QuranPlace.from((await cache.get(_placeKey))?.body);
     final size = hubIntN(hubMap((await cache.get(_sizeKey))?.body)['step']);
-    if (place == null && size == null) return;
+    final kept = hubMap((await cache.get(_paperKey))?.body)['paper'];
+    final paper = QuranPaper.values.where((x) => x.name == kept).firstOrNull;
+    if (place == null && size == null && paper == null) return;
     _own(owner);
     _place ??= place;
+    _paper ??= paper;
     if (size != null && size >= 0 && size < QuranTextSize.steps.length) _size ??= size;
   }
 
@@ -125,6 +130,7 @@ abstract final class QuranReading {
     _owner = owner;
     _place = null;
     _size = null;
+    _paper = null;
   }
 
   static QuranPlace? placeOf(String? owner) => owner != null && owner == _owner ? _place : null;
@@ -146,11 +152,22 @@ abstract final class QuranReading {
     unawaited(ReadCache.instance.put(_sizeKey, {'step': step}));
   }
 
+  /// The page colour the person picked; null = the theme's own card.
+  static QuranPaper? paperOf(String? owner) => owner != null && owner == _owner ? _paper : null;
+
+  static void keepPaper(String? owner, QuranPaper paper) {
+    if (owner == null) return;
+    _own(owner);
+    _paper = paper;
+    unawaited(ReadCache.instance.put(_paperKey, {'paper': paper.name}));
+  }
+
   @visibleForTesting
   static void clear() {
     _owner = null;
     _place = null;
     _size = null;
+    _paper = null;
   }
 }
 
@@ -158,4 +175,24 @@ abstract final class QuranReading {
 abstract final class QuranTextSize {
   static const List<double> steps = [18, 22, 26, 30, 36];
   static const int phone = 1, wide = 2;
+}
+
+/// The colour of the mushaf's page: light, dark and two between them (a warm cream and a dim page). Only the page
+/// and the ink change; the text is the server's, character for character.
+enum QuranPaper { light, cream, dusk, dark }
+
+/// [paper]'s page colour and the ink on it, made from the theme's own colours (no fixed colour: a dark theme's light
+/// page is its light ink). null = the theme's card with the theme's ink.
+({Color bg, Color? ink}) quranPaperColors(BuildContext context, QuranPaper? paper) {
+  final c = context.colors;
+  if (paper == null) return (bg: c.cardBg, ink: null);
+  final lightCard = c.cardBg.computeLuminance() >= c.textDark.computeLuminance();
+  final lt = lightCard ? c.cardBg : c.textDark, dk = lightCard ? c.textDark : c.cardBg;
+  final deep = HSLColor.fromColor(dk);
+  return switch (paper) {
+    QuranPaper.light => (bg: lt, ink: dk),
+    QuranPaper.cream => (bg: Color.alphaBlend(c.kit.wood.light.withValues(alpha: .40), lt), ink: dk),
+    QuranPaper.dusk => (bg: Color.lerp(lt, dk, .72)!, ink: Color.lerp(lt, dk, .05)),
+    QuranPaper.dark => (bg: deep.withLightness(deep.lightness * .5).toColor(), ink: Color.lerp(lt, dk, .12)),
+  };
 }
