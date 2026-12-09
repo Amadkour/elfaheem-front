@@ -37,7 +37,8 @@ int homeRoadAt(List<RmCourse> steps) {
 
 /// The road of a student who has no journey yet (home v2: the roadmap is always drawn): the courses they study,
 /// one station each in the order given (the first unfinished one is where they are); with no course at all,
-/// three starting stations (pick your interests · start a first course · keep going), station ids below zero.
+/// three starting stations (pick your interests · start a first course · keep going), station ids below zero; one
+/// or two courses are followed by "Add your next course" · "Keep going".
 /// [courses] is (id, Arabic name, English name, percent). Pure.
 Journey homeStarterJourney(List<(int, String, String, double)> courses, {int max = 6}) {
   if (courses.isEmpty) {
@@ -49,7 +50,8 @@ Journey homeStarterJourney(List<(int, String, String, double)> courses, {int max
   }
   final shown = courses.take(max).toList();
   var at = shown.indexWhere((x) => x.$4 < 100);
-  if (at < 0) at = shown.length - 1;
+  // every course finished: the student stands at the first station after them, when there is one
+  if (at < 0) at = shown.length < 3 ? shown.length : shown.length - 1;
   final steps = [
     for (final (i, x) in shown.indexed)
       RmCourse(
@@ -61,6 +63,10 @@ Journey homeStarterJourney(List<(int, String, String, double)> courses, {int max
         current: i == at,
         kind: 'continue',
       ),
+    // one or two courses are not a road yet: what comes after them closes it (stations below zero, never opened)
+    if (shown.length < 3)
+      for (final (i, k) in const ['hv2_road_more', 'hv2_road_s3'].take(4 - shown.length).indexed)
+        RmCourse(id: -(i + 1), nameAr: k.tr, nameEn: k.tr, state: RmState.notStarted, current: shown.length + i == at, kind: 'start'),
   ];
   return Journey(source: 'starter', next: steps[at], done: steps.where((x) => x.done).length, total: steps.length, steps: steps);
 }

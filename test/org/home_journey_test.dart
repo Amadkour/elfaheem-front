@@ -164,6 +164,10 @@ void main() {
     expect((blank.steps.length, blank.next.id), (3, -1));
     final mine = homeStarterJourney(const [(7, 'أ', 'A', 100.0), (8, 'ب', 'B', 20.0), (9, 'ج', 'C', 0.0)]);
     expect((mine.next.id, mine.done, mine.steps.first.done), (8, 1, true));
+    // one course is not a road yet: two stations follow it; finished, the student stands on the first of them
+    final one = homeStarterJourney(const [(7, 'أ', 'A', 10.0)]);
+    expect((one.steps.length, one.next.id, one.steps.last.id), (3, 7, -2));
+    expect(homeStarterJourney(const [(7, 'أ', 'A', 100.0)]).next.id, -1);
     // recommendations off, Organization mode, or no hint: nothing
     AppConfig.disableList = [kRoadmapRecsKey];
     expect(homeJourneyInvite(home.journeyHint), isFalse);
