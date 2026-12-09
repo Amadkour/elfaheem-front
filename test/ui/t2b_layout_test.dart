@@ -143,4 +143,22 @@ void main() {
   testWidgets('messages hero', (t) async {
     await expectNoLayoutErrors(t, () => _scroll(T2bChatHero(hub: ChatHub.instance, onNewChat: () {})));
   });
+
+  testWidgets('hero pills: the selected one is scrolled into view', (t) async {
+    t.view.physicalSize = const Size(390, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    Future<void> pump(int index) async {
+      await t.pumpWidget(layoutHost(_scroll(T2bHeroPills(index: index, onChanged: (_) {}, items: [
+        for (var i = 0; i < 6; i++) T2bPill('سجل الشهادات $i', icon: Icons.groups_outlined),
+      ])), scale: 1));
+      await t.pumpAndSettle();
+    }
+
+    for (final index in [5, 0, 3]) {
+      await pump(index);
+      final r = t.getRect(find.text('سجل الشهادات $index'));
+      expect(r.left >= 0 && r.right <= 390, isTrue, reason: '$index at $r');
+    }
+  });
 }

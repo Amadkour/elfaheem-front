@@ -6,7 +6,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_async.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppField, AppFieldLabel, AppLoadingShape, AppLoadingState, AppTabItem, AppTabs, AppWidth;
+import 'package:flutter_education_app/design/app_kit.dart' show AppField, AppFieldLabel, AppTile, AppLoadingShape, AppLoadingState, AppTabItem, AppTabs, AppWidth;
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_number_field.dart';
@@ -30,7 +30,6 @@ import 'sup/sup_kit.dart';
 import 'sup/sup_parts_d.dart' show SupConsequence, SupGrid, SupPanel, showSupConfirm;
 import 'sup/sup_parts_fin.dart';
 import 'sup/sup_parts_i.dart' show SupCountTile;
-import 'package:flutter_education_app/core/display/app_fonts.dart';
 
 class AdminSubscriptionsPage extends StatelessWidget {
   const AdminSubscriptionsPage({super.key});
@@ -169,16 +168,12 @@ class _PlanRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = context.read<AdminSubscriptionsProvider>();
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(plan.code == 'yearly' ? Icons.calendar_month_rounded : Icons.calendar_today_rounded, color: c.primary),
-      title: Text(plan.name, style: TextStyle(fontFamily: AppFonts.family, fontWeight: FontWeight.w700, color: c.textDark)),
-      subtitle: Text(
-        plan.price <= 0
-            ? 'admin_free'.tr
-            : '${money(plan.price, plan.currency)} • ${plan.durationDays} ${'admin_days'.tr}',
-        style: AppType.meta(context).copyWith(color: c.textMedium),
-      ),
+    return AppTile(
+      icon: plan.code == 'yearly' ? Icons.calendar_month_rounded : Icons.calendar_today_rounded,
+      title: plan.name,
+      subtitle: plan.price <= 0
+          ? 'admin_free'.tr
+          : '${money(plan.price, plan.currency)} • ${plan.durationDays} ${'admin_days'.tr}',
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         AppSwitch(
           value: plan.isActive,

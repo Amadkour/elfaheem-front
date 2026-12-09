@@ -46,7 +46,7 @@ these changes and their reasons.
 
 ## Dialect (landing v2)
 
-The landing speaks NextBrain's Egyptian voice (إيه، فين، دلوقتي، عايز، كتير، اتنين، مش …); the reference's Saudi wording
+The landing speaks NextBrain's polite standard Arabic (owner 2026-12-08: no Egyptian or Saudi dialect); the reference's Saudi wording
 (وش، وين، الحين، تبي، زين، لين، هالمادة …) is not used anywhere. Claims the reference makes for its own product and
 NextBrain does not promise were rewritten to what the platform does: no fixed class length or group size (each course
 page states its own), no "we change the teacher at once, free", no monthly payout or degree + two years rule, the

@@ -738,19 +738,16 @@ class _GovItemScreenState extends State<GovItemScreen> {
     if (!r.ok) {
       if (r.code == 'already_decided') {
         final d = Decision.from(r.detail['decision']);
-        await showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.block)),
-            title: Text(t('صدر القرار بالفعل', 'Already decided'), style: AppType.section(ctx)),
-            content: Text(
-              d == null
-                  ? govCodeTexts()['already_decided']!
-                  : '${d.by?.name ?? t('شخص آخر', 'Someone else')} ${d.outcome == 'approved' ? t('اعتمد', 'approved') : t('رفض', 'rejected')} ${t('المعاملة', 'the item')}${d.at == null ? '' : ' · ${govWhen(d.at)}'}${(d.note ?? '').isEmpty ? '' : '\n${d.note}'}',
-              style: AppType.row(ctx).copyWith(height: 1.5),
-            ),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('حسناً', 'OK')))],
+        await showAppDialog<void>(
+          context,
+          title: t('صدر القرار بالفعل', 'Already decided'),
+          icon: Icons.gavel_rounded,
+          body: Text(
+            d == null
+                ? govCodeTexts()['already_decided']!
+                : '${d.by?.name ?? t('شخص آخر', 'Someone else')} ${d.outcome == 'approved' ? t('اعتمد', 'approved') : t('رفض', 'rejected')} ${t('المعاملة', 'the item')}${d.at == null ? '' : ' · ${govWhen(d.at)}'}${(d.note ?? '').isEmpty ? '' : '\n${d.note}'}',
           ),
+          actions: [AppButton.primary(label: t('حسناً', 'OK'), onPressed: () => Navigator.pop(context))],
         );
       } else if (r.code == 'stale_version') {
         appToast(govCodeTexts()['stale_version']!, error: true);

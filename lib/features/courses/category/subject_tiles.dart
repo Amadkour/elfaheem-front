@@ -19,6 +19,17 @@ import 'package:flutter_education_app/features/courses/category/categories_provi
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf;
 import 'package:flutter_education_app/features/courses/course_filters.dart' show courseCountText;
 
+/// The glyph of a subject by its own name: a tile whose colour was only borrowed (History on the chemistry tone) must
+/// not borrow the flask with it.
+IconData subjectNameIcon(String name) {
+  final n = name.toLowerCase();
+  bool has(List<String> xs) => xs.any(n.contains);
+  if (has(['تاريخ', 'history'])) return Icons.history_edu_rounded;
+  if (has(['جغراف', 'geograph', 'اجتماعي', 'social'])) return Icons.public_rounded;
+  if (n.trim() == 'العلوم' || n.trim() == 'علوم' || n.trim() == 'science') return Icons.science_rounded;
+  return courseSubjectIcon(courseSubjectKeyOf(name));
+}
+
 class SubjectTile extends StatelessWidget {
   const SubjectTile({super.key, required this.name, this.count, this.onTap, this.index = 0, this.toneKey, this.tinted = false});
 
@@ -43,7 +54,7 @@ class SubjectTile extends StatelessWidget {
     final c = context.colors;
     final key = toneKey ?? courseSubjectKeyOf(name);
     final s = c.kit.subject(key);
-    final icon = courseSubjectIcon(key);
+    final icon = subjectNameIcon(name);
     final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
     if (tinted) return _tinted(context, s, icon, radius);
     return AppDeal(

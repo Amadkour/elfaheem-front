@@ -7,6 +7,7 @@
 // Colours come from the theme (context.colors), so light / dark and the admin palette follow. Logic is unchanged.
 library;
 
+import 'package:flutter_education_app/features/profile/components/photo_source_sheet.dart';
 import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart';
@@ -1575,44 +1576,9 @@ class _AddImageButton extends StatelessWidget {
     );
   }
 
-  void _show(BuildContext context) {
-    final c = context.colors;
-    showAppModalSheet(
-      useSafeArea: true,
-      context: context,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            // The browser file picker already covers "gallery" on web.
-            if (!kIsWeb)
-              _option(context, Icons.photo_library_rounded, c.primaryGradient,
-                  'pick_from_gallery'.tr, onPickGallery),
-            if (!kIsWeb)
-              _option(context, Icons.camera_alt_rounded, c.goldCharcoalGradient,
-                  'take_photo'.tr, onPickCamera),
-            _option(context, Icons.folder_open_rounded, c.tealGradient,
-                'browse_file_pdf_or_image'.tr, onPickFile),
-          ]),
-        ),
-      ),
-    );
-  }
+  void _show(BuildContext context) =>
+      showPhotoSourceSheet(context, onGallery: onPickGallery, onCamera: onPickCamera, onFile: onPickFile);
 
-  Widget _option(BuildContext context, IconData icon, LinearGradient g, String label,
-      VoidCallback onTap) {
-    final c = context.colors;
-    return ListTile(
-      minTileHeight: AppTouch.primary,
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-      leading: _GradIcon(icon: icon, gradient: g),
-      title: Text(label, style: AppType.row(context).copyWith(color: c.textDark)),
-      onTap: () {
-        Navigator.pop(context);
-        onTap();
-      },
-    );
-  }
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
