@@ -9,6 +9,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/marks/mark_templates_api.dart';
 import 'package:flutter_education_app/features/exams/marks/templates/mark_strip.dart';
 import 'package:flutter_education_app/features/exams/marks/templates/mark_template_common.dart';
+import '../../hub/tea_sections.dart';
 
 class MarkFieldForm extends StatefulWidget {
   const MarkFieldForm({
@@ -94,7 +95,7 @@ class _MarkFieldFormState extends State<MarkFieldForm> {
       if (f.guess != null && f.conf != null && f.type != FieldType.unset)
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.xs),
-          child: Text(t('تخمين الكاشف: ${_guessLabel(f.guess)} (${pct(f.conf!)})', 'Detector guess: ${_guessLabel(f.guess)} (${pct(f.conf!)})'), style: AppType.meta(context)),
+          child: Text(teaDigits(t('تخمين الكاشف: ${_guessLabel(f.guess)} (${pct(f.conf!)})', 'Detector guess: ${_guessLabel(f.guess)} (${pct(f.conf!)})')), style: AppType.meta(context)),
         ),
       Padding(
         padding: const EdgeInsets.only(bottom: AppSpace.sm),
@@ -114,7 +115,7 @@ class _MarkFieldFormState extends State<MarkFieldForm> {
       for (final i in widget.issues)
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.xs),
-          child: AppBanner(icon: i.error ? Icons.error_outline_rounded : Icons.warning_amber_rounded, text: i.text, color: i.error ? c.danger : c.warning),
+          child: TeaBanner(icon: i.error ? Icons.error_outline_rounded : Icons.warning_amber_rounded, text: i.text, color: i.error ? c.danger : c.warning),
         ),
     ]);
   }
@@ -232,12 +233,7 @@ class _MarkFieldFormState extends State<MarkFieldForm> {
         slider(t('هامش البحث عن الخط في الصورة', 'How far to look for the line in a photo'), 'search', strip.search, 0, 0.15, (v) => strip.copyWith(search: v)),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            key: const ValueKey('mk.strip.flip'),
-            onPressed: () => widget.onChanged(f.copyWith(strip: strip.flipped())),
-            icon: const Icon(Icons.swap_vert_rounded),
-            label: Text(t('الكتابة على الجهة الأخرى من الخط', 'The writing is on the other side of the line')),
-          ),
+          child: AppButton.link(key: const ValueKey('mk.strip.flip'), label: t('الكتابة على الجهة الأخرى من الخط', 'The writing is on the other side of the line'), icon: Icons.swap_vert_rounded, onPressed: () => widget.onChanged(f.copyWith(strip: strip.flipped()))),
         ),
       ],
     ]);

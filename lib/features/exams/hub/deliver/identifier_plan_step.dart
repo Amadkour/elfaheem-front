@@ -21,6 +21,7 @@ import 'package:flutter_education_app/features/data_lab/data_lab_saver_io.dart' 
 import 'package:flutter_education_app/features/exams/exam_paper_bands.dart' show kPaperMaxIdentifiers;
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart';
 import 'package:flutter_education_app/features/exams/hub/deliver/deliver_logic.dart';
+import '../tea_sections.dart';
 
 void _notice(String m, {bool error = false}) => showAppNotice(m, error: error);
 
@@ -252,13 +253,13 @@ class _IdentifierPlanStepState extends State<IdentifierPlanStep> {
   Widget build(BuildContext context) {
     if (_off) return const SizedBox.shrink();
     if (widget.courseId == null) {
-      return AppBanner(
+      return TeaBanner(
           icon: Icons.link_off_rounded,
           text: t('هذا الاختبار غير مرتبط بمقرر، فلا يوجد طلاب لنطبع أسماءهم. يمكنك المتابعة والطباعة بنسخ فارغة.',
               'This exam is not linked to a course, so there are no students to print names for. You can continue and print blank copies.'));
     }
     if (_loading) return const AppListSkeleton(items: 4, withAvatar: false);
-    if (_error != null) return AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: context.colors.danger);
+    if (_error != null) return TeaBanner(icon: Icons.error_outline_rounded, text: _error!, color: context.colors.danger);
     return IdentifierPlanBody(
       options: _options,
       printed: _printed,
@@ -397,11 +398,11 @@ class IdentifierSelectedTile extends StatelessWidget {
     final isName = option.choice.source == 'name';
     final missing = cov == null || cov.unreadable || isName ? 0 : cov.missingCount;
     final tone = cov == null || cov.unreadable || isName ? c.textLight : (missing == 0 ? c.success : c.warning);
-    return AppCard(
+    return TeaBox(
       padding: const EdgeInsets.all(AppSpace.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(matching ? Icons.verified_rounded : Icons.badge_outlined, size: AppIconSize.lg, color: matching ? c.primary : c.textMedium),
+          Icon(matching ? Icons.verified_rounded : Icons.badge_outlined, size: AppIconSize.lg, color: matching ? AppAreaScope.of(context).ink : c.textMedium),
           const SizedBox(width: AppSpace.xs),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -411,12 +412,12 @@ class IdentifierSelectedTile extends StatelessWidget {
                   matching
                       ? t('نطابق به الورقة مع صاحبها', 'Sheets are matched on this')
                       : (recommended ? t('الأنسب للمطابقة', 'Best for matching') : t('يُطبع فقط', 'Printed only')),
-                  style: AppType.meta(context).copyWith(color: matching ? appInk(context, c.primary) : c.textLight)),
+                  style: AppType.meta(context).copyWith(color: matching ? appInk(context, AppAreaScope.of(context).ink) : c.textLight)),
               if (!matching)
                 InkWell(
                   key: ValueKey('ident.match.${option.choice.id}'),
                   onTap: onMatch,
-                  child: Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs), child: Text(t('استخدمه للمطابقة', 'Match on this'), style: AppType.meta(context).copyWith(color: appInk(context, c.primary), fontWeight: FontWeight.w600))),
+                  child: Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs), child: Text(t('استخدمه للمطابقة', 'Match on this'), style: AppType.meta(context).copyWith(color: appInk(context, AppAreaScope.of(context).ink), fontWeight: FontWeight.w600))),
                 ),
             ]),
           ),
@@ -435,7 +436,7 @@ class IdentifierSelectedTile extends StatelessWidget {
             if (missing > 0 && cov.missingNames.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpace.xxs),
-                child: Text(t('ينقص: ${namesText(cov.missingNames)}', 'Missing: ${namesText(cov.missingNames)}'), style: AppType.meta(context).copyWith(height: 1.4)),
+                child: Text(teaDigits(t('ينقص: ${namesText(cov.missingNames)}', 'Missing: ${namesText(cov.missingNames)}')), style: AppType.meta(context).copyWith(height: 1.4)),
               ),
           ],
         ],
@@ -464,7 +465,7 @@ class IdentifierPaperPreview extends StatelessWidget {
     Widget cell(String label, String value) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 6),
           child: Text.rich(TextSpan(children: [
-            TextSpan(text: '$label: ', style: AppType.meta(context).copyWith(color: PaperInk.muted)),
+            TextSpan(text: teaDigits('$label: '), style: AppType.meta(context).copyWith(color: PaperInk.muted)),
             TextSpan(text: value.isEmpty ? '________' : value, style: AppType.meta(context).copyWith(color: PaperInk.text, fontWeight: FontWeight.w600)),
           ]), maxLines: 1, overflow: TextOverflow.ellipsis),
         );
@@ -522,31 +523,11 @@ class _NewIdentifierFormState extends State<NewIdentifierForm> {
       final on = _way == w;
       return Padding(
         padding: const EdgeInsets.only(bottom: AppSpace.xs),
-        child: InkWell(
-          key: ValueKey('ident.way.${w.name}'),
-          borderRadius: AppRadius.cardAll,
-          onTap: () => setState(() => _way = w),
-          child: Container(
-            padding: const EdgeInsets.all(AppSpace.sm),
-            decoration: BoxDecoration(
-                borderRadius: AppRadius.cardAll, border: Border.all(color: on ? c.primary : c.divider, width: on ? 1.5 : 1), color: on ? c.primaryWash : null),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(icon, color: on ? c.primary : c.textMedium, size: 20),
-              const SizedBox(width: AppSpace.xs),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: AppType.bodyStrong(context)),
-                  const SizedBox(height: 2),
-                  Text(body, style: AppType.meta(context).copyWith(height: 1.4)),
-                ]),
-              ),
-            ]),
-          ),
-        ),
+        child: TeaOption(key: ValueKey('ident.way.${w.name}'), inline: true, muted: false, icon: icon, title: title, hint: body, selected: on, onTap: () => setState(() => _way = w)),
       );
     }
 
-    return AppSheetContent(title: t('معرّف جديد', 'New identifier'), children: [
+    return AppSheetContent(icon: Icons.badge_outlined, title: t('معرّف جديد', 'New identifier'), children: [
       AppField(controller: _label, label: t('الاسم الظاهر على الورقة', 'Name shown on the paper'), hint: t('مثال: رقم الجلوس', 'For example: Seat number'), onChanged: (_) => setState(() {})),
       const SizedBox(height: AppSpace.md),
       way(IdFillWay.ask, Icons.campaign_rounded, t('اطلب من الطلاب', 'Ask the students'),
@@ -576,7 +557,7 @@ class RosterGrid extends StatelessWidget {
         itemCount: rows.length,
         itemExtent: 56,
         itemBuilder: (_, i) => Row(children: [
-          SizedBox(width: 30, child: Text('${i + 1}', style: AppType.meta(context).copyWith(color: c.textLight))),
+          SizedBox(width: 30, child: Text(teaDigits('${i + 1}'), style: AppType.meta(context).copyWith(color: c.textLight))),
           Expanded(flex: 3, child: Text(rows[i].name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context))),
           const SizedBox(width: AppSpace.xs),
           Expanded(
@@ -636,7 +617,7 @@ class _IdentifierRosterSheetState extends State<IdentifierRosterSheet> {
   @override
   Widget build(BuildContext context) {
     final h = MediaQuery.of(context).size.height;
-    return AppSheetContent(title: widget.option.label, children: [
+    return AppSheetContent(icon: Icons.groups_rounded, title: widget.option.label, children: [
       if (widget.rows.isEmpty)
         AppEmpty(icon: Icons.groups_rounded, title: t('لا يوجد طلاب في المقرر بعد', 'There are no students in the course yet'))
       else
@@ -656,7 +637,7 @@ class ImportPreviewCard extends StatelessWidget {
     final c = context.colors;
     Widget stat(String label, int n, Color tone) => Expanded(
           child: Column(children: [
-            Text('$n', style: AppType.figure(context).copyWith(color: tone)),
+            Text(teaDigits('$n'), style: AppType.figure(context).copyWith(color: tone)),
             Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
           ]),
         );
@@ -668,12 +649,12 @@ class ImportPreviewCard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(title, style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
           Text(shown, style: AppType.meta(context).copyWith(height: 1.4)),
-          if (list.length > 5) Text(t('و${list.length - 5} غيرها', 'and ${list.length - 5} more'), style: AppType.meta(context).copyWith(color: c.textLight)),
+          if (list.length > 5) Text(teaDigits(t('و${list.length - 5} غيرها', 'and ${list.length - 5} more')), style: AppType.meta(context).copyWith(color: c.textLight)),
         ]),
       );
     }
 
-    return AppCard(
+    return TeaBox(
       padding: const EdgeInsets.all(AppSpace.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -762,7 +743,7 @@ class _IdentifierImportSheetState extends State<IdentifierImportSheet> {
 
 /// Opens the identifier plan as a sheet (the delivery screen's "Change").
 Future<void> openIdentifierPlanSheet(BuildContext context, {required int examId, required int? courseId}) =>
-    showAppSheet<void>(context, (ctx) => AppSheetContent(title: t('المعرّفات المطبوعة', 'Printed identifiers'), children: [
+    showAppSheet<void>(context, (ctx) => AppSheetContent(icon: Icons.badge_outlined, title: t('المعرّفات المطبوعة', 'Printed identifiers'), children: [
           IdentifierPlanStep(examId: examId, courseId: courseId, onValid: (_) {}),
           const SizedBox(height: AppSpace.sm),
           AppPrimaryButton(label: t('تم', 'Done'), onPressed: () => Navigator.of(ctx).pop()),

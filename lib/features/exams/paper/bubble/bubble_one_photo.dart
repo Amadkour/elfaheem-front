@@ -12,6 +12,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_flow.dart';
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_sheet_view.dart';
+import '../../hub/tea_sections.dart';
 
 /// The one step before the result: take or choose one picture of the sheet.
 class BubbleCaptureCard extends StatelessWidget {
@@ -32,7 +33,7 @@ class BubbleCaptureCard extends StatelessWidget {
     Widget tip(IconData icon, String text) => Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.xs),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, size: AppIconSize.sm, color: c.primary),
+            Icon(icon, size: AppIconSize.sm, color: AppAreaScope.of(context).ink),
             const SizedBox(width: AppSpace.xs),
             Expanded(child: Text(text, style: AppType.body(context).copyWith(color: c.textMedium))),
           ]),
@@ -40,7 +41,7 @@ class BubbleCaptureCard extends StatelessWidget {
     return AppCard(
       padding: const EdgeInsets.all(AppSpace.lg),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Icon(Icons.document_scanner_rounded, size: 56, color: c.primary),
+        const Center(child: AppIconBox(icon: Icons.document_scanner_rounded, size: AppTouch.primary)),
         const SizedBox(height: AppSpace.sm),
         Text(t('صوّر ورقة الإجابة', 'Take one photo of the answer sheet'), style: AppType.headline(context), textAlign: TextAlign.center),
         const SizedBox(height: AppSpace.xxs),
@@ -52,11 +53,11 @@ class BubbleCaptureCard extends StatelessWidget {
         tip(Icons.check_circle_outline_rounded, t('فارغة أو مظلّلة، كلاهما يصلح', 'Empty or already filled, either works')),
         if (issues.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xs),
-          for (final i in issues) ...[AppBanner(icon: Icons.tips_and_updates_rounded, color: c.warning, text: i.text), const SizedBox(height: AppSpace.xs)],
+          for (final i in issues) ...[TeaBanner(icon: Icons.tips_and_updates_rounded, color: c.warning, text: i.text), const SizedBox(height: AppSpace.xs)],
         ],
         if (error != null) ...[
           const SizedBox(height: AppSpace.xs),
-          AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+          TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
         ],
         const SizedBox(height: AppSpace.md),
         if (busy) ...[
@@ -139,19 +140,19 @@ class BubbleResultPanel extends StatelessWidget {
     );
     final checks = <Widget>[
       for (final i in data.issues) ...[
-        AppBanner(icon: Icons.photo_camera_back_rounded, color: c.danger, text: i.text),
+        TeaBanner(icon: Icons.photo_camera_back_rounded, color: c.danger, text: i.text),
         const SizedBox(height: AppSpace.xs),
       ],
       if (data.unsure.isEmpty && data.issues.isEmpty)
-        AppBanner(icon: Icons.verified_rounded, color: c.success, text: t('وجدنا كل شيء بوضوح. راجع الورقة ثم احفظ.', 'Everything was clear. Check the sheet, then save.'))
+        TeaBanner(icon: Icons.verified_rounded, color: c.success, text: t('وجدنا كل شيء بوضوح. راجع الورقة ثم احفظ.', 'Everything was clear. Check the sheet, then save.'))
       else
         for (final u in data.unsure.take(4)) ...[
-          AppBanner(icon: Icons.visibility_rounded, color: c.warning, text: u.text),
+          TeaBanner(icon: Icons.visibility_rounded, color: c.warning, text: u.text),
           const SizedBox(height: AppSpace.xs),
         ],
     ];
     final picked = selectedBlock;
-    final fixes = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final fixes = AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(t('تصحيح بنقرة', 'Fix with one tap'), style: AppType.section(context)),
       const SizedBox(height: AppSpace.xs),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -166,26 +167,27 @@ class BubbleResultPanel extends StatelessWidget {
       ]),
       if (mode != null) ...[
         const SizedBox(height: AppSpace.xs),
-        Text(mode!.hint, style: AppType.meta(context).copyWith(color: c.primary)),
+        Text(mode!.hint, style: AppType.meta(context).copyWith(color: AppAreaScope.of(context).ink)),
       ],
       if (mode == BubbleTapMode.fixOptions && picked != null) ...[
         const SizedBox(height: AppSpace.sm),
         Row(children: [
           Expanded(child: Text(t('عدد الاختيارات في هذه المجموعة', 'Choices in this group'), style: AppType.body(context))),
-          IconButton(tooltip: t('أقل', 'Fewer'), icon: const Icon(Icons.remove_circle_outline_rounded), onPressed: busy || picked.cols <= 2 ? null : () => onBlockOptions(picked, picked.cols - 1)),
-          Text('${picked.cols}', style: AppType.section(context)),
-          IconButton(tooltip: t('أكثر', 'More'), icon: const Icon(Icons.add_circle_outline_rounded), onPressed: busy || picked.cols >= 8 ? null : () => onBlockOptions(picked, picked.cols + 1)),
+          TeaStepper(
+              value: '${picked.cols}', less: t('أقل', 'Fewer'), more: t('أكثر', 'More'),
+              onMinus: busy || picked.cols <= 2 ? null : () => onBlockOptions(picked, picked.cols - 1),
+              onPlus: busy || picked.cols >= 8 ? null : () => onBlockOptions(picked, picked.cols + 1)),
         ]),
       ],
-    ]);
-    final save = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    ]));
+    final save = AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppField(controller: name, label: t('اسم الورقة', 'Sheet name')),
       const SizedBox(height: AppSpace.sm),
-      if (error != null) ...[AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!), const SizedBox(height: AppSpace.sm)],
+      if (error != null) ...[TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!), const SizedBox(height: AppSpace.sm)],
       AppPrimaryButton(key: const ValueKey('bubble.confirm'), label: t('الأسئلة صحيحة، احفظ الورقة', 'This is right, save the sheet'), icon: Icons.task_alt_rounded, busy: busy, onPressed: busy ? null : onConfirm),
       const SizedBox(height: AppSpace.xxs),
       AppButton.ghost(label: t('صورة أخرى', 'Use another picture'), icon: Icons.photo_camera_rounded, expand: true, onPressed: busy ? null : onRetake),
-    ]);
+    ]));
     final legend = const BubbleSheetLegend();
     final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       facts,
@@ -227,7 +229,7 @@ class _Fact extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Column(children: [
-      Text(value, style: AppType.figureLarge(context).copyWith(color: c.textDark), maxLines: 1, overflow: TextOverflow.ellipsis),
+      Text(teaDigits(value), style: AppType.figureLarge(context).copyWith(color: c.textDark), maxLines: 1, overflow: TextOverflow.ellipsis),
       Text(label, style: AppType.meta(context), maxLines: 1, overflow: TextOverflow.ellipsis),
     ]);
   }

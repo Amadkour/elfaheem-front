@@ -35,6 +35,9 @@ import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show
 import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dart' show openExamSetupWizard;
 import 'package:flutter_education_app/features/exams/paper/paper_exam_entry.dart' show PaperExamEntry, isPaperExam, openPaperSection;
 import 'package:flutter_education_app/features/exams/paper/templates/omr_template_learn.dart' show openOmrTemplateLearn;
+import 'hub/tea_sections.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// Text controllers for dynamic rows, created on first use and disposed with the state. Rows are keyed by their
 /// stable uid, so a removed row's controller is simply never asked for again.
@@ -59,7 +62,7 @@ Widget _errorsBanner(BuildContext context, List<String> codes, {String? extra}) 
   if (lines.isEmpty) return const SizedBox.shrink();
   return Padding(
     padding: const EdgeInsets.only(bottom: 10),
-    child: AppBanner(icon: Icons.error_outline_rounded, text: lines.join('\n'), color: c.danger),
+    child: TeaBanner(icon: Icons.error_outline_rounded, text: lines.join('\n'), color: c.danger),
   );
 }
 
@@ -68,10 +71,10 @@ Widget _gap([double h = 10]) => SizedBox(height: h);
 /// Small icon button that never grows the row.
 Widget _iconBtn(IconData icon, String tip, VoidCallback? onTap, {Color? color}) => IconButton(
       onPressed: onTap,
-      icon: Icon(icon, size: 20, color: color),
+      icon: Icon(icon, size: AppIconSize.md, color: color),
       tooltip: tip,
       visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),   // the minimum touch target (accessibility)
+      constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
       padding: EdgeInsets.zero,
     );
 
@@ -95,38 +98,20 @@ class _DateTimeField extends StatelessWidget {
   final ValueChanged<DateTime?> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: Material(
-        color: c.inputBg,
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.control),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+        child: TeaPick(
+          label: label,
+          icon: Icons.event_rounded,
+          value: value == null ? null : AppTime.dateTime(value!),
+          hint: t('غير محدد', 'Not set'),
+          onClear: () => onChanged(null),
           onTap: () async {
             final v = await pickEngineDateTime(context, value);
             if (v != null) onChanged(v);
           },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppRadius.control), border: Border.all(color: c.divider)),
-            child: Row(children: [
-              Icon(Icons.event_rounded, size: 20, color: c.textMedium),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(label, style: appText(12, c: c.textMedium)),
-                  Text(value == null ? t('غير محدد', 'Not set') : AppTime.dateTime(value!), style: appText(14, c: c.textDark)),
-                ]),
-              ),
-              if (value != null) _iconBtn(Icons.clear_rounded, t('مسح', 'Clear'), () => onChanged(null), color: c.textLight),
-            ]),
-          ),
         ),
-      ),
-    );
-  }
+      );
 }
 
 /// "Lock the lessons after …": the session this exam gates (plain values; under the layout harness). Nothing is
@@ -139,7 +124,6 @@ class SessionLockPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     if (sessions.isEmpty && selected == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.sm),
@@ -147,7 +131,7 @@ class SessionLockPicker extends StatelessWidget {
         AppDropdown<int?>(
           key: const ValueKey('exam.session_lock'),
           value: selected,
-          decoration: InputDecoration(labelText: t('اربطه بدرس (اختياري)', 'Tie it to a lesson (optional)'), prefixIcon: Icon(Icons.lock_clock_rounded, size: 20, color: c.primary)),
+          decoration: InputDecoration(labelText: t('اربطه بدرس (اختياري)', 'Tie it to a lesson (optional)'), prefixIcon: Icon(Icons.lock_clock_rounded, size: 20, color: AppAreaScope.of(context).ink)),
           items: [
             DropdownMenuItem<int?>(value: null, child: Text(t('بدون ربط بدرس', 'Not tied to a lesson'))),
             for (final s in sessions) DropdownMenuItem<int?>(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis)),
@@ -158,9 +142,9 @@ class SessionLockPicker extends StatelessWidget {
           Padding(
             padding: const EdgeInsetsDirectional.only(top: 6, start: AppSpace.xxs, end: AppSpace.xxs),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.info_outline_rounded, size: 15, color: c.primary),
+              Icon(Icons.info_outline_rounded, size: 15, color: AppAreaScope.of(context).ink),
               const SizedBox(width: 6),
-              Expanded(child: Text(sessionLockHint(), style: appText(12, c: c.primary))),
+              Expanded(child: Text(sessionLockHint(), style: appText(12, c: AppAreaScope.of(context).ink))),
             ]),
           ),
       ]),
@@ -214,12 +198,12 @@ class _ExamSettingsFormState extends State<ExamSettingsForm> with _Controllers {
   Widget build(BuildContext context) {
     final c = context.colors;
     final locked = d.status != 'draft' && d.status != 'published';
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      if (locked) AppBanner(icon: Icons.lock_outline_rounded, text: t('الاختبار مغلق — لا يمكن تعديله', 'The exam is closed — it cannot be edited'), color: c.warning),
+    return TeaSections(children: [
+      if (locked) TeaBanner(icon: Icons.lock_outline_rounded, text: t('الاختبار مغلق — لا يمكن تعديله', 'The exam is closed — it cannot be edited'), color: c.warning),
       AppSectionTitle(t('بيانات الاختبار', 'Exam details')),
       AppField(controller: ctl('title', d.title), label: t('العنوان', 'Title'), onChanged: (v) => d.title = v),
       AppField(controller: ctl('desc', d.description), label: t('الوصف (اختياري)', 'Description (optional)'), maxLines: 3, onChanged: (v) => d.description = v),
-      AppSectionTitle(t('التوقيت', 'Timing'), subtitle: t('بتوقيت ${AppTime.zoneId}', 'In ${AppTime.zoneId} time')),
+      AppSectionTitle(t('التوقيت', 'Timing'), subtitle: teaDigits(t('بتوقيت ${AppTime.zoneId}', 'In ${AppTime.zoneId} time'))),
       _DateTimeField(label: t('يبدأ', 'Opens'), value: d.startsAt, onChanged: (v) => setState(() => d.startsAt = v)),
       _DateTimeField(label: t('ينتهي', 'Closes'), value: d.endsAt, onChanged: (v) => setState(() => d.endsAt = v)),
       Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: ctl('dur', d.durationMinutes?.toString() ?? ''), label: t('المدة بالدقائق', 'Duration (minutes)'), hint: t('فارغ = حتى موعد الانتهاء', 'Empty = until the closing time'), min: 1, onChanged: (v) => d.durationMinutes = v?.toInt())),
@@ -259,7 +243,7 @@ class _ExamSettingsFormState extends State<ExamSettingsForm> with _Controllers {
           ),
       ]),
       _gap(),
-      AppBanner(icon: Icons.tips_and_updates_outlined, text: platformAdvice(d.platforms, highStakes: d.highStakes)),
+      TeaBanner(icon: Icons.tips_and_updates_outlined, text: platformAdvice(d.platforms, highStakes: d.highStakes)),
       AppSectionTitle(t('النتائج والتصحيح', 'Results and grading')),
       AppDropdown<String>(
         value: d.resultsPolicy,
@@ -299,12 +283,11 @@ class _ExamSettingsFormState extends State<ExamSettingsForm> with _Controllers {
             title: t('مراجع مستقل', 'Independent reviewer'), subtitle: t('يقرر التظلم شخص غير من صحح الإجابة', 'Someone other than the original marker decides'),
             value: d.independentReviewer, onChanged: (v) => setState(() => d.independentReviewer = v)),
       ],
-      _gap(),
-      _errorsBanner(context, _codes, extra: _error),
+    ], tail: [
+      if (_codes.isNotEmpty || _error != null) _errorsBanner(context, _codes, extra: _error),
       AppPrimaryButton(
           label: widget.creating ? t('إنشاء الاختبار', 'Create the exam') : t('حفظ الإعدادات', 'Save settings'),
           icon: widget.creating ? Icons.add_rounded : Icons.save_rounded, busy: _busy, onPressed: locked ? null : _save),
-      _gap(24),
     ]);
   }
 }
@@ -352,11 +335,7 @@ class ExcelImportBody extends StatelessWidget {
           'Download the template, fill it with your questions, then upload it: each row becomes a question in the bank and is placed in the exam.'),
           style: appText(13, c: c.textMedium, h: 1.4)),
       _gap(12),
-      OutlinedButton.icon(
-          key: const ValueKey('exam.import.template'),
-          onPressed: onTemplate,
-          icon: const Icon(Icons.file_download_outlined, size: 18),
-          label: Text(t('تنزيل القالب', 'Download the template'))),
+      AppButton.secondary(key: const ValueKey('exam.import.template'), label: t('تنزيل القالب', 'Download the template'), icon: Icons.file_download_outlined, onPressed: onTemplate),
       if (sections.length > 1) ...[
         _gap(12),
         AppDropdown<int?>(
@@ -370,21 +349,21 @@ class ExcelImportBody extends StatelessWidget {
       AppCard(
         padding: const EdgeInsets.all(AppSpace.sm),
         child: Row(children: [
-          Icon(fileName == null ? Icons.table_chart_outlined : Icons.insert_drive_file_rounded, color: c.primary),
+          Icon(fileName == null ? Icons.table_chart_outlined : Icons.insert_drive_file_rounded, color: AppAreaScope.of(context).ink),
           const SizedBox(width: 10),
           Expanded(
             child: Text(fileName ?? t('ملف Excel (.xlsx)', 'An Excel file (.xlsx)'),
                 maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w700, c: fileName == null ? c.textMedium : c.textDark)),
           ),
           const SizedBox(width: AppSpace.xs),
-          OutlinedButton(key: const ValueKey('exam.import.pick'), onPressed: onPick, child: Text(fileName == null ? t('اختر ملفاً', 'Choose a file') : t('تغيير', 'Change'))),
+          AppButton.secondary(key: const ValueKey('exam.import.pick'), label: fileName == null ? t('اختر ملفاً', 'Choose a file') : t('تغيير', 'Change'), onPressed: onPick),
         ]),
       ),
-      if (error != null) ...[_gap(10), AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!)],
+      if (error != null) ...[_gap(10), TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!)],
       if (r != null) ...[_gap(10), ImportReportPanel(report: r)],
       _gap(14),
       Row(children: [
-        Expanded(child: TextButton(onPressed: busy ? null : onDone, child: Text(t('تم', 'Done')))),
+        Expanded(child: AppButton.link(label: t('تم', 'Done'), onPressed: busy ? null : onDone)),
         const SizedBox(width: AppSpace.xs),
         Expanded(
           flex: 2,
@@ -515,23 +494,17 @@ class ExamSectionsPanel extends StatelessWidget {
     final draft = view.exam.isDraft;
     final editable = draft || view.exam.status == 'published';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        AppBadgePill(t('${view.sections.length} قسم', '${view.sections.length} sections'), icon: Icons.view_agenda_outlined),
-        AppBadgePill(t('${view.questionCount} سؤال', '${view.questionCount} questions'), icon: Icons.help_outline_rounded),
-        AppBadgePill(t('الدرجة العظمى ${fmtPoints(view.maxScore)}', 'Max score ${fmtPoints(view.maxScore)}'), icon: Icons.emoji_events_outlined, color: c.success),
-      ]),
-      _gap(),
       if (draft && onImportExcel != null && view.sections.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              AppPill(key: const ValueKey('exam.import.open'), icon: Icons.table_chart_outlined, label: t('استيراد من Excel', 'Import from Excel'), onTap: onImportExcel),
+              TeaPill(key: const ValueKey('exam.import.open'), icon: Icons.table_chart_outlined, label: t('استيراد من Excel', 'Import from Excel'), onTap: onImportExcel),
               if (onImportForms != null)
                 ParentComponent(
                   featureKey: 'exam.google_forms_import',
-                  child: AppPill(key: const ValueKey('exam.forms.open'), icon: Icons.quiz_outlined, label: t('استيراد من Google Forms', 'Import from Google Forms'), onTap: onImportForms),
+                  child: TeaPill(key: const ValueKey('exam.forms.open'), icon: Icons.quiz_outlined, label: t('استيراد من Google Forms', 'Import from Google Forms'), onTap: onImportForms),
                 ),
             ]),
           ),
@@ -539,22 +512,21 @@ class ExamSectionsPanel extends StatelessWidget {
       if (!draft)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: AppBanner(
+          child: TeaBanner(
               icon: Icons.lock_outline_rounded, color: c.warning,
               text: t('الاختبار ليس مسودة: الأسئلة وبنية الأقسام ثابتة، ويمكن تعديل العناوين والتعليمات ووقت القسم فقط',
                   'The exam is not a draft: questions and section structure are fixed; titles, instructions and section time can still change')),
         ),
       if (view.sections.isEmpty)
-        AppEmpty(
+        AppCard(child: AppEmpty(
             icon: Icons.view_agenda_outlined, title: t('لا توجد أقسام بعد', 'No sections yet'),
             message: t('أضف قسماً ثم ضع فيه أسئلة من البنك', 'Add a section, then place bank questions in it'),
-            actionLabel: draft ? t('إضافة قسم', 'Add a section') : null, onAction: draft ? onAddSection : null),
+            actionLabel: draft ? t('إضافة قسم', 'Add a section') : null, onAction: draft ? onAddSection : null)),
       for (var i = 0; i < view.sections.length; i++) _sectionCard(context, view.sections[i], i, draft: draft, editable: editable),
       if (draft && view.sections.isNotEmpty) ...[
         _gap(4),
         AppPrimaryButton(label: t('إضافة قسم', 'Add a section'), icon: Icons.add_rounded, onPressed: onAddSection),
       ],
-      _gap(24),
     ]);
   }
 
@@ -566,25 +538,27 @@ class ExamSectionsPanel extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpace.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          AppIconBox(icon: s.mode == 'paper' ? Icons.description_outlined : Icons.view_agenda_outlined, tone: AppAreaScope.of(context).tone, size: AppTouch.min - AppSpace.xxs),
+          AppSpace.gapSm,
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: appText(15, w: FontWeight.w800, c: c.textDark), maxLines: 2, overflow: TextOverflow.ellipsis),
+              Text(teaDigits(title), style: AppType.section(context), maxLines: 2, overflow: TextOverflow.ellipsis),
               _gap(6),
               Wrap(spacing: 6, runSpacing: 6, children: [
-                AppBadgePill(sectionModeLabel(s.mode), icon: s.mode == 'paper' ? Icons.description_outlined : Icons.computer_rounded),
-                if (s.navigation == 'one_way') AppBadgePill(navigationLabel(s.navigation), icon: Icons.arrow_forward_rounded, color: c.warning),
-                if (s.weight != 1) AppBadgePill(t('وزن ×${fmtPoints(s.weight)}', 'Weight ×${fmtPoints(s.weight)}')),
-                if (s.timeBoxMinutes != null) AppBadgePill(t('${s.timeBoxMinutes} دقيقة', '${s.timeBoxMinutes} min'), icon: Icons.timer_outlined),
-                if (s.poolSize != null) AppBadgePill(t('سحب ${s.poolSize} من ${sv.eligible}', 'Draw ${s.poolSize} of ${sv.eligible}'), icon: Icons.casino_outlined),
-                if (s.shuffleQuestions || s.shuffleOptions) AppBadgePill(t('ترتيب عشوائي', 'Shuffled'), icon: Icons.shuffle_rounded),
-                AppBadgePill(t('${fmtPoints(sv.points)} درجة', '${fmtPoints(sv.points)} pts'), color: c.success),
+                TeaBadge(sectionModeLabel(s.mode), icon: s.mode == 'paper' ? Icons.description_outlined : Icons.computer_rounded),
+                if (s.navigation == 'one_way') TeaBadge(navigationLabel(s.navigation), icon: Icons.arrow_forward_rounded, color: c.warning),
+                if (s.weight != 1) TeaBadge(t('وزن ×${fmtPoints(s.weight)}', 'Weight ×${fmtPoints(s.weight)}')),
+                if (s.timeBoxMinutes != null) TeaBadge(t('${s.timeBoxMinutes} دقيقة', '${s.timeBoxMinutes} min'), icon: Icons.timer_outlined),
+                if (s.poolSize != null) TeaBadge(t('سحب ${s.poolSize} من ${sv.eligible}', 'Draw ${s.poolSize} of ${sv.eligible}'), icon: Icons.casino_outlined),
+                if (s.shuffleQuestions || s.shuffleOptions) TeaBadge(t('ترتيب عشوائي', 'Shuffled'), icon: Icons.shuffle_rounded),
+                TeaBadge(t('${fmtPoints(sv.points)} درجة', '${fmtPoints(sv.points)} pts'), color: c.success),
               ]),
             ]),
           ),
           if (editable)
             PopupMenuButton<String>(
               tooltip: t('خيارات القسم', 'Section options'),
-              icon: Icon(Icons.more_vert_rounded, color: c.textMedium),
+              icon: TeaRound.face(context, Icons.more_vert_rounded),
               onSelected: (v) {
                 switch (v) {
                   case 'edit':
@@ -631,7 +605,7 @@ class ExamSectionsPanel extends StatelessWidget {
           _gap(6),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(onPressed: () => onAddQuestions(s), icon: const Icon(Icons.playlist_add_rounded), label: Text(t('إضافة أسئلة', 'Add questions'))),
+            child: AppButton.tonal(label: t('إضافة أسئلة', 'Add questions'), icon: Icons.playlist_add_rounded, size: AppButtonSize.sm, onPressed: () => onAddQuestions(s)),
           ),
         ],
       ]),
@@ -640,17 +614,16 @@ class ExamSectionsPanel extends StatelessWidget {
 
   Widget _questionRow(BuildContext context, SectionDraft s, PlacedQuestion q, int index, {required bool draft, int count = 1, int sections = 1}) {
     final c = context.colors;
-    return Container(
+    return TeaBox(
       margin: const EdgeInsets.only(bottom: AppSpace.xs),
-      padding: const EdgeInsetsDirectional.fromSTEB(10, AppSpace.xs, AppSpace.xxs, AppSpace.xs),
-      decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.chip), border: Border.all(color: c.divider)),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.xxs, AppSpace.xs),
       child: Row(children: [
         if (draft && onReorderQuestions != null && count > 1)
           ReorderableDragStartListener(
             index: index,
             child: Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.xxs), child: Icon(Icons.drag_indicator_rounded, size: 22, color: c.textLight, semanticLabel: t('اسحب لإعادة الترتيب', 'Drag to reorder'))),
           ),
-        Text('${index + 1}.', style: appText(13, w: FontWeight.w700, c: c.textMedium)),
+        TeaNumber(index + 1),
         const SizedBox(width: AppSpace.xs),
         if (q.media != null) ...[
           QuestionImage.bank(questionId: q.questionId, media: q.media!, compact: true),
@@ -661,15 +634,15 @@ class ExamSectionsPanel extends StatelessWidget {
             Text(q.prompt.isEmpty ? '—' : q.prompt, style: appText(13.5, c: c.textDark), maxLines: 2, overflow: TextOverflow.ellipsis),
             _gap(4),
             Wrap(spacing: 6, runSpacing: 4, children: [
-              AppBadgePill(questionTypeLabel(q.type)),
-              AppBadgePill(t('${fmtPoints(q.points)} د', '${fmtPoints(q.points)} pt'), color: c.success),
-              AppBadgePill(t('صعوبة ${q.difficulty}', 'Level ${q.difficulty}'), icon: Icons.signal_cellular_alt_rounded),
-              if (q.required) AppBadgePill(t('إلزامي', 'Required'), color: c.warning),
-              if (q.outdated) AppBadgePill(t('نسخة أحدث متاحة', 'Newer version'), icon: Icons.update_rounded, color: c.warning),
+              TeaBadge(questionTypeLabel(q.type)),
+              TeaBadge(t('${fmtPoints(q.points)} د', '${fmtPoints(q.points)} pt'), color: c.success),
+              TeaBadge(t('صعوبة ${q.difficulty}', 'Level ${q.difficulty}'), icon: Icons.signal_cellular_alt_rounded),
+              if (q.required) TeaBadge(t('إلزامي', 'Required'), color: c.warning),
+              if (q.outdated) TeaBadge(t('نسخة أحدث متاحة', 'Newer version'), icon: Icons.update_rounded, color: c.warning),
             ]),
           ]),
         ),
-        _iconBtn(Icons.edit_outlined, t('تعديل السؤال', 'Edit question'), () => onEditQuestion(s, q), color: c.primary),
+        _iconBtn(Icons.edit_outlined, t('تعديل السؤال', 'Edit question'), () => onEditQuestion(s, q), color: AppAreaScope.of(context).ink),
         if (draft && onReorderQuestions != null && (count > 1 || sections > 1))
           PopupMenuButton<String>(
             tooltip: t('نقل السؤال', 'Move the question'),
@@ -733,10 +706,11 @@ class _SectionFormState extends State<SectionForm> with _Controllers {
   Widget build(BuildContext context) {
     final c = context.colors;
     final structural = !widget.published;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.lg),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        AppSectionTitle(s.id == null ? t('قسم جديد', 'New section') : t('تعديل القسم', 'Edit section')),
+    return AppSheetContent(
+      icon: Icons.view_agenda_outlined,
+      title: s.id == null ? t('قسم جديد', 'New section') : t('تعديل القسم', 'Edit section'),
+      footer: AppPrimaryButton(label: t('حفظ القسم', 'Save section'), icon: Icons.save_rounded, busy: _busy, onPressed: _save),
+      children: [
         AppField(controller: ctl('title', s.title), label: t('عنوان القسم', 'Section title'), onChanged: (v) => s.title = v),
         AppField(controller: ctl('ins', s.instructions), label: t('تعليمات للطلاب (اختياري)', 'Instructions for students (optional)'), maxLines: 3,
             onChanged: (v) => s.instructions = v),
@@ -744,7 +718,7 @@ class _SectionFormState extends State<SectionForm> with _Controllers {
         if (!structural)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: AppBanner(icon: Icons.lock_outline_rounded, color: c.warning,
+            child: TeaBanner(icon: Icons.lock_outline_rounded, color: c.warning,
                 text: t('الاختبار منشور: طريقة التقديم والتنقل والوزن والسحب تُعدَّل في المسودة فقط', 'Published: mode, navigation, weight and pool change only in a draft')),
           ),
         AppDropdown<String>(
@@ -774,8 +748,7 @@ class _SectionFormState extends State<SectionForm> with _Controllers {
               onChanged: (v) => s.poolTags = splitList(v)),
         ],
         _errorsBanner(context, _codes, extra: _error),
-        AppPrimaryButton(label: t('حفظ القسم', 'Save section'), icon: Icons.save_rounded, busy: _busy, onPressed: _save),
-      ]),
+      ],
     );
   }
 }
@@ -785,7 +758,7 @@ class _SectionFormState extends State<SectionForm> with _Controllers {
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 class QuestionEditorForm extends StatefulWidget {
-  const QuestionEditorForm({super.key, required this.draft, required this.onSave, this.scrollable = true, this.orgId, this.courseId, this.mediaApi, this.deriveApi});
+  const QuestionEditorForm({super.key, required this.draft, required this.onSave, this.orgId, this.courseId, this.mediaApi, this.deriveApi});
   final int? courseId;
 
   /// The derived-key preview (tests pass a fake).
@@ -798,7 +771,6 @@ class QuestionEditorForm extends StatefulWidget {
 
   /// Saves the (already validated) draft; returns an error text, or null when saved.
   final Future<String?> Function(QuestionDraft draft) onSave;
-  final bool scrollable;
 
   @override
   State<QuestionEditorForm> createState() => _QuestionEditorFormState();
@@ -846,9 +818,7 @@ class _QuestionEditorFormState extends State<QuestionEditorForm> with _Controlle
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      AppSectionTitle(d.isNew ? t('سؤال جديد', 'New question') : t('تعديل السؤال', 'Edit question'),
-          subtitle: d.isNew ? null : t('الحفظ ينشئ نسخة جديدة؛ الاختبارات الجارية تبقى على نسختها', 'Saving creates a new version; running exams keep theirs')),
+    final content = <Widget>[
       if (d.isNew)
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.sm),
@@ -863,7 +833,7 @@ class _QuestionEditorFormState extends State<QuestionEditorForm> with _Controlle
           ),
         )
       else
-        Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: Align(alignment: AlignmentDirectional.centerStart, child: AppBadgePill(questionTypeLabel(d.type)))),
+        Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: Align(alignment: AlignmentDirectional.centerStart, child: TeaBadge(questionTypeLabel(d.type)))),
       AppField(
           controller: ctl('prompt', d.prompt), label: t('نص السؤال', 'Question text'), maxLines: 4,
           hint: d.type == 'fill_blank' ? t('ضع ___ مكان كل فراغ', 'Put ___ where each blank goes') : null,
@@ -889,23 +859,23 @@ class _QuestionEditorFormState extends State<QuestionEditorForm> with _Controlle
         },
       ),
       ..._typeEditor(context),
-      AppSectionTitle(t('الدرجة والتصنيف', 'Points and tags'), subtitle: t('الدرجة: ${fmtPoints(d.points)} · الصعوبة: ${d.difficulty} من 5', 'Marks: ${fmtPoints(d.points)} · Difficulty: ${d.difficulty} of 5')),
+      AppSectionTitle(t('الدرجة والتصنيف', 'Points and tags'), subtitle: teaDigits(t('الدرجة: ${fmtPoints(d.points)} · الصعوبة: ${d.difficulty} من 5', 'Marks: ${fmtPoints(d.points)} · Difficulty: ${d.difficulty} of 5'))),
       Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: ctl('pts', fmtPoints(d.points)), label: t('الدرجة', 'Points'), min: 0, step: 0.5, decimals: 2, onChanged: (v) => setState(() => d.points = v?.toDouble() ?? 0))),
       Text(t('الصعوبة', 'Difficulty'), style: appText(13, w: FontWeight.w700, c: c.textDark)),
       _gap(6),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        for (var i = 1; i <= 5; i++) AppChoiceChip(label: '$i', selected: d.difficulty == i, onTap: () => setState(() => d.difficulty = i)),
+        for (var i = 1; i <= 5; i++) AppChoiceChip(label: teaDigits('$i'), selected: d.difficulty == i, onTap: () => setState(() => d.difficulty = i)),
       ]),
       _gap(12),
       AppField(controller: ctl('tags', d.tags.join(', ')), label: t('الوسوم (مفصولة بفواصل)', 'Tags (comma separated)'), onChanged: (v) => d.tags = splitList(v)),
       AppField(controller: ctl('expl', d.explanation), label: t('شرح يظهر مع النتيجة (اختياري)', 'Explanation shown with the result (optional)'), maxLines: 2,
           onChanged: (v) => d.explanation = v),
       _errorsBanner(context, _codes, extra: _error),
-      AppPrimaryButton(label: d.isNew ? t('حفظ في البنك', 'Save to the bank') : t('حفظ نسخة جديدة', 'Save a new version'), icon: Icons.save_rounded,
-          busy: _busy, onPressed: _save),
-      _gap(16),
-    ]);
-    return widget.scrollable ? SingleChildScrollView(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.lg), child: content) : content;
+    ];
+    final save = AppPrimaryButton(label: d.isNew ? t('حفظ في البنك', 'Save to the bank') : t('حفظ نسخة جديدة', 'Save a new version'), icon: Icons.save_rounded,
+        busy: _busy, onPressed: _save);
+    return AppSheetContent(
+        icon: Icons.quiz_outlined, title: d.isNew ? t('سؤال جديد', 'New question') : t('تعديل السؤال', 'Edit question'), subtitle: d.isNew ? null : t('الحفظ ينشئ نسخة جديدة؛ الاختبارات الجارية تبقى على نسختها', 'Saving creates a new version; running exams keep theirs'), footer: save, children: content);
   }
 
   List<Widget> _typeEditor(BuildContext context) {
@@ -948,9 +918,7 @@ class _QuestionEditorFormState extends State<QuestionEditorForm> with _Controlle
             ]),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-                onPressed: () => setState(() => d.options.add(QOption(nextOptionId(d.options.map((o) => o.id))))),
-                icon: const Icon(Icons.add_rounded), label: Text(t('إضافة خيار', 'Add an option'))),
+            child: AppButton.link(label: t('إضافة خيار', 'Add an option'), icon: Icons.add_rounded, onPressed: () => setState(() => d.options.add(QOption(nextOptionId(d.options.map((o) => o.id)))))),
           ),
           if (multi)
             _partial(d.multiPartial, [('proportional', t('نسبية (الصحيح ناقص الخطأ)', 'Proportional (right minus wrong)')), ('none', t('كل شيء أو لا شيء', 'All or nothing'))],
@@ -972,8 +940,8 @@ class _QuestionEditorFormState extends State<QuestionEditorForm> with _Controlle
           if (marks > 0 && marks != d.blanks.length)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: AppBanner(icon: Icons.info_outline_rounded, color: c.warning,
-                  text: t('في النص $marks فراغات و${d.blanks.length} إجابات', 'The text has $marks blanks and ${d.blanks.length} answer lists')),
+              child: TeaBanner(icon: Icons.info_outline_rounded, color: c.warning,
+                  text: teaDigits(t('في النص $marks فراغات و${d.blanks.length} إجابات', 'The text has $marks blanks and ${d.blanks.length} answer lists'))),
             ),
           for (var i = 0; i < d.blanks.length; i++)
             Row(key: ValueKey('blank.${d.blanks[i].uid}'), children: [
@@ -985,7 +953,7 @@ class _QuestionEditorFormState extends State<QuestionEditorForm> with _Controlle
             ]),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(onPressed: () => setState(() => d.blanks.add(TextItem())), icon: const Icon(Icons.add_rounded), label: Text(t('إضافة فراغ', 'Add a blank'))),
+            child: AppButton.link(label: t('إضافة فراغ', 'Add a blank'), icon: Icons.add_rounded, onPressed: () => setState(() => d.blanks.add(TextItem()))),
           ),
           AppSwitchTile(
             key: const ValueKey('blank.bank'),
@@ -1012,7 +980,7 @@ class _QuestionEditorFormState extends State<QuestionEditorForm> with _Controlle
             ]),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(onPressed: () => setState(() => d.pairs.add(MatchPair())), icon: const Icon(Icons.add_rounded), label: Text(t('إضافة زوج', 'Add a pair'))),
+            child: AppButton.link(label: t('إضافة زوج', 'Add a pair'), icon: Icons.add_rounded, onPressed: () => setState(() => d.pairs.add(MatchPair()))),
           ),
           AppField(controller: ctl('distr', d.distractors), label: t('خيارات مضللة في العمود الأيمن (اختياري)', 'Extra distractors on the right (optional)'),
               onChanged: (v) => d.distractors = v),
@@ -1023,7 +991,7 @@ class _QuestionEditorFormState extends State<QuestionEditorForm> with _Controlle
           AppSectionTitle(t('العناصر بالترتيب الصحيح', 'Items in the correct order'), subtitle: t('يراها الطالب بترتيب مختلف', 'Students get them in another order')),
           for (var i = 0; i < d.items.length; i++)
             Row(key: ValueKey('item.${d.items[i].uid}'), children: [
-              Padding(padding: const EdgeInsetsDirectional.only(end: 6, bottom: AppSpace.sm), child: Text('${i + 1}', style: appText(13, w: FontWeight.w700, c: c.textMedium))),
+              Padding(padding: const EdgeInsetsDirectional.only(end: 6, bottom: AppSpace.sm), child: Text(teaDigits('${i + 1}'), style: appText(13, w: FontWeight.w700, c: c.textMedium))),
               Expanded(child: AppField(controller: ctl('item.${d.items[i].uid}', d.items[i].text), label: t('العنصر ${i + 1}', 'Item ${i + 1}'),
                   onChanged: (v) => d.items[i].text = v)),
               Padding(
@@ -1038,7 +1006,7 @@ class _QuestionEditorFormState extends State<QuestionEditorForm> with _Controlle
             ]),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(onPressed: () => setState(() => d.items.add(TextItem())), icon: const Icon(Icons.add_rounded), label: Text(t('إضافة عنصر', 'Add an item'))),
+            child: AppButton.link(label: t('إضافة عنصر', 'Add an item'), icon: Icons.add_rounded, onPressed: () => setState(() => d.items.add(TextItem()))),
           ),
           _partial(d.orderPartial, [
             ('position', t('لكل عنصر في مكانه', 'Per item in its place')),
@@ -1070,9 +1038,7 @@ class _QuestionEditorFormState extends State<QuestionEditorForm> with _Controlle
             ]),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-                onPressed: () => setState(() => d.units.add(NumericUnit('', d.units.isEmpty ? '1' : ''))),
-                icon: const Icon(Icons.add_rounded), label: Text(t('إضافة وحدة', 'Add a unit'))),
+            child: AppButton.link(label: t('إضافة وحدة', 'Add a unit'), icon: Icons.add_rounded, onPressed: () => setState(() => d.units.add(NumericUnit('', d.units.isEmpty ? '1' : '')))),
           ),
         ];
       default:
@@ -1081,7 +1047,7 @@ class _QuestionEditorFormState extends State<QuestionEditorForm> with _Controlle
           if (d.type == 'file_upload')
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: AppBanner(icon: Icons.upload_file_rounded, text: t('يرفع الطالب ملفاً؛ يُصحَّح يدوياً بالمعايير أدناه', 'Students upload a file; it is marked by hand with the criteria below')),
+              child: TeaBanner(icon: Icons.upload_file_rounded, text: t('يرفع الطالب ملفاً؛ يُصحَّح يدوياً بالمعايير أدناه', 'Students upload a file; it is marked by hand with the criteria below')),
             ),
           AppSectionTitle(t('مفتاح التصحيح', 'Marking key'), subtitle: t('إجابة نموذجية أو معايير — أو كلاهما', 'A model answer or criteria — or both')),
           if (d.type != 'file_upload') ...[
@@ -1116,21 +1082,21 @@ class _QuestionEditorFormState extends State<QuestionEditorForm> with _Controlle
           AppField(controller: ctl('alts', d.alternatives), label: t('صيغ مقبولة أخرى (سطر لكل صيغة)', 'Other accepted wordings (one per line)'), maxLines: 3,
               onChanged: (v) => d.alternatives = v),
           AppSectionTitle(t('معايير التصحيح', 'Rubric criteria'),
-              trailing: d.rubric.isEmpty ? null : AppBadgePill(t('المجموع ${fmtPoints(total)}', 'Total ${fmtPoints(total)}'), color: c.success)),
+              trailing: d.rubric.isEmpty ? null : TeaBadge(t('المجموع ${fmtPoints(total)}', 'Total ${fmtPoints(total)}'), color: c.success)),
           if (d.rubric.isNotEmpty && (total - d.points).abs() > 1e-9)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: AppBanner(icon: Icons.info_outline_rounded,
-                  text: t('مجموع المعايير ${fmtPoints(total)} ودرجة السؤال ${fmtPoints(d.points)}: تُحوَّل درجات المعايير بالنسبة', 'Criteria total ${fmtPoints(total)}, question points ${fmtPoints(d.points)}: criterion scores are scaled')),
+              child: TeaBanner(icon: Icons.info_outline_rounded,
+                  text: teaDigits(t('مجموع المعايير ${fmtPoints(total)} ودرجة السؤال ${fmtPoints(d.points)}: تُحوَّل درجات المعايير بالنسبة', 'Criteria total ${fmtPoints(total)}, question points ${fmtPoints(d.points)}: criterion scores are scaled'))),
             ),
           for (final cr in d.rubric)
-            AppCard(
+            TeaBox(
               key: ValueKey('crit.${cr.uid}'),
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.sm, AppSpace.xs, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  AppBadgePill(cr.id),
+                  TeaBadge(cr.id),
                   const Spacer(),
                   _iconBtn(Icons.delete_outline_rounded, t('حذف المعيار', 'Remove criterion'), () => setState(() => d.rubric.remove(cr)), color: c.danger),
                 ]),
@@ -1146,9 +1112,7 @@ class _QuestionEditorFormState extends State<QuestionEditorForm> with _Controlle
             ),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-                onPressed: () => setState(() => d.rubric.add(RubricCriterion(id: nextCriterionId(d.rubric)))),
-                icon: const Icon(Icons.add_rounded), label: Text(t('إضافة معيار', 'Add a criterion'))),
+            child: AppButton.link(label: t('إضافة معيار', 'Add a criterion'), icon: Icons.add_rounded, onPressed: () => setState(() => d.rubric.add(RubricCriterion(id: nextCriterionId(d.rubric))))),
           ),
         ];
     }
@@ -1188,9 +1152,9 @@ class BankQuestionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final q = question;
-    return AppCard(
+    return TeaBox(
       margin: const EdgeInsets.only(bottom: AppSpace.xs),
-      padding: const EdgeInsetsDirectional.fromSTEB(14, AppSpace.sm, AppSpace.xs, AppSpace.sm),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.sm, AppSpace.xs, AppSpace.sm),
       onTap: onTap,
       child: Row(children: [
         if (q.media != null) ...[
@@ -1202,12 +1166,12 @@ class BankQuestionTile extends StatelessWidget {
             Text(q.prompt.isEmpty ? '—' : q.prompt, style: appText(13.5, w: FontWeight.w600, c: c.textDark), maxLines: 2, overflow: TextOverflow.ellipsis),
             _gap(6),
             Wrap(spacing: 6, runSpacing: 4, children: [
-              AppBadgePill(questionTypeLabel(q.type)),
-              AppBadgePill(t('${fmtPoints(q.points)} د', '${fmtPoints(q.points)} pt'), color: c.success),
-              AppBadgePill(t('صعوبة ${q.difficulty}', 'Level ${q.difficulty}'), icon: Icons.signal_cellular_alt_rounded),
-              AppBadgePill(t('نسخة ${q.version}', 'v${q.version}'), color: c.textMedium),
-              if (q.status != 'active') AppBadgePill(t('مؤرشف', 'Archived'), color: c.warning),
-              for (final tag in q.tags.take(3)) AppBadgePill('#$tag', color: c.textMedium),
+              TeaBadge(questionTypeLabel(q.type)),
+              TeaBadge(t('${fmtPoints(q.points)} د', '${fmtPoints(q.points)} pt'), color: c.success),
+              TeaBadge(t('صعوبة ${q.difficulty}', 'Level ${q.difficulty}'), icon: Icons.signal_cellular_alt_rounded),
+              TeaBadge(t('نسخة ${q.version}', 'v${q.version}'), color: c.textMedium),
+              if (q.status != 'active') TeaBadge(t('مؤرشف', 'Archived'), color: c.warning),
+              for (final tag in q.tags.take(3)) TeaBadge('#$tag', color: c.textMedium),
             ]),
           ]),
         ),
@@ -1219,7 +1183,12 @@ class BankQuestionTile extends StatelessWidget {
 
 /// The bank of a space (an organization, or the personal one) with search and a type filter.
 class QuestionBankBrowser extends StatefulWidget {
-  const QuestionBankBrowser({super.key, required this.orgId, this.courseId, required this.api, this.header = const [], this.trailing, this.onTap, this.refreshTick = 0});
+  const QuestionBankBrowser({super.key, required this.orgId, this.courseId, required this.api, this.header = const [], this.trailing, this.onTap, this.refreshTick = 0, this.frame = _list});
+
+  /// What holds the list: the scrolling list of a plain host, the page under its hero, the sheet under its head.
+  final Widget Function(List<Widget> children) frame;
+  static Widget _list(List<Widget> children) => ListView(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.xl), children: children);
+
   final int? orgId;
   final int? courseId;
   final ExamAuthoringApi api;
@@ -1291,7 +1260,7 @@ class _QuestionBankBrowserState extends State<QuestionBankBrowser> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final items = _loaded ? _paging.items : null;
-    return ListView(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.xl), children: [
+    return widget.frame([
       ...widget.header,
       AppField(
           controller: _search, label: t('بحث في نص السؤال', 'Search the question text'),
@@ -1315,13 +1284,13 @@ class _QuestionBankBrowserState extends State<QuestionBankBrowser> {
       Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
         Text(t('الصعوبة', 'Difficulty'), style: appText(12.5, w: FontWeight.w700, c: c.textMedium)),
         for (var i = 1; i <= 5; i++)
-          AppChoiceChip(label: '$i', selected: _levels.contains(i), onTap: () {
+          AppChoiceChip(label: teaDigits('$i'), selected: _levels.contains(i), onTap: () {
             setState(() => _levels.contains(i) ? _levels.remove(i) : _levels.add(i));
             _load();
           }),
       ]),
       _gap(12),
-      if (_error != null) AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: c.danger),
+      if (_error != null) TeaBanner(icon: Icons.error_outline_rounded, text: _error!, color: c.danger),
       if (items == null) const SizedBox(height: 260, child: AppListSkeleton(items: 3, withAvatar: false, padding: EdgeInsets.zero)),
       if (items != null && items.isEmpty && _error == null)
         // a search or a filter that finds nothing is not an empty bank
@@ -1335,31 +1304,36 @@ class _QuestionBankBrowserState extends State<QuestionBankBrowser> {
         Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: Text(t('البحث اقتصر على جزء من البنك — ضيّق البحث', 'The search covered part of the bank — narrow it down'), style: appText(12, c: c.textLight))),
       if (items != null && _paging.hasMore)
         Align(
-          child: TextButton.icon(
-            onPressed: _more ? null : () => _load(more: true),
-            icon: _more ? const SizedBox(width: AppIconSize.sm, height: AppIconSize.sm, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.expand_more_rounded),
-            label: Text(t('تحميل المزيد', 'Load more')),
-          ),
+          child: AppButton.link(label: t('تحميل المزيد', 'Load more'), icon: Icons.expand_more_rounded, busy: _more, onPressed: _more ? null : () => _load(more: true)),
         ),
     ]);
   }
 }
 
-class QuestionBankScreen extends StatefulWidget {
+class QuestionBankScreen extends StatelessWidget {
   const QuestionBankScreen({super.key, this.orgId, this.courseId});
   final int? orgId;
   final int? courseId;
 
   @override
-  State<QuestionBankScreen> createState() => _QuestionBankScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _QuestionBankPage(this));
 }
 
-class _QuestionBankScreenState extends State<QuestionBankScreen> {
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _QuestionBankPage extends StatefulWidget {
+  const _QuestionBankPage(this.page);
+  final QuestionBankScreen page;
+
+  @override
+  State<_QuestionBankPage> createState() => _QuestionBankScreenState();
+}
+
+class _QuestionBankScreenState extends State<_QuestionBankPage> {
   final _api = ExamAuthoringApi();
   int _tick = 0;
 
   Future<void> _edit(BankQuestion? q) async {
-    final saved = await showQuestionEditor(context, draft: q == null ? null : QuestionDraft.fromJson(q.raw), orgId: widget.orgId, courseId: widget.courseId, api: _api);
+    final saved = await showQuestionEditor(context, draft: q == null ? null : QuestionDraft.fromJson(q.raw), orgId: widget.page.orgId, courseId: widget.page.courseId, api: _api);
     if (saved != null && mounted) setState(() => _tick++);
   }
 
@@ -1373,19 +1347,25 @@ class _QuestionBankScreenState extends State<QuestionBankScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => BasePage(
-        key: const ValueKey('exam.question_bank'),
-        appBar: AppHeader(title: t('بنك الأسئلة', 'Question bank'), actions: [
-          IconButton(onPressed: () => _edit(null), icon: const Icon(Icons.add_rounded), tooltip: t('سؤال جديد', 'New question')),
-        ]),
-        child: QuestionBankBrowser(
-          courseId: widget.courseId,
-          orgId: widget.orgId,
-          api: _api,
-          refreshTick: _tick,
-          onTap: _edit,
-          trailing: (q) => _iconBtn(Icons.archive_outlined, t('أرشفة', 'Archive'), () => _archive(q), color: context.colors.textMedium),
-        ),
+  Widget build(BuildContext context) => TeaPage(
+        pageKey: const ValueKey('exam.question_bank'),
+        bar: t('بنك الأسئلة', 'Question bank'),
+        title: t('بنك الأسئلة', 'Question bank'),
+        subtitle: t('أسئلتك المحفوظة: تبحث فيها وتعدّلها وتضعها في أي اختبار', 'Your saved questions: search, edit and place them in any exam'),
+        primary: AppButton.onHero(label: t('سؤال جديد', 'New question'), icon: Icons.add_rounded, onPressed: () => _edit(null)),
+        children: [
+          AppCard(
+            child: QuestionBankBrowser(
+              courseId: widget.page.courseId,
+              orgId: widget.page.orgId,
+              api: _api,
+              refreshTick: _tick,
+              onTap: _edit,
+              frame: (children) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children),
+              trailing: (q) => _iconBtn(Icons.archive_outlined, t('أرشفة', 'Archive'), () => _archive(q), color: context.colors.textMedium),
+            ),
+          ),
+        ],
       );
 }
 
@@ -1446,13 +1426,14 @@ class _QuestionPickerSheetState extends State<QuestionPickerSheet> {
       orgId: widget.orgId,
       api: widget.api,
       refreshTick: _tick,
+      frame: (children) => AppSheetContent(
+          icon: Icons.playlist_add_rounded, title: t('إضافة أسئلة', 'Add questions'), subtitle: widget.sectionTitle.isEmpty ? null : widget.sectionTitle, children: children),
       header: [
-        AppSectionTitle(t('إضافة أسئلة', 'Add questions'), subtitle: widget.sectionTitle.isEmpty ? null : widget.sectionTitle),
         Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: _points, label: t('درجة السؤال في هذا الاختبار (اختياري)', 'Points in this exam (optional)'), hint: t('فارغ = درجة السؤال في البنك', 'Empty = the bank question\'s points'), min: 0, step: 0.5, decimals: 2)),
         AppSwitchTile(title: t('إلزامي', 'Required'), value: _required, onChanged: (v) => setState(() => _required = v)),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(onPressed: _new, icon: const Icon(Icons.add_circle_outline_rounded), label: Text(t('كتابة سؤال جديد', 'Write a new question'))),
+          child: AppButton.tonal(label: t('كتابة سؤال جديد', 'Write a new question'), icon: Icons.add_circle_outline_rounded, onPressed: _new),
         ),
         _gap(4),
       ],
@@ -1460,7 +1441,7 @@ class _QuestionPickerSheetState extends State<QuestionPickerSheet> {
           ? Padding(padding: const EdgeInsets.all(AppSpace.xs), child: Icon(Icons.check_circle_rounded, color: c.success))
           : _busy.contains(q.id)
               ? const Padding(padding: EdgeInsets.all(10), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
-              : _iconBtn(Icons.add_circle_outline_rounded, t('إضافة', 'Add'), q.status == 'active' ? () => _place(q.id) : null, color: c.primary),
+              : _iconBtn(Icons.add_circle_outline_rounded, t('إضافة', 'Add'), q.status == 'active' ? () => _place(q.id) : null, color: AppAreaScope.of(context).ink),
     );
   }
 }
@@ -1508,17 +1489,16 @@ class _ProctoringPolicyFormState extends State<ProctoringPolicyForm> {
     final undeclared = widget.consentsLoaded ? undeclaredSensors(p, widget.consents) : const <String>[];
     final idle = p.idleRules;
     final unused = p.unusedCategories;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      AppBanner(
+    return TeaSections(children: [
+      TeaBanner(
           icon: Icons.verified_user_outlined,
           text: t('يقرأ كل طالب نص الإقرار ويوافق عليه قبل البدء (إلزامي دائماً). لا تُراقب الكاميرا أو الميكروفون أو الشاشة إلا إذا ذكرها النص.',
               'Every student reads and accepts the consent text before starting (always required). Camera, microphone and screen are monitored only when the text declares them.')),
       if (undeclared.isNotEmpty) ...[
-        _gap(8),
-        AppBanner(
+        TeaBanner(
             icon: Icons.warning_amber_rounded, color: c.warning,
-            text: t('نص الإقرار الحالي لا يذكر: ${undeclared.map(sensorLabel).join('، ')} — لن تُسجَّل هذه المراقبة حتى يُحدَّث النص',
-                'The active consent text does not declare: ${undeclared.map(sensorLabel).join(', ')} — that monitoring is ignored until the text is updated')),
+            text: teaDigits(t('نص الإقرار الحالي لا يذكر: ${undeclared.map(sensorLabel).join('، ')} — لن تُسجَّل هذه المراقبة حتى يُحدَّث النص',
+                'The active consent text does not declare: ${undeclared.map(sensorLabel).join(', ')} — that monitoring is ignored until the text is updated'))),
       ],
       AppSectionTitle(t('ما يُراقَب', 'What is monitored')),
       AppSwitchTile(title: t('الكاميرا (الوجه والنظر)', 'Camera (face and gaze)'), icon: Icons.videocam_outlined, value: p.camera,
@@ -1527,12 +1507,12 @@ class _ProctoringPolicyFormState extends State<ProctoringPolicyForm> {
       AppSwitchTile(title: t('الشاشة (لقطات الشاشة)', 'Screen (screenshots)'), icon: Icons.screenshot_monitor_outlined, value: p.screen,
           onChanged: (v) => setState(() => p.screen = v)),
       AppSectionTitle(t('القواعد', 'Rules'), subtitle: t('عدد المرات المسموحة لكل مخالفة، ثم النتيجة', 'How many times each signal is allowed, then the consequence'),
-          trailing: TextButton(onPressed: () => setState(() => p.rules = defaultProctorRules()), child: Text(t('الافتراضي', 'Defaults')))),
+          trailing: AppButton.link(label: t('الافتراضي', 'Defaults'), onPressed: () => setState(() => p.rules = defaultProctorRules()))),
       for (final r in p.rules)
-        AppCard(
+        TeaBox(
           key: ValueKey('rule.${r.category}'),
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 10, AppSpace.xs, AppSpace.sm),
+          margin: const EdgeInsets.only(bottom: AppSpace.sm),
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.xs, AppSpace.xs, AppSpace.sm),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: Text(categoryLabel(r.category), style: appText(14, w: FontWeight.w700, c: c.textDark))),
@@ -1541,12 +1521,12 @@ class _ProctoringPolicyFormState extends State<ProctoringPolicyForm> {
             if (idle.contains(r))
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text(t('لا تعمل إلا مع مراقبة ${sensorLabel(categorySensor[r.category]!)}', 'Works only with ${sensorLabel(categorySensor[r.category]!)} monitoring'),
+                child: Text(teaDigits(t('لا تعمل إلا مع مراقبة ${sensorLabel(categorySensor[r.category]!)}', 'Works only with ${sensorLabel(categorySensor[r.category]!)} monitoring')),
                     style: appText(12, c: c.warning)),
               ),
             Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, runSpacing: 8, children: [
               _iconBtn(Icons.remove_rounded, t('أقل', 'Fewer'), r.max <= 0 ? null : () => setState(() => r.max--)),
-              Text(t('مسموح ${r.max}', 'Allowed ${r.max}'), style: appText(13.5, w: FontWeight.w700, c: c.textDark)),
+              Text(teaDigits(t('مسموح ${r.max}', 'Allowed ${r.max}')), style: appText(13.5, w: FontWeight.w700, c: c.textDark)),
               _iconBtn(Icons.add_rounded, t('أكثر', 'More'), r.max >= 99 ? null : () => setState(() => r.max++)),
             ]),
             _gap(6),
@@ -1579,8 +1559,8 @@ class _ProctoringPolicyFormState extends State<ProctoringPolicyForm> {
           value: p.autoReject, onChanged: (v) => setState(() => p.autoReject = v)),
       AppSwitchTile(
           title: t('معايرة الكاميرا قبل البدء', 'Camera calibration before starting'), value: p.calibration, onChanged: (v) => setState(() => p.calibration = v)),
-      _gap(),
-      _errorsBanner(context, _codes, extra: _error),
+    ], tail: [
+      if (_codes.isNotEmpty || _error != null) _errorsBanner(context, _codes, extra: _error),
       AppPrimaryButton(label: t('حفظ سياسة المراقبة', 'Save the proctoring policy'), icon: Icons.save_rounded, busy: _busy, onPressed: _save),
     ]);
   }
@@ -1597,31 +1577,22 @@ class AccommodationsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final list = items;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+    return TeaSections(children: [
       AppSectionTitle(t('التيسيرات', 'Accommodations'), subtitle: t('وقت إضافي وتسهيلات لطلاب محددين', 'Extra time and aids for specific students'),
-          trailing: _iconBtn(Icons.person_add_alt_rounded, t('إضافة تيسير', 'Add an accommodation'), onAdd, color: c.primary)),
-      if (error != null) AppBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
+          trailing: TeaRound(icon: Icons.person_add_alt_rounded, tooltip: t('إضافة تيسير', 'Add an accommodation'), onTap: onAdd)),
+      if (error != null) TeaBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
       if (list == null && error == null) const SizedBox(height: 120, child: AppListSkeleton(items: 2, withAvatar: false, padding: EdgeInsets.zero)),
       if (list != null && list.isEmpty) Text(t('لا توجد تيسيرات', 'No accommodations'), style: appText(13, c: c.textLight)),
       if (list != null)
         for (final a in list)
-          AppCard(
-            margin: const EdgeInsets.only(bottom: AppSpace.xs),
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 10, AppSpace.xs, 10),
-            child: Row(children: [
-              Icon(Icons.accessibility_new_rounded, color: c.primary),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t('الطالب #${asInt(a['student_id'])}', 'Student #${asInt(a['student_id'])}'), style: appText(13.5, w: FontWeight.w700, c: c.textDark)),
-                  Text(accommodationSummary(a), style: appText(12.5, c: c.textMedium)),
-                  if ('${a['note'] ?? ''}'.isNotEmpty) Text('${a['note']}', style: appText(12, c: c.textLight), maxLines: 2, overflow: TextOverflow.ellipsis),
-                ]),
-              ),
-              _iconBtn(Icons.delete_outline_rounded, t('إلغاء التيسير', 'Revoke'), () => onRevoke(a), color: c.danger),
-            ]),
+          TeaRow(
+            icon: Icons.accessibility_new_rounded,
+            tone: AppAreaScope.of(context).tone,
+            title: t('الطالب #${asInt(a['student_id'])}', 'Student #${asInt(a['student_id'])}'),
+            subtitle: [accommodationSummary(a), if ('${a['note'] ?? ''}'.isNotEmpty) '${a['note']}'].join('\n'),
+            last: a == list.last,
+            trailing: _iconBtn(Icons.delete_outline_rounded, t('إلغاء التيسير', 'Revoke'), () => onRevoke(a), color: c.danger),
           ),
-      _gap(24),
     ]);
   }
 }
@@ -1657,10 +1628,11 @@ class _AccommodationFormState extends State<AccommodationForm> with _Controllers
   }
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.lg),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          AppSectionTitle(t('تيسير لطالب', 'Accommodation for a student')),
+  Widget build(BuildContext context) => AppSheetContent(
+        icon: Icons.accessibility_new_rounded,
+        title: t('تيسير لطالب', 'Accommodation for a student'),
+        footer: AppButton.primary(label: t('حفظ', 'Save'), icon: Icons.save_rounded, expand: true, busy: _busy, onPressed: _save),
+        children: [
           AppField(controller: ctl('sid', ''), label: t('رقم الطالب', 'Student id'), keyboard: TextInputType.number, ltr: true, onChanged: (v) => a.studentId = v),
           Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: ctl('min', ''), label: t('دقائق إضافية', 'Extra minutes'), min: 0, onChanged: (v) => a.extraMinutes = v?.toString() ?? '')),
           Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: ctl('pct', ''), label: t('أو نسبة إضافية من الوقت ٪', 'Or extra time %'), min: 0, step: 5, onChanged: (v) => a.extraPercent = v?.toString() ?? '')),
@@ -1672,8 +1644,7 @@ class _AccommodationFormState extends State<AccommodationForm> with _Controllers
               value: a.examOnly, onChanged: (v) => setState(() => a.examOnly = v)),
           AppField(controller: ctl('note', ''), label: t('ملاحظة (اختياري)', 'Note (optional)'), maxLines: 2, onChanged: (v) => a.note = v),
           _errorsBanner(context, _codes, extra: _error),
-          AppPrimaryButton(label: t('حفظ', 'Save'), icon: Icons.save_rounded, busy: _busy, onPressed: _save),
-        ]),
+        ],
       );
 }
 
@@ -1697,64 +1668,52 @@ class ExamPublishPanel extends StatelessWidget {
     final statusColor = switch (e.status) { 'published' => c.success, 'closed' => c.textMedium, _ => c.warning };
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       AppCard(
-        margin: const EdgeInsets.only(bottom: AppSpace.sm),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            AppBadgePill(examStatusLabel(e.status), color: statusColor, icon: Icons.flag_outlined),
-            if (e.resultsPublishedAt != null) AppBadgePill(t('النتائج منشورة', 'Results published'), color: c.success, icon: Icons.campaign_outlined),
-            AppBadgePill(t('${view.questionCount} سؤال', '${view.questionCount} questions')),
-            AppBadgePill(t('الدرجة ${fmtPoints(view.maxScore)}', 'Score ${fmtPoints(view.maxScore)}')),
-          ]),
-          _gap(10),
-          if (e.startsAt != null) Text(t('يبدأ: ${AppTime.dateTime(e.startsAt!)}', 'Opens: ${AppTime.dateTime(e.startsAt!)}'), style: appText(13, c: c.textMedium)),
-          if (e.endsAt != null) Text(t('ينتهي: ${AppTime.dateTime(e.endsAt!)}', 'Closes: ${AppTime.dateTime(e.endsAt!)}'), style: appText(13, c: c.textMedium)),
-          if (e.durationMinutes != null) Text(t('المدة: ${e.durationMinutes} دقيقة', 'Duration: ${e.durationMinutes} min'), style: appText(13, c: c.textMedium)),
-          Text(resultsPolicyLabel(e.resultsPolicy), style: appText(13, c: c.textMedium)),
+        margin: EdgeInsets.only(bottom: teaGap(context)),
+        title: t('ملخّص الاختبار', 'Exam summary'),
+        action: Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
+          TeaBadge(examStatusLabel(e.status), color: statusColor, icon: Icons.flag_outlined),
+          if (e.resultsPublishedAt != null) TeaBadge(t('النتائج منشورة', 'Results published'), color: c.success, icon: Icons.campaign_outlined),
+        ]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          TeaKv(label: t('الأسئلة', 'Questions'), value: '${view.questionCount}'),
+          TeaKv(label: t('الدرجة العظمى', 'Max score'), value: fmtPoints(view.maxScore)),
+          if (e.startsAt != null) TeaKv(label: t('يبدأ', 'Opens'), value: AppTime.dateTime(e.startsAt!)),
+          if (e.endsAt != null) TeaKv(label: t('ينتهي', 'Closes'), value: AppTime.dateTime(e.endsAt!)),
+          if (e.durationMinutes != null) TeaKv(label: t('المدة', 'Duration'), value: t('${e.durationMinutes} دقيقة', '${e.durationMinutes} min')),
+          TeaKv(label: t('ظهور النتائج', 'Results visibility'), value: resultsPolicyLabel(e.resultsPolicy), last: true),
         ]),
       ),
       if (e.isDraft && blockers.isNotEmpty) ...[
-        AppSectionTitle(t('قبل النشر', 'Before publishing')),
-        for (final b in blockers)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.xs),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.error_outline_rounded, size: 18, color: c.danger),
-              const SizedBox(width: AppSpace.xs),
-              Expanded(child: Text(b.text, style: appText(13.5, c: c.textDark, h: 1.4))),
-            ]),
-          ),
-        _gap(4),
+        AppCard(
+          margin: EdgeInsets.only(bottom: teaGap(context)),
+          title: t('قبل النشر', 'Before publishing'),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            for (final b in blockers) TeaRow(icon: Icons.priority_high_rounded, tone: c.kit.error, title: b.text, last: b == blockers.last),
+          ]),
+        ),
       ],
       if (e.isDraft && blockers.isEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.sm),
-          child: AppBanner(icon: Icons.check_circle_outline_rounded, color: c.success, text: t('جاهز للنشر', 'Ready to publish')),
+          child: TeaBanner(icon: Icons.check_circle_outline_rounded, color: c.success, text: t('جاهز للنشر', 'Ready to publish')),
         ),
       if (e.status == 'published')
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.sm),
-          child: AppBanner(icon: Icons.info_outline_rounded,
+          child: TeaBanner(icon: Icons.info_outline_rounded,
               text: t('إلغاء النشر ممكن قبل أن يبدأ أي طالب؛ بعدها أغلق الاختبار', 'Unpublishing works until a student starts; after that, close the exam')),
         ),
       if (error != null)
-        Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger)),
+        Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: TeaBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger)),
       for (final a in actions)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: a == ExamAction.publish || a == ExamAction.publishResults
               ? AppPrimaryButton(label: examActionLabel(a), icon: a == ExamAction.publish ? Icons.publish_rounded : Icons.campaign_rounded, busy: busy == a,
                   onPressed: busy != null || (a == ExamAction.publish && blockers.isNotEmpty) ? null : () => onAction(a))
-              : SizedBox(
-                  height: AppTouch.min,
-                  child: OutlinedButton.icon(
-                    onPressed: busy != null ? null : () => onAction(a),
-                    icon: Icon(a == ExamAction.close ? Icons.lock_outline_rounded : DirIcons.undo),
-                    label: Text(examActionLabel(a), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  ),
-                ),
+              : AppButton.secondary(label: examActionLabel(a), icon: a == ExamAction.close ? Icons.lock_outline_rounded : DirIcons.undo, expand: true, onPressed: busy != null ? null : () => onAction(a)),
         ),
       if (actions.isEmpty) Text(t('لا إجراءات متاحة لهذا الاختبار', 'No actions for this exam'), style: appText(13, c: c.textLight)),
-      _gap(24),
     ]);
   }
 }
@@ -1766,19 +1725,28 @@ class ExamPublishPanel extends StatelessWidget {
 /// Create ([examId] null) or edit an Exam Engine exam. [courseId] / [orgId] are the space for a new exam; when the
 /// course belongs to an organization the server names it (409 `course_not_in_org` + `course_org_id`) and the
 /// exam is created there.
-class ExamEditorScreen extends StatefulWidget {
+class ExamEditorScreen extends StatelessWidget {
   const ExamEditorScreen({super.key, this.examId, this.courseId, this.orgId});
   final int? examId;
   final int? courseId;
   final int? orgId;
 
   @override
-  State<ExamEditorScreen> createState() => _ExamEditorScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _ExamEditorPage(this));
 }
 
-class _ExamEditorScreenState extends State<ExamEditorScreen> {
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ExamEditorPage extends StatefulWidget {
+  const _ExamEditorPage(this.page);
+  final ExamEditorScreen page;
+
+  @override
+  State<_ExamEditorPage> createState() => _ExamEditorScreenState();
+}
+
+class _ExamEditorScreenState extends State<_ExamEditorPage> {
   final _api = ExamAuthoringApi();
-  late int? _examId = widget.examId;
+  late int? _examId = widget.page.examId;
   ExamView? _view;
   ExamDraft? _working;
   ExamDraft? _newDraft;
@@ -1806,11 +1774,11 @@ class _ExamEditorScreenState extends State<ExamEditorScreen> {
   @override
   void initState() {
     super.initState();
-    _loadSessions(widget.courseId);
+    _loadSessions(widget.page.courseId);
     if (_examId == null) {
       _newDraft = ExamDraft.fromPolicy(ExamPolicy.current)    // D-1130: the platform's defaults
-        ..courseId = widget.courseId
-        ..orgId = widget.orgId;
+        ..courseId = widget.page.courseId
+        ..orgId = widget.page.orgId;
     } else {
       _load();
     }
@@ -1848,7 +1816,7 @@ class _ExamEditorScreenState extends State<ExamEditorScreen> {
       _loadAccommodations();
       _loadConsents();
       _loadPaper();
-      if (widget.courseId == null) _loadSessions(_view?.exam.courseId);
+      if (widget.page.courseId == null) _loadSessions(_view?.exam.courseId);
     }
   }
 
@@ -1948,7 +1916,7 @@ class _ExamEditorScreenState extends State<ExamEditorScreen> {
 
   Future<void> _deleteSection(SectionDraft s) async {
     final ok = await appConfirm(context, danger: true, confirmLabel: t('حذف', 'Delete'),
-        message: t('حذف القسم «${s.title}» وإزالة أسئلته من الاختبار؟ (تبقى في البنك)', 'Delete the section "${s.title}" and remove its questions from the exam? (They stay in the bank)'));
+        message: teaDigits(t('حذف القسم «${s.title}» وإزالة أسئلته من الاختبار؟ (تبقى في البنك)', 'Delete the section "${s.title}" and remove its questions from the exam? (They stay in the bank)')));
     if (!ok) return;
     final r = await _api.deleteSection(_view!.exam.id!, s.id!);
     if (!r.ok) return appToast(authoringError(r), error: true);
@@ -1993,15 +1961,17 @@ class _ExamEditorScreenState extends State<ExamEditorScreen> {
   Future<void> _moveQuestionToSection(SectionDraft from, PlacedQuestion q) async {
     final v = _view;
     if (v == null) return;
-    final target = await showAppSheet<SectionDraft>(context, (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AppSectionTitle(t('نقل إلى قسم', 'Move to section')),
-          for (var i = 0; i < v.sections.length; i++)
-            if (v.sections[i].section.id != from.id)
-              ListTile(
-                title: Text(v.sections[i].section.title.trim().isEmpty ? t('القسم ${i + 1}', 'Section ${i + 1}') : v.sections[i].section.title.trim()),
-                trailing: Text(t('${v.sections[i].questions.length} سؤال', '${v.sections[i].questions.length} questions')),
-                onTap: () => Navigator.of(ctx).pop(v.sections[i].section),
-              ),
+    final others = [for (var i = 0; i < v.sections.length; i++) if (v.sections[i].section.id != from.id) (i, v.sections[i])];
+    final target = await showAppSheet<SectionDraft>(context, (ctx) => AppSheetContent(icon: Icons.swap_vert_rounded, title: t('نقل إلى قسم', 'Move to section'), children: [
+          for (final (i, sv) in others)
+            TeaRow(
+              icon: Icons.view_agenda_outlined,
+              tone: AppAreaScope.of(ctx).tone,
+              title: sv.section.title.trim().isEmpty ? t('القسم ${i + 1}', 'Section ${i + 1}') : sv.section.title.trim(),
+              subtitle: t('${sv.questions.length} سؤال', '${sv.questions.length} questions'),
+              last: sv == others.last.$2,
+              onTap: () => Navigator.of(ctx).pop(sv.section),
+            ),
         ]));
     if (target == null || !mounted) return;
     final dest = v.sections.firstWhere((x) => x.section.id == target.id);
@@ -2080,7 +2050,7 @@ class _ExamEditorScreenState extends State<ExamEditorScreen> {
       return;
     }
     final use = await appConfirm(context, confirmLabel: t('استخدام النسخة الجديدة', 'Use the new version'),
-        message: t('استخدام النسخة $newVersion في هذا الاختبار؟', 'Use version $newVersion in this exam?'));
+        message: teaDigits(t('استخدام النسخة $newVersion في هذا الاختبار؟', 'Use version $newVersion in this exam?')));
     if (use) {
       // the placement's points differ from the bank's: that was an override, keep it
       final pts = q.points != asDouble(cur.map['points']) ? q.points : null;
@@ -2147,102 +2117,120 @@ class _ExamEditorScreenState extends State<ExamEditorScreen> {
     _load(side: false);
   }
 
+  int _tab = 0;
+
+  /// A tab stays built once it was opened, so a half-filled form survives a look at another tab.
+  final Set<int> _opened = {0};
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final nd = _newDraft;
     if (nd != null) {
-      return BasePage(
-        key: const ValueKey('exam.authoring'),
-        appBar: AppHeader(title: t('اختبار جديد', 'New exam')),
-        child: ExamPageWidth(width: AppWidth.reading, builder: (side) => SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(side, AppSpace.xs, side, AppSpace.lg),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AppHero(title: t('اختبار جديد', 'New exam'), subtitle: t('ابدأ بالإعدادات، ثم الأقسام والأسئلة والمراقبة', 'Start with the settings, then sections, questions and proctoring'),
-                icon: Icons.edit_note_rounded),
-            ExamSettingsForm(draft: nd, creating: true, onSave: _create, sessions: _sessions),
-          ]),
-        )),
+      return TeaPage(
+        pageKey: const ValueKey('exam.authoring'),
+        bar: t('اختبار جديد', 'New exam'),
+        title: t('اختبار جديد', 'New exam'),
+        subtitle: t('ابدأ بالإعدادات، ثم الأقسام والأسئلة والمراقبة', 'Start with the settings, then sections, questions and proctoring'),
+        width: AppWidth.reading,
+        children: [ExamSettingsForm(draft: nd, creating: true, onSave: _create, sessions: _sessions)],
       );
     }
     final v = _view;
     final w = _working;
-    return DefaultTabController(
-      length: 4,
-      child: BasePage(
-        key: const ValueKey('exam.authoring'),
-        appBar: AppHeader(
-          title: v?.exam.title.isNotEmpty == true ? v!.exam.title : t('تحرير الاختبار', 'Edit exam'),
-          actions: [
-            if (v != null && v.exam.courseId != null)
-              IconButton(onPressed: _openSetup, icon: const Icon(Icons.fact_check_outlined), tooltip: t('إعداد الاختبار الورقي', 'Paper exam setup')),
-            if (v != null && isPaperExam(_paper))
-              IconButton(
-                  key: const ValueKey('exam.paperSection'),
-                  onPressed: () => openPaperSection(context, examId: v.exam.id!, examTitle: v.exam.title),
-                  icon: const Icon(Icons.document_scanner_outlined),
-                  tooltip: t('الاختبار الورقي: الطباعة والتصوير والمراجعة والنتائج', 'Paper exam: print, scan, review and results')),
-            if (v != null && v.questionCount > 0)
-              IconButton(
-                  onPressed: () => openExamPaper(context, examId: v.exam.id!),
-                  icon: const Icon(Icons.print_rounded),
-                  tooltip: t('ورقة الامتحان للطباعة', 'Printable exam paper')),
-          ],
-          bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
-            Tab(text: t('الإعدادات', 'Settings')),
-            Tab(text: t('الأقسام والأسئلة', 'Sections & questions')),
-            Tab(text: t('المراقبة', 'Proctoring')),
-            Tab(text: t('النشر', 'Publish')),
-          ]),
-        ),
-        child: v == null || w == null
-            ? (_error != null
-                ? Padding(
-                    padding: const EdgeInsets.all(AppSpace.md),
-                    child: AppEmpty(icon: Icons.error_outline_rounded, title: _error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load))
-                : const AppListSkeleton(items: 4, withAvatar: false))
-            : TabBarView(children: [
-                ExamPageWidth(width: AppWidth.reading, builder: (side) => SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(side, AppSpace.xs, side, AppSpace.lg),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    if (isPaperExam(_paper)) _paperEntry(v),
-                    ExamSettingsForm(key: ValueKey('settings.$_settingsGen'), draft: w, onSave: _saveSettings, sessions: _sessions),
-                  ]),
-                )),
-                AppRefresh(
-                  onRefresh: () => _load(side: false),
-                  child: ExamPageWidth(width: AppWidth.content, builder: (side) => ListView(padding: EdgeInsets.fromLTRB(side, AppSpace.sm, side, AppSpace.lg), children: [
-                    ExamSectionsPanel(
-                      view: v,
-                      onAddSection: () => _sectionSheet(SectionDraft()..title = t('القسم ${v.sections.length + 1}', 'Section ${v.sections.length + 1}')),
-                      onEditSection: (s) => _sectionSheet(s.copy()),
-                      onDeleteSection: _deleteSection,
-                      onMoveSection: _moveSection,
-                      onAddQuestions: _addQuestions,
-                      onRemoveQuestion: _removeQuestion,
-                      onEditQuestion: _editQuestion,
-                      onReorderQuestions: _reorderQuestions,
-                      onMoveQuestionToSection: _moveQuestionToSection,
-                      onImportExcel: _importExcel,
-                      onImportForms: _importForms,
-                    ),
-                  ])),
-                ),
-                ExamPageWidth(width: AppWidth.reading, builder: (side) => ListView(padding: EdgeInsets.fromLTRB(side, AppSpace.sm, side, AppSpace.lg), children: [
-                  if (v.proctoring == null)
-                    AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: authoringCodeText('policy_not_found'))
-                  else
-                    ProctoringPolicyForm(key: ValueKey('proctor.${v.exam.version}'), draft: _proctor, consents: _consents, consentsLoaded: _consentsLoaded,
-                        onSave: _saveProctoring),
-                  AccommodationsPanel(items: _accommodations, error: _accError, onAdd: _addAccommodation, onRevoke: _revokeAccommodation),
-                ])),
-                ExamPageWidth(width: AppWidth.reading, builder: (side) => ListView(padding: EdgeInsets.fromLTRB(side, AppSpace.sm, side, AppSpace.lg), children: [
-                  if (isPaperExam(_paper)) _paperEntry(v),
-                  if (v.exam.id != null) OfflineExamEntryTile(examId: v.exam.id!, title: v.exam.title),
-                  ExamPublishPanel(view: v, onAction: _action, busy: _busyAction, error: _publishError),
-                ])),
-              ]),
+    final loaded = v != null && w != null;
+    return TeaPage(
+      pageKey: const ValueKey('exam.authoring'),
+      bar: t('تحرير الاختبار', 'Edit exam'),
+      kicker: v == null ? null : examStatusLabel(v.exam.status),
+      title: v?.exam.title.isNotEmpty == true ? v!.exam.title : t('تحرير الاختبار', 'Edit exam'),
+      width: _tab == 1 ? AppWidth.content : AppWidth.reading,
+      onRefresh: _tab == 1 ? () => _load(side: false) : null,
+      barActions: [
+        if (v != null && v.exam.courseId != null)
+          IconButton(onPressed: _openSetup, icon: const Icon(Icons.fact_check_outlined), tooltip: t('إعداد الاختبار الورقي', 'Paper exam setup')),
+        if (v != null && isPaperExam(_paper))
+          IconButton(
+              key: const ValueKey('exam.paperSection'),
+              onPressed: () => openPaperSection(context, examId: v.exam.id!, examTitle: v.exam.title),
+              icon: const Icon(Icons.document_scanner_outlined),
+              tooltip: t('الاختبار الورقي: الطباعة والتصوير والمراجعة والنتائج', 'Paper exam: print, scan, review and results')),
+        if (v != null && v.questionCount > 0)
+          IconButton(
+              onPressed: () => openExamPaper(context, examId: v.exam.id!),
+              icon: const Icon(Icons.print_rounded),
+              tooltip: t('ورقة الامتحان للطباعة', 'Printable exam paper')),
+      ],
+      stats: [
+        if (v != null) ...[
+          (value: appNumber(v.sections.length), label: t('الأقسام', 'Sections')),
+          (value: appNumber(v.questionCount), label: t('الأسئلة', 'Questions')),
+          (value: teaDigits(fmtPoints(v.maxScore)), label: t('الدرجة العظمى', 'Max score')),
+        ],
+      ],
+      tabs: AppTabs(
+        onHero: true,
+        index: _tab,
+        onChanged: (i) => setState(() => _opened.add(_tab = i)),
+        items: [
+          AppTabItem(t('الإعدادات', 'Settings')),
+          AppTabItem(t('الأقسام والأسئلة', 'Sections & questions')),
+          AppTabItem(t('المراقبة', 'Proctoring')),
+          AppTabItem(t('النشر', 'Publish')),
+        ],
       ),
+      children: [
+        if (!loaded)
+          AppCard(
+            child: _error != null
+                ? AppEmpty(icon: Icons.error_outline_rounded, title: _error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load)
+                : const SizedBox(height: 320, child: AppListSkeleton(items: 4, withAvatar: false)),
+          )
+        else
+          for (final i in (_opened.toList()..sort()))
+            Visibility(key: ValueKey('exam.tab.$i'), visible: i == _tab, maintainState: true, child: _tabBody(c, i, v, w)),
+      ],
     );
+  }
+
+  Widget _tabBody(ThemeConfigProvider c, int i, ExamView v, ExamDraft w) {
+    Widget col(List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children);
+    switch (i) {
+      case 0:
+        return col([
+          if (isPaperExam(_paper)) _paperEntry(v),
+          ExamSettingsForm(key: ValueKey('settings.$_settingsGen'), draft: w, onSave: _saveSettings, sessions: _sessions),
+        ]);
+      case 1:
+        return ExamSectionsPanel(
+          view: v,
+          onAddSection: () => _sectionSheet(SectionDraft()..title = t('القسم ${v.sections.length + 1}', 'Section ${v.sections.length + 1}')),
+          onEditSection: (s) => _sectionSheet(s.copy()),
+          onDeleteSection: _deleteSection,
+          onMoveSection: _moveSection,
+          onAddQuestions: _addQuestions,
+          onRemoveQuestion: _removeQuestion,
+          onEditQuestion: _editQuestion,
+          onReorderQuestions: _reorderQuestions,
+          onMoveQuestionToSection: _moveQuestionToSection,
+          onImportExcel: _importExcel,
+          onImportForms: _importForms,
+        );
+      case 2:
+        return col([
+          if (v.proctoring == null)
+            TeaBanner(icon: Icons.info_outline_rounded, color: c.warning, text: authoringCodeText('policy_not_found'))
+          else
+            ProctoringPolicyForm(key: ValueKey('proctor.${v.exam.version}'), draft: _proctor, consents: _consents, consentsLoaded: _consentsLoaded, onSave: _saveProctoring),
+          SizedBox(height: teaGap(context)),
+          AccommodationsPanel(items: _accommodations, error: _accError, onAdd: _addAccommodation, onRevoke: _revokeAccommodation),
+        ]);
+      default:
+        return col([
+          if (isPaperExam(_paper)) _paperEntry(v),
+          if (v.exam.id != null) OfflineExamEntryTile(examId: v.exam.id!, title: v.exam.title),
+          ExamPublishPanel(view: v, onAction: _action, busy: _busyAction, error: _publishError),
+        ]);
+    }
   }
 }

@@ -23,6 +23,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_cover.dart';
 import 'package:flutter_education_app/features/exams/exam_paper_design_api.dart';
 import 'package:flutter_education_app/features/exams/exam_paper_designer.dart' show openPaperDesigner, paperDocFrom, paperStartChoices, resolvePaperAssets, showPaperConflictDialog, PaperConflictChoice;
+import 'hub/tea_sections.dart';
 
 /// What the picker is busy with: 'paper' / 'answer' (an upload on that side), 'design' (the designer is open), 'save'.
 typedef CoverBusy = String?;
@@ -95,7 +96,7 @@ class ExamCoverPickerBody extends StatelessWidget {
       ),
       if (answerSide) ...[
         const SizedBox(height: AppSpace.sm),
-        AppCard(
+        TeaBox(
           key: const ValueKey('cover.answer'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(t('غلاف ورقة الإجابة', 'Answer paper cover'), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
@@ -130,9 +131,9 @@ class ExamCoverPickerBody extends StatelessWidget {
             if (spec.answerSide.mode == CoverMode.designed)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpace.xs),
-                child: AppBanner(
+                child: TeaBanner(
                     icon: Icons.info_outline_rounded,
-                    color: c.primary,
+                    color: AppAreaScope.of(context).ink,
                     text: t('الغلاف المصمم يُطبع قبل كراسة الإجابة. أوراق الإجابة وورقة التظليل تأخذ غلافًا مرفوعًا فقط.',
                         'The designed cover prints before the answer booklet. The answer sheets and the bubble sheet take an uploaded cover only.')),
               ),
@@ -141,7 +142,7 @@ class ExamCoverPickerBody extends StatelessWidget {
       ],
       if (error != null) ...[
         const SizedBox(height: AppSpace.sm),
-        AppBanner(key: const ValueKey('cover.error'), icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+        TeaBanner(key: const ValueKey('cover.error'), icon: Icons.error_outline_rounded, color: c.danger, text: error!),
       ],
       const SizedBox(height: AppSpace.xs),
       Text(t('ترقيم الصفحات يبدأ بعد الغلاف، والماسح يتخطى صفحات الغلاف.', 'Page numbers start after the cover, and the scanner skips cover pages.'),
@@ -187,7 +188,7 @@ class _CoverSideCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return AppCard(
+    return TeaBox(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(title, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
         const SizedBox(height: AppSpace.xs),
@@ -330,7 +331,7 @@ class _CoverSideBody extends StatelessWidget {
                     onPressed: off || up.page <= 1 ? null : () => onPage?.call(answer, up.page - 1),
                   ),
                   Flexible(
-                    child: Text(t('صفحة ${up.page} من ${up.pages}', 'Page ${up.page} of ${up.pages}'),
+                    child: Text(teaDigits(t('صفحة ${up.page} من ${up.pages}', 'Page ${up.page} of ${up.pages}')),
                         key: ValueKey('cover.$_k.page'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context)),
                   ),
                   AppIconButton(
@@ -394,8 +395,8 @@ class _UploadArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Material(
-      color: c.primaryWash,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: c.primary.withValues(alpha: .45), width: AppBorder.hairline)),
+      color: AppAreaScope.of(context).tint,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: AppAreaScope.of(context).ink.withValues(alpha: .45), width: AppBorder.hairline)),
       child: InkWell(
         borderRadius: AppRadius.cardAll,
         onTap: busy ? null : onTap,
@@ -405,8 +406,8 @@ class _UploadArea extends StatelessWidget {
             padding: const EdgeInsets.all(AppSpace.md),
             child: Row(children: [
               busy
-                  ? SizedBox(width: AppIconSize.lg, height: AppIconSize.lg, child: CircularProgressIndicator(strokeWidth: 2, color: c.primary))
-                  : Icon(Icons.upload_file_rounded, color: c.primary, size: AppIconSize.lg),
+                  ? SizedBox(width: AppIconSize.lg, height: AppIconSize.lg, child: CircularProgressIndicator(strokeWidth: 2, color: AppAreaScope.of(context).ink))
+                  : Icon(Icons.upload_file_rounded, color: AppAreaScope.of(context).ink, size: AppIconSize.lg),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -475,10 +476,10 @@ class CoverThumb extends StatelessWidget {
                 key: const ValueKey('cover.thumb.stamp'),
                 width: width * .58,
                 height: h * .085,
-                decoration: BoxDecoration(color: const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(2), border: Border.all(color: c.primary, width: 1.2)),
+                decoration: BoxDecoration(color: const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(2), border: Border.all(color: AppAreaScope.of(context).ink, width: 1.2)),
               ),
             ),
-          if (busy) ColoredBox(color: c.cardBg.withValues(alpha: .6), child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: c.primary))),
+          if (busy) ColoredBox(color: c.cardBg.withValues(alpha: .6), child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: AppAreaScope.of(context).ink))),
         ]),
       ),
     );

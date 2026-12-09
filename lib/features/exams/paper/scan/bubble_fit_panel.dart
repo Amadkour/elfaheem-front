@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t, 
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_import_screen.dart' show openBubbleSheetFinder;
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show ExamSetupApi, OmrTemplateItem;
 import 'package:flutter_education_app/features/exams/paper/scan/bubble_fit.dart';
+import '../../hub/tea_sections.dart';
 
 /// A question's own text keeps its own direction (an English question in the Arabic app reads "Which …?", not "?Which …"),
 /// aligned to the page's start.
@@ -83,10 +84,10 @@ class BubbleFitView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      if (fit.items.isNotEmpty) AppBanner(icon: Icons.warning_amber_rounded, text: bubbleFitHeadline(fit), color: c.warning),
+      if (fit.items.isNotEmpty) TeaBanner(icon: Icons.warning_amber_rounded, text: bubbleFitHeadline(fit), color: c.warning),
       if (fit.locked) ...[
         const SizedBox(height: AppSpace.xs),
-        AppBanner(
+        TeaBanner(
             icon: Icons.lock_outline_rounded,
             text: t('طُبعت أوراق الإجابة أو صُوّرت: يمكن حذف الخيارات الخاطئة فقط، ولا تنتقل الأسئلة بين الأوراق.',
                 'Answer sheets were printed or scanned: you can still remove wrong choices, but questions can no longer move between sheets.')),
@@ -113,7 +114,7 @@ class BubbleFitView extends StatelessWidget {
       if (fit.items.isNotEmpty) ...[
         if (error != null) ...[
           const SizedBox(height: AppSpace.sm),
-          AppBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
+          TeaBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
         ],
         const SizedBox(height: AppSpace.md),
         AppPrimaryButton(
@@ -157,17 +158,11 @@ class _ItemCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.cardBg,
         borderRadius: AppRadius.cardAll,
-        border: Border.all(color: choice == null ? c.warning.withValues(alpha: .55) : c.textLight.withValues(alpha: .3)),
+        border: Border.all(color: choice == null ? c.kit.warn.color : c.kit.line, width: AppBorder.strong),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            constraints: const BoxConstraints(minWidth: AppIconSize.xl, minHeight: AppIconSize.xl),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-            decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: .1), borderRadius: AppRadius.cardAll),
-            child: Text('${item.number}', style: appText(14, w: FontWeight.w800, c: appInk(context, c.primary))),
-          ),
+          TeaNumber(item.number),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -243,7 +238,7 @@ class _TrimmedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return AppCard(
+    return TeaBox(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(t('أسئلة حُذفت منها خيارات', 'Questions with choices removed'), style: appText(13.5, w: FontWeight.w700, c: c.textDark)),
         const SizedBox(height: AppSpace.xxs),
@@ -283,15 +278,15 @@ class _SheetsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final list = sheets;
-    return AppCard(
+    return TeaBox(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Icon(Icons.swap_horiz_rounded, color: appInk(context, c.primary)),
+          Icon(Icons.swap_horiz_rounded, color: appInk(context, AppAreaScope.of(context).ink)),
           const SizedBox(width: AppSpace.xs),
           Expanded(child: Text(t('أو استخدم ورقة أخرى', 'Or use another sheet'), style: appText(13.5, w: FontWeight.w700, c: c.textDark))),
         ]),
         const SizedBox(height: AppSpace.xxs),
-        Text(t('ورقة فيها $need خيارات على الأقل لكل سؤال: تبقى الأسئلة كما هي.', 'A sheet with at least $need choices per question: the questions stay as they are.'),
+        Text(teaDigits(t('ورقة فيها $need خيارات على الأقل لكل سؤال: تبقى الأسئلة كما هي.', 'A sheet with at least $need choices per question: the questions stay as they are.')),
             style: appText(12.5, c: c.textMedium, h: 1.35)),
         const SizedBox(height: AppSpace.xs),
         if (list == null)
@@ -305,7 +300,7 @@ class _SheetsCard extends StatelessWidget {
               child: Row(children: [
                 Expanded(
                   child: Text(
-                      '${s.name} · ${t('${s.questions} سؤال · ${s.options} خيارات', '${s.questions} questions · ${s.options} choices')}',
+                      teaDigits('${s.name} · ${t('${s.questions} سؤال · ${s.options} خيارات', '${s.questions} questions · ${s.options} choices')}'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: appText(13, c: c.textDark)),
@@ -346,7 +341,7 @@ class BubbleFitChangesBody extends StatelessWidget {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Icon(x.restored ? DirIcons.undo : Icons.content_cut_rounded, size: AppIconSize.sm, color: appInk(context, x.restored ? c.primary : c.danger)),
+              child: Icon(x.restored ? DirIcons.undo : Icons.content_cut_rounded, size: AppIconSize.sm, color: appInk(context, x.restored ? AppAreaScope.of(context).ink : c.danger)),
             ),
             const SizedBox(width: AppSpace.xs),
             Expanded(child: Text(bubbleFitChangeLine(x, ar: ar), style: appText(14, w: FontWeight.w600, c: c.textDark, h: 1.4))),
@@ -355,7 +350,7 @@ class BubbleFitChangesBody extends StatelessWidget {
       const SizedBox(height: AppSpace.xxs),
       Text(bubbleFitChangesFollow(changes), style: appText(13, c: c.textMedium, h: 1.45)),
       const SizedBox(height: AppSpace.sm),
-      AppBanner(key: const ValueKey('fit.change.reprint'), icon: Icons.print_outlined, text: bubbleFitReprintLine(changes), color: restored ? null : c.warning),
+      TeaBanner(key: const ValueKey('fit.change.reprint'), icon: Icons.print_outlined, text: bubbleFitReprintLine(changes), color: restored ? null : c.warning),
     ]);
   }
 }
@@ -484,7 +479,7 @@ class _BubbleFitSectionState extends State<BubbleFitSection> {
 
   Future<void> _useSheet(OmrTemplateItem s) async {
     final ok = await appConfirm(context,
-        message: t('استخدام الورقة "${s.name}" لهذا الاختبار؟ تبقى الأسئلة كما هي.', 'Use the sheet "${s.name}" for this exam? The questions stay as they are.'),
+        message: teaDigits(t('استخدام الورقة "${s.name}" لهذا الاختبار؟ تبقى الأسئلة كما هي.', 'Use the sheet "${s.name}" for this exam? The questions stay as they are.')),
         confirmLabel: t('استخدمها', 'Use it'));
     if (!ok || !mounted) return;
     setState(() => _busy = true);
@@ -505,7 +500,7 @@ class _BubbleFitSectionState extends State<BubbleFitSection> {
   @override
   Widget build(BuildContext context) {
     final f = _fit;
-    if (_loadError != null) return AppBanner(icon: Icons.error_outline_rounded, text: _loadError!, color: context.colors.danger);
+    if (_loadError != null) return TeaBanner(icon: Icons.error_outline_rounded, text: _loadError!, color: context.colors.danger);
     if (f == null) return const AppListSkeleton(items: 2, padding: EdgeInsets.zero);
     return BubbleFitView(
       fit: f,

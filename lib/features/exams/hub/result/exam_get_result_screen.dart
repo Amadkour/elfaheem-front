@@ -38,14 +38,14 @@ import 'package:flutter_education_app/features/exams/hub/result/exam_result_shee
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_widgets.dart';
 import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart' show KeyFixCandidate;
 import 'package:flutter_education_app/features/exams/hub/result/key_fix_sheet.dart';
-import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import '../tea_sections.dart';
 
 Future<void> openExamGetResult(BuildContext context, {required int examId, required String title, int? courseId}) async {
   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamGetResultScreen(examId: examId, title: title, courseId: courseId)));
 }
 
-class ExamGetResultScreen extends StatefulWidget {
+class ExamGetResultScreen extends StatelessWidget {
   const ExamGetResultScreen({super.key, required this.examId, required this.title, this.courseId, this.api});
   final int examId;
   final String title;
@@ -53,11 +53,20 @@ class ExamGetResultScreen extends StatefulWidget {
   final ResultsHubApi? api;
 
   @override
-  State<ExamGetResultScreen> createState() => _ExamGetResultScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _ExamGetResultPage(this));
 }
 
-class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
-  late final ResultsHubApi _api = widget.api ?? ResultsHubApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ExamGetResultPage extends StatefulWidget {
+  const _ExamGetResultPage(this.page);
+  final ExamGetResultScreen page;
+
+  @override
+  State<_ExamGetResultPage> createState() => _ExamGetResultScreenState();
+}
+
+class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
+  late final ResultsHubApi _api = widget.page.api ?? ResultsHubApi();
   final _authoring = ExamAuthoringApi();
   EventOrPoll? _watch;
   ResultsBoard? _board;
@@ -80,7 +89,7 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
   }
 
   Future<void> _load({bool silent = false}) async {
-    final id = widget.examId;
+    final id = widget.page.examId;
     final results = await Future.wait<EngineResult>([_api.exam(id), _api.attempts(id), _api.omrResults(id), _api.degrees(id), _api.analytics(id)]);
     if (!mounted) return;
     final ex = results[0];
@@ -88,7 +97,7 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
       if (!silent) setState(() => _error = resultErrorText(ex));
       return;
     }
-    final courseId = ex.map['course_id'] == null ? widget.courseId : asInt(ex.map['course_id']);
+    final courseId = ex.map['course_id'] == null ? widget.page.courseId : asInt(ex.map['course_id']);
     if (_names.isEmpty && courseId != null && ex.map['anonymous_grading'] != true) {
       final r = await _api.courseStudents(courseId);
       final list = r.map['value'] is List ? asMapList(r.map['value']) : asMapList(r.map['items']);
@@ -117,7 +126,7 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
   }
 
   Future<void> _loadAppeals() async {
-    final r = await ExamInsightsApi().examAppeals(widget.examId);
+    final r = await ExamInsightsApi().examAppeals(widget.page.examId);
     if (mounted && r.ok) setState(() => _appeals = asMapList(r.map['items']).length);
   }
 
@@ -135,15 +144,15 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
     if (mounted) _load(silent: true);
   }
 
-  void _openScans() => _push(OmrReviewPage(examId: widget.examId));
-  void _openAnswers() => _push(ExamReviewScreen(examId: widget.examId, examTitle: widget.title));
+  void _openScans() => _push(OmrReviewPage(examId: widget.page.examId));
+  void _openAnswers() => _push(ExamReviewScreen(examId: widget.page.examId, examTitle: widget.page.title));
 
   Future<void> _publish({bool gradedOnly = false}) async {
     final b = _board;
     if (b == null) return;
     final telling = _parents && !b.parentsTold;
     setState(() => _busy = true);
-    final r = await _api.publish(widget.examId, gradedOnly: gradedOnly, notifyParents: telling);
+    final r = await _api.publish(widget.page.examId, gradedOnly: gradedOnly, notifyParents: telling);
     if (!mounted) return;
     setState(() => _busy = false);
     final pending = ReviewPending.from(r);
@@ -178,7 +187,7 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
         confirmLabel: t('إلغاء النشر', 'Unpublish'));
     if (!ok || !mounted) return;
     setState(() => _busy = true);
-    final r = await _api.unpublish(widget.examId);
+    final r = await _api.unpublish(widget.page.examId);
     if (!mounted) return;
     setState(() => _busy = false);
     if (!r.ok) {
@@ -200,19 +209,19 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
   }
 
   Future<void> _import() async {
-    if (await openHubDegreesImport(context, examId: widget.examId, title: widget.title) && mounted) {
+    if (await openHubDegreesImport(context, examId: widget.page.examId, title: widget.page.title) && mounted) {
       await _load(silent: true);
     }
   }
 
   void _openAttempt(ResultEntry e) {
-    showAppSheet<void>(context, mode: AppSheetMode.side, (_) => AttemptAnswersSheet(attemptId: e.attemptId!, title: e.name, api: _authoring, examId: widget.examId, examTitle: widget.title)).then((_) {
+    showAppSheet<void>(context, mode: AppSheetMode.side, (_) => AttemptAnswersSheet(attemptId: e.attemptId!, title: e.name, api: _authoring, examId: widget.page.examId, examTitle: widget.page.title)).then((_) {
       if (mounted) _load(silent: true);
     });
   }
 
   Future<void> _fixKey(KeyFixCandidate q) async {
-    if (await openKeyFix(context, examId: widget.examId, question: q) && mounted) await _load(silent: true);
+    if (await openKeyFix(context, examId: widget.page.examId, question: q) && mounted) await _load(silent: true);
   }
 
   void _showAllQuestions() {
@@ -231,7 +240,7 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
     final b = _board;
     if (b == null) return;
     final export = bilingualExport(() => examHubResultsExport(b));
-    export.brandColor ??= (context.colors.primary.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
+    export.brandColor ??= (AppAreaScope.of(context).ink.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
     if (!await loadDeferredShown('export_flow', export_flow.loadLibrary)) return;
     if (!await loadDeferredShown('export_layout', export_layout.loadLibrary) || !mounted) return;
     if (export_layout.exportLayoutEnabled) {
@@ -260,16 +269,16 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
         onExport: _export,
         onStudio: AppConfig.disableList.contains(kResultsStudioKey) ? null : _openStudio,
         onCorrect: () async {
-          await openExamCorrection(context, examId: widget.examId, title: widget.title, courseId: b.courseId);
+          await openExamCorrection(context, examId: widget.page.examId, title: widget.page.title, courseId: b.courseId);
           if (mounted) _load(silent: true);
         },
         onImport: !b.hubServer || AppConfig.disableList.contains(kResultsImportKey) ? null : _import,
         onOpenAttempt: _openAttempt,
         onAllQuestions: b.omr == null || b.omr!.questions.isEmpty ? null : _showAllQuestions,
-        onAttempts: () => _push(ExamResultsScreen(examId: widget.examId, examTitle: widget.title, courseId: b.courseId)),
-        onGradeLog: () => _push(ExamGradeLogScreen(examId: widget.examId, examTitle: widget.title)),
+        onAttempts: () => _push(ExamResultsScreen(examId: widget.page.examId, examTitle: widget.page.title, courseId: b.courseId)),
+        onGradeLog: () => _push(ExamGradeLogScreen(examId: widget.page.examId, examTitle: widget.page.title)),
         onFixKey: _fixKey,
-        onAppeals: () => _push(ExamAppealsScreen(examId: widget.examId, examTitle: widget.title)),
+        onAppeals: () => _push(ExamAppealsScreen(examId: widget.page.examId, examTitle: widget.page.title)),
       );
 
   Widget _waiting() {
@@ -295,7 +304,7 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
         return AppRefresh(
           onRefresh: () => _load(),
           child: ResultPage(
-            title: widget.title,
+            title: widget.page.title,
             board: b,
             onExport: cb?.onExport,
             onGradeLog: cb?.onGradeLog,
@@ -368,7 +377,7 @@ class ResultBoardView extends StatelessWidget {
     final b = board;
     final s = b.stats;
     final cb = callbacks;
-    final banner = error == null ? null : AppBanner(icon: Icons.error_outline_rounded, color: context.colors.danger, text: error!);
+    final banner = error == null ? null : TeaBanner(icon: Icons.error_outline_rounded, color: context.colors.danger, text: error!);
     if (s.empty) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ?banner,

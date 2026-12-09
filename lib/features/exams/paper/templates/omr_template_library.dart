@@ -19,6 +19,8 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show asM
 import 'package:flutter_education_app/features/exams/paper/omr_counts.dart' show omrPublishedText, omrTypesText, omrVersionsText;
 import 'package:flutter_education_app/features/exams/paper/templates/omr_template_learn.dart';
 import 'package:flutter_education_app/features/exams/paper/templates/omr_templates.dart';
+import '../../hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 Future<void> openOmrTemplateLibrary(BuildContext context, {bool isSuperAdmin = true}) => Navigator.of(context).push(MaterialPageRoute(
       settings: const RouteSettings(name: OmrTemplateLibraryPage.routeName),
@@ -28,7 +30,7 @@ Future<void> openOmrTemplateLibrary(BuildContext context, {bool isSuperAdmin = t
 /// Opens a version in the learning flow (tests swap it).
 typedef OpenTemplate = Future<bool?> Function(BuildContext context, {int? templateId, bool readOnly});
 
-class OmrTemplateLibraryPage extends StatefulWidget {
+class OmrTemplateLibraryPage extends StatelessWidget {
   const OmrTemplateLibraryPage({super.key, this.isSuperAdmin = true, this.api, this.openTemplate});
 
   static const routeName = '/omr-templates';
@@ -37,11 +39,20 @@ class OmrTemplateLibraryPage extends StatefulWidget {
   final OpenTemplate? openTemplate;
 
   @override
-  State<OmrTemplateLibraryPage> createState() => _OmrTemplateLibraryPageState();
+  Widget build(BuildContext context) => _OmrTemplateLibraryView(this);
 }
 
-class _OmrTemplateLibraryPageState extends State<OmrTemplateLibraryPage> {
-  late final OmrTemplatesApi _api = widget.api ?? OmrTemplatesApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _OmrTemplateLibraryView extends StatefulWidget {
+  const _OmrTemplateLibraryView(this.page);
+  final OmrTemplateLibraryPage page;
+
+  @override
+  State<_OmrTemplateLibraryView> createState() => _OmrTemplateLibraryPageState();
+}
+
+class _OmrTemplateLibraryPageState extends State<_OmrTemplateLibraryView> {
+  late final OmrTemplatesApi _api = widget.page.api ?? OmrTemplatesApi();
   List<OmrTemplateRow>? _rows;
   bool? _requireApproval;
   bool? _smartPhotos; // null: not loaded, or an older server without the switch
@@ -58,7 +69,7 @@ class _OmrTemplateLibraryPageState extends State<OmrTemplateLibraryPage> {
   }
 
   Future<void> _load() async {
-    if (widget.isSuperAdmin) _loadSettings();
+    if (widget.page.isSuperAdmin) _loadSettings();
     final r = await _api.list();
     if (!mounted) return;
     setState(() {
@@ -86,9 +97,9 @@ class _OmrTemplateLibraryPageState extends State<OmrTemplateLibraryPage> {
   }
 
   Future<bool?> _open({int? templateId, bool readOnly = false}) {
-    final o = widget.openTemplate;
+    final o = widget.page.openTemplate;
     if (o != null) return o(context, templateId: templateId, readOnly: readOnly);
-    return openOmrTemplateLearn(context, isSuperAdmin: widget.isSuperAdmin, templateId: templateId, readOnly: readOnly);
+    return openOmrTemplateLearn(context, isSuperAdmin: widget.page.isSuperAdmin, templateId: templateId, readOnly: readOnly);
   }
 
   Future<void> _openAndReload({int? templateId, bool readOnly = false}) async {
@@ -180,7 +191,7 @@ class _OmrTemplateLibraryPageState extends State<OmrTemplateLibraryPage> {
       (ctx) => FamilySheet(
         family: f,
         preview: _previews[f.current.id],
-        isSuperAdmin: widget.isSuperAdmin,
+        isSuperAdmin: widget.page.isSuperAdmin,
         onAction: (action, row) {
           Navigator.of(ctx).pop();
           switch (action) {
@@ -215,7 +226,7 @@ class _OmrTemplateLibraryPageState extends State<OmrTemplateLibraryPage> {
           error: _error,
           filter: _filter,
           requireApproval: _requireApproval,
-          isSuperAdmin: widget.isSuperAdmin,
+          isSuperAdmin: widget.page.isSuperAdmin,
           previews: _previews,
           busyId: _busyId,
           onNeedPreview: _preview,
@@ -226,9 +237,9 @@ class _OmrTemplateLibraryPageState extends State<OmrTemplateLibraryPage> {
           onApprove: _approve,
           onReject: _reject,
           onReview: (r) => _openAndReload(templateId: r.id, readOnly: true),
-          onApproval: widget.isSuperAdmin ? _setApproval : null,
+          onApproval: widget.page.isSuperAdmin ? _setApproval : null,
           smartPhotos: _smartPhotos,
-          onSmartPhotos: widget.isSuperAdmin ? _setSmartPhotos : null,
+          onSmartPhotos: widget.page.isSuperAdmin ? _setSmartPhotos : null,
         ),
       ),
     );
@@ -288,19 +299,30 @@ class TemplateLibraryView extends StatelessWidget {
     final pending = [for (final f in families) ...f.versions.where((v) => v.pending)];
     final shown = [for (final f in families) if (libraryFilterMatches(filter, f)) f];
     final published = families.where((f) => f.versions.any((v) => v.published)).length;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, 96),
+    return T2HeroScroll(
+      width: AppWidth.wide,
+      hero: TeaHero(
+        title: t('مكتبة أوراق التظليل', 'Bubble sheet library'),
+        subtitle: t('الأنواع التي يختارها المعلمون لاختبارات أوراق التظليل. كل نوع له إصدارات؛ تبقى الاختبارات على الإصدار الذي اختارته.',
+            'The types teachers choose for bubble-sheet exams. Each type has versions; an exam keeps the version it picked.'),
+        keepSubtitle: true,
+        primary: KeyedSubtree(
+          key: const ValueKey('omr.library.new'),
+          child: AppButton.onHero(label: t('نوع ورقة جديد', 'New bubble sheet type'), icon: Icons.add_rounded, onPressed: onNew),
+        ),
+      ),
       children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: AppWidth.wide.max),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              _Header(families: families.length, published: published, pending: pending.length, onNew: onNew),
-              const SizedBox(height: AppSpace.md),
+        if (list != null)
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            FactChip(key: const ValueKey('omr.library.types'), icon: Icons.grid_on_rounded, label: omrTypesText(families.length)),
+            FactChip(key: const ValueKey('omr.library.published'), icon: Icons.verified_rounded, color: c.success, label: omrPublishedText(published)),
+            if (pending.isNotEmpty) FactChip(icon: Icons.hourglass_top_rounded, color: c.warning, label: t('${pending.length} بانتظار الاعتماد', '${pending.length} pending approval')),
+          ]),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (error != null && list == null)
-                AppEmpty(icon: Icons.cloud_off_rounded, title: error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: onRetry)
+                AppCard(child: AppEmpty(icon: Icons.cloud_off_rounded, title: error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: onRetry))
               else if (list == null)
-                const AppListSkeleton(items: 4, padding: EdgeInsets.zero)
+                const AppCard(child: AppListSkeleton(items: 4, padding: EdgeInsets.zero))
               else ...[
                 if ((onApproval != null && requireApproval != null) || (onSmartPhotos != null && smartPhotos != null)) ...[
                   AppCard(
@@ -378,54 +400,8 @@ class TemplateLibraryView extends StatelessWidget {
                   Text(error!, style: appText(12.5, c: c.danger)),
                 ],
               ],
-            ]),
-          ),
-        ),
+        ]),
       ],
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.families, required this.published, required this.pending, required this.onNew});
-  final int families;
-  final int published;
-  final int pending;
-  final VoidCallback onNew;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return AppCard(
-      child: LayoutBuilder(builder: (context, box) {
-        final narrow = box.maxWidth < 560;
-        final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(t('مكتبة أوراق التظليل', 'Bubble sheet library'), style: appText(19, w: FontWeight.w800, c: c.textDark)),
-          const SizedBox(height: AppSpace.xxs),
-          Text(
-              t('الأنواع التي يختارها المعلمون لاختبارات أوراق التظليل. كل نوع له إصدارات؛ تبقى الاختبارات على الإصدار الذي اختارته.',
-                  'The types teachers choose for bubble-sheet exams. Each type has versions; an exam keeps the version it picked.'),
-              style: appText(13, c: c.textMedium, h: 1.45)),
-          const SizedBox(height: AppSpace.sm),
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            FactChip(key: const ValueKey('omr.library.types'), icon: Icons.grid_on_rounded, label: omrTypesText(families)),
-            FactChip(key: const ValueKey('omr.library.published'), icon: Icons.verified_rounded, color: c.success, label: omrPublishedText(published)),
-            if (pending > 0) FactChip(icon: Icons.hourglass_top_rounded, color: c.warning, label: t('$pending بانتظار الاعتماد', '$pending pending approval')),
-          ]),
-        ]);
-        final button = KeyedSubtree(
-          key: const ValueKey('omr.library.new'),
-          child: AppPrimaryButton(label: t('نوع ورقة جديد', 'New bubble sheet type'), icon: Icons.add_rounded, onPressed: onNew),
-        );
-        if (narrow) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [text, const SizedBox(height: AppSpace.md), button]);
-        }
-        return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          Expanded(child: text),
-          const SizedBox(width: AppSpace.lg),
-          SizedBox(width: 260, child: button),
-        ]);
-      }),
     );
   }
 }
@@ -482,10 +458,10 @@ class FamilyCard extends StatelessWidget {
               Text(cur.idLine, style: appText(12.5, c: c.textMedium)),
               const SizedBox(height: AppSpace.xs),
               Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
-                if (family.isBuiltin) AppBadgePill(t('مدمج', 'Built-in'), color: c.purple, icon: Icons.print_rounded),
+                if (family.isBuiltin) TeaBadge(t('مدمج', 'Built-in'), color: c.purple, icon: Icons.print_rounded),
                 for (final v in family.versions.take(4))
-                  AppBadgePill(t('إصدار ${v.version} · ${omrStatusLabel(v.status)}', 'v${v.version} · ${omrStatusLabel(v.status)}'), color: omrStatusColor(context, v.status)),
-                if (family.versions.length > 4) AppBadgePill('+${family.versions.length - 4}', color: c.textMedium),
+                  TeaBadge(t('إصدار ${v.version} · ${omrStatusLabel(v.status)}', 'v${v.version} · ${omrStatusLabel(v.status)}'), color: omrStatusColor(context, v.status)),
+                if (family.versions.length > 4) TeaBadge('+${family.versions.length - 4}', color: c.textMedium),
               ]),
             ]),
           ),
@@ -528,10 +504,10 @@ class PendingCard extends StatelessWidget {
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t('${row.displayName} · الإصدار ${row.version}', '${row.displayName} · v${row.version}'),
+                Text(teaDigits(t('${row.displayName} · الإصدار ${row.version}', '${row.displayName} · v${row.version}')),
                     style: appText(14.5, w: FontWeight.w800, c: c.textDark), maxLines: 2, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 2),
-                Text('${row.shape} · ${row.idLine}', style: appText(12.5, c: c.textMedium, h: 1.4)),
+                Text(teaDigits('${row.shape} · ${row.idLine}'), style: appText(12.5, c: c.textMedium, h: 1.4)),
                 Text(
                     [
                       row.ownerRole == 'teacher' ? t('من معلم', 'From a teacher') : t('من ${row.ownerRole}', 'From ${row.ownerRole}'),
@@ -544,26 +520,9 @@ class PendingCard extends StatelessWidget {
           ]),
           const SizedBox(height: AppSpace.sm),
           Wrap(alignment: WrapAlignment.end, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            TextButton.icon(
-              key: ValueKey('omr.pending.review.${row.id}'),
-              onPressed: busy ? null : onReview,
-              style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-              icon: const Icon(Icons.fact_check_outlined, size: 18),
-              label: Text(t('مراجعة الأسئلة', 'Walk the questions')),
-            ),
-            OutlinedButton(
-              key: ValueKey('omr.pending.reject.${row.id}'),
-              onPressed: busy ? null : onReject,
-              style: OutlinedButton.styleFrom(foregroundColor: c.danger, minimumSize: const Size(AppTouch.min, AppTouch.min), side: BorderSide(color: c.danger.withValues(alpha: 0.5))),
-              child: Text(t('رفض', 'Reject')),
-            ),
-            FilledButton.icon(
-              key: ValueKey('omr.pending.approve.${row.id}'),
-              onPressed: busy ? null : onApprove,
-              style: FilledButton.styleFrom(backgroundColor: c.successBase, foregroundColor: c.onHero, minimumSize: const Size(AppTouch.min, AppTouch.min)),
-              icon: const Icon(Icons.verified_rounded, size: 18),
-              label: Text(t('اعتماد ونشر', 'Approve and publish')),
-            ),
+            AppButton.link(key: ValueKey('omr.pending.review.${row.id}'), label: t('مراجعة الأسئلة', 'Walk the questions'), icon: Icons.fact_check_outlined, onPressed: busy ? null : onReview),
+            AppButton.danger(key: ValueKey('omr.pending.reject.${row.id}'), label: t('رفض', 'Reject'), onPressed: busy ? null : onReject),
+            AppButton.success(key: ValueKey('omr.pending.approve.${row.id}'), label: t('اعتماد ونشر', 'Approve and publish'), icon: Icons.verified_rounded, onPressed: busy ? null : onApprove),
           ]),
         ]),
       ),
@@ -586,22 +545,18 @@ class FamilySheet extends StatelessWidget {
     final c = context.colors;
     final cur = family.current;
     final top = family.topVersion;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpace.md),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return AppSheetContent(icon: Icons.grid_on_rounded, title: cur.displayName, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SheetThumb(id: cur.id, bytes: preview, width: 96),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(cur.displayName, style: appText(17, w: FontWeight.w800, c: c.textDark, h: 1.35)),
-              const SizedBox(height: AppSpace.xxs),
               Text(cur.shape, style: appText(13, c: c.textMedium)),
               Text(cur.idLine, style: appText(13, c: c.textMedium)),
-              if (cur.formsOnSheet.isNotEmpty) Text(t('النماذج: ${cur.formsOnSheet.join('، ')}', 'Models: ${cur.formsOnSheet.join(', ')}'), style: appText(13, c: c.textMedium)),
+              if (cur.formsOnSheet.isNotEmpty) Text(teaDigits(t('النماذج: ${cur.formsOnSheet.join('، ')}', 'Models: ${cur.formsOnSheet.join(', ')}')), style: appText(13, c: c.textMedium)),
               if (cur.printable) ...[
                 const SizedBox(height: AppSpace.xxs),
-                AppBadgePill(t('تطبعه المنصة', 'Printed by the platform'), color: c.purple, icon: Icons.print_rounded),
+                TeaBadge(t('تطبعه المنصة', 'Printed by the platform'), color: c.purple, icon: Icons.print_rounded),
               ],
             ]),
           ),
@@ -610,8 +565,7 @@ class FamilySheet extends StatelessWidget {
         AppSectionTitle(t('الإصدارات', 'Versions')),
         const SizedBox(height: AppSpace.xs),
         for (final v in family.versions) _VersionTile(row: v, isSuperAdmin: isSuperAdmin, newVersion: top + 1, onAction: onAction),
-      ]),
-    );
+      ]);
   }
 }
 
@@ -627,16 +581,8 @@ class _VersionTile extends StatelessWidget {
     final c = context.colors;
     final when = row.approvedAt ?? row.createdAt;
     Widget btn(String key, String label, FamilyAction a, {bool primary = false, Color? color}) => primary
-        ? FilledButton(
-            key: ValueKey('omr.version.$key.${row.id}'),
-            onPressed: () => onAction(a, row),
-            style: FilledButton.styleFrom(backgroundColor: color, minimumSize: const Size(AppTouch.min, AppTouch.min)),
-            child: Text(label))
-        : TextButton(
-            key: ValueKey('omr.version.$key.${row.id}'),
-            onPressed: () => onAction(a, row),
-            style: TextButton.styleFrom(foregroundColor: color, minimumSize: const Size(AppTouch.min, AppTouch.min)),
-            child: Text(label));
+        ? AppButton.primary(key: ValueKey('omr.version.$key.${row.id}'), label: label, onPressed: () => onAction(a, row))
+        : AppButton.link(key: ValueKey('omr.version.$key.${row.id}'), label: label, onPressed: () => onAction(a, row));
     final actions = <Widget>[
       if (row.editable && !row.isBuiltin) btn('open', t('متابعة', 'Continue'), FamilyAction.open, primary: true),
       if (row.pending && isSuperAdmin) ...[
@@ -649,21 +595,21 @@ class _VersionTile extends StatelessWidget {
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.xs),
-      child: AppCard(
+      child: TeaBox(
         padding: const EdgeInsets.all(AppSpace.sm),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text(t('الإصدار ${row.version}', 'Version ${row.version}'), style: appText(14, w: FontWeight.w800, c: c.textDark)),
-            AppBadgePill(omrStatusLabel(row.status), color: omrStatusColor(context, row.status)),
+            Text(teaDigits(t('الإصدار ${row.version}', 'Version ${row.version}')), style: appText(14, w: FontWeight.w800, c: c.textDark)),
+            TeaBadge(omrStatusLabel(row.status), color: omrStatusColor(context, row.status)),
             if (when != null) Text(AppTime.date(when), style: appText(12, c: c.textLight)),
           ]),
           if (row.reviewNote != null) ...[
             const SizedBox(height: AppSpace.xxs),
-            Text(t('سبب الرفض: ${row.reviewNote}', 'Rejected because: ${row.reviewNote}'), style: appText(12.5, c: c.danger, h: 1.4)),
+            Text(teaDigits(t('سبب الرفض: ${row.reviewNote}', 'Rejected because: ${row.reviewNote}')), style: appText(12.5, c: c.danger, h: 1.4)),
           ],
           if (row.versionable && !row.isBuiltin) ...[
             const SizedBox(height: AppSpace.xxs),
-            Text(t('التعديل يُنشئ الإصدار $newVersion؛ تبقى الاختبارات على الإصدار ${row.version}.', 'Editing creates version $newVersion; exams keep version ${row.version}.'),
+            Text(teaDigits(t('التعديل يُنشئ الإصدار $newVersion؛ تبقى الاختبارات على الإصدار ${row.version}.', 'Editing creates version $newVersion; exams keep version ${row.version}.')),
                 style: appText(12, c: c.textMedium, h: 1.4)),
           ],
           if (actions.isNotEmpty) ...[

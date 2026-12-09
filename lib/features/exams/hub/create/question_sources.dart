@@ -14,7 +14,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_quick.dart' show quickTypeLabel;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_logic.dart';
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_parts.dart' show CreateQuestionWay, QuestionWayCards;
-import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
+import '../tea_sections.dart';
 
 /// The generation that is running for this course (Tea2Exams q, `.ex-job`): what is written, how far it is, on the
 /// brand's dark field. A tap opens the generator on it, to follow it or to take the questions.
@@ -113,9 +113,9 @@ class QuestionListHead extends StatelessWidget {
         Expanded(
           child: Semantics(
               header: true,
-              child: Text(t('الأسئلة (${appNumber(count)})', 'Questions (${appNumber(count)})'), style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700))),
+              child: Text(teaDigits(t('الأسئلة (${appNumber(count)})', 'Questions (${appNumber(count)})')), style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700))),
         ),
-        Text(t('المجموع ${appDigits(total)}', 'Total ${appDigits(total)}'), style: AppType.meta(context)),
+        Text(teaDigits(t('المجموع ${appDigits(total)}', 'Total ${appDigits(total)}')), style: AppType.meta(context)),
       ]);
 }
 
@@ -228,7 +228,7 @@ class QuestionSourcesSummary extends StatelessWidget {
     if (used.length < 2) return const SizedBox.shrink();
     return Wrap(key: const ValueKey('create.sources.summary'), spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
       Text(t('مصادر الأسئلة:', 'Sources:'), style: AppType.meta(context)),
-      for (final o in used) AppBadgePill('${questionOriginLabel(o)} · ${counts[o]}', color: context.colors.textMedium),
+      for (final o in used) TeaBadge('${questionOriginLabel(o)} · ${counts[o]}', color: context.colors.textMedium),
     ]);
   }
 }
@@ -243,11 +243,11 @@ class QuestionOriginTag extends StatelessWidget {
     final c = context.colors;
     final tone = switch (origin) {
       QuestionOrigin.manual => c.textMedium,
-      QuestionOrigin.generated => c.primary,
+      QuestionOrigin.generated => AppAreaScope.of(context).ink,
       QuestionOrigin.forms || QuestionOrigin.excel => c.success,
       QuestionOrigin.editor => c.textMedium,
     };
-    return AppBadgePill(questionOriginLabel(origin), color: tone);
+    return TeaBadge(questionOriginLabel(origin), color: tone);
   }
 }
 
@@ -322,7 +322,7 @@ class CreatePaperFileChoice extends StatelessWidget {
     if (usingFile) {
       // the way back sits under the banner: its own action slot is too narrow for the label on a phone
       return Column(key: const ValueKey('create.paper_file.on'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppBanner(
+        TeaBanner(
         icon: Icons.description_outlined,
         text: questionsKept > 0
             ? t('الامتحان ملف جاهز يُطبع كما هو، فلا تُضاف إليه أسئلة. أسئلتك المكتوبة محفوظة إن رجعت إليها.',

@@ -344,17 +344,9 @@ class _QuestionImageFieldState extends State<QuestionImageField> {
             onChanged: (v) => widget.onChanged(m.withAlt(v.length > questionMediaMaxAlt ? v.substring(0, questionMediaMaxAlt) : v))),
       ],
       Wrap(spacing: 8, runSpacing: 8, children: [
-        OutlinedButton.icon(
-          onPressed: widget.enabled && !_busy ? _choose : null,
-          icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add_photo_alternate_outlined),
-          label: Text(m == null ? t('إضافة صورة', 'Add an image') : t('استبدال الصورة', 'Replace the image')),
-        ),
+        AppButton.secondary(label: m == null ? t('إضافة صورة', 'Add an image') : t('استبدال الصورة', 'Replace the image'), icon: Icons.add_photo_alternate_outlined, busy: _busy, onPressed: widget.enabled && !_busy ? _choose : null),
         if (m != null)
-          TextButton.icon(
-            onPressed: widget.enabled && !_busy ? () => widget.onChanged(null) : null,
-            icon: Icon(Icons.delete_outline_rounded, color: c.danger),
-            label: Text(t('إزالة الصورة', 'Remove the image'), style: TextStyle(color: c.danger)),
-          ),
+          AppButton.link(label: t('إزالة الصورة', 'Remove the image'), icon: Icons.delete_outline_rounded, onPressed: widget.enabled && !_busy ? () => widget.onChanged(null) : null),
       ]),
       if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: appText(12.5, c: c.danger))),
       const SizedBox(height: 12),

@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/exams/exam_taking.dart' show exam
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
 import 'package:flutter_education_app/features/exams/offline/offline_exam_screen.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_service.dart';
+import 'hub/tea_sections.dart';
 
 /// Plain-values card for one engine exam (under the layout harness).
 class EngineExamCard extends StatelessWidget {
@@ -59,7 +60,7 @@ class EngineExamCard extends StatelessWidget {
     }
     final live = canStart || open;
     final mark = open ? Icons.play_arrow_rounded : (paper ? Icons.edit_note_rounded : Icons.fact_check_rounded);
-    final markTint = live ? appTintOn(context, c.primary) : c.inputBg;
+    final markTint = live ? appTintOn(context, AppAreaScope.of(context).ink) : c.inputBg;
     final metaStyle = AppType.meta(context);
     final pct = last != null && last['visible'] == true && last['percentage'] != null ? last['percentage'] : null;
     // D-1134: the attempt a student left open is the one thing waiting for them: the highlighted card of the list
@@ -70,7 +71,7 @@ class EngineExamCard extends StatelessWidget {
         Container(
           width: AppTouch.min, height: AppTouch.min, alignment: Alignment.center,
           decoration: BoxDecoration(color: markTint, borderRadius: AppRadius.controlAll),
-          child: Icon(mark, size: AppIconSize.lg, color: live ? appInkOn(context, c.primary, markTint) : c.textMedium),
+          child: Icon(mark, size: AppIconSize.lg, color: live ? appInkOn(context, AppAreaScope.of(context).ink, markTint) : c.textMedium),
         ),
         const SizedBox(width: AppSpace.sm),
         Expanded(
@@ -78,12 +79,12 @@ class EngineExamCard extends StatelessWidget {
             Text('${exam['title'] ?? ''}', style: AppType.section(context).copyWith(fontFamilyFallback: AppFonts.fallback), maxLines: 2, overflow: TextOverflow.ellipsis),
             const SizedBox(height: AppSpace.xxs),
             Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              if (duration != null) _MetaItem(icon: Icons.timer_outlined, text: t('$duration دقيقة', '$duration min'), style: metaStyle),
-              if (!paper) _MetaItem(icon: Icons.replay_rounded, text: t('المحاولات $used/$allowed', 'Attempts $used/$allowed'), style: metaStyle),
+              if (duration != null) _MetaItem(icon: Icons.timer_outlined, text: teaDigits(t('$duration دقيقة', '$duration min')), style: metaStyle),
+              if (!paper) _MetaItem(icon: Icons.replay_rounded, text: teaDigits(t('المحاولات $used/$allowed', 'Attempts $used/$allowed')), style: metaStyle),
               if (exam['starts_at'] != null && opensAt == null)
                 _MetaItem(icon: Icons.event_rounded, text: AppTime.dateTime(DateTime.parse('${exam['starts_at']}Z')), style: metaStyle),
               if (pct != null)
-                Text('$pct%', style: metaStyle.copyWith(fontWeight: FontWeight.w600,
+                Text(teaDigits('$pct%'), style: metaStyle.copyWith(fontWeight: FontWeight.w600,
                     color: last!['passed'] == true ? appInkOn(context, c.success, c.cardBg) : appInkOn(context, c.warning, c.cardBg))),
             ]),
             const SizedBox(height: AppSpace.sm),
@@ -222,8 +223,8 @@ class _EngineExamsSectionState extends State<EngineExamsSection> {
         title: Text(t('رمز الدخول', 'Passcode')),
         content: TextField(controller: ctl, autofocus: true, obscureText: true, decoration: InputDecoration(labelText: t('أدخل الرمز الذي أعطاه المعلم', 'Enter the code your teacher gave'))),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('إلغاء', 'Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('متابعة', 'Continue'))),
+          AppButton.link(label: t('إلغاء', 'Cancel'), onPressed: () => Navigator.pop(ctx, false)),
+          AppButton.primary(label: t('متابعة', 'Continue'), onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );

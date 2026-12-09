@@ -18,6 +18,7 @@ import 'package:flutter_education_app/features/exams/hub/create/answer_sheet_wid
 import 'package:flutter_education_app/features/exams/hub/create/offline_flow.dart';
 import 'package:flutter_education_app/features/exams/hub/create/offline_plan_api.dart';
 import 'package:flutter_education_app/features/exams/hub/create/offline_steps.dart';
+import '../tea_sections.dart';
 
 typedef ChosenAttribute = ({String key, String label});
 
@@ -109,7 +110,7 @@ class _AttributesStepState extends State<AttributesStep> {
     final columns = all.fileColumns;
     final made = await showAppSheet<CustomAttribute>(
         context,
-        (ctx) => AppSheetContent(title: t('بيان مخصص', 'Custom attribute'), children: [
+        (ctx) => AppSheetContent(icon: Icons.edit_note_rounded, title: t('بيان مخصص', 'Custom attribute'), children: [
               CustomAttributeForm(
                 ways: [CustomAttributeWay.typed, if (columns.isNotEmpty) CustomAttributeWay.fileColumn, CustomAttributeWay.upload],
                 onDone: (v) => Navigator.of(ctx).pop(v),
@@ -120,9 +121,9 @@ class _AttributesStepState extends State<AttributesStep> {
     if (made.way == CustomAttributeWay.fileColumn) {
       from = await showAppSheet<String>(
           context,
-          (ctx) => AppSheetContent(title: t('أي عمود؟', 'Which column?'), children: [
+          (ctx) => AppSheetContent(icon: Icons.view_column_outlined, title: t('أي عمود؟', 'Which column?'), children: [
                 for (final c in columns) ...[
-                  AppPill(key: ValueKey('create.attr.col.${c.key}'), icon: Icons.view_column_outlined, label: c.label, onTap: () => Navigator.of(ctx).pop(c.key)),
+                  TeaPill(key: ValueKey('create.attr.col.${c.key}'), icon: Icons.view_column_outlined, label: c.label, onTap: () => Navigator.of(ctx).pop(c.key)),
                   const SizedBox(height: AppSpace.xs),
                 ],
               ]));
@@ -152,7 +153,7 @@ class _AttributesStepState extends State<AttributesStep> {
     final bytes = await f.readAsBytes();
     if (bytes.length > kPeopleFileMaxBytes) return _say(t('الملف أكبر من 2 ميجابايت', 'The file is larger than 2 MB'), error: true);
     if (!mounted) return;
-    final column = await showAppSheet<String>(context, (ctx) => AppSheetContent(title: label, children: [_ColumnForm(onDone: (v) => Navigator.of(ctx).pop(v))]));
+    final column = await showAppSheet<String>(context, (ctx) => AppSheetContent(icon: Icons.view_column_outlined, title: label, children: [_ColumnForm(onDone: (v) => Navigator.of(ctx).pop(v))]));
     if (column == null || !mounted) return;
     final r = await _api.attributeFile(widget.examId, key, f.name, bytes, column: column);
     if (!mounted) return;
@@ -290,9 +291,9 @@ class _AttributeValuesSheetState extends State<AttributeValuesSheet> {
   @override
   Widget build(BuildContext context) {
     final rows = _rows;
-    return AppSheetContent(title: widget.label, children: [
+    return AppSheetContent(icon: Icons.list_alt_rounded, title: widget.label, children: [
       if (_error != null)
-        AppBanner(icon: Icons.error_outline_rounded, color: context.colors.danger, text: _error!)
+        TeaBanner(icon: Icons.error_outline_rounded, color: context.colors.danger, text: _error!)
       else if (rows == null)
         const AppListSkeleton(items: 4, withAvatar: false, padding: EdgeInsets.zero)
       else ...[

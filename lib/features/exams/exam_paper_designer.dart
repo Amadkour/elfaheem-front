@@ -25,6 +25,7 @@ import 'package:flutter_education_app/features/exams/exam_paper_bands.dart' show
 import 'package:flutter_education_app/features/exams/exam_paper_design_api.dart';
 import 'package:flutter_education_app/features/exams/exam_paper_xlsx.dart';
 import 'package:flutter_education_app/features/exams/exam_versions.dart';
+import 'package:flutter_education_app/features/exams/hub/tea_sections.dart';
 
 // ── the renderers' side (exam_paper.dart / exam_paper_xlsx.dart) ─────────────────────────────────────────────────
 
@@ -232,18 +233,17 @@ Future<LayoutDocument?> openPaperDesigner(
 enum PaperConflictChoice { reload, keepMine }
 
 /// Someone saved a newer design while this one was open: take theirs, or save this one over it.
-Future<PaperConflictChoice?> showPaperConflictDialog(BuildContext context) => showDialog<PaperConflictChoice>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        key: const ValueKey('paper.conflict'),
-        title: Text(t('تغيّر التصميم', 'The design changed')),
-        content: Text(t('حفظ شخص آخر تصميمًا أحدث لهذا الامتحان. أعد تحميله، أو احتفظ بتصميمك واستبدل الأحدث.',
-            'Someone saved a newer design for this exam. Reload it, or keep yours and replace the newer one.')),
-        actions: [
-          TextButton(key: const ValueKey('paper.conflict.reload'), onPressed: () => Navigator.of(ctx).pop(PaperConflictChoice.reload), child: Text(t('إعادة التحميل', 'Reload'))),
-          FilledButton(key: const ValueKey('paper.conflict.keep'), onPressed: () => Navigator.of(ctx).pop(PaperConflictChoice.keepMine), child: Text(t('احتفظ بتصميمي', 'Keep mine'))),
-        ],
-      ),
+Future<PaperConflictChoice?> showPaperConflictDialog(BuildContext context) => showAppDialog<PaperConflictChoice>(
+      context,
+      title: t('تغيّر التصميم', 'The design changed'),
+      body: Text(
+          key: const ValueKey('paper.conflict'),
+          t('حفظ شخص آخر تصميمًا أحدث لهذا الامتحان. أعد تحميله، أو احتفظ بتصميمك واستبدل الأحدث.',
+              'Someone saved a newer design for this exam. Reload it, or keep yours and replace the newer one.')),
+      actions: [
+        Builder(builder: (ctx) => AppButton.ghost(key: const ValueKey('paper.conflict.reload'), label: t('إعادة التحميل', 'Reload'), onPressed: () => Navigator.of(ctx).pop(PaperConflictChoice.reload))),
+        Builder(builder: (ctx) => AppButton.primary(key: const ValueKey('paper.conflict.keep'), label: t('احتفظ بتصميمي', 'Keep mine'), onPressed: () => Navigator.of(ctx).pop(PaperConflictChoice.keepMine))),
+      ],
     );
 
 // ── the starter gallery ──────────────────────────────────────────────────────────────────────────────────────────
@@ -283,33 +283,20 @@ class PaperStartGallery extends StatelessWidget {
     final starters = [for (final x in choices) if (!x.mine) x], mine = [for (final x in choices) if (x.mine) x];
     Widget tile(PaperStartChoice x) => Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.xs),
-          child: Material(
-            color: c.cardBg,
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: x.recommended ? c.primary : c.divider)),
-            child: InkWell(
-              key: ValueKey('paper.start.${x.id}'),
-              borderRadius: AppRadius.cardAll,
-              onTap: () => onPick(x),
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpace.sm),
-                child: Row(children: [
-                  Icon(x.mine ? Icons.bookmark_rounded : Icons.article_rounded, color: c.primary),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(x.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w700, c: c.textDark)),
-                      if (x.recommended || x.description.isNotEmpty)
-                        Text(x.recommended ? '${t('الموصى به', 'Recommended')}${x.description.isEmpty ? '' : ' · ${x.description}'}' : x.description,
-                            maxLines: 3, overflow: TextOverflow.ellipsis, style: appText(12.5, c: c.textMedium)),
-                    ]),
-                  ),
-                ]),
-              ),
-            ),
+          child: TeaOption(
+            key: ValueKey('paper.start.${x.id}'),
+            inline: true,
+            muted: false,
+            icon: x.mine ? Icons.bookmark_rounded : Icons.article_rounded,
+            title: x.name,
+            hint: x.description.isEmpty ? null : x.description,
+            badge: x.recommended ? TeaBadge(t('الموصى به', 'Recommended'), color: AppAreaScope.of(context).ink) : null,
+            selected: false,
+            onTap: () => onPick(x),
           ),
         );
-    return AppSheetContent(title: title, children: [
-      if (loading) const Padding(padding: EdgeInsets.all(AppSpace.md), child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
+    return AppSheetContent(icon: Icons.auto_awesome_rounded, title: title, children: [
+      if (loading) const AppListSkeleton(items: 3, padding: EdgeInsets.zero)
       else if (choices.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
@@ -379,26 +366,9 @@ class ExamPaperDesignBlock extends StatelessWidget {
       if (hasDesign && !wordSelected) ...[
         const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          FilledButton.icon(
-            key: const ValueKey('paper.design'),
-            onPressed: off ? null : onDesign,
-            icon: busy == 'design' ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.brush_rounded, size: 18),
-            label: Text(t('صمّم الورقة', 'Design the paper')),
-            style: FilledButton.styleFrom(minimumSize: const Size(0, AppTouch.min)),
-          ),
-          OutlinedButton.icon(
-            key: const ValueKey('paper.save_template'),
-            onPressed: off ? null : onSaveTemplate,
-            icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-            label: Text(t('حفظ كقالب لي', 'Save as my template')),
-            style: OutlinedButton.styleFrom(minimumSize: const Size(0, AppTouch.min)),
-          ),
-          TextButton(
-            key: const ValueKey('paper.use_builtin'),
-            onPressed: off ? null : onUseBuiltIn,
-            style: TextButton.styleFrom(minimumSize: const Size(0, AppTouch.min)),
-            child: Text(t('استخدم التصاميم المدمجة', 'Use the built-in designs')),
-          ),
+          AppButton.primary(key: const ValueKey('paper.design'), label: t('صمّم الورقة', 'Design the paper'), icon: Icons.brush_rounded, busy: busy == 'design', onPressed: off ? null : onDesign),
+          AppButton.secondary(key: const ValueKey('paper.save_template'), label: t('حفظ كقالب لي', 'Save as my template'), icon: Icons.bookmark_add_outlined, onPressed: off ? null : onSaveTemplate),
+          AppButton.link(key: const ValueKey('paper.use_builtin'), label: t('استخدم التصاميم المدمجة', 'Use the built-in designs'), onPressed: off ? null : onUseBuiltIn),
         ]),
       ],
       if (cover != null) ...[
@@ -421,28 +391,6 @@ class _SourceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Material(
-      color: selected ? c.primaryWash : c.cardBg,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: selected ? c.primary : c.divider, width: selected ? 1.5 : 1)),
-      child: InkWell(
-        borderRadius: AppRadius.cardAll,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.sm),
-          child: Row(children: [
-            Icon(icon, color: c.primary),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(13.5, w: FontWeight.w700, c: c.textDark)),
-                Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(12, c: c.textMedium)),
-              ]),
-            ),
-            if (selected) Icon(Icons.check_circle_rounded, size: 18, color: c.primary),
-          ]),
-        ),
-      ),
-    );
+    return TeaOption(inline: true, muted: false, icon: icon, title: title, hint: subtitle, selected: selected, onTap: onTap);
   }
 }

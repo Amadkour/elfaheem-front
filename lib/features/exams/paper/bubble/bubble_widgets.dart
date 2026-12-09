@@ -14,6 +14,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dart' show SetupChoiceTile;
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_flow.dart';
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_sheet_view.dart';
+import '../../hub/tea_sections.dart';
 
 /// The four pictures + detection + confirm, as a clear progress bar.
 class BubbleWizardProgress extends StatelessWidget {
@@ -32,7 +33,7 @@ class BubbleWizardProgress extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.chip),
-        child: LinearProgressIndicator(value: finished / total, minHeight: 6, backgroundColor: c.inputBg, color: c.primary),
+        child: LinearProgressIndicator(value: finished / total, minHeight: 6, backgroundColor: c.inputBg, color: AppAreaScope.of(context).ink),
       ),
       const SizedBox(height: AppSpace.sm),
       Row(children: [
@@ -55,7 +56,7 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final col = done ? c.success : (active ? c.primary : c.textLight);
+    final col = done ? c.success : (active ? AppAreaScope.of(context).ink : c.textLight);
     return Semantics(
       button: onTap != null,
       selected: active,
@@ -69,7 +70,7 @@ class _Pill extends StatelessWidget {
             CircleAvatar(
               radius: 13,
               backgroundColor: col.withValues(alpha: active || done ? 0.16 : 0.08),
-              child: done ? Icon(Icons.check_rounded, size: AppIconSize.xs, color: col) : Text('$n', style: appText(12, w: FontWeight.w800, c: col)),
+              child: done ? Icon(Icons.check_rounded, size: AppIconSize.xs, color: col) : Text(teaDigits('$n'), style: appText(12, w: FontWeight.w800, c: col)),
             ),
             const SizedBox(height: AppSpace.xxs),
             Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(11, w: active ? FontWeight.w700 : FontWeight.w500, c: active ? c.textDark : c.textMedium)),
@@ -92,7 +93,7 @@ class BubbleStepIllustration extends StatelessWidget {
     return SizedBox(
       height: 112,
       width: 160,
-      child: CustomPaint(painter: _IllustrationPainter(step: step, ink: c.textMedium, accent: c.primary, paper: c.cardBg2, line: c.divider, shape: shape)),
+      child: CustomPaint(painter: _IllustrationPainter(step: step, ink: c.textMedium, accent: AppAreaScope.of(context).ink, paper: c.cardBg2, line: c.divider, shape: shape)),
     );
   }
 }
@@ -163,7 +164,7 @@ class BubbleIssueList extends StatelessWidget {
     final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final i in issues) ...[
-        AppBanner(icon: Icons.tips_and_updates_rounded, color: c.warning, text: i.text),
+        TeaBanner(icon: Icons.tips_and_updates_rounded, color: c.warning, text: i.text),
         const SizedBox(height: AppSpace.xs),
       ],
     ]);
@@ -236,11 +237,11 @@ class BubbleStepCard extends StatelessWidget {
         const SizedBox(height: AppSpace.xxs),
       ],
       if (understood != null) ...[
-        AppBanner(icon: Icons.check_circle_rounded, color: c.success, text: understood),
+        TeaBanner(icon: Icons.check_circle_rounded, color: c.success, text: understood),
         const SizedBox(height: AppSpace.sm),
       ],
       if (error != null) ...[
-        AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+        TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
         const SizedBox(height: AppSpace.sm),
       ],
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -319,7 +320,7 @@ class BubbleReviewPanel extends StatelessWidget {
         Expanded(child: _Fact(value: data.shape == 'rect' ? t('مستطيل', 'Rect') : t('دائرة', 'Circle'), label: t('الشكل', 'shape'), small: true)),
       ]),
     );
-    final tools = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final tools = AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(t('انقر على الورقة لتصحيح', 'Tap the sheet to correct'), style: AppType.section(context)),
       const SizedBox(height: AppSpace.xs),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -329,8 +330,8 @@ class BubbleReviewPanel extends StatelessWidget {
       if (taps.isNotEmpty) ...[
         const SizedBox(height: AppSpace.xs),
         Row(children: [
-          Expanded(child: Text(t('لديك ${taps.length} تعديل لم يُطبَّق بعد', '${taps.length} edits not applied yet'), style: AppType.meta(context).copyWith(color: c.warning))),
-          TextButton(onPressed: onRemoveTaps, child: Text(t('مسح', 'Clear'))),
+          Expanded(child: Text(teaDigits(t('لديك ${taps.length} تعديل لم يُطبَّق بعد', '${taps.length} edits not applied yet')), style: AppType.meta(context).copyWith(color: c.warning))),
+          AppButton.link(label: t('مسح', 'Clear'), onPressed: onRemoveTaps),
         ]),
       ],
       if (onShape != null) ...[
@@ -349,21 +350,21 @@ class BubbleReviewPanel extends StatelessWidget {
         const SizedBox(height: AppSpace.xxs),
         AppButton.ghost(label: t('تراجع', 'Undo'), icon: DirIcons.undo, expand: true, onPressed: busy ? null : onUndo),
       ],
-    ]);
+    ]));
     final unsureCard = data.unsure.isEmpty
-        ? AppBanner(icon: Icons.verified_rounded, color: c.success, text: t('لا يوجد ما يحتاج تأكيدًا. راجع الورقة ثم أكّد.', 'Nothing needs a second look. Check the sheet, then confirm.'))
-        : AppBanner(icon: Icons.report_gmailerrorred_rounded, color: c.warning, text: '${data.unsure.length} ${t('موضع يحتاج تأكيدًا:', 'places need your eye:')} ${data.unsure.take(3).map((u) => u.text).join(' · ')}');
+        ? TeaBanner(icon: Icons.verified_rounded, color: c.success, text: t('لا يوجد ما يحتاج تأكيدًا. راجع الورقة ثم أكّد.', 'Nothing needs a second look. Check the sheet, then confirm.'))
+        : TeaBanner(icon: Icons.report_gmailerrorred_rounded, color: c.warning, text: teaDigits('${data.unsure.length} ${t('موضع يحتاج تأكيدًا:', 'places need your eye:')} ${data.unsure.take(3).map((u) => u.text).join(' · ')}'));
     final understoodLine = data.understood.isEmpty
         ? const SizedBox.shrink()
-        : Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppBanner(icon: Icons.check_rounded, color: c.success, text: t('فهمنا: ${_understoodText()}', 'Understood: ${_understoodText()}')));
-    final confirm = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        : Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: TeaBanner(icon: Icons.check_rounded, color: c.success, text: teaDigits(t('فهمنا: ${_understoodText()}', 'Understood: ${_understoodText()}'))));
+    final confirm = AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppField(controller: name, label: t('اسم الورقة', 'Sheet name')),
       const SizedBox(height: AppSpace.sm),
-      if (error != null) ...[AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!), const SizedBox(height: AppSpace.sm)],
+      if (error != null) ...[TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!), const SizedBox(height: AppSpace.sm)],
       AppPrimaryButton(key: const ValueKey('bubble.confirm'), label: t('تأكيد الاكتشاف', 'Confirm detection'), icon: Icons.task_alt_rounded, busy: busy, onPressed: busy ? null : onConfirm),
       const SizedBox(height: AppSpace.xxs),
       Text(t('لن تُستخدم الورقة قبل هذا التأكيد.', "Nothing is used before you confirm."), style: AppType.meta(context), textAlign: TextAlign.center),
-    ]);
+    ]));
     final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       stats,
       const SizedBox(height: AppSpace.sm),
@@ -463,7 +464,7 @@ class _Row extends StatelessWidget {
           border: Border.all(color: flagged ? c.warning : c.divider, width: AppBorder.hairline),
         ),
         child: Row(children: [
-          SizedBox(width: 30, child: Text('${q.n}', style: appText(13, w: FontWeight.w800, c: c.textMedium), textAlign: TextAlign.center)),
+          SizedBox(width: 30, child: Text(teaDigits('${q.n}'), style: appText(13, w: FontWeight.w800, c: c.textMedium), textAlign: TextAlign.center)),
           Expanded(
             child: Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
               for (final l in q.options)
@@ -472,7 +473,7 @@ class _Row extends StatelessWidget {
           ),
           if (q.voided) Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs), child: AppTag(t('ملغى', 'Cancelled'), c.textMedium)),
           if (chosen.length > 1) Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs), child: AppTag(q.multiAll ? t('كل المحدد', 'All') : t('أيٌّ منها', 'Any'), c.purple)),
-          if (q.points != 1) Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs), child: Text('×${bubbleNumText(q.points)}', style: appText(12, w: FontWeight.w700, c: c.primary))),
+          if (q.points != 1) Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs), child: Text(teaDigits('×${bubbleNumText(q.points)}'), style: appText(12, w: FontWeight.w700, c: AppAreaScope.of(context).ink))),
           if (onDetails != null)
             IconButton(tooltip: t('إعدادات السؤال', 'Question options'), iconSize: 20, onPressed: () => onDetails!(q), icon: Icon(Icons.more_horiz_rounded, color: c.textLight)),
         ]),
@@ -503,8 +504,8 @@ class _Letter extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: selected ? c.primaryFill : c.inputBg,
-            border: Border.all(color: selected ? c.primary : c.divider),
+            color: selected ? AppAreaScope.of(context).a : c.inputBg,
+            border: Border.all(color: selected ? AppAreaScope.of(context).ink : c.divider),
           ),
           child: Text(letter, style: appText(13, w: FontWeight.w800, c: selected ? c.onHero : c.textMedium)),
         ),
@@ -524,7 +525,7 @@ class BubbleLabPreviewView extends StatelessWidget {
     final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        AppTag(t('${preview.changes} ستتغير', '${preview.changes} will change'), c.primary),
+        AppTag(t('${preview.changes} ستتغير', '${preview.changes} will change'), AppAreaScope.of(context).ink),
         if (preview.overwrites > 0) AppTag(t('${preview.overwrites} فوق درجات موجودة', '${preview.overwrites} overwrite'), c.warning),
         if (preview.blocked > 0) AppTag(t('${preview.blocked} بانتظار المراجعة', '${preview.blocked} await review'), c.textMedium),
       ]),
@@ -550,7 +551,7 @@ class _LabRowView extends StatelessWidget {
         const SizedBox(width: AppSpace.xs),
         Text(bubbleNumText(row.oldValue), style: appText(12, w: FontWeight.w600, c: row.oldValue == null ? c.textLight : c.textMedium)),
         Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs), child: Icon(Icons.arrow_forward_rounded, size: 14, color: c.textLight)),
-        Text(blocked ? '…' : bubbleNumText(row.newValue), style: appText(12, w: FontWeight.w800, c: blocked ? c.textLight : (row.overwrites ? c.warning : c.primary))),
+        Text(blocked ? '…' : bubbleNumText(row.newValue), style: appText(12, w: FontWeight.w800, c: blocked ? c.textLight : (row.overwrites ? c.warning : AppAreaScope.of(context).ink))),
         if (onSheet != null && row.pageId != null)
           IconButton(tooltip: t('الورقة الأصلية', 'Original sheet'), iconSize: 18, onPressed: () => onSheet!(row), icon: Icon(Icons.image_outlined, color: c.textLight)),
       ]),
@@ -588,9 +589,9 @@ class BubbleKeyReadBanner extends StatelessWidget {
       padding: AppSpace.card,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Icon(ok ? Icons.check_circle_rounded : Icons.rule_rounded, color: ok ? c.success : c.warning),
+          AppIconBox(icon: ok ? Icons.check_circle_rounded : Icons.rule_rounded, tone: ok ? c.kit.ok : c.kit.warn),
           const SizedBox(width: AppSpace.sm),
-          Expanded(child: Text(t('قرأنا الإجابة النموذجية: $found$printed', 'Model answer read: $found$printed'), style: AppType.bodyStrong(context))),
+          Expanded(child: Text(teaDigits(t('قرأنا الإجابة النموذجية: $found$printed', 'Model answer read: $found$printed')), style: AppType.bodyStrong(context))),
         ]),
         const SizedBox(height: AppSpace.xs),
         Text(
@@ -657,7 +658,7 @@ class BubbleStudentsCard extends StatelessWidget {
       padding: AppSpace.card,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Icon(Icons.groups_2_rounded, color: c.primary),
+          const AppIconBox(icon: Icons.groups_2_rounded),
           const SizedBox(width: AppSpace.sm),
           Expanded(child: Text(t('طلاب هذا التصحيح', 'Students of this correction'), style: AppType.section(context))),
         ]),
@@ -695,7 +696,7 @@ class BubbleIdSourceCard extends StatelessWidget {
       padding: AppSpace.card,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Icon(BubbleIdSourceChoice.icon(source), color: needsBox ? c.warning : c.primary),
+          AppIconBox(icon: BubbleIdSourceChoice.icon(source), tone: needsBox ? c.kit.warn : null),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -748,7 +749,6 @@ class _BubbleBoxPickerState extends State<BubbleBoxPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final box = _box;
     final ok = box != null && box.width >= 0.02 && box.height >= 0.01;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -773,7 +773,7 @@ class _BubbleBoxPickerState extends State<BubbleBoxPicker> {
                 if (box != null)
                   Positioned.fill(
                     child: LayoutBuilder(builder: (context, s) {
-                      return CustomPaint(painter: _BoxPainter(Rect.fromLTWH(box.left * s.maxWidth, box.top * s.maxHeight, box.width * s.maxWidth, box.height * s.maxHeight), c.primary));
+                      return CustomPaint(painter: _BoxPainter(Rect.fromLTWH(box.left * s.maxWidth, box.top * s.maxHeight, box.width * s.maxWidth, box.height * s.maxHeight), AppAreaScope.of(context).ink));
                     }),
                   ),
               ]),

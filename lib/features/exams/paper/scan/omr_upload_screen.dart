@@ -40,6 +40,7 @@ import 'package:flutter_education_app/features/exams/paper/scan/scan_prepare.dar
 import 'package:flutter_education_app/features/exams/paper/scan/scan_sources.dart';
 import 'package:flutter_education_app/features/exams/paper/scan/scan_upload_view.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import '../../hub/tea_sections.dart';
 
 /// Picks ONE replacement page. Tests hand their own; the app opens the source sheet (gallery / files).
 typedef OmrFilePicker = Future<List<(String, Uint8List)>> Function({bool many});
@@ -92,7 +93,7 @@ String? _replacementState(String status) => switch (status) {
       _ => null,
     };
 
-class OmrScanProgressScreen extends StatefulWidget {
+class OmrScanProgressScreen extends StatelessWidget {
   const OmrScanProgressScreen({
     super.key,
     required this.examId,
@@ -136,11 +137,20 @@ class OmrScanProgressScreen extends StatefulWidget {
   final LiveStreamHandle? liveStream;
 
   @override
-  State<OmrScanProgressScreen> createState() => _OmrScanProgressScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _OmrScanProgressPage(this));
 }
 
-class _OmrScanProgressScreenState extends State<OmrScanProgressScreen> {
-  late final OmrScanApi _api = widget.api ?? OmrScanApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _OmrScanProgressPage extends StatefulWidget {
+  const _OmrScanProgressPage(this.page);
+  final OmrScanProgressScreen page;
+
+  @override
+  State<_OmrScanProgressPage> createState() => _OmrScanProgressScreenState();
+}
+
+class _OmrScanProgressScreenState extends State<_OmrScanProgressPage> {
+  late final OmrScanApi _api = widget.page.api ?? OmrScanApi();
 
   /// The pick waiting for "Upload" (its summary is shown), null once sent / for a batch.
   ScanPlan? _plan;
@@ -160,12 +170,12 @@ class _OmrScanProgressScreenState extends State<OmrScanProgressScreen> {
   @override
   void initState() {
     super.initState();
-    _batchId = widget.batchId;
-    if (widget.picked != null) {
-      _plan = widget.picked!.plan();
-      _source = widget.picked!.source;
-    } else if (widget.files != null) {
-      _upload([for (final (n, b) in widget.files!) ScanSourceFile.bytes(n, b)]);
+    _batchId = widget.page.batchId;
+    if (widget.page.picked != null) {
+      _plan = widget.page.picked!.plan();
+      _source = widget.page.picked!.source;
+    } else if (widget.page.files != null) {
+      _upload([for (final (n, b) in widget.page.files!) ScanSourceFile.bytes(n, b)]);
     } else {
       _track();
     }
@@ -181,8 +191,8 @@ class _OmrScanProgressScreenState extends State<OmrScanProgressScreen> {
   Future<void> _upload(List<ScanSourceFile> files) async {
     final up = ScanUploader(
       files: files,
-      prepare: widget.prepare ?? prepareScanFile,
-      send: (part, batchId) => _api.upload(widget.examId, part, batchId: batchId),
+      prepare: widget.page.prepare ?? prepareScanFile,
+      send: (part, batchId) => _api.upload(widget.page.examId, part, batchId: batchId),
       errorText: scanSendErrorText,
       prepareErrorText: scanPrepareErrorText,
       onChange: () {
@@ -257,15 +267,15 @@ class _OmrScanProgressScreenState extends State<OmrScanProgressScreen> {
           }
         }
       },
-      bus: widget.liveBus,
-      stream: widget.liveStream,
+      bus: widget.page.liveBus,
+      stream: widget.page.liveStream,
     )..start(pollNow: true);
   }
 
   Future<void> _loadIssues() async {
     final b = _batchId;
     if (b == null) return;
-    final r = await _api.issues(widget.examId, batchId: b);
+    final r = await _api.issues(widget.page.examId, batchId: b);
     if (!mounted || !r.ok) return;
     setState(() => _issues = OmrScanIssues.fromJson(r.map));
   }
@@ -277,11 +287,11 @@ class _OmrScanProgressScreenState extends State<OmrScanProgressScreen> {
     await _poll(); // the counts of the finished batch
     if (!mounted) return;
     final p = _progress;
-    showOmrBatchDone(p?.graded ?? 0, p?.review ?? 0, () => openOmrReview(context, widget.examId));
+    showOmrBatchDone(p?.graded ?? 0, p?.review ?? 0, () => openOmrReview(context, widget.page.examId));
   }
 
   void _openIssue(OmrScanIssue i) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OmrReviewPage(examId: widget.examId, initialItemId: i.reviewItemId)));
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OmrReviewPage(examId: widget.page.examId, initialItemId: i.reviewItemId)));
   }
 
   Future<void> _poll() async {
@@ -291,7 +301,7 @@ class _OmrScanProgressScreenState extends State<OmrScanProgressScreen> {
       return;
     }
     for (final id in ids) {
-      final r = await _api.batch(widget.examId, int.parse(id));
+      final r = await _api.batch(widget.page.examId, int.parse(id));
       if (!mounted) return;
       if (!r.ok) {
         if (id == '$_batchId') setState(() => _loadError = omrErrorText(r));
@@ -309,7 +319,7 @@ class _OmrScanProgressScreenState extends State<OmrScanProgressScreen> {
     }
     // the replacements still being read: their page's own state (the fallback when no event came)
     for (final rep in _replacements.values.where((r) => r.state == 'processing' && r.newPageId != null).toList()) {
-      final r = await _api.page(widget.examId, rep.newPageId!);
+      final r = await _api.page(widget.page.examId, rep.newPageId!);
       if (!mounted) return;
       if (!r.ok) continue;
       final page = r.map['page'] is Map ? Map<String, dynamic>.from(r.map['page'] as Map) : const <String, dynamic>{};
@@ -323,9 +333,9 @@ class _OmrScanProgressScreenState extends State<OmrScanProgressScreen> {
   /// "Replace this page": ONE photo through the capture gate on the request (`POST …/omr/pages/{id}/replace`) —
   /// accepted (a new page of the same batch, read like any other) or refused with the exact reason, nothing stored.
   Future<void> _replace(int pageId) async {
-    final files = widget.picker != null
-        ? await widget.picker!(many: false)
-        : await pickOneScanPage(context, platform: widget.platform, picker: widget.sources, pageLabel: _pageLabelOf(pageId), paper: true);
+    final files = widget.page.picker != null
+        ? await widget.page.picker!(many: false)
+        : await pickOneScanPage(context, platform: widget.page.platform, picker: widget.page.sources, pageLabel: _pageLabelOf(pageId), paper: true);
     if (files.isEmpty || !mounted) return;
     final problem = omrReplaceProblem(files.first);
     if (problem != null) {
@@ -334,7 +344,7 @@ class _OmrScanProgressScreenState extends State<OmrScanProgressScreen> {
     }
     final row = _progress?.rejectedPages.where((p) => p.pageId == pageId).firstOrNull ?? _replacements[pageId]?.row;
     setState(() => _replacements[pageId] = _Replacement('uploading', row));
-    final r = await _api.replacePage(widget.examId, pageId, files.first);
+    final r = await _api.replacePage(widget.page.examId, pageId, files.first);
     if (!mounted) return;
     if (!r.ok) {
       setState(() => _replacements.remove(pageId));
@@ -425,23 +435,23 @@ class _OmrScanProgressScreenState extends State<OmrScanProgressScreen> {
   }
 
   Future<void> _more() async {
-    if (widget.camera) {
+    if (widget.page.camera) {
       Navigator.of(context).maybePop();
       return;
     }
     await startOmrUpload(context,
-        examId: widget.examId,
-        examTitle: widget.examTitle,
-        api: widget.api,
-        picker: widget.picker,
+        examId: widget.page.examId,
+        examTitle: widget.page.examTitle,
+        api: widget.page.api,
+        picker: widget.page.picker,
         replace: true,
-        sources: widget.sources,
-        platform: widget.platform);
+        sources: widget.page.sources,
+        platform: widget.page.platform);
   }
 
   /// "Choose other files" on the summary: the sheet again, without the camera (this screen is the upload's).
   Future<void> _chooseAgain() async {
-    final pick = await showScanSourceSheet(context, platform: widget.platform, picker: widget.sources);
+    final pick = await showScanSourceSheet(context, platform: widget.page.platform, picker: widget.page.sources);
     if (pick == null || !mounted) return;
     setState(() {
       _plan = pick.plan();
@@ -464,13 +474,7 @@ class _OmrScanProgressScreenState extends State<OmrScanProgressScreen> {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ScanUploadFailures(failures: up.failures, onRetry: _retry),
         const SizedBox(height: AppSpace.sm),
-        OutlinedButton.icon(
-          key: const ValueKey('scan.other'),
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-          onPressed: _more,
-          icon: const Icon(Icons.upload_file_rounded),
-          label: Text(t('اختيار ملفات أخرى', 'Choose other files')),
-        ),
+        AppButton.secondary(key: const ValueKey('scan.other'), label: t('اختيار ملفات أخرى', 'Choose other files'), icon: Icons.upload_file_rounded, expand: true, onPressed: _more),
       ]);
     }
     // some went: the batch below; a retry running, or what did not go, above it
@@ -484,16 +488,16 @@ class _OmrScanProgressScreenState extends State<OmrScanProgressScreen> {
     if (p == null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ...head,
-        if (_loadError != null) AppBanner(icon: Icons.error_outline_rounded, text: _loadError!, color: c.danger) else const AppListSkeleton(items: 2),
+        if (_loadError != null) TeaBanner(icon: Icons.error_outline_rounded, text: _loadError!, color: c.danger) else const AppCard(child: AppListSkeleton(items: 2, padding: EdgeInsets.zero)),
       ]);
     }
-    final review = OmrRoutes.review == null ? null : () => openOmrReview(context, widget.examId);
-    final results = OmrRoutes.results == null ? null : () => openOmrResults(context, widget.examId);
-    final camera = widget.camera || p.kind == 'camera';
+    final review = OmrRoutes.review == null ? null : () => openOmrReview(context, widget.page.examId);
+    final results = OmrRoutes.results == null ? null : () => openOmrResults(context, widget.page.examId);
+    final camera = widget.page.camera || p.kind == 'camera';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ...head,
       if (_nothingNew) ...[
-        AppBanner(icon: Icons.info_outline_rounded, text: t('كل هذه الصفحات مرفوعة من قبل — لم يُضف شيء جديد', 'All of these pages were uploaded before — nothing new was added')),
+        TeaBanner(icon: Icons.info_outline_rounded, text: t('كل هذه الصفحات مرفوعة من قبل — لم يُضف شيء جديد', 'All of these pages were uploaded before — nothing new was added')),
         const SizedBox(height: AppSpace.sm),
       ],
       ScanProgressView(
@@ -537,7 +541,7 @@ class _OmrScanProgressScreenState extends State<OmrScanProgressScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.camera ? t('الأوراق المصوّرة', 'Captured papers') : t('معالجة الأوراق', 'Processing papers');
+    final title = widget.page.camera ? t('الأوراق المصوّرة', 'Captured papers') : t('معالجة الأوراق', 'Processing papers');
     // the redesign (Tea2Exams papers): the exam on the teacher's hero, the progress riding up over it
     return T2Scope(
       child: BasePage(
@@ -545,8 +549,8 @@ class _OmrScanProgressScreenState extends State<OmrScanProgressScreen> {
         appBar: AppHeader(title: title),
         child: T2HeroScroll(
           width: AppWidth.reading,
-          hero: AppHero(kicker: t('تصحيح أوراق', 'Grade papers'), title: widget.examTitle),
-          children: [AppCard(child: _body())],
+          hero: TeaHero(kicker: t('تصحيح أوراق', 'Grade papers'), title: widget.page.examTitle, subtitle: title),
+          children: [_body()],
         ),
       ),
     );
@@ -562,25 +566,25 @@ class _PickFirst extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return T2Scope(
-      child: BasePage(
-      key: const ValueKey('exam.omr.pick'),
-      appBar: AppHeader(title: t('رفع الأوراق', 'Upload papers')),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.lg),
+    return TeaPage(
+      pageKey: const ValueKey('exam.omr.pick'),
+      bar: t('رفع الأوراق', 'Upload papers'),
+      kicker: t('تصحيح أوراق', 'Grade papers'),
+      title: examTitle.isEmpty ? t('رفع الأوراق', 'Upload papers') : examTitle,
+      width: AppWidth.reading,
+      children: [
+        AppCard(
           child: AppEmpty(
             icon: Icons.upload_file_rounded,
             title: t('ارفع صور الأوراق أو ملفات PDF', 'Upload photos of the papers or PDFs'),
-            message: t('من معرض الصور أو الملفات أو مجلد الماسح الضوئي — صور وملفات PDF معًا، حتى 25 ميجابايت للملف',
+            message: t('من معرض الصور أو الملفات أو مجلد الماسح الضوئي — صور وملفات PDF معًا، حتى ٢٥ ميجابايت للملف',
                 "From the photo gallery, files or a scanner's folder — images and PDFs together, up to 25 MB a file"),
             actionLabel: t('اختيار الصفحات', 'Choose the pages'),
             // the camera is what brought the teacher here (it failed, or they chose to upload): no camera in the sheet
             onAction: () => startOmrUpload(context, examId: examId, examTitle: examTitle, api: api, replace: true, camera: false),
           ),
         ),
-      ),
-    ),
+      ],
     );
   }
 }

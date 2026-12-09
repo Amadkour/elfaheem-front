@@ -20,6 +20,11 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 
+final RegExp _latin = RegExp('[A-Za-z]');
+
+/// [s] in the person's digits; a text with Latin letters (a code, a file name, "Excel 2019") keeps its own.
+String teaDigits(String s) => s.contains(_latin) ? s : appDigits(s);
+
 /// The gap of the design's grids (`.k-grid` 18 wide, `.k-body` 14 on a phone).
 double teaGap(BuildContext context) => teaWide(context) ? _gap : _gapPhone;
 const double _gap = 18, _gapPhone = 14;
@@ -490,7 +495,7 @@ class TeaKv extends StatelessWidget {
             child: Text(label, style: AppType.label(context).copyWith(fontWeight: FontWeight.w400))),
         AppSpace.gapSm,
         Expanded(
-          child: Text(value,
+          child: Text(teaDigits(value),
               textAlign: TextAlign.end,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -560,7 +565,7 @@ class TeaNote extends StatelessWidget {
         AppSpace.gapXs,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(text, style: AppType.label(context).copyWith(color: t.ink, fontWeight: FontWeight.w400, height: 1.7)),
+            Text(teaDigits(text), style: AppType.label(context).copyWith(color: t.ink, fontWeight: FontWeight.w400, height: 1.7)),
             ?action,
           ]),
         ),
@@ -592,8 +597,8 @@ class TeaRow extends StatelessWidget {
         if (leading != null) ...[leading!, AppSpace.gapSm] else if (icon != null) ...[AppIconBox(icon: icon!, tone: tone, size: glyph), AppSpace.gapSm],
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
-            if ((subtitle ?? '').isNotEmpty) Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            Text(teaDigits(title), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
+            if ((subtitle ?? '').isNotEmpty) Text(teaDigits(subtitle!), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
           ]),
         ),
         if (trailing != null) ...[AppSpace.gapXs, trailing!],
@@ -648,7 +653,7 @@ class TeaTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + AppSpace.hair, vertical: AppSpace.hair),
       decoration: BoxDecoration(color: tone?.tint ?? c.kit.well, borderRadius: BorderRadius.circular(AppRadius.chip)),
-      child: Text(label,
+      child: Text(teaDigits(label),
           maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone?.ink ?? c.textMedium, fontWeight: FontWeight.w700)),
     );
   }
@@ -714,7 +719,7 @@ class TeaPick extends StatelessWidget {
                 child: Row(children: [
                   if (icon != null) ...[Icon(icon, size: AppIconSize.sm, color: c.textDark), AppSpace.gapXs],
                   Expanded(
-                    child: Text(v.isEmpty ? hint : v,
+                    child: Text(v.isEmpty ? hint : teaDigits(v),
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: v.isEmpty ? c.textLight : c.textDark)),
                   ),
                   if (v.isNotEmpty && onClear != null)

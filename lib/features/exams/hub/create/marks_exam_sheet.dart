@@ -10,7 +10,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi;
 import 'package:flutter_education_app/features/exams/exam_quick.dart';
-import 'package:flutter_education_app/features/exams/hub/tea_kit.dart' show TeaNote;
+import '../tea_sections.dart';
 
 /// The exam made, or null when the teacher closed the sheet.
 typedef MarksExam = ({int id, String title});
@@ -67,7 +67,7 @@ class _MarksExamSheetState extends State<MarksExamSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => AppSheetContent(title: t('درجات من Excel', 'Marks from Excel'), children: [
+  Widget build(BuildContext context) => AppSheetContent(icon: Icons.table_chart_rounded, title: t('درجات من Excel', 'Marks from Excel'), children: [
         AppField(key: const ValueKey('create.marks.title'), controller: _title, label: t('اسم الاختبار', 'Exam name')),
         AppSpace.gapSm,
         AppNumberField(key: const ValueKey('create.marks.full'), controller: _mark, label: t('الدرجة الكاملة', 'Full mark'), min: 1, decimals: 2),
@@ -75,7 +75,7 @@ class _MarksExamSheetState extends State<MarksExamSheet> {
         TeaNote(
             text: t('تظهر في الخطوة التالية قائمة طلاب المقرر لتنزيلها وكتابة الدرجات فيها، أو ارفع ملفك كما هو.',
                 'Next you can download the course\'s student list to fill in, or upload your own file as it is.')),
-        if (_error != null) ...[AppSpace.gapSm, AppBanner(icon: Icons.error_outline_rounded, color: context.colors.danger, text: _error!)],
+        if (_error != null) ...[AppSpace.gapSm, TeaBanner(icon: Icons.error_outline_rounded, color: context.colors.danger, text: _error!)],
         AppSpace.gapMd,
         AppButton.primary(
             key: const ValueKey('create.marks.go'), label: t('التالي: ملف الدرجات', 'Next: the marks file'), expand: true, busy: _busy, onPressed: _busy ? null : _create),

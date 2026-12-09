@@ -38,6 +38,7 @@ import 'package:flutter_education_app/features/exams/paper/scan/omr_scan.dart';
 import 'package:flutter_education_app/features/exams/paper/scan/omr_scan_widgets.dart';
 import 'package:flutter_education_app/features/exams/paper/scan/omr_upload_screen.dart';
 import 'package:flutter_education_app/features/exams/paper/omr_counts.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// How long a capture's card stays before the next sheet (null: until the person acts): an older server's accepted
 /// photo and a clean read briefly, a read with questions to review a little longer, a suggested retake until chosen.
@@ -69,7 +70,7 @@ String omrLocalIssueText(OmrLocalIssue i, {bool torch = false}) => switch (i) {
 /// 1 → "1", 1.5 → "1.5".
 String omrZoomText(double z) => z == z.roundToDouble() ? '${z.toInt()}' : '$z';
 
-class OmrScannerScreen extends StatefulWidget {
+class OmrScannerScreen extends StatelessWidget {
   const OmrScannerScreen({super.key, required this.examId, this.examTitle = '', this.camera, this.api, this.clock, this.onPaper, this.batchId, this.replacePageId});
 
   /// Set by the correction loop: each accepted paper is shown there; "Finish" pops [OmrScannerExit.finished].
@@ -90,15 +91,24 @@ class OmrScannerScreen extends StatefulWidget {
   final DateTime Function()? clock;
 
   @override
-  State<OmrScannerScreen> createState() => _OmrScannerScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _OmrScannerPage(this));
 }
 
-class _OmrScannerScreenState extends State<OmrScannerScreen> with WidgetsBindingObserver {
-  late final OmrScanApi _api = widget.api ?? OmrScanApi();
-  late final DateTime Function() _now = widget.clock ?? DateTime.now;
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _OmrScannerPage extends StatefulWidget {
+  const _OmrScannerPage(this.page);
+  final OmrScannerScreen page;
+
+  @override
+  State<_OmrScannerPage> createState() => _OmrScannerScreenState();
+}
+
+class _OmrScannerScreenState extends State<_OmrScannerPage> with WidgetsBindingObserver {
+  late final OmrScanApi _api = widget.page.api ?? OmrScanApi();
+  late final DateTime Function() _now = widget.page.clock ?? DateTime.now;
   // the correction loop is quicker (a frame every 320 ms, within the server's 5 / s): once steady, a shot in about 0.8 s
-  late final _gate = widget.onPaper != null ? AutoCaptureGate(streak: 2, minSpan: const Duration(milliseconds: 500)) : AutoCaptureGate();
-  late final _pacer = widget.onPaper != null ? HintPacer(interval: const Duration(milliseconds: 320)) : HintPacer();
+  late final _gate = widget.page.onPaper != null ? AutoCaptureGate(streak: 2, minSpan: const Duration(milliseconds: 500)) : AutoCaptureGate();
+  late final _pacer = widget.page.onPaper != null ? HintPacer(interval: const Duration(milliseconds: 320)) : HintPacer();
   static const _rules = OmrFrameRules();
 
   OmrCamera? _cam;
@@ -120,7 +130,7 @@ class _OmrScannerScreenState extends State<OmrScannerScreen> with WidgetsBinding
   bool _previewOpen = false;
 
   /// Retake chosen on a paper the server kept: the next shot replaces this page (null: a new paper).
-  late int? _replaceTarget = widget.replacePageId;
+  late int? _replaceTarget = widget.page.replacePageId;
 
   /// The paper's screen is open above the camera: the hints wait.
   bool _paperOpen = false;
@@ -146,7 +156,7 @@ class _OmrScannerScreenState extends State<OmrScannerScreen> with WidgetsBinding
   /// A question is open over the camera (send a refused retake as a new paper?): the hints wait.
   bool _asking = false;
 
-  late int? _batchId = widget.batchId;
+  late int? _batchId = widget.page.batchId;
   int? _expected;
   int _captured = 0;
   bool _auto = true;
@@ -204,7 +214,7 @@ class _OmrScannerScreenState extends State<OmrScannerScreen> with WidgetsBinding
     _cam = null;
     _gen++;
     if (old != null) await old.dispose();
-    final cam = (widget.camera ?? createOmrCamera)();
+    final cam = (widget.page.camera ?? createOmrCamera)();
     try {
       await cam.open(front: front);
     } on OmrCameraException catch (e) {
@@ -292,7 +302,7 @@ class _OmrScannerScreenState extends State<OmrScannerScreen> with WidgetsBinding
       }
       _localHolds = 0;
       if (_localIssue != null) setState(() => _localIssue = null);
-      final r = await _api.liveHint(widget.examId, f.jpeg, prev: prev);
+      final r = await _api.liveHint(widget.page.examId, f.jpeg, prev: prev);
       if (!mounted || gen != _gen) return;
       if (_holding) continue; // a shutter press while the frame was out: this answer is about the old picture
       Duration wait;
@@ -381,7 +391,7 @@ class _OmrScannerScreenState extends State<OmrScannerScreen> with WidgetsBinding
   /// A new paper: `POST …/omr/capture`.
   Future<void> _captureShot(Uint8List photo) async {
     // the count goes with every photo: changed mid-session, the server keeps the new one (its answer used to put the old back)
-    final r = await _api.capture(widget.examId, photo, batchId: _batchId, expected: _expected);
+    final r = await _api.capture(widget.page.examId, photo, batchId: _batchId, expected: _expected);
     if (!mounted) return;
     if (!r.ok) return _captureFailed(r);
     _show(OmrCaptureResult.fromJson(r.map));
@@ -390,7 +400,7 @@ class _OmrScannerScreenState extends State<OmrScannerScreen> with WidgetsBinding
   /// The retake of a kept paper: `POST …/omr/pages/{page_id}/replace` — the answer's result is shown like a capture's
   /// (the count does not move: it is the same paper).
   Future<void> _replaceShot(int pageId, Uint8List photo) async {
-    final r = await _api.replacePage(widget.examId, pageId, (photoNameOf(photo), photo));
+    final r = await _api.replacePage(widget.page.examId, pageId, (photoNameOf(photo), photo));
     if (!mounted) return;
     if (!r.ok) {
       if (r.status == 409) return _replaceRefused(r, photo);
@@ -464,13 +474,13 @@ class _OmrScannerScreenState extends State<OmrScannerScreen> with WidgetsBinding
   }
 
   bool _wantsPaper(OmrCaptureResult res) =>
-      widget.onPaper != null && _showEach && res.accepted && !res.blocks && !res.duplicate && res.pageId != null && res.batchId != null && _lastPhoto != null;
+      widget.page.onPaper != null && _showEach && res.accepted && !res.blocks && !res.duplicate && res.pageId != null && res.batchId != null && _lastPhoto != null;
 
   /// The correction loop: the paper's own screen over the camera; the camera is still running when it closes.
   Future<void> _openPaper(OmrCaptureResult res) async {
     _hideResult?.cancel();
     setState(() => _paperOpen = true);
-    final step = await widget.onPaper!(context, res, _lastPhoto!);
+    final step = await widget.page.onPaper!(context, res, _lastPhoto!);
     if (!mounted) return;
     setState(() {
       _paperOpen = false;
@@ -591,7 +601,7 @@ class _OmrScannerScreenState extends State<OmrScannerScreen> with WidgetsBinding
 
   Future<void> _setExpected() async {
     final ctl = TextEditingController(text: _expected == null ? '' : '$_expected');
-    final v = await showAppSheet<int?>(context, (ctx) => AppSheetContent(title: t('عدد الأوراق', 'Number of papers'), children: [
+    final v = await showAppSheet<int?>(context, (ctx) => AppSheetContent(icon: Icons.numbers_rounded, title: t('عدد الأوراق', 'Number of papers'), children: [
           Text(t('كم ورقة ستصوّر؟ يظهر العدد في "تم التقاط الورقة 12 من 40". اختياري.', 'How many papers will you scan? It shows as "Paper 12 of 40 captured". Optional.'),
               style: appText(13.5, c: ctx.colors.textMedium, h: 1.4)),
           const SizedBox(height: AppSpace.sm),
@@ -616,7 +626,7 @@ class _OmrScannerScreenState extends State<OmrScannerScreen> with WidgetsBinding
   }
 
   Future<void> _finish() async {
-    if (widget.onPaper != null) {
+    if (widget.page.onPaper != null) {
       Navigator.of(context).pop(OmrScannerExit.finished);
       return;
     }
@@ -626,12 +636,12 @@ class _OmrScannerScreenState extends State<OmrScannerScreen> with WidgetsBinding
       return;
     }
     await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-        builder: (_) => OmrScanProgressScreen(examId: widget.examId, examTitle: widget.examTitle, batchId: id, camera: true, api: widget.api)));
+        builder: (_) => OmrScanProgressScreen(examId: widget.page.examId, examTitle: widget.page.examTitle, batchId: id, camera: true, api: widget.page.api)));
   }
 
   void _upload() {
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-        builder: (_) => OmrScanProgressScreen.pick(examId: widget.examId, examTitle: widget.examTitle, api: widget.api)));
+        builder: (_) => OmrScanProgressScreen.pick(examId: widget.page.examId, examTitle: widget.page.examTitle, api: widget.page.api)));
   }
 
   (String, OmrHintTone, IconData?) _message() {
@@ -657,7 +667,7 @@ class _OmrScannerScreenState extends State<OmrScannerScreen> with WidgetsBinding
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final title = widget.examTitle.isEmpty ? t('تصوير الأوراق', 'Scan papers') : widget.examTitle;
+    final title = widget.page.examTitle.isEmpty ? t('تصوير الأوراق', 'Scan papers') : widget.page.examTitle;
     if (_setupProblem != null) {
       return Scaffold(
         backgroundColor: c.background,
@@ -748,7 +758,7 @@ class _OmrScannerScreenState extends State<OmrScannerScreen> with WidgetsBinding
               onTorch: (cam?.canTorch ?? false) ? _toggleTorch : null,
               torchSuggested: _localIssue == OmrLocalIssue.tooDark && !(cam?.torchOn ?? false),
               showEachOn: _showEach,
-              onShowEach: widget.onPaper == null ? null : () => setState(() => _showEach = !_showEach),
+              onShowEach: widget.page.onPaper == null ? null : () => setState(() => _showEach = !_showEach),
             ),
           ),
         ),

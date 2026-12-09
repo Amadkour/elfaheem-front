@@ -11,6 +11,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_insights.dart' show itemFlagText;
 import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart';
+import '../tea_sections.dart';
 
 /// The whole flow for one question: pick → confirm → fix (every answer is marked again in the same call). True when the
 /// key was saved, so the caller reloads its marks.
@@ -49,7 +50,7 @@ class ResultKeyCheckCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.sm),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${t('سؤال', 'Question')} ${q.n}', style: AppType.bodyStrong(context)),
+              Text(teaDigits('${t('سؤال', 'Question')} ${q.n}'), style: AppType.bodyStrong(context)),
               if (q.prompt.trim().isNotEmpty) Text(q.prompt.trim(), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
               const SizedBox(height: AppSpace.xxs),
               // a wrap, not a row: on a phone the button goes under the reason instead of squeezing it
@@ -98,7 +99,7 @@ class _KeyFixSheetState extends State<KeyFixSheet> {
     final c = context.colors;
     final q = widget.question;
     String pct(double v) => '${(v * 100).round()}%';
-    return AppSheetContent(title: '${t('تصحيح مفتاح السؤال', 'Fix the key of question')} ${q.n}', children: [
+    return AppSheetContent(icon: Icons.key_rounded, title: '${t('تصحيح مفتاح السؤال', 'Fix the key of question')} ${q.n}', children: [
       if (q.prompt.trim().isNotEmpty) Text(q.prompt.trim(), style: AppType.body(context)),
       const SizedBox(height: AppSpace.xs),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -119,7 +120,7 @@ class _KeyFixSheetState extends State<KeyFixSheet> {
                 _picked.contains(o.id)
                     ? (q.multi ? Icons.check_box_rounded : Icons.radio_button_checked_rounded)
                     : (q.multi ? Icons.check_box_outline_blank_rounded : Icons.radio_button_unchecked_rounded),
-                color: _picked.contains(o.id) ? appInk(context, c.primary) : c.textLight,
+                color: _picked.contains(o.id) ? appInk(context, AppAreaScope.of(context).ink) : c.textLight,
                 size: AppIconSize.lg,
               ),
               const SizedBox(width: AppSpace.sm),

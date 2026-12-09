@@ -23,8 +23,8 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/exam_all_screen.dart' show allExamTypeIcon;
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
-import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroScroll;
+import 'tea_sections.dart';
 
 /// From this width the page is a list beside the selected exam's details.
 const hubSplitFrom = 1040.0;
@@ -262,7 +262,7 @@ class HubListToolbar extends StatelessWidget {
             Icon(Icons.filter_alt_outlined, size: AppIconSize.sm, color: c.textMedium),
             const SizedBox(width: AppSpace.xxs),
             Expanded(
-              child: Text('${t('المعروض', 'Showing')}: ${hubFocusLabel(focus!)}',
+              child: Text(teaDigits('${t('المعروض', 'Showing')}: ${hubFocusLabel(focus!)}'),
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
             ),
             AppButton.ghost(
@@ -636,18 +636,7 @@ class HubNotEndedBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      AppBlock(
-        tone: AppBlockTone.sky,
-        padding: const EdgeInsets.all(AppSpace.md),
-        child: Builder(builder: (context) {
-          final b = AppBlock.colorsOf(context);
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.schedule_rounded, size: AppIconSize.lg, color: b.ink),
-            AppSpace.gapSm,
-            Expanded(child: Text(text, style: AppType.body(context).copyWith(color: b.ink, height: 1.5))),
-          ]);
-        }),
-      ),
+      TeaBanner(icon: Icons.schedule_rounded, text: text),
       AppSpace.gapLg,
       AppButton.primary(key: const ValueKey('exam.hub.not_ended.wait'), label: t('حسناً، سأنتظر', 'OK, I will wait'), expand: true, onPressed: onWait),
       AppSpace.gapXs,
@@ -661,7 +650,7 @@ class HubNotEndedBody extends StatelessWidget {
   }
 }
 
-/// One way forward in a sheet: the suggested one on the emerald block, the other on paper.
+/// One way forward in a sheet: the suggested one wears the teacher's edge.
 class _ChoiceRow extends StatelessWidget {
   const _ChoiceRow({super.key, required this.icon, required this.title, required this.text, required this.onTap, this.recommended = false});
   final IconData icon;
@@ -671,40 +660,24 @@ class _ChoiceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final b = AppBlockColors.of(context, recommended ? AppBlockTone.emerald : AppBlockTone.paper);
-    final border = b.border;
-    return AppPressScale(
-      child: Material(
-        color: b.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.cardAll,
-          side: border == null ? BorderSide.none : BorderSide(color: border, width: AppBorder.hairline),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.md),
-            child: Row(children: [
-              Icon(icon, color: b.accentInk(c.primary), size: AppIconSize.lg),
-              AppSpace.gapSm,
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text(title, style: AppType.section(context).copyWith(color: b.ink)),
-                    if (recommended) AppStatusBadge(label: t('مقترح', 'Recommended'), tone: AppTone.brand, dense: true),
-                  ]),
-                  const SizedBox(height: AppSpace.xxs),
-                  Text(text, style: AppType.body(context).copyWith(color: b.muted)),
-                ]),
-              ),
-              AppSpace.gapXs,
-              Icon(Icons.chevron_right_rounded, size: AppIconSize.lg, color: b.faint),
+    return TeaBox(
+      selected: recommended,
+      onTap: onTap,
+      child: Row(children: [
+        AppIconBox(icon: icon, size: TeaRow.glyph),
+        AppSpace.gapSm,
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(title, style: AppType.bodyStrong(context)),
+              if (recommended) TeaBadge(t('مقترح', 'Recommended')),
             ]),
-          ),
+            Text(text, style: AppType.meta(context)),
+          ]),
         ),
-      ),
+        AppSpace.gapXs,
+        Icon(Icons.chevron_right_rounded, size: AppIconSize.lg, color: context.colors.textLight),
+      ]),
     );
   }
 }
@@ -742,7 +715,7 @@ class HubNoDegreesBody extends StatelessWidget {
       if (!canImport) correctRow,
       if (noCourse) ...[
         AppSpace.gapSm,
-        AppBanner(icon: Icons.info_outline_rounded, text: t('الاستيراد من Excel يحتاج اختباراً مرتبطاً بمقرر.', 'Importing from Excel needs an exam linked to a course.')),
+        TeaBanner(icon: Icons.info_outline_rounded, text: t('الاستيراد من Excel يحتاج اختباراً مرتبطاً بمقرر.', 'Importing from Excel needs an exam linked to a course.')),
       ],
     ]);
   }
@@ -867,7 +840,7 @@ class ExamHubBody extends StatelessWidget {
     };
   }
 
-  Widget _fallbackBanner() => AppBanner(
+  Widget _fallbackBanner() => TeaBanner(
       icon: Icons.info_outline_rounded,
       text: t('يعرض الخادم الحالي اختبارات حسابك والمؤسسات التي لديك فيها صلاحية الاختبارات فقط.',
           'This server lists your own exams and those of organizations where you hold exam rights only.'));

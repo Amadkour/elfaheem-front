@@ -12,6 +12,7 @@ import 'package:flutter_education_app/features/exams/marks/templates/mark_canvas
 import 'package:flutter_education_app/features/exams/marks/templates/mark_editor_model.dart';
 import 'package:flutter_education_app/features/exams/marks/templates/mark_field_form.dart';
 import 'package:flutter_education_app/features/exams/marks/templates/mark_template_common.dart';
+import '../../hub/tea_sections.dart';
 
 class MarkEditorPanel extends StatelessWidget {
   const MarkEditorPanel({super.key, required this.model, required this.nameController, this.showForm = true, this.onNameChanged, this.padding = const EdgeInsets.all(AppSpace.md)});
@@ -68,7 +69,7 @@ class MarkIssuesBlock extends StatelessWidget {
     final c = context.colors;
     final issues = [...model.issues.where((i) => i.error), ...model.issues.where((i) => !i.error)];
     if (issues.isEmpty) {
-      return AppBanner(icon: Icons.check_circle_outline_rounded, text: t('لا توجد مشاكل. القالب جاهز للحفظ.', 'No problems. The template is ready to save.'), color: c.success);
+      return TeaBanner(icon: Icons.check_circle_outline_rounded, text: t('لا توجد مشاكل. القالب جاهز للحفظ.', 'No problems. The template is ready to save.'), color: c.success);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final i in issues)
@@ -77,7 +78,7 @@ class MarkIssuesBlock extends StatelessWidget {
           child: InkWell(
             borderRadius: AppRadius.cardAll,
             onTap: i.fieldIds.isEmpty ? null : () => model.select(i.fieldIds.first),
-            child: AppBanner(icon: i.error ? Icons.error_outline_rounded : Icons.warning_amber_rounded, text: i.text, color: i.error ? c.danger : c.warning),
+            child: TeaBanner(icon: i.error ? Icons.error_outline_rounded : Icons.warning_amber_rounded, text: i.text, color: i.error ? c.danger : c.warning),
           ),
         ),
     ]);
@@ -101,7 +102,7 @@ class MarkFieldList extends StatelessWidget {
       for (final f in model.fields)
         Material(
           key: ValueKey('markbox.${f.id}'),
-          color: f.id == model.selectedId ? c.lightPrimary : Colors.transparent,
+          color: f.id == model.selectedId ? AppAreaScope.of(context).tint : Colors.transparent,
           borderRadius: AppRadius.cardAll,
           child: InkWell(
             borderRadius: AppRadius.cardAll,
@@ -113,7 +114,7 @@ class MarkFieldList extends StatelessWidget {
                 child: Row(children: [
                   Icon(fieldIcon(f.type), size: 20, color: fieldColor(context, f.type)),
                   AppSpace.gapXs,
-                  Expanded(child: Text('${f.type.label} · ${fieldCaption(f)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
+                  Expanded(child: Text(teaDigits('${f.type.label} · ${fieldCaption(f)}'), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
                   if (model.issuesOf(f.id).any((i) => i.error)) Icon(Icons.error_rounded, size: 18, color: c.danger),
                 ]),
               ),
@@ -163,11 +164,7 @@ class MarkSumRuleCard extends StatelessWidget {
           else
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
               for (final f in marks)
-                FilterChip(
-                  label: Text(fieldCaption(f)),
-                  selected: parts.contains(f.id),
-                  onSelected: (_) => model.togglePart(f.id),
-                ),
+                AppChoiceChip(label: fieldCaption(f), selected: parts.contains(f.id), onTap: () => model.togglePart(f.id)),
             ]),
           AppSpace.gapSm,
           Row(children: [
@@ -175,7 +172,7 @@ class MarkSumRuleCard extends StatelessWidget {
             AppSpace.gapXs,
             Expanded(
               child: Text(
-                t('مجموع الدرجات العظمى للأجزاء = ${numText(sum)}، والدرجة العظمى للمجموع = ${numText(tm)}', 'Parts max sum = ${numText(sum)}, total max = ${numText(tm)}'),
+                teaDigits(t('مجموع الدرجات العظمى للأجزاء = ${numText(sum)}، والدرجة العظمى للمجموع = ${numText(tm)}', 'Parts max sum = ${numText(sum)}, total max = ${numText(tm)}')),
                 style: AppType.row(context).copyWith(color: differs ? c.warning : c.textDark),
               ),
             ),

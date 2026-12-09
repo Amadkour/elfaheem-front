@@ -27,6 +27,8 @@ import 'package:flutter_education_app/features/exams/paper/scan/omr_scan.dart' s
 import 'package:flutter_education_app/features/exams/paper/scan/omr_scan_widgets.dart';
 import 'package:flutter_education_app/features/exams/marks/mark_sessions_api.dart';
 import 'package:flutter_education_app/features/exams/marks/review/grade_capture_logic.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import '../../hub/tea_sections.dart';
 
 /// The sentence for a quality-gate refusal (422) — the person's next move, in plain words.
 String gradeRetakeText(String code, {String fallback = ''}) => switch (code) {
@@ -103,7 +105,7 @@ class GradeCaptureHud extends StatelessWidget {
   }
 }
 
-class GradeCaptureScreen extends StatefulWidget {
+class GradeCaptureScreen extends StatelessWidget {
   const GradeCaptureScreen({super.key, required this.session, this.api, this.camera, this.onDone, this.bridge, this.title, this.finishLabel, this.topExtra, this.bottomExtra});
 
   final MarkSession session;
@@ -125,11 +127,20 @@ class GradeCaptureScreen extends StatefulWidget {
   final Widget? topExtra, bottomExtra;
 
   @override
-  State<GradeCaptureScreen> createState() => _GradeCaptureScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _GradeCapturePage(this));
 }
 
-class _GradeCaptureScreenState extends State<GradeCaptureScreen> with WidgetsBindingObserver {
-  late final MarkSessionsApi _api = widget.api ?? MarkSessionsApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _GradeCapturePage extends StatefulWidget {
+  const _GradeCapturePage(this.page);
+  final GradeCaptureScreen page;
+
+  @override
+  State<_GradeCapturePage> createState() => _GradeCaptureScreenState();
+}
+
+class _GradeCaptureScreenState extends State<_GradeCapturePage> with WidgetsBindingObserver {
+  late final MarkSessionsApi _api = widget.page.api ?? MarkSessionsApi();
   final _gate = AutoCaptureGate();
   final _pacer = HintPacer();
   EventOrPoll? _watch;
@@ -142,23 +153,23 @@ class _GradeCaptureScreenState extends State<GradeCaptureScreen> with WidgetsBin
   String? _note;
 
   /// The counters and the last photo's problem (retake / already scanned: hints and auto-capture wait).
-  late final GradeCaptureTally _tally = GradeCaptureTally(read: widget.session.counts.read, waiting: widget.session.counts.pending);
+  late final GradeCaptureTally _tally = GradeCaptureTally(read: widget.page.session.counts.read, waiting: widget.page.session.counts.pending);
 
-  bool get _holding => _tally.capturing || _paused || _tally.problem != null || (widget.bridge?.hold ?? false);
+  bool get _holding => _tally.capturing || _paused || _tally.problem != null || (widget.page.bridge?.hold ?? false);
 
-  void _report() => widget.bridge?.report(busy: _tally.capturing || _gate.progress > 0);
+  void _report() => widget.page.bridge?.report(busy: _tally.capturing || _gate.progress > 0);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.bridge?.attach(() {
+    widget.page.bridge?.attach(() {
       _gate.reset();
       _report();
     });
     _watch = EventOrPoll(
       kind: kMarkSessionJobKind,
-      id: '${widget.session.id}',
+      id: '${widget.page.session.id}',
       every: const Duration(seconds: 4),
       fallbackEvery: const Duration(seconds: 15),
       poll: _refreshCounts,
@@ -178,7 +189,7 @@ class _GradeCaptureScreenState extends State<GradeCaptureScreen> with WidgetsBin
   }
 
   Future<void> _refreshCounts() async {
-    final r = await _api.get(widget.session.id);
+    final r = await _api.get(widget.page.session.id);
     if (!mounted || !r.ok) return;
     final s = MarkSession.fromJson(r.map);
     setState(() => _tally.synced(s.counts.read, s.counts.pending));
@@ -209,7 +220,7 @@ class _GradeCaptureScreenState extends State<GradeCaptureScreen> with WidgetsBin
     _cam = null;
     _gen++;
     if (old != null) await old.dispose();
-    final cam = (widget.camera ?? createOmrCamera)();
+    final cam = (widget.page.camera ?? createOmrCamera)();
     try {
       await cam.open();
     } on OmrCameraException catch (e) {
@@ -270,7 +281,7 @@ class _GradeCaptureScreenState extends State<GradeCaptureScreen> with WidgetsBin
         await _wait(_pacer.afterError(), gen);
         continue;
       }
-      final r = await _api.liveHint(widget.session.id, f.jpeg, prev: prev);
+      final r = await _api.liveHint(widget.page.session.id, f.jpeg, prev: prev);
       if (!mounted || gen != _gen) return;
       if (_holding) continue;
       Duration wait;
@@ -299,7 +310,7 @@ class _GradeCaptureScreenState extends State<GradeCaptureScreen> with WidgetsBin
 
   Future<void> _shoot() async {
     final cam = _cam;
-    if (_tally.capturing || _tally.problem != null || cam == null || (widget.bridge?.hold ?? false)) return;
+    if (_tally.capturing || _tally.problem != null || cam == null || (widget.page.bridge?.hold ?? false)) return;
     setState(() => _tally.capturing = true);
     _gate.captured();
     _report();
@@ -319,13 +330,13 @@ class _GradeCaptureScreenState extends State<GradeCaptureScreen> with WidgetsBin
 
   /// One page to the server; true = queued.
   Future<bool> _send(Uint8List image, {required bool camera, String? name}) async {
-    final r = await _api.addPage(widget.session.id, image, camera: camera, name: name);
+    final r = await _api.addPage(widget.page.session.id, image, camera: camera, name: name);
     if (!mounted) return false;
     final o = markPageOutcome(r, arabic: AppConfig.lang == 'ar');
     if (o.ok) {
       setState(_tally.queued);
       _report();
-      if (o.pageId != null) widget.bridge?.onQueued?.call(o.pageId!, image);
+      if (o.pageId != null) widget.page.bridge?.onQueued?.call(o.pageId!, image);
       unawaited(HapticFeedback.mediumImpact());
       return true;
     }
@@ -383,8 +394,8 @@ class _GradeCaptureScreenState extends State<GradeCaptureScreen> with WidgetsBin
   }
 
   void _finish() {
-    if (widget.onDone != null) {
-      widget.onDone!(context);
+    if (widget.page.onDone != null) {
+      widget.page.onDone!(context);
     } else {
       Navigator.of(context).maybePop();
     }
@@ -404,23 +415,23 @@ class _GradeCaptureScreenState extends State<GradeCaptureScreen> with WidgetsBin
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final title = widget.title ?? (widget.session.mode == MarkMode.review ? t('مراجعة الدرجات', 'Review grades') : t('استيراد الدرجات', 'Import marks'));
+    final title = widget.page.title ?? (widget.page.session.mode == MarkMode.review ? t('مراجعة الدرجات', 'Review grades') : t('استيراد الدرجات', 'Import marks'));
     if (_issue != null) {
-      return Scaffold(
-        backgroundColor: c.background,
-        appBar: AppHeader(title: title, actions: [
-          TextButton(onPressed: _finish, child: Text(widget.finishLabel ?? t('النتائج', 'Results'))),
-        ]),
-        body: Column(children: [
+      return TeaPage(
+        bar: title,
+        title: title,
+        subtitle: t('من دون كاميرا: ارفع صور الأوراق أو أعد المحاولة.', 'Without a camera: upload photos of the papers or try again.'),
+        primary: AppButton.onHero(label: widget.page.finishLabel ?? t('النتائج', 'Results'), onPressed: _finish),
+        fill: Column(children: [
           Padding(
             padding: const EdgeInsets.all(AppSpace.md),
             child: GradeCaptureHud(sheets: _tally.sent, read: _tally.read, waiting: _tally.waiting, problem: _tally.problem, onRetake: _retake, onDismiss: _retake, checking: _tally.capturing),
           ),
-          if (widget.topExtra != null) Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: widget.topExtra!),
+          if (widget.page.topExtra != null) Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: widget.page.topExtra!),
           Expanded(
             child: CameraProblemView(issue: _issue!, web: kIsWeb, onRetry: _start, onSettings: kIsWeb ? null : () => openAppSettings(), onUpload: _pickAndUpload),
           ),
-          if (widget.bottomExtra != null) SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(AppSpace.md), child: widget.bottomExtra!)),
+          if (widget.page.bottomExtra != null) SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(AppSpace.md), child: widget.page.bottomExtra!)),
         ]),
       );
     }
@@ -457,7 +468,7 @@ class _GradeCaptureScreenState extends State<GradeCaptureScreen> with WidgetsBin
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
                 child: GradeCaptureHud(sheets: _tally.sent, read: _tally.read, waiting: _tally.waiting, checking: _tally.capturing),
               ),
-              if (widget.topExtra != null) Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0), child: widget.topExtra!),
+              if (widget.page.topExtra != null) Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0), child: widget.page.topExtra!),
             ]),
           ),
         ),
@@ -468,7 +479,7 @@ class _GradeCaptureScreenState extends State<GradeCaptureScreen> with WidgetsBin
           child: SafeArea(
             top: false,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (widget.bottomExtra != null && _tally.problem == null) Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.xs), child: widget.bottomExtra!),
+              if (widget.page.bottomExtra != null && _tally.problem == null) Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.xs), child: widget.page.bottomExtra!),
               if (_tally.problem != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
@@ -479,7 +490,7 @@ class _GradeCaptureScreenState extends State<GradeCaptureScreen> with WidgetsBin
                   onShutter: cam == null || _starting ? null : _shoot,
                   busy: _tally.capturing,
                   onFinish: _finish,
-                  finishLabel: widget.finishLabel ?? t('النتائج (${_tally.sent})', 'Results (${_tally.sent})'),
+                  finishLabel: widget.page.finishLabel ?? t('النتائج (${_tally.sent})', 'Results (${_tally.sent})'),
                   onSwitch: (cam?.canSwitch ?? false) ? _switch : null,
                   autoOn: _auto,
                   onAuto: (v) => setState(() {
@@ -488,11 +499,7 @@ class _GradeCaptureScreenState extends State<GradeCaptureScreen> with WidgetsBin
                   }),
                 ),
               if (_tally.problem == null)
-                TextButton.icon(
-                  onPressed: _tally.capturing ? null : _pickAndUpload,
-                  icon: Icon(Icons.upload_file_rounded, color: c.onHero),
-                  label: Text(t('رفع صور بدلًا من الكاميرا', 'Upload images instead'), style: AppType.label(context).copyWith(color: c.onHero)),
-                ),
+                AppButton.link(label: t('رفع صور بدلًا من الكاميرا', 'Upload images instead'), icon: Icons.upload_file_rounded, onPressed: _tally.capturing ? null : _pickAndUpload),
             ]),
           ),
         ),
