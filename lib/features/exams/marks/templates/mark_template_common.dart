@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/app_area.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:flutter_education_app/features/exams/marks/mark_templates_api.dart';
@@ -34,7 +35,7 @@ bool get canUseCamera => !kIsWeb && (defaultTargetPlatform == TargetPlatform.and
 Color fieldColor(BuildContext context, FieldType type) {
   final c = context.colors;
   return switch (type) {
-    FieldType.identifier => c.primary,
+    FieldType.identifier => AppAreaScope.of(context).ink,
     FieldType.questionMark => c.success,
     FieldType.total => c.warning,
     FieldType.answerRow => c.purple,

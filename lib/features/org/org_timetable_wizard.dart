@@ -483,8 +483,7 @@ class _TimetableWizardState extends State<TimetableWizard> {
           for (final l in [...shown.where((l) => termIds.contains(asInt(l['course_id']))), ...shown.where((l) => !termIds.contains(asInt(l['course_id'])))])
             FilterChip(
               avatar: termIds.contains(asInt(l['course_id'])) ? Icon(Icons.event_available_rounded, size: AppIconSize.sm, color: c.primary) : null,
-              label: Text('${'${asMap(l['course'])['code'] ?? ''}'.isEmpty ? '' : '${asMap(l['course'])['code']} · '}${courseName(l)}',
-                  style: AppType.label(context).copyWith(color: context.colors.textDark)),
+              label: Text('${'${asMap(l['course'])['code'] ?? ''}'.isEmpty ? '' : '${asMap(l['course'])['code']} · '}${courseName(l)}'),
               selected: d.courseIds.contains(asInt(l['course_id'])),
               onSelected: _locked ? null : (on) => setState(() => on ? d.courseIds.add(asInt(l['course_id'])) : d.courseIds.remove(asInt(l['course_id']))),
             ),

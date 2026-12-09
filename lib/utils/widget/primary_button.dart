@@ -1,7 +1,7 @@
 // lib/utils/widget/primary_button.dart
 //
 // The older full-width primary button (auth, forms, sheets). It wears the kit's primary look (system.md §4): a solid
-// emerald fill with the on-hero ink, radius 14, 56 high (a phone's hero action), the label at 15 · 600, a 0.97 press
+// emerald fill with the on-hero ink, a full pill, 56 high (a phone's hero action), the label at 15 · 600, a 0.97 press
 // (parked under Reduce motion), the kit's crisp 2 px focus ring outside the button. [background] paints a caller's
 // own colour (success, danger …) as a solid fill. isLoading keeps the width and shows the brand ring; a disabled
 // button is a flat neutral well with muted ink. An onPressed that returns a Future shows the same ring until it
@@ -78,7 +78,7 @@ class _PrimaryButtonState extends State<PrimaryButton> with AppAsyncGuardMixin {
             : _hover && active
                 ? (cta != null ? c.ctaHover : Color.lerp(own, deep, 0.22))
                 : own;
-    final r = AppRadius.controlAll;
+    final r = BorderRadius.circular(AppRadius.pill);
     final motion = AppMotion.of(context);
     final style = AppType.row(context).copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: ink, height: 1.2);
     final content = AppBrandLabel(span: _span, child: Row(

@@ -6459,3 +6459,7 @@ Read from `kit.css`: the phone page gutter is 12 (`AppSpace.gutter`), `AppButton
 ## D-2255 — Kit round p6/last: the opener's scope, line glyphs, green and glass buttons, names without titles · 2026-12-08 · accepted
 
 A sheet, dialog, drawer or confirm of the kit wears the area or role of the page that opened it (`AppAreaScope.keeper(opener)`, read before the route opens, because the opener may be gone when the route rebuilds); a page no longer wraps its own sheets. A raw `showDialog` still has no scope. On a phone an `AppHero` draws its actions before its stats, on a wide page after them. An avatar's letter skips a title ("أ.", "د.", "Dr.") through `name.withoutTitle` (`lib/design/app_names.dart`); a Latin letter with a dot ("A. Hamdy") is an initial and stays.
+
+## D-2308 — Raw Material buttons, chips and tabs take the kit look from the theme · 2026-12-09 · accepted
+
+Older pages still draw `FilledButton`, `ChoiceChip`, `TabBar` and so on directly. `ThemeConfigProvider.materialTheme()` gives them the kit's shapes: every button and FAB is a full pill with a bold label, a chip is a white pill that turns ink when selected, a tab strip is a pill indicator with no divider. A selectable chip must not set its own label colour, because it would be unreadable on the selected ink. New pages still use the kit widgets.

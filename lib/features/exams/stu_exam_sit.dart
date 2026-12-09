@@ -12,7 +12,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart' show AppFonts;
-import 'package:flutter_education_app/design/app_bidi.dart' show contentDirection;
+import 'package:flutter_education_app/design/app_bidi.dart' show autoDirOf, contentDirection;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase, AppJelly;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -146,7 +146,8 @@ List<InlineSpan> examSpans(BuildContext context, String text, TextStyle style) =
           ),
     ];
 
-/// A teacher's text (a prompt, a choice).
+/// A teacher's text (a prompt, a choice): in its own direction (an English question on an Arabic page keeps its "?" at
+/// its end), on the page's start edge unless [textAlign] says otherwise.
 class ExamRichText extends StatelessWidget {
   const ExamRichText(this.text, {super.key, required this.style, this.textAlign, this.maxLines});
 
@@ -158,8 +159,17 @@ class ExamRichText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final overflow = maxLines == null ? null : TextOverflow.ellipsis;
-    if (!text.contains(RegExp('[\\^$_sup]'))) return Text(examDigits(text), style: style, textAlign: textAlign, maxLines: maxLines, overflow: overflow);
-    return Text.rich(TextSpan(children: examSpans(context, text, style)), style: style, textAlign: textAlign, maxLines: maxLines, overflow: overflow);
+    // "2. the question": the number follows the page, the question inside it its own direction (an isolate)
+    final numbered = RegExp(r'^([0-9٠-٩]+\. )(.+)$', dotAll: true).firstMatch(this.text);
+    final text = numbered == null ? this.text : '${numbered[1]}${String.fromCharCode(0x2068)}${numbered[2]}${String.fromCharCode(0x2069)}';
+    final (dir, start) = numbered == null ? autoDirOf(context, text) : (Directionality.of(context), TextAlign.start);
+    final align = textAlign ?? start;
+    // an Arabic question on an English page (and the other way round) has its letters
+    final style = this.style.copyWith(fontFamilyFallback: this.style.fontFamilyFallback ?? AppFonts.fallback);
+    if (!text.contains(RegExp('[\\^$_sup]'))) {
+      return Text(examDigits(text), style: style, textDirection: dir, textAlign: align, maxLines: maxLines, overflow: overflow);
+    }
+    return Text.rich(TextSpan(children: examSpans(context, text, style)), style: style, textDirection: dir, textAlign: align, maxLines: maxLines, overflow: overflow);
   }
 }
 

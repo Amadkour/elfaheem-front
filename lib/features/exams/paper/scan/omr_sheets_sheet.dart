@@ -31,6 +31,7 @@ import 'package:flutter_education_app/features/exams/paper/omr_counts.dart';
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show ExamSetupApi;
 import 'package:flutter_education_app/features/exams/paper/scan/bubble_fit.dart' show kBubbleFitCode, BubbleFitApi;
 import 'package:flutter_education_app/features/exams/paper/scan/bubble_fit_panel.dart';
+import '../../hub/tea_sections.dart';
 
 Future<void> showOmrSheetsSheet(BuildContext context, {required int examId, OmrScanApi? api}) =>
     showAppSheet<void>(context, (_) => OmrSheetsSheet(examId: examId, api: api));
@@ -93,7 +94,7 @@ class _ModeOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final ink = appInk(context, c.primary);
+    final ink = appInk(context, AppAreaScope.of(context).ink);
     final off = unavailable != null;
     return Semantics(
       inMutuallyExclusiveGroup: true,
@@ -101,7 +102,7 @@ class _ModeOption extends StatelessWidget {
       button: !off,
       enabled: !off,
       child: Material(
-        color: selected ? c.primary.withValues(alpha: .08) : (off ? c.background : c.cardBg),
+        color: selected ? AppAreaScope.of(context).tint : (off ? c.background : c.cardBg),
         borderRadius: BorderRadius.circular(AppRadius.card),
         child: InkWell(
           key: ValueKey(off ? 'omr.sheets.mode.${mode.name}.off' : 'omr.sheets.mode.${mode.name}'),
@@ -112,10 +113,10 @@ class _ModeOption extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: selected ? c.primary : c.textLight.withValues(alpha: .3), width: selected ? 1.6 : 1),
+              border: Border.all(color: selected ? AppAreaScope.of(context).a : c.kit.line, width: AppBorder.strong),
             ),
             child: Row(children: [
-              Icon(_modeIcon(mode), color: off ? c.textLight : (selected ? ink : c.textMedium)),
+              AppIconBox(icon: _modeIcon(mode), tone: off ? appKitTone(context, AppTone.neutral) : null),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -196,7 +197,7 @@ class OmrSheetsOptionsView extends StatelessWidget {
         '${info.questions} questions on a ${info.sheetQuestions}-question sheet · ${omrIdKindText(info.idKind)}');
     if (!info.printable) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        AppBanner(icon: Icons.info_outline_rounded, text: omrCodeText('template_not_printable'), color: c.warning),
+        TeaBanner(icon: Icons.info_outline_rounded, text: omrCodeText('template_not_printable'), color: c.warning),
         const SizedBox(height: AppSpace.sm),
         Text(summary, style: appText(13.5, c: c.textMedium)),
       ]);
@@ -206,7 +207,7 @@ class OmrSheetsOptionsView extends StatelessWidget {
       Text(summary, style: appText(13.5, c: c.textMedium, h: 1.4)),
       if (info.ownSheet) ...[
         const SizedBox(height: AppSpace.sm),
-        AppBanner(key: const ValueKey('omr.sheets.own'), icon: Icons.description_outlined, text: omrOwnSheetLine(info)),
+        TeaBanner(key: const ValueKey('omr.sheets.own'), icon: Icons.description_outlined, text: omrOwnSheetLine(info)),
       ],
       const SizedBox(height: AppSpace.md),
       if (!info.hasModes)
@@ -243,7 +244,7 @@ class OmrSheetsOptionsView extends StatelessWidget {
       else ...[
         students,
         const SizedBox(height: AppSpace.xs),
-        Text(t('حتى ${OmrLimits.maxStudentSheets} ورقة في المرة', 'Up to ${OmrLimits.maxStudentSheets} sheets at a time'), style: appText(12.5, c: c.textMedium)),
+        Text(teaDigits(t('حتى ${OmrLimits.maxStudentSheets} ورقة في المرة', 'Up to ${OmrLimits.maxStudentSheets} sheets at a time')), style: appText(12.5, c: c.textMedium)),
         if (info.hasModes) ...[
           const SizedBox(height: AppSpace.md),
           Text(t('ترتيب الأوراق', 'Sheet order'), style: appText(13.5, w: FontWeight.w700, c: c.textDark)),
@@ -275,17 +276,12 @@ class OmrSheetsOptionsView extends StatelessWidget {
       ],
       if (error != null) ...[
         const SizedBox(height: AppSpace.sm),
-        AppBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
+        TeaBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
       ],
       const SizedBox(height: AppSpace.md),
       AppPrimaryButton(label: t('تنزيل PDF', 'Download PDF'), icon: Icons.download_rounded, onPressed: busy ? null : onDownload, busy: busy),
       const SizedBox(height: AppSpace.xs),
-      OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-        onPressed: busy ? null : onShare,
-        icon: const Icon(Icons.share_rounded, size: 18),
-        label: Text(t('مشاركة PDF', 'Share PDF')),
-      ),
+      AppButton.secondary(label: t('مشاركة PDF', 'Share PDF'), icon: Icons.share_rounded, expand: true, onPressed: busy ? null : onShare),
     ]);
   }
 }
@@ -421,7 +417,7 @@ class _OmrSheetsSheetState extends State<OmrSheetsSheet> {
   Widget build(BuildContext context) {
     final info = _info;
     if (_fitting) {
-      return AppSheetContent(title: t('طباعة أوراق التظليل', 'Print bubble sheets'), children: [
+      return AppSheetContent(icon: Icons.print_rounded, title: t('طباعة أوراق التظليل', 'Print bubble sheets'), children: [
         BubbleFitSection(
             examId: widget.examId,
             api: widget.fitApi,
@@ -435,17 +431,17 @@ class _OmrSheetsSheetState extends State<OmrSheetsSheet> {
             }),
       ]);
     }
-    return AppSheetContent(title: t('طباعة أوراق التظليل', 'Print bubble sheets'), children: [
+    return AppSheetContent(icon: Icons.print_rounded, title: t('طباعة أوراق التظليل', 'Print bubble sheets'), children: [
       if (info == null && _loadError == null) const AppListSkeleton(items: 2, padding: EdgeInsets.zero),
       if (info != null && _resolved > 0) ...[
-        AppBanner(
+        TeaBanner(
           icon: Icons.tune_rounded,
           text: t('اخترت مسبقًا ما يحدث لأسئلة لا تتسع لها الورقة.', 'You chose earlier what happens to questions that did not fit the sheet.'),
-          action: TextButton(key: const ValueKey('omr.sheets.fit.change'), onPressed: () => setState(() => _fitting = true), child: Text(t('غيّر', 'Change'))),
+          action: AppButton.link(key: const ValueKey('omr.sheets.fit.change'), label: t('غيّر', 'Change'), onPressed: () => setState(() => _fitting = true)),
         ),
         const SizedBox(height: AppSpace.sm),
       ],
-      if (_loadError != null) AppBanner(icon: Icons.error_outline_rounded, text: _loadError!, color: context.colors.danger),
+      if (_loadError != null) TeaBanner(icon: Icons.error_outline_rounded, text: _loadError!, color: context.colors.danger),
       if (info != null)
         OmrSheetsOptionsView(
           info: info,

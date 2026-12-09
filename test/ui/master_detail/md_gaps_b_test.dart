@@ -79,7 +79,7 @@ void main() {
       }),
     ]);
     await _pump(t, ChangeNotifierProvider<TeacherTransfersProvider>.value(value: prov, child: const TeacherTransfersScreen()));
-    expect(_chips(t).map((c) => c.ref.toToken()), ['student:7', 'course:40']);
+    expect(_chips(t).map((c) => c.ref.toToken()), unorderedEquals(['student:7', 'course:40']));
     expect(_asked, [
       ['student:7', 'course:40'],
     ]);

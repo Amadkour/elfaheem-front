@@ -19,6 +19,7 @@ import 'package:flutter_education_app/features/exams/exam_insights_screen.dart' 
 import 'package:flutter_education_app/features/analytics/student/flags/student_flags_screen.dart' show StudentFlagsScreen;
 import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/features/exams/stu_exam_result_parts.dart';
+import 'package:flutter_education_app/features/exams/stu_exam_sit.dart' show examDigits;
 import 'package:flutter_education_app/core/plural.dart';
 
 /// The attempt's state in the result header: graded once marked (a paper exam's attempt is "submitted" by the scan),
@@ -39,8 +40,21 @@ const double examTopMarkPercent = 90;
 /// in, M2, the "Passed" stamp slaps on, M4, and a pass fires the bounded burst, M11), then "Your answers" with one
 /// filter row (all · right · wrong · partial) and the regrade request on each marked answer.
 class ExamResultBody extends StatelessWidget {
-  const ExamResultBody({super.key, required this.result, required this.examTitle, this.appeals = const {}, this.onAppeal, this.firstName, this.onDone, this.onReview});
+  const ExamResultBody({super.key, required this.result, required this.examTitle, this.appeals = const {}, this.onAppeal, this.firstName, this.onDone, this.onReview,
+      this.onRetry, this.canRetry, this.notes = const [], this.warning});
   final Map<String, dynamic> result;
+
+  /// "Try again" (null: no button here, the next attempt starts from the list).
+  final Future<void> Function()? onRetry;
+
+  /// False: no further attempt although some are left (the deadline has passed); null: judged by the attempts.
+  final bool? canRetry;
+
+  /// More short facts on the score card ("12 of 15 answered", "Your best mark").
+  final List<String> notes;
+
+  /// Something went wrong on the way in (shown above the score card).
+  final String? warning;
   final String examTitle;
 
   /// question id → the latest appeal on it (Phase 8)
@@ -68,15 +82,19 @@ class ExamResultBody extends StatelessWidget {
     final passed = result['passed'] is bool ? result['passed'] as bool : null;
     final questions = asMapList(result['questions']);
     final answers = [for (final a in asMapList(result['answers'])) ResultAnswer.fromJson(a)];
-    final score = result['score'] == null ? null : fmtScore(result['score']);
-    final max = fmtScore(result['max_score'] ?? '');
+    final score = result['score'] == null ? null : examDigits(fmtScore(result['score']));
+    final max = examDigits(fmtScore(result['max_score'] ?? ''));
     final name = firstName == null ? '' : t(' يا $firstName', ', $firstName');
     final word = t('مبروك', 'Well done');
     // the attempt's number when the server sends it
     final attempt = (result['attempt_no'] as num?)?.toInt(), attempts = (result['max_attempts'] as num?)?.toInt();
     final tries = attempt == null || attempts == null ? null : t('المحاولة $attempt من $attempts', 'attempt $attempt of $attempts');
     final outOfTries = attempt != null && attempts != null && attempt >= attempts;
-    final left = attempt == null || attempts == null ? 0 : attempts - attempt;
+    final noMore = outOfTries || canRetry == false;
+    final left = attempt == null || attempts == null || noMore ? 0 : attempts - attempt;
+    // "almost" is said only when it was: far under the pass mark the page encourages instead
+    final pass = (result['pass_percent'] as num?)?.toDouble();
+    final near = percentage == null || pass == null || pass - percentage <= _nearPass;
     final leftText = left <= 0
         ? ''
         : t('، و', ', ') +
@@ -87,7 +105,7 @@ class ExamResultBody extends StatelessWidget {
         : passed == true
             ? (t('$word$name، نجحت', '$word$name, you passed'), score == null ? resultStateText(state, needsReview: needsReview) : [t('$score من $max', '$score of $max'), ?tries].join(t('، ', ', ')))
             : passed == false
-                ? (outOfTries ? t('انتهت محاولاتك في هذا الاختبار', 'You used all your attempts') : t('اقتربت$name$leftText', 'Almost there$name$leftText'),
+                ? (outOfTries ? t('انتهت محاولاتك في هذا الاختبار', 'You used all your attempts') : (near ? t('اقتربت$name$leftText', 'Almost there$name$leftText') : t('لا بأس$name$leftText', 'Not yet$name$leftText')),
                     score == null ? resultStateText(state, needsReview: needsReview) : [t('$score من $max', '$score of $max'), ?tries].join(t('، ', ', ')))
                 : (resultStateText(state, needsReview: needsReview), score == null ? null : t('$score من $max', '$score of $max'));
     final hero = AppHero(
@@ -98,6 +116,7 @@ class ExamResultBody extends StatelessWidget {
       subtitle: sub == null ? null : appDigits(sub),
     );
     final cards = <Widget>[
+      if (warning != null) AppBanner(icon: Icons.warning_amber_rounded, color: context.colors.warning, text: warning!),
       if (!visible)
         _PendingBlock(examTitle: examTitle, stateText: resultStateText(state, needsReview: needsReview), needsReview: needsReview, onDone: onDone)
       else
@@ -111,8 +130,10 @@ class ExamResultBody extends StatelessWidget {
           memoryKey: 'exam.result.${result['attempt_id'] ?? examTitle}',
           onDone: onDone,
           onReview: answers.any((a) => examVerdictOf(score: a.score, max: a.max, voided: a.isVoided) == ExamVerdict.wrong) ? onReview : null,
-          headline: needsReview ? null : _headline(passed, percentage, outOfTries),
-          passPercent: (result['pass_percent'] as num?)?.toDouble(),
+          headline: needsReview ? null : _headline(passed, percentage, noMore),
+          passPercent: pass,
+          onRetry: onRetry,
+          notes: notes,
         ),
       if (visible && answers.isNotEmpty)
         _AnswersCard(answers: answers, appealLine: (a) => a.score == null || a.isVoided ? null : _appealLine(context, a.questionId))
@@ -183,15 +204,19 @@ class ExamResultBody extends StatelessWidget {
         builder: (side) => ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
           AppHeroOverlap(
             hero: hero,
-            body: Padding(
+            // its own nodes: a page with one button was read (and tapped) as one long button
+            body: Semantics(container: true, explicitChildNodes: true, child: Padding(
               padding: EdgeInsets.symmetric(horizontal: side),
               child: StuTwoColumns(main: cards, side: side2),
-            ),
+            )),
           ),
         ]),
       ),
     );
   }
+
+  /// Within this many percent under the pass mark the result reads "almost there".
+  static const double _nearPass = 20;
 
   /// One calm line over the marks: what to do next, never a verdict on the student.
   static String _headline(bool? passed, double? pct, bool outOfTries) => passed == false
@@ -265,7 +290,13 @@ class _PendingBlock extends StatelessWidget {
 /// the next step. A pass fires the burst once.
 class ExamScoreCard extends StatefulWidget {
   const ExamScoreCard({super.key, required this.percentage, required this.score, required this.maxScore, required this.passed,
-      this.needsReview = false, this.stateText, this.memoryKey, this.onDone, this.onReview, this.headline, this.passPercent});
+      this.needsReview = false, this.stateText, this.memoryKey, this.onDone, this.onReview, this.headline, this.passPercent, this.onRetry, this.notes = const []});
+
+  /// "Try again": the forward button when the exam was not passed, a quiet one beside "Continue" when it was.
+  final Future<void> Function()? onRetry;
+
+  /// More short facts beside the marks.
+  final List<String> notes;
 
   /// What passes this exam ("Pass from 60 %"); null: not told.
   final double? passPercent;
@@ -374,6 +405,7 @@ class _ExamScoreCardState extends State<ExamScoreCard> {
           if (widget.passPercent != null)
             AppStatusBadge(label: t('النجاح من ${appPercent(widget.passPercent!)}', 'Pass from ${appPercent(widget.passPercent!)}'), tone: AppTone.neutral),
           if (widget.stateText != null && passed != null) AppStatusBadge(label: widget.stateText!, tone: AppTone.neutral),
+          for (final n in widget.notes) AppStatusBadge(label: appDigits(n)),
           if (widget.needsReview) AppStatusBadge(label: t('بعض الإجابات لدى المعلم', 'Some answers are with the teacher'), tone: AppTone.warning),
         ]);
     final button = widget.onDone == null
@@ -381,7 +413,16 @@ class _ExamScoreCardState extends State<ExamScoreCard> {
         : (
           passed == true
               ? AppButton.hot(label: t('أكمل الدورة', 'Continue the course'), icon: Icons.play_arrow_rounded, onPressed: widget.onDone)
-              : AppButton.primary(label: t('العودة إلى الدورة', 'Back to the course'), onPressed: widget.onDone));
+              : widget.onRetry != null
+                  ? AppButton.secondary(label: t('العودة إلى الدورة', 'Back to the course'), onPressed: widget.onDone)
+                  : AppButton.primary(label: t('العودة إلى الدورة', 'Back to the course'), onPressed: widget.onDone));
+    final again = widget.onRetry == null
+        ? null
+        : passed == true
+            ? AppButton.secondary(key: const ValueKey('exam.result.retry'), label: t('حاول مرة أخرى', 'Try again'), icon: Icons.replay_rounded, onPressed: widget.onRetry)
+            : AppButton.hot(key: const ValueKey('exam.result.retry'), label: t('حاول مرة أخرى', 'Try again'), icon: Icons.replay_rounded, onPressed: widget.onRetry);
+    // the forward one first
+    final buttons = passed == true ? [?button, ?again] : [?again, ?button];
     final review = widget.onReview == null
         ? null
         : StuLink(t('راجع أخطاءك', 'Go through your mistakes'), ink: context.colors.textDark, onTap: widget.onReview);
@@ -398,9 +439,9 @@ class _ExamScoreCardState extends State<ExamScoreCard> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 if (widget.headline != null) ...[head(TextAlign.start), AppSpace.gapSm],
                 chips(WrapAlignment.start),
-                if (button != null || review != null) ...[
+                if (buttons.isNotEmpty || review != null) ...[
                   AppSpace.gapMd,
-                  Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [?button, ?review]),
+                  Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [...buttons, ?review]),
                 ],
               ]),
             ),
@@ -411,7 +452,7 @@ class _ExamScoreCardState extends State<ExamScoreCard> {
           AppSpace.gapMd,
           if (widget.headline != null) ...[head(TextAlign.center), AppSpace.gapSm],
           chips(WrapAlignment.center),
-          if (button != null) ...[AppSpace.gapMd, SizedBox(width: double.infinity, child: button)],
+          for (final (i, b) in buttons.indexed) ...[i == 0 ? AppSpace.gapMd : AppSpace.gapSm, SizedBox(width: double.infinity, child: b)],
           if (review != null) ...[AppSpace.gapSm, review],
         ]);
       }),

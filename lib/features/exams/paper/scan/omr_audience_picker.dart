@@ -15,6 +15,7 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart' show OmrAudience, OmrReviewApi, OmrStudent, omrErrorText, omrLtr;
+import '../../hub/tea_sections.dart';
 
 /// The most students `GET …/omr/students` answers at once (services/omr_review.students caps `limit` at 200, the
 /// most named sheets one print takes): a whole class is listed; a larger audience is told to search.
@@ -70,7 +71,7 @@ class OmrAudiencePickerBody extends StatelessWidget {
     final c = context.colors;
     final list = students;
     if (noCourse) {
-      return AppBanner(
+      return TeaBanner(
           icon: Icons.info_outline_rounded,
           text: t('الاختبار غير مرتبط بمقرر، فلا توجد قائمة طلاب. اربطه بمقرر من محرر الاختبار.',
               'The exam is linked to no course, so there is no student list. Link it to a course in the exam editor.'));
@@ -81,7 +82,7 @@ class OmrAudiencePickerBody extends StatelessWidget {
       Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
         Text(t('طلاب الاختبار', 'Students of the exam'), style: appText(13.5, w: FontWeight.w700, c: c.textDark)),
         if (selected.isNotEmpty)
-          AppBadgePill(omrSelectedText(selected.length), color: c.primary, icon: Icons.check_circle_outline_rounded),
+          TeaBadge(omrSelectedText(selected.length), color: AppAreaScope.of(context).ink, icon: Icons.check_circle_outline_rounded),
       ]),
       const SizedBox(height: AppSpace.xs),
       TextField(
@@ -99,23 +100,13 @@ class OmrAudiencePickerBody extends StatelessWidget {
       ),
       const SizedBox(height: AppSpace.xxs),
       Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        TextButton.icon(
-          key: const ValueKey('omr.aud.all'),
-          onPressed: list == null || list.isEmpty || allShown ? null : onSelectAll,
-          icon: const Icon(Icons.done_all_rounded, size: 18),
-          label: Text(list != null && list.length < total
+        AppButton.link(key: const ValueKey('omr.aud.all'), label: list != null && list.length < total
               ? t('اختيار المعروضين (${list.length})', 'Select the ${list.length} shown')
-              : t('اختيار الكل', 'Select all')),
-        ),
+              : t('اختيار الكل', 'Select all'), icon: Icons.done_all_rounded, onPressed: list == null || list.isEmpty || allShown ? null : onSelectAll),
         if (selected.isNotEmpty)
-          TextButton.icon(
-            key: const ValueKey('omr.aud.clear'),
-            onPressed: onClear,
-            icon: const Icon(Icons.clear_rounded, size: 18),
-            label: Text(t('إلغاء الاختيار', 'Clear')),
-          ),
+          AppButton.link(key: const ValueKey('omr.aud.clear'), label: t('إلغاء الاختيار', 'Clear'), icon: Icons.clear_rounded, onPressed: onClear),
       ]),
-      if (error != null) AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+      if (error != null) TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
       if (error == null && list == null) const AppListSkeleton(items: 3, padding: EdgeInsets.zero),
       if (error == null && list != null && list.isEmpty)
         Padding(
@@ -140,7 +131,7 @@ class OmrAudiencePickerBody extends StatelessWidget {
         ),
       if (error == null && list != null && list.isNotEmpty && total > list.length) ...[
         const SizedBox(height: AppSpace.xxs),
-        Text(t('يظهر ${list.length} من $total — ابحث بالاسم لتجد الباقين', 'Showing ${list.length} of $total — search by name to find the others'),
+        Text(teaDigits(t('يظهر ${list.length} من $total — ابحث بالاسم لتجد الباقين', 'Showing ${list.length} of $total — search by name to find the others')),
             style: appText(12, c: c.textMedium)),
       ],
     ]);
@@ -170,7 +161,7 @@ class _PickRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
             child: Row(children: [
-              Icon(selected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, color: selected ? c.primary : c.textLight),
+              Icon(selected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, color: selected ? AppAreaScope.of(context).ink : c.textLight),
               const SizedBox(width: AppSpace.xs),
               AppAvatar(name: student.label, size: 32),
               const SizedBox(width: AppSpace.sm),

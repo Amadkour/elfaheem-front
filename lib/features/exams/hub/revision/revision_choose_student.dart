@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/marks/mark_sessions_api.dart' show markNumberText;
 import 'package:flutter_education_app/features/exams/hub/revision/revision_models.dart';
 import 'package:flutter_education_app/features/exams/hub/revision/revision_wizard_steps.dart' show revisionAccent;
+import '../tea_sections.dart';
 
 class RevisionChooseStudent extends StatefulWidget {
   const RevisionChooseStudent({super.key, required this.row, this.behind = 0, this.busy = false, this.pendingId, this.loadCrop, this.onChoose, this.onSearch, this.onRetake, this.onLater});
@@ -89,13 +90,13 @@ class _RevisionChooseStudentState extends State<RevisionChooseStudent> {
           _WrittenNumber(crop: _crop, value: r.row.identifierMasked),
           if (used != null) ...[
             const SizedBox(height: AppSpace.xxs),
-            Text('${t('درجة الورقة', 'Paper degree')}: ${markNumberText(used)}', style: AppType.meta(context)),
+            Text(teaDigits('${t('درجة الورقة', 'Paper degree')}: ${markNumberText(used)}'), style: AppType.meta(context)),
           ],
           AppSpace.gapSm,
           for (final (i, x) in choices.indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpace.xs),
-              child: _Choice(key: ValueKey('rv.choice.${x.id}'), candidate: x, top: i == 0 && !x.alreadyMatched && r.rosterReason != 'already_matched', keyHint: wide ? '${i + 1}' : null, pending: widget.pendingId == x.id, onTap: widget.busy ? null : () => _pick(x)),
+              child: _Choice(key: ValueKey('rv.choice.${x.id}'), candidate: x, top: i == 0 && !x.alreadyMatched && r.rosterReason != 'already_matched', keyHint: wide ? teaDigits('${i + 1}') : null, pending: widget.pendingId == x.id, onTap: widget.busy ? null : () => _pick(x)),
             ),
           if (choices.any((x) => x.fromName))
             Padding(
@@ -104,13 +105,7 @@ class _RevisionChooseStudentState extends State<RevisionChooseStudent> {
             ),
           choices.isEmpty
               ? AppPrimaryButton(key: const ValueKey('rv.assign'), label: t('البحث عن الطالب', 'Find the student'), icon: Icons.person_search_outlined, busy: widget.busy, onPressed: widget.busy ? null : widget.onSearch)
-              : OutlinedButton.icon(
-                  key: const ValueKey('rv.assign'),
-                  style: const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(AppTouch.min, AppTouch.min))),
-                  onPressed: widget.busy ? null : widget.onSearch,
-                  icon: const Icon(Icons.search_rounded, size: AppIconSize.md),
-                  label: Text(t('طالب آخر', 'Someone else'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
+              : AppButton.secondary(key: const ValueKey('rv.assign'), label: t('طالب آخر', 'Someone else'), icon: Icons.search_rounded, onPressed: widget.busy ? null : widget.onSearch),
           const SizedBox(height: AppSpace.xxs),
           Row(children: [
             Expanded(child: _Quiet(key: const ValueKey('rv.retake'), icon: Icons.replay_rounded, label: t('إعادة التصوير', 'Retake scan'), onTap: widget.busy ? null : widget.onRetake)),
@@ -172,8 +167,8 @@ class _Choice extends StatelessWidget {
     return Semantics(
       button: true,
       child: Material(
-        color: top ? accent.withValues(alpha: .1) : c.surface,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: top ? accent.withValues(alpha: .55) : c.divider)),
+        color: top ? Color.lerp(c.cardBg, AppAreaScope.of(context).tint, .45) : c.cardBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.tile), side: BorderSide(color: top ? AppAreaScope.of(context).a : c.kit.line, width: AppBorder.strong)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -186,7 +181,7 @@ class _Choice extends StatelessWidget {
                   width: AppTouch.min - AppSpace.xxs,
                   height: AppTouch.min - AppSpace.xxs,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: tone.withValues(alpha: .14), shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: x.alreadyMatched ? c.kit.well : AppAreaScope.of(context).tint, borderRadius: BorderRadius.circular(AppRadius.chip)),
                   child: Text(initial, style: AppType.bodyStrong(context).copyWith(color: tone)),
                 ),
                 const SizedBox(width: AppSpace.sm),
@@ -229,10 +224,5 @@ class _Quiet extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => TextButton.icon(
-        style: ButtonStyle(minimumSize: const WidgetStatePropertyAll(Size(AppTouch.min, AppTouch.min)), foregroundColor: color == null ? null : WidgetStatePropertyAll(color)),
-        onPressed: onTap,
-        icon: Icon(icon, size: AppIconSize.sm),
-        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      );
+  Widget build(BuildContext context) => AppButton.link(label: label, icon: icon, onPressed: onTap);
 }

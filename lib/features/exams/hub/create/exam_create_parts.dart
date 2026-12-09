@@ -14,7 +14,7 @@ import 'package:flutter_education_app/features/exams/exam_all.dart' show NewExam
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show OmrTemplateItem, versionsBubbleText;
 import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dart' show SetupChoiceTile;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_logic.dart';
-import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
+import '../tea_sections.dart';
 
 /// From this width the summary is a rail beside the step.
 const createRailFrom = 960.0;
@@ -138,7 +138,7 @@ class ExamCreateShell extends StatelessWidget {
               width: AppWidth.wide,
               hero: hero,
               children: [
-                if (error != null) AppBanner(key: const ValueKey('create.error'), icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+                if (error != null) TeaBanner(key: const ValueKey('create.error'), icon: Icons.error_outline_rounded, color: c.danger, text: error!),
                 TeaSplit(side: _railWidth, from: wide ? 0 : double.infinity, main: [card], aside: [if (wide) _Choices(items: items, estimate: estimate)]),
               ],
             ),
@@ -232,7 +232,7 @@ class CreateRecommended extends StatelessWidget {
   const CreateRecommended({super.key});
 
   @override
-  Widget build(BuildContext context) => AppBadgePill(t('موصى به', 'Recommended'), color: context.colors.success);
+  Widget build(BuildContext context) => TeaBadge(t('موصى به', 'Recommended'), color: context.colors.success);
 }
 
 /// A choice that cannot be taken now, with the reason in its own line.
@@ -283,7 +283,7 @@ class _CreateWhereBodyState extends State<CreateWhereBody> {
         SetupChoiceTile(
           key: ValueKey('create.place.${p.courseId}.${p.orgId}'),
           icon: p.courseId != null ? Icons.menu_book_rounded : (p.orgId != null ? Icons.apartment_rounded : Icons.person_outline_rounded),
-          title: p.name,
+          title: p.name.trim().isNotEmpty ? p.name : (widget.orgNames[p.orgId]?.trim().isNotEmpty ?? false) ? widget.orgNames[p.orgId]! : t('المؤسسة', 'The organization'),
           subtitle: _sub(p),
           selected: widget.selected == p,
           onTap: () => widget.onPick(p),
@@ -377,7 +377,7 @@ class CreateTableRules extends StatelessWidget {
   const CreateTableRules({super.key});
 
   @override
-  Widget build(BuildContext context) => AppBanner(
+  Widget build(BuildContext context) => TeaBanner(
         key: const ValueKey('create.table.rules'),
         icon: Icons.table_chart_outlined,
         text: t('الأسئلة الموضوعية تُجاب في جدول الإجابة، والمقالية في كراسة الإجابة.',
@@ -399,7 +399,7 @@ class CreatePendingTemplates extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppBanner(
+      TeaBanner(
         key: const ValueKey('create.pending'),
         icon: Icons.hourglass_top_rounded,
         color: c.warning,
@@ -418,7 +418,7 @@ class CreatePendingTemplates extends StatelessWidget {
             title: x.title,
             subtitle: x.subtitle,
             selected: false,
-            badge: AppBadgePill(t('بانتظار الاعتماد', 'Waiting'), color: c.warning),
+            badge: TeaBadge(t('بانتظار الاعتماد', 'Waiting'), color: c.warning),
             onTap: null,
           ),
         ),
@@ -433,7 +433,7 @@ class CreateOwnSheetNote extends StatelessWidget {
   const CreateOwnSheetNote({super.key});
 
   @override
-  Widget build(BuildContext context) => AppBanner(
+  Widget build(BuildContext context) => TeaBanner(
         key: const ValueKey('create.ownsheet'),
         icon: Icons.info_outline_rounded,
         text: t('هذه ورقتك أنت: لا تطبعها NextBrain. اطبعها كما اعتدت، ثم صوّر الأوراق أو ارفعها للتصحيح. تُطبع ورقة الأسئلة وحدها من هنا، بنموذج واحد.',
@@ -533,7 +533,7 @@ class CreateBubbleRules extends StatelessWidget {
   const CreateBubbleRules({super.key});
 
   @override
-  Widget build(BuildContext context) => AppBanner(
+  Widget build(BuildContext context) => TeaBanner(
         key: const ValueKey('create.bubble.rules'),
         icon: Icons.grid_on_rounded,
         text: t('في ورقة التظليل: اختيار من متعدد وصح / خطأ فقط، ولكل سؤال إجابة صحيحة. يبقى ترتيب الأسئلة كما هو، ويمكن خلط الاختيارات.',
@@ -563,7 +563,7 @@ class CreateBubbleProblems extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: AppSpace.xs),
           // the fixes sit under the banner: its own action slot is a single short button in a row
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AppBanner(icon: Icons.warning_amber_rounded, color: warn ? c.warning : c.danger, text: text),
+            TeaBanner(icon: Icons.warning_amber_rounded, color: warn ? c.warning : c.danger, text: text),
             if (actions.isNotEmpty) Wrap(alignment: WrapAlignment.end, children: actions),
           ]),
         );
@@ -633,7 +633,7 @@ class CreatePublishBody extends StatelessWidget {
     // the kind was chosen in the Answers step: here only what follows from it
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (p.isElectronic) ...[
-        AppBanner(
+        TeaBanner(
           key: const ValueKey('create.audience'),
           icon: noStudents ? Icons.warning_amber_rounded : Icons.groups_outlined,
           color: noStudents ? c.warning : null,
@@ -699,7 +699,7 @@ class CreateVersionsPanel extends StatelessWidget {
     final c = context.colors;
     final p = plan;
     if (!p.versionsAllowed) {
-      return AppBanner(
+      return TeaBanner(
         icon: Icons.info_outline_rounded,
         text: p.exam.isFile
             ? t('الملف المرفوع يُطبع كما هو، بنموذج واحد.', 'An uploaded file prints as it is, in one version.')
@@ -713,7 +713,7 @@ class CreateVersionsPanel extends StatelessWidget {
         Row(children: [
           Expanded(child: Text(t('كم نموذجًا؟', 'How many versions?'), style: AppType.bodyStrong(context))),
           IconButton(key: const ValueKey('create.versions.less'), tooltip: t('أقل', 'Fewer'), onPressed: n > 1 ? () => onVersions(n - 1) : null, icon: const Icon(Icons.remove_circle_outline_rounded)),
-          SizedBox(width: AppIconSize.xl, child: Text('$n', key: const ValueKey('create.versions.count'), textAlign: TextAlign.center, style: AppType.figure(context))),
+          SizedBox(width: AppIconSize.xl, child: Text(teaDigits('$n'), key: const ValueKey('create.versions.count'), textAlign: TextAlign.center, style: AppType.figure(context))),
           IconButton(key: const ValueKey('create.versions.more'), tooltip: t('أكثر', 'More'), onPressed: n < 10 ? () => onVersions(n + 1) : null, icon: const Icon(Icons.add_circle_outline_rounded)),
         ]),
         if (n > 1 && !p.shuffleAllowed)
@@ -744,7 +744,7 @@ class CreateVersionsPanel extends StatelessWidget {
           if (versionsWouldMatch(p))
             Padding(
               padding: const EdgeInsets.only(top: AppSpace.xs),
-              child: AppBanner(
+              child: TeaBanner(
                 key: const ValueKey('create.versions.same'),
                 icon: Icons.warning_amber_rounded,
                 color: c.warning,
@@ -772,7 +772,7 @@ class CreateLeaveBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppBanner(
+      TeaBanner(
         icon: hasDraft ? Icons.bookmark_added_outlined : Icons.info_outline_rounded,
         text: hasDraft
             ? t('اختبارك محفوظ كمسودة في صفحة الاختبارات، ويمكنك إكماله من هناك.', 'Your exam is saved as a draft on the Exams page, and you can finish it from there.')
@@ -808,69 +808,42 @@ class CreateDoneBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return ColoredBox(
-      color: c.background,
-      child: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpace.lg),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: AppWidth.form.max),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                // the moment the exam goes out: one emerald hero block that settles in, the mark, the editorial headline
-                AppPopIn(
-                  child: AppBlock(
-                    tone: AppBlockTone.emerald,
-                    hero: true,
-                    child: Builder(builder: (context) {
-                      final b = AppBlock.colorsOf(context);
-                      final mark = b.accentInk(c.success);
-                      return Column(children: [
-                        Container(
-                          width: AppSpace.xxxl,
-                          height: AppSpace.xxxl,
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: mark.withValues(alpha: .12)),
-                          child: Icon(Icons.task_alt_rounded, size: AppIconSize.xl, color: mark),
-                        ),
-                        AppSpace.gapMd,
-                        Text(t('نُشر الاختبار', 'The exam is published'), key: const ValueKey('create.done'), textAlign: TextAlign.center, style: AppType.headline(context).copyWith(color: b.ink)),
-                        const SizedBox(height: AppSpace.xxs),
-                        Text([title, ?place].join(' · '), textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: b.muted, height: 1.45)),
-                      ]);
-                    }),
-                  ),
-                ),
-                AppSpace.gapMd,
-                AppCard(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xxs),
-                  child: Column(children: [
-                    for (var i = 0; i < lines.length; i++) ...[
-                      if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: AppTouch.min),
-                        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                          Flexible(child: Text(lines[i].$1, style: AppType.meta(context))),
-                          AppSpace.gapSm,
-                          Flexible(child: Text(lines[i].$2, textAlign: TextAlign.end, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600))),
-                        ]),
-                      ),
-                    ],
-                  ]),
-                ),
-                AppSpace.gapLg,
-                AppButton.primary(key: const ValueKey('create.done.finish'), label: t('تم', 'Done'), expand: true, onPressed: onDone),
-                AppSpace.gapXs,
-                Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-                  AppButton.ghost(key: const ValueKey('create.done.open'), label: t('افتح الاختبار', 'Open the exam'), icon: Icons.edit_outlined, onPressed: onOpen),
-                  if (onFollow != null) AppButton.ghost(label: t('تابع النتائج', 'Follow the results'), icon: Icons.leaderboard_rounded, onPressed: onFollow),
-                  if (onShare != null) AppButton.ghost(label: t('أخبر الطلاب', 'Tell the students'), icon: Icons.campaign_outlined, onPressed: onShare),
-                ]),
+    return TeaPage(
+      bar: t('اختبار جديد', 'New exam'),
+      kicker: t('تم', 'Done'),
+      title: t('نُشر الاختبار', 'The exam is published'),
+      subtitle: [title, ?place].join(' · '),
+      primary: AppButton.onHero(key: const ValueKey('create.done.finish'), label: t('تم', 'Done'), icon: Icons.check_rounded, onPressed: onDone),
+      width: AppWidth.form,
+      children: [
+        AppPopIn(
+          child: AppCard(
+            key: const ValueKey('create.done'),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                AppIconBox(icon: Icons.task_alt_rounded, tone: context.colors.kit.ok, size: AppTouch.min),
+                AppSpace.gapSm,
+                Expanded(child: TeaHead(t('ملخص الاختبار', 'The exam in short'))),
               ]),
-            ),
+              AppSpace.gapSm,
+              for (final l in lines) TeaKv(label: l.$1, value: l.$2, last: l == lines.last),
+            ]),
           ),
         ),
-      ),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            TeaHead(t('ماذا بعد؟', 'What next?')),
+            TeaRow(
+                key: const ValueKey('create.done.open'),
+                icon: Icons.edit_outlined,
+                title: t('افتح الاختبار', 'Open the exam'),
+                last: onFollow == null && onShare == null,
+                onTap: onOpen),
+            if (onFollow != null) TeaRow(icon: Icons.leaderboard_rounded, title: t('تابع النتائج', 'Follow the results'), last: onShare == null, onTap: onFollow),
+            if (onShare != null) TeaRow(icon: Icons.campaign_outlined, title: t('أخبر الطلاب', 'Tell the students'), last: true, onTap: onShare),
+          ]),
+        ),
+      ],
     );
   }
 }

@@ -15,15 +15,16 @@ import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/utils/live_events.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, t;
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show kExamOmrFeatureKey;
 import 'package:flutter_education_app/features/exams/paper/review/omr_results_parts.dart';
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart';
 import 'package:flutter_education_app/features/exams/paper/review/omr_review_page.dart';
+import '../../hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
-class OmrResultsPage extends StatefulWidget {
+class OmrResultsPage extends StatelessWidget {
   const OmrResultsPage({super.key, required this.examId, this.api, this.liveStream, this.liveBus});
   final int examId;
   final OmrReviewApi? api;
@@ -31,11 +32,20 @@ class OmrResultsPage extends StatefulWidget {
   final LiveEvents? liveBus;
 
   @override
-  State<OmrResultsPage> createState() => _OmrResultsPageState();
+  Widget build(BuildContext context) => T2Scope(child: _OmrResultsView(this));
 }
 
-class _OmrResultsPageState extends State<OmrResultsPage> {
-  late final OmrReviewApi _api = widget.api ?? OmrReviewApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _OmrResultsView extends StatefulWidget {
+  const _OmrResultsView(this.page);
+  final OmrResultsPage page;
+
+  @override
+  State<_OmrResultsView> createState() => _OmrResultsPageState();
+}
+
+class _OmrResultsPageState extends State<_OmrResultsView> {
+  late final OmrReviewApi _api = widget.page.api ?? OmrReviewApi();
   EventOrPoll? _watch;
   OmrResults? _r;
   String? _error;
@@ -45,7 +55,7 @@ class _OmrResultsPageState extends State<OmrResultsPage> {
   void initState() {
     super.initState();
     _load();
-    _watch = omrScanWatch(widget.examId, () => _load(silent: true), stream: widget.liveStream, bus: widget.liveBus)..start();
+    _watch = omrScanWatch(widget.page.examId, () => _load(silent: true), stream: widget.page.liveStream, bus: widget.page.liveBus)..start();
   }
 
   @override
@@ -55,7 +65,7 @@ class _OmrResultsPageState extends State<OmrResultsPage> {
   }
 
   Future<void> _load({bool silent = false}) async {
-    final r = await _api.results(widget.examId);
+    final r = await _api.results(widget.page.examId);
     if (!mounted) return;
     setState(() {
       if (r.ok) {
@@ -74,7 +84,7 @@ class _OmrResultsPageState extends State<OmrResultsPage> {
   }
 
   Future<void> _openReview() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => OmrReviewPage(examId: widget.examId, liveStream: widget.liveStream, liveBus: widget.liveBus)));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => OmrReviewPage(examId: widget.page.examId, liveStream: widget.page.liveStream, liveBus: widget.page.liveBus)));
     if (mounted) _load(silent: true);
   }
 
@@ -84,7 +94,7 @@ class _OmrResultsPageState extends State<OmrResultsPage> {
         confirmLabel: t('نشر', 'Publish'));
     if (!ok || !mounted) return;
     setState(() => _publishing = true);
-    final r = await _api.publish(widget.examId);
+    final r = await _api.publish(widget.page.examId);
     if (!mounted) return;
     setState(() => _publishing = false);
     if (r.ok) {
@@ -106,7 +116,7 @@ class _OmrResultsPageState extends State<OmrResultsPage> {
         confirmLabel: t('نشر المصحّح فقط', 'Publish the graded ones'));
     if (!sure || !mounted) return;
     setState(() => _publishing = true);
-    final g = await _api.publish(widget.examId, gradedOnly: true);
+    final g = await _api.publish(widget.page.examId, gradedOnly: true);
     if (!mounted) return;
     setState(() => _publishing = false);
     if (!g.ok) {
@@ -122,76 +132,61 @@ class _OmrResultsPageState extends State<OmrResultsPage> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final r = _r;
-    return BasePage(
-      key: const ValueKey(kExamOmrFeatureKey),
-      appBar: AppHeader(
-        title: r == null || r.title.isEmpty ? t('نتائج الاختبار الورقي', 'Paper exam results') : r.title,
-        actions: [
-          IconButton(
-            key: const ValueKey('omr.export'),
-            tooltip: t('تصدير Excel / Word / PDF', 'Export Excel / Word / PDF'),
-            onPressed: r == null || r.students.isEmpty ? null : _export,
-            icon: const Icon(Icons.file_download_outlined),
-          ),
-          AppRefreshAction(onRefresh: _load),
-        ],
-      ),
-      child: LayoutBuilder(builder: (context, box) {
-        final pad = AppSpace.gutter(box.maxWidth);
-        final wide = box.maxWidth >= Breakpoints.desktop;
-        return AppRefresh(
-          onRefresh: _load,
-          child: ListView(padding: EdgeInsets.fromLTRB(pad, AppSpace.md, pad, AppSpace.xl), children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: AppWidth.wide.max),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (_error != null)
-                    AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!, action: TextButton(onPressed: _load, child: Text(t('إعادة المحاولة', 'Try again')))),
-                  if (r == null && _error == null) const AppListSkeleton(items: 5, withAvatar: false),
-                  if (r != null) ..._body(context, r, wide),
-                ]),
-              ),
-            ),
-          ]),
-        );
-      }),
+    final name = r == null || r.title.isEmpty ? t('نتائج الاختبار الورقي', 'Paper exam results') : r.title;
+    return TeaPage(
+      pageKey: const ValueKey(kExamOmrFeatureKey),
+      bar: t('نتائج الاختبار الورقي', 'Paper exam results'),
+      barActions: [
+        IconButton(
+          key: const ValueKey('omr.export'),
+          tooltip: t('تصدير Excel / Word / PDF', 'Export Excel / Word / PDF'),
+          onPressed: r == null || r.students.isEmpty ? null : _export,
+          icon: const Icon(Icons.file_download_outlined),
+        ),
+        AppRefreshAction(onRefresh: _load),
+      ],
+      kicker: t('نتائج الاختبار الورقي', 'Paper exam results'),
+      title: name,
+      onRefresh: _load,
+      children: [
+        if (_error != null)
+          TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!, action: AppButton.link(label: t('إعادة المحاولة', 'Try again'), onPressed: _load)),
+        if (r == null && _error == null) const AppCard(child: AppListSkeleton(items: 5, withAvatar: false, padding: EdgeInsets.zero)),
+        if (r != null) ..._body(context, r, MediaQuery.sizeOf(context).width >= Breakpoints.desktop),
+      ],
     );
   }
 
-  List<Widget> _body(BuildContext context, OmrResults r, bool wide) {
-    final c = context.colors;
-    return [
-      OmrResultsSummary(results: r, onReview: _openReview),
-      if (r.openReviewItems > 0) ...[
-        const SizedBox(height: AppSpace.sm),
-        AppBanner(
-          icon: Icons.rate_review_rounded,
-          color: c.warning,
-          text: omrItemsWaitText(r.openReviewItems),
-          action: TextButton(key: const ValueKey('omr.results.review'), onPressed: _openReview, child: Text(t('مراجعة', 'Review'))),
+  List<Widget> _body(BuildContext context, OmrResults r, bool wide) => [
+        OmrResultsSummary(results: r, onReview: _openReview),
+        if (r.openReviewItems > 0)
+          TeaBanner(
+            icon: Icons.rate_review_rounded,
+            color: context.colors.warning,
+            text: omrItemsWaitText(r.openReviewItems),
+            action: AppButton.link(key: const ValueKey('omr.results.review'), label: t('مراجعة', 'Review'), onPressed: _openReview),
+          ),
+        OmrPublishCard(results: r, busy: _publishing, onPublish: _publish),
+        OmrDistributionCard(results: r),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            TeaHead(t('الدرجات', 'Grades'),
+                subtitle: omrPapersText(r.students.length),
+                trailing: r.students.isEmpty
+                    ? null
+                    : AppButton.link(label: t('تصدير', 'Export'), icon: Icons.file_download_outlined, onPressed: _export)),
+            AppSpace.gapXs,
+            OmrGradesView(results: r, wide: wide),
+          ]),
         ),
-      ],
-      const SizedBox(height: AppSpace.md),
-      OmrPublishCard(results: r, busy: _publishing, onPublish: _publish),
-      const SizedBox(height: AppSpace.md),
-      OmrDistributionCard(results: r),
-      const SizedBox(height: AppSpace.lg),
-      AppSectionTitle(t('الدرجات', 'Grades'),
-          subtitle: omrPapersText(r.students.length),
-          trailing: r.students.isEmpty
-              ? null
-              : TextButton.icon(onPressed: _export, icon: const Icon(Icons.file_download_outlined, size: 18), label: Text(t('تصدير', 'Export')))),
-      const SizedBox(height: AppSpace.xs),
-      OmrGradesView(results: r, wide: wide),
-      if (r.questions.isNotEmpty) ...[
-        const SizedBox(height: AppSpace.lg),
-        AppSectionTitle(t('إحصاءات الأسئلة', 'Question statistics'), subtitle: t('الصعوبة = نسبة من أجابوا صحيحًا', 'Difficulty = the share who answered right')),
-        const SizedBox(height: AppSpace.xs),
-        OmrQuestionStatsView(questions: r.questions, wide: wide),
-      ],
-    ];
-  }
+        if (r.questions.isNotEmpty)
+          AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              TeaHead(t('إحصاءات الأسئلة', 'Question statistics'), subtitle: t('الصعوبة = نسبة من أجابوا صحيحًا', 'Difficulty = the share who answered right')),
+              OmrQuestionStatsView(questions: r.questions, wide: wide),
+            ]),
+          ),
+      ];
 }
 
 /// The server refused (409 review_items_open): review the items, or — explicitly — publish the graded ones only.
@@ -204,22 +199,18 @@ class _OpenItemsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return AppSheetContent(title: t('لم تُنشر النتائج بعد', 'Not published yet'), children: [
-      AppBanner(icon: Icons.rate_review_rounded, color: c.warning, text: serverText),
+    return AppSheetContent(icon: Icons.rate_review_rounded, title: t('لم تُنشر النتائج بعد', 'Not published yet'), children: [
+      TeaBanner(icon: Icons.rate_review_rounded, color: c.warning, text: serverText),
       const SizedBox(height: AppSpace.md),
-      AppPrimaryButton(
+      AppButton.primary(
+        expand: true,
         key: const ValueKey('omr.publish.review'),
         label: t('مراجعة العناصر ($open)', 'Review the items ($open)'),
         icon: Icons.rate_review_rounded,
         onPressed: () => Navigator.of(context).pop('review'),
       ),
       const SizedBox(height: AppSpace.sm),
-      OutlinedButton.icon(
-        key: const ValueKey('omr.publish.gradedOnly'),
-        onPressed: graded == 0 ? null : () => Navigator.of(context).pop('graded'),
-        icon: const Icon(Icons.done_all_rounded, size: 18),
-        label: Text(t('نشر المصحّح فقط ($graded)', 'Publish the graded ones ($graded)')),
-      ),
+      AppButton.secondary(key: const ValueKey('omr.publish.gradedOnly'), label: t('نشر المصحّح فقط ($graded)', 'Publish the graded ones ($graded)'), icon: Icons.done_all_rounded, onPressed: graded == 0 ? null : () => Navigator.of(context).pop('graded')),
     ]);
   }
 }

@@ -42,6 +42,8 @@ import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dar
 import 'package:flutter_education_app/features/exams/paper/templates/omr_sheet_overlay.dart';
 import 'package:flutter_education_app/features/exams/paper/templates/omr_templates.dart';
 import 'package:flutter_education_app/features/exams/paper/omr_counts.dart';
+import '../../hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// Picks one file: (name, bytes), or null when the person cancelled. [camera]: a photo (phones only).
 typedef LearnFilePicker = Future<(String, Uint8List)?> Function({required bool camera});
@@ -70,7 +72,7 @@ Future<bool?> openOmrTemplateLearn(BuildContext context, {bool isSuperAdmin = fa
 
 enum LearnStage { start, upload, learning, result, check, save, done }
 
-class OmrTemplateLearnPage extends StatefulWidget {
+class OmrTemplateLearnPage extends StatelessWidget {
   const OmrTemplateLearnPage({
     super.key,
     this.isSuperAdmin = false,
@@ -98,12 +100,21 @@ class OmrTemplateLearnPage extends StatefulWidget {
   final LiveEvents? liveBus;
 
   @override
-  State<OmrTemplateLearnPage> createState() => _OmrTemplateLearnPageState();
+  Widget build(BuildContext context) => T2Scope(child: _OmrTemplateLearnView(this));
 }
 
-class _OmrTemplateLearnPageState extends State<OmrTemplateLearnPage> {
-  late final OmrTemplatesApi _api = widget.api ?? OmrTemplatesApi();
-  LearnFilePicker get _pick => widget.pickFile ?? defaultLearnFilePicker;
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _OmrTemplateLearnView extends StatefulWidget {
+  const _OmrTemplateLearnView(this.page);
+  final OmrTemplateLearnPage page;
+
+  @override
+  State<_OmrTemplateLearnView> createState() => _OmrTemplateLearnPageState();
+}
+
+class _OmrTemplateLearnPageState extends State<_OmrTemplateLearnView> {
+  late final OmrTemplatesApi _api = widget.page.api ?? OmrTemplatesApi();
+  LearnFilePicker get _pick => widget.page.pickFile ?? defaultLearnFilePicker;
 
   LearnStage _stage = LearnStage.upload;
   bool _busy = false;
@@ -156,10 +167,10 @@ class _OmrTemplateLearnPageState extends State<OmrTemplateLearnPage> {
   @override
   void initState() {
     super.initState();
-    final id = widget.templateId;
+    final id = widget.page.templateId;
     if (id != null) {
       _openTemplate(id);
-    } else if (!widget.isSuperAdmin) {
+    } else if (!widget.page.isSuperAdmin) {
       _stage = LearnStage.start;
       _loadMine();
     }
@@ -307,7 +318,7 @@ class _OmrTemplateLearnPageState extends State<OmrTemplateLearnPage> {
       if (s.learning) {
         _stage = LearnStage.learning;
       } else if (_stage == LearnStage.learning) {
-        _stage = (initial && widget.readOnly) ? LearnStage.check : LearnStage.result;
+        _stage = (initial && widget.page.readOnly) ? LearnStage.check : LearnStage.result;
       }
       if (_index >= stepItems(s).length) _index = 0;
     });
@@ -376,8 +387,8 @@ class _OmrTemplateLearnPageState extends State<OmrTemplateLearnPage> {
       every: const Duration(seconds: 3),
       fallbackEvery: const Duration(seconds: 12),
       poll: () => _loadSteps(),
-      bus: widget.liveBus,
-      stream: widget.liveStream,
+      bus: widget.page.liveBus,
+      stream: widget.page.liveStream,
     )..start();
   }
 
@@ -450,7 +461,7 @@ class _OmrTemplateLearnPageState extends State<OmrTemplateLearnPage> {
     final items = _items;
     if (items.isEmpty || _busy) return;
     final item = items[_index];
-    if (widget.readOnly || !(_steps?.editable ?? false)) return _next();
+    if (widget.page.readOnly || !(_steps?.editable ?? false)) return _next();
     switch (item) {
       case QuestionItem(:final n):
         if (_steps!.question(n)?.confirmed ?? false) return _next();
@@ -478,8 +489,8 @@ class _OmrTemplateLearnPageState extends State<OmrTemplateLearnPage> {
     final ns = s.clearUnconfirmed;
     if (ns.isEmpty) return;
     final ok = await appConfirm(context,
-        message: t('تأكيد ${omrQuestionsText(ns.length)} قُرئ في كل منها تظليل واحد واضح دون مشكلات؟ تبقى الأسئلة الأخرى لمراجعتك.',
-            'Confirm the ${ns.length} questions that each read as one clear mark with no problem? The others stay for you to check.'),
+        message: teaDigits(t('تأكيد ${omrQuestionsText(ns.length)} قُرئ في كل منها تظليل واحد واضح دون مشكلات؟ تبقى الأسئلة الأخرى لمراجعتك.',
+            'Confirm the ${ns.length} questions that each read as one clear mark with no problem? The others stay for you to check.')),
         confirmLabel: t('تأكيد', 'Confirm'));
     if (!ok || !mounted) return;
     setState(() => _busy = true);
@@ -598,7 +609,7 @@ class _OmrTemplateLearnPageState extends State<OmrTemplateLearnPage> {
 
   Future<void> _validate() async {
     final id = _tid;
-    if (id == null || widget.readOnly || !(_steps?.editable ?? false)) return;
+    if (id == null || widget.page.readOnly || !(_steps?.editable ?? false)) return;
     final r = await _api.validate(id);
     if (!mounted) return;
     setState(() {
@@ -779,12 +790,12 @@ class _OmrTemplateLearnPageState extends State<OmrTemplateLearnPage> {
           steps: s,
           image: _blankImage,
           error: _error,
-          readOnly: widget.readOnly,
+          readOnly: widget.page.readOnly,
           published: _row?.versionable ?? false,
           version: _row?.version ?? 1,
           busy: _busy,
           onCheck: s == null || s.questions.isEmpty ? null : _toCheck,
-          onReupload: widget.templateId == null ? _reupload : null,
+          onReupload: widget.page.templateId == null ? _reupload : null,
           onNewVersion: _newVersion,
           onBack: () => Navigator.of(context).maybePop(),
         );
@@ -794,9 +805,9 @@ class _OmrTemplateLearnPageState extends State<OmrTemplateLearnPage> {
               steps: s,
               image: null,
               error: _error,
-              readOnly: widget.readOnly,
+              readOnly: widget.page.readOnly,
               version: _row?.version ?? 1,
-              onReupload: widget.templateId == null ? _reupload : null,
+              onReupload: widget.page.templateId == null ? _reupload : null,
               onBack: () => Navigator.of(context).maybePop());
         }
         final items = stepItems(s);
@@ -818,7 +829,7 @@ class _OmrTemplateLearnPageState extends State<OmrTemplateLearnPage> {
             idColumn: _idColumn,
             identifierChecked: _identifierChecked,
             formChecked: _formChecked,
-            canEdit: !widget.readOnly && s.editable,
+            canEdit: !widget.page.readOnly && s.editable,
             published: _row?.versionable ?? false,
             version: _row?.version ?? 1,
             busy: _busy,
@@ -828,7 +839,7 @@ class _OmrTemplateLearnPageState extends State<OmrTemplateLearnPage> {
             onBack: _back,
             onNext: _next,
             onConfirm: _confirmCurrent,
-            onConfirmClear: s.clearUnconfirmed.isEmpty || widget.readOnly || !s.editable ? null : _confirmClear,
+            onConfirmClear: s.clearUnconfirmed.isEmpty || widget.page.readOnly || !s.editable ? null : _confirmClear,
             onJump: _go,
             onEdit: _startEdit,
             onCancelEdit: _cancelEdit,
@@ -848,9 +859,9 @@ class _OmrTemplateLearnPageState extends State<OmrTemplateLearnPage> {
         return LearnSaveBody(
           steps: s,
           validation: _validation ?? s?.validation,
-          checking: (s?.busy ?? false) || (_validation == null && _error == null && !widget.readOnly && (s?.editable ?? false)),
-          isSuperAdmin: widget.isSuperAdmin,
-          readOnly: widget.readOnly,
+          checking: (s?.busy ?? false) || (_validation == null && _error == null && !widget.page.readOnly && (s?.editable ?? false)),
+          isSuperAdmin: widget.page.isSuperAdmin,
+          readOnly: widget.page.readOnly,
           status: _row?.status ?? s?.status ?? 'draft',
           version: _row?.version ?? 1,
           busy: _busy,
@@ -898,13 +909,16 @@ class _RejectReasonSheetState extends State<RejectReasonSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final empty = _ctl.text.trim().isEmpty;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpace.md),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(t('سبب الرفض', 'Why is it rejected?'), style: appText(18, w: FontWeight.w800, c: c.textDark)),
-        const SizedBox(height: AppSpace.xxs),
-        Text(t('يقرأ المعلم هذا السبب ويصحح الورقة ثم يرسلها مرة أخرى.', 'The teacher reads this, fixes the sheet and sends it again.'),
-            style: appText(13, c: c.textMedium, h: 1.4)),
+    return AppSheetContent(
+      tone: AppTone.danger,
+      icon: Icons.block_rounded,
+      title: t('سبب الرفض', 'Why is it rejected?'),
+      footer: KeyedSubtree(
+          key: const ValueKey('omr.reject.send'),
+          child: AppPrimaryButton(label: t('رفض الإصدار', 'Reject this version'), icon: Icons.block_rounded, onPressed: empty ? null : () => Navigator.of(context).pop(_ctl.text.trim())),
+        ),
+      children: [
+        Text(t('يقرأ المعلم هذا السبب ويصحح الورقة ثم يرسلها مرة أخرى.', 'The teacher reads this, fixes the sheet and sends it again.'), style: appText(13, c: c.textMedium, h: 1.4)),
         const SizedBox(height: AppSpace.md),
         TextField(
           key: const ValueKey('omr.reject.reason'),
@@ -917,12 +931,7 @@ class _RejectReasonSheetState extends State<RejectReasonSheet> {
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(labelText: t('السبب', 'Reason'), hintText: t('مثل: علامات الأركان قريبة جدًا من الحافة', 'e.g. The corner marks are too close to the edge')),
         ),
-        const SizedBox(height: AppSpace.sm),
-        KeyedSubtree(
-          key: const ValueKey('omr.reject.send'),
-          child: AppPrimaryButton(label: t('رفض الإصدار', 'Reject this version'), icon: Icons.block_rounded, onPressed: empty ? null : () => Navigator.of(context).pop(_ctl.text.trim())),
-        ),
-      ]),
+      ],
     );
   }
 }
@@ -976,28 +985,22 @@ class LearnFrame extends StatelessWidget {
     final c = context.colors;
     return Column(children: [
       Expanded(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.lg),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxWidth),
+        child: T2HeroScroll(
+          width: maxWidth > AppWidth.form.max ? AppWidth.wide : AppWidth.form,
+          hero: TeaHero(kicker: stepName(step), title: title, subtitle: subtitle, keepSubtitle: true),
+          children: [
+            AppCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 SetupProgress(index: step, total: 3, label: stepName(step)),
-                const SizedBox(height: AppSpace.lg),
-                Text(title, style: appText(21, w: FontWeight.w800, c: c.textDark, h: 1.3)),
-                if (subtitle != null) ...[
-                  const SizedBox(height: AppSpace.xxs),
-                  Text(subtitle!, style: appText(13.5, c: c.textMedium, h: 1.45)),
-                ],
-                const SizedBox(height: AppSpace.lg),
+                const SizedBox(height: AppSpace.md),
                 if (error != null) ...[
-                  AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+                  TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
                   const SizedBox(height: AppSpace.md),
                 ],
                 body,
               ]),
             ),
-          ),
+          ],
         ),
       ),
       _ActionBar(
@@ -1005,12 +1008,7 @@ class LearnFrame extends StatelessWidget {
         children: [
           if (backLabel != null)
             Flexible(
-              child: TextButton(
-                key: const ValueKey('omr.back'),
-                onPressed: onBack,
-                style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-                child: Text(backLabel!, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
+              child: AppButton.secondary(key: const ValueKey('omr.back'), label: backLabel!, onPressed: onBack),
             ),
           if (secondary != null) Flexible(child: secondary!),
           const SizedBox(width: AppSpace.sm),
@@ -1039,10 +1037,11 @@ class _ActionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return DecoratedBox(
-      decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider))),
+      decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
         child: Center(
+          heightFactor: 1,
           child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: Row(children: children)),
         ),
       ),
@@ -1100,7 +1099,7 @@ Color omrStatusColor(BuildContext context, String status) {
     'pending_approval' => c.warning,
     'rejected' => c.danger,
     'retired' => c.textMedium,
-    _ => c.primary,
+    _ => AppAreaScope.of(context).ink,
   };
 }
 
@@ -1340,18 +1339,13 @@ class _FileSlot extends StatelessWidget {
       key: ValueKey(slotKey),
       padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
-        color: picked ? c.success.withValues(alpha: 0.06) : c.cardBg,
+        color: picked ? c.kit.ok.tint : c.cardBg,
         borderRadius: r,
-        border: Border.all(color: picked ? c.success.withValues(alpha: 0.6) : c.divider, width: picked ? 1.4 : 1),
+        border: Border.all(color: picked ? c.kit.ok.color : c.kit.line, width: AppBorder.strong),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(color: (picked ? c.success : c.primaryFill).withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.chip)),
-            child: Icon(picked ? Icons.check_rounded : icon, color: picked ? c.success : c.primary),
-          ),
+          AppIconBox(icon: picked ? Icons.check_rounded : icon, tone: picked ? c.kit.ok : null),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1363,28 +1357,11 @@ class _FileSlot extends StatelessWidget {
         ]),
         const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          OutlinedButton.icon(
-            key: ValueKey('$slotKey.pick'),
-            onPressed: () => onPick(camera: false),
-            style: OutlinedButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-            icon: const Icon(Icons.upload_file_rounded, size: 18),
-            label: Text(picked ? t('تغيير الملف', 'Change file') : t('اختيار ملف (صورة أو PDF)', 'Choose a file (image or PDF)')),
-          ),
+          AppButton.secondary(key: ValueKey('$slotKey.pick'), label: picked ? t('تغيير الملف', 'Change file') : t('اختيار ملف (صورة أو PDF)', 'Choose a file (image or PDF)'), icon: Icons.upload_file_rounded, onPressed: () => onPick(camera: false)),
           if (cameraAvailable)
-            OutlinedButton.icon(
-              key: ValueKey('$slotKey.camera'),
-              onPressed: () => onPick(camera: true),
-              style: OutlinedButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-              icon: const Icon(Icons.photo_camera_outlined, size: 18),
-              label: Text(t('التقاط صورة', 'Take a photo')),
-            ),
+            AppButton.secondary(key: ValueKey('$slotKey.camera'), label: t('التقاط صورة', 'Take a photo'), icon: Icons.photo_camera_outlined, onPressed: () => onPick(camera: true)),
           if (onClear != null)
-            TextButton(
-              key: ValueKey('$slotKey.clear'),
-              onPressed: onClear,
-              style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-              child: Text(t('إزالة', 'Remove')),
-            ),
+            AppButton.link(key: ValueKey('$slotKey.clear'), label: t('إزالة', 'Remove'), onPressed: onClear),
         ]),
       ]),
     );
@@ -1409,7 +1386,7 @@ class LearnWaitingBody extends StatelessWidget {
       error: error,
       backLabel: t('رجوع', 'Back'),
       onBack: onBack,
-      body: AppCard(
+      body: TeaBox(
         child: AppShimmer(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
@@ -1491,12 +1468,12 @@ class LearnResultBody extends StatelessWidget {
           ? const AppListSkeleton(items: 3, padding: EdgeInsets.zero)
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (published) ...[
-                AppBanner(
+                TeaBanner(
                   icon: Icons.history_edu_rounded,
-                  color: c.primary,
-                  text: t('هذا الإصدار $version منشور ولا يُعدَّل. التعديل يُنشئ الإصدار ${version + 1}، وتبقى الاختبارات التي تستخدم الإصدار $version عليه.',
-                      'Version $version is published and is not edited. Editing creates version ${version + 1}; exams that use version $version keep it.'),
-                  action: onNewVersion == null ? null : TextButton(key: const ValueKey('omr.new_version'), onPressed: busy ? null : onNewVersion, child: Text(t('تعديل', 'Edit'))),
+                  color: AppAreaScope.of(context).ink,
+                  text: teaDigits(t('هذا الإصدار $version منشور ولا يُعدَّل. التعديل يُنشئ الإصدار ${version + 1}، وتبقى الاختبارات التي تستخدم الإصدار $version عليه.',
+                      'Version $version is published and is not edited. Editing creates version ${version + 1}; exams that use version $version keep it.')),
+                  action: onNewVersion == null ? null : AppButton.link(key: const ValueKey('omr.new_version'), label: t('تعديل', 'Edit'), onPressed: busy ? null : onNewVersion),
                 ),
                 const SizedBox(height: AppSpace.md),
               ],
@@ -1546,7 +1523,7 @@ class IssueTile extends StatelessWidget {
     final fix = issue.fix;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.xs),
-      child: AppCard(
+      child: TeaBox(
         padding: const EdgeInsets.all(AppSpace.sm),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Icon(warning ? Icons.info_outline_rounded : Icons.error_outline_rounded, color: col, size: 20),
@@ -1561,7 +1538,7 @@ class IssueTile extends StatelessWidget {
             ]),
           ),
           if (onOpen != null)
-            TextButton(onPressed: onOpen, style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)), child: Text(t('فتح', 'Open'))),
+            AppButton.link(label: t('فتح', 'Open'), onPressed: onOpen),
         ]),
       ),
     );
@@ -1801,7 +1778,7 @@ class _TopLine extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(view._title(), style: appText(15, w: FontWeight.w800, c: c.textDark), maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text(t('أُكّد ${s.confirmedCount} من ${s.questions.length}', '${s.confirmedCount} of ${s.questions.length} confirmed'),
+            Text(teaDigits(t('أُكّد ${s.confirmedCount} من ${s.questions.length}', '${s.confirmedCount} of ${s.questions.length} confirmed')),
                 style: appText(12, c: c.textMedium), maxLines: 1, overflow: TextOverflow.ellipsis),
           ]),
         ),
@@ -1855,7 +1832,7 @@ class JumpGrid extends StatelessWidget {
         child: Material(
           color: done ? c.success.withValues(alpha: 0.12) : (problem ? c.danger.withValues(alpha: 0.08) : c.cardBg),
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.chip), side: BorderSide(color: current ? c.primary : col.withValues(alpha: 0.4), width: current ? 2 : 1)),
+              borderRadius: BorderRadius.circular(AppRadius.chip), side: BorderSide(color: current ? AppAreaScope.of(context).ink : col.withValues(alpha: 0.4), width: current ? 2 : 1)),
           child: InkWell(
             key: ValueKey('omr.jump.$i'),
             borderRadius: BorderRadius.circular(AppRadius.chip),
@@ -1863,7 +1840,7 @@ class JumpGrid extends StatelessWidget {
             child: SizedBox(
               width: AppTouch.min,
               height: AppTouch.min,
-              child: Center(child: ExcludeSemantics(child: Text(label, style: appText(13, w: FontWeight.w800, c: current ? c.primary : col)))),
+              child: Center(child: ExcludeSemantics(child: Text(label, style: appText(13, w: FontWeight.w800, c: current ? AppAreaScope.of(context).ink : col)))),
             ),
           ),
         ),
@@ -1937,24 +1914,24 @@ class _Panel extends StatelessWidget {
         const SizedBox(height: AppSpace.xs),
         AppProgressBar(value: s.questions.isEmpty ? 0 : s.confirmedCount / s.questions.length),
         const SizedBox(height: AppSpace.xxs),
-        Text(t('أُكّد ${s.confirmedCount} من ${s.questions.length}', '${s.confirmedCount} of ${s.questions.length} confirmed'), style: appText(12, c: c.textMedium)),
+        Text(teaDigits(t('أُكّد ${s.confirmedCount} من ${s.questions.length}', '${s.confirmedCount} of ${s.questions.length} confirmed')), style: appText(12, c: c.textMedium)),
         const SizedBox(height: AppSpace.md),
       ],
       if (v.published && v.onNewVersion != null) ...[
-        AppBanner(
+        TeaBanner(
           icon: Icons.history_edu_rounded,
-          color: c.primary,
-          text: t('الإصدار ${v.version} منشور ولا يُعدَّل. التعديل يُنشئ الإصدار ${v.version + 1}.', 'Version ${v.version} is published and is not edited. Editing creates version ${v.version + 1}.'),
-          action: TextButton(key: const ValueKey('omr.new_version'), onPressed: v.busy ? null : v.onNewVersion, child: Text(t('تعديل', 'Edit'))),
+          color: AppAreaScope.of(context).ink,
+          text: teaDigits(t('الإصدار ${v.version} منشور ولا يُعدَّل. التعديل يُنشئ الإصدار ${v.version + 1}.', 'Version ${v.version} is published and is not edited. Editing creates version ${v.version + 1}.')),
+          action: AppButton.link(key: const ValueKey('omr.new_version'), label: t('تعديل', 'Edit'), onPressed: v.busy ? null : v.onNewVersion),
         ),
         const SizedBox(height: AppSpace.sm),
       ],
       if (s.recalibrating) ...[
-        AppBanner(icon: Icons.straighten_rounded, color: c.primary, text: t('نعيد قياس المربعات المعدّلة…', 'Re-measuring the corrected boxes…')),
+        TeaBanner(icon: Icons.straighten_rounded, color: AppAreaScope.of(context).ink, text: t('نعيد قياس المربعات المعدّلة…', 'Re-measuring the corrected boxes…')),
         const SizedBox(height: AppSpace.sm),
       ],
       if (v.error != null) ...[
-        AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: v.error!),
+        TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: v.error!),
         const SizedBox(height: AppSpace.sm),
       ],
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1963,7 +1940,7 @@ class _Panel extends StatelessWidget {
         ),
         if (v._confirmed && !v.editing) ...[
           const SizedBox(width: AppSpace.xs),
-          AppBadgePill(t('مؤكَّد', 'Confirmed'), color: c.success, icon: Icons.check_rounded),
+          TeaBadge(t('مؤكَّد', 'Confirmed'), color: c.success, icon: Icons.check_rounded),
         ],
       ]),
       if (v.editing) ...[
@@ -1988,7 +1965,7 @@ class _Panel extends StatelessWidget {
       ],
       if (note != null && !v.editing) ...[
         const SizedBox(height: AppSpace.sm),
-        AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: note),
+        TeaBanner(icon: Icons.info_outline_rounded, color: c.warning, text: note),
       ],
       if (q != null && !v.editing)
         for (final p in q.problems) ...[const SizedBox(height: AppSpace.xs), IssueTile(issue: p)],
@@ -2005,13 +1982,7 @@ class _Panel extends StatelessWidget {
         const SizedBox(height: AppSpace.sm),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            key: const ValueKey('omr.confirm_clear'),
-            onPressed: v.busy ? null : v.onConfirmClear,
-            style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-            icon: const Icon(Icons.done_all_rounded, size: 18),
-            label: Text(t('تأكيد الأسئلة الواضحة (${s.clearUnconfirmed.length})', 'Confirm the clear ones (${s.clearUnconfirmed.length})')),
-          ),
+          child: AppButton.link(key: const ValueKey('omr.confirm_clear'), label: t('تأكيد الأسئلة الواضحة (${s.clearUnconfirmed.length})', 'Confirm the clear ones (${s.clearUnconfirmed.length})'), icon: Icons.done_all_rounded, onPressed: v.busy ? null : v.onConfirmClear),
         ),
       ],
     ]);
@@ -2051,19 +2022,13 @@ class _Panel extends StatelessWidget {
       };
 
   Widget _actions(BuildContext context) {
-    final c = context.colors;
     final v = view;
     final pad = const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.sm);
     if (v.editing) {
       return Padding(
         padding: pad,
         child: Row(children: [
-          TextButton(
-            key: const ValueKey('omr.edit.cancel'),
-            onPressed: v.busy ? null : v.onCancelEdit,
-            style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-            child: Text(t('إلغاء', 'Cancel')),
-          ),
+          AppButton.link(key: const ValueKey('omr.edit.cancel'), label: t('إلغاء', 'Cancel'), onPressed: v.busy ? null : v.onCancelEdit),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: KeyedSubtree(
@@ -2094,16 +2059,10 @@ class _Panel extends StatelessWidget {
             tooltip: t('تصحيح المربعات', 'Fix the boxes'),
             onPressed: v.busy ? null : v.onEdit,
             constraints: const BoxConstraints.tightFor(width: AppTouch.min, height: AppTouch.min),
-            icon: Icon(Icons.open_with_rounded, color: c.primary),
+            icon: Icon(Icons.open_with_rounded, color: AppAreaScope.of(context).ink),
           )
         else if (v._editable)
-          TextButton.icon(
-            key: const ValueKey('omr.fix'),
-            onPressed: v.busy ? null : v.onEdit,
-            style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-            icon: Icon(Icons.open_with_rounded, size: 18, color: c.primary),
-            label: Text(t('تصحيح', 'Fix')),
-          ),
+          AppButton.link(key: const ValueKey('omr.fix'), label: t('تصحيح', 'Fix'), icon: Icons.open_with_rounded, onPressed: v.busy ? null : v.onEdit),
         const SizedBox(width: AppSpace.xs),
         Expanded(
           child: KeyedSubtree(
@@ -2199,11 +2158,7 @@ class LearnSaveBody extends StatelessWidget {
       busy: busy,
       onPrimary: onPrimary,
       secondary: review
-          ? TextButton(
-              key: const ValueKey('omr.reject'),
-              onPressed: busy ? null : onReject,
-              style: TextButton.styleFrom(foregroundColor: c.danger, minimumSize: const Size(AppTouch.min, AppTouch.min)),
-              child: Text(t('رفض', 'Reject')))
+          ? AppButton.danger(key: const ValueKey('omr.reject'), label: t('رفض', 'Reject'), onPressed: busy ? null : onReject)
           : null,
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (steps != null)
@@ -2213,11 +2168,11 @@ class LearnSaveBody extends StatelessWidget {
           ]),
         const SizedBox(height: AppSpace.md),
         if (!editable && !review && !readOnly) ...[
-          AppBanner(
+          TeaBanner(
             icon: Icons.history_edu_rounded,
-            color: c.primary,
-            text: t('هذا الإصدار ${omrStatusLabel(status)}. التعديل يُنشئ الإصدار ${version + 1}.', 'This version is ${omrStatusLabel(status).toLowerCase()}. Editing creates version ${version + 1}.'),
-            action: onNewVersion == null ? null : TextButton(onPressed: busy ? null : onNewVersion, child: Text(t('تعديل', 'Edit'))),
+            color: AppAreaScope.of(context).ink,
+            text: teaDigits(t('هذا الإصدار ${omrStatusLabel(status)}. التعديل يُنشئ الإصدار ${version + 1}.', 'This version is ${omrStatusLabel(status).toLowerCase()}. Editing creates version ${version + 1}.')),
+            action: onNewVersion == null ? null : AppButton.link(label: t('تعديل', 'Edit'), onPressed: busy ? null : onNewVersion),
           ),
           const SizedBox(height: AppSpace.md),
         ],
@@ -2225,7 +2180,7 @@ class LearnSaveBody extends StatelessWidget {
           const AppListSkeleton(items: 2, withAvatar: false, padding: EdgeInsets.zero)
         else if (v != null) ...[
           if (v.ok)
-            AppBanner(icon: Icons.verified_rounded, color: c.success, text: t('اجتازت الورقة كل الفحوص: العلامات والأعداد والتداخل والمناطق.', 'The sheet passed every check: marks, counts, overlaps and zones.')),
+            TeaBanner(icon: Icons.verified_rounded, color: c.success, text: t('اجتازت الورقة كل الفحوص: العلامات والأعداد والتداخل والمناطق.', 'The sheet passed every check: marks, counts, overlaps and zones.')),
           for (final e in v.errors)
             IssueTile(issue: e, onOpen: e.question != null ? () => onOpenQuestion(e.question!) : (e.code == 'questions_unconfirmed' && e.numbers.isNotEmpty ? () => onOpenQuestion(e.numbers.first) : null)),
           if (v.warnings.isNotEmpty) ...[
@@ -2267,7 +2222,7 @@ class LearnDoneBody extends StatelessWidget {
           t('رُفض الإصدار ${row.version}', 'Version ${row.version} was rejected'),
           row.reviewNote == null ? t('يرى صاحبه السبب ويعدّله.', 'Its owner sees the reason and fixes it.') : t('السبب: ${row.reviewNote}', 'Reason: ${row.reviewNote}'),
         ),
-      _ => (Icons.check_circle_rounded, c.primary, omrStatusLabel(row.status), ''),
+      _ => (Icons.check_circle_rounded, AppAreaScope.of(context).ink, omrStatusLabel(row.status), ''),
     };
     return LearnFrame(
       step: 2,
@@ -2298,19 +2253,17 @@ class FactChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final col = color ?? c.primary;
+    final col = color ?? AppAreaScope.of(context).ink;
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs, 6, AppSpace.sm, 6),
       decoration: BoxDecoration(
-        color: col.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: col.withValues(alpha: 0.18)),
+        color: teaTone(context, col).tint,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 16, color: col),
-        const SizedBox(width: 6),
-        Flexible(child: Text(label, style: appText(12.5, w: FontWeight.w700, c: c.textDark))),
+        Icon(icon, size: AppIconSize.xs, color: teaTone(context, col).ink),
+        const SizedBox(width: AppSpace.xs),
+        Flexible(child: Text(teaDigits(label), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w700, color: teaTone(context, col).ink))),
       ]),
     );
   }

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_data_table.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show AppConfirmDialog;
 import 'package:flutter_education_app/design/app_search_field.dart';
 import 'package:flutter_education_app/design/app_tabs.dart';
 import 'package:flutter_education_app/features/admin/admin_admins_page.dart';
@@ -185,8 +186,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('admin.user_delete')));
       await pumpFrames(tester, 5);
       expect(find.textContaining('سارة أحمد 1'), findsWidgets);
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.descendant(of: find.byType(AlertDialog), matching: find.textContaining('سارة أحمد 1')), findsOneWidget);
+      expect(find.byType(AppConfirmDialog), findsOneWidget);
+      expect(find.descendant(of: find.byType(AppConfirmDialog), matching: find.textContaining('سارة أحمد 1')), findsOneWidget);
       await tester.tap(find.text('exam_cancel'.tr));
       await pumpFrames(tester, 5);
       expect(api.calls.where((c) => c.method == 'DELETE'), isEmpty);

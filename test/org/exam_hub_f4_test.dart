@@ -285,11 +285,11 @@ void main() {
 
     testWidgets('not a bubble exam', (tester) => expectNoLayoutErrors(tester, () => const SheetReviewView(waitingName: 'x', notBubble: true), scaffold: true));
 
-    testWidgets('the start: nothing yet', (tester) => expectNoLayoutErrors(tester, () => CorrectionStartView(title: 'Mid-term', batches: const [], onImport: () {}, onScan: () {}), scaffold: true));
+    testWidgets('the start: nothing yet', (tester) => expectNoLayoutErrors(tester, () => SingleChildScrollView(child: CorrectionStartView(batches: const [], onImport: () {}, onScan: () {})), scaffold: true));
 
     testWidgets('the start: own sheet, with batches', (tester) {
       final b = OmrBatchProgress.fromJson({'batch_id': 1, 'kind': 'camera', 'total': 40, 'done': 30, 'graded': 28, 'review': 2, 'rejected': 1, 'pending': 10, 'status': 'processing', 'en': '30 of 40 papers processed', 'ar': 'تمت معالجة 30 من 40 ورقة'});
-      return expectNoLayoutErrors(tester, () => CorrectionStartView(title: 'Mid-term of the second semester, class of 2026', batches: [b], ownSheet: true, onImport: () {}, onBatch: (_) {}, onReview: () {}, onResults: () {}), scaffold: true);
+      return expectNoLayoutErrors(tester, () => SingleChildScrollView(child: CorrectionStartView(batches: [b], ownSheet: true, onImport: () {}, onBatch: (_) {}, onReview: () {}, onResults: () {})), scaffold: true);
     });
 
     testWidgets('the scanner controls with zoom', (tester) => expectNoLayoutErrors(tester, () => Stack(children: [

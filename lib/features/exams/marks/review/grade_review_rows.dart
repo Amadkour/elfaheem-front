@@ -17,6 +17,7 @@ import 'package:flutter_education_app/design/master_detail/entity_chip.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/marks/mark_sessions_api.dart';
 import 'package:flutter_education_app/features/exams/marks/review/grade_review_start.dart';
+import '../../hub/tea_sections.dart';
 
 /// Why a row is where it is, in the person's words.
 String gradeIssueText(String code) => switch (code) {
@@ -71,8 +72,6 @@ class GradeRowTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final iconTone = switch (list) { MarkList.match => AppTone.success, MarkList.mismatch => AppTone.warning, MarkList.unreadable => AppTone.danger };
-    final tone = appInk(context, appToneColor(context, iconTone));
     final status = gradeStatusText(row.status);
     final problems = row.issues.where(gradeIssueIsProblem).toList();
     final String line = switch (list) {
@@ -88,25 +87,23 @@ class GradeRowTile extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: selected ? c.primaryTint : null,
-          border: selected ? BorderDirectional(start: BorderSide(color: c.primary, width: AppBorder.focus)) : null,
+          color: selected ? AppAreaScope.of(context).tint : null,
+          border: selected ? BorderDirectional(start: BorderSide(color: AppAreaScope.of(context).ink, width: AppBorder.focus)) : null,
         ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.sm),
           child: Row(children: [
-            Container(
-              width: AppIconSize.hero,
-              height: AppIconSize.hero,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: tone.withValues(alpha: .12), borderRadius: AppRadius.chipAll),
-              child: Icon(switch (list) { MarkList.match => Icons.check_rounded, MarkList.mismatch => Icons.compare_arrows_rounded, MarkList.unreadable => Icons.warning_amber_rounded }, color: tone, size: AppIconSize.md),
+            AppIconBox(
+              icon: switch (list) { MarkList.match => Icons.check_rounded, MarkList.mismatch => Icons.compare_arrows_rounded, MarkList.unreadable => Icons.warning_amber_rounded },
+              tone: switch (list) { MarkList.match => c.kit.ok, MarkList.mismatch => c.kit.warn, MarkList.unreadable => c.kit.error },
+              size: TeaRow.glyph,
             ),
             AppSpace.gapSm,
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(gradeRowName(row), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: AppSpace.xxs),
-                Text(line, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(height: 1.35)),
+                Text(teaDigits(line), maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(height: 1.35)),
               ]),
             ),
             if (status.isNotEmpty) ...[
@@ -156,7 +153,7 @@ class _GradeMarkTileState extends State<GradeMarkTile> {
       decoration: BoxDecoration(
         color: c.cardBg,
         borderRadius: AppRadius.cardAll,
-        border: Border.all(color: p.ok ? c.divider : danger.withValues(alpha: .6), width: AppBorder.hairline),
+        border: Border.all(color: p.ok ? c.kit.line : danger.withValues(alpha: .6), width: AppBorder.strong),
       ),
       child: Row(children: [
         if (_crop != null)
@@ -173,7 +170,7 @@ class _GradeMarkTileState extends State<GradeMarkTile> {
         if (_crop != null) AppSpace.gapSm,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${t('سؤال', 'Q')} ${p.questionNo ?? p.fieldId}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            Text(teaDigits('${t('سؤال', 'Q')} ${p.questionNo ?? p.fieldId}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             Text(appDigits('${markNumberText(p.value)} / ${markNumberText(p.max)}$conf'),
                 maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.figure(context).copyWith(color: p.ok ? c.textDark : danger)),
             if (!p.ok) Text(p.status == 'above_max' ? t('أكبر من الحد الأقصى', 'Above the maximum') : t('غير مقروءة', 'Unreadable'), style: AppType.meta(context).copyWith(color: danger)),
@@ -184,7 +181,7 @@ class _GradeMarkTileState extends State<GradeMarkTile> {
             tooltip: t('تصحيح القراءة', 'Fix the reading'),
             constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
             onPressed: widget.onFix,
-            icon: Icon(Icons.edit_outlined, size: AppIconSize.md, color: appInk(context, c.primary)),
+            icon: Icon(Icons.edit_outlined, size: AppIconSize.md, color: appInk(context, AppAreaScope.of(context).ink)),
           ),
       ]),
     );
@@ -224,7 +221,7 @@ class GradeRowDetail extends StatelessWidget {
           child: Row(children: [
             Expanded(flex: 3, child: Text(k, style: AppType.meta(context))),
             AppSpace.gapXs,
-            Expanded(flex: 2, child: Text(v, textAlign: TextAlign.end, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600, color: color ?? c.textDark))),
+            Expanded(flex: 2, child: Text(teaDigits(v), textAlign: TextAlign.end, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600, color: color ?? c.textDark))),
           ]),
         );
     final rows = <Widget>[
@@ -236,13 +233,12 @@ class GradeRowDetail extends StatelessWidget {
     ];
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // the paper, on a block in the colour of where it stands (gradeRowTone)
-      AppBlock(
+      TeaBlock(
         tone: gradeRowTone(row),
-        padding: AppSpace.block,
         child: Builder(builder: (context) {
-          final b = AppBlock.colorsOf(context);
+          final (ink: ink, muted: muted) = (ink: context.colors.textDark, muted: context.colors.textMedium);
           return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(gradeRowName(row), style: AppType.headline(context).copyWith(color: b.ink)),
+            Text(gradeRowName(row), style: AppType.headline(context).copyWith(color: ink)),
             // the matched student opens their record where the server allows it (D-290)
             if (row.studentId != null) ...[
               const SizedBox(height: AppSpace.xxs),
@@ -250,8 +246,8 @@ class GradeRowDetail extends StatelessWidget {
             ],
             if (row.identifierMasked.isNotEmpty) ...[
               const SizedBox(height: AppSpace.xxs),
-              Text('${t('الرقم', 'Number')}: ${row.identifierMasked}${row.identifierMethod == null ? '' : ' · ${row.identifierMethod}'}',
-                  textDirection: TextDirection.ltr, style: AppType.meta(context).copyWith(color: b.muted)),
+              Text(teaDigits('${t('الرقم', 'Number')}: ${row.identifierMasked}${row.identifierMethod == null ? '' : ' · ${row.identifierMethod}'}'),
+                  textDirection: TextDirection.ltr, style: AppType.meta(context).copyWith(color: muted)),
             ],
             if (row.decided) ...[
               AppSpace.gapXs,
@@ -270,19 +266,19 @@ class GradeRowDetail extends StatelessWidget {
       if (sumError)
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.sm),
-          child: AppBanner(
+          child: TeaBanner(
             key: const ValueKey('gr.sumerror'),
             icon: Icons.calculate_outlined,
             color: c.warning,
-            text: t('جمع الورقة خاطئ: المكتوب ${markNumberText(row.written)} بينما مجموع الأجزاء ${markNumberText(row.computed)}. نستخدم المجموع المحسوب.',
-                "The paper's addition is wrong: written ${markNumberText(row.written)}, but the parts add up to ${markNumberText(row.computed)}. The computed total is used."),
+            text: teaDigits(t('جمع الورقة خاطئ: المكتوب ${markNumberText(row.written)} بينما مجموع الأجزاء ${markNumberText(row.computed)}. نستخدم المجموع المحسوب.',
+                "The paper's addition is wrong: written ${markNumberText(row.written)}, but the parts add up to ${markNumberText(row.computed)}. The computed total is used.")),
           ),
         ),
-      AppCard(
+      TeaBox(
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xxs),
         child: Column(children: [
           for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
+            if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
             rows[i],
           ],
         ]),
@@ -361,23 +357,23 @@ class _GradeApplySheetState extends State<GradeApplySheet> {
   Widget build(BuildContext context) {
     final r = widget.row;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('${gradeRowName(r)} · ${widget.columnLabel}', style: AppType.bodyStrong(context)),
+      Text(teaDigits('${gradeRowName(r)} · ${widget.columnLabel}'), style: AppType.bodyStrong(context)),
       AppSpace.gapSm,
       // the change itself, on the block of work to decide: the book's value struck through, the paper's in emerald
-      AppBlock(
+      TeaBlock(
         tone: AppBlockTone.peach,
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
         child: Builder(builder: (context) {
-          final b = AppBlock.colorsOf(context);
+          final (ink: ink, muted: muted) = (ink: context.colors.textDark, muted: context.colors.textMedium);
           final figure = AppType.figureLarge(context);
           return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Flexible(
               child: Text(r.recorded == null ? t('لا شيء', 'nothing') : markNumberText(r.recorded),
                   key: const ValueKey('gr.apply.old'),
-                  style: figure.copyWith(color: b.muted, decoration: TextDecoration.lineThrough, decorationColor: b.muted)),
+                  style: figure.copyWith(color: muted, decoration: TextDecoration.lineThrough, decorationColor: muted)),
             ),
-            Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: Icon(Icons.arrow_forward_rounded, size: AppIconSize.lg, color: b.muted)),
-            Flexible(child: Text(markNumberText(r.proposed), key: const ValueKey('gr.apply.new'), style: figure.copyWith(color: b.accentInk(context.colors.primary)))),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: Icon(Icons.arrow_forward_rounded, size: AppIconSize.lg, color: muted)),
+            Flexible(child: Text(markNumberText(r.proposed), key: const ValueKey('gr.apply.new'), style: figure.copyWith(color: AppAreaScope.of(context).ink))),
           ]);
         }),
       ),
@@ -423,7 +419,7 @@ class _GradeFixMarkSheetState extends State<GradeFixMarkSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('${t('سؤال', 'Q')} ${widget.part.questionNo ?? widget.part.fieldId} · ${t('الحد الأقصى', 'max')} ${markNumberText(widget.part.max)}', style: AppType.body(context)),
+      Text(teaDigits('${t('سؤال', 'Q')} ${widget.part.questionNo ?? widget.part.fieldId} · ${t('الحد الأقصى', 'max')} ${markNumberText(widget.part.max)}'), style: AppType.body(context)),
       const SizedBox(height: AppSpace.sm),
       Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: _ctl, label: t('الدرجة الصحيحة', 'The right mark'), min: 0, max: widget.part.max, step: 0.5, decimals: 2, onSubmitted: (_) => _save(), onChanged: (_) {
           if (_error != null) setState(() => _error = null);
@@ -459,7 +455,6 @@ class _GradeAssignSheetState extends State<GradeAssignSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final q = _q.text.trim().toLowerCase();
     final shown = [for (final s in widget.students) if (q.isEmpty || s.name.toLowerCase().contains(q)) s].take(60).toList();
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -473,12 +468,12 @@ class _GradeAssignSheetState extends State<GradeAssignSheet> {
           child: ListView.builder(
             shrinkWrap: true,
             itemCount: shown.length,
-            itemBuilder: (_, i) => ListTile(
+            itemBuilder: (_, i) => TeaRow(
               key: ValueKey('gr.student.${shown[i].id}'),
-              minTileHeight: AppTouch.min,
-              leading: Icon(Icons.person_outline_rounded, color: c.primary),
-              title: Text(shown[i].name, maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: widget.taken.contains(shown[i].id) ? Text(t('له ورقة أخرى في هذه المراجعة', 'Already has a paper in this revision'), style: AppType.meta(context).copyWith(color: appInk(context, c.warning))) : null,
+              leading: TeaFace(name: shown[i].name, size: TeaRow.glyph),
+              title: shown[i].name,
+              subtitle: widget.taken.contains(shown[i].id) ? t('له ورقة أخرى في هذه المراجعة', 'Already has a paper in this revision') : null,
+              last: i == shown.length - 1,
               onTap: () => widget.onPick(shown[i]),
             ),
           ),

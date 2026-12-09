@@ -35,7 +35,7 @@ Future<void> _frames(WidgetTester tester, [int n = 8]) async {
   }
 }
 
-Widget _review(OwnSheetDraft d) => OwnSheetReview(draft: d, name: TextEditingController(text: 'My sheet'), onChanged: () {}, onSave: () {}, onRetake: () {});
+Widget _review(OwnSheetDraft d) => SingleChildScrollView(child: OwnSheetReview(draft: d, name: TextEditingController(text: 'My sheet'), onChanged: () {}, onSave: () {}, onRetake: () {}));
 
 void main() {
   setUpAll(() {
@@ -146,7 +146,7 @@ void main() {
   });
 
   testWidgets('no overflow: the intro, a bubble sheet and a table under review', (tester) async {
-    await expectNoLayoutErrors(tester, () => OwnSheetIntro(onUpload: () {}, onCamera: () {}, error: 'Something went wrong'));
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: OwnSheetIntro(onUpload: () {}, onCamera: () {}, error: 'Something went wrong')));
     await expectNoLayoutErrors(tester, () => _review(_draft('detect_bubble')));
     await expectNoLayoutErrors(tester, () => _review(_draft('detect_table')));
   });

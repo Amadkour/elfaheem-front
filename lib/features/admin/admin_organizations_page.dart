@@ -10,8 +10,6 @@ import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/primary_button.dart';
 import 'package:provider/provider.dart';
 
@@ -699,23 +697,22 @@ class AdminOrgAdminsPage extends StatelessWidget {
       child: Builder(builder: (context) {
         final p = context.watch<OrgPaged>();
         final c = context.colors;
-        return BasePage(
-          useWebCard: true,
-          width: AppWidth.wide,
-          appBar: ScreenAppBar(title: t('مديرو المؤسسات', 'Organization admins'), actions: [
-            AppAsyncTap(
-              onTap: () async {
+        return SupPage(
+          title: t('مديرو المؤسسات', 'Organization admins'),
+          kicker: t('المؤسسات', 'Organizations'),
+          headline: t('الحسابات التي تدير المؤسسات', 'The accounts that run the organizations'),
+          line: t('أنشئ حساب مدير مؤسسة أو أدِر حسابًا قائمًا.', 'Create an organization admin or manage an existing one.'),
+          actions: [
+            AppButton.hot(
+              label: t('حساب جديد', 'New account'),
+              icon: Icons.person_add_alt_1_rounded,
+              onPressed: () async {
                 await _createOrgAdmin(context);
                 p.refresh();
               },
-              builder: (busy, run) => IconButton(
-                tooltip: t('حساب جديد', 'New account'),
-                onPressed: run,
-                icon: busy ? const AppBusySpinner() : const Icon(Icons.person_add_alt_1_rounded),
-              ),
             ),
-          ]),
-          child: Column(children: [
+          ],
+          body: Column(children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxs),
               child: SearchBox(hint: t('الاسم أو البريد أو الهاتف', 'Name, e-mail or phone'), onChanged: p.setSearch),

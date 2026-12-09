@@ -25,6 +25,8 @@ import 'package:flutter_education_app/features/exams/paper/review/omr_review.dar
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import 'hub/tea_sections.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 
 /// A student's answer as one line of text (choice ids, text, file name …).
 String answerSummary(Map<String, dynamic> answer) {
@@ -74,17 +76,26 @@ AppTableExport examResultsExport({required String title, required List<ResultRow
   );
 }
 
-class ExamResultsScreen extends StatefulWidget {
+class ExamResultsScreen extends StatelessWidget {
   const ExamResultsScreen({super.key, required this.examId, required this.examTitle, this.courseId});
   final int examId;
   final String examTitle;
   final int? courseId;
 
   @override
-  State<ExamResultsScreen> createState() => _ExamResultsScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _ExamResultsPage(this));
 }
 
-class _ExamResultsScreenState extends State<ExamResultsScreen> {
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ExamResultsPage extends StatefulWidget {
+  const _ExamResultsPage(this.page);
+  final ExamResultsScreen page;
+
+  @override
+  State<_ExamResultsPage> createState() => _ExamResultsScreenState();
+}
+
+class _ExamResultsScreenState extends State<_ExamResultsPage> {
   final _api = ExamAuthoringApi();
   ExamView? _exam;
   List<ResultRow>? _rows;
@@ -99,10 +110,10 @@ class _ExamResultsScreenState extends State<ExamResultsScreen> {
   }
 
   Future<void> _load() async {
-    final ex = await _api.exam(widget.examId);
-    final at = await _api.attempts(widget.examId);
-    if (_names.isEmpty && widget.courseId != null) {
-      final r = await _api.courseStudents(widget.courseId!);
+    final ex = await _api.exam(widget.page.examId);
+    final at = await _api.attempts(widget.page.examId);
+    if (_names.isEmpty && widget.page.courseId != null) {
+      final r = await _api.courseStudents(widget.page.courseId!);
       final list = r.map['value'] is List ? asMapList(r.map['value']) : asMapList(r.map['items']);
       _names = {for (final s in list) asInt(s['id']): '${s['name'] ?? ''}'};
     }
@@ -127,7 +138,7 @@ class _ExamResultsScreenState extends State<ExamResultsScreen> {
     }
     if (!mounted) return;
     setState(() => _busy = true);
-    final r = await ExamGradingApi().publishResults(widget.examId, gradedOnly: gradedOnly);
+    final r = await ExamGradingApi().publishResults(widget.page.examId, gradedOnly: gradedOnly);
     if (!mounted) return;
     setState(() => _busy = false);
     final pending = ReviewPending.from(r);
@@ -136,7 +147,7 @@ class _ExamResultsScreenState extends State<ExamResultsScreen> {
       if (!mounted || pick == null) return;
       if (pick == PublishChoice.publishReviewed) return _publishResults(gradedOnly: true);
       await Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => ExamReviewScreen(examId: widget.examId, examTitle: widget.examTitle)));
+          .push(MaterialPageRoute(builder: (_) => ExamReviewScreen(examId: widget.page.examId, examTitle: widget.page.examTitle)));
       if (mounted) _load();
       return;
     }
@@ -156,7 +167,7 @@ class _ExamResultsScreenState extends State<ExamResultsScreen> {
     }
     if (!mounted) return;
     setState(() => _busy = true);
-    final r = await ExamGradingApi().unpublishResults(widget.examId);
+    final r = await ExamGradingApi().unpublishResults(widget.page.examId);
     if (!mounted) return;
     setState(() { _busy = false; if (r.ok) _outcome = null; });
     if (!r.ok) return appToast(authoringError(r), error: true);
@@ -167,15 +178,15 @@ class _ExamResultsScreenState extends State<ExamResultsScreen> {
   void _exportResults() {
     final rows = _rows;
     if (rows == null || rows.isEmpty) return;
-    showAppExportSheet(context, bilingualExport(() => examResultsExport(title: widget.examTitle, rows: rows)));
+    showAppExportSheet(context, bilingualExport(() => examResultsExport(title: widget.page.examTitle, rows: rows)));
   }
 
   void _openGradeLog() => Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => ExamGradeLogScreen(examId: widget.examId, examTitle: widget.examTitle, attemptNames: {for (final r in _rows ?? const <ResultRow>[]) r.attemptId: r.name})));
+      builder: (_) => ExamGradeLogScreen(examId: widget.page.examId, examTitle: widget.page.examTitle, attemptNames: {for (final r in _rows ?? const <ResultRow>[]) r.attemptId: r.name})));
 
   Future<void> _downloadPaper(Map<String, dynamic> f) async {
     try {
-      final bytes = await _api.paperFile(widget.examId);
+      final bytes = await _api.paperFile(widget.page.examId);
       await p8SaveBytes(bytes, '${f['name'] ?? 'exam'}', mime: '${f['content_type'] ?? 'application/octet-stream'}');
     } catch (e) {
       appToast(apiErrorText(ApiException.from(e)), error: true);
@@ -183,7 +194,7 @@ class _ExamResultsScreenState extends State<ExamResultsScreen> {
   }
 
   Future<void> _open(ResultRow r) async {
-    await showAppSheet<void>(context, mode: AppSheetMode.side, (_) => AttemptAnswersSheet(attemptId: r.attemptId, title: r.name, api: _api, examId: widget.examId, examTitle: widget.examTitle));
+    await showAppSheet<void>(context, mode: AppSheetMode.side, (_) => AttemptAnswersSheet(attemptId: r.attemptId, title: r.name, api: _api, examId: widget.page.examId, examTitle: widget.page.examTitle));
     _load();
   }
 
@@ -191,7 +202,7 @@ class _ExamResultsScreenState extends State<ExamResultsScreen> {
     final v = _exam;
     if (v == null) return;
     final qs = [for (final s in v.sections) ...s.questions];
-    final saved = await showAppSheet<bool>(context, mode: AppSheetMode.side, (_) => OfflineMarksSheet(examId: widget.examId, questions: qs, students: _names, api: _api));
+    final saved = await showAppSheet<bool>(context, mode: AppSheetMode.side, (_) => OfflineMarksSheet(examId: widget.page.examId, questions: qs, students: _names, api: _api));
     if (saved == true) _load();
   }
 
@@ -206,7 +217,7 @@ class _ExamResultsScreenState extends State<ExamResultsScreen> {
     final paper = v == null ? null : paperFileOf(v.exam.toJsonForCopy());
     final canPublishResults = v != null && v.exam.resultsPolicy == 'when_published' && v.exam.resultsPublishedAt == null && v.exam.status != 'draft';
     final isPublished = v != null && v.exam.resultsPolicy == 'when_published' && v.exam.resultsPublishedAt != null;
-    final avgHero = avg == null ? '—' : '${avg.toStringAsFixed(0)}%';
+    final avgHero = avg == null ? '—' : teaDigits('${avg.toStringAsFixed(0)}%');
     return T2Scope(
       child: BasePage(
       key: const ValueKey('exam.results'),
@@ -217,53 +228,58 @@ class _ExamResultsScreenState extends State<ExamResultsScreen> {
         child: T2HeroScroll(
             hero: AppHero(
               kicker: t('النتائج', 'Results'),
-              title: widget.examTitle,
+              title: widget.page.examTitle,
               stats: rows == null
                   ? const []
                   : [
-                      AppHeroStat(value: '$done', label: t('سلّموا', 'Submitted')),
+                      AppHeroStat(value: appNumber(done), label: t('سلّموا', 'Submitted')),
                       AppHeroStat(value: avgHero, label: t('المتوسط', 'Average')),
-                      AppHeroStat(value: '$waiting', label: t('ينتظر التصحيح', 'Waiting for you')),
+                      AppHeroStat(value: appNumber(waiting), label: t('ينتظر التصحيح', 'Waiting for you')),
                     ],
             ),
             children: [
-          if (_error != null) AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
-          PaperExamEntry(examId: widget.examId, examTitle: widget.examTitle, onChanged: _load, margin: const EdgeInsets.only(bottom: 12)),
-          if (isPublished) Padding(padding: const EdgeInsets.only(bottom: 12), child: PublishedBanner(outcome: _outcome, publishedAt: v.exam.resultsPublishedAt, busy: _busy, onUnpublish: _unpublishResults)),
-          if (rows == null && _error == null) const AppListSkeleton(items: 5),
-          if (rows != null) ...[
-            const SizedBox(height: 12),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              if (waiting > 0)
-                AppPill(
-                    icon: Icons.rate_review_rounded,
-                    label: t('صحّح الإجابات المنتظرة', 'Mark what is waiting'),
-                    onTap: () => Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => ExamReviewScreen(examId: widget.examId, examTitle: widget.examTitle)))
-                        .then((_) => _load())),
-              if (_offline && _names.isNotEmpty) AppPill(icon: Icons.edit_note_rounded, label: t('إدخال الدرجات', 'Enter marks'), onTap: _enterMarks),
-              if (canPublishResults) AppPill(icon: Icons.campaign_rounded, label: t('انشر النتائج للطلاب', 'Publish results to students'), onTap: _busy ? null : _publishResults),
-              AppPill(icon: Icons.history_rounded, label: t('سجل الدرجات', 'Grade log'), onTap: _openGradeLog),
-              if (rows.isNotEmpty) AppPill(icon: Icons.file_download_outlined, label: t('تصدير النتائج', 'Export results'), onTap: _exportResults),
-              if (paper != null) AppPill(icon: Icons.download_rounded, label: t('ملف الامتحان', 'Exam file'), onTap: () => _downloadPaper(paper)),
-              if (paper == null && v != null && v.questionCount > 0)
-                AppPill(icon: Icons.print_rounded, label: t('ورقة الامتحان للطباعة', 'Printable exam paper'), onTap: () => openExamPaper(context, examId: widget.examId)),
-            ]),
-            const SizedBox(height: 8),
-            if (rows.isEmpty)
-              AppEmpty(
-                  icon: Icons.hourglass_empty_rounded,
-                  title: t('لا توجد نتائج بعد', 'No results yet'),
-                  message: _offline ? t('أدخل درجات الطلاب بعد الامتحان', 'Enter the students\' marks after the exam') : t('تظهر هنا عندما يسلّم الطلاب', 'They show up here as students submit')),
-            // two or three columns on a wide window: a result is a short card, it should not stretch across the page
-            LayoutBuilder(builder: (context, box) {
-              final cols = (box.maxWidth / 440).floor().clamp(1, 3);
-              final w = (box.maxWidth - AppSpace.xs * (cols - 1)) / cols;
-              return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-                for (final r in rows) SizedBox(width: w, child: ResultRowCard(row: r, onTap: () => _open(r))),
-              ]);
-            }),
-          ],
+          if (_error != null) TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
+          if (rows == null && _error == null) const AppCard(child: AppListSkeleton(items: 5)),
+          if (rows != null)
+            AppCard(
+              title: t('أدوات الاختبار', 'Exam tools'),
+              child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+                if (waiting > 0)
+                  AppButton.primary(
+                      icon: Icons.rate_review_rounded,
+                      size: AppButtonSize.sm,
+                      label: t('صحّح الإجابات المنتظرة', 'Mark what is waiting'),
+                      onPressed: () => Navigator.of(context)
+                          .push(MaterialPageRoute(builder: (_) => ExamReviewScreen(examId: widget.page.examId, examTitle: widget.page.examTitle)))
+                          .then((_) => _load())),
+                if (_offline && _names.isNotEmpty) TeaPill(icon: Icons.edit_note_rounded, label: t('إدخال الدرجات', 'Enter marks'), onTap: _enterMarks),
+                if (canPublishResults) TeaPill(icon: Icons.campaign_rounded, label: t('انشر النتائج للطلاب', 'Publish results to students'), onTap: _busy ? null : _publishResults),
+                TeaPill(icon: Icons.history_rounded, label: t('سجل الدرجات', 'Grade log'), onTap: _openGradeLog),
+                if (rows.isNotEmpty) TeaPill(icon: Icons.file_download_outlined, label: t('تصدير النتائج', 'Export results'), onTap: _exportResults),
+                if (paper != null) TeaPill(icon: Icons.download_rounded, label: t('ملف الامتحان', 'Exam file'), onTap: () => _downloadPaper(paper)),
+                if (paper == null && v != null && v.questionCount > 0)
+                  TeaPill(icon: Icons.print_rounded, label: t('ورقة الامتحان للطباعة', 'Printable exam paper'), onTap: () => openExamPaper(context, examId: widget.page.examId)),
+              ]),
+            ),
+          if (isPublished) PublishedBanner(outcome: _outcome, publishedAt: v.exam.resultsPublishedAt, busy: _busy, onUnpublish: _unpublishResults),
+          PaperExamEntry(examId: widget.page.examId, examTitle: widget.page.examTitle, onChanged: _load),
+          if (rows != null)
+            AppCard(
+              title: t('درجات الطلاب', 'Students\' marks'),
+              child: rows.isEmpty
+                  ? AppEmpty(
+                      icon: Icons.hourglass_empty_rounded,
+                      title: t('لا توجد نتائج بعد', 'No results yet'),
+                      message: _offline ? t('أدخل درجات الطلاب بعد الامتحان', 'Enter the students\' marks after the exam') : t('تظهر هنا عندما يسلّم الطلاب', 'They show up here as students submit'))
+                  // two or three columns on a wide window: a result is a short card, it should not stretch across the page
+                  : LayoutBuilder(builder: (context, box) {
+                      final cols = (box.maxWidth / 360).floor().clamp(1, 3);
+                      final w = (box.maxWidth - AppSpace.xs * (cols - 1)) / cols;
+                      return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+                        for (final r in rows) SizedBox(width: w, child: ResultRowCard(row: r, onTap: () => _open(r))),
+                      ]);
+                    }),
+            ),
         ]),
       ),
       ),
@@ -281,9 +297,8 @@ class ResultRowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = row.percentage;
-    return AppCard(
+    return TeaBox(
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(children: [
         AppAvatar(name: row.name, size: 38),
         const SizedBox(width: 12),
@@ -292,16 +307,16 @@ class ResultRowCard extends StatelessWidget {
             Text(row.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w700, c: c.textDark)),
             const SizedBox(height: 4),
             Wrap(spacing: 6, runSpacing: 4, children: [
-              if (row.needsReview) AppBadgePill(t('ينتظر التصحيح', 'Waiting for marking'), color: c.warning)
-              else if (!row.finished) AppBadgePill(t('لم يسلّم', 'Not submitted'), color: c.textLight),
+              if (row.needsReview) TeaBadge(t('ينتظر التصحيح', 'Waiting for marking'), color: c.warning)
+              else if (!row.finished) TeaBadge(t('لم يسلّم', 'Not submitted'), color: c.textLight),
               if (row.score != null && row.maxScore != null)
                 // one left-to-right run: in Arabic a bare "2 / 3" is drawn "3 / 2"
-                Text(omrLtr('${fmtPoints(row.score!)} / ${fmtPoints(row.maxScore!)}'), style: appText(12.5, c: c.textMedium)),
+                Text(teaDigits(omrLtr('${fmtPoints(row.score!)} / ${fmtPoints(row.maxScore!)}')), style: appText(12.5, c: c.textMedium)),
             ]),
           ]),
         ),
         const SizedBox(width: 8),
-        Text(p == null ? '—' : '${p.toStringAsFixed(0)}%', style: appText(16, w: FontWeight.w800, c: p == null ? c.textLight : appScoreColor(context, p))),
+        Text(p == null ? '—' : teaDigits('${p.toStringAsFixed(0)}%'), style: appText(16, w: FontWeight.w800, c: p == null ? c.textLight : appScoreColor(context, p))),
       ]),
     );
   }
@@ -342,21 +357,14 @@ class _AttemptAnswersSheetState extends State<AttemptAnswersSheet> {
 
   Future<void> _change(Map<String, dynamic> it) async {
     final pts = asDouble(it['points']);
-    final ctl = TextEditingController(text: it['final_score'] == null ? '' : fmtPoints(asDouble(it['final_score'])));
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t('الدرجة من ${fmtPoints(pts)}', 'Mark out of ${fmtPoints(pts)}')),
-        content: TextField(inputFormatters: const [AppLatinDigits()], controller: AppDigitsController(ctl), autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('إلغاء', 'Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('حفظ', 'Save'))),
-        ],
-      ),
-    );
-    final score = parseNum(ctl.text);
-    ctl.dispose();
-    if (ok != true || !mounted) return;
+    final text = await teaPrompt(context,
+        title: teaDigits(t('الدرجة من ${fmtPoints(pts)}', 'Mark out of ${fmtPoints(pts)}')),
+        initial: it['final_score'] == null ? '' : fmtPoints(asDouble(it['final_score'])),
+        number: true,
+        confirmLabel: t('حفظ', 'Save'),
+        cancelLabel: t('إلغاء', 'Cancel'));
+    if (text == null || !mounted) return;
+    final score = parseNum(text);
     if (score == null || score < 0 || score > pts) return appToast(t('الدرجة بين 0 و ${fmtPoints(pts)}', 'The mark is between 0 and ${fmtPoints(pts)}'), error: true);
     final r = await _review.mark(asInt(it['answer_id']), score: score, comment: t('تعديل المعلم', 'Changed by the teacher'));
     if (!mounted) return;
@@ -379,20 +387,15 @@ class _AttemptAnswersSheetState extends State<AttemptAnswersSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final items = _items;
-    return AppSheetContent(title: widget.title, children: [
-      if (_error != null) AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
+    return AppSheetContent(icon: Icons.person_outline_rounded, title: widget.title, children: [
+      if (_error != null) TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
       if (items == null && _error == null) const AppListSkeleton(items: 3, withAvatar: false, padding: EdgeInsets.zero),
       if (items != null && items.isEmpty) AppEmpty(icon: Icons.inbox_outlined, title: t('لا توجد إجابات', 'No answers')),
       if (widget.examId != null)
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            key: const ValueKey('attempt.gradeLog'),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => ExamGradeLogScreen(examId: widget.examId!, examTitle: widget.examTitle, attemptId: widget.attemptId, attemptNames: {widget.attemptId: widget.title}))),
-            icon: const Icon(Icons.history_rounded, size: 18),
-            label: Text(t('سجل تغييرات الدرجات', 'Grade changes')),
-          ),
+          child: AppButton.link(key: const ValueKey('attempt.gradeLog'), label: t('سجل تغييرات الدرجات', 'Grade changes'), icon: Icons.history_rounded, onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => ExamGradeLogScreen(examId: widget.examId!, examTitle: widget.examTitle, attemptId: widget.attemptId, attemptNames: {widget.attemptId: widget.title})))),
         ),
       for (final it in items ?? const <Map<String, dynamic>>[])
         Padding(
@@ -421,8 +424,8 @@ class AnswerGradeCard extends StatelessWidget {
     final finalScore = item['final_score'] == null ? null : asDouble(item['final_score']);
     final proposal = item['auto_score'] == null ? null : asDouble(item['auto_score']);
     final waiting = const {'needs_review', 'queued', 'proposed', 'second_pending', 'moderation'}.contains('${item['review_state']}');
-    return AppCard(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 8, 12),
+    return TeaBox(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.xs, AppSpace.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('${item['prompt'] ?? ''}', maxLines: 3, overflow: TextOverflow.ellipsis, style: appText(13.5, w: FontWeight.w700, c: c.textDark)),
         const SizedBox(height: 6),
@@ -432,18 +435,18 @@ class AnswerGradeCard extends StatelessWidget {
           Expanded(
             child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text(
-                finalScore != null
+                teaDigits(finalScore != null
                     ? omrLtr('${fmtPoints(finalScore)} / ${fmtPoints(pts)}')
                     : (proposal != null
                         ? t('مقترح ${omrLtr('${fmtPoints(proposal)} / ${fmtPoints(pts)}')}', 'Suggested ${fmtPoints(proposal)} / ${fmtPoints(pts)}')
-                        : omrLtr('— / ${fmtPoints(pts)}')),
-                style: appText(13.5, w: FontWeight.w800, c: finalScore != null ? appInk(context, c.primary) : c.textMedium),
+                        : omrLtr('— / ${fmtPoints(pts)}'))),
+                style: appText(13.5, w: FontWeight.w800, c: finalScore != null ? appInk(context, AppAreaScope.of(context).ink) : c.textMedium),
               ),
-              if (waiting) AppBadgePill(t('ينتظر', 'Waiting'), color: c.warning),
+              if (waiting) TeaBadge(t('ينتظر', 'Waiting'), color: c.warning),
             ]),
           ),
-          if (onDownload != null) IconButton(onPressed: onDownload, icon: Icon(Icons.download_rounded, color: c.primary), tooltip: t('تنزيل الملف', 'Download the file')),
-          if (onChange != null) TextButton(onPressed: onChange, child: Text(t('تغيير الدرجة', 'Change mark'))),
+          if (onDownload != null) IconButton(onPressed: onDownload, icon: Icon(Icons.download_rounded, color: AppAreaScope.of(context).ink), tooltip: t('تنزيل الملف', 'Download the file')),
+          if (onChange != null) AppButton.link(label: t('تغيير الدرجة', 'Change mark'), onPressed: onChange),
         ]),
       ]),
     );
@@ -499,10 +502,14 @@ class _OfflineMarksSheetState extends State<OfflineMarksSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final students = widget.students.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
-    return AppSheetContent(title: t('إدخال الدرجات', 'Enter marks'), children: [
+    return AppSheetContent(
+        icon: Icons.edit_note_rounded,
+        title: t('إدخال الدرجات', 'Enter marks'),
+        footer: AppPrimaryButton(label: t('حفظ الدرجات', 'Save marks'), icon: Icons.save_rounded, busy: _busy, onPressed: _busy ? null : _save),
+        children: [
       for (final s in students)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+        TeaBox(
+          margin: const EdgeInsets.only(bottom: AppSpace.xs),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(s.value, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(13.5, w: FontWeight.w700, c: c.textDark)),
             const SizedBox(height: 4),
@@ -515,15 +522,13 @@ class _OfflineMarksSheetState extends State<OfflineMarksSheet> {
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
                         isDense: true,
-                        labelText: widget.questions.length == 1 ? t('الدرجة', 'Mark') : t('س${i + 1}', 'Q${i + 1}'),
-                        suffixText: '/${fmtPoints(widget.questions[i].points)}'),
+                        labelText: widget.questions.length == 1 ? t('الدرجة', 'Mark') : teaDigits(t('س${i + 1}', 'Q${i + 1}')),
+                        suffixText: teaDigits('/${fmtPoints(widget.questions[i].points)}')),
                   ),
                 ),
             ]),
           ]),
         ),
-      const SizedBox(height: 6),
-      AppPrimaryButton(label: t('حفظ الدرجات', 'Save marks'), icon: Icons.save_rounded, busy: _busy, onPressed: _busy ? null : _save),
     ]);
   }
 }
