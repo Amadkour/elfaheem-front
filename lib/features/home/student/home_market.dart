@@ -76,12 +76,15 @@ class HomeTeachersStrip extends StatelessWidget {
         final cols = box.maxWidth >= 900 ? 6 : (box.maxWidth >= 560 ? 4 : 3);
         final shown = all.take(cols).toList();
         final gap = box.maxWidth >= 560 ? AppSpace.md : AppSpace.xs;
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (var i = 0; i < cols; i++) ...[
-            if (i > 0) SizedBox(width: gap),
-            Expanded(child: i < shown.length ? TeacherFigureCard(data: shown[i], toneKey: keys[i], onTap: () => onOpen(shown[i])) : const SizedBox.shrink()),
-          ],
-        ]);
+        // every card as tall as the tallest (a two-line name next to a short one)
+        return IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, x) in shown.indexed) ...[
+              if (i > 0) SizedBox(width: gap),
+              Flexible(child: TeacherFigureCard(data: x, toneKey: keys[i], onTap: () => onOpen(x))),
+            ],
+          ]),
+        );
       }),
     ]);
   }
@@ -92,13 +95,17 @@ String _subject(InstructorData x) {
   return spec == null ? '' : (AppConfig.lang == 'ar' ? spec.nameAr : spec.nameEn).trim();
 }
 
-/// One teacher: the figure over the info card (see the file header).
+/// One teacher: an upright rectangular card, never wider than StuHome.teacherCardMax. A band of the subject's
+/// colour, the photo (or the drawn face) over its edge, the name on up to two lines, the subject and the rating.
 class TeacherFigureCard extends StatelessWidget {
-  const TeacherFigureCard({super.key, required this.data, required this.toneKey, required this.onTap});
+  const TeacherFigureCard({super.key, required this.data, required this.toneKey, required this.onTap, this.face = TeacherFaceStyle.plain});
 
   final InstructorData data;
   final String toneKey;
   final VoidCallback onTap;
+
+  /// How a teacher without a photo is drawn.
+  final TeacherFaceStyle face;
 
   @override
   Widget build(BuildContext context) {
@@ -108,84 +115,74 @@ class TeacherFigureCard extends StatelessWidget {
     final name = p.name.trim();
     final subject = _subject(data);
     final rate = data.doctorRate > 0 ? appDigits(data.doctorRate.toStringAsFixed(1)) : '';
-    final skin = c.kit.wood.light;
-    Widget hand() => Container(
-          width: StuHome.handW,
-          height: StuHome.handH,
-          decoration: BoxDecoration(
-            color: skin,
-            borderRadius: BorderRadius.circular(StuHome.handH),
-            boxShadow: [BoxShadow(color: c.textDark.withValues(alpha: .22), offset: const Offset(0, 1), blurRadius: 2)],
-          ),
-        );
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        label: [name, if (subject.isNotEmpty) subject, if (rate.isNotEmpty) rate].join(', '),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.nav),
-          child: ExcludeSemantics(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              // the figure: the head (the photo) over the shoulders, a soft shadow behind
-              SizedBox(
-                height: StuHome.figureH,
-                child: Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [
-                  Positioned(
-                    bottom: 0,
-                    child: Container(
-                      width: StuHome.figureShoulders,
-                      height: StuHome.figureH * .44,
-                      decoration: BoxDecoration(
-                        color: s.tone.color,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(StuHome.figureShoulders)),
-                        boxShadow: [BoxShadow(color: c.textDark.withValues(alpha: .20), offset: const Offset(0, 6), blurRadius: 8)],
+    final photo = (p.imageUrl ?? '').trim();
+    const d = StuHome.teacherFace;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: StuHome.teacherCardMax),
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          label: [name, if (subject.isNotEmpty) subject, if (rate.isNotEmpty) rate].join(', '),
+          child: Material(
+            color: c.cardBg,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card), side: BorderSide(color: c.divider)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: ExcludeSemantics(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  // the band, and the face standing half on it
+                  SizedBox(
+                    height: StuHome.teacherBand + d / 2,
+                    child: Stack(alignment: Alignment.topCenter, children: [
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: StuHome.teacherBand,
+                        child: ColoredBox(color: Color.alphaBlend(s.tone.color.withValues(alpha: .22), c.cardBg)),
                       ),
-                    ),
+                      Positioned(
+                        bottom: 0,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.cardBg, width: 3)),
+                          // a photo is the teacher's own face; without one a drawn teacher (never a letter)
+                          child: photo.isNotEmpty
+                              ? AppAvatar(name: name, url: photo, size: d)
+                              : TeacherFace(female: data.gender == 'female', tone: s.tone.color, size: d, style: face),
+                        ),
+                      ),
+                    ]),
                   ),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: c.cardBg, width: 2),
-                      boxShadow: [BoxShadow(color: c.textDark.withValues(alpha: .22), offset: const Offset(0, 4), blurRadius: 6)],
-                    ),
-                    // a photo is the teacher's own face; without one a drawn teacher (never a letter)
-                    child: (p.imageUrl ?? '').trim().isNotEmpty
-                        ? AppAvatar(name: name, url: p.imageUrl!, size: StuHome.figureHead)
-                        : TeacherFace(female: data.gender == 'female', tone: s.tone.color, size: StuHome.figureHead),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.xs, AppSpace.xs, AppSpace.sm),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: StuHomeType.tileNext(context).copyWith(color: c.textDark, height: 1.25)),
+                      if (subject.isNotEmpty) ...[
+                        const SizedBox(height: AppSpace.hair),
+                        Text(subject,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: StuHomeType.tag(context).copyWith(color: s.tone.ink, fontWeight: FontWeight.w400)),
+                      ],
+                      if (rate.isNotEmpty) ...[
+                        const SizedBox(height: AppSpace.xxs),
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.star_rounded, size: AppIconSize.xs, color: c.accent2),
+                          const SizedBox(width: AppSpace.hair),
+                          Text(rate, maxLines: 1, style: StuHomeType.tag(context).copyWith(color: c.textDark)),
+                        ]),
+                      ],
+                    ]),
                   ),
                 ]),
               ),
-              // the info card, held by two hands on its top edge
-              Stack(clipBehavior: Clip.none, children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(AppSpace.xxs, AppSpace.xs, AppSpace.xxs, AppSpace.xs),
-                  decoration: BoxDecoration(
-                    color: c.cardBg,
-                    borderRadius: BorderRadius.circular(AppRadius.glyph),
-                    border: Border.all(color: c.divider),
-                    boxShadow: [BoxShadow(color: c.textDark.withValues(alpha: .08), offset: const Offset(0, 6), blurRadius: 12)],
-                  ),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    SizedBox(
-                      height: StuHome.figureNameH,
-                      child: AppFitText(name, style: StuHomeType.tileNext(context).copyWith(color: c.textDark), min: 9, max: 13),
-                    ),
-                    if (subject.isNotEmpty)
-                      Text(subject, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: StuHomeType.tag(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w400)),
-                    if (rate.isNotEmpty)
-                      Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.star_rounded, size: AppIconSize.xs, color: c.accent2),
-                        const SizedBox(width: AppSpace.hair),
-                        Text(rate, maxLines: 1, style: StuHomeType.tag(context).copyWith(color: c.textDark)),
-                      ]),
-                  ]),
-                ),
-                PositionedDirectional(top: -StuHome.handH / 2, start: AppSpace.sm, child: hand()),
-                PositionedDirectional(top: -StuHome.handH / 2, end: AppSpace.sm, child: hand()),
-              ]),
-            ]),
+            ),
           ),
         ),
       ),
@@ -193,14 +190,19 @@ class TeacherFigureCard extends StatelessWidget {
   }
 }
 
-/// The drawn face of a teacher without a photo (home v2): a man with short hair, or a woman in a hijab of the
-/// subject's colour ([female], from the teacher card's gender; unknown draws the man). Colours come from the theme.
+/// How a teacher without a photo is drawn (the owner picks one; [plain] until then): [plain] a flat figure with no
+/// facial features, [smile] the same with eyes and a smile, [shade] a one-colour silhouette.
+enum TeacherFaceStyle { plain, smile, shade }
+
+/// The drawn figure of a teacher without a photo (home v2): a man with short hair, or a woman in a hijab ([female],
+/// from the teacher card's gender; unknown draws the man). Colours come from the theme and the subject's tone.
 class TeacherFace extends StatelessWidget {
-  const TeacherFace({super.key, required this.female, required this.tone, required this.size});
+  const TeacherFace({super.key, required this.female, required this.tone, required this.size, this.style = TeacherFaceStyle.plain});
 
   final bool female;
   final Color tone;
   final double size;
+  final TeacherFaceStyle style;
 
   @override
   Widget build(BuildContext context) {
@@ -211,10 +213,12 @@ class TeacherFace extends StatelessWidget {
         child: CustomPaint(
           painter: _FacePainter(
             female: female,
+            style: style,
             tone: tone,
-            back: Color.alphaBlend(tone.withValues(alpha: .18), c.cardBg),
+            back: Color.alphaBlend(tone.withValues(alpha: .20), c.cardBg),
             skin: c.kit.wood.light,
             ink: c.textDark,
+            paper: c.cardBg,
           ),
         ),
       ),
@@ -223,10 +227,11 @@ class TeacherFace extends StatelessWidget {
 }
 
 class _FacePainter extends CustomPainter {
-  _FacePainter({required this.female, required this.tone, required this.back, required this.skin, required this.ink});
+  _FacePainter({required this.female, required this.style, required this.tone, required this.back, required this.skin, required this.ink, required this.paper});
 
   final bool female;
-  final Color tone, back, skin, ink;
+  final TeacherFaceStyle style;
+  final Color tone, back, skin, ink, paper;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -234,64 +239,65 @@ class _FacePainter extends CustomPainter {
     Offset o(double x, double y) => Offset(w * x, h * y);
     Rect oval(double cx, double cy, double rx, double ry) => Rect.fromCenter(center: o(cx, cy), width: w * rx * 2, height: h * ry * 2);
     final fill = Paint()..isAntiAlias = true;
+    final shade = style == TeacherFaceStyle.shade;
+    // a silhouette is one colour on its tint; the flat figures use skin, hair and the subject's colour
+    final cloth = tone;
+    final face = shade ? Color.alphaBlend(tone.withValues(alpha: .34), paper) : skin;
+    final hair = shade ? tone : Color.alphaBlend(ink.withValues(alpha: .86), paper);
     canvas.drawRect(Offset.zero & size, fill..color = back);
-    final double eyeY, mouthY, eyeDx;
+    // the shoulders: a wide soft shape that leaves the frame at the bottom
+    Path shoulders(double top, double half) => Path()
+      ..moveTo(w * (.5 - half), h * 1.05)
+      ..cubicTo(w * (.5 - half), h * (top + .04), w * (.5 - half * .45), h * top, w * .5, h * top)
+      ..cubicTo(w * (.5 + half * .45), h * top, w * (.5 + half), h * (top + .04), w * (.5 + half), h * 1.05)
+      ..close();
     if (female) {
-      // the hijab: round over the head, falling wide to the shoulders; the face is its opening
+      // the hijab: one piece over the head that widens into the shoulders; the face is its opening
+      canvas.drawPath(shoulders(.60, .50), fill..color = cloth);
+      canvas.drawOval(oval(.50, .43, .30, .33), fill..color = cloth);
+      canvas.drawOval(oval(.50, .455, .185, .225), fill..color = face);
+      // the under-scarf: a darker band across the forehead
+      final band = Path.combine(
+          PathOperation.difference, Path()..addOval(oval(.50, .455, .185, .225)), Path()..addOval(oval(.50, .53, .23, .235)));
+      canvas.drawPath(band, fill..color = Color.alphaBlend(ink.withValues(alpha: .28), cloth));
+    } else {
+      canvas.drawPath(shoulders(.74, .46), fill..color = cloth);
+      // the neck, then the collar's notch over it
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(w * .425, h * .58, w * .575, h * .80), Radius.circular(w * .06)), fill..color = face);
       canvas.drawPath(
           Path()
-            ..moveTo(w * .50, h * .08)
-            ..cubicTo(w * .96, h * .08, w * .92, h * .62, w * .98, h * 1.02)
-            ..lineTo(w * .02, h * 1.02)
-            ..cubicTo(w * .08, h * .62, w * .04, h * .08, w * .50, h * .08)
+            ..moveTo(w * .41, h * .745)
+            ..lineTo(w * .50, h * .86)
+            ..lineTo(w * .59, h * .745)
             ..close(),
-          fill..color = tone);
-      canvas.drawOval(oval(.50, .50, .235, .27), fill..color = skin);
-      // the under-cap's edge across the forehead
-      canvas.drawArc(oval(.50, .50, .235, .27), 3.6, 2.22, false,
+          fill..color = face);
+      canvas.drawOval(oval(.50, .44, .19, .225), fill..color = face);
+      // short hair: a cap that sits on the head and comes down a little at the sides
+      final cap = Path.combine(
+          PathOperation.difference, Path()..addOval(oval(.50, .40, .21, .225)), Path()..addOval(oval(.50, .54, .20, .235)));
+      canvas.drawPath(cap, fill..color = hair);
+    }
+    if (style == TeacherFaceStyle.smile) {
+      final y = female ? .47 : .46;
+      canvas.drawCircle(o(.43, y), w * .022, fill..color = ink);
+      canvas.drawCircle(o(.57, y), w * .022, fill..color = ink);
+      canvas.drawArc(
+          oval(.50, y + .075, .065, .045),
+          .35,
+          2.44,
+          false,
           Paint()
             ..isAntiAlias = true
             ..style = PaintingStyle.stroke
-            ..strokeWidth = w * .05
-            ..color = Color.alphaBlend(ink.withValues(alpha: .22), tone));
-      eyeY = .51;
-      mouthY = .60;
-      eyeDx = .085;
-    } else {
-      // the shirt's collar under the chin, the ears, the face, then short hair over the forehead
-      canvas.drawOval(oval(.50, 1.06, .40, .22), fill..color = tone);
-      canvas.drawRect(Rect.fromLTRB(w * .43, h * .70, w * .57, h * .90), fill..color = skin);
-      canvas.drawCircle(o(.245, .53), w * .05, fill..color = skin);
-      canvas.drawCircle(o(.755, .53), w * .05, fill..color = skin);
-      canvas.drawOval(oval(.50, .50, .25, .29), fill..color = skin);
-      canvas.drawPath(
-          Path()
-            ..moveTo(w * .235, h * .47)
-            ..cubicTo(w * .20, h * .10, w * .80, h * .10, w * .765, h * .47)
-            ..cubicTo(w * .70, h * .30, w * .42, h * .34, w * .235, h * .47)
-            ..close(),
-          fill..color = ink);
-      eyeY = .53;
-      mouthY = .63;
-      eyeDx = .095;
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = w * .028
+            ..color = ink);
     }
-    canvas.drawCircle(o(.50 - eyeDx, eyeY), w * .027, fill..color = ink);
-    canvas.drawCircle(o(.50 + eyeDx, eyeY), w * .027, fill..color = ink);
-    canvas.drawArc(
-        oval(.50, mouthY, .085, .06),
-        .35,
-        2.44,
-        false,
-        Paint()
-          ..isAntiAlias = true
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = w * .035
-          ..color = ink);
   }
 
   @override
-  bool shouldRepaint(_FacePainter old) => old.female != female || old.tone != tone || old.back != back || old.skin != skin || old.ink != ink;
+  bool shouldRepaint(_FacePainter old) =>
+      old.female != female || old.style != style || old.tone != tone || old.back != back || old.skin != skin || old.ink != ink || old.paper != paper;
 }
 
 // ════════════════════════════════════════════════════════════════════════════

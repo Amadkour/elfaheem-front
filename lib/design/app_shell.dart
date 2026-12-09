@@ -2150,9 +2150,11 @@ List<_ShellTool> _phoneToolsFor(String? role) {
   };
 }
 
-/// The phone header leads with a search button for a role whose references show one (an admin's and the super
-/// admin's `mtools`): it opens the screen's palette, the wide bar's search pill.
-bool _phoneSearchFor(String? role) => !GuestState.active && (role == 'admin' || role == 'super-admin' || role == 'developer');
+/// The phone header has a search button for a role whose references show one (an admin's and the super admin's
+/// `mtools` lead with it; a student's stands beside the messages, home v2): it opens the screen's palette, the wide
+/// bar's search pill.
+bool _phoneSearchFor(String? role) =>
+    !GuestState.active && (role == 'admin' || role == 'super-admin' || role == 'developer' || role == 'student');
 
 /// The role the shell is drawn for: the viewed one under View as, else the signed-in person's.
 String? _shellRole(UserModel? user) => ViewAsState.active ? ViewAsState.instance.role : user?.role;
@@ -2547,14 +2549,16 @@ class ShellPhoneTools extends StatelessWidget {
     final role = _shellRole(user);
     final tools = [for (final t in _phoneToolsFor(role)) if (_toolOn(t, helpPageId: helpPageId)) t];
     final palette = _phoneSearchFor(role) ? AppCommandPaletteScope.openerOf(context) : null;
+    final search = palette == null
+        ? null
+        : ChromeIconButton(
+            key: const ValueKey('app.shell.phone_search'), icon: Icons.search_rounded, label: _TopSearch.hintFor(role), onTap: palette);
+    // a student's search stands right before the messages (else it leads, as it does for an admin)
+    final besideChat = role == 'student' && tools.contains(_ShellTool.chat);
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      if (palette != null)
-        ChromeIconButton(
-            key: const ValueKey('app.shell.phone_search'),
-            icon: Icons.search_rounded,
-            label: _TopSearch.hintFor(role),
-            onTap: palette),
-      for (final t in tools)
+      if (search != null && !besideChat) search,
+      for (final t in tools) ...[
+        if (search != null && besideChat && t == _ShellTool.chat) search,
         switch (t) {
           _ShellTool.meet => const QuickMeetingIcon(),
           _ShellTool.calendar => const CalendarIcon(),
@@ -2568,6 +2572,7 @@ class ShellPhoneTools extends StatelessWidget {
               icon: Icons.visibility_outlined, label: 'view_as_user'.tr, onTap: ShellAdminTools.openViewAs),
           _ShellTool.notebook => const _NotebookTool(),
         },
+      ],
       if (guest && helpPageId != null) HelpInfoButton(pageId: helpPageId!),
       if (guest) const _GuestSignInPill(),
       // the design's student bar holds chat and the bell only: the account is the "My account" tab; kept while the

@@ -104,9 +104,33 @@ Widget _more() {
   );
 }
 
+/// The three ways to draw a teacher without a photo, for the owner to pick from: one row of cards per style.
+Widget _faces() {
+  final t = hv2Teachers();
+  return Padding(
+    padding: const EdgeInsets.all(16),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      for (final (n, st) in TeacherFaceStyle.values.indexed) ...[
+        Builder(builder: (context) => Text('${n + 1}', style: Theme.of(context).textTheme.titleLarge)),
+        const SizedBox(height: 8),
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, k) in const ['math', 'english', 'arabic'].indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Flexible(child: TeacherFigureCard(data: t[i], toneKey: k, onTap: () {}, face: st)),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 24),
+      ],
+    ]),
+  );
+}
+
 void main() {
   late StorageService storage;
   setUpAll(() async => storage = await kitGoldenSetUp());
   testWidgets('more', (t) => kitRender(t, 'hv2_more', _more, storage: storage, sizes: const [Size(390, 1500), Size(1360, 1300)], langs: const ['ar'], modes: const [false]));
+  testWidgets('faces', (t) => kitRender(t, 'hv2_faces', _faces, storage: storage, sizes: const [Size(390, 760)], langs: const ['ar'], modes: const [false]));
   testWidgets('sections', (t) => kitRender(t, 'hv2_sections', _page, storage: storage, sizes: const [Size(390, 2300), Size(1360, 1900)], langs: const ['ar'], modes: const [false]));
 }

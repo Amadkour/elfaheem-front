@@ -353,8 +353,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   key: _feedsKey,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     const SizedBox(height: AppSpace.md),
-                    // a wide window has the search in the shell's top bar (Ctrl K): the body's box would repeat it
-                    if (phone)
+                    // the search is a button of the top bar (the pill on a wide window, the icon beside the messages on
+                    // a phone): the body's box would repeat it. A guest has no such button and keeps the box
+                    if (phone && guest)
                       Builder(builder: (context) => search(padding: EdgeInsets.symmetric(horizontal: _homeInset(context)))),
                     // a guest's home (Stu1Public?screen=guesthome): "Courses for your grade", then the subjects as soft
                     // tint tiles, both from the public catalogue

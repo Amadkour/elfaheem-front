@@ -137,6 +137,10 @@ abstract final class StuHome {
 
   // Teachers, explore, subjects (home v2)
   static const figureH = 62.0, figureHead = 44.0, figureShoulders = 58.0, figureNameH = 18.0;
+
+  /// The teacher card (home v2, round 3): an upright rectangle never wider than [teacherCardMax], the face on a
+  /// band of the subject's colour.
+  static const teacherCardMax = 148.0, teacherFace = 56.0, teacherBand = 40.0;
   static const handW = 14.0, handH = 10.0;
   static const posterMinH = 132.0, posterDot = 110.0, posterArrow = 28.0;
   static const badge = 64.0, badgeNameH = 30.0;
