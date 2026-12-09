@@ -1420,7 +1420,10 @@ class _OrgUnitJoinScreenState extends State<OrgUnitJoinScreen> {
         useWebCard: true,
         maxWith: 720,
         appBar: ScreenAppBar(title: orgNameOf(u)),
-        child: ListView(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxl), children: [
+        child: OrgHeroPage(
+          title: t('الانضمام', 'Joining'),
+          subtitle: t('اختر طريقة الانضمام المناسبة', 'Pick the way to join that suits you'),
+          child: ListView(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxl), children: [
           RowCard(
             child: Row(children: [
               IconBadge(unitKindIcon('${u['unit_type']}'), c.primary, size: 48),
@@ -1507,6 +1510,7 @@ class _OrgUnitJoinScreenState extends State<OrgUnitJoinScreen> {
             ),
           ],
         ]),
+        ),
       ),
     );
   }

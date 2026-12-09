@@ -581,12 +581,13 @@ class _OrgMyMessagesPageState extends State<OrgMyMessagesPage> {
           itemCount: items.length + 1,
           separatorBuilder: (_, _) => AppSpace.gapSm,
           itemBuilder: (_, i) => i == 0
-              ? Text(
+              ? AppCard(
+                  child: Text(
                   _unread > 0
                       ? countText(_unread, ar1: 'رسالة غير مقروءة', ar2: 'رسالتان غير مقروءتين', arFew: '{n} رسائل غير مقروءة', arMany: '{n} رسالة غير مقروءة',
                           en1: '1 unread message', en: '{n} unread messages')
                       : t('كل الرسائل مقروءة', 'Every message is read'),
-                  style: AppType.meta(context))
+                  style: AppType.meta(context)))
               : MemberMessageCard(message: items[i - 1], onTap: () => _open(items[i - 1].id)),
         ),
       );

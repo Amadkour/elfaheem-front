@@ -1002,7 +1002,7 @@ class _MyAskPageState extends State<MyAskPage> {
       width: AppWidth.reading,
       appBar: ScreenAppBar(title: a == null ? t('طلب من مؤسستك', 'A request from your organization') : myAskKindLabel(a.kind)),
       child: OrgHeroPage(
-        title: a == null ? t('طلب من مؤسستك', 'A request from your organization') : myAskKindLabel(a.kind),
+        title: t('مطلوب منك', 'Needed from you'),
         subtitle: t('أجب عنه من هنا لتصل إجابتك إلى المؤسسة', 'Answer here and your reply goes to the organization'),
         child: body,
       ),

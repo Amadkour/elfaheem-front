@@ -9,6 +9,10 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/org/governance/gov_link_pages.dart';
+import 'package:flutter_education_app/features/org/governance/gov_member_pages.dart';
+import 'package:flutter_education_app/features/org/org_announcements.dart';
+import 'package:flutter_education_app/features/org/org_invitations_pages.dart';
+import 'package:flutter_education_app/features/org/org_reports/report_page.dart';
 import 'package:flutter_education_app/features/org/needs_my_action_page.dart';
 import 'package:flutter_education_app/features/org/onboarding/onboarding_applicant.dart';
 import 'package:flutter_education_app/features/org/org_application_screen.dart';
@@ -32,6 +36,13 @@ final _pages = <String, Widget Function()>{
   'applicant': () => const OnbApplicantPage(caseId: 1, orgId: 1),
   'linked_delegation': () => const GovLinkedDelegationPage(1),
   'linked_form': () => const GovLinkedAssignmentPage(1),
+  'submit_request': () => const GovSubmitPage(1),
+  'my_items': () => const GovMyItemsPage(orgId: 1),
+  'my_assignments': () => const GovMyAssignmentsPage(),
+  'invitee': () => const OrgInviteePage(token: 'abc', signedIn: false),
+  'received_reports': () => const OrgReceivedReportsPage(),
+  'announcements_feed': () => const OrgAnnouncementsFeedScreen(orgId: 1),
+  'intake_landing': () => const OnbIntakeLandingPage(code: 'x', signedIn: false),
 };
 
 void main() {

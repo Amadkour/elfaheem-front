@@ -26,6 +26,7 @@ import '../../admin/admin_common.dart';
 import '../../admin/admin_list.dart' show AdminAvatar;
 import 'package:flutter_education_app/features/data_lab/data_lab_saver_io.dart' if (dart.library.html) 'package:flutter_education_app/features/data_lab/data_lab_saver_web.dart' as saver;
 import '../org_common.dart' show openFileUrl;
+import '../org_page_kit.dart' show OrgHeroPage;
 import '../org_page_header.dart' show OrgPageRefresh, OrgPushedPage, orgUsesDashboardHeader;
 import '../org_providers.dart';
 import '../org_ui.dart';
@@ -1426,7 +1427,10 @@ class _OrgReceivedReportsPageState extends State<OrgReceivedReportsPage> {
     final items = _items;
     return BasePage(
       appBar: ScreenAppBar(title: t('تقارير وصلتني', 'Received reports'), actions: const [ContextExitButton()]),
-      child: _error != null && items == null
+      child: OrgHeroPage(
+        title: t('تقارير لك', 'Reports for you'),
+        subtitle: t('تقارير أرسلتها إليك مؤسستك', 'Reports your organization sent you'),
+        child: _error != null && items == null
           ? AppEmpty(icon: Icons.cloud_off_rounded, title: t('تعذّر التحميل', 'Could not load'), message: _error, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load)
           : items == null
               ? const AppListSkeleton(items: 5, padding: EdgeInsets.all(AppSpace.md))
@@ -1473,6 +1477,7 @@ class _OrgReceivedReportsPageState extends State<OrgReceivedReportsPage> {
                           ),
                       ]),
                     ),
+      ),
     );
   }
 }

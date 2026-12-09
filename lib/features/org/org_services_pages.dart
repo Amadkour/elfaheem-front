@@ -461,10 +461,10 @@ class OrgFormResponsesScreen extends StatelessWidget {
                           useWebCard: true,
                           maxWith: 900,
                           appBar: ScreenAppBar(title: t('المكلّفون بالنموذج', 'Form assignments'), actions: const [ContextExitButton()]),
-                          child: GovFormAssignmentsView(asInt(form['id']), orgId: s.currentId)))),
+                          child: OrgHeroPage(title: t('من أجاب ومن لم يجب', 'Who answered'), subtitle: '${form['title']}', child: GovFormAssignmentsView(asInt(form['id']), orgId: s.currentId))))),
                   icon: const Icon(Icons.checklist_rounded)),
            const ContextExitButton()]),
-          child: _list(p, dept),
+          child: OrgHeroPage(title: t('ردود النموذج', 'Form responses'), subtitle: '${form['title']}', child: _list(p, dept)),
         );
       }),
     );
@@ -1161,7 +1161,7 @@ class _OrgComplaintThreadScreenState extends State<OrgComplaintThreadScreen> {
             ],
           ),
        const ContextExitButton()]),
-      child: _body(context, s, d, canAct),
+      child: OrgHeroPage(title: t('تفاصيل الشكوى', 'Complaint details'), subtitle: t('حالتها والردود عليها', 'Its status and the replies'), child: _body(context, s, d, canAct)),
     );
   }
 
