@@ -20,6 +20,7 @@ import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
+import '../org_page_kit.dart' show OrgHeroPage;
 import '../../admin/admin_common.dart' show t, asMapList;
 import '../org_v3.dart' show orgErrorText;
 import 'onboarding_api.dart';
@@ -191,7 +192,10 @@ class _OnbApplicantPageState extends State<OnbApplicantPage> {
       useWebCard: true,
       maxWith: 700,
       appBar: ScreenAppBar(title: t('طلبي', 'My application'), helpPageId: 'me.onboarding'),
-      child: ParentComponent(
+      child: OrgHeroPage(
+        title: t('حالة طلبك', 'Your application status'),
+        subtitle: t('حالة طلبك وما بقي منه', 'Where your application stands'),
+        child: ParentComponent(
         featureKey: onboardingFeatureKey,
         child: AppStateView<OnbCase>(
           loading: _loading && c == null,
@@ -227,6 +231,7 @@ class _OnbApplicantPageState extends State<OnbApplicantPage> {
               ],
             ]);
           },
+        ),
         ),
       ),
     );
@@ -387,7 +392,10 @@ class _OnbIntakeLandingPageState extends State<OnbIntakeLandingPage> {
       useWebCard: true,
       maxWith: 560,
       appBar: ScreenAppBar(title: t('التقديم', 'Apply'), helpPageId: 'me.onboarding'),
-      child: ParentComponent(
+      child: OrgHeroPage(
+        title: t('قدّم طلبك', 'Send your application'),
+        subtitle: t('قدّم طلبك إلى المؤسسة في خطوات قصيرة', 'Apply to the organization in a few short steps'),
+        child: ParentComponent(
         featureKey: onboardingFeatureKey,
         child: OnbIntakeLandingView(
           preview: _preview,
@@ -399,6 +407,7 @@ class _OnbIntakeLandingPageState extends State<OnbIntakeLandingPage> {
           onSignIn: () => _signIn('/login'),
           onRegister: () => _signIn('/register'),
           onRetry: _load,
+        ),
         ),
       ),
     );

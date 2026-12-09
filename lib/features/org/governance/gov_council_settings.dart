@@ -753,7 +753,11 @@ class _GovCouncilSettingsPageState extends State<GovCouncilSettingsPage> {
       useWebCard: true,
       maxWith: 900,
       appBar: ScreenAppBar(title: council?.name ?? t('إعدادات المجلس', 'Council settings'), actions: const [ContextExitButton()]),
-      child: body,
+      child: OrgHeroPage(
+        title: council?.name ?? t('إعدادات المجلس', 'Council settings'),
+        subtitle: council == null ? null : t('إعدادات المجلس', 'Council settings'),
+        child: body,
+      ),
     );
   }
 }

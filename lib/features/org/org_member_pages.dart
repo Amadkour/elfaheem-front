@@ -31,6 +31,7 @@ import 'org_academic_pages.dart' show orgCourseGate;
 import 'org_access_joining.dart' show openOrgJoin;
 import 'org_v3.dart' show membershipStatusLabels, orgCodeText;
 import 'package:flutter_education_app/design/app_kit.dart' show appConfirm;
+import 'org_page_kit.dart' show OrgHeroPage;
 import 'package:flutter_education_app/design/app_buttons.dart' show AppButton, AppButtonSize;
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
@@ -121,7 +122,10 @@ class _MembershipView extends StatelessWidget {
         icon: Icon(Icons.add_business_rounded, color: c.onHero),
         label: Text(t('انضمام لمؤسسة', 'Join an organization'), style: TextStyle(fontFamily: AppFonts.family, color: c.onHero)),
       ),
-      child: !p.loaded
+      child: OrgHeroPage(
+        title: t('مؤسساتك التعليمية', 'Your institutions'),
+        subtitle: t('المؤسسات التي أنت عضو فيها', 'The organizations you belong to'),
+        child: !p.loaded
           ? const AppListSkeleton()
           : p.mine.isEmpty
               ? ListView(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxxl + AppSpace.xl), children: [
@@ -146,6 +150,7 @@ class _MembershipView extends StatelessWidget {
                     ),
                   ),
                 ]),
+      ),
     );
   }
 }
@@ -396,7 +401,11 @@ class _TimetableView extends StatelessWidget {
             onPressed: () => openMyExams(context, orgId: orgId),
             icon: const Icon(Icons.event_note_rounded)),
       ]),
-      child: body,
+      child: OrgHeroPage(
+        title: t('جدولك الدراسي', 'Your timetable'),
+        subtitle: t('حصصك ومواعيدها في الأسبوع', 'Your sessions and when they meet'),
+        child: body,
+      ),
     );
   }
 

@@ -28,6 +28,7 @@ import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
+import '../org_page_kit.dart' show OrgHeroPage;
 import '../../admin/admin_common.dart' show asInt, asMap, asMapList, asStr, t;
 import '../org_v3.dart' show OrgCall, orgParseUtc;
 import 'student_asks_models.dart' show askErrorText;
@@ -1000,7 +1001,11 @@ class _MyAskPageState extends State<MyAskPage> {
       useWebCard: true,
       width: AppWidth.reading,
       appBar: ScreenAppBar(title: a == null ? t('طلب من مؤسستك', 'A request from your organization') : myAskKindLabel(a.kind)),
-      child: body,
+      child: OrgHeroPage(
+        title: a == null ? t('طلب من مؤسستك', 'A request from your organization') : myAskKindLabel(a.kind),
+        subtitle: t('أجب عنه من هنا لتصل إجابتك إلى المؤسسة', 'Answer here and your reply goes to the organization'),
+        child: body,
+      ),
     );
   }
 }
