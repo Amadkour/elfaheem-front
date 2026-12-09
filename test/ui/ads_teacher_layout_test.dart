@@ -1,6 +1,5 @@
 // The teacher's own ads page (Profile > My ads) over FakeApi: no overflow at 320x640 and 1400x900, Arabic + English,
 // textScaler 1.3, with long titles, every status and big counts; and the empty list.
-import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/ads/ads_pages.dart';
 import 'package:flutter_test/flutter_test.dart';

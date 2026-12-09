@@ -19,7 +19,6 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace;
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, t;
 import 'package:flutter_education_app/features/rag/rag_learning.dart' show LearningApi, kRagLearningFeatureKey;
@@ -1212,7 +1211,6 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final online = q.mode != QuickMode.offline;
     if (widget.open) return _openPanel(context, online);
     return AppCard(

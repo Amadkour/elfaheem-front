@@ -378,7 +378,7 @@ class ResultAnswerCard extends StatelessWidget {
             const SizedBox(height: AppSpace.xs),
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
               _AnswerLine(label: t('إجابتك', 'Your answer'), value: answerValueText(a.yourAnswer), tone: wrong ? k.live : null),
-              if (a.hasCorrect) _AnswerLine(label: t('الصح', 'Correct'), value: answerValueText(a.correctAnswer), tone: k.ok),
+              if (a.hasCorrect) _AnswerLine(label: t('الإجابة الصحيحة', 'Correct'), value: answerValueText(a.correctAnswer), tone: k.ok),
             ]),
             if (a.explanation != null) ...[
               const SizedBox(height: AppSpace.xs),

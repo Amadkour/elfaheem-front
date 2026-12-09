@@ -506,7 +506,9 @@ class DlStatChip extends StatelessWidget {
         AppCountUp(value, memoryKey: 'dlstat:$label',
             style: AppType.bodyStrong(context).copyWith(color: c.textDark, fontFeatures: dlTabular)),
         const SizedBox(width: AppSpace.xxs),
-        Text(label, style: AppType.meta(context).copyWith(color: c.textMedium)),
+        Flexible(
+            child: Text(label,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium))),
       ]),
     );
     return tooltip == null ? chip : Tooltip(message: tooltip!, child: chip);

@@ -267,6 +267,8 @@ void main() {
         'GET /api/v1/admin/parent-link/requests/1': (_) => const FakeResponse(500, {'detail': 'boom'}),
       });
       await pumpPage(t, const AdminParentRequestsPage());
+      t.view.physicalSize = const Size(1400, 2600); // the side panel stands under the hero
+      await t.pump(const Duration(milliseconds: 300));
       // the row (the parent's name); the student is a link of its own (D-290)
       await t.tap(find.textContaining('عبد الرحمن').first);
       for (var i = 0; i < 12; i++) {

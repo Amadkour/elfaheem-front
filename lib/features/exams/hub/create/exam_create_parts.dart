@@ -15,7 +15,6 @@ import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show
 import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dart' show SetupChoiceTile;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_logic.dart';
 import '../tea_sections.dart';
-import 'package:flutter_education_app/features/exams/hub/tea_sections.dart';
 
 /// From this width the summary is a rail beside the step.
 const createRailFrom = 960.0;

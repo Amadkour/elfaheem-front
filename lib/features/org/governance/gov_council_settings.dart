@@ -325,7 +325,7 @@ class _GovCouncilSettingsFormState extends State<GovCouncilSettingsForm> {
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
               for (final ty in itemTypes)
                 FilterChip(
-                  label: Text(itemTypeLabel(ty), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: context.colors.textDark)),
+                  label: Text(itemTypeLabel(ty)),
                   selected: _s.autoAgendaTypes.contains(ty),
                   onSelected: widget.canEdit
                       ? (on) => _set(() => _s.autoAgendaTypes = on ? [..._s.autoAgendaTypes, ty] : ([..._s.autoAgendaTypes]..remove(ty)))
@@ -341,7 +341,7 @@ class _GovCouncilSettingsFormState extends State<GovCouncilSettingsForm> {
               Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                 for (final e in widget.categories.entries)
                   FilterChip(
-                    label: Text(e.value, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: context.colors.textDark)),
+                    label: Text(e.value),
                     selected: _s.autoAgendaCategoryIds.contains(e.key),
                     onSelected: widget.canEdit
                         ? (on) => _set(() => _s.autoAgendaCategoryIds = on ? [..._s.autoAgendaCategoryIds, e.key] : ([..._s.autoAgendaCategoryIds]..remove(e.key)))

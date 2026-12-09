@@ -234,7 +234,7 @@ Widget _courseChips(BuildContext ctx, List<Map<String, dynamic>> courses, Set<in
     Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
       for (final co in courses)
         FilterChip(
-          label: Text(_cname(co), style: AppType.label(ctx).copyWith(color: ctx.colors.textDark)),
+          label: Text(_cname(co)),
           selected: sel.contains(asInt(co['id'])),
           onSelected: disabled.contains(asInt(co['id'])) ? null : (on) => set(() => on ? sel.add(asInt(co['id'])) : sel.remove(asInt(co['id']))),
         ),

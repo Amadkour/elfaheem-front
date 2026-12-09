@@ -714,7 +714,7 @@ class _LevelEditorState extends State<_LevelEditor> {
                     Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                       for (final p in widget.programs)
                         FilterChip(
-                          label: Text(_pname(asInt(p['id'])), style: AppType.label(context).copyWith(color: context.colors.textDark)),
+                          label: Text(_pname(asInt(p['id']))),
                           selected: _progs.contains(asInt(p['id'])),
                           onSelected: (on) => setState(() => on ? _progs.add(asInt(p['id'])) : _progs.remove(asInt(p['id']))),
                         ),

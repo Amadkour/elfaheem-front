@@ -455,7 +455,6 @@ class _GradeAssignSheetState extends State<GradeAssignSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final q = _q.text.trim().toLowerCase();
     final shown = [for (final s in widget.students) if (q.isEmpty || s.name.toLowerCase().contains(q)) s].take(60).toList();
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

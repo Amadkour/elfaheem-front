@@ -518,7 +518,6 @@ class _NewIdentifierFormState extends State<NewIdentifierForm> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     Widget way(IdFillWay w, IconData icon, String title, String body) {
       final on = _way == w;
       return Padding(
