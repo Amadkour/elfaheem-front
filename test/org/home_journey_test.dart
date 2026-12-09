@@ -87,7 +87,7 @@ void main() {
     expect(roadmapOrgAccount('student'), isTrue);
   });
 
-  testWidgets('no clear interest yet (the server sends no block): no journey card; the home still draws the starter road', (t) async {
+  testWidgets('no clear interest yet (the server sends no block): no journey card; the road is drawn only with a course of mine', (t) async {
     await t.pumpWidget(layoutHost(_slot(null)));
     expect(find.byType(HomeJourneyCard), findsNothing);
     // a block without a next step is no card either
@@ -97,7 +97,14 @@ void main() {
       child: StudentHomeBody(data: StudentHomeData(home: home, now: DateTime.utc(2026, 10, 31, 9)), onTab: (_) {}),
     )));
     await t.pump();
-    expect(find.byType(HomeRoadmapCard), findsOneWidget);
+    // round 6: a road with no real station (no journey, no course of mine) is not drawn at all
+    expect(find.byType(HomeRoadmapCard), findsNothing);
+    final withCourse = MeHome.fromJson({..._home(), 'courses_progress': [{'course_id': 7, 'name_ar': 'جبر', 'name_en': 'Algebra', 'progress': 20}]}..remove('journey'));
+    await t.pumpWidget(layoutHost(SingleChildScrollView(
+      child: StudentHomeBody(data: StudentHomeData(home: withCourse, now: DateTime.utc(2026, 10, 31, 9)), onTab: (_) {}),
+    )));
+    await t.pump();
+    expect(find.byType(HomeRoadmapCard), findsOneWidget, reason: 'the road of the courses I study');
   });
 
   test('an organization login or a switch off: no card', () {
@@ -153,10 +160,9 @@ void main() {
       child: StudentHomeBody(data: StudentHomeData(home: home, now: DateTime.utc(2026, 10, 31, 9)), onTab: (_) {}, onPickInterests: () => picked++),
     )));
     await t.pump();
-    // home v2: the roadmap is drawn anyway (the road of my courses, or the starting stations), and the invitation is
-    // a chip of "Needs your attention"
+    // home v2: the invitation is a chip of "Needs your attention"; with no course of mine there is no road (round 6)
     expect(find.byType(HomeJourneyInvite), findsNothing);
-    expect(find.byType(HomeRoadmapCard), findsOneWidget);
+    expect(find.byType(HomeRoadmapCard), findsNothing);
     expect([for (final n in studentNudgesOf(home, onInterests: () => picked++)) n.id], ['path']);
     studentNudgesOf(home, onInterests: () => picked++).single.onTap();
     expect(picked, 1);

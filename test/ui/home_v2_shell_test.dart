@@ -51,13 +51,13 @@ void main() {
   });
 
   testWidgets('the cabinet: 30 courses and 30 books on as many shelves as they take, and its doors open', (tester) async {
-    var add = 0, all = 0;
+    var add = 0;
     List<StudentShelfBook> list(String name, int n, {bool course = false}) =>
         [for (var i = 0; i < n; i++) StudentShelfBook(title: '$name $i', percent: (i * 7) % 101, course: course, onOpen: () {})];
     await expectNoLayoutErrors(
       tester,
       () => LibraryCabinetView(
-          courses: list('أساسيات الخط العربي', 30, course: true), books: list('كتاب التمارين', 30), onAddCourse: () => add++, onAllBooks: () => all++),
+          courses: list('أساسيات الخط العربي', 30, course: true), books: list('كتاب التمارين', 30), onAddCourse: () => add++),
       act: (tester) async {
         await tester.tap(find.byKey(const ValueKey('home.cabinet.add')));
         expect(add, greaterThan(0));
@@ -77,7 +77,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpAndSettle();
     expect(find.byType(LibraryCabinetView), findsOneWidget);
-    expect(all, 0);
+    expect(find.byKey(const ValueKey('home.cabinet.books')), findsNothing);
   });
 
   testWidgets('AppFoldHead(hideOnScroll): the bar leaves on the way down and returns on the first scroll up', (tester) async {

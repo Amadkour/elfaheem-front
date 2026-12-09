@@ -374,6 +374,13 @@ class MeHome {
   /// owner_name, subject_name, grade_name, and no price; empty when none or from an older server.
   List<Map<String, dynamic>> get storeBooks => meHomeMapList(raw['store_books']);
 
+  /// Students with a study grade: `grade_subjects` (home v2), raw: the grade, its subjects and the next grade's
+  /// (HomeLevels.fromHome reads it); null when none or from an older server.
+  Map<String, dynamic>? get gradeSubjects {
+    final v = raw['grade_subjects'];
+    return v is Map ? Map<String, dynamic>.from(v) : null;
+  }
+
   /// My open admission cases (D-1210): `onboarding[]`, max 3; empty when none or from an older server.
   final List<MeOnboardingItem> onboarding;
 

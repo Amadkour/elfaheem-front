@@ -55,7 +55,7 @@ Widget _page() {
         onGame: () {},
       ),
       const SizedBox(height: 16),
-      HomeTeachersStrip(teachers: hv2Teachers(), onOpen: (_) {}),
+      HomeTeachersStrip(teachers: hv2Teachers(), onOpen: (_) {}, onMore: () {}),
       const SizedBox(height: 24),
       HomeRoadmapCard(journey: homeStarterJourney(const []), onContinue: () {}),
       const SizedBox(height: 16),
@@ -71,6 +71,8 @@ Widget _page() {
       ),
       const SizedBox(height: 24),
       HomeExploreGrid(courses: hv2Explore, onOpen: (_) {}, onAll: () {}),
+      const SizedBox(height: 16),
+      HomeLevelSubjects(levels: hv2Levels, onOpen: (_, _) {}),
       const SizedBox(height: 24),
       HomeSubjectBadges(categories: hv2Subjects(), onOpen: (_) {}, onAll: () {}),
       const SizedBox(height: 24),
@@ -87,7 +89,6 @@ Widget _more() {
       LibraryCabinetView(
         courses: list(const ['أساسيات الخط العربي', 'الرياضيات', 'الفيزياء', 'اللغة الإنجليزية', 'الكيمياء', 'برمجة بايثون', 'التاريخ الحديث'], 11, course: true),
         books: list(const ['قواعد النحو الميسّرة', 'أطلس العلوم', 'حكايات عالمية', 'كتاب التمارين'], 4),
-        onAllBooks: () {},
         onAddCourse: () {},
       ),
       Padding(

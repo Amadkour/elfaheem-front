@@ -112,7 +112,9 @@ import 'package:flutter_education_app/features/courses/category/categories_scree
 import 'package:flutter_education_app/features/courses/course_access.dart';
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/guest/guest_home_parts.dart' show GuestCoursesCard, GuestFeatureCard, guestBooksOf;
+import 'package:flutter_education_app/features/courses/course_filters.dart' show CourseFilters, courseFiltersOff;
 import 'package:flutter_education_app/features/courses/student/list/courses_list_screen.dart';
+import 'package:flutter_education_app/features/home/student/all_teachers_page.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart' show CalendarIcon, NotificationIcon, UserChipButton;
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/profile/course_instractor_profile.dart' show InstructorProfileScreen;
@@ -761,11 +763,13 @@ class _Sections extends StatelessWidget {
     // home v2: the day is ONE card (the planner's): fixed events, the lessons that fit, "continue where you left off"
     // as its first lesson; it replaces the continue card and the hero's "Today"
     final byId = {for (final e in events) '${e.source}:${e.id}': e};
-    final cont = (home.coursesProgress.isEmpty && events.isEmpty) || AppConfig.disableList.contains('student_home.day_plan')
+    // a day with nothing to study or attend draws no card at all (never a card of play time alone)
+    final dayData = dayPlanDataOf(home, now);
+    final cont = (home.coursesProgress.isEmpty && events.isEmpty) || AppConfig.disableList.contains('student_home.day_plan') || !dayPlanHasWork(dayData)
         ? null
         : StudentDayCard(
             key: const ValueKey('home.day'),
-            data: dayPlanDataOf(home, now),
+            data: dayData,
             now: now,
             store: body.dayStore ?? DeviceDayPlanStore('${Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.id ?? 0}'),
             onOpenCourse: body.onOpenCourse,
@@ -830,8 +834,6 @@ class _Sections extends StatelessWidget {
             course: true,
             onOpen: () => body.onOpenCourse?.call(x.courseId)),
     ];
-    void openAllBooks() => Navigator.of(context)
-        .push(MaterialPageRoute<void>(settings: const RouteSettings(name: '/store/library'), builder: (_) => const StoreLibraryPage()));
     void openSuggested() => Navigator.of(context)
         .push(MaterialPageRoute<void>(settings: const RouteSettings(name: '/recommendations'), builder: (_) => const RecommendationsPage()));
     final shelf = books.isEmpty && courseBooks.isEmpty && (storeOff() || !_studentTabOn('store'))
@@ -845,7 +847,6 @@ class _Sections extends StatelessWidget {
                 builder: (_) => LibraryCabinetPage(
                       courses: shelfCourses,
                       books: shelfBooks,
-                      onAllBooks: storeOff() ? null : openAllBooks,
                       onAddCourse: openSuggested,
                     ))),
             onAdd: openSuggested,
@@ -878,8 +879,8 @@ class _Sections extends StatelessWidget {
       // what an organization asks me (D-1400): it waits for MY answer, so it sits with the banners
       if (asks.isNotEmpty) HomeAsksCard(items: asks, onOpen: body.onOpenAsk),
     ];
-    // home v2: the roadmap is always drawn (personal context, switch on). Without a journey it is the road of the
-    // courses I study, or three starting stations whose button opens the interests (else the courses)
+    // home v2: the roadmap is drawn only when it has real stations: a journey, else the road of the courses I
+    // study. With neither there is no road (the owner, round 6)
     final Widget? road;
     if (j != null) {
       road = HomeRoadmapCard(
@@ -888,7 +889,7 @@ class _Sections extends StatelessWidget {
         onTap: body.onOpenJourney,
         onContinue: body.onOpenCourse == null ? null : () => body.onOpenCourse!(j.next.id),
       );
-    } else if (homeRoadShown()) {
+    } else if (homeRoadShown() && home.coursesProgress.isNotEmpty) {
       final sj = homeStarterJourney([for (final x in home.coursesProgress) (x.courseId, x.nameAr, x.nameEn, x.progress.toDouble())]);
       final blank = sj.next.id < 0;
       final pick = body.onPickInterests != null && homeJourneyInvite(home.journeyHint);
@@ -1164,6 +1165,8 @@ class _MarketingFeeds extends StatelessWidget {
             child: HomeTeachersStrip(
               teachers: provider.instructors,
               onOpen: (x) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InstructorProfileScreen(teacher: x.teacher!))),
+              onMore: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(settings: const RouteSettings(name: '/teachers'), builder: (_) => const AllTeachersPage())),
             ),
           ),
         ),
@@ -1186,6 +1189,31 @@ class _MarketingFeeds extends StatelessWidget {
               onOpen: (i) => openCourse(context, other[i], provider.api),
               onAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoursesListScreen(homeCourses: [], forMyCourses: false))),
             ),
+          ),
+        ),
+
+      // ── My grade's subjects, then the next grade's (from /me/home, no request of its own)
+      if (!guest && !courseFiltersOff())
+        ParentComponent(
+          featureKey: 'student_home.category',
+          child: AnimatedBuilder(
+            animation: MeHomeService.instance,
+            builder: (context, _) {
+              final levels = HomeLevels.fromHome(MeHomeService.instance.home?.gradeSubjects);
+              if (levels == null) return const SizedBox.shrink();
+              return Padding(
+                padding: EdgeInsets.fromLTRB(inset, AppSpace.lg, inset, 0),
+                child: HomeLevelSubjects(
+                  levels: levels,
+                  onOpen: (level, subject) => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => CoursesListScreen(
+                            homeCourses: const [],
+                            forMyCourses: false,
+                            filters: CourseFilters(country: levels.country, stageId: level.stageId, gradeId: level.gradeId, subjectId: subject.id),
+                          ))),
+                ),
+              );
+            },
           ),
         ),
     ]);

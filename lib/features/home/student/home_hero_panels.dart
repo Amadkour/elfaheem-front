@@ -18,6 +18,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/design/app_badges.dart' show appInkOnFill;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
@@ -128,7 +129,7 @@ class StudentHeroNeeds extends StatelessWidget {
         if (nudges.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xxs),
-            child: Wrap(spacing: AppSpace.xs, children: [for (final n in nudges) _NudgeChip(nudge: n)]),
+            child: Wrap(spacing: AppSpace.xs, children: [for (final (i, n) in nudges.indexed) _NudgeChip(nudge: n, index: i)]),
           ),
       ],
     );
@@ -372,12 +373,18 @@ class _Glyph extends StatelessWidget {
 /// alone).
 /// One reminder chip: a 48 target around a small glass pill (the icon and its label).
 class _NudgeChip extends StatelessWidget {
-  const _NudgeChip({required this.nudge});
+  const _NudgeChip({required this.nudge, this.index = 0});
   final StudentNudge nudge;
+
+  /// Its place in the row: every chip wears a colour of its own, so the eye lands on each.
+  final int index;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final fills = [c.accent2, c.kit.subject('physics').tone.color, c.kit.subject('bio').tone.color, c.kit.subject('math').tone.color];
+    final fill = fills[index % fills.length];
+    final ink = appInkOnFill(context, fill);
     return Semantics(
       button: true,
       label: nudge.label,
@@ -391,18 +398,24 @@ class _NudgeChip extends StatelessWidget {
             child: Center(
               widthFactor: 1,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+                padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xxs, AppSpace.xxs, AppSpace.sm, AppSpace.xxs),
                 decoration: BoxDecoration(
-                  color: c.heroGlass,
+                  color: fill,
                   borderRadius: BorderRadius.circular(StuHome.tagRadius),
-                  border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+                  boxShadow: [BoxShadow(color: c.textDark.withValues(alpha: .22), offset: const Offset(0, 3), blurRadius: 6, spreadRadius: -1)],
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(nudge.icon, size: AppIconSize.sm, color: c.onHero),
+                  Container(
+                    padding: const EdgeInsets.all(AppSpace.hair),
+                    decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
+                    child: Icon(nudge.icon, size: AppIconSize.sm, color: fill),
+                  ),
                   const SizedBox(width: AppSpace.xxs),
                   Flexible(
                     child: Text(nudge.label,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: c.onHero)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: StuHomeType.tag(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
                   ),
                 ]),
               ),

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/home/student/home_hero_panels.dart';
 import 'package:flutter_education_app/features/home/student/home_market.dart';
+import 'package:flutter_education_app/features/home/student/all_teachers_page.dart';
 import 'package:flutter_education_app/features/home/student/home_roadmap.dart';
 import 'package:flutter_education_app/features/home/student/schedule/day_card.dart';
 import 'package:flutter_education_app/features/home/student/schedule/day_plan_data.dart';
@@ -129,8 +130,9 @@ void main() {
             StudentNudge(id: 'study', icon: Icons.school_outlined, label: 'hv2_nudge_profile'.tr, onTap: () {}),
             StudentNudge(id: 'path', icon: Icons.route_outlined, label: 'hv2_nudge_path'.tr, onTap: () {}),
           ]),
-          HomeTeachersStrip(teachers: hv2Teachers(), onOpen: (_) {}),
+          HomeTeachersStrip(teachers: hv2Teachers(), onOpen: (_) {}, onMore: () {}),
           HomeExploreGrid(courses: hv2Explore, onOpen: (_) {}, onAll: () {}),
+          HomeLevelSubjects(levels: hv2Levels, onOpen: (_, _) {}),
           HomeSubjectBadges(categories: hv2Subjects(), onOpen: (_) {}, onAll: () {}),
           HomeBooksRow(books: hv2Books, kindLabel: (k) => k, onOpen: (_) {}, onMore: () {}),
         ]),
@@ -145,4 +147,28 @@ void main() {
       },
     );
   });
+
+  testWidgets('round 6: every teacher on a page, the level cards open their subject, a day of games alone is no plan', (tester) async {
+    await expectNoLayoutErrors(tester, () => AllTeachersView(teachers: [...hv2Teachers(), ...hv2Teachers()], onOpen: (_) {}));
+    await expectNoLayoutErrors(tester, () => const AllTeachersView(teachers: [], onOpen: _none));
+    final opened = <(int, int)>[];
+    await tester.pumpWidget(layoutHost(SingleChildScrollView(child: HomeLevelSubjects(levels: hv2Levels, onOpen: (l, x) => opened.add((l.gradeId, x.id))))));
+    await tester.tap(find.byKey(const ValueKey('home.level.own.2')));
+    await tester.tap(find.byKey(const ValueKey('home.level.next.6')));
+    expect(opened, [(9, 2), (10, 6)]);
+    expect(HomeLevels.fromHome(null), isNull);
+    expect(HomeLevels.fromHome(const {'grade': {'id': 3, 'stage_id': 1, 'name_ar': 'أ'}, 'subjects': <Object>[], 'next': null}), isNull);
+    final got = HomeLevels.fromHome(const {
+      'country': 'EG',
+      'grade': {'id': 3, 'stage_id': 1, 'name_ar': 'الثالث', 'name_en': 'Third'},
+      'subjects': [{'id': 5, 'name_ar': 'علوم', 'name_en': 'Science', 'mine': true}],
+      'next': {'grade': {'id': 4, 'stage_id': 1, 'name_ar': 'الرابع', 'name_en': 'Fourth'}, 'subjects': <Object>[]},
+    })!;
+    expect((got.own.subjects.single.mine, got.next, got.country), (true, null, 'EG'));
+    // nothing to study or attend today: no day card (never play time alone)
+    final day = DateTime(2026, 12, 9);
+    expect(dayPlanHasWork(DayPlanData(input: ScheduleInput(today: day))), isFalse);
+  });
 }
+
+void _none(Object _) {}

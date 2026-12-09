@@ -2129,7 +2129,8 @@ class _NotebookTool extends StatelessWidget {
 List<_ShellTool> _barToolsFor(String? role) {
   if (GuestState.active) return const []; // a guest has no bell: the bar holds the sign-in pill (Stu1Public)
   return switch (role) {
-    'student' => const [_ShellTool.notebook, _ShellTool.chat, _ShellTool.assistant, _ShellTool.bell],
+    // no assistant here: its floating button is on every student page already (the owner, home v2 round 6)
+    'student' => const [_ShellTool.notebook, _ShellTool.chat, _ShellTool.bell],
     'teacher' => const [_ShellTool.meet, _ShellTool.calendar, _ShellTool.chat, _ShellTool.assistant, _ShellTool.bell],
     'parent' => const [_ShellTool.calendar, _ShellTool.chat, _ShellTool.bell],
     'admin' => const [_ShellTool.inbox, _ShellTool.bell, _ShellTool.help],

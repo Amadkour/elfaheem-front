@@ -48,7 +48,12 @@ class CoursesListScreen extends StatefulWidget {
     this.openSearch = false,
     required this.homeCourses,
     required this.forMyCourses,
+    this.filters,
   });
+
+  /// Explore opens on these filters instead of the remembered ones (the home's "my grade's subjects"); they are
+  /// remembered only once the person changes them here.
+  final CourseFilters? filters;
 
   final List<CourseModel> homeCourses;
   final bool forMyCourses;
@@ -85,7 +90,7 @@ class _CoursesListScreenState extends State<CoursesListScreen> {
   Future<void> _startExplore() async {
     final p = context.read<CoursesProvider>();
     final u = await CourseFilterStore.user();
-    final f = courseFiltersOff() ? CourseFilters.empty : await CourseFilterStore.remembered(u.id);
+    final f = courseFiltersOff() ? CourseFilters.empty : (widget.filters ?? await CourseFilterStore.remembered(u.id));
     if (!mounted) return;
     setState(() {
       _user = u.id;

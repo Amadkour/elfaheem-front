@@ -79,6 +79,13 @@ String _reasonText(PlanReason r) => switch (r.code) {
         }(),
     };
 
+/// Whether the day holds anything but play time at the default budget: a fixed event, a lesson or an open
+/// conflict. The home draws no day card otherwise (a day of games alone is not a plan).
+bool dayPlanHasWork(DayPlanData data) {
+  final plan = generateSchedule(data.input, data.input.today);
+  return plan.conflicts.isNotEmpty || plan.items.any((i) => i.kind != PlanKind.game);
+}
+
 /// The card over the planner: see the file header.
 class StudentDayCard extends StatefulWidget {
   const StudentDayCard({

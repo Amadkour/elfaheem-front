@@ -86,3 +86,21 @@ const hv2Books = [
   HomeBookItem(id: 5, kind: 'booklet', title: 'كتيّب القوانين', author: 'م. عمر حسن'),
   HomeBookItem(id: 6, kind: 'ebook', title: 'كتاب الكيمياء', author: 'د. هالة عمر', subject: 'الكيمياء'),
 ];
+
+/// My grade's subjects and the next grade's (one of mine is on my shelf already).
+const hv2Levels = HomeLevels(
+  country: 'EG',
+  own: HomeLevel(gradeId: 9, stageId: 2, name: 'الصف الثالث الإعدادي', subjects: [
+    HomeLevelSubject(id: 1, name: 'الرياضيات', mine: true),
+    HomeLevelSubject(id: 2, name: 'العلوم'),
+    HomeLevelSubject(id: 3, name: 'اللغة العربية'),
+    HomeLevelSubject(id: 4, name: 'اللغة الإنجليزية'),
+    HomeLevelSubject(id: 5, name: 'الدراسات الاجتماعية'),
+  ]),
+  next: HomeLevel(gradeId: 10, stageId: 3, name: 'الصف الأول الثانوي', subjects: [
+    HomeLevelSubject(id: 6, name: 'الفيزياء'),
+    HomeLevelSubject(id: 7, name: 'الكيمياء'),
+    HomeLevelSubject(id: 8, name: 'الأحياء'),
+    HomeLevelSubject(id: 1, name: 'الرياضيات'),
+  ]),
+);

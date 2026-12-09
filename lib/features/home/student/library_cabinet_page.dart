@@ -91,12 +91,9 @@ class _CabinetDoors extends StatelessWidget {
 }
 
 class LibraryCabinetPage extends StatelessWidget {
-  const LibraryCabinetPage({super.key, required this.courses, required this.books, this.onAllBooks, this.onAddCourse});
+  const LibraryCabinetPage({super.key, required this.courses, required this.books, this.onAddCourse});
 
   final List<StudentShelfBook> courses, books;
-
-  /// The store's library page (every book I own); null = no link.
-  final VoidCallback? onAllBooks;
 
   /// Suggested courses; null = no link.
   final VoidCallback? onAddCourse;
@@ -105,16 +102,16 @@ class LibraryCabinetPage extends StatelessWidget {
   Widget build(BuildContext context) => BasePage(
         key: const ValueKey('home.library.cabinet'),
         appBar: ScreenAppBar(title: 'sd_h_library'.tr),
-        child: LibraryCabinetView(courses: courses, books: books, onAllBooks: onAllBooks, onAddCourse: onAddCourse),
+        child: LibraryCabinetView(courses: courses, books: books, onAddCourse: onAddCourse),
       );
 }
 
 /// The page's body, as plain values (what the layout harness tests).
 class LibraryCabinetView extends StatelessWidget {
-  const LibraryCabinetView({super.key, required this.courses, required this.books, this.onAllBooks, this.onAddCourse});
+  const LibraryCabinetView({super.key, required this.courses, required this.books, this.onAddCourse});
 
   final List<StudentShelfBook> courses, books;
-  final VoidCallback? onAllBooks, onAddCourse;
+  final VoidCallback? onAddCourse;
 
   @override
   Widget build(BuildContext context) {
@@ -132,12 +129,11 @@ class LibraryCabinetView extends StatelessWidget {
       child: AppWidthBox(
         width: AppWidth.content,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          // what the case holds, and the two ways to fill it
+          // what the case holds (every course and every book I own), and the way to add a course
           Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.sm, children: [
             Text('${'hv2_cab_courses'.tr} (${appDigits('${courses.length}')})${AppConfig.lang == 'ar' ? '،' : ','} ${'hv2_cab_books'.tr} (${appDigits('${books.length}')})',
                 maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.cardTitle(context).copyWith(color: c.textDark)),
             action('hv2_add_course'.tr, onAddCourse, const ValueKey('home.cabinet.add')),
-            action('hv2_cab_all_books'.tr, onAllBooks, const ValueKey('home.cabinet.books')),
           ]),
           const SizedBox(height: AppSpace.xs),
           // ONE case: the courses first, then the books; the band on each spine says which it is
