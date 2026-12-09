@@ -187,7 +187,7 @@ class _DesignerViewState extends State<_DesignerView> {
   Future<bool> _confirmDiscard() async {
     final r = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => AppAlertDialog(
         title: Text('cert_discard_changes_title'.tr),
         content: Text('cert_discard_changes_body'.tr),
         actions: [

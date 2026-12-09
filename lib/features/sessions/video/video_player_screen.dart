@@ -1,6 +1,7 @@
 /// lib/screens/video_player/video_player_screen.dart
 library;
 
+import 'package:flutter_education_app/design/app_overlays.dart' show AppAlertDialog;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -518,7 +519,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     if (!mounted) return true;
     final remove = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => AppAlertDialog(
         title: Text('dl_access_ended_title'.tr),
         content: Text(accessReasonText(access!)),
         actions: [
@@ -549,7 +550,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         barrierDismissible: false,
         builder: (ctx) => Directionality(
           textDirection: TextDirection.rtl,
-          child: AlertDialog(
+          child: AppAlertDialog(
             title: Text(offlineT('dl_views_ended')),
             content: Text(e.message),
             actions: [
@@ -1442,7 +1443,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         context: context,
         builder: (ctx) => Directionality(
           textDirection: TextDirection.rtl,
-          child: AlertDialog(
+          child: AppAlertDialog(
             title: Text(offlineT('dl_delete_title')),
             content: Text(offlineT('dl_delete_body')),
             actions: [

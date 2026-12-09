@@ -69,15 +69,10 @@ class _DeviceBlockedDialogState extends State<_DeviceBlockedDialog> {
 
     return Directionality(
       textDirection: pageDirection,   // was always RTL, also in English
-      child: AlertDialog(
-        scrollable: true,
-        backgroundColor: c.cardBg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Row(children: [
-          Icon(Icons.phonelink_lock_rounded, color: c.danger),
-          const SizedBox(width: 8),
-          Expanded(child: Text('dev_blocked_title'.tr, style: c.h3)),
-        ]),
+      child: AppAlertDialog(
+        icon: Icons.phonelink_lock_rounded,
+        danger: true,
+        title: Text('dev_blocked_title'.tr),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
           Align(alignment: AlignmentDirectional.centerStart, child: Text(body, style: c.body)),
           if (canSend) ...[

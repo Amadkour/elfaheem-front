@@ -17,6 +17,7 @@
 library;
 
 import 'package:flutter_education_app/design/app_side_sheet.dart';
+import 'package:flutter_education_app/design/app_buttons.dart' show AppButton;
 import 'dart:io';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
@@ -420,23 +421,14 @@ void _showPdfSheet(BuildContext context, {required String? name, required String
             ),
           ]),
           const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () {
-                Navigator.pop(context);
-                _openExternally(context, url);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: c.primaryFill,
-                foregroundColor: context.colors.onHero,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              icon: const Icon(Icons.open_in_new_rounded, size: 18),
-              label: Text('open_document'.tr,
-                  style: TextStyle(fontFamily: AppFonts.display, fontWeight: FontWeight.w700)),
-            ),
+          AppButton.primary(
+            expand: true,
+            icon: Icons.open_in_new_rounded,
+            label: 'open_document'.tr,
+            onPressed: () {
+              Navigator.pop(context);
+              _openExternally(context, url);
+            },
           ),
         ]),
       ),

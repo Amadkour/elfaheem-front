@@ -62,7 +62,7 @@ Future<String?> certAskText(BuildContext context,
       final c = ctx.colors;
       return StatefulBuilder(builder: (ctx, set) {
         final ok = !required || ctrl.text.trim().isNotEmpty;
-        return AlertDialog(
+        return AppAlertDialog(
           title: Text(title, style: AppType.section(ctx)),
           content: SizedBox(
             width: 420,

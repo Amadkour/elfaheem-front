@@ -1676,7 +1676,7 @@ class _CustomFieldDialogState extends State<_CustomFieldDialog> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return AlertDialog(
+    return AppAlertDialog(
       title: Text('certd_custom_field_title'.tr, style: AppType.section(context)),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

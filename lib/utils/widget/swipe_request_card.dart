@@ -567,20 +567,11 @@ class _ReasonDialogState extends State<_ReasonDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return AlertDialog(
-      backgroundColor: c.cardBg,
-      surfaceTintColor: c.cardBg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sheet)),
-      title: Row(
-        children: [
-          Icon(Icons.report_gmailerrorred_rounded, color: c.danger, size: AppIconSize.lg),
-          AppSpace.gapSm,
-          Expanded(child: Text(widget.title, style: AppType.pageTitle(context))),
-        ],
-      ),
-      content: SingleChildScrollView(
-        child: Column(
+    return AppAlertDialog(
+      icon: Icons.report_gmailerrorred_rounded,
+      danger: true,
+      title: Text(widget.title),
+      content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -614,7 +605,6 @@ class _ReasonDialogState extends State<_ReasonDialog> {
             ),
           ],
         ),
-      ),
       actions: [
         AppButton.ghost(
           onPressed: () => Navigator.pop(context),

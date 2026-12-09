@@ -56,9 +56,10 @@ Future<T?> showAppDialog<T>(
 /// The dialog's panel: paper, radius 24, the modal shadow, an editorial headline beside an optional icon in a
 /// tinted square, the body in the body role, the actions at the end. Max 520 wide; long bodies scroll inside.
 class _AppDialog extends StatelessWidget {
-  const _AppDialog({required this.title, required this.body, required this.actions, this.icon, this.danger = false, this.close = false});
+  const _AppDialog({required this.title, required this.body, required this.actions, this.icon, this.danger = false, this.close = false, this.titleWidget});
 
   final String title;
+  final Widget? titleWidget;
   final Widget body;
   final List<Widget> actions;
   final IconData? icon;
@@ -115,7 +116,7 @@ class _AppDialog extends StatelessWidget {
                       Expanded(
                         child: Semantics(
                           header: true,
-                          child: Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.headline(context)),
+                          child: titleWidget ?? Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.headline(context)),
                         ),
                       ),
                       if (close) ...[AppSpace.gapSm, const _CloseButton()],
@@ -140,6 +141,32 @@ class _AppDialog extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A drop-in for Material's `AlertDialog` that draws the kit's dialog panel (for a dialog that is a widget returned from
+/// a `builder`, a `PopScope` or a `StatefulWidget.build`). [title] is any widget, drawn in the headline role; [content]
+/// scrolls inside the panel. It has no close button: a blocking dialog stays blocking.
+class AppAlertDialog extends StatelessWidget {
+  const AppAlertDialog({super.key, this.title, this.content, this.actions = const [], this.icon, this.danger = false});
+
+  final Widget? title;
+  final Widget? content;
+  final List<Widget> actions;
+  final IconData? icon;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = title;
+    return _AppDialog(
+      title: t is Text ? (t.data ?? '') : '',
+      titleWidget: t == null ? const SizedBox.shrink() : DefaultTextStyle.merge(style: AppType.headline(context), child: t),
+      body: content ?? const SizedBox.shrink(),
+      actions: actions,
+      icon: icon,
+      danger: danger,
     );
   }
 }

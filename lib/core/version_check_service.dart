@@ -25,6 +25,7 @@
 /// Kill switch: `app.update_prompt`. The web build is always current and never checks.
 library;
 
+import 'package:flutter_education_app/design/app_overlays.dart' show AppAlertDialog;
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -327,15 +328,9 @@ class UpdateDialog extends StatelessWidget {
         : (force ? 'get_app_update_body_force' : 'get_app_update_body').tr.replaceAll('{v}', getAppLtr(version));
     return PopScope(
       canPop: !force,
-      child: AlertDialog(
-        scrollable: true,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sheet)),
-        icon: Icon(Icons.system_update_rounded, color: c.primary, size: 32),
-        title: Text(
-          (force ? 'get_app_update_title_force' : 'get_app_update_title').tr,
-          textAlign: TextAlign.center,
-          style: AppType.section(context).copyWith(fontFamily: AppFonts.family),
-        ),
+      child: AppAlertDialog(
+        icon: Icons.system_update_rounded,
+        title: Text((force ? 'get_app_update_title_force' : 'get_app_update_title').tr),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

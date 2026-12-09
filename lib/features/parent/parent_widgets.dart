@@ -152,7 +152,7 @@ Future<String?> plAskText(BuildContext context, String title,
   final ctrl = TextEditingController();
   final res = await showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => AppAlertDialog(
       title: Text(title),
       content: TextField(
         controller: ctrl,

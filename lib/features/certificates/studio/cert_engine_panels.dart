@@ -364,7 +364,7 @@ Future<String?> showCertRenameDialog(BuildContext context, String current) {
     context: context,
     builder: (ctx) => _ControllerDialog(
       initial: current,
-      builder: (ctx, ctl, setState) => AlertDialog(
+      builder: (ctx, ctl, setState) => AppAlertDialog(
         title: Text(t('إعادة تسمية التصميم', 'Rename the design')),
         content: TextField(
           key: const ValueKey('cert-rename-field'),
@@ -449,9 +449,8 @@ enum CertConflictChoice { reload, keepMine }
 Future<CertConflictChoice?> showCertConflictDialog(BuildContext context) => showDialog<CertConflictChoice>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        icon: Icon(Icons.sync_problem_rounded, color: ctx.colors.warning),
+      builder: (ctx) => AppAlertDialog(
+        icon: Icons.sync_problem_rounded,
         title: Text(t('حُفظ هذا التصميم في مكان آخر', 'This design was saved elsewhere meanwhile')),
         content: Text(t(
           'عُدّل التصميم من تبويب أو جهاز آخر. يمكنك تحميل النسخة المحفوظة (وتجاهل تعديلاتك)، أو الإبقاء على تعديلاتك وحفظها فوقها.',
@@ -469,9 +468,8 @@ Future<CertConflictChoice?> showCertConflictDialog(BuildContext context) => show
 Future<bool?> showCertDraftPrompt(BuildContext context, {required bool outdated}) => showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        icon: Icon(Icons.restore_page_outlined, color: ctx.colors.primary),
+      builder: (ctx) => AppAlertDialog(
+        icon: Icons.restore_page_outlined,
         title: Text(t('تعديلات غير محفوظة على هذا الجهاز', 'Unsaved edits on this device')),
         content: Text(outdated
             ? t('وجدنا مسودة قديمة لهذا التصميم، وقد حُفظ التصميم بعدها في مكان آخر. استعادتها ستكتب فوق النسخة المحفوظة عند الحفظ.',
@@ -488,7 +486,7 @@ Future<bool?> showCertDraftPrompt(BuildContext context, {required bool outdated}
 /// Unsaved edits on leaving: 'save' | 'discard' | null (stay).
 Future<String?> showCertLeaveDialog(BuildContext context) => showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => AppAlertDialog(
         title: Text(t('تعديلات غير محفوظة', 'Unsaved changes')),
         content: Text(t('تُحفظ مسودتك على هذا الجهاز، لكن الشهادات لن تتغيّر قبل الحفظ.', 'Your draft stays on this device, but issued certificates do not change until you save.')),
         actions: [
@@ -505,7 +503,7 @@ Future<String?> showCertVariableDialog(BuildContext context) {
     context: context,
     builder: (ctx) => _ControllerDialog(
       initial: '',
-      builder: (ctx, ctl, setState) => AlertDialog(
+      builder: (ctx, ctl, setState) => AppAlertDialog(
         title: Text(t('متغيّر جديد', 'New variable')),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           TextField(
