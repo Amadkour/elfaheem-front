@@ -930,18 +930,13 @@ class _PickerSheetState extends State<_PickerSheet> {
                                 }
                                 final it = _items[i];
                                 final uname = usernameFrom(it);
-                                return ListTile(
-                                  title: Text('${it['name'] ?? it['title'] ?? it['id']}'),
-                                  subtitle: isCourse
-                                      ? (uname == null ? null : AppUsernameLine(uname))
-                                      : Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            AppUsernameLine(uname),
-                                            Text('${it[widget.subtitleKey] ?? ''}'),
-                                          ],
-                                        ),
+                                final sub = [
+                                  if (uname != null && uname.isNotEmpty && !AppConfig.disableList.contains('auth.username')) '@$uname',
+                                  if (!isCourse) '${it[widget.subtitleKey] ?? ''}',
+                                ].where((e) => e.isNotEmpty).join('  ·  ');
+                                return AppTile(
+                                  title: '${it['name'] ?? it['title'] ?? it['id']}',
+                                  subtitle: sub.isEmpty ? null : sub,
                                   onTap: () => Navigator.pop(context, {
                                     'id': it['id'],
                                     'name': it['name'] ?? it['title'],

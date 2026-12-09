@@ -302,7 +302,6 @@ class _FormState extends State<ParentLinkSettingsForm> {
   }
 
   Widget _list(String title, List<Map<String, dynamic>> items, bool isDoc) {
-    final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(child: Text(title, style: AppType.section(context))),
@@ -318,14 +317,13 @@ class _FormState extends State<ParentLinkSettingsForm> {
       ]),
       if (items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.xs), child: Text('pl_none'.tr, style: AppType.meta(context))),
       for (var i = 0; i < items.length; i++)
-        ListTile(
+        AppTile(
           dense: true,
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(isDoc ? Icons.description_rounded : Icons.text_fields_rounded, color: c.primary),
-          title: Text('${plLabel(items[i])}  ·  ${items[i]['key']}'),
-          subtitle: Text(isDoc
+          icon: isDoc ? Icons.description_rounded : Icons.text_fields_rounded,
+          title: '${plLabel(items[i])}  ·  ${items[i]['key']}',
+          subtitle: isDoc
               ? (items[i]['required'] == true ? 'pl_required'.tr : 'pl_optional'.tr)
-              : '${'pl_type_${items[i]['type']}'.tr} · ${items[i]['required'] == true ? 'pl_required'.tr : 'pl_optional'.tr}'),
+              : '${'pl_type_${items[i]['type']}'.tr} · ${items[i]['required'] == true ? 'pl_required'.tr : 'pl_optional'.tr}',
           onTap: () async {
             final r = await _editItem(item: items[i], isDoc: isDoc, existing: items);
             if (r != null) setState(() => items[i] = r);

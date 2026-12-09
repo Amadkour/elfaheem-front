@@ -21,7 +21,7 @@ import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 
 import 'admin_common.dart';
 import 'admin_filter_models.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppChip, AppListSkeleton, AppTabItem, AppTabs;
+import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppChip, AppListSkeleton, AppTabItem, AppTabs, AppTile;
 import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode;
 import 'package:flutter_education_app/core/app_time.dart';
 import 'sup/sup_parts_g.dart' show AdmSheetHead;
@@ -1208,13 +1208,9 @@ class _LookupPickerState extends State<_LookupPicker> {
                       Divider(height: 1, color: c.divider),
                   itemBuilder: (ctx, i) {
                     final it = _items[i];
-                    return ListTile(
-                      title: Text(
-                        it.label,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.body(context).copyWith(color: c.textDark),
-                      ),
+                    return AppTile(
+                      dense: true,
+                      title: it.label,
                       onTap: () {
                         widget.onPick(it);
                         Navigator.pop(ctx);

@@ -961,7 +961,6 @@ class _OrgFeesTabState extends State<_OrgFeesTab> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
@@ -982,15 +981,12 @@ class _OrgFeesTabState extends State<_OrgFeesTab> {
                     separatorBuilder: (_, _) => const SizedBox(height: AppSpace.xs),
                     itemBuilder: (_, i) {
                       final o = _orgs[i];
-                      return AppCard(
-                        padding: EdgeInsets.zero,
-                        child: ListTile(
-                          leading: Icon(Icons.apartment_rounded, color: c.primary),
-                          title: Text(_name(o), maxLines: 2, overflow: TextOverflow.ellipsis),
-                          subtitle: Text('#${o['id']}'),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () => showAppSheet(context, (_) => OrgFeeSheet(orgId: asInt(o['id']), orgName: _name(o), superAdmin: widget.superAdmin)),
-                        ),
+                      return AppTile(
+                        icon: Icons.apartment_rounded,
+                        title: _name(o),
+                        subtitle: '#${o['id']}',
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => showAppSheet(context, (_) => OrgFeeSheet(orgId: asInt(o['id']), orgName: _name(o), superAdmin: widget.superAdmin)),
                       );
                     },
                   ),
@@ -1633,16 +1629,15 @@ class _LedgerTabState extends State<_LedgerTab> {
   /// The currency filter: a chip, and a small dialog with the three-letter code (empty = every currency).
   Future<void> _pickCurrency() async {
     final ctl = TextEditingController(text: _cur.text);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t('العملة', 'Currency')),
-        content: AppField(controller: ctl, label: t('العملة (اختياري)', 'Currency (optional)'), ltr: true),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('إلغاء', 'Cancel'))),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('تطبيق', 'Apply'))),
-        ],
-      ),
+    final ok = await showAppDialog<bool>(
+      context,
+      title: t('العملة', 'Currency'),
+      icon: Icons.payments_outlined,
+      body: AppField(controller: ctl, label: t('العملة (اختياري)', 'Currency (optional)'), ltr: true),
+      actions: [
+        Builder(builder: (ctx) => TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('إلغاء', 'Cancel')))),
+        Builder(builder: (ctx) => FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('تطبيق', 'Apply')))),
+      ],
     );
     final v = ctl.text;
     ctl.dispose();
