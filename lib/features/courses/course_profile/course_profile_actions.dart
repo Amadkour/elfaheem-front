@@ -138,16 +138,16 @@ Future<void> showCpManualAttendance(BuildContext context, CourseProfile p,
     id = await showAppSheet<int>(context, (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           AppSheetHeader(t('اختر الحصة', 'Choose the session')),
           Flexible(
-            child: ListView(shrinkWrap: true, children: [
-              for (final s in list)
-                ListTile(
-                  leading: Icon(s.track == 'section' ? Icons.science_rounded : Icons.co_present_rounded,
-                      color: s.track == 'section' ? ctx.colors.purple : ctx.colors.primary),
-                  title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(s.scheduledAt == null ? t('بدون موعد', 'No date') : AppTime.dateTime(s.scheduledAt!),
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(AppSpace.md), children: [
+              for (final s in list) ...[
+                AppTile(
+                  icon: s.track == 'section' ? Icons.science_rounded : Icons.co_present_rounded,
+                  title: s.name,
+                  subtitle: s.scheduledAt == null ? t('بدون موعد', 'No date') : AppTime.dateTime(s.scheduledAt!),
                   onTap: () => Navigator.of(ctx).pop(s.id),
                 ),
+                AppSpace.gapXs,
+              ],
             ]),
           ),
         ]));

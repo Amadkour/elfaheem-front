@@ -285,11 +285,7 @@ List<CourseSpaceTab> courseProfileTabs({
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               CpOverviewTab(profile: p, onOpenTab: open, onChanged: hub.load, merged: true),
-              if (p.caps.viewAttendance) ...[
-                AppSectionTitle(t('حضوري', 'My attendance')),
-                const SizedBox(height: 8),
-                CpAttendanceTab(profile: p, onChanged: hub.load),
-              ],
+              if (p.caps.viewAttendance) CpAttendanceTab(profile: p, onChanged: hub.load),
               if (p.certificates.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 AppSectionTitle(t('الشهادات', 'Certificates')),
