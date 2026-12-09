@@ -318,7 +318,9 @@ class _GovMyVotesPageState extends State<GovMyVotesPage> {
       body = AppRefresh(
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
-          AppHero(
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, 0, AppSpace.md, AppSpace.xs),
+            child: AppHero(
             title: t('تصويتاتي', 'My votes'),
             subtitle: t('بنود جداول الأعمال التي تنتظر صوتك في كل المجالس', 'Agenda items waiting for your vote across every council'),
             icon: Icons.how_to_vote_rounded,
@@ -326,6 +328,7 @@ class _GovMyVotesPageState extends State<GovMyVotesPage> {
               AppHeroStat(icon: Icons.pending_actions_rounded, value: '$pending', label: t('بانتظار صوتي', 'waiting')),
               AppHeroStat(icon: Icons.event_note_rounded, value: '${groups.length}', label: t('جلسات', 'sessions')),
             ],
+          ),
           ),
           if (groups.isEmpty)
             AppEmpty(

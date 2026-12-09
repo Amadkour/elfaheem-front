@@ -29,7 +29,7 @@ import 'org_page_header.dart' show OrgPageRefresh, OrgPushedPage, orgUsesDashboa
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'org_suggestions.dart' show OrgTermSuggestions;
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_screen.dart' show openCourseProfile;
-import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton, AppRefresh;
+import 'package:flutter_education_app/design/app_kit.dart' show AppCard, AppListSkeleton, AppRefresh;
 import 'package:flutter_education_app/design/context_switcher.dart' show ContextExitButton;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
@@ -810,7 +810,8 @@ class _CourseArchiveScreenState extends State<CourseArchiveScreen> {
               OrgSectionTitle(t('الأرشيف', 'Archive'), padding: const EdgeInsets.fromLTRB(AppSpace.xxs, AppSpace.sm, AppSpace.xxs, AppSpace.xs)),
               if (asMapList(d['years']).isEmpty) Text(t('لا نسخ سابقة بعد', 'No previous versions yet'), style: AppType.row(context).copyWith(color: c.textMedium)),
               for (final y in asMapList(d['years']))
-                Card(
+                AppCard(
+                  padding: EdgeInsets.zero,
                   child: ExpansionTile(
                     leading: Icon(Icons.folder_rounded, color: c.accent2),
                     title: Text('${t('العام', 'Year')} ${y['year_label']}', style: AppType.bodyStrong(context)),

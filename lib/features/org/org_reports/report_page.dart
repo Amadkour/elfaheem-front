@@ -470,16 +470,15 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
 
   Future<String?> _askName() {
     final ctrl = TextEditingController(text: _title.text);
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t('اسم القالب', 'Template name')),
-        content: TextField(controller: ctrl, autofocus: true, maxLength: 120, buildCounter: appFieldCounter),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('إلغاء', 'Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(t('حفظ', 'Save'))),
-        ],
-      ),
+    return showAppDialog<String>(
+      context,
+      title: t('اسم القالب', 'Template name'),
+      icon: Icons.bookmark_add_outlined,
+      body: TextField(controller: ctrl, autofocus: true, maxLength: 120, buildCounter: appFieldCounter),
+      actions: [
+        AppButton.ghost(label: t('إلغاء', 'Cancel'), onPressed: () => Navigator.pop(context)),
+        AppButton.primary(label: t('حفظ', 'Save'), onPressed: () => Navigator.pop(context, ctrl.text.trim())),
+      ],
     ).whenComplete(ctrl.dispose);
   }
 
