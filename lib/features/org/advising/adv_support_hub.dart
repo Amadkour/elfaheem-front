@@ -15,6 +15,7 @@ import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import '../../admin/admin_common.dart' show t;
+import '../org_page_kit.dart' show OrgHeroPage;
 import '../org_page_header.dart' show OrgPushedPage, orgUsesDashboardHeader;
 import '../org_v3.dart' show orgCall;
 import 'adv_accommodations.dart' show AdvAccommodationCard;
@@ -224,7 +225,7 @@ Widget _memberChrome(BuildContext context, int orgId, {required String title, re
   if (orgUsesDashboardHeader(context, orgId)) {
     return OrgPushedPage(title: title, helpPageId: 'org.advising', width: AppWidth.reading, child: child);
   }
-  return BasePage(useWebCard: true, maxWith: 800, appBar: ScreenAppBar(title: title), child: child);
+  return BasePage(useWebCard: true, maxWith: 800, appBar: ScreenAppBar(title: title), child: OrgHeroPage(title: title, child: child));
 }
 
 class AdvStudentRequestPage extends StatefulWidget {

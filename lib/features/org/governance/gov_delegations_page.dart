@@ -18,6 +18,7 @@ import 'package:provider/provider.dart';
 import '../../admin/admin_common.dart' show dirArrow, SheetHeader, asInt, asMapList, t;
 import '../../admin/admin_list.dart' show AdminAvatar;
 import '../org_page_header.dart' show OrgPushedPage, orgUsesDashboardHeader;
+import '../org_page_kit.dart' show OrgHeroPage;
 import '../org_providers.dart' show OrgApi, OrgSession, orgBase;
 import '../org_v3.dart' show orgCall, orgErrorText;
 import 'gov_api.dart';
@@ -529,7 +530,11 @@ class _GovDelegationsPageState extends State<GovDelegationsPage> {
       useWebCard: true,
       maxWith: 900,
       appBar: ScreenAppBar(title: '${t('التفويض', 'Delegation')} · ${widget.entity?.name ?? ''}', actions: const [ContextExitButton()]),
-      child: body,
+      child: OrgHeroPage(
+        title: t('من يمثّلك ومن تمثّله', 'Who acts for whom'),
+        subtitle: (widget.entity?.name ?? '').isEmpty ? null : widget.entity!.name,
+        child: body,
+      ),
     );
   }
 }

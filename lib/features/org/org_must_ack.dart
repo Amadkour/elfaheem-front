@@ -38,6 +38,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/view_as_state.dart';
 import 'package:provider/provider.dart';
 
+import 'org_page_kit.dart' show OrgHeroPage;
 import '../admin/admin_common.dart' show asMap, asMapList, t;
 import 'org_messages_models.dart';
 import 'org_v3.dart' show OrgCall;
@@ -594,7 +595,11 @@ class _OrgMyMessagesPageState extends State<OrgMyMessagesPage> {
       useWebCard: true,
       width: AppWidth.reading,
       appBar: ScreenAppBar(title: t('رسائل المؤسسة', 'Organization messages')),
-      child: body,
+      child: OrgHeroPage(
+        title: t('رسائل لك', 'Messages for you'),
+        subtitle: t('رسائل تصلك من إدارة مؤسستك', 'Messages from your organization'),
+        child: body,
+      ),
     );
   }
 }

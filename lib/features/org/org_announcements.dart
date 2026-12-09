@@ -39,7 +39,7 @@ import 'org_providers.dart';
 import 'org_ui.dart';
 import 'org_v3.dart' show orgParseUtc, orgUtc;
 import 'org_page_header.dart' show OrgPageRefresh, OrgPushedPage, orgUsesDashboardHeader;
-import 'org_page_kit.dart' show OrgPageBody, OrgPrimaryAction, orgListInset;
+import 'org_page_kit.dart' show OrgHeroPage, OrgPageBody, OrgPrimaryAction, orgListInset;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import '../../design/app_async.dart';
@@ -503,7 +503,7 @@ class OrgAnnouncementsFeedScreen extends StatelessWidget {
       useWebCard: true,
       maxWith: 820,
       appBar: ScreenAppBar(title: title),
-      child: feed,
+      child: OrgHeroPage(title: t('آخر ما نُشر', 'Latest posts'), subtitle: t('ما نشرته مؤسستك لك ولزملائك', 'What your organization posted for you and your peers'), child: feed),
     );
   }
 }

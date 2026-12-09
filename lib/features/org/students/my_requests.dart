@@ -27,6 +27,7 @@ import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
+import '../org_page_kit.dart' show OrgHeroPage;
 import '../../admin/admin_common.dart' show t;
 import '../governance/gov_models.dart' show GovAttachment;
 import '../governance/gov_request_parts.dart' show uploadGovAttachment;
@@ -154,7 +155,10 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
         width: AppWidth.reading,
         // 'Study requests', never a second 'My requests' (the member home's tile opens the general requests)
         appBar: ScreenAppBar(title: t('طلبات الدراسة', 'Study requests')),
-        child: MyRequestsView(
+        child: OrgHeroPage(
+          title: t('طلباتك الدراسية', 'Your study requests'),
+          subtitle: t('ما تطلبه من مؤسستك وما وصل إليه', 'What you ask of your organization and where it stands'),
+          child: MyRequestsView(
           data: _data,
           loading: _loading,
           error: _error,
@@ -164,6 +168,7 @@ class _MyRequestsPageState extends State<MyRequestsPage> {
           onStart: _start,
           onWithdraw: _withdraw,
           statusOn: !AppConfig.disableList.contains(kStudentsStatusKey),
+        ),
         ),
       );
 }

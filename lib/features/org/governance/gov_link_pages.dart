@@ -15,6 +15,7 @@ import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import '../../admin/admin_common.dart' show t;
+import '../org_page_kit.dart' show OrgHeroPage;
 import '../org_member_space.dart' show OrgFormFillScreen;
 import '../org_v3.dart' show OrgCall, orgCall;
 import 'gov_api.dart';
@@ -72,7 +73,7 @@ class _GovLinkedDelegationPageState extends State<GovLinkedDelegationPage> {
               ),
             ]);
     }
-    return BasePage(useWebCard: true, width: AppWidth.reading, appBar: ScreenAppBar(title: t('التفويض', 'Delegation')), child: body);
+    return BasePage(useWebCard: true, width: AppWidth.reading, appBar: ScreenAppBar(title: t('التفويض', 'Delegation')), child: OrgHeroPage(title: t('ما فُوّض إليك', 'Delegated to you'), subtitle: t('تفويض من مؤسستك وحدوده', 'A delegation from your organization and its limits'), child: body));
   }
 }
 
@@ -123,6 +124,6 @@ class _GovLinkedAssignmentPageState extends State<GovLinkedAssignmentPage> {
         onFallback: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const GovMyAssignmentsPage())),
       );
     }
-    return BasePage(useWebCard: true, width: AppWidth.reading, appBar: ScreenAppBar(title: t('نموذج', 'Form')), child: body);
+    return BasePage(useWebCard: true, width: AppWidth.reading, appBar: ScreenAppBar(title: t('نموذج', 'Form')), child: OrgHeroPage(title: t('نموذج مطلوب منك', 'A form for you'), subtitle: t('نموذج طلبته منك المؤسسة', 'A form your organization asked you to fill'), child: body));
   }
 }
