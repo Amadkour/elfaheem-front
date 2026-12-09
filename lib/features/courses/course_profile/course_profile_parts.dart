@@ -741,6 +741,56 @@ class _CpAttendanceTabState extends State<CpAttendanceTab> {
 
   Future<void> _export() => cpExportAttendance(context, widget.profile, _a!);
 
+  /// The student's own log (Stu1Learn attend): ONE card titled inside, flat rows split by hairlines, each with the
+  /// class name, its time and a status pill; the track filter and the held / absence chips sit under the title.
+  Widget _studentLog(BuildContext context, CpAttendance a, Widget head, Widget summary, List<Map<String, dynamic>> sessions) {
+    final c = context.colors;
+    final rows = <Widget>[];
+    for (final s in sessions.reversed) {
+      final me = s['me']?.toString();
+      final missed = s['missed_by_staff'] == true;
+      final exp = (s['expected'] as num?)?.toInt() ?? 0;
+      final pres = (s['present'] as num?)?.toInt() ?? 0;
+      if (rows.isNotEmpty) rows.add(Divider(height: 1, thickness: AppBorder.hairline, color: c.divider));
+      rows.add(Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${s['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+              Text(_when(orgParseUtcLocal(s['scheduled_at'])),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
+            ]),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          if (me != null)
+            AppBadgePill(
+                switch (me) { 'present' => t('حاضر', 'Present'), 'absent' => t('غائب', 'Absent'), _ => t('لم تُعقد', 'Not held') },
+                color: switch (me) { 'present' => c.success, 'absent' => c.danger, _ => c.textLight })
+          else if (missed)
+            AppBadgePill(t('لم تُعقد', 'Not held'), color: c.danger, icon: Icons.event_busy_rounded)
+          else
+            Text(appDigits('$pres/$exp'), style: AppType.bodyStrong(context)),
+        ]),
+      ));
+    }
+    return AppRefresh(
+      onRefresh: _load,
+      child: AppCard(
+        title: t('سجل حضوري', 'My attendance log'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (widget.profile.hasSections) ...[head, const SizedBox(height: AppSpace.sm)],
+          summary,
+          const SizedBox(height: AppSpace.xs),
+          if (rows.isEmpty)
+            AppEmpty(icon: Icons.event_note_rounded, title: t('لا حصص سابقة بعد', 'No past sessions yet'))
+          else
+            ...rows,
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = _a;
@@ -784,6 +834,7 @@ class _CpAttendanceTabState extends State<CpAttendanceTab> {
             label: t('غيابك', 'Your absence'),
             color: appScoreColor(context, 100 - (_num(a.students.first['absence_pct']) ?? 0))),
     ]);
+    if (!staff) return _studentLog(context, a, head, summary, sessions);
     final body = <Widget>[];
     if (_view == 'students' && staff) {
       if (a.students.isEmpty) {
@@ -987,7 +1038,7 @@ class _StaffCertificate extends StatelessWidget {
           return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             AppSheetHeader(t('اختر الطلاب', 'Choose students')),
             Flexible(
-              child: ListView(shrinkWrap: true, children: [
+              child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(AppSpace.md), children: [
                 for (final row in rows)
                   Builder(builder: (_) {
                     final u = _map(row['user']);
@@ -997,12 +1048,18 @@ class _StaffCertificate extends StatelessWidget {
                     final v = scope == 'both'
                         ? [pr['lecture'], pr['section']].whereType<num>().fold<double?>(null, (m, x) => m == null || x < m ? x.toDouble() : m)
                         : _num(pr[scope]);
-                    return CheckboxListTile(
-                      value: has || chosen.contains(id),
-                      onChanged: has ? null : (on) => set(() => on == true ? chosen.add(id) : chosen.remove(id)),
-                      title: Text('${u['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(has ? t('لديه الشهادة', 'Already issued') : t('التقدم ${_pct(v)}', 'Progress ${_pct(v)}'),
-                          style: appText(12, c: has ? c.success : c.textLight)),
+                    final on = has || chosen.contains(id);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                      child: AppTile(
+                        icon: Icons.person_rounded,
+                        title: '${u['name'] ?? ''}',
+                        subtitle: has ? t('لديه الشهادة', 'Already issued') : t('التقدم ${_pct(v)}', 'Progress ${_pct(v)}'),
+                        selected: on,
+                        trailing: Icon(on ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                            color: has ? c.success : (on ? c.primary : c.textLight), size: AppIconSize.md),
+                        onTap: has ? null : () => set(() => chosen.contains(id) ? chosen.remove(id) : chosen.add(id)),
+                      ),
                     );
                   }),
               ]),

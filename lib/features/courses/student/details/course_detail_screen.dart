@@ -989,7 +989,7 @@ class _CoursePageState extends State<_CoursePage> {
               icon: t.icon,
               label: t.label,
               featureKey: t.featureKey,
-              onTap: () => pushSubjectTabPage(context, t),
+              onTap: () => pushSubjectTabPage(context, t, course: title),
             ),
       ],
       menu: menu,
@@ -1012,9 +1012,11 @@ class _CoursePageState extends State<_CoursePage> {
 
   final Map<String, CourseSpaceTab> _subjectTabs = {};
 
+  String _titleOf(CourseModel c) => (AppConfig.lang == 'ar' ? c.titleAr : c.titleEn) ?? '';
+
   void _openSubjectTab(String id) {
     final t = _subjectTabs[id];
-    if (t != null) pushSubjectTabPage(context, t);
+    if (t != null) pushSubjectTabPage(context, t, course: _titleOf(context.read<CourseDetailProvider>().course));
   }
 
   Future<void> _openSubjectExam(CourseDetailProvider p, int id) =>
@@ -1288,7 +1290,7 @@ class _CoursePageState extends State<_CoursePage> {
               label: t.label,
               featureKey: t.featureKey,
               badge: t.id == kCpTabAnnouncements && (t.count ?? 0) > 0 ? '${t.count}' : null,
-              onTap: () => pushSubjectTabPage(context, t),
+              onTap: () => pushSubjectTabPage(context, t, course: title),
             ),
         if (tabs.any((t) => t.id == kCpTabOverview))
           CourseSpaceAction(
