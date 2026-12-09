@@ -188,7 +188,7 @@ class TeacherFigureCard extends StatelessWidget {
 }
 
 /// A teacher's portrait with depth (home v2). With a photo: the photo in a round frame lit from above, its shadow
-/// on the card. Without one: a drawn bust on NO background (a man in a formal suit and tie, or a woman in a hijab when
+/// on the card. Without one: a drawn bust on NO background (a man in a formal suit and tie, or a woman in a hijab and a formal jacket when
 /// [female]; eyes, a nose and a smile), shaded from the top and standing on its own shadow. StuHome.teacherFace wide,
 /// StuHome.teacherPopH tall.
 class TeacherPortrait extends StatelessWidget {
@@ -316,7 +316,35 @@ class _FigurePainter extends CustomPainter {
 
     if (female) {
       // the hijab: one piece over the head that widens into the shoulders; the face is its opening
-      canvas.drawPath(bust(.60, .45), clothPaint);
+      // a formal jacket; the hijab falls over the chest inside its lapels
+      final jacket = bust(.66, .45);
+      canvas.drawPath(
+          jacket,
+          Paint()
+            ..isAntiAlias = true
+            ..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [suit, suitDeep]).createShader(Offset.zero & size));
+      canvas.save();
+      canvas.clipPath(jacket);
+      canvas.drawPath(
+          Path()
+            ..moveTo(w * .22, h * .62)
+            ..quadraticBezierTo(w * .36, h * .98, w * .50, h * 1.10)
+            ..quadraticBezierTo(w * .64, h * .98, w * .78, h * .62)
+            ..close(),
+          clothPaint);
+      for (final sx in const [-1.0, 1.0]) {
+        canvas.drawPath(
+            Path()
+              ..moveTo(w * (.5 + sx * .25), h * .69)
+              ..lineTo(w * (.5 + sx * .36), h * .80)
+              ..lineTo(w * (.5 + sx * .26), h * .86)
+              ..lineTo(w * (.5 + sx * .31), h * .90)
+              ..lineTo(w * (.5 + sx * .05), h * 1.08)
+              ..quadraticBezierTo(w * (.5 + sx * .20), h * .92, w * (.5 + sx * .25), h * .69)
+              ..close(),
+            fill..color = suitDeep);
+      }
+      canvas.restore();
       canvas.drawOval(oval(.50, .40, .285, .32), clothPaint);
       canvas.drawOval(oval(.50, .425, .18, .22), skinPaint);
       // the under-scarf: a deeper band across the forehead
