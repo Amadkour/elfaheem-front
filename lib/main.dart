@@ -27,7 +27,6 @@ import 'package:flutter_education_app/design/app_hscroll.dart' show AppScrollBeh
 import 'package:flutter_education_app/design/boot_splash.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_buttons.dart' show AppButton;
-import 'package:flutter_education_app/design/app_badges.dart' show appInkOn;
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 import 'package:flutter_education_app/core/offline/offline_strings.dart';
@@ -1148,12 +1147,13 @@ class _OfflineThemeBanner extends StatelessWidget {
             // A calm danger-tint strip (not a red slab above every screen): the mark and the line in danger ink,
             // the Downloads shortcut a paper pill, Retry a quiet text button.
             ? Builder(builder: (context) {
-                final ink = appInkOn(context, c.danger, c.dangerTint);
+                final tone = c.kit.error; // an OPAQUE tint with its AA ink: the old translucent 6 % wash let the page show through
+                final ink = tone.ink;
                 return Directionality(
                   textDirection: Helpers.pageDirection,
                   child: Material(
-                    color: c.dangerTint,
-                    shape: Border(bottom: BorderSide(color: c.danger.withValues(alpha: 0.2), width: AppBorder.hairline)),
+                    color: tone.tint,
+                    shape: Border(bottom: BorderSide(color: tone.color, width: AppBorder.hairline)),
                     child: SafeArea(
                       bottom: false,
                       child: Padding(
@@ -1168,7 +1168,7 @@ class _OfflineThemeBanner extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     'no_network_banner'.tr,
-                                    style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600),
+                                    style: AppType.bodyStrong(context).copyWith(color: ink),
                                   ),
                                 ),
                               ],

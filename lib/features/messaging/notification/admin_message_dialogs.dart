@@ -5,6 +5,7 @@
 //   • when the app resumes (WidgetsBindingObserver in NextBrainApp)
 //   • when a push of type admin_message arrives in the foreground (notification_service.dart)
 // Never runs while a super-admin is in "view as" mode (it would show — and could not dismiss — someone else's dialogs).
+import 'package:flutter_education_app/design/app_overlays.dart' show AppAlertDialog;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/config/app_config.dart'
@@ -84,31 +85,10 @@ class AdminMessageDialogs {
         textDirection: pageDirection,
         // the app's MaterialApp is LTR; Arabic dialogs must be RTL
         // paper, radius 28, an editorial headline under a sky mark (the message is information, D-613)
-        child: AlertDialog(
-          backgroundColor: c.cardBg,
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.sheet),
-          ),
-          icon: Container(
-            width: AppTouch.primary,
-            height: AppTouch.primary,
-            decoration: BoxDecoration(color: c.blockSky, shape: BoxShape.circle),
-            child: Icon(Icons.campaign_rounded, color: c.blockAccentInk(c.primary, c.blockSky), size: AppIconSize.xl - 4),
-          ),
-          title: Text(
-            '${m['title']}',
-            textAlign: TextAlign.center,
-            style: AppType.headline(ctx),
-          ),
-          content: SingleChildScrollView(
-            child: Text(
-              '${m['body']}',
-              textAlign: TextAlign.center,
-              style: AppType.body(ctx).copyWith(color: c.textMedium, height: 1.6),
-            ),
-          ),
-          actionsAlignment: MainAxisAlignment.center,
+        child: AppAlertDialog(
+          icon: Icons.campaign_rounded,
+          title: Text('${m['title']}'),
+          content: Text('${m['body']}', style: AppType.body(ctx).copyWith(color: c.textMedium, height: 1.6)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),

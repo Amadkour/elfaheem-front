@@ -449,14 +449,14 @@ class ChatOfflineStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final tone = context.colors.kit.warn; // opaque tint + its AA ink (the translucent wash with a bare warning icon was faint)
     return Container(
-      color: c.warning.withValues(alpha: c.isDark ? 0.18 : 0.12),
+      color: tone.tint,
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
       child: Row(children: [
-        Icon(Icons.cloud_off_rounded, size: AppIconSize.xs, color: c.warning),
+        Icon(Icons.cloud_off_rounded, size: AppIconSize.sm, color: tone.ink),
         const SizedBox(width: AppSpace.xs),
-        Expanded(child: Text('chat_offline_strip'.tr, style: appText(12, w: FontWeight.w500, c: c.textDark))),
+        Expanded(child: Text('chat_offline_strip'.tr, style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600))),
       ]),
     );
   }

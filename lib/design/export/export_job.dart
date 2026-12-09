@@ -12,6 +12,7 @@
 //   runExportWithProgress     the progress dialog with Cancel around a whole export (every file of it)
 library;
 
+import 'package:flutter_education_app/design/app_overlays.dart' show AppAlertDialog;
 import 'dart:async';
 import 'dart:isolate';
 
@@ -170,7 +171,7 @@ class ExportProgressDialog extends StatelessWidget {
     final c = context.colors;
     return PopScope(
       canPop: false,
-      child: AlertDialog(
+      child: AppAlertDialog(
         title: Text(title ?? tx('exs_progress_title', 'Preparing the file…', 'جارٍ تجهيز الملف…'), style: AppType.section(context)),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),

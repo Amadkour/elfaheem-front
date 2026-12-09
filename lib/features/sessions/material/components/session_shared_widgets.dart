@@ -5,6 +5,7 @@
 // the kit's text roles, radius by hierarchy (chip 10 · control 14 · sheet 28), 48 px targets.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import 'package:flutter_education_app/design/app_overlays.dart' show AppAlertDialog;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 
@@ -44,15 +45,10 @@ class RtlDialog extends StatelessWidget {
     return Directionality(
       textDirection: AppConfig.lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
       child: AppPopIn(
-        child: AlertDialog(
-          backgroundColor: c.cardBg,
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sheet)),
-          titlePadding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, 0),
-          contentPadding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.lg, AppSpace.xs),
-          actionsPadding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.lg),
-          title: Text(title, style: AppType.headline(context)),
-          content: DefaultTextStyle.merge(style: AppType.body(context), child: content),
+        child: AppAlertDialog(
+          title: Text(title),
+          danger: danger,
+          content: content,
           actions: [
             AppButton.ghost(label: 'cancel'.tr, onPressed: onCancel),
             danger

@@ -5,13 +5,13 @@ import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import '../config/app_config.dart';
-import '../config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/components/session_form_sheet.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
+import 'package:flutter_education_app/design/app_buttons.dart';
+import 'package:flutter_education_app/design/app_overlays.dart' show AppAlertDialog;
 import 'package:flutter_education_app/design/app_tokens.dart' show AppWidth;
-import 'package:flutter_education_app/core/display/app_fonts.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  Saudi Arabia Timezone  (AST = UTC+3, no DST)
@@ -146,24 +146,13 @@ class Helpers {
     barrierDismissible: false,
     builder: (_) => Directionality(
       textDirection: Helpers.pageDirection,
-      child: AlertDialog(
-        scrollable: true,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(context.colors.radiusMedium),
-        ),
-        title: Text(
-          confirm ?? 'logout'.tr,
-          style: TextStyle(
-            fontFamily: AppFonts.family,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: Text(
-          title ?? 'هل أنت متأكد أنك تريد تسجيل الخروج؟',
-          style: TextStyle(fontFamily: AppFonts.display),
-        ),
+      child: AppAlertDialog(
+        danger: true,
+        title: Text(confirm ?? 'logout'.tr),
+        content: Text(title ?? 'هل أنت متأكد أنك تريد تسجيل الخروج؟'),
         actions: [
-          TextButton(
+          AppButton.ghost(
+            label: cancel ?? 'cancel'.tr,
             onPressed: () {
               if (onCancel != null) {
                 onCancel.call();
@@ -171,21 +160,9 @@ class Helpers {
                 Navigator.pop(context, false);
               }
             },
-            child: Text(
-              cancel ?? 'cancel'.tr,
-              style: TextStyle(
-                fontFamily: AppFonts.family,
-                color: context.colors.textMedium,
-              ),
-            ),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: context.colors.dangerBase,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
+          AppButton.dangerFilled(
+            label: confirm ?? 'exit'.tr,
             onPressed: () {
               if (onConfirm != null) {
                 onConfirm.call();
@@ -193,14 +170,6 @@ class Helpers {
                 Navigator.pop(context, true);
               }
             },
-            child: Text(
-              confirm ?? 'exit'.tr,
-              style: TextStyle(
-                fontFamily: AppFonts.family,
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
           ),
         ],
       ),

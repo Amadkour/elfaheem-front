@@ -26,7 +26,7 @@ import 'package:flutter_education_app/features/certificates/designer/certificate
 import 'package:flutter_education_app/features/certificates/studio/cert_engine_studio.dart' show openCertificateStudio;
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppAreaScope, AppButton, AppCard, AppChip, AppDashSize, AppEmpty, AppElevation, AppHero, AppHeroStat, AppListSkeleton,
+    show AppAlertDialog, AppAreaScope, AppButton, AppCard, AppChip, AppDashSize, AppEmpty, AppElevation, AppHero, AppHeroStat, AppListSkeleton,
         AppType, AppSpace, AppRadius, AppIconSize, AppBorder, AppTouch, appInk;
 import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal, AppTilt;
@@ -504,7 +504,7 @@ class _DesignCard extends StatelessWidget {
                   } else if (v == 'delete') {
                     final ok = await showDialog<bool>(
                       context: context,
-                      builder: (ctx) => AlertDialog(
+                      builder: (ctx) => AppAlertDialog(
                         title: Text('cert_delete_design_title'.tr),
                         content: Text('cert_delete_design_body'.tr),
                         actions: [
