@@ -1,5 +1,6 @@
  library;
 
+import 'package:flutter_education_app/features/profile/components/photo_source_sheet.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'package:flutter/cupertino.dart';
@@ -37,7 +38,6 @@ import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show trp;
 import 'package:flutter_education_app/core/share/external_link.dart' show openExternalLink;
 import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitTone;
-import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_kit.dart' as kit show AppHero, AppWidth;
 import 'package:flutter_education_app/design/app_header.dart' show AppHeader;
 import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
@@ -1049,83 +1049,12 @@ class _ManagedRequirementRow extends StatelessWidget {
     );
   }
 
-  void _showPicker(BuildContext context) {
-    final c = context.colors;
-    showAppModalSheet(
-      useSafeArea: true,
-      context: context,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Gallery/camera don't make sense as separate concepts on
-              // web — the browser file picker (below) already covers it.
-              if (!kIsWeb)
-                ListTile(
-                  leading: Icon(Icons.photo_library_outlined, color: c.primary),
-                  title: Text(
-                    'pick_from_gallery'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontWeight: FontWeight.w600,
-                      color: c.textDark,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    docs.pickAndUploadRequired(
-                      requiredTypeId: requirement.typeId,
-                      source: ImageSource.gallery,
-                      email: email,
-                    );
-                  },
-                ),
-              if (!kIsWeb)
-                ListTile(
-                  leading: Icon(Icons.camera_alt_outlined, color: c.accent),
-                  title: Text(
-                    'take_photo'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontWeight: FontWeight.w600,
-                      color: c.textDark,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    docs.pickAndUploadRequired(
-                      requiredTypeId: requirement.typeId,
-                      source: ImageSource.camera,
-                      email: email,
-                    );
-                  },
-                ),
-              ListTile(
-                leading: Icon(Icons.folder_open_outlined, color: c.textLight),
-                title: Text(
-                  'browse_file_pdf_or_image'.tr,
-                  style: TextStyle(
-                    fontFamily: AppFonts.display,
-                    fontWeight: FontWeight.w600,
-                    color: c.textDark,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  docs.pickAndUploadRequiredFile(
-                    requirement.typeId,
-                    email: email,
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  void _showPicker(BuildContext context) => showPhotoSourceSheet(
+        context,
+        onGallery: () => docs.pickAndUploadRequired(requiredTypeId: requirement.typeId, source: ImageSource.gallery, email: email),
+        onCamera: () => docs.pickAndUploadRequired(requiredTypeId: requirement.typeId, source: ImageSource.camera, email: email),
+        onFile: () => docs.pickAndUploadRequiredFile(requirement.typeId, email: email),
+      );
 }
 
 class _ManagedCustomDocRow extends StatelessWidget {
@@ -1249,56 +1178,11 @@ class _ManagedCustomEntryRow extends StatelessWidget {
     );
   }
 
-  void _showPicker(BuildContext context) {
-    final c = context.colors;
-    showAppModalSheet(
-      useSafeArea: true,
-      context: context,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Gallery doesn't make sense as a separate concept on web —
-              // the browser file picker (below) already covers it.
-              if (!kIsWeb)
-                ListTile(
-                  leading: Icon(Icons.photo_library_outlined, color: c.primary),
-                  title: Text(
-                    'pick_from_gallery'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontWeight: FontWeight.w600,
-                      color: c.textDark,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    docs.pickAndUploadCustom(index, email: email);
-                  },
-                ),
-              ListTile(
-                leading: Icon(Icons.folder_open_outlined, color: c.textLight),
-                title: Text(
-                  'browse_file_pdf_or_image'.tr,
-                  style: TextStyle(
-                    fontFamily: AppFonts.display,
-                    fontWeight: FontWeight.w600,
-                    color: c.textDark,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  docs.pickAndUploadCustomFile(index, email: email);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  void _showPicker(BuildContext context) => showPhotoSourceSheet(
+        context,
+        onGallery: () => docs.pickAndUploadCustom(index, email: email),
+        onFile: () => docs.pickAndUploadCustomFile(index, email: email),
+      );
 }
 
 class _StatusChip extends StatelessWidget {

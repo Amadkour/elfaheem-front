@@ -14,7 +14,7 @@ import 'admin_page.dart';
 import 'admin_models.dart';
 import 'admin_providers.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppField, AppListSkeleton, AppRefresh, AppButton, AppButtonSize, AppRoleAccent, AppCard, AppSpace, AppType, AppStatusBadge, AppTone, AppErrorState, AppUnsavedGuard, AppTouch, AppRadius, AppWidth, AppBorder, AppIconSize, appInk, appFieldDecoration, appFieldTextStyle;
+    show AppField, AppListSkeleton, AppRefresh, AppButton, AppButtonSize, AppRoleAccent, AppCard, AppSpace, AppType, AppStatusBadge, AppTone, AppErrorState, AppUnsavedGuard, AppTouch, AppRadius, AppWidth, AppBorder, AppIconSize, appInk, appFieldDecoration, appFieldTextStyle, showAppDialog;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal, AppTilt;
 import 'adm_frame.dart' show AdmLink, AdmSquare;
 import 'sup/sup_kit.dart';
@@ -759,37 +759,34 @@ const _swatches = <Color>[
 
 /// One of the swatches, or null.
 Future<Color?> _pickColour(BuildContext context) =>
-    showDialog<Color>(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: dir,
-        child: AlertDialog(
-          scrollable: true,
-          title: Text('admin_pick_a_colour'.tr),
-          content: Wrap(
-            spacing: AppSpace.xs,
-            runSpacing: AppSpace.xs,
-            children: [
-              for (final c in _swatches)
-                Semantics(
-                  button: true,
-                  label: _hexOf(c),
-                  child: InkWell(
-                    borderRadius: AppRadius.controlAll,
-                    onTap: () => Navigator.pop(ctx, c),
-                    child: Container(
-                      width: AppTouch.min,
-                      height: AppTouch.min,
-                      decoration: BoxDecoration(
-                        color: c,
-                        borderRadius: AppRadius.controlAll,
-                        border: Border.all(color: context.colors.divider, width: AppBorder.hairline),
-                      ),
+    showAppDialog<Color>(
+      context,
+      title: 'admin_pick_a_colour'.tr,
+      icon: Icons.palette_outlined,
+      body: Builder(
+        builder: (ctx) => Wrap(
+          spacing: AppSpace.xs,
+          runSpacing: AppSpace.xs,
+          children: [
+            for (final c in _swatches)
+              Semantics(
+                button: true,
+                label: _hexOf(c),
+                child: InkWell(
+                  borderRadius: AppRadius.controlAll,
+                  onTap: () => Navigator.pop(ctx, c),
+                  child: Container(
+                    width: AppTouch.min,
+                    height: AppTouch.min,
+                    decoration: BoxDecoration(
+                      color: c,
+                      borderRadius: AppRadius.controlAll,
+                      border: Border.all(color: context.colors.divider, width: AppBorder.hairline),
                     ),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );

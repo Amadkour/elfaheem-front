@@ -25,6 +25,7 @@ import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_data_table.dart' show AppRowAction;
 import 'package:flutter_education_app/design/app_tokens.dart';
+import 'package:flutter_education_app/design/app_overlays.dart' show showAppDialog;
 import 'package:flutter_education_app/design/master_detail/entity_detail_view.dart'
     show EntityDetailPart, EntityDetailView, EntityPanelAction;
 import 'package:flutter_education_app/design/master_detail/entity_panel.dart' show EntityPanelMode;
@@ -59,7 +60,6 @@ import 'admin_providers.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
     show AppAreaScope, AppCard, AppDashSize, AppEmpty, AppField, AppFieldLabel, AppHeroStat, AppListSkeleton, AppPicker, AppSearchField, AppTabItem, AppTabs, AppUnderlineTabs, AppWidth;
 import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show EngineReviewSection;
-import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode;
 
 class AdminCoursesPage extends StatelessWidget {
@@ -958,49 +958,47 @@ class _CourseDetailState extends State<_CourseDetail> {
 
   Future<void> _changeCode(int id) async {
     final ctrl = TextEditingController(text: (raw['access_code'] ?? '').toString());
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Directionality(
-          textDirection: dir,
-          child: AlertDialog(
-            scrollable: true,
-            title: Text('admin_change_access_code'.tr,
-                style: TextStyle(fontFamily: AppFonts.family)),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Field(
-                  controller: ctrl,
-                  label: 'admin_access_code_hint'.tr,
-                  keyboard: TextInputType.number,
-                ),
-                TextButton.icon(
-                  onPressed: () => setS(() => ctrl.text = _randomCode()),
-                  icon: const Icon(Icons.casino_rounded, size: 18),
-                  label: Text('admin_generate_code'.tr),
-                ),
-              ],
+    final ok = await showAppDialog<bool>(
+      context,
+      title: 'admin_change_access_code'.tr,
+      icon: Icons.key_rounded,
+      body: StatefulBuilder(
+        builder: (ctx, setS) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Field(
+              controller: ctrl,
+              label: 'admin_access_code_hint'.tr,
+              keyboard: TextInputType.number,
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text('exam_cancel'.tr),
-              ),
-              TextButton(
-                onPressed: () {
-                  if (!RegExp(r'^\d{6}$').hasMatch(ctrl.text.trim())) {
-                    toast('admin_code_6_digits'.tr, error: true);
-                    return;
-                  }
-                  Navigator.pop(ctx, true);
-                },
-                child: Text('save'.tr),
-              ),
-            ],
-          ),
+            TextButton.icon(
+              onPressed: () => setS(() => ctrl.text = _randomCode()),
+              icon: const Icon(Icons.casino_rounded, size: AppIconSize.sm),
+              label: Text('admin_generate_code'.tr),
+            ),
+          ],
         ),
       ),
+      actions: [
+        Builder(
+          builder: (ctx) => TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('exam_cancel'.tr),
+          ),
+        ),
+        Builder(
+          builder: (ctx) => FilledButton(
+            onPressed: () {
+              if (!RegExp(r'^\d{6}$').hasMatch(ctrl.text.trim())) {
+                toast('admin_code_6_digits'.tr, error: true);
+                return;
+              }
+              Navigator.pop(ctx, true);
+            },
+            child: Text('save'.tr),
+          ),
+        ),
+      ],
     );
     final code = ctrl.text.trim();
     disposeAfterRoute([ctrl]);

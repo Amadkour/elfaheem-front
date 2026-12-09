@@ -545,6 +545,8 @@ class GamesBrowseView extends StatelessWidget {
         ]);
       });
     }
+    // nothing published at all: no filters over an empty list
+    if (!loading && error == null && items.isEmpty && filters.isEmpty && difficulty == null && category == null) return body;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Row(children: [
         Expanded(

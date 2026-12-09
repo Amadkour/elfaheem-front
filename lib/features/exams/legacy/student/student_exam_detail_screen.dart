@@ -81,18 +81,7 @@ class _StudentExamDetailScreenState extends State<StudentExamDetailScreen> {
     final isScheduled =
         exam.startDate != null && exam.startDate!.isAfter(DateTime.now());
 
-    final Color accent;
-    if (isDone) {
-      accent = exam.passed == true ? c.success : context.colors.danger;
-    } else if (isScheduled) {
-      accent = context.colors.warning;
-    } else {
-      accent = c.primary;
-    }
 
-    final heroColors = isDone || isScheduled
-        ? [Color.lerp(accent, context.colors.heroShade, .35)!, accent]
-        : [context.colors.primaryDark, c.primary];
 
     final remaining = exam.computedRemainingSubmissions ?? 0;
 
@@ -101,7 +90,6 @@ class _StudentExamDetailScreenState extends State<StudentExamDetailScreen> {
         child: Column(children: [
           // ── Hero ────────────────────────────────────────────────────────
           ExamHero(
-            colors: heroColors,
             child: Column(children: [
               ExamHeroBar(
                 title: exam.courseName ?? tx('exam_exams'),

@@ -1003,7 +1003,7 @@ class _CertEngineStudioState extends State<CertEngineStudio> {
       CertTool.layers => StudioLayersPanel<LayoutElement>(
           key: ObjectKey(h.ctl),
           controller: h.ctl,
-          nameOf: (i) => i.payload.name ?? layoutKindLabel(i.payload.kind),
+          nameOf: (i) => certLayerName(i.payload),
           iconOf: (i) => layoutKindIcon(i.payload.kind),
         ),
       CertTool.page || CertTool.inspector => const SizedBox.shrink(),
@@ -1239,4 +1239,16 @@ class _CertEngineStudioState extends State<CertEngineStudio> {
       ),
     );
   }
+}
+
+/// A layer's name in the layers panel: the one the person gave it, else the wording of a text, the variable a field
+/// is bound to, else the kind ("Text", "Line"…). A name the server stored as an empty string used to draw an empty row.
+String certLayerName(LayoutElement e) {
+  final own = (e.name ?? '').trim();
+  if (own.isNotEmpty) return own;
+  final text = (e.value ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (text.isNotEmpty && (e.kind == 'text' || e.kind == 'badge')) return text.length > 28 ? '${text.substring(0, 28)}…' : text;
+  final bind = (e.bind?.field ?? '').trim();
+  if (bind.isNotEmpty && e.kind == 'field') return bind;
+  return layoutKindLabel(e.kind);
 }

@@ -35,6 +35,8 @@ import 'package:flutter_education_app/design/app_blocks.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_inputs.dart';
 import 'package:flutter_education_app/design/app_states.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show appConfirm;
+import 'package:flutter_education_app/design/app_overlays.dart' show showAppDialog;
 
 
 /// How long every admin search box waits after the LAST keystroke before it
@@ -159,135 +161,48 @@ List<Map<String, dynamic>> asMapList(dynamic v) => v is List
 
 // ── dialogs ──────────────────────────────────────────────────────────────────
 
-/// The confirm dialog's mark (54 px: a 48 px target plus its own breathing room, test/org/omr_r2_ui_test.dart).
-const double _confirmMark = AppTouch.min + AppSpace.xxs + 2;
-
+/// "Are you sure?" in the kit's paper dialog (D-612): one message, Cancel + Confirm, the danger fill when [danger].
 Future<bool> confirm(
     BuildContext context, {
       required String message,
       String? confirmLabel,
       bool danger = false,
-    }) async {
-  final c = context.colors;
-  final r = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => Directionality(
-      textDirection: dir,
-      child: AlertDialog(
-        // long messages / big text scale / 320 px: scroll inside the dialog instead of overflowing
-        scrollable: true,
-        insetPadding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.lg),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sheet)),
-        // centred: a scrollable dialog stretches its icon slot, which drew the badge as a full-width bar; the theme's
-        // primary (AdminPalette.blue is the success gradient, off-theme in most palettes)
-        icon: Center(
-          child: ServiceIcon(
-            icon: danger ? Icons.warning_amber_rounded : Icons.help_outline_rounded,
-            colors: danger ? AdminPalette.rose : [c.primaryLight, c.primary],
-            size: _confirmMark,
-          ),
-        ),
-        content: Text(message, textAlign: TextAlign.center, style: AppType.body(ctx).copyWith(height: 1.5)),
-        actionsAlignment: MainAxisAlignment.center,
-        actionsPadding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.md),
-        actions: [
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(AppSpace.xxxl * 2, AppTouch.min),
-              shape: RoundedRectangleBorder(borderRadius: AppRadius.controlAll),
-              side: BorderSide(color: c.divider),
-            ),
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text('exam_cancel'.tr, style: AppType.label(ctx).copyWith(color: c.textMedium)),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(AppSpace.xxxl * 2, AppTouch.min),
-              shape: RoundedRectangleBorder(borderRadius: AppRadius.controlAll),
-              backgroundColor: danger ? c.danger : c.primaryFill,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(confirmLabel ?? 'confirm'.tr,
-                style: AppType.label(ctx).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
-          ),
-        ],
-      ),
-    ),
-  );
-  return r ?? false;
-}
+    }) =>
+    appConfirm(context, message: message, danger: danger, confirmLabel: confirmLabel);
 
+/// A one-field question in the kit's paper dialog: the answer (trimmed), or null when cancelled.
 Future<String?> askText(
     BuildContext context, {
       required String title,
       String? hint,
       bool multiline = false,
-    }) {
-  return showDialog<String>(
-    context: context,
-    builder: (_) => _AskTextDialog(
+    }) async {
+  final ctrl = TextEditingController();
+  try {
+    return await showAppDialog<String>(
+      context,
       title: title,
-      hint: hint,
-      multiline: multiline,
-    ),
-  );
-}
-
-/// The controller lives in this State, so it is disposed only after the dialog's
-/// closing animation has finished (disposing right after showDialog returns
-/// caused "TextEditingController was used after being disposed").
-class _AskTextDialog extends StatefulWidget {
-  const _AskTextDialog({
-    required this.title,
-    required this.hint,
-    required this.multiline,
-  });
-
-  final String title;
-  final String? hint;
-  final bool multiline;
-
-  @override
-  State<_AskTextDialog> createState() => _AskTextDialogState();
-}
-
-class _AskTextDialogState extends State<_AskTextDialog> {
-  final _ctrl = TextEditingController();
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: dir,
-      child: AlertDialog(
-        scrollable: true,
-        insetPadding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.lg),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sheet)),
-        title: Text(widget.title, style: AppType.headline(context)),
-        content: TextField(
-          controller: _ctrl,
+      body: Builder(
+        builder: (ctx) => TextField(
+          controller: ctrl,
           autofocus: true,
-          maxLines: widget.multiline ? 4 : 1,
+          maxLines: multiline ? 4 : 1,
           // Enter answers (a multi-line box: Ctrl+Enter on web / desktop, design/app_keyboard.dart)
-          onSubmitted: (_) => Navigator.pop(context, _ctrl.text.trim()),
-          style: appFieldTextStyle(context),
-          decoration: appFieldDecoration(context, hint: widget.hint),
+          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+          style: appFieldTextStyle(ctx),
+          decoration: appFieldDecoration(ctx, hint: hint),
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text('exam_cancel'.tr)),
-          TextButton(
-              onPressed: () => Navigator.pop(context, _ctrl.text.trim()),
-              child: Text('admin_ok'.tr)),
-        ],
       ),
+      actions: [
+        Builder(builder: (ctx) => TextButton(onPressed: () => Navigator.pop(ctx), child: Text('exam_cancel'.tr))),
+        Builder(
+            builder: (ctx) => FilledButton(
+                onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text('admin_ok'.tr))),
+      ],
     );
+  } finally {
+    // the closing animation still reads the field: dispose after it
+    Future<void>.delayed(const Duration(milliseconds: 400), ctrl.dispose);
   }
 }
 

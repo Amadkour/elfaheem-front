@@ -304,20 +304,14 @@ class _ShowMore extends StatelessWidget {
       );
 }
 
-/// The teacher has no public course yet: one calm line in a hairline card.
+/// The teacher has no public course yet: one calm line (the page's card is around it).
 class _CoursesEmpty extends StatelessWidget {
   const _CoursesEmpty();
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.lg),
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        borderRadius: AppRadius.cardAll,
-        border: Border.all(color: c.divider, width: AppBorder.hairline),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         const AppStatePlate(icon: Icons.menu_book_rounded, size: AppTouch.min * 2),
         const SizedBox(height: AppSpace.sm),

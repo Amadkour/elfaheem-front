@@ -333,7 +333,7 @@ Future<void> openOrgCoursesOf(BuildContext context, List<CourseScopeCount> holdi
               icon: Icons.account_balance_rounded,
               color: h.org!.argb != null ? Color(h.org!.argb!) : c.primary,
               title: h.org!.name,
-              subtitle: countText(h.count, ar1: 'كورس واحد', ar2: 'كورسان', arFew: '{n} كورسات', arMany: '{n} كورسًا',
+              subtitle: countText(h.count, ar1: 'دورة واحدة', ar2: 'دورتان', arFew: '{n} دورات', arMany: '{n} دورةً',
                   en1: '1 course', en: '{n} courses'),
               onTap: () {
                 Navigator.pop(ctx);

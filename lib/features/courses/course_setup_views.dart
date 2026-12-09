@@ -40,7 +40,7 @@ IconData _deliveryIcon(String mode) => switch (mode) {
     };
 
 /// The bilingual text of the server's 422 `course_area_required`.
-String courseAreaRequiredText() => _t('اختر المحافظة أو المنطقة للكورس الحضوري', 'Pick the area for an in-person course');
+String courseAreaRequiredText() => _t('اختر المحافظة أو المنطقة للدورة الحضورية', 'Pick the area for an in-person course');
 
 /// A 48 px pill that is selected or not.
 class _Pick extends StatelessWidget {
@@ -398,7 +398,7 @@ class CourseProgramKindField extends StatelessWidget {
           enabled: !locked,
           decoration: InputDecoration(labelText: _t('نوع البرنامج', 'Program type')),
           items: [
-            DropdownMenuItem(value: 'course', child: Text(_t('كورس', 'Course'))),
+            DropdownMenuItem(value: 'course', child: Text(_t('دورة', 'Course'))),
             DropdownMenuItem(value: 'quran', child: Text(_t('برنامج تحفيظ قرآن', 'Quran program'))),
           ],
           onChanged: locked ? null : (v) => onChanged(v ?? 'course'),
@@ -406,7 +406,7 @@ class CourseProgramKindField extends StatelessWidget {
         const SizedBox(height: AppSpace.xs),
         Text(
           locked
-              ? _t('لا يمكن تغيير النوع بعد تسجيل طلاب في الكورس', 'The type cannot change once the course has students')
+              ? _t('لا يمكن تغيير النوع بعد تسجيل طلاب في الدورة', 'The type cannot change once the course has students')
               : _t('برنامج القرآن يظهر في قائمة معلمي القرآن، وتنطبق عليه قواعد الحجز',
                   'A Quran program is listed under the Quran teachers, and its booking rules apply'),
           style: AppType.meta(context),
@@ -437,7 +437,7 @@ class CourseSetupLoadError extends StatelessWidget {
             Icon(Icons.error_outline_rounded, size: AppIconSize.sm, color: c.danger),
             const SizedBox(width: AppSpace.xs),
             Flexible(
-              child: Text(_t('تعذّر تحميل «لمن هذا الكورس وأين».', 'Could not load "Who it\'s for / Where".'),
+              child: Text(_t('تعذّر تحميل «لمن هذا الدورة وأين».', 'Could not load "Who it\'s for / Where".'),
                   style: AppType.meta(context).copyWith(color: c.danger)),
             ),
           ]),
@@ -461,7 +461,7 @@ class CourseWhoWhereBlock extends StatelessWidget {
     final area = setup.area;
     final where = area == null ? null : [area.name, if (area.parent != null) area.parent!.name].join(_t('، ', ', '));
     return CourseInfoSection(
-      title: _t("لمن هذا الكورس وأين", "Who it's for / Where"),
+      title: _t("لمن هذا الدورة وأين", "Who it's for / Where"),
       icon: Icons.groups_2_outlined,
       children: [
         if (setup.targets.isNotEmpty)

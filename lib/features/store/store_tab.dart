@@ -386,7 +386,7 @@ class StoreBrowseView extends StatelessWidget {
   Future<void> _pickCategory(BuildContext context) async {
     final picked = await showAppSheet<int>(
       context,
-      (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      (ctx) => AppSheetContent(title: t('القسم', 'Section'), icon: Icons.category_outlined, children: [
         for (final (id, name) in [(0, 's7m_store_all_sections'.tr), for (final c in categories) (c.id, c.name)])
           ListTile(
             key: ValueKey('store.category.$id'),

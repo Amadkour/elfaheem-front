@@ -141,7 +141,6 @@ class EduCountryPicker extends StatelessWidget {
         AppFieldLabel(label ?? _t('الدولة', 'Country')),
         AppDropdown<String>(
           value: countries.containsKey(value) ? value : null,
-          decoration: InputDecoration(labelText: label ?? _t('الدولة', 'Country')),
           items: [for (final e in countries.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
           onChanged: (v) {
             if (v != null) onChanged(v);

@@ -125,7 +125,7 @@ class MeetingLinkCard extends StatelessWidget {
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
           AppStatusBadge(label: statusLabel, tone: tone, dot: live, dense: true),
           AppStatusBadge(
-            label: i.isMeeting ? t('اجتماع', 'Meeting') : t('حصة كورس', 'Course session'),
+            label: i.isMeeting ? t('اجتماع', 'Meeting') : t('حصة دورة', 'Course session'),
             tone: AppTone.neutral,
             dense: true,
           ),
@@ -152,7 +152,7 @@ class MeetingLinkCard extends StatelessWidget {
                     )
                   : AppButton.secondary(
                       key: ValueKey('links.open.${i.key}'),
-                      label: i.isMeeting ? t('التفاصيل', 'Details') : t('فتح الكورس', 'Open course'),
+                      label: i.isMeeting ? t('التفاصيل', 'Details') : t('فتح الدورة', 'Open course'),
                       icon: i.isMeeting ? Icons.event_note_rounded : Icons.school_rounded,
                       size: AppButtonSize.sm,
                       onPressed: onOpen,

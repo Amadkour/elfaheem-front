@@ -291,7 +291,10 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
     final buy = !phone && w.primaryLabel != null && w.onPrimary != null
         ? AppButton.hot(label: w.primaryLabel!, trailingIcon: Icons.arrow_forward_rounded, size: AppButtonSize.lg, onPressed: w.onPrimary)
         : null;
-    if (price == null && preview == null && buy == null && w.notes.isEmpty) return const SizedBox.shrink();
+    if (price == null && preview == null && buy == null) {
+      // only notes (the transfer-status banner, which draws nothing most of the time): never an empty white card
+      return w.notes.isEmpty ? const SizedBox.shrink() : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: w.notes);
+    }
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (phone) ...[

@@ -394,7 +394,7 @@ const _actions = ['view', 'insert', 'update', 'delete'];
 
 Future<void> _permissions(BuildContext context, OrgMembersProvider p, Map<String, dynamic> row) async {
   final modLabel = {
-    'courses': t('الكورسات', 'Courses'),
+    'courses': t('الدورات', 'Courses'),
     'students': t('الطلاب', 'Students'),
     'teachers': t('المدرسون', 'Teachers'),
     'staff': t('الهيئة المعاونة', 'Staff'),

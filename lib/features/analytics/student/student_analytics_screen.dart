@@ -172,7 +172,8 @@ class _StudentAnalyticsViewState extends State<_StudentAnalyticsView> with Autom
 
     final Widget body;
     if (prov.loading && !prov.loadedOnce) {
-      body = const AnSummarySkeleton();
+      // the new design while it loads: the hero as it will be, a list skeleton on the card (no peach block)
+      body = _withHeader(prov, const AppListSkeleton(items: 4));
     } else if (prov.error != null && prov.courses.isEmpty) {
       body = _withHeader(prov, AppErrorState(message: prov.error!, onRetry: prov.loadCourses));
     } else if (prov.courses.isEmpty) {

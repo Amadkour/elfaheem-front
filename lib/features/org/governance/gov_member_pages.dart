@@ -348,16 +348,12 @@ class _GovSubmitPageState extends State<GovSubmitPage> {
     }
     final m = asMap(r.data);
     final ref = '${m['ref'] ?? ''}';
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.block)),
-        icon: Icon(Icons.check_circle_rounded, color: ctx.colors.success, size: AppIconSize.hero),
-        title: Text(t('أُرسلت', 'Sent'), style: AppType.section(ctx)),
-        content: Text('${m['message'] ?? t('استلمت الجهة معاملتك وسيصلك إشعار بكل تحديث', 'The entity received your item; you will be notified of every update')}\n\n${t('رقم المرجع', 'Reference')}: $ref',
-            textAlign: TextAlign.center, style: AppType.row(ctx).copyWith(height: 1.5)),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('حسناً', 'OK')))],
-      ),
+    await showAppDialog<void>(
+      context,
+      title: t('أُرسلت', 'Sent'),
+      icon: Icons.check_circle_rounded,
+      body: Text('${m['message'] ?? t('استلمت الجهة معاملتك وسيصلك إشعار بكل تحديث', 'The entity received your item; you will be notified of every update')}\n\n${t('رقم المرجع', 'Reference')}: $ref'),
+      actions: [AppButton.primary(label: t('حسناً', 'OK'), onPressed: () => Navigator.pop(context))],
     );
     if (!mounted) return;
     final formId = _category?.formId;

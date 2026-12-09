@@ -722,7 +722,7 @@
     "ar": "مجاني"
   },
   "paid": {
-    "en": "Payed",
+    "en": "Paid",
     "ar": "مدفوع"
   },
   "teaching_style": {
@@ -30756,8 +30756,8 @@
   "hub_shooter_run_sem": {"en": "Right in a row: {a} of {b} for the next gun", "ar": "إجابات صحيحة متتالية: {a} من {b} للمدفع التالي"},
   "hub_shooter_shield_on": {"en": "Shield on", "ar": "الدرع معك"},
   "hub_shooter_slow_on": {"en": "Slow time: {n} s", "ar": "وقت بطيء: {n} ث"},
-  "hub_shooter_kept_2": {"en": "Well done! The twin guns are yours in every round", "ar": "أحسنت! صار المدفعان معك في كل جولة"},
-  "hub_shooter_kept_3": {"en": "Well done! The triple guns are yours in every round", "ar": "أحسنت! صارت المدافع الثلاثة معك في كل جولة"},
+  "hub_shooter_kept_2": {"en": "Well done! The twin guns are yours in every round", "ar": "أحسنت! أصبح المدفعان معك في كل جولة"},
+  "hub_shooter_kept_3": {"en": "Well done! The triple guns are yours in every round", "ar": "أحسنت! أصبحت المدافع الثلاثة معك في كل جولة"},
   "hub_missed_title": {"en": "What you missed", "ar": "ما فاتك"},
   "hub_missed_sub": {"en": "Look at your answer and the right one, so you remember it next time.", "ar": "راجع إجابتك والإجابة الصحيحة لتتذكرها في المرة القادمة."},
   "hub_missed_yours": {"en": "Your answer", "ar": "إجابتك"},
@@ -31360,5 +31360,6 @@
   "left_cmp_drop": {"en": "Press to pick a picture or a file", "ar": "اضغط لاختيار صورة أو ملف"},
   "left_cmp_drop_web": {"en": "Press to pick files", "ar": "اضغط لاختيار الملفات"},
   "hub_games_effects": {"en": "Sound effects", "ar": "المؤثرات الصوتية"},
-  "hub_games_music": {"en": "Music", "ar": "الموسيقى"}
+  "hub_games_music": {"en": "Music", "ar": "الموسيقى"},
+  "sc_chat_staff_hint": {"en": "Write an announcement to the course students...", "ar": "اكتب إعلانًا لطلاب الدورة..."}
 }

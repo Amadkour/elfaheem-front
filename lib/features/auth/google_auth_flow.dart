@@ -36,6 +36,7 @@ import 'auth_widgets.dart';
 import '../../design/app_charts.dart' show appInk;
 import '../../design/app_motion_kit.dart' show AppEase, AppPressScale;
 import '../../design/app_tokens.dart';
+import '../../design/app_kit.dart' show AppAvatar;
 import 'verified_screen.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 
@@ -711,12 +712,12 @@ const _roleMeta = {
   'student': _RoleMeta(
     Icons.school_rounded,
     'Join live sessions, courses and exams',
-    'احضر الحصص المباشرة والكورسات والاختبارات',
+    'احضر الحصص المباشرة والدورات والاختبارات',
   ),
   'teacher': _RoleMeta(
     Icons.cast_for_education_rounded,
     'Teach, publish courses and grow your audience',
-    'درّس وانشر كورساتك وابنِ جمهورك',
+    'درّس وانشر دوراتك وابنِ جمهورك',
   ),
   'parent': _RoleMeta(
     Icons.family_restroom_rounded,
@@ -1042,20 +1043,7 @@ class _IdentityChip extends StatelessWidget {
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 17,
-            backgroundColor: c.primaryFill.withValues(alpha: 0.14),
-            child: Text(
-              shown.isEmpty
-                  ? '?'
-                  : String.fromCharCode(shown.runes.first).toUpperCase(),
-              style: TextStyle(
-                fontFamily: AppFonts.family,
-                fontWeight: FontWeight.w800,
-                color: c.primary,
-              ),
-            ),
-          ),
+          AppAvatar(name: shown, size: 34),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

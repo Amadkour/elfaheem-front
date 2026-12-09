@@ -87,7 +87,7 @@ class _HomeTabsBarState extends State<HomeTabsBar> {
                 index: homeTab.value,
                 onChanged: (i) => homeTab.value = i,
                 items: [
-                  AppTabItem(t('كورساتي', 'My courses'), icon: Icons.auto_stories_rounded),
+                  AppTabItem(t('دوراتي', 'My courses'), icon: Icons.auto_stories_rounded),
                   AppTabItem(org.isEmpty ? t('مؤسستي', 'My organization') : orgNameOf(org), icon: Icons.account_balance_rounded),
                 ],
               ),

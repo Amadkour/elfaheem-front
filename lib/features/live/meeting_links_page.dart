@@ -159,7 +159,7 @@ class _MeetingLinksPageState extends State<MeetingLinksPage> {
   void _share(MeetingLinkItem i) => shareAppLink(context, i.link,
       title: i.title,
       subtitle: [if (i.startsAt != null) AppTime.dateTime(i.startsAt!), ?i.subtitle].join(' · '),
-      hint: t('يفتحه المدعوون وطلاب الكورس بعد تسجيل الدخول. للضيوف بلا حساب استخدم رابط الضيوف.',
+      hint: t('يفتحه المدعوون وطلاب الدورة بعد تسجيل الدخول. للضيوف بلا حساب استخدم رابط الضيوف.',
           'Invitees and course students open it after signing in. For guests without an account, use the guest link.'));
 
   void _shareGuest(MeetingLinkItem i) => showAppShareSheet(context,

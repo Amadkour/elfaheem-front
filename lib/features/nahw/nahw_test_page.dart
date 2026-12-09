@@ -184,6 +184,7 @@ class NahwTestIntro extends StatelessWidget {
             Semantics(liveRegion: true, child: Text(error!, style: AppType.body(context).copyWith(color: c.danger))),
             AppSpace.gapSm,
           ],
+          AppSpace.gapXs,
           AppButton.hot(
             key: const ValueKey('nahw.test.start'),
             label: (error == null ? 'nh_test_start' : 'nh_retry').tr,

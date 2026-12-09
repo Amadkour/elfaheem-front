@@ -383,11 +383,11 @@ class StudentMyProfileFrame extends StatelessWidget {
 String profileSectionLabel(String key) => switch (key) {
       'bio' => t('النبذة', 'About'),
       'stats' => t('الأرقام (الطلاب، الساعات، التقييم…)', 'Figures (students, hours, rating…)'),
-      'courses' => t('الكورسات والأكثر انضماماً', 'Courses and most joined'),
+      'courses' => t('الدورات والأكثر انضماماً', 'Courses and most joined'),
       'growth' => t('نمو الطلاب على 12 شهراً', 'Student growth over 12 months'),
       'reviews' => t('التقييمات', 'Ratings'),
       'learning' => t('ملخص التعلّم (المواظبة، المكتمل، الشهادات)', 'Learning summary (streak, completed, certificates)'),
-      'completed_courses' => t('الكورسات التي أكملتها', 'Courses I completed'),
+      'completed_courses' => t('الدورات التي أكملتها', 'Courses I completed'),
       _ => key,
     };
 
