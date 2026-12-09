@@ -31360,5 +31360,6 @@
   "left_cmp_drop": {"en": "Press to pick a picture or a file", "ar": "اضغط لاختيار صورة أو ملف"},
   "left_cmp_drop_web": {"en": "Press to pick files", "ar": "اضغط لاختيار الملفات"},
   "hub_games_effects": {"en": "Sound effects", "ar": "المؤثرات الصوتية"},
-  "hub_games_music": {"en": "Music", "ar": "الموسيقى"}
+  "hub_games_music": {"en": "Music", "ar": "الموسيقى"},
+  "sc_chat_staff_hint": {"en": "Write an announcement to the course students...", "ar": "اكتب إعلانًا لطلاب الدورة..."}
 }
