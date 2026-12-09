@@ -16,6 +16,7 @@ import 'package:flutter_education_app/features/home/student/home_sections.dart';
 import 'package:flutter_education_app/features/home/student/library_cabinet_page.dart';
 import 'package:flutter_education_app/features/home/student/schedule/day_card.dart';
 import 'package:flutter_education_app/features/notebook/notebooks_page.dart';
+import 'package:flutter_education_app/features/store/manage/store_manage_api.dart' show storeKindLabel;
 import 'package:flutter_education_app/features/store/store_shelf.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -72,6 +73,8 @@ Widget _page() {
       HomeExploreGrid(courses: hv2Explore, onOpen: (_) {}, onAll: () {}),
       const SizedBox(height: 24),
       HomeSubjectBadges(categories: hv2Subjects(), onOpen: (_) {}, onAll: () {}),
+      const SizedBox(height: 24),
+      HomeBooksRow(books: hv2Books, kindLabel: storeKindLabel, onOpen: (_) {}, onMore: () {}),
     ]),
   );
 }
@@ -108,5 +111,5 @@ void main() {
   late StorageService storage;
   setUpAll(() async => storage = await kitGoldenSetUp());
   testWidgets('more', (t) => kitRender(t, 'hv2_more', _more, storage: storage, sizes: const [Size(390, 1500), Size(1360, 1300)], langs: const ['ar'], modes: const [false]));
-  testWidgets('sections', (t) => kitRender(t, 'hv2_sections', _page, storage: storage, sizes: const [Size(390, 2300), Size(1360, 1900)], langs: const ['ar'], modes: const [false]));
+  testWidgets('sections', (t) => kitRender(t, 'hv2_sections', _page, storage: storage, sizes: const [Size(390, 2650), Size(1360, 2200)], langs: const ['ar'], modes: const [false]));
 }

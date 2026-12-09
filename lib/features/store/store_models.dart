@@ -53,8 +53,8 @@ String storeText(String ar, String en) {
   return a.trim().isNotEmpty ? a : b;
 }
 
-/// The item kinds (`ebook | summary | notes | other`).
-const storeKinds = ['ebook', 'summary', 'notes', 'other'];
+/// The item kinds (`ebook | summary | revision | booklet | reference | exams | notes | other`).
+const storeKinds = ['ebook', 'summary', 'revision', 'booklet', 'reference', 'exams', 'notes', 'other'];
 
 class StorePrice {
   const StorePrice({

@@ -448,13 +448,10 @@ class _FigurePainter extends CustomPainter {
 //  Explore other courses
 // ════════════════════════════════════════════════════════════════════════════
 
-/// One poster (plain values).
+/// One course of "Explore other courses" (plain values). No price: the home shows none, the course's page does.
 class HomeExploreItem {
-  const HomeExploreItem({required this.name, required this.price, this.teacher = '', this.lessons = 0});
+  const HomeExploreItem({required this.name, this.teacher = '', this.lessons = 0});
   final String name, teacher;
-
-  /// The price as the page shows it everywhere (coursePriceLabel).
-  final String price;
   final int lessons;
 }
 
@@ -463,7 +460,7 @@ class HomeExploreGrid extends StatelessWidget {
 
   final List<HomeExploreItem> courses;
 
-  /// The poster's place in [courses].
+  /// The card's place in [courses].
   final ValueChanged<int> onOpen;
   final VoidCallback? onAll;
 
@@ -476,17 +473,33 @@ class HomeExploreGrid extends StatelessWidget {
       LayoutBuilder(builder: (context, box) {
         final cols = box.maxWidth >= 900 ? 4 : 2;
         final shown = courses.take(cols * (cols == 4 ? 1 : 2)).toList();
-        final w = (box.maxWidth - AppSpace.sm * (cols - 1)) / cols;
-        return Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
-          for (final (i, x) in shown.indexed) SizedBox(width: w, child: _Poster(course: x, onTap: () => onOpen(i))),
+        // rows of equal height: a two-line name next to a short one
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          for (var r = 0; r * cols < shown.length; r++) ...[
+            if (r > 0) const SizedBox(height: AppSpace.sm),
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = 0; i < cols; i++) ...[
+                  if (i > 0) const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: r * cols + i < shown.length
+                        ? _CourseTicket(course: shown[r * cols + i], onTap: () => onOpen(r * cols + i))
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ]),
+            ),
+          ],
         ]);
       }),
     ]);
   }
 }
 
-class _Poster extends StatelessWidget {
-  const _Poster({required this.course, required this.onTap});
+/// One course to explore: a paper card under a band of the subject's colour that carries the subject's sign and the
+/// number of lessons; then the name (two lines), who teaches it, and the way in.
+class _CourseTicket extends StatelessWidget {
+  const _CourseTicket({required this.course, required this.onTap});
   final HomeExploreItem course;
   final VoidCallback onTap;
 
@@ -495,61 +508,76 @@ class _Poster extends StatelessWidget {
     final c = context.colors;
     final name = course.name;
     final s = c.kit.subject(courseToneKeyOf(courseSubjectKeyOf(name), seed: name));
-    final fill = s.tone.color;
-    final ink = appInkOnFill(context, fill);
-    final price = course.price;
-    final who = [
-      if (course.teacher.trim().isNotEmpty) course.teacher.trim(),
-      if (course.lessons > 0) countText(course.lessons, ar1: 'درس واحد', ar2: 'درسان', arFew: '{n} دروس', arMany: '{n} درسًا', en1: '1 lesson', en: '{n} lessons'),
-    ].join(' · ');
+    final tone = s.tone.color;
+    final ink = appInkOnFill(context, tone);
+    final teacher = course.teacher.trim();
+    final lessons = course.lessons > 0
+        ? countText(course.lessons, ar1: 'درس واحد', ar2: 'درسان', arFew: '{n} دروس', arMany: '{n} درسًا', en1: '1 lesson', en: '{n} lessons')
+        : '';
     return MergeSemantics(
       child: Semantics(
         button: true,
-        label: [name, if (who.isNotEmpty) who, price].join(', '),
+        label: [name, if (teacher.isNotEmpty) teacher, if (lessons.isNotEmpty) lessons].join(', '),
         child: Material(
-          color: fill,
-          borderRadius: BorderRadius.circular(AppRadius.card),
+          color: c.cardBg,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card), side: BorderSide(color: c.divider)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
             child: ExcludeSemantics(
-              child: Stack(children: [
-                // one quiet circle in the corner: the poster's only ornament
-                PositionedDirectional(
-                  top: -StuHome.posterDot * .35,
-                  end: -StuHome.posterDot * .28,
-                  child: Container(
-                    width: StuHome.posterDot,
-                    height: StuHome.posterDot,
-                    decoration: BoxDecoration(color: ink.withValues(alpha: .09), shape: BoxShape.circle),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                // the band: the subject's colour from light to full, its sign large and faint at the end
+                Container(
+                  constraints: const BoxConstraints(minHeight: StuHome.ticketBand),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.centerStart,
+                      end: AlignmentDirectional.centerEnd,
+                      colors: [tone, Color.alphaBlend(c.textDark.withValues(alpha: .22), tone)],
+                    ),
                   ),
-                ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: StuHome.posterMinH),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpace.sm),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.tileTitle(context).copyWith(color: ink)),
-                      if (who.isNotEmpty)
-                        Text(who, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.agendaSub(context).copyWith(color: ink)),
-                      const SizedBox(height: AppSpace.md),
-                      Row(children: [
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-                              decoration: ShapeDecoration(color: c.cardBg, shape: const StadiumBorder()),
-                              child: Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: c.textDark)),
-                            ),
+                  child: Row(children: [
+                    Container(
+                      width: StuHome.ticketSign,
+                      height: StuHome.ticketSign,
+                      decoration: BoxDecoration(color: ink.withValues(alpha: .16), borderRadius: BorderRadius.circular(AppRadius.glyph)),
+                      child: Icon(subjectNameIcon(name), size: AppIconSize.md, color: ink),
+                    ),
+                    const SizedBox(width: AppSpace.xs),
+                    if (lessons.isNotEmpty)
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.hair),
+                            decoration: ShapeDecoration(color: ink.withValues(alpha: .16), shape: const StadiumBorder()),
+                            child: Text(lessons, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: ink)),
                           ),
+                        ),
+                      ),
+                  ]),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.sm),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.tileTitle(context).copyWith(color: c.textDark)),
+                      const SizedBox(height: AppSpace.xxs),
+                      Row(children: [
+                        if (teacher.isNotEmpty) ...[
+                          Icon(Icons.person_outline_rounded, size: AppIconSize.xs, color: c.textMedium),
+                          const SizedBox(width: AppSpace.hair),
+                        ],
+                        Expanded(
+                          child: Text(teacher, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.agendaSub(context).copyWith(color: c.textMedium)),
                         ),
                         const SizedBox(width: AppSpace.xs),
                         Container(
                           width: StuHome.posterArrow,
                           height: StuHome.posterArrow,
-                          decoration: BoxDecoration(color: ink.withValues(alpha: .2), shape: BoxShape.circle),
-                          child: Icon(Icons.chevron_right_rounded, size: AppIconSize.sm, color: ink),
+                          decoration: BoxDecoration(color: Color.alphaBlend(tone.withValues(alpha: .16), c.cardBg), shape: BoxShape.circle),
+                          child: Icon(Icons.chevron_right_rounded, size: AppIconSize.sm, color: s.tone.ink),
                         ),
                       ]),
                     ]),
@@ -562,6 +590,240 @@ class _Poster extends StatelessWidget {
       ),
     );
   }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  Books
+// ════════════════════════════════════════════════════════════════════════════
+
+/// One book of the home's "Books" row (plain values; no price: the home shows none).
+class HomeBookItem {
+  const HomeBookItem({required this.id, required this.kind, required this.title, this.author = '', this.subject = '', this.grade = ''});
+
+  /// From /me/home's `store_books` entry.
+  factory HomeBookItem.fromHome(Map<String, dynamic> j) {
+    String str(Object? v) => v is String ? v.trim() : '';
+    final ar = str(j['title_ar']), en = str(j['title_en']);
+    return HomeBookItem(
+      id: j['id'] is num ? (j['id'] as num).toInt() : 0,
+      kind: str(j['kind']),
+      title: AppConfig.lang == 'ar' ? (ar.isNotEmpty ? ar : en) : (en.isNotEmpty ? en : ar),
+      author: str(j['owner_name']),
+      subject: str(j['subject_name']),
+      grade: str(j['grade_name']),
+    );
+  }
+
+  final int id;
+  final String kind, title, author, subject, grade;
+}
+
+/// A kind's sign and the subject tone that colours its books: every kind has its own.
+({IconData icon, String tone}) homeBookKind(String kind) => switch (kind) {
+      'summary' => (icon: Icons.summarize_rounded, tone: 'math'),
+      'revision' => (icon: Icons.published_with_changes_rounded, tone: 'physics'),
+      'booklet' => (icon: Icons.auto_stories_rounded, tone: 'bio'),
+      'reference' => (icon: Icons.local_library_rounded, tone: 'quran'),
+      'exams' => (icon: Icons.quiz_rounded, tone: 'chem'),
+      'notes' => (icon: Icons.sticky_note_2_rounded, tone: 'code'),
+      'ebook' => (icon: Icons.menu_book_rounded, tone: 'arabic'),
+      _ => (icon: Icons.description_rounded, tone: 'english'),
+    };
+
+/// "Books" under the subjects: the books of the store to discover, each a tilted cover that carries its kind (a
+/// medal with the kind's sign), its name, its writer and its subject or grade. A row that scrolls sideways; "More"
+/// opens the store, a book opens its page (where it is bought).
+class HomeBooksRow extends StatelessWidget {
+  const HomeBooksRow({super.key, required this.books, required this.kindLabel, required this.onOpen, this.onMore});
+
+  final List<HomeBookItem> books;
+
+  /// The kind's name ("Summary", "Revision" …).
+  final String Function(String kind) kindLabel;
+  final ValueChanged<HomeBookItem> onOpen;
+  final VoidCallback? onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    if (books.isEmpty) return const SizedBox.shrink();
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      _SectionHead(title: 'hv2_books_title'.tr, link: 'hv2_books_more'.tr, onLink: onMore, linkKey: const ValueKey('home.books.more')),
+      SizedBox(
+        // the covers lean, so the row keeps room above and below them
+        height: StuHome.bookCoverH * scale + 2 * StuHome.bookLean,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          padding: const EdgeInsets.symmetric(vertical: StuHome.bookLean, horizontal: AppSpace.xs),
+          itemCount: books.length,
+          separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
+          itemBuilder: (context, i) => Transform.rotate(
+            // each cover leans its own way, as books left on a table do
+            angle: const [-.07, .05, -.04, .06][i % 4],
+            child: _BookCover(book: books[i], kind: kindLabel(books[i].kind), width: StuHome.bookCoverW * scale, onTap: () => onOpen(books[i])),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _BookCover extends StatelessWidget {
+  const _BookCover({required this.book, required this.kind, required this.width, required this.onTap});
+  final HomeBookItem book;
+  final String kind;
+  final double width;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = homeBookKind(book.kind);
+    final tone = c.kit.subject(k.tone).tone.color;
+    final deep = Color.alphaBlend(c.textDark.withValues(alpha: .30), tone);
+    final ink = appInkOnFill(context, deep);
+    final where = [book.subject, book.grade].where((x) => x.isNotEmpty).join(AppConfig.lang == 'ar' ? '، ' : ', ');
+    final by = book.author.isEmpty ? '' : 'hv2_books_by'.tr.replaceAll('{name}', book.author);
+    const r = BorderRadiusDirectional.only(
+        topStart: Radius.circular(4), bottomStart: Radius.circular(4), topEnd: Radius.circular(12), bottomEnd: Radius.circular(12));
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        label: [kind, book.title, if (by.isNotEmpty) by, if (where.isNotEmpty) where].join(', '),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: r,
+            boxShadow: [
+              BoxShadow(color: c.textDark.withValues(alpha: .20), offset: const Offset(0, 8), blurRadius: 14, spreadRadius: -4),
+              BoxShadow(color: c.textDark.withValues(alpha: .14), offset: const Offset(0, 2), blurRadius: 3),
+            ],
+          ),
+          child: Material(
+            color: tone,
+            borderRadius: r,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: ValueKey('home.books.${book.id}'),
+              onTap: onTap,
+              child: ExcludeSemantics(
+                child: SizedBox(
+                  width: width,
+                  child: Stack(children: [
+                    // the cover's colour from light to deep, and the binding's fold along the spine side
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [tone, deep]),
+                        ),
+                      ),
+                    ),
+                    PositionedDirectional(
+                      top: 0,
+                      bottom: 0,
+                      start: 0,
+                      width: StuHome.bookFold,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: AlignmentDirectional.centerStart,
+                            end: AlignmentDirectional.centerEnd,
+                            colors: [c.textDark.withValues(alpha: .34), c.textDark.withValues(alpha: 0), c.onHero.withValues(alpha: .18), c.onHero.withValues(alpha: 0)],
+                            stops: const [0, .55, .7, 1],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(StuHome.bookFold + AppSpace.xxs, AppSpace.xs, AppSpace.xs, AppSpace.xs),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        // the kind: its medal and its name
+                        Row(children: [
+                          _KindMedal(icon: k.icon, tone: tone, paper: c.cardBg, ink: c.kit.subject(k.tone).tone.ink),
+                          const SizedBox(width: AppSpace.xxs),
+                          Expanded(
+                            child: Text(kind,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: StuHomeType.tag(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
+                          ),
+                        ]),
+                        Expanded(
+                          child: Center(
+                            child: AppFitText(book.title,
+                                style: StuHomeType.tileTitle(context).copyWith(color: ink), min: 9, max: 16, maxLines: 3),
+                          ),
+                        ),
+                        Container(height: AppBorder.hairline, color: ink.withValues(alpha: .35)),
+                        const SizedBox(height: AppSpace.xxs),
+                        if (by.isNotEmpty)
+                          Text(by, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: ink)),
+                        if (where.isNotEmpty)
+                          Text(where,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: StuHomeType.tag(context).copyWith(color: ink, fontWeight: FontWeight.w400)),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A kind's logo: a paper medal with a scalloped edge and the kind's sign in its colour.
+class _KindMedal extends StatelessWidget {
+  const _KindMedal({required this.icon, required this.tone, required this.paper, required this.ink});
+  final IconData icon;
+  final Color tone, paper, ink;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: StuHome.bookMedal,
+        child: CustomPaint(
+          painter: _MedalPainter(paper: paper, ring: tone, shadow: context.colors.textDark.withValues(alpha: .28)),
+          child: Center(child: Icon(icon, size: StuHome.bookMedal * .52, color: ink)),
+        ),
+      );
+}
+
+class _MedalPainter extends CustomPainter {
+  _MedalPainter({required this.paper, required this.ring, required this.shadow});
+  final Color paper, ring, shadow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero), r = size.width / 2;
+    // twelve scallops around the disc
+    final edge = Path();
+    const n = 12;
+    for (var i = 0; i < n; i++) {
+      final a = i * 6.283185307 / n;
+      edge.addOval(Rect.fromCircle(center: c + Offset.fromDirection(a, r * .80), radius: r * .22));
+    }
+    edge.addOval(Rect.fromCircle(center: c, radius: r * .84));
+    canvas.drawPath(
+        edge.shift(const Offset(0, 1)),
+        Paint()
+          ..color = shadow
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5));
+    canvas.drawPath(edge, Paint()..color = paper);
+    canvas.drawCircle(
+        c,
+        r * .70,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = ring);
+  }
+
+  @override
+  bool shouldRepaint(_MedalPainter old) => old.paper != paper || old.ring != ring || old.shadow != shadow;
 }
 
 // ════════════════════════════════════════════════════════════════════════════

@@ -75,6 +75,8 @@ import 'package:flutter_education_app/features/courses/roadmap/recommendations.d
 import 'package:flutter_education_app/features/home/student/home_continue.dart';
 import 'package:flutter_education_app/features/home/student/home_event_rows.dart';
 import 'package:flutter_education_app/features/home/student/home_hero.dart';
+import 'package:flutter_education_app/features/store/manage/store_manage_api.dart' show storeKindLabel;
+import 'package:flutter_education_app/features/store/store_item_page.dart' show StoreItemPage;
 import 'package:flutter_education_app/features/home/student/home_hero_panels.dart';
 import 'package:flutter_education_app/features/home/student/home_sections.dart';
 import 'package:flutter_education_app/features/courses/category/subject_tiles.dart' show SubjectsCard;
@@ -84,7 +86,6 @@ import 'package:flutter_education_app/features/home/student/home_roadmap.dart';
 import 'package:flutter_education_app/features/home/student/library_cabinet_page.dart';
 import 'package:flutter_education_app/features/home/student/schedule/day_card.dart';
 import 'package:flutter_education_app/features/home/student/schedule/day_plan_data.dart';
-import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/games/champions/champions_models.dart' show HomeChampion, championsOff;
 import 'package:flutter_education_app/features/games/champions/champions_page.dart' show HallOfChampionsPage;
 import 'package:flutter_education_app/features/games/champions/winner_sheet.dart' show HomeChampionLine;
@@ -1097,6 +1098,30 @@ class _MarketingFeeds extends StatelessWidget {
               ),
             ),
           ),
+        // ── Books: the store's books to discover, under the subjects (from /me/home, no request of its own)
+        if (!guest)
+          ParentComponent(
+            featureKey: 'student_tab_store',
+            child: AnimatedBuilder(
+              animation: MeHomeService.instance,
+              builder: (context, _) {
+                final books = [for (final j in MeHomeService.instance.home?.storeBooks ?? const <Map<String, dynamic>>[]) HomeBookItem.fromHome(j)]
+                    .where((b) => b.id > 0 && b.title.isNotEmpty)
+                    .toList();
+                if (books.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(inset, AppSpace.lg, inset, 0),
+                  child: HomeBooksRow(
+                    books: books,
+                    kindLabel: storeKindLabel,
+                    onOpen: (b) => Navigator.of(context).push(MaterialPageRoute<void>(
+                        settings: RouteSettings(name: '/store/${b.id}'), builder: (_) => StoreItemPage(itemId: b.id))),
+                    onMore: () => AppNavigator.requestedTab.value = 'store',
+                  ),
+                );
+              },
+            ),
+          ),
         const SizedBox(height: AppSpace.xl),
       ]);
     }
@@ -1156,7 +1181,6 @@ class _MarketingFeeds extends StatelessWidget {
                     name: ((ar ? x.titleAr : x.titleEn) ?? x.titleAr ?? x.titleEn ?? '').trim(),
                     teacher: x.teacher?.name ?? '',
                     lessons: x.sessionsCount,
-                    price: coursePriceLabel(x.currency, x.finalPrice ?? x.price),
                   ),
               ],
               onOpen: (i) => openCourse(context, other[i], provider.api),

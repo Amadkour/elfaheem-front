@@ -132,6 +132,7 @@ void main() {
           HomeTeachersStrip(teachers: hv2Teachers(), onOpen: (_) {}),
           HomeExploreGrid(courses: hv2Explore, onOpen: (_) {}, onAll: () {}),
           HomeSubjectBadges(categories: hv2Subjects(), onOpen: (_) {}, onAll: () {}),
+          HomeBooksRow(books: hv2Books, kindLabel: (k) => k, onOpen: (_) {}, onMore: () {}),
         ]),
       ),
       act: (tester) async {

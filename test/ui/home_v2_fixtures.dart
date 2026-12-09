@@ -67,13 +67,22 @@ List<InstructorData> hv2Teachers([int n = 6]) => [
     ];
 
 const hv2Explore = [
-  HomeExploreItem(name: 'الهندسة الفراغية', teacher: 'أ. منى سالم', lessons: 24, price: '١٩٩ ج.م'),
-  HomeExploreItem(name: 'الكيمياء العضوية والتفاعلات الكيميائية المتقدمة', teacher: 'د. هالة عمر', lessons: 18, price: '١٧٩ ج.م'),
-  HomeExploreItem(name: 'قواعد اللغة', teacher: 'أ. سامي علي', lessons: 12, price: 'مجانية'),
-  HomeExploreItem(name: 'برمجة بايثون', teacher: 'م. عمر حسن', lessons: 30, price: '٢٤٩ ج.م'),
+  HomeExploreItem(name: 'الهندسة الفراغية', teacher: 'أ. منى سالم', lessons: 24),
+  HomeExploreItem(name: 'الكيمياء العضوية والتفاعلات الكيميائية المتقدمة', teacher: 'د. هالة عمر', lessons: 18),
+  HomeExploreItem(name: 'قواعد اللغة', teacher: 'أ. سامي علي', lessons: 12),
+  HomeExploreItem(name: 'برمجة بايثون', teacher: 'م. عمر حسن', lessons: 30),
 ];
 
 List<CategoryModel> hv2Subjects() => [
       for (final (i, n) in const ['الرياضيات', 'العلوم', 'اللغة العربية', 'اللغة الإنجليزية', 'الحاسب الآلي', 'التاريخ', 'الفنون', 'القرآن الكريم'].indexed)
         CategoryModel(id: '$i', nameAr: n, nameEn: const ['Mathematics', 'Science', 'Arabic', 'English', 'Computer science', 'History', 'Arts', 'Quran'][i], imageUrl: null, description: ''),
     ];
+
+const hv2Books = [
+  HomeBookItem(id: 1, kind: 'summary', title: 'ملخص الجبر والهندسة', author: 'أ. منى سالم', subject: 'الرياضيات', grade: 'الصف الثالث الثانوي'),
+  HomeBookItem(id: 2, kind: 'revision', title: 'المراجعة النهائية', author: 'د. كريم فؤاد عبد الرحمن', subject: 'الفيزياء'),
+  HomeBookItem(id: 3, kind: 'exams', title: 'تجميعة امتحانات السنوات السابقة مع الإجابات النموذجية', author: 'أ. ليلى نبيل', grade: 'الصف الأول'),
+  HomeBookItem(id: 4, kind: 'reference', title: 'مرجع النحو', subject: 'اللغة العربية'),
+  HomeBookItem(id: 5, kind: 'booklet', title: 'كتيّب القوانين', author: 'م. عمر حسن'),
+  HomeBookItem(id: 6, kind: 'ebook', title: 'كتاب الكيمياء', author: 'د. هالة عمر', subject: 'الكيمياء'),
+];

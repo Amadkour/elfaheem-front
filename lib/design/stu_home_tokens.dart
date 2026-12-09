@@ -151,6 +151,10 @@ abstract final class StuHome {
   static const teacherPopH = 78.0, teacherLift = 40.0;
   static const handW = 14.0, handH = 10.0;
   static const posterMinH = 132.0, posterDot = 110.0, posterArrow = 28.0;
+
+  /// Home v2, round 5: a course to explore is a paper card under a colour band; the books row holds leaning covers.
+  static const ticketBand = 52.0, ticketSign = 36.0;
+  static const bookCoverW = 132.0, bookCoverH = 184.0, bookLean = 14.0, bookFold = 12.0, bookMedal = 30.0;
   static const badge = 64.0, badgeNameH = 30.0;
 
   // Phone bottom bar

@@ -24,7 +24,7 @@ const kStoreManageFeatureKey = 'store.manage';
 const kAdminStoreFeatureKey = 'admin.store';
 
 /// The item kinds the server accepts.
-const kStoreKinds = ['ebook', 'summary', 'notes', 'other'];
+const kStoreKinds = ['ebook', 'summary', 'revision', 'booklet', 'reference', 'exams', 'notes', 'other'];
 
 /// The statuses an item can be in. A rejected item goes back to `draft` on the server.
 const kStoreStatuses = ['draft', 'pending', 'published', 'hidden'];
@@ -33,8 +33,12 @@ const kStoreStatuses = ['draft', 'pending', 'published', 'hidden'];
 const kStoreMaxFileBytes = 200 * 1024 * 1024;
 
 String storeKindLabel(String kind) => switch (kind) {
-      'ebook' => t('كتاب إلكتروني', 'E-book'),
+      'ebook' => t('كتاب', 'Book'),
       'summary' => t('ملخص', 'Summary'),
+      'revision' => t('مراجعة', 'Revision'),
+      'booklet' => t('كتيّب', 'Booklet'),
+      'reference' => t('مرجع', 'Reference'),
+      'exams' => t('تجميعة امتحانات', 'Exam collection'),
       'notes' => t('مذكرة', 'Notes'),
       _ => t('أخرى', 'Other'),
     };
