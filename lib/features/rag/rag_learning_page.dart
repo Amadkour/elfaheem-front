@@ -27,7 +27,9 @@ import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
+import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRole;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/profile/sd_area.dart' show SdHeroColumn;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult;
 import 'package:flutter_education_app/features/rag/rag_chat.dart' show kRagPageMaxWidth, ragGutter, ragParseUtc;
 import 'package:flutter_education_app/features/rag/rag_learning.dart';
@@ -687,7 +689,14 @@ class RagLearningPage extends StatelessWidget {
       appBar: ScreenAppBar(
           title: orgId == null ? t('التعلّم من الملاحظات', 'Learning from feedback') : t('تعلّم مساعد المؤسسة', 'Organization assistant learning'),
           actions: [if (orgId != null) const ContextExitButton()]),
-      child: ParentComponent(featureKey: 'rag.learning', child: RagLearningBody(orgId: orgId, api: api)),
+      child: AppAreaScope.role(
+        role: admRole(context),
+        child: SdHeroColumn(
+          title: orgId == null ? t('التعلّم من الملاحظات', 'Learning from feedback') : t('تعلّم مساعد المؤسسة', 'Organization assistant learning'),
+          subtitle: t('اقتراحات ومؤشرات من تقييمات المستخدمين', 'Suggestions and figures from what people rate'),
+          child: ParentComponent(featureKey: 'rag.learning', child: RagLearningBody(orgId: orgId, api: api)),
+        ),
+      ),
     );
   }
 }

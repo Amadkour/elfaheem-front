@@ -144,7 +144,10 @@ class _QuranSettingsPageState extends State<QuranSettingsPage> {
       child: BasePage(
         key: const ValueKey(kQuranTabKey),
         appBar: ScreenAppBar(title: 'hub_qs_title'.tr, helpPageId: 'quran.settings'),
-        child: s == null
+        child: SdHeroColumn(
+          title: 'hub_qs_title'.tr,
+          subtitle: 'hub_qs_tile_sub'.tr,
+          child: s == null
             ? (_error != null ? ErrorRetry(message: _error!, onRetry: _load) : const AppListSkeleton(items: 4))
             : QuranSettingsView(
                 state: s,
@@ -156,6 +159,7 @@ class _QuranSettingsPageState extends State<QuranSettingsPage> {
                 onKinds: (k) => _save(kinds: k),
                 onNotify: (v) => _save(notify: v),
               ),
+        ),
       ),
     );
   }

@@ -8,6 +8,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/profile/sd_area.dart' show SdHeroColumn;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
@@ -34,17 +35,22 @@ class SourcesPage extends StatelessWidget {
   const SourcesPage({super.key});
 
   @override
-  Widget build(BuildContext context) => BasePage(
-        useWebCard: true,
-        width: AppWidth.reading,
-        appBar: ScreenAppBar(title: 'hub_src_title'.tr),
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpace.lg),
-          children: [
-            Text('hub_src_intro'.tr, style: AppType.body(context)),
-            AppSpace.gapLg,
-            for (final s in kContentSources) ...[_SourceCard(s), AppSpace.gapMd],
-          ],
+  Widget build(BuildContext context) => AppAreaScope(
+        area: AppArea.me,
+        child: BasePage(
+          useWebCard: true,
+          width: AppWidth.reading,
+          appBar: ScreenAppBar(title: 'hub_src_title'.tr),
+          child: SdHeroColumn(
+            title: 'hub_src_title'.tr,
+            subtitle: AppConfig.lang == 'ar' ? 'من أين أخذنا القرآن والأحاديث والمعلومات' : 'Where our Quran text, hadith and facts come from',
+            child: ListView(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              children: [
+                for (final s in kContentSources) ...[_SourceCard(s), AppSpace.gapMd],
+              ],
+            ),
+          ),
         ),
       );
 }

@@ -30,7 +30,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_identity.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppBorder, AppButton, AppButtonSize, AppCard, AppEmpty, AppIconBox, AppRefresh, AppSpace, AppTabItem, AppTabs, AppType, appText;
+    show AppBorder, AppButton, AppButtonSize, AppCard, AppEmpty, AppIconBox, AppIconSize, AppRadius, AppRefresh, AppSpace, AppTouch, AppTabItem, AppTabs, AppType, appText;
 import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistant;
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
@@ -46,6 +46,43 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/profile/about/about_terms_model.dart';
 import 'package:flutter_education_app/features/profile/about/about_terms_parts.dart';
 import 'package:flutter_education_app/features/profile/about/about_terms_provider.dart';
+
+/// The About hero's foot: the app's logo and the version pills, on glass.
+class _AboutHeroFacts extends StatelessWidget {
+  const _AboutHeroFacts({this.logoUrl, required this.version, required this.updateAvailable});
+
+  final String? logoUrl;
+  final String version;
+  final bool updateAvailable;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget pill(IconData icon, String label) => Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xxs, AppSpace.sm, AppSpace.xxs),
+          decoration: BoxDecoration(
+            color: c.heroGlass,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: AppIconSize.xs, color: c.onHeroMuted),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero))),
+          ]),
+        );
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      AboutLogoTile(logoUrl: logoUrl, size: AppTouch.primary + AppSpace.md),
+      const SizedBox(width: AppSpace.md),
+      Expanded(
+        child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          if (version.isNotEmpty) pill(Icons.tag_rounded, '${'about_version'.tr} $version'),
+          if (updateAvailable) pill(Icons.system_update_rounded, 'about_update_available'.tr),
+        ]),
+      ),
+    ]);
+  }
+}
 
 /// Width of the reading column (≈ 70 characters a line at 16 px).
 const _readingMax = 760.0;
@@ -503,7 +540,28 @@ class _AboutScreenState extends State<AboutScreen> {
       child: BasePage(
         key: const ValueKey('about'),
         appBar: ScreenAppBar(title: 'about_us'.tr, showBack: Navigator.of(context).canPop()),
-        child: SafeArea(child: _body(p)),
+        child: SafeArea(
+          // the area hero: the app's name, its tagline, the logo and the version pills; the body is white cards under it
+          child: ListenableBuilder(
+            listenable: AppIdentity.instance,
+            builder: (context, _) {
+              final id = AppIdentity.instance;
+              final info = p.about?.info;
+              final name = (info?.name ?? '').isNotEmpty ? info!.name : id.name;
+              return SaHeroPage(
+                area: AppArea.me,
+                title: name.isNotEmpty ? name : 'about_us'.tr,
+                subtitle: (info?.tagline ?? '').isNotEmpty ? info!.tagline : null,
+                bottom: _AboutHeroFacts(
+                  logoUrl: info?.logoUrl,
+                  version: id.installedVersion,
+                  updateAvailable: id.updateAvailable,
+                ),
+                child: _body(p),
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -547,18 +605,8 @@ class _AboutScreenState extends State<AboutScreen> {
           return LayoutBuilder(builder: (context, box) {
             final side = math.max(16.0, (box.maxWidth - _readingMax) / 2);
             return ListView(
-              padding: EdgeInsets.fromLTRB(side, 8, side, 40),
+              padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, 40),
               children: [
-                block(
-                  'about.hero',
-                  AboutHeroCard(
-                    name: name,
-                    tagline: info?.tagline,
-                    logoUrl: info?.logoUrl,
-                    version: id.installedVersion,
-                    updateAvailable: id.updateAvailable,
-                  ),
-                ),
                 if (about.stats.isNotEmpty) block('about.stats', AboutStatsCard(stats: about.stats)),
                 if ((info?.mission ?? '').isNotEmpty)
                   block('about.mission',
@@ -568,7 +616,7 @@ class _AboutScreenState extends State<AboutScreen> {
                       titled('about_features'.tr, 'about_features_sub'.tr, AboutFeatureGrid(features: about.features))),
                 if (about.team.isNotEmpty)
                   block('about.team',
-                      titled('about_team'.tr, 'about_team_sub'.tr, AboutTeamRow(team: about.team, onZoom: _zoom))),
+                      AppCard(child: titled('about_team'.tr, 'about_team_sub'.tr, AboutTeamRow(team: about.team, onZoom: _zoom)))),
                 block(
                   'about.contact',
                   AboutSupportCard(
