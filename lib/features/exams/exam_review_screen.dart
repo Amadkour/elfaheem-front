@@ -1028,7 +1028,11 @@ class _EngineReviewSectionState extends State<EngineReviewSection> with PageRetu
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${e['title'] ?? ''}', style: AppType.bodyStrong(context), maxLines: 2, overflow: TextOverflow.ellipsis),
-                    Text(examStatusLabel('${e['status'] ?? ''}'), style: AppType.meta(context)),
+                    // the attempts sit under the title: beside it they pushed the row past a phone's width
+                    Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      Text(examStatusLabel('${e['status'] ?? ''}'), style: AppType.meta(context)),
+                      if (e['status'] != 'draft') TeaBadge(omrAttemptsText(asInt(asMap(e['attempts'])['total'])), color: c.textMedium),
+                    ]),
                     if (asMap(e['settings'])['session_id'] != null)
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpace.xxs),
@@ -1037,7 +1041,6 @@ class _EngineReviewSectionState extends State<EngineReviewSection> with PageRetu
                   ]),
                 ),
                 AppSpace.gapXs,
-                if (e['status'] != 'draft') TeaBadge(omrAttemptsText(asInt(asMap(e['attempts'])['total'])), color: c.textMedium),
                 IconButton(onPressed: () => _edit(asInt(e['id'])), icon: Icon(Icons.edit_outlined, color: c.textMedium), tooltip: t('تعديل', 'Edit')),
               ]),
             ),

@@ -44,7 +44,7 @@ import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 const _numKeyboard = TextInputType.numberWithOptions(decimal: true);
 /// The builder's column on a wide window.
-const quickScreenMaxWidth = 820.0;
+const quickScreenMaxWidth = 860.0; // AppWidth.reading, the page's role
 
 /// Two fields side by side, or stacked where a number field's two buttons would leave no room to read the value.
 Widget _fieldPair(Widget a, Widget? b) => LayoutBuilder(builder: (context, box) {

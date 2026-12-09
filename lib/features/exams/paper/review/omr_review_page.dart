@@ -574,6 +574,7 @@ class _OmrReviewPageState extends State<_OmrReviewView> {
       ],
       title: t('مراجعة الأوراق الممسوحة', 'Review scanned papers'),
       subtitle: t('قرار واحد في كل مرة: المقصوص من الورقة، وما قُرئ، ثم اختيارك', 'One decision at a time: the crop, what was read, then your choice'),
+      phoneHero: false,
       fill: Focus(
         focusNode: _keys,
         autofocus: true,

@@ -155,6 +155,7 @@ class _HubViewState extends State<_HubViewPage> {
           controller: _panel,
           rootLabel: 'tab_student_results'.tr,
           list: T2HeroScroll(
+            key: const ValueKey('teacher_exams_tab_scroll'),
             hero: TeaHero(
               kicker: 'exam_hub_title'.tr,
               title: widget.page.courseTitle,

@@ -16,6 +16,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart' show FormData;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_scan_review.dart' show probeScanPage;
@@ -317,7 +318,7 @@ void main() {
       expect(find.text('Text saved · the suggestion is being worked out again'), findsOneWidget);
       expect(find.byKey(const ValueKey('omr.w.pending')), findsOneWidget);
       expect(find.byKey(const ValueKey('omr.item.8')), findsOneWidget, reason: 'the item stays on screen');
-      expect(tester.widget<FilledButton>(find.byKey(const ValueKey('omr.w.accept'))).onPressed, isNull, reason: 'nothing to accept while pending');
+      expect(tester.widget<AppButton>(find.byKey(const ValueKey('omr.w.accept'))).onPressed, isNull, reason: 'nothing to accept while pending');
 
       // the worker recomputed it; the review event wakes the page (no bare timer)
       recomputed = true;
@@ -327,7 +328,7 @@ void main() {
       expect(detailGets, greaterThan(before));
       expect(find.byKey(const ValueKey('omr.w.pending')), findsNothing);
       expect(find.text('Suggested score 5 / 5'), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.byKey(const ValueKey('omr.w.accept'))).onPressed, isNotNull);
+      expect(tester.widget<AppButton>(find.byKey(const ValueKey('omr.w.accept'))).onPressed, isNotNull);
       expect(find.text('Text corrected by a teacher'), findsOneWidget);
       await _done(tester);
     });

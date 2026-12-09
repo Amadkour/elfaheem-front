@@ -225,6 +225,7 @@ void main() {
       expect(find.byKey(const ValueKey('omr.tool.camera')), findsNothing, reason: 'no bubble sheet');
       expect(find.text('Answer sheets'), findsOneWidget, reason: 'the written-answer tools stay');
       await tester.ensureVisible(find.byKey(const ValueKey('omr.tool.review')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('omr.tool.review')));
       await _frames(tester);
       expect(find.text('review page 1'), findsOneWidget);

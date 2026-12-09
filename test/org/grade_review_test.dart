@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/marks/mark_sessions_api.dart';
 import 'package:flutter_education_app/features/exams/marks/review/grade_review_capture.dart';
 import 'package:flutter_education_app/features/exams/marks/review/grade_review_screen.dart';
@@ -68,6 +69,8 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
   await tester.tap(f);
   await _frames(tester, 4);
 }
+
+Finder _tab(String label) => find.descendant(of: find.byType(AppTabs), matching: find.text(label));
 
 Future<void> _pumpScreen(WidgetTester tester, {List<GradeStudent>? students, Size size = const Size(1400, 900)}) async {
   tester.view.physicalSize = size;
@@ -227,16 +230,14 @@ void main() {
     testWidgets('three lists with live counts; a mismatch row says paper vs recorded', (tester) async {
       serve();
       await _pumpScreen(tester);
-      expect(find.text('Match (1)'), findsOneWidget);
-      expect(find.text('Mismatch (2)'), findsOneWidget);
-      expect(find.text('Unreadable (1)'), findsOneWidget);
+      expect([for (final x in tester.widget<AppTabs>(find.byType(AppTabs)).items) '${x.label} ${x.count}'], ['Match 1', 'Mismatch 2', 'Unreadable 1']);
       expect(find.byKey(const ValueKey('gr.summary')), findsOneWidget);
-      await tester.tap(find.text('Mismatch (2)'));
+      await tester.tap(_tab('Mismatch'));
       await _frames(tester);
       expect(find.byKey(const ValueKey('gr.row.2')), findsOneWidget);
       expect(find.textContaining('Paper 40 → 16 vs recorded 14'), findsOneWidget);
       expect(find.textContaining('not recorded'), findsOneWidget);
-      await tester.tap(find.text('Unreadable (1)'));
+      await tester.tap(_tab('Unreadable'));
       await _frames(tester);
       expect(find.textContaining('Unknown student'), findsWidgets);
       await _end(tester);
@@ -245,7 +246,7 @@ void main() {
     testWidgets('apply shows old → new, asks, and sends the proposed value with the reason', (tester) async {
       final fake = serve();
       await _pumpScreen(tester);
-      await tester.tap(find.text('Mismatch (2)'));
+      await tester.tap(_tab('Mismatch'));
       await _frames(tester);
       await tester.tap(find.byKey(const ValueKey('gr.row.2')));
       await _frames(tester);
@@ -267,7 +268,7 @@ void main() {
     testWidgets('409 value_changed is explained and the list is read again', (tester) async {
       serve(decide: (o) => const FakeResponse(409, {'detail': {'code': 'value_changed', 'message': 'changed'}}));
       await _pumpScreen(tester);
-      await tester.tap(find.text('Mismatch (2)'));
+      await tester.tap(_tab('Mismatch'));
       await _frames(tester);
       final before = listReads, sBefore = sessionReads;
       await tester.tap(find.byKey(const ValueKey('gr.row.2')));
@@ -283,7 +284,7 @@ void main() {
     testWidgets('keep recorded sends keep and nothing else', (tester) async {
       serve();
       await _pumpScreen(tester);
-      await tester.tap(find.text('Mismatch (2)'));
+      await tester.tap(_tab('Mismatch'));
       await _frames(tester);
       await tester.tap(find.byKey(const ValueKey('gr.row.2')));
       await _frames(tester);
@@ -295,7 +296,7 @@ void main() {
     testWidgets('assign student picks from the course list', (tester) async {
       serve();
       await _pumpScreen(tester);
-      await tester.tap(find.text('Unreadable (1)'));
+      tester.widget<AppTabs>(find.byType(AppTabs)).onChanged(2); // the list itself: an earlier test's notice can sit over the tab
       await _frames(tester);
       await tester.tap(find.byKey(const ValueKey('gr.row.4')));
       await _frames(tester);
@@ -311,7 +312,7 @@ void main() {
     testWidgets('fixing a mark validates against the field max, then sends fix_marks', (tester) async {
       serve();
       await _pumpScreen(tester);
-      await tester.tap(find.text('Mismatch (2)'));
+      await tester.tap(_tab('Mismatch'));
       await _frames(tester);
       await tester.tap(find.byKey(const ValueKey('gr.row.2')));
       await _frames(tester);
@@ -334,7 +335,7 @@ void main() {
     testWidgets('bulk apply only takes clean rows of an import and asks first', (tester) async {
       final fake = serve();
       await _pumpScreen(tester);
-      await tester.tap(find.text('Mismatch (2)'));
+      await tester.tap(_tab('Mismatch'));
       await _frames(tester);
       expect(find.byKey(const ValueKey('gr.bulk')), findsOneWidget);
       expect(find.textContaining('(2)'), findsWidgets);
