@@ -188,8 +188,8 @@ class TeacherFigureCard extends StatelessWidget {
 }
 
 /// A teacher's portrait with depth (home v2). With a photo: the photo in a round frame lit from above, its shadow
-/// on the card. Without one: a drawn bust on NO background (a man with short hair, or a woman in a hijab when
-/// [female]; no facial features), shaded from the top and standing on its own shadow. StuHome.teacherFace wide,
+/// on the card. Without one: a drawn bust on NO background (a man in a formal suit and tie, or a woman in a hijab when
+/// [female]; eyes, a nose and a smile), shaded from the top and standing on its own shadow. StuHome.teacherFace wide,
 /// StuHome.teacherPopH tall.
 class TeacherPortrait extends StatelessWidget {
   const TeacherPortrait({super.key, required this.photoUrl, required this.name, required this.female, required this.tone});
@@ -218,6 +218,9 @@ class TeacherPortrait extends StatelessWidget {
             skinDeep: Color.alphaBlend(c.textDark.withValues(alpha: .16), c.kit.wood.light),
             hair: Color.alphaBlend(c.textDark.withValues(alpha: .88), c.cardBg),
             shadow: c.textDark.withValues(alpha: .26),
+            paper: c.cardBg,
+            suit: Color.alphaBlend(c.textDark.withValues(alpha: .80), tone),
+            suitDeep: Color.alphaBlend(c.textDark.withValues(alpha: .93), tone),
           ),
         ),
       );
@@ -266,10 +269,16 @@ class _FigurePainter extends CustomPainter {
     required this.skinDeep,
     required this.hair,
     required this.shadow,
+    required this.paper,
+    required this.suit,
+    required this.suitDeep,
   });
 
   final bool female;
   final Color light, cloth, deep, skin, skinDeep, hair, shadow;
+
+  /// A man's formal suit: the jacket ([suit] to [suitDeep]), the shirt ([paper]) and a tie of the subject's colour.
+  final Color paper, suit, suitDeep;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -327,22 +336,79 @@ class _FigurePainter extends CustomPainter {
             ..strokeWidth = w * .028
             ..color = deep.withValues(alpha: .55));
     } else {
-      canvas.drawPath(bust(.72, .43), clothPaint);
-      // the neck, then the collar's notch over it
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(w * .425, h * .54, w * .575, h * .78), Radius.circular(w * .06)), fill..color = skinDeep);
+      // a formal suit: the jacket, the shirt's V, the tie, then the lapels over the shirt's edges
+      final jacket = bust(.72, .43);
+      canvas.drawPath(
+          jacket,
+          Paint()
+            ..isAntiAlias = true
+            ..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [suit, suitDeep]).createShader(Offset.zero & size));
+      canvas.save();
+      canvas.clipPath(jacket);
       canvas.drawPath(
           Path()
-            ..moveTo(w * .405, h * .725)
-            ..lineTo(w * .50, h * .85)
-            ..lineTo(w * .595, h * .725)
+            ..moveTo(w * .36, h * .70)
+            ..lineTo(w * .50, h * 1.04)
+            ..lineTo(w * .64, h * .70)
             ..close(),
-          fill..color = skinDeep);
+          fill..color = paper);
+      // the tie: a knot and a blade
+      canvas.drawPath(
+          Path()
+            ..moveTo(w * .465, h * .775)
+            ..lineTo(w * .535, h * .775)
+            ..lineTo(w * .52, h * .835)
+            ..lineTo(w * .555, h * 1.02)
+            ..lineTo(w * .50, h * 1.08)
+            ..lineTo(w * .445, h * 1.02)
+            ..lineTo(w * .48, h * .835)
+            ..close(),
+          clothPaint);
+      for (final sx in const [-1.0, 1.0]) {
+        canvas.drawPath(
+            Path()
+              ..moveTo(w * (.5 + sx * .15), h * .715)
+              ..lineTo(w * (.5 + sx * .30), h * .80)
+              ..lineTo(w * (.5 + sx * .20), h * .86)
+              ..lineTo(w * (.5 + sx * .26), h * .90)
+              ..lineTo(w * (.5 + sx * .04), h * 1.06)
+              ..close(),
+            fill..color = suitDeep);
+      }
+      canvas.restore();
+      // the neck over the collar
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(w * .425, h * .54, w * .575, h * .765), Radius.circular(w * .06)), fill..color = skinDeep);
+      // the shirt's collar points
+      for (final sx in const [-1.0, 1.0]) {
+        canvas.drawPath(
+            Path()
+              ..moveTo(w * (.5 + sx * .085), h * .70)
+              ..lineTo(w * (.5 + sx * .01), h * .775)
+              ..lineTo(w * (.5 + sx * .10), h * .80)
+              ..close(),
+            fill..color = paper);
+      }
       canvas.drawOval(oval(.50, .40, .19, .225), skinPaint);
       // short hair: a cap on the head that comes down a little at the sides
       canvas.drawPath(
           Path.combine(PathOperation.difference, Path()..addOval(oval(.50, .36, .21, .225)), Path()..addOval(oval(.50, .50, .20, .235))),
           fill..color = hair);
     }
+    // the face: eyes, a small nose, a smile
+    final fy = female ? .445 : .42;
+    canvas.drawOval(oval(.435, fy, .019, .024), fill..color = hair);
+    canvas.drawOval(oval(.565, fy, .019, .024), fill..color = hair);
+    final line = Paint()
+      ..isAntiAlias = true
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = w * .02;
+    canvas.drawPath(
+        Path()
+          ..moveTo(w * .50, h * (fy + .025))
+          ..quadraticBezierTo(w * .478, h * (fy + .075), w * .508, h * (fy + .078)),
+        line..color = Color.alphaBlend(hair.withValues(alpha: .42), skin));
+    canvas.drawArc(oval(.50, fy + .105, .06, .038), .4, 2.34, false, line..color = hair);
   }
 
   @override
