@@ -553,28 +553,27 @@ class _OrgSharingPageState extends State<OrgSharingPage> with SingleTickerProvid
   }
 
   void _showCode(BuildContext context, String code) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t('كود الدعوة', 'Invite code')),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SelectableText(code, key: const ValueKey('share.code'), style: AppType.section(ctx).copyWith(color: ctx.colors.primary), textDirection: TextDirection.ltr),
-          const SizedBox(height: AppSpace.xs),
-          Text(t('يظهر مرة واحدة فقط — انسخه الآن وأرسله للمؤسسة. يمكنك تجديده لاحقاً.', 'Shown once — copy it now and hand it to the organization. You can regenerate it later.'),
-              style: AppType.label(ctx).copyWith(color: ctx.colors.textMedium)),
-        ]),
-        actions: [
-          TextButton.icon(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: code));
-              appToast(t('تم النسخ', 'Copied'));
-            },
-            icon: const Icon(Icons.copy_rounded, size: AppIconSize.md),
-            label: Text(t('نسخ', 'Copy')),
-          ),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('تم', 'Done'))),
-        ],
-      ),
+    showAppDialog<void>(
+      context,
+      title: t('كود الدعوة', 'Invite code'),
+      icon: Icons.vpn_key_outlined,
+      body: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SelectableText(code, key: const ValueKey('share.code'), style: AppType.section(context).copyWith(color: context.colors.primary), textDirection: TextDirection.ltr),
+        const SizedBox(height: AppSpace.xs),
+        Text(t('يظهر مرة واحدة فقط — انسخه الآن وأرسله للمؤسسة. يمكنك تجديده لاحقاً.', 'Shown once — copy it now and hand it to the organization. You can regenerate it later.'),
+            style: AppType.label(context).copyWith(color: context.colors.textMedium)),
+      ]),
+      actions: [
+        AppButton.ghost(
+          label: t('نسخ', 'Copy'),
+          icon: Icons.copy_rounded,
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: code));
+            appToast(t('تم النسخ', 'Copied'));
+          },
+        ),
+        AppButton.primary(label: t('تم', 'Done'), onPressed: () => Navigator.pop(context)),
+      ],
     );
   }
 
@@ -690,16 +689,16 @@ class _OrgSharingPageState extends State<OrgSharingPage> with SingleTickerProvid
     String note = '';
     if (!approve) {
       final ctl = TextEditingController();
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(t('سبب الرفض', 'Reason for rejecting')),
-          content: TextField(controller: ctl, maxLines: 3, autofocus: true),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('إلغاء', 'Cancel'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('رفض', 'Reject'))),
-          ],
-        ),
+      final ok = await showAppDialog<bool>(
+        context,
+        title: t('سبب الرفض', 'Reason for rejecting'),
+        icon: Icons.block_rounded,
+        danger: true,
+        body: TextField(controller: ctl, maxLines: 3, autofocus: true),
+        actions: [
+          AppButton.ghost(label: t('إلغاء', 'Cancel'), onPressed: () => Navigator.pop(context, false)),
+          AppButton.danger(label: t('رفض', 'Reject'), onPressed: () => Navigator.pop(context, true)),
+        ],
       );
       note = ctl.text.trim();
       ctl.dispose();
@@ -979,16 +978,15 @@ class _OrgSharingPageState extends State<OrgSharingPage> with SingleTickerProvid
 
   Future<void> _newKey() async {
     final ctl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t('مفتاح API جديد', 'New API key')),
-        content: TextField(controller: ctl, autofocus: true, decoration: InputDecoration(labelText: t('اسم (مثل: نظام شؤون الطلاب)', 'Name (e.g. registrar system)'))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('إلغاء', 'Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('إنشاء', 'Create'))),
-        ],
-      ),
+    final ok = await showAppDialog<bool>(
+      context,
+      title: t('مفتاح API جديد', 'New API key'),
+      icon: Icons.vpn_key_outlined,
+      body: TextField(controller: ctl, autofocus: true, decoration: InputDecoration(labelText: t('اسم (مثل: نظام شؤون الطلاب)', 'Name (e.g. registrar system)'))),
+      actions: [
+        AppButton.ghost(label: t('إلغاء', 'Cancel'), onPressed: () => Navigator.pop(context, false)),
+        AppButton.primary(label: t('إنشاء', 'Create'), onPressed: () => Navigator.pop(context, true)),
+      ],
     );
     final name = ctl.text.trim();
     ctl.dispose();
