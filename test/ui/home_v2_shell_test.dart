@@ -61,7 +61,7 @@ void main() {
       act: (tester) async {
         await tester.tap(find.byKey(const ValueKey('home.cabinet.add')));
         expect(add, greaterThan(0));
-        expect(find.byType(StudentShelfWall), findsNWidgets(2));
+        expect(find.byType(StudentShelfWall), findsOneWidget);
       },
     );
     await expectNoLayoutErrors(tester, () => const LibraryCabinetView(courses: [], books: []));

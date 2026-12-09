@@ -1,5 +1,5 @@
 // The cabinet behind the home bookcase's "Show all" (home v2): everything on the shelves, in two groups, my
-// courses then my books, each on as many shelves as it takes (StudentShelfWall). It draws what the home already
+// courses then my books in ONE case of as many shelves as they take, never fewer than two (StudentShelfWall). It draws what the home already
 // holds (no request); "All my books" leads to the store's own library page for the ones the home did not carry.
 //
 // It opens like a cabinet: two wooden doors close over the page and swing open (libraryCabinetRoute). Under Reduce
@@ -119,35 +119,30 @@ class LibraryCabinetView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    Widget group(String title, List<StudentShelfBook> list, {String? action, VoidCallback? onAction, Key? actionKey}) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(children: [
-              Expanded(
-                child: Text('$title (${appDigits('${list.length}')})',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.cardTitle(context).copyWith(color: c.textDark)),
-              ),
-              if (action != null && onAction != null)
-                TextButton(
-                  key: actionKey,
-                  onPressed: onAction,
-                  style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-                  child: Text(action, maxLines: 1, style: StuHomeType.link(context).copyWith(color: c.primary)),
-                ),
-            ]),
-            const SizedBox(height: AppSpace.xs),
-            if (list.isNotEmpty) StudentShelfWall(books: list),
-            const SizedBox(height: AppSpace.lg),
-          ],
-        );
+    Widget action(String label, VoidCallback? onTap, Key key) => onTap == null
+        ? const SizedBox.shrink()
+        : TextButton(
+            key: key,
+            onPressed: onTap,
+            style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
+            child: Text(label, maxLines: 1, style: StuHomeType.link(context).copyWith(color: c.primary)),
+          );
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpace.md),
       child: AppWidthBox(
         width: AppWidth.content,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          group('hv2_cab_courses'.tr, courses, action: 'hv2_add_course'.tr, onAction: onAddCourse, actionKey: const ValueKey('home.cabinet.add')),
-          group('hv2_cab_books'.tr, books, action: 'hv2_cab_all_books'.tr, onAction: onAllBooks, actionKey: const ValueKey('home.cabinet.books')),
+          // what the case holds, and the two ways to fill it
+          Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.sm, children: [
+            Text('${'hv2_cab_courses'.tr} (${appDigits('${courses.length}')})${AppConfig.lang == 'ar' ? '،' : ','} ${'hv2_cab_books'.tr} (${appDigits('${books.length}')})',
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.cardTitle(context).copyWith(color: c.textDark)),
+            action('hv2_add_course'.tr, onAddCourse, const ValueKey('home.cabinet.add')),
+            action('hv2_cab_all_books'.tr, onAllBooks, const ValueKey('home.cabinet.books')),
+          ]),
+          const SizedBox(height: AppSpace.xs),
+          // ONE case: the courses first, then the books; the band on each spine says which it is
+          StudentShelfWall(books: [...courses, ...books]),
+          const SizedBox(height: AppSpace.lg),
         ]),
       ),
     );

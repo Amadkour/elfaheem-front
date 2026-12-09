@@ -34,6 +34,10 @@ void main() {
     expect(studentShelfFit(20, spine: 40, gap: 8, slots: 2), 1);
   });
 
+  test('studentShelfRows: never fewer than two shelves, as many as the books take above that', () {
+    expect([for (final n in [0, 1, 6, 12, 13, 60]) studentShelfRows(n, 6)], [2, 2, 2, 2, 3, 10]);
+  });
+
   test('studentShelfWave: between 0 and 1, at rest at the start, each book behind the one before', () {
     expect(studentShelfWave(0, 0), closeTo(0, .02));
     expect(studentShelfWave(.5, 0), closeTo(1, .02));

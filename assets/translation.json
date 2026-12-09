@@ -31367,6 +31367,8 @@
   "hv2_game": {"en": "Game", "ar": "لعبة"},
   "hv2_game_hint": {"en": "Play a game", "ar": "العب لعبة"},
   "hv2_show_all": {"en": "Show all", "ar": "عرض الكل"},
+  "hv2_kind_course": {"en": "Course", "ar": "دورة"},
+  "hv2_kind_book": {"en": "Book", "ar": "كتاب"},
   "hv2_suggested": {"en": "Suggested", "ar": "مقترح للإضافة"},
   "hv2_shelf_courses": {"en": "Top shelf: your courses and your progress", "ar": "الرف الأول: دوراتك ونسبة تقدّمك"},
   "hv2_shelf_books": {"en": "Bottom shelf: your books", "ar": "الرف الثاني: كتبك"},

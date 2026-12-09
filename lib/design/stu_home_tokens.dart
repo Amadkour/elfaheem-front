@@ -123,6 +123,10 @@ abstract final class StuHome {
   static const dayTagMax = 96.0; // a line's "Start" / "Done" tag never takes the title's room
   static const cabinetPerspective = .0012, cabinetDoorEdge = 3.0, cabinetKnob = 14.0;
   static const gameSlotH = 66.0, gameSlotRadius = 8.0;
+
+  /// Home v2, round 4: the game is an ornament on the shelf (a pad on a small stand), the case opens by a round
+  /// knob on its base board, and a spine wears a band across its head that names its kind.
+  static const gameOrnamentW = 48.0, gameOrnamentH = 58.0, caseKnob = 30.0, spineTypeBand = 13.0;
   static const addDot = 20.0;
   static const ribbonW = 66.0, ribbonTop = -10.0, ribbonStart = -12.0, ribbonTurn = -.14;
 
