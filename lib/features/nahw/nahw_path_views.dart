@@ -588,7 +588,11 @@ class NahwStageResultView extends StatelessWidget {
     this.after = const [],
     this.onHide,
     this.points = 0,
+    this.onRuleOf,
   });
+
+  /// "Review this rule" under a wrong answer, by its exercise id (null, or null for that id: not offered).
+  final VoidCallback? Function(int exerciseId)? onRuleOf;
 
   /// The result card (null: the lesson's own), and what follows it before the answers (a test's rules).
   final NahwResultCard? card;
@@ -657,6 +661,7 @@ class NahwStageResultView extends StatelessWidget {
             result: results[i],
             response: responses[results[i].exerciseId],
             onHide: onHide == null || results[i].leftOut ? null : () => onHide!(results[i].exerciseId),
+            onRule: results[i].graded && !results[i].correct ? onRuleOf?.call(results[i].exerciseId) : null,
           ),
           AppSpace.gapSm,
         ],
@@ -679,9 +684,12 @@ class NahwStageResultView extends StatelessWidget {
 /// One exercise's verdict: wrong = open with the student's answer, the right one and the explanation; right =
 /// folded (tap to read why). Left out (the student hid it) = a neutral, folded card. No verdict (the question was changed meanwhile) = a neutral card that says so.
 class NahwResultTile extends StatefulWidget {
-  const NahwResultTile({super.key, required this.number, required this.exercise, required this.result, this.response, this.onHide});
+  const NahwResultTile({super.key, required this.number, required this.exercise, required this.result, this.response, this.onHide, this.onRule});
 
   final Future<void> Function()? onHide;
+
+  /// "Review this rule" (a wrong answer whose rule is known).
+  final VoidCallback? onRule;
   final int number;
   final NahwExercise exercise;
   final NahwResult result;
@@ -794,6 +802,19 @@ class _NahwResultTileState extends State<NahwResultTile> {
                           Text(t('الشرح', 'Explanation'), style: AppType.label(context).copyWith(color: c.textDark)),
                           AutoDirText(why, style: AppType.body(context).copyWith(color: c.textDark, height: 1.9, fontFamilyFallback: AppFonts.fallback)),
                         ]),
+                      ),
+                    ],
+                    if (widget.onRule != null) ...[
+                      AppSpace.gapXs,
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AppButton.ghost(
+                          key: ValueKey('nahw.result.${e.id}.rule'),
+                          label: 'nahw_learn_review_rule'.tr,
+                          icon: Icons.menu_book_outlined,
+                          size: AppButtonSize.sm,
+                          onPressed: widget.onRule,
+                        ),
                       ),
                     ],
                     if (widget.onHide != null)

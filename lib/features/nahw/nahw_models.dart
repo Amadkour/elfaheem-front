@@ -75,7 +75,11 @@ class NahwLessonRef {
     this.exerciseCount = 0,
     this.progress,
     this.minutes = 0,
+    this.bodyAr = '',
   });
+
+  /// The reading text, when the answer carries it (a rule's page: GET /nahw/rules/{key}); '' otherwise.
+  final String bodyAr;
 
   /// How long the lesson takes, an estimate (0: not told).
   final int minutes;
@@ -97,6 +101,7 @@ class NahwLessonRef {
         exerciseCount: _int(m['exercise_count']),
         minutes: _int(m['minutes']),
         progress: NahwProgress.from(m['progress']),
+        bodyAr: '${m['body_ar'] ?? ''}',
       );
 }
 

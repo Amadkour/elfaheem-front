@@ -77,6 +77,7 @@ import 'package:flutter_education_app/features/home/student/home_event_rows.dart
 import 'package:flutter_education_app/features/home/student/home_hero.dart';
 import 'package:flutter_education_app/features/store/manage/store_manage_api.dart' show storeKindLabel;
 import 'package:flutter_education_app/features/store/store_item_page.dart' show StoreItemPage;
+import 'package:flutter_education_app/features/home/student/library_saves.dart' show HomeSavedItem;
 import 'package:flutter_education_app/features/home/student/home_hero_panels.dart';
 import 'package:flutter_education_app/features/home/student/home_sections.dart';
 import 'package:flutter_education_app/features/courses/category/subject_tiles.dart' show SubjectsCard;
@@ -112,7 +113,6 @@ import 'package:flutter_education_app/features/courses/category/categories_scree
 import 'package:flutter_education_app/features/courses/course_access.dart';
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/guest/guest_home_parts.dart' show GuestCoursesCard, GuestFeatureCard, guestBooksOf;
-import 'package:flutter_education_app/features/courses/course_filters.dart' show CourseFilters, courseFiltersOff;
 import 'package:flutter_education_app/features/courses/student/list/courses_list_screen.dart';
 import 'package:flutter_education_app/features/home/student/all_teachers_page.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart' show CalendarIcon, NotificationIcon, UserChipButton;
@@ -822,9 +822,18 @@ class _Sections extends StatelessWidget {
     // an empty library still shows its (empty) shelf with the way to the store, as StuHome does; no store, no shelf
     // the courses I am enrolled in stand on the same shelf, one book each (from the same /me/home payload)
     final courseBooks = home.coursesProgress;
+    // what I saved to "My library" without owning / attending it (home v2): after the owned ones, with a bookmark
+    final saved = HomeSavedItem.listOf(home.librarySaved);
     final shelfBooks = [
       for (final b in books)
         StudentShelfBook(title: b.title, percent: _libraryPercent(home.library, b.id), onOpen: () => openStoreShelfBook(context, b)),
+      if (!storeOff())
+        for (final x in saved.where((x) => !x.isCourse))
+          StudentShelfBook(
+              title: x.title,
+              saved: true,
+              onOpen: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  settings: RouteSettings(name: '/store/${x.id}'), builder: (_) => StoreItemPage(itemId: x.id)))),
     ];
     final shelfCourses = [
       for (final x in courseBooks)
@@ -832,11 +841,19 @@ class _Sections extends StatelessWidget {
             title: AppConfig.lang == 'ar' ? x.nameAr : x.nameEn,
             percent: x.progress.round().clamp(0, 100),
             course: true,
+            subject: x.programKind == 'subject',
             onOpen: () => body.onOpenCourse?.call(x.courseId)),
+      for (final x in saved.where((x) => x.isCourse))
+        StudentShelfBook(
+            title: x.title,
+            course: true,
+            saved: true,
+            subject: x.programKind == 'subject',
+            onOpen: () => body.onOpenCourse?.call(x.id)),
     ];
     void openSuggested() => Navigator.of(context)
         .push(MaterialPageRoute<void>(settings: const RouteSettings(name: '/recommendations'), builder: (_) => const RecommendationsPage()));
-    final shelf = books.isEmpty && courseBooks.isEmpty && (storeOff() || !_studentTabOn('store'))
+    final shelf = books.isEmpty && courseBooks.isEmpty && saved.isEmpty && (storeOff() || !_studentTabOn('store'))
         ? null
         : StudentShelfCard(
             key: const ValueKey('home.library'),
@@ -1192,8 +1209,8 @@ class _MarketingFeeds extends StatelessWidget {
           ),
         ),
 
-      // ── My grade's subjects, then the next grade's (from /me/home, no request of its own)
-      if (!guest && !courseFiltersOff())
+      // ── Study subjects: the subject courses of my grade, then the next grade's (from /me/home, no request of its own)
+      if (!guest)
         ParentComponent(
           featureKey: 'student_home.category',
           child: AnimatedBuilder(
@@ -1205,12 +1222,8 @@ class _MarketingFeeds extends StatelessWidget {
                 padding: EdgeInsets.fromLTRB(inset, AppSpace.lg, inset, 0),
                 child: HomeLevelSubjects(
                   levels: levels,
-                  onOpen: (level, subject) => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => CoursesListScreen(
-                            homeCourses: const [],
-                            forMyCourses: false,
-                            filters: CourseFilters(country: levels.country, stageId: level.stageId, gradeId: level.gradeId, subjectId: subject.id),
-                          ))),
+                  // the course's page, the one the explore cards open (by id: the card carries plain values)
+                  onOpen: (level, subject) => AppNavigator.openCourse(subject.id),
                 ),
               );
             },

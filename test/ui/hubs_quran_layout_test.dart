@@ -24,6 +24,7 @@ import 'package:flutter_education_app/features/quran/quran_progress.dart';
 import 'package:flutter_education_app/features/profile/private/quran_settings_page.dart' show quranHubChanged;
 import 'package:flutter_education_app/features/quran/quran_tab.dart';
 import 'package:flutter_education_app/features/quran/reader/quran_index_page.dart';
+import 'package:flutter_education_app/features/quran/reader/quran_meanings.dart';
 import 'package:flutter_education_app/features/quran/reader/quran_place.dart';
 import 'package:flutter_education_app/features/quran/reader/quran_reader_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,6 +114,11 @@ class _Hub extends QuranHubApi {
   Future<void> deletePlan(int id) async => _answer('delete $id', () {});
 }
 
+class _NoMeanings extends QuranMeaningsApi {
+  @override
+  Future<QuranMeanings> passage(String by, int number) async => const QuranMeanings();
+}
+
 Future<void> _frames(WidgetTester t, [int n = 8]) async {
   for (var i = 0; i < n; i++) {
     await t.pump(const Duration(milliseconds: 100));
@@ -141,11 +147,32 @@ Future<void> _tap(WidgetTester t, String key) async {
   await _frames(t);
 }
 
-Widget _reader(QuranPlace place, String key, {bool audio = true, ValueChanged<QuranPlace>? onGo, ValueChanged<QuranAyah>? onStopped, ValueChanged<int>? onPlay, bool focus = false, QuranPaper? paper}) =>
-    _ReaderHost(place, _passage(key), audio, onGo, onStopped, onPlay, focus: focus, paper: paper);
+Widget _reader(QuranPlace place, String key, {bool audio = true, ValueChanged<QuranPlace>? onGo, ValueChanged<QuranAyah>? onStopped, ValueChanged<int>? onPlay, bool focus = false, QuranPaper? paper, bool meanings = false, int? at, int? tafsirAt}) =>
+    _ReaderHost(place, _passage(key), audio, onGo, onStopped, onPlay, focus: focus, paper: paper, meanings: meanings, at: at, tafsirAt: tafsirAt);
+
+/// Stand-in texts (the real ones are the server's): long enough to wrap and to be cut.
+QuranMeanings _meaningsOf(QuranPassage p) => QuranMeanings(
+      items: {
+        for (final a in p.ayat)
+          a.ref: QuranMeaning(surah: a.surah, ayah: a.ayah, brief: 'meaning ${a.ref} ' * 30, words: a.ayah.isOdd ? 'word one: its meaning\nword two: its meaning' : null),
+      },
+      brief: const QuranSource(name: 'The short work', publisher: 'Its publisher', via: 'QuranEnc.com'),
+    );
+
+QuranTafsir _tafsirOf(QuranAyah a) => QuranTafsir(
+      surah: a.surah,
+      ayah: a.ayah,
+      full: 'explanation ${a.ref} ' * 80,
+      words: 'word one: its meaning',
+      sources: const [QuranSource(name: 'The full work', publisher: 'Its publisher', via: 'QuranEnc.com')],
+    );
 
 class _ReaderHost extends StatefulWidget {
-  const _ReaderHost(this.place, this.passage, this.audio, this.onGo, this.onStopped, this.onPlay, {this.focus = false, this.paper});
+  const _ReaderHost(this.place, this.passage, this.audio, this.onGo, this.onStopped, this.onPlay, {this.focus = false, this.paper, this.meanings = false, this.at, this.tafsirAt});
+
+  /// With meanings; [at] = the ayah stepped to, [tafsirAt] = the explanation open from the start.
+  final bool meanings;
+  final int? at, tafsirAt;
   final bool focus;
   final QuranPaper? paper;
   final QuranPlace place;
@@ -164,6 +191,16 @@ class _ReaderHostState extends State<_ReaderHost> {
   int? _step;
   late bool _focus = widget.focus;
   late QuranPaper? _paper = widget.paper;
+  late int? _tafsirAt = widget.tafsirAt;
+
+  @override
+  void initState() {
+    super.initState();
+    final at = widget.at ?? widget.tafsirAt;
+    for (var i = 0; at != null && i <= at; i++) {
+      _player.step(1);
+    }
+  }
 
   @override
   void dispose() {
@@ -183,6 +220,12 @@ class _ReaderHostState extends State<_ReaderHost> {
         onPaper: (x) => setState(() => _paper = x),
         focus: _focus,
         onFocus: (x) => setState(() => _focus = x),
+        meanings: widget.meanings ? _meaningsOf(widget.passage) : const QuranMeanings(),
+        tafsirAt: _tafsirAt,
+        tafsir: _tafsirAt == null ? null : _tafsirOf(widget.passage.ayat[_tafsirAt!]),
+        tafsirResume: true,
+        onTafsir: (i) => setState(() => _tafsirAt = i),
+        onTafsirClose: () => setState(() => _tafsirAt = null),
         reciters: widget.audio ? _reciters : const [],
         reciter: 'a',
         onReciter: (_) {},
@@ -397,6 +440,46 @@ void main() {
       }
     });
 
+    testWidgets('the ayah stepped to wears its meaning; a tap opens the explanation, which stays until Continue', (t) async {
+      await _pump(t, _reader(const QuranPlace.surah(112), 'surah_112', meanings: true), size: const Size(390, 2400));
+      expect(find.byKey(const ValueKey('quran.read.meaning')), findsNothing, reason: 'no ayah is being recited');
+      await _tap(t, 'quran.read.ayah.next');
+      expect(find.byKey(const ValueKey('quran.read.meaning')), findsOneWidget);
+      expect(find.byKey(const ValueKey('quran.read.beside')), findsNothing, reason: 'under the ayah on a phone');
+      expect(find.byKey(const ValueKey('quran.read.tafsir')), findsNothing);
+      await _tap(t, 'quran.read.meaning');
+      expect(find.byKey(const ValueKey('quran.read.tafsir')), findsOneWidget);
+      expect(find.textContaining('The full work'), findsOneWidget, reason: 'the source is named');
+      expect(find.text('hub_q_tafsir_continue'.tr), findsOneWidget);
+      await _tap(t, 'quran.read.tafsir.done');
+      expect(find.byKey(const ValueKey('quran.read.tafsir')), findsNothing);
+      await _close(t);
+    });
+
+    testWidgets('a wide focus: the meaning and the explanation stand beside the text; the size goes up to 72', (t) async {
+      await _pump(t, _reader(const QuranPlace.surah(112), 'surah_112', meanings: true, focus: true, at: 1), size: const Size(1400, 900));
+      expect(find.descendant(of: find.byKey(const ValueKey('quran.read.beside')), matching: find.byKey(const ValueKey('quran.read.meaning'))), findsOneWidget);
+      await _tap(t, 'quran.read.meaning');
+      expect(find.descendant(of: find.byKey(const ValueKey('quran.read.beside')), matching: find.byKey(const ValueKey('quran.read.tafsir'))), findsOneWidget);
+      await _tap(t, 'quran.read.tafsir.done');
+      await _tap(t, 'quran.read.ayah.0'); // the controls
+      for (var i = 0; i < QuranTextSize.steps.length; i++) {
+        await t.tap(find.byKey(const ValueKey('quran.read.focus.size.more')), warnIfMissed: false);
+        await _frames(t, 2);
+      }
+      expect(QuranTextSize.steps.last, 72);
+      expect(t.widgetList<AyahText>(find.byType(AyahText)).first.size, 72);
+      expect(t.takeException(), isNull);
+      await _close(t);
+    });
+
+    testWidgets('meanings and the explanation fit every window', (t) async {
+      await expectNoLayoutErrors(t, () => _reader(const QuranPlace.surah(112), 'surah_112', meanings: true, at: 0));
+      await expectNoLayoutErrors(t, () => _reader(const QuranPlace.surah(112), 'surah_112', meanings: true, tafsirAt: 0));
+      await expectNoLayoutErrors(t, () => _reader(const QuranPlace.surah(112), 'surah_112', meanings: true, focus: true, at: 0));
+      await expectNoLayoutErrors(t, () => _reader(const QuranPlace.surah(112), 'surah_112', meanings: true, focus: true, tafsirAt: 0));
+    });
+
     testWidgets('focus: only the page; a tap shows the controls, the colours change the page and never the text', (t) async {
       await _pump(t, _reader(const QuranPlace.surah(112), 'surah_112'), size: const Size(390, 2400));
       final before = [for (final x in t.widgetList<AyahText>(find.byType(AyahText))) x.ayah.text];
@@ -488,6 +571,28 @@ void main() {
       await _frames(t);
       expect(t.widget<AyahText>(find.byType(AyahText).first).ayah.surah, 112);
       expect(hub.log, ['surah 67 ', 'surah 112 ', 'surah 112 ']);
+      await _close(t);
+    });
+
+    testWidgets('the page: focus covers the whole window (its own route), and back leaves it', (t) async {
+      final hub = _Hub();
+      await _pump(t, QuranReaderPage(place: const QuranPlace.surah(112), api: hub, meanings: _NoMeanings()), size: const Size(1400, 900), scaffold: false);
+      expect(find.byKey(const ValueKey('quran.read.contents')), findsOneWidget);
+      await _tap(t, 'quran.read.focus.on');
+      expect(find.byKey(const ValueKey('quran.read.focus')), findsOneWidget);
+      expect(find.byKey(const ValueKey('quran.read.contents')), findsNothing, reason: 'the page under it is covered');
+      expect(t.getSize(find.byKey(const ValueKey('quran.read.focus'))).width, 1400);
+      // the system's back
+      t.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await _frames(t);
+      expect(find.byKey(const ValueKey('quran.read.focus')), findsNothing);
+      expect(find.byKey(const ValueKey('quran.read.focus.on')), findsOneWidget);
+      // in again, and out by the button
+      await _tap(t, 'quran.read.focus.on');
+      await _tap(t, 'quran.read.ayah.0');
+      await _tap(t, 'quran.read.focus.exit');
+      expect(find.byKey(const ValueKey('quran.read.focus')), findsNothing);
+      expect(find.byKey(const ValueKey('quran.read.contents')), findsOneWidget);
       await _close(t);
     });
 

@@ -117,7 +117,11 @@ class MeCourseProgress {
     this.plan,
     this.expiresAt,
     this.nextLecture,
+    this.programKind = 'course',
   });
+
+  /// course | subject | quran (home v2: a study subject is a course with `program_kind = 'subject'`).
+  final String programKind;
 
   final int courseId;
   final String nameAr, nameEn;
@@ -137,6 +141,7 @@ class MeCourseProgress {
         plan: m['plan']?.toString(),
         expiresAt: meHomeUtc(m['expires_at']),
         nextLecture: MeNextLecture.fromJson(m['next_lecture']),
+        programKind: m['program_kind'] == 'subject' || m['program_kind'] == 'quran' ? '${m['program_kind']}' : 'course',
       );
 
   String name(String lang) => lang == 'ar' ? (nameAr.isEmpty ? nameEn : nameAr) : (nameEn.isEmpty ? nameAr : nameEn);
@@ -373,6 +378,11 @@ class MeHome {
   /// Students: store items to discover for the home's "Books" row (home v2), raw: `id`, kind, titles, cover_url,
   /// owner_name, subject_name, grade_name, and no price; empty when none or from an older server.
   List<Map<String, dynamic>> get storeBooks => meHomeMapList(raw['store_books']);
+
+  /// Students: what I saved to "My library" and don't own / attend yet (home v2), raw, newest first: `{kind: course |
+  /// book, id, name_ar, name_en, image_url, program_kind (courses), teacher_name (courses), book_kind, author, pages
+  /// (books), saved_at}` (HomeSavedItem.fromHome reads it); empty when none or from an older server.
+  List<Map<String, dynamic>> get librarySaved => meHomeMapList(raw['library_saved']);
 
   /// Students with a study grade: `grade_subjects` (home v2), raw: the grade, its subjects and the next grade's
   /// (HomeLevels.fromHome reads it); null when none or from an older server.

@@ -168,19 +168,27 @@ class CourseFormProvider extends BaseProvider {
   /// online | in_person | both.
   String deliveryMode = 'online';
 
-  /// course | quran (D-1343). Sent with every create / update; the server refuses a CHANGE once the course has
-  /// students (409 `program_kind_locked`), so the form locks the picker then ([programKindLocked]).
+  /// course | subject | quran (D-1343, home v2). Sent with every create / update; once the course has students the
+  /// server refuses a change TO or FROM quran (409 `program_kind_locked`), so the form locks those then
+  /// ([programKindLocked]); course <-> subject stays free.
   String programKind = 'course';
 
-  /// An edit of a course that already has students: the program type cannot change.
+  /// An edit of a course that already has students: a change to or from a Quran program is refused.
   bool get programKindLocked => (_setupCourse?.studentsCount ?? 0) > 0;
 
   void setProgramKind(String kind) {
-    final k = kind == 'quran' ? 'quran' : 'course';
-    if (programKindLocked || k == programKind) return;
+    final k = courseProgramKind(kind);
+    if (k == programKind) return;
+    if (programKindLocked && (k == 'quran' || programKind == 'quran')) return;
     programKind = k;
     _setupTouch();
   }
+
+  /// A study subject with no grade chosen: the save was stopped (the targets picker says so, [markAudienceMissing]).
+  bool subjectTargetMissing = false;
+
+  /// The subject rule of the audience step: a study subject serves at least one grade.
+  bool get subjectTargetsValid => subjectTargetsOk(programKind, targets);
 
   EduArea? area1, area2;
   String address = '';
@@ -204,6 +212,7 @@ class CourseFormProvider extends BaseProvider {
   void _setupTouch() {
     _setupDirty = true;
     areaMissing = false;
+    subjectTargetMissing = false;
     notifyListeners();
   }
 
@@ -239,6 +248,14 @@ class CourseFormProvider extends BaseProvider {
   /// Marks the save as refused for want of an area (the form shows the bilingual text under the area tile).
   void markAreaMissing() {
     areaMissing = true;
+    notifyListeners();
+  }
+
+  /// The audience step stopped the save: flags what is missing (the area, a subject's grade); each line shows only
+  /// while its own rule fails.
+  void markAudienceMissing() {
+    areaMissing = true;
+    subjectTargetMissing = !subjectTargetsValid;
     notifyListeners();
   }
 
@@ -432,7 +449,8 @@ class CourseFormProvider extends BaseProvider {
     targets = [];
     subjectId = null;
     deliveryMode = 'online';
-    this.programKind = programKind == 'quran' ? 'quran' : 'course';
+    this.programKind = courseProgramKind(programKind);
+    subjectTargetMissing = false;
     area1 = area2 = null;
     address = '';
     _setupReady = true;

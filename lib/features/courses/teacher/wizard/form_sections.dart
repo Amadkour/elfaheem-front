@@ -166,9 +166,14 @@ class CfAudienceFields extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<CourseFormProvider>();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      // the program type (D-1343), only while the Quran tab is on
-      if (part != CourseSetupPart.where && !quranOff() && !provider.setupLoadFailed) ...[
-        CourseProgramKindField(value: provider.programKind, locked: provider.programKindLocked, onChanged: provider.setProgramKind),
+      // the program type (home v2): a study subject or a learning course; the Quran program only while its tab is on
+      if (part != CourseSetupPart.where && !provider.setupLoadFailed) ...[
+        CourseProgramKindField(
+          value: provider.programKind,
+          locked: provider.programKindLocked,
+          quran: !quranOff(),
+          onChanged: provider.setProgramKind,
+        ),
         const SizedBox(height: AppSpace.lg),
       ],
       if (provider.setupLoadFailed && part == CourseSetupPart.where)
@@ -195,6 +200,7 @@ class CfAudienceFields extends StatelessWidget {
           labels: provider.eduCatalog?.geoLabels ?? const EduGeoLabels(),
           address: draft.address,
           areaMissing: provider.areaMissing,
+          subjectTargetMissing: provider.subjectTargetMissing,
           part: part,
         ),
     ]);

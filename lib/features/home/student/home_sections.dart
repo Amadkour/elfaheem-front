@@ -119,7 +119,15 @@ class _Link extends StatelessWidget {
 
 /// One book on the student home's shelf (plain values).
 class StudentShelfBook {
-  const StudentShelfBook({required this.title, required this.onOpen, this.percent = 0, this.course = false, this.suggested = false});
+  const StudentShelfBook({
+    required this.title,
+    required this.onOpen,
+    this.percent = 0,
+    this.course = false,
+    this.suggested = false,
+    this.saved = false,
+    this.subject = false,
+  });
 
   final String title;
 
@@ -131,11 +139,18 @@ class StudentShelfBook {
 
   /// Not mine yet: the "Suggested" ribbon across the top of the spine.
   final bool suggested;
+
+  /// Saved to "My library" without owning or attending it (home v2): a bookmark hangs from the spine's head, and a
+  /// saved course shows no progress (it has none).
+  final bool saved;
+
+  /// A study subject (a course with `program_kind = 'subject'`): the head band says "Subject".
+  final bool subject;
   final VoidCallback onOpen;
 }
 
 /// The word on a spine's head band: "Course" or "Book".
-String studentShelfKind(StudentShelfBook b) => (b.course ? 'hv2_kind_course' : 'hv2_kind_book').tr;
+String studentShelfKind(StudentShelfBook b) => (b.course ? (b.subject ? 'hv2_kind_subject' : 'hv2_kind_course') : 'hv2_kind_book').tr;
 
 /// How many shelves a case of [count] books needs when [fit] stand on one: never fewer than [min], as many as it
 /// takes above that. Pure.
@@ -778,7 +793,7 @@ class _SpineState extends State<_Spine> {
     final gilt = Color.lerp(c.kit.wood.light, ink, .25)!;
     final radius = StuHome.spineRadius;
     final motion = AppMotion.of(context);
-    final bar = book.course || book.percent > 0;
+    final bar = (book.course && !book.saved) || book.percent > 0;
     void tap() {
       widget.onTouch();
       book.onOpen();
@@ -860,7 +875,7 @@ class _SpineState extends State<_Spine> {
                         ),
                       ),
                       if (bar) ...[
-                        if (book.course)
+                        if (book.course && !book.saved)
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text('${appDigits('${book.percent}')}%',
@@ -886,7 +901,8 @@ class _SpineState extends State<_Spine> {
       book.title,
       studentShelfKind(book),
       if (book.suggested) 'hv2_suggested'.tr,
-      if (book.course) '${appDigits('${book.percent}')}% ${'hv2_done_percent'.tr}',
+      if (book.saved) 'hv2_saved'.tr,
+      if (book.course && !book.saved) '${appDigits('${book.percent}')}% ${'hv2_done_percent'.tr}',
     ].join(', ');
     return MergeSemantics(
       child: Semantics(
@@ -911,6 +927,13 @@ class _SpineState extends State<_Spine> {
                 offset: Offset(0, _hover && !motion.off ? -StuHome.hoverRise / widget.height : 0),
                 child: Stack(clipBehavior: Clip.none, children: [
                   body,
+                  // saved, not owned: a bookmark hanging from the head (the "Suggested" ribbon is a slanted band)
+                  if (book.saved && !book.suggested)
+                    PositionedDirectional(
+                      top: StuHome.spineTypeBand,
+                      end: StuHome.savedMarkEnd,
+                      child: const ExcludeSemantics(child: StudentSavedMark()),
+                    ),
                   if (book.suggested)
                     PositionedDirectional(
                       top: StuHome.ribbonTop,
@@ -1110,4 +1133,52 @@ class StudentShelfWall extends StatelessWidget {
       );
     });
   }
+}
+
+/// The "Saved" mark of a spine (home v2): a small bookmark ribbon in the primary colour, its tail cut in a V, with a
+/// soft shadow on the spine. Unlike the "Suggested" ribbon (a slanted accent band with a word) it carries no text.
+class StudentSavedMark extends StatelessWidget {
+  const StudentSavedMark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        boxShadow: [BoxShadow(color: c.textDark.withValues(alpha: .30), offset: const Offset(0, 2), blurRadius: 3, spreadRadius: -1)],
+      ),
+      child: ClipPath(
+        clipper: const _BookmarkClipper(),
+        child: Container(
+          key: const ValueKey('home.shelf.saved'),
+          width: StuHome.savedMarkW,
+          height: StuHome.savedMarkH,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.centerStart,
+              end: AlignmentDirectional.centerEnd,
+              colors: [c.primary, Color.alphaBlend(c.textDark.withValues(alpha: .22), c.primary)],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A bookmark: a rectangle whose foot is cut in a V a third of its width deep.
+class _BookmarkClipper extends CustomClipper<Path> {
+  const _BookmarkClipper();
+
+  @override
+  Path getClip(Size size) => Path()
+    ..moveTo(0, 0)
+    ..lineTo(size.width, 0)
+    ..lineTo(size.width, size.height)
+    ..lineTo(size.width / 2, size.height - size.width / 3)
+    ..lineTo(0, size.height)
+    ..close();
+
+  @override
+  bool shouldReclip(_BookmarkClipper oldClipper) => false;
 }

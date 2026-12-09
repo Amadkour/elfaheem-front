@@ -778,6 +778,51 @@ void main() {
     });
   });
 
+  group('reader modes', () {
+    testWidgets('read with the reciter: he waits after each ayah, then recites the next; a pause ends the wait', (tester) async {
+      final d = detail();
+      final player = PathPlayer()..load(d.ayat, reciter: d.reciterKey);
+      addTearDown(player.dispose);
+      player.setEcho(true);
+      expect(player.echo, isTrue);
+      await tester.runAsync(() => player.play(0));
+      await settle(tester);
+      expect((player.current, player.playing, player.waiting), (0, true, false));
+      // the ayah ends (after the guard against a pass that played nothing)
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 320)));
+      voice.pos.add(3950);
+      await settle(tester);
+      expect((player.current, player.playing, player.waiting), (0, true, true), reason: 'the learner\'s turn');
+      final n = voice.plays.length;
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1700)));
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect((player.current, player.waiting), (1, false));
+      expect(voice.plays.length, greaterThan(n));
+      // a pause inside the wait: nothing plays later
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 320)));
+      voice.pos.add(7950);
+      await settle(tester);
+      expect(player.waiting, isTrue);
+      await tester.runAsync(() => player.pause());
+      final m = voice.plays.length;
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1700)));
+      await tester.pump(const Duration(seconds: 2));
+      expect((player.playing, player.waiting, player.current), (false, false, 1));
+      expect(voice.plays.length, m);
+    });
+
+    test('passes: one of the choices, 1 by default', () {
+      final p = PathPlayer();
+      addTearDown(p.dispose);
+      expect(p.passes, 1);
+      p.setPasses(3);
+      expect(p.passes, 3);
+      p.setPasses(0);
+      expect(p.passes, 3);
+    });
+  });
+
   group('entry', () {
     testWidgets('the cards open their path; with no handler there is no card', (tester) async {
       var quran = 0, nahw = 0;

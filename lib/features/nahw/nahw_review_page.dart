@@ -16,6 +16,7 @@ import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'nahw_api.dart' show nahwErrorText;
+import 'nahw_learn.dart';
 import 'nahw_path_views.dart';
 import 'nahw_session.dart';
 import 'nahw_test_page.dart' show NahwOffView;
@@ -48,6 +49,38 @@ class _NahwReviewPageState extends State<NahwReviewPage> {
   String? _rule;
   bool _busy = false;
 
+  /// A drawn session waiting behind "Learn the rules", and the rules it is about.
+  NahwHubDraw? _pending;
+  List<String> _learnKeys = const [];
+
+  Map<String, String> get _states => {for (final r in _list?.rules ?? const <NahwRule>[]) r.key: r.mastery.state};
+
+  /// The rules a session asks about: the server's list, else the questions' own.
+  static List<String> _keysOf(NahwHubDraw d, String? ruleKey) {
+    if (d.ruleKeys.isNotEmpty) return d.ruleKeys;
+    final keys = <String>{for (final q in d.questions) if (q.ruleKey != null && q.ruleKey!.isNotEmpty) q.ruleKey!};
+    return keys.isEmpty && ruleKey != null ? [ruleKey] : keys.toList();
+  }
+
+  /// Each rule on its own request (a review's rules span levels); the ones that load are shown, none = fails.
+  Future<List<NahwRule>> _loadRules() async {
+    final got = await Future.wait([
+      for (final k in _learnKeys) _api.rule(k).then<NahwRule?>((r) => r).catchError((Object _) => null),
+    ]);
+    final rules = [for (final r in got) ?r];
+    if (rules.isEmpty) throw StateError('no rule loaded');
+    return rules;
+  }
+
+  /// Read or skipped ([seen]), or nothing could be shown: the session starts.
+  void _learned({bool seen = true}) {
+    if (seen) NahwLearnMemory.markSeen(_learnKeys);
+    setState(() {
+      _draw = _pending;
+      _pending = null;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -74,12 +107,18 @@ class _NahwReviewPageState extends State<NahwReviewPage> {
       final r = await _api.review(ruleKey: ruleKey);
       if (!mounted) return;
       final d = r.session;
+      final states = {..._states, for (final x in r.rules) x.key: x.mastery.state};
+      final ready = d == null || d.questions.isEmpty ? null : d;
+      final keys = ready == null ? const <String>[] : _keysOf(ready, ruleKey);
+      final learn = ready != null && nahwLearnWanted(keys, states);
       setState(() {
         _busy = false;
         _list = r;
-        _draw = d == null || d.questions.isEmpty ? null : d;
+        _learnKeys = keys;
+        _pending = learn ? ready : null;
+        _draw = learn ? null : ready;
       });
-      if (_draw == null) showAppNotice((r.rules.isEmpty ? 'nh_rev_empty' : 'nh_rev_none').tr);
+      if (_draw == null && _pending == null) showAppNotice((r.rules.isEmpty ? 'nh_rev_empty' : 'nh_rev_none').tr);
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -90,6 +129,7 @@ class _NahwReviewPageState extends State<NahwReviewPage> {
   void _backToList() {
     setState(() {
       _draw = null;
+      _pending = null;
       _list = null;
     });
     _load();
@@ -111,6 +151,19 @@ class _NahwReviewPageState extends State<NahwReviewPage> {
         card: (r) => nahwReviewCard(r, onMore: () => _start(), onList: _backToList, onLeave: () => Navigator.of(context).maybePop()),
         ruleTitles: {for (final r in _list?.rules ?? const <NahwRule>[]) r.key: r.title.text},
         onRestart: () => _start(_rule),
+        onRule: (k) => nahwOpenRule(context, k, api: _api),
+      );
+    } else if (_pending != null) {
+      body = NahwLearnStep(
+        key: ValueKey('nahw.learn.${_pending!.token}'),
+        load: _loadRules,
+        kicker: 'nh_rev_title'.tr,
+        states: _states,
+        finishLabel: 'nahw_learn_start_review'.tr,
+        onFinish: _learned,
+        skipLabel: 'nahw_learn_skip_review'.tr,
+        onSkip: _learned,
+        onUnavailable: () => _learned(seen: false),
       );
     } else {
       body = NahwReviewView(review: _list, error: _error, busy: _busy, busyRule: _rule, onRetry: _load, onStart: _start);

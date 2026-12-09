@@ -82,6 +82,7 @@ import 'package:flutter_education_app/features/courses/student/details/subject_g
 import 'package:flutter_education_app/features/courses/student/details/subject_panels.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppSheetContent, showAppSheet;
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/home/student/library_saves.dart' show LibrarySaveButton;
 
 void _openRecommendedCourse(BuildContext context, CourseSummary summary) {
   Navigator.of(context).push(
@@ -915,6 +916,9 @@ class _CoursePageState extends State<_CoursePage> {
 
     final notes = <Widget>[
       status,
+      // "Add to my library" (home v2): a student keeps the course / study subject on their bookcase before joining
+      if (!GuestState.active)
+        Align(alignment: AlignmentDirectional.centerStart, child: LibrarySaveButton(kind: 'course', id: int.tryParse(c.id) ?? 0)),
       if (_quranRefusal != null) CourseBookingRefusal(text: _quranRefusal!),
       if (mode == EnrollBarMode.pending || mode == EnrollBarMode.support) CourseAccessNote(mode: mode, access: c.access),
       // the course's own subscription stays one tap away when the subject is booked by month

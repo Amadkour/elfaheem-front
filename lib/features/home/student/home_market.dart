@@ -4,9 +4,10 @@
 //   HomeTeachersStrip   "Teachers who match your interests": small figure cards. The teacher's photo is the head of
 //                       a drawn figure standing ABOVE a small info card, a soft shadow behind it, two hands holding
 //                       the card's top edge; the card says the name, the subject and the rating (three items).
-//   HomeExploreGrid     "Explore other courses": a sideways row of lifted paper cards under a head of the
-//                       subject's colour (no price on the home); the row ends with a "More" card.
-//   HomeLevelSubjects   my grade's subjects, then the next grade's in a warm colour of their own ("prepare early").
+//   HomeExploreGrid     "Learning courses" (program_kind course): a sideways row of lifted paper cards under a head
+//                       of the subject's colour (no price on the home); the row ends with a "More" card.
+//   HomeLevelSubjects   "Study subjects" (courses with program_kind subject): my grade's as tinted cards with my
+//                       progress, then the next grade's in a warm colour of their own ("prepare early").
 //   HomeSubjectBadges   "Categories": at most six row tiles.
 //   HomeBooksRow        the store's books as leaning covers, a medal shape and sign per kind.
 //
@@ -562,7 +563,8 @@ class HomeExploreGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     if (courses.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      _SectionHead(title: 'explorer_courses'.tr),
+      // "Learning courses": named apart from the study subjects' section (HomeLevelSubjects) so the two never mix
+      _SectionHead(title: 'hv2_learning_courses'.tr),
       const SizedBox(height: AppSpace.xs),
       _CardRow(children: [
         for (final (i, x) in courses.take(max).indexed) SizedBox(width: StuHome.ticketW, child: _CourseTicket(course: x, onTap: () => onOpen(i))),
@@ -1098,12 +1100,25 @@ class _CategoryTile extends StatelessWidget {
 //  My grade's subjects and the next grade's
 // ════════════════════════════════════════════════════════════════════════════
 
-/// One school subject of a grade. [mine] = I already study a course of it (it is on my library shelf).
+/// One study subject of a grade (home v2, round 7): a COURSE with `program_kind = 'subject'`. [name] is the course's
+/// name, [subject] the school subject it teaches ('' when none), [mine] = I am enrolled (it is on my library shelf),
+/// [progress] 0..100 when mine, [saved] = it is in "My library" without an enrolment.
 class HomeLevelSubject {
-  const HomeLevelSubject({required this.id, required this.name, this.mine = false});
+  const HomeLevelSubject({
+    required this.id,
+    required this.name,
+    this.subject = '',
+    this.teacher = '',
+    this.mine = false,
+    this.progress,
+    this.saved = false,
+  });
+
+  /// The course's id (the card opens its page).
   final int id;
-  final String name;
-  final bool mine;
+  final String name, subject, teacher;
+  final bool mine, saved;
+  final double? progress;
 }
 
 /// A grade and its subjects.
@@ -1126,9 +1141,27 @@ class HomeLevels {
     final ar = AppConfig.lang == 'ar';
     String str(Object? v) => v is String ? v.trim() : '';
     int num0(Object? v) => v is num ? v.toInt() : 0;
-    String name(Map m) {
-      final a = str(m['name_ar']), e = str(m['name_en']);
-      return ar ? (a.isNotEmpty ? a : e) : (e.isNotEmpty ? e : a);
+    String pick(Map m, String a, String e) {
+      final x = str(m[a]), y = str(m[e]);
+      return ar ? (x.isNotEmpty ? x : y) : (y.isNotEmpty ? y : x);
+    }
+
+    HomeLevelSubject? card(Object? x) {
+      if (x is! Map || num0(x['id']) <= 0) return null;
+      final subject = pick(x, 'subject_name_ar', 'subject_name_en');
+      final name = pick(x, 'name_ar', 'name_en');
+      if (name.isEmpty && subject.isEmpty) return null;
+      final mine = x['mine'] == true;
+      final p = x['progress'];
+      return HomeLevelSubject(
+        id: num0(x['id']),
+        name: name.isNotEmpty ? name : subject,
+        subject: subject == name ? '' : subject,
+        teacher: str(x['teacher_name']),
+        mine: mine,
+        progress: mine && p is num ? p.toDouble().clamp(0, 100).toDouble() : null,
+        saved: x['saved'] == true,
+      );
     }
 
     HomeLevel? level(Object? grade, Object? subjects) {
@@ -1136,12 +1169,8 @@ class HomeLevels {
       return HomeLevel(
         gradeId: num0(grade['id']),
         stageId: num0(grade['stage_id']),
-        name: name(grade),
-        subjects: [
-          if (subjects is List)
-            for (final x in subjects)
-              if (x is Map && num0(x['id']) > 0 && name(x).isNotEmpty) HomeLevelSubject(id: num0(x['id']), name: name(x), mine: x['mine'] == true),
-        ],
+        name: pick(grade, 'name_ar', 'name_en'),
+        subjects: [if (subjects is List) for (final x in subjects) ?card(x)],
       );
     }
 
@@ -1155,9 +1184,10 @@ class HomeLevels {
   }
 }
 
-/// "My grade's subjects": small tinted cards in a sideways row, each in its subject's colour. Under them the NEXT
-/// grade's subjects in one warm colour of their own, on a panel that says why they are here ("prepare early and
-/// excel"). A card opens the courses of that subject and grade.
+/// "Study subjects" (home v2, round 7): the subject COURSES of my grade, small tinted cards in a sideways row, each
+/// in its subject's colour, mine first with a tick and my progress. Under them the NEXT grade's in one warm colour
+/// of their own, on a panel that says why they are here ("prepare early and excel"). A card opens the course's page.
+/// "Courses" (HomeExploreGrid) is a separate section with a card style of its own.
 class HomeLevelSubjects extends StatelessWidget {
   const HomeLevelSubjects({super.key, required this.levels, required this.onOpen});
 
@@ -1170,15 +1200,18 @@ class HomeLevelSubjects extends StatelessWidget {
     final own = levels.own, next = levels.next;
     final warm = c.accent2;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      _SectionHead(title: 'hv2_study_subjects'.tr),
       if (own.subjects.isNotEmpty) ...[
-        _SectionHead(title: 'hv2_gs_title'.tr.replaceAll('{grade}', own.name)),
+        if (own.name.isNotEmpty)
+          Text('hv2_study_subjects_grade'.tr.replaceAll('{grade}', own.name),
+              maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.agendaSub(context).copyWith(color: c.textMedium)),
         const SizedBox(height: AppSpace.xs),
         _CardRow(gap: AppSpace.xs, children: [
           for (final x in own.subjects) _LevelCard(subject: x, ahead: false, onTap: () => onOpen(own, x)),
         ]),
       ],
       if (next != null) ...[
-        if (own.subjects.isNotEmpty) const SizedBox(height: AppSpace.sm),
+        const SizedBox(height: AppSpace.sm),
         Container(
           key: const ValueKey('home.levels.next'),
           padding: const EdgeInsets.all(AppSpace.xs),
@@ -1218,8 +1251,9 @@ class HomeLevelSubjects extends StatelessWidget {
   }
 }
 
-/// One subject of a grade: a small card with a round seal over the name. My grade's wear the subject's own colour;
-/// the next grade's ([ahead]) all wear the warm accent and a "Next" tab; one I already study wears a tick.
+/// One study subject: a small tinted card. A round seal with the subject's sign, the subject's name over the
+/// course's name, then who teaches it; one I study wears a tick and my progress (a thin bar and the figure). My
+/// grade's wear the subject's own colour; the next grade's ([ahead]) all wear the warm accent and a "Next" tab.
 class _LevelCard extends StatelessWidget {
   const _LevelCard({required this.subject, required this.ahead, required this.onTap});
   final HomeLevelSubject subject;
@@ -1230,18 +1264,31 @@ class _LevelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final name = subject.name;
-    final s = c.kit.subject(courseToneKeyOf(courseSubjectKeyOf(name), seed: name));
+    final key = subject.subject.isNotEmpty ? subject.subject : name;
+    final s = c.kit.subject(courseToneKeyOf(courseSubjectKeyOf(key), seed: key));
     final fill = ahead ? c.accent2 : s.tone.color;
     final onFill = appInkOnFill(context, fill);
     final paper = ahead ? c.cardBg : s.tone.tint;
-    final tab = ahead ? 'hv2_gs_next_tag'.tr : (subject.mine ? 'hv2_gs_mine'.tr : '');
+    final eyebrowInk = ahead ? c.textMedium : s.tone.ink;
+    final progress = subject.mine ? (subject.progress ?? 0).clamp(0, 100).round() : null;
+    final percent = progress == null ? '' : '${appDigits('$progress')}%';
+    final tab = ahead ? 'hv2_gs_next_tag'.tr : '';
     const corner = Radius.circular(AppRadius.card);
+    final label = [
+      if (subject.subject.isNotEmpty) subject.subject,
+      name,
+      if (subject.teacher.isNotEmpty) subject.teacher,
+      if (tab.isNotEmpty) tab,
+      if (subject.mine) 'hv2_gs_mine'.tr,
+      if (percent.isNotEmpty) '$percent ${'hv2_done_percent'.tr}',
+      if (subject.saved && !subject.mine) 'hv2_saved'.tr,
+    ].join(', ');
     return SizedBox(
-      width: StuHome.levelCardW,
+      width: StuHome.subjectCardW,
       child: MergeSemantics(
         child: Semantics(
           button: true,
-          label: [name, if (tab.isNotEmpty) tab].join(', '),
+          label: label,
           child: Material(
             color: paper,
             shape: RoundedRectangleBorder(
@@ -1255,8 +1302,8 @@ class _LevelCard extends StatelessWidget {
               child: ExcludeSemantics(
                 child: Stack(fit: StackFit.passthrough, children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.md, AppSpace.xs, AppSpace.sm),
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.sm),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                       Container(
                         width: StuHome.levelSeal,
                         height: StuHome.levelSeal,
@@ -1265,14 +1312,35 @@ class _LevelCard extends StatelessWidget {
                           shape: BoxShape.circle,
                           boxShadow: [BoxShadow(color: fill.withValues(alpha: .34), offset: const Offset(0, 4), blurRadius: 8, spreadRadius: -3)],
                         ),
-                        child: Icon(subjectNameIcon(name), size: AppIconSize.md, color: onFill),
+                        child: Icon(subjectNameIcon(key), size: AppIconSize.md, color: onFill),
                       ),
                       const SizedBox(height: AppSpace.xs),
-                      Text(name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: StuHomeType.tileNext(context).copyWith(color: c.textDark, height: 1.25)),
+                      if (subject.subject.isNotEmpty)
+                        Text(subject.subject, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: eyebrowInk)),
+                      Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.tileNext(context).copyWith(color: c.textDark, height: 1.3)),
+                      if (subject.teacher.isNotEmpty)
+                        Text(subject.teacher, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.agendaSub(context).copyWith(color: c.textMedium)),
+                      if (progress != null) ...[
+                        const Spacer(),
+                        const SizedBox(height: AppSpace.xs),
+                        Row(children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(StuHome.subjectBar),
+                              child: Stack(children: [
+                                Container(height: StuHome.subjectBar, color: s.tone.color.withValues(alpha: .22)),
+                                FractionallySizedBox(
+                                  widthFactor: progress / 100,
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Container(height: StuHome.subjectBar, color: s.tone.ink),
+                                ),
+                              ]),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.xs),
+                          Text(percent, maxLines: 1, style: StuHomeType.tag(context).copyWith(color: s.tone.ink)),
+                        ]),
+                      ],
                     ]),
                   ),
                   if (ahead)
@@ -1287,9 +1355,15 @@ class _LevelCard extends StatelessWidget {
                     )
                   else if (subject.mine)
                     PositionedDirectional(
-                      top: AppSpace.xxs,
-                      end: AppSpace.xxs,
-                      child: Icon(Icons.check_circle_rounded, size: AppIconSize.sm, color: s.tone.ink),
+                      top: AppSpace.xs,
+                      end: AppSpace.xs,
+                      child: Icon(Icons.check_circle_rounded, key: const ValueKey('home.level.mine'), size: AppIconSize.sm, color: s.tone.ink),
+                    )
+                  else if (subject.saved)
+                    PositionedDirectional(
+                      top: AppSpace.xs,
+                      end: AppSpace.xs,
+                      child: Icon(Icons.bookmark_rounded, size: AppIconSize.sm, color: s.tone.ink),
                     ),
                 ]),
               ),

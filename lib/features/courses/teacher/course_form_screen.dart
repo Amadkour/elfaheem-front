@@ -9,7 +9,7 @@ import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppHe
 import 'package:flutter_education_app/design/app_side_sheet.dart' show showAppSideSheet;
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_tokens.dart' show AppWidth;
-import 'package:flutter_education_app/features/courses/course_setup_views.dart' show courseAreaRequiredText;
+import 'package:flutter_education_app/features/courses/course_setup_views.dart' show courseAreaRequiredText, courseSubjectTargetRequiredText;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart' show RoadmapApi, kRoadmapPathKey, roadmapOff;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_editor.dart' show showRoadmapEditor;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_tab.dart' show roadmapAllowedHere;
@@ -140,7 +140,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     // one rule per step (title, discount, area, code); the form shows the first step that stops the save
     final issue = wizardFirstIssue(_draft, formProvider);
     if (issue != null) {
-      if (issue == CourseWizardStep.audience) formProvider.markAreaMissing();
+      if (issue == CourseWizardStep.audience) formProvider.markAudienceMissing();
       final text = wizardStepIssue(issue, _draft, formProvider)!;
       setState(() => _step = issue);
       WidgetsBinding.instance.addPostFrameCallback((_) => _formKey.currentState?.validate());
@@ -239,6 +239,10 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     } else if (formProvider.lastApiError?.code == 'course_area_required') {
       formProvider.markAreaMissing();
       _showSnack(courseAreaRequiredText(), context.colors.danger);
+    } else if (formProvider.lastApiError?.code == 'subject_target_required') {
+      formProvider.markAudienceMissing();
+      setState(() => _step = CourseWizardStep.audience);
+      _showSnack(courseSubjectTargetRequiredText(), context.colors.danger);
     } else {
       _showSnack(
         formProvider.errorMessage ?? 'error_please_retry'.tr,
@@ -382,7 +386,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     final fieldsOk = s != _step || (_formKey.currentState?.validate() ?? true);
     final issue = wizardStepIssue(s, _draft, p);
     if (issue != null) {
-      if (s == CourseWizardStep.audience) p.markAreaMissing();
+      if (s == CourseWizardStep.audience) p.markAudienceMissing();
       if (s != _step || fieldsOk) _showSnack(issue, context.colors.danger);
     }
     return fieldsOk && issue == null;

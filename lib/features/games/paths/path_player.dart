@@ -42,6 +42,35 @@ class PathPlayer extends ChangeNotifier {
   final Stopwatch _since = Stopwatch();
   static const int _minLoopMs = 250;
 
+  /// The reader's two ways to memorise (the owner, 2026-12-09). Read with the reciter: after each ayah the player
+  /// waits about as long as the ayah took, for the learner to say it, then recites the next. Passes: the whole path
+  /// plays this many times ([passChoices]).
+  static const List<int> passChoices = [1, 2, 3, 5];
+  static const int _gapMinMs = 1500, _gapMaxMs = 90000;
+  bool _echo = false;
+  int _passes = 1, _passesLeft = 1;
+  Timer? _gap;
+  bool _waiting = false;
+
+  bool get echo => _echo;
+  int get passes => _passes;
+
+  /// The learner's turn: the reciter waits.
+  bool get waiting => _waiting;
+
+  void setEcho(bool on) {
+    if (on == _echo) return;
+    _echo = on;
+    _notify();
+    if (_want && !_single) unawaited(_from(_current));
+  }
+
+  void setPasses(int times) {
+    if (times == _passes || times < 1) return;
+    _passes = _passesLeft = times;
+    _notify();
+  }
+
   /// The ayah to highlight (an index into the path's ayat); null before anything played.
   int? get current => _current;
   bool get playing => _want;
@@ -60,12 +89,21 @@ class PathPlayer extends ChangeNotifier {
   }
 
   /// Plays from [from] (default: the highlighted ayah, else the first) to the end of the path.
-  Future<void> play([int? from]) async {
+  Future<void> play([int? from]) {
+    _passesLeft = _passes;
+    return _from(from);
+  }
+
+  Future<void> _from(int? from) async {
+    _endGap();
     final start = _withAudioFrom(from ?? _current ?? 0);
     if (start == null) return;
     _single = false;
     if (_repeat == loopForever) {
       await _start([start], 0, GameAudio.maxRepeat);
+    } else if (_echo) {
+      // one ayah at a time: the wait comes when it ends ([_onActive])
+      await _start([start], 0, _repeat);
     } else {
       final list = [for (var i = 0; i < _ayat.length; i++) if (_ayat[i].audio != null) i];
       await _start(list, list.indexOf(start), _repeat);
@@ -75,6 +113,7 @@ class PathPlayer extends ChangeNotifier {
   /// Plays ayah [i] once and stops.
   Future<void> playOne(int i) async {
     if (!hasAudioAt(i)) return;
+    _endGap();
     _single = true;
     await _start([i], 0, 1);
   }
@@ -97,7 +136,23 @@ class PathPlayer extends ChangeNotifier {
     return null;
   }
 
+  void _endGap() {
+    _gap?.cancel();
+    _gap = null;
+    _waiting = false;
+  }
+
+  /// The path ended: plays it again while passes are left.
+  bool _nextPass() {
+    final first = _withAudioFrom(0);
+    if (_passesLeft <= 1 || first == null) return false;
+    _passesLeft--;
+    unawaited(_from(first));
+    return true;
+  }
+
   Future<void> pause() async {
+    _endGap();
     if (!_want) return;
     _want = false;
     _notify();
@@ -142,9 +197,32 @@ class PathPlayer extends ChangeNotifier {
     if (audio.recitationActive.value || !_want) return;
     // the playlist ended by itself
     // (a pass that ended at once played nothing, e.g. no sound on this device: it is not started again)
-    if (!_single && _repeat == loopForever && _current != null && _since.elapsedMilliseconds >= _minLoopMs) {
-      unawaited(play(_current));
-      return;
+    final at = _current;
+    if (!_single && at != null && _since.elapsedMilliseconds >= _minLoopMs) {
+      if (_repeat == loopForever) {
+        unawaited(_from(at));
+        return;
+      }
+      if (_echo) {
+        // the learner's turn: about as long as the ayah took
+        final ms = (_since.elapsedMilliseconds ~/ _repeat).clamp(_gapMinMs, _gapMaxMs);
+        _waiting = true;
+        _notify();
+        _gap = Timer(Duration(milliseconds: ms), () {
+          _gap = null;
+          _waiting = false;
+          if (!_want || _disposed) return;
+          final next = at + 1 < _ayat.length ? _withAudioFrom(at + 1) : null;
+          if (next != null) {
+            unawaited(_from(next));
+          } else if (!_nextPass()) {
+            _want = false;
+            _notify();
+          }
+        });
+        return;
+      }
+      if (_nextPass()) return;
     }
     _want = false;
     _notify();
@@ -157,6 +235,7 @@ class PathPlayer extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _gap?.cancel();
     audio.recitationIndex.removeListener(_onIndex);
     audio.recitationActive.removeListener(_onActive);
     final was = _want;

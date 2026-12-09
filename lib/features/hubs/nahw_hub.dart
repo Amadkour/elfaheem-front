@@ -4,6 +4,7 @@
 //
 //   GET  /api/v1/nahw/path?band=                 NahwPath
 //   GET  /api/v1/nahw/rules/{key}                NahwRule (with lessons, examples, mistakes)
+//   GET  /api/v1/nahw/levels/{id}/rules          every rule of a level as above (the "Learn the rules" step)
 //   POST /api/v1/nahw/levels/{id}/test/draw · …/test/submit
 //   GET  /api/v1/me/nahw/review · POST /api/v1/me/nahw/review/submit
 //
@@ -534,6 +535,14 @@ class NahwHubApi {
 
   Future<NahwRule> rule(String key, {String? band}) async => NahwRule.fromJson(await readThrough(
       'nahw.hub.rule.$key.${band ?? ''}', () => _api.get('/api/v1/nahw/rules/$key', queryParams: {'band': ?band})));
+
+  /// Every rule of a level, each as [rule] answers it, in the path's order (the "Learn the rules" step before the
+  /// test reads them in one request). 404 `nahw_level_not_found`.
+  Future<List<NahwRule>> levelRules(int levelId, {String? band}) async {
+    final m = hubMap(await readThrough('nahw.hub.level_rules.$levelId.${band ?? ''}',
+        () => _api.get('/api/v1/nahw/levels/$levelId/rules', queryParams: {'band': ?band})));
+    return [for (final r in hubMaps(m['rules'])) NahwRule.fromJson(r)];
+  }
 
   /// [band] = the path's. 403 `nahw_level_locked`, 409 `nahw_no_questions`.
   Future<NahwHubDraw> drawTest(int levelId, {String? band}) async =>

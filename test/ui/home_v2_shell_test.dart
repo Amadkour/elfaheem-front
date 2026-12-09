@@ -7,10 +7,12 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_fold_head.dart';
 import 'package:flutter_education_app/features/home/student/home_sections.dart';
 import 'package:flutter_education_app/features/home/student/library_cabinet_page.dart';
+import 'package:flutter_education_app/features/home/student/library_saves.dart';
 import 'package:flutter_education_app/features/notebook/notebook_api.dart';
 import 'package:flutter_education_app/features/notebook/notebooks_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'home_v2_fixtures.dart';
 import 'layout_harness.dart';
 
 void main() {
@@ -78,6 +80,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LibraryCabinetView), findsOneWidget);
     expect(find.byKey(const ValueKey('home.cabinet.books')), findsNothing);
+  });
+
+  test('library_saved: courses (a subject, a learning course) and books parse; a bad kind is dropped', () {
+    final got = HomeSavedItem.listOf(hv2SavedRaw);
+    expect([for (final x in got) (x.kind, x.id)], [('course', 13), ('course', 21), ('book', 4)]);
+    expect((got.first.programKind, got.first.byline, got.first.title), ('subject', 'أ. سارة', 'النحو والبلاغة'));
+    expect((got.last.isCourse, got.last.byline), (false, 'م. عمر'));
+    AppConfig.lang = 'en';
+    expect(HomeSavedItem.listOf(hv2SavedRaw)[1].title, 'Photography basics');
+  });
+
+  testWidgets('saved spines: a bookmark, no progress on a saved course, the subject band; the shelf and the cabinet fit', (tester) async {
+    final courses = [
+      StudentShelfBook(title: 'الجبر', percent: 40, course: true, subject: true, onOpen: () {}),
+      StudentShelfBook(title: 'النحو والبلاغة', course: true, subject: true, saved: true, onOpen: () {}),
+      StudentShelfBook(title: 'أساسيات التصوير', course: true, saved: true, onOpen: () {}),
+    ];
+    final books = [
+      StudentShelfBook(title: 'كتاب التمارين', onOpen: () {}),
+      StudentShelfBook(title: 'مرجع النحو', saved: true, onOpen: () {}),
+    ];
+    expect(studentShelfKind(courses[0]), 'hv2_kind_subject'.tr);
+    expect(studentShelfKind(courses[2]), 'hv2_kind_course'.tr);
+    await expectNoLayoutErrors(
+      tester,
+      () => SingleChildScrollView(child: StudentShelfCard(books: books, courses: courses, onAll: () {}, onAdd: () {})),
+      act: (tester) async {
+        expect(find.byType(StudentSavedMark), findsWidgets);
+      },
+    );
+    await expectNoLayoutErrors(
+      tester,
+      () => LibraryCabinetView(courses: courses, books: books),
+      act: (tester) async {
+        expect(find.byType(StudentSavedMark), findsNWidgets(3));
+        expect(find.text('0%'), findsNothing, reason: 'a saved course has no progress figure');
+      },
+    );
+  });
+
+  testWidgets('the "Add to my library" toggle: both states fit, a tap reaches the callback, busy disables it', (tester) async {
+    var taps = 0;
+    for (final saved in [false, true]) {
+      await expectNoLayoutErrors(
+        tester,
+        () => Align(alignment: AlignmentDirectional.topStart, child: LibrarySaveToggle(saved: saved, onTap: () => taps++)),
+        act: (tester) async {
+          await tester.tap(find.byType(LibrarySaveToggle));
+          expect(find.text(saved ? 'hv2_lib_in'.tr : 'hv2_lib_add'.tr), findsOneWidget);
+        },
+      );
+    }
+    expect(taps, greaterThan(0));
+    final before = taps;
+    await expectNoLayoutErrors(tester, () => LibrarySaveToggle(saved: false, busy: true, expand: true, onTap: () => taps++),
+        act: (tester) async => tester.tap(find.byType(LibrarySaveToggle), warnIfMissed: false));
+    expect(taps, before);
   });
 
   testWidgets('AppFoldHead(hideOnScroll): the bar leaves on the way down and returns on the first scroll up', (tester) async {

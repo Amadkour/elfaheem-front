@@ -3,7 +3,11 @@
 //   QuranReaderPage   loads the passage, the reciters (GET /games/reciters) and, on the first Play, the same passage with
 //                     the reciter's audio; next / previous and the contents switch IN PLACE, never a second reader
 //   QuranReaderView   plain values + a PathPlayer: the hero, the tools card (reciter, text size) riding up over it, the
-//                     text card, then the audio bar. Focus: only the page, full screen; a tap shows the controls.
+//                     text card, then the audio bar. Focus: only the page, over the WHOLE window (a route of the
+//                     root navigator, so a wide shell's sidebar and top bar are covered); a tap shows the controls.
+//                     The ayah being recited wears its short meaning (quran_meanings.dart): beside the page in a
+//                     wide focus, under the ayah elsewhere. A tap on it stops the recitation and opens the full
+//                     explanation, which stays until Continue.
 //                     The page wears one of four colours (QuranPaper)
 //
 // HARD RULE (hubs/quran_hub.dart): the text is drawn by `AyahText` exactly as the server sends it and by nothing else;
@@ -43,6 +47,7 @@ import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'quran_index_page.dart' show quranReadFailure, quranUnavailable;
+import 'quran_meanings.dart';
 import 'quran_place.dart';
 
 String _reciterName(GameReciter r) =>
@@ -53,10 +58,11 @@ PathAyah quranPathAyah(QuranAyah a, {RecitationSegment? audio}) =>
     PathAyah(surah: a.surah, ayah: a.ayah, text: a.text, checksum: a.checksum, audio: audio);
 
 class QuranReaderPage extends StatefulWidget {
-  const QuranReaderPage({super.key, required this.place, this.api, this.audio});
+  const QuranReaderPage({super.key, required this.place, this.api, this.audio, this.meanings});
 
   final QuranPlace place;
   final QuranHubApi? api;
+  final QuranMeaningsApi? meanings;
   final GameAudio? audio;
 
   @override
@@ -65,12 +71,25 @@ class QuranReaderPage extends StatefulWidget {
 
 class _QuranReaderPageState extends State<QuranReaderPage> {
   late final QuranHubApi _api = widget.api ?? QuranHubApi();
+  late final QuranMeaningsApi _meaningsApi = widget.meanings ?? QuranMeaningsApi();
   late final PathPlayer _player = PathPlayer(audio: widget.audio);
   late final String? _owner;
   late QuranPlace _place = widget.place;
   int? _step;
   QuranPaper? _paper;
   bool _focus = false;
+
+  /// The focus page lives in the root navigator: it is rebuilt from here through [_tick].
+  Route<void>? _focusRoute;
+  final _tick = ValueNotifier<int>(0);
+
+  QuranMeanings _meanings = const QuranMeanings();
+
+  /// The ayah whose explanation is open (an index of the passage), and whether closing it goes on reciting.
+  int? _tafsirAt;
+  QuranTafsir? _tafsir;
+  Object? _tafsirError;
+  bool _tafsirResume = false;
 
   QuranSurahIndex? _index;
   QuranPassage? _passage;
@@ -95,9 +114,19 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
   }
 
   @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _tick.value++;
+  }
+
+  @override
   void dispose() {
     if (_focus) _chrome(false);
+    final r = _focusRoute;
+    _focusRoute = null;
+    if (r != null && r.isActive) r.navigator?.removeRoute(r);
     _player.dispose();
+    _tick.dispose();
     super.dispose();
   }
 
@@ -111,7 +140,33 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
     if (on == _focus) return;
     _chrome(on);
     setState(() => _focus = on);
-    if (on) showAppNotice('hub_q_focus_hint'.tr);
+    final was = _focusRoute;
+    _focusRoute = null;
+    if (was != null && was.isActive) was.navigator?.removeRoute(was);
+    if (!on) return;
+    showAppNotice('hub_q_focus_hint'.tr);
+    final keep = AppAreaScope.keeper(context);
+    final route = PageRouteBuilder<void>(
+      settings: const RouteSettings(name: '/quran/read/focus'),
+      pageBuilder: (_, _, _) => keep(ListenableBuilder(listenable: _tick, builder: (context, _) => _focusPage(context))),
+      transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+    );
+    _focusRoute = route;
+    // the system's back leaves the focus
+    unawaited(Navigator.of(context, rootNavigator: true).push(route).then((_) {
+      if (!mounted || _focusRoute != route) return;
+      _focusRoute = null;
+      _chrome(false);
+      setState(() => _focus = false);
+    }));
+  }
+
+  Widget _focusPage(BuildContext context) {
+    final p = _passage;
+    return Material(
+      color: quranPaperColors(context, _paper).bg,
+      child: SafeArea(child: p == null || p.ayat.isEmpty ? const AppListSkeleton(items: 6) : _reader(p, focus: true)),
+    );
   }
 
   /// The text size of the last run (the place is the contents page's business, this one was just opened on one).
@@ -139,6 +194,10 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
       _passage = null;
       _error = null;
       _audioBusy = false;
+      _meanings = const QuranMeanings();
+      _tafsirAt = null;
+      _tafsir = null;
+      _tafsirError = null;
     });
     try {
       final r = await _read(_place);
@@ -146,9 +205,53 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
       _player.load([for (final a in r.ayat) quranPathAyah(a)]);
       setState(() => _passage = r);
       if (_place.ayah == null && r.ayat.isNotEmpty) _stopped(r.ayat.first);
+      unawaited(_loadMeanings(seq));
     } catch (e) {
-      if (mounted && seq == _seq) setState(() => _error = e);
+      if (!mounted || seq != _seq) return;
+      _setFocus(false);
+      setState(() => _error = e);
     }
+  }
+
+  /// The short meanings of the passage: one request, and the reader reads on without them.
+  Future<void> _loadMeanings(int seq) async {
+    if (quranMeaningsOff()) return;
+    try {
+      final m = await _meaningsApi.passage(_place.by.name, _place.number);
+      if (mounted && seq == _seq) setState(() => _meanings = m);
+    } catch (_) {}
+  }
+
+  /// Opens the explanation of ayah [i]: the recitation stops and stays stopped until [_closeTafsir].
+  Future<void> _openTafsir(int i) async {
+    final p = _passage;
+    if (p == null || i < 0 || i >= p.ayat.length) return;
+    final a = p.ayat[i];
+    if (_tafsirAt == null) _tafsirResume = _player.playing;
+    unawaited(_player.pause());
+    setState(() {
+      _tafsirAt = i;
+      _tafsir = null;
+      _tafsirError = null;
+    });
+    try {
+      final t = await _meaningsApi.tafsir(a.surah, a.ayah);
+      if (mounted && _tafsirAt == i) setState(() => _tafsir = t);
+    } catch (e) {
+      if (mounted && _tafsirAt == i) setState(() => _tafsirError = e);
+    }
+  }
+
+  void _closeTafsir() {
+    if (_tafsirAt == null) return;
+    final resume = _tafsirResume;
+    setState(() {
+      _tafsirAt = null;
+      _tafsir = null;
+      _tafsirError = null;
+      _tafsirResume = false;
+    });
+    if (resume) unawaited(_player.play());
   }
 
   /// The surahs' names for the title and the neighbours' buttons (the passage has its own: a failure costs nothing).
@@ -196,12 +299,21 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
     openQuranLearn(context, surah: page ? null : _place.number, page: page ? _place.number : null);
   }
 
-  void _stopped(QuranAyah a) => QuranReading.stoppedAt(_owner, _place.at(a.surah, a.ayah));
+  /// Also where a view built later opens (leaving or entering the focus).
+  void _stopped(QuranAyah a) {
+    _place = _place.at(a.surah, a.ayah);
+    QuranReading.stoppedAt(_owner, _place);
+  }
 
   /// Plays from ayah [i]; the audio of the passage is asked for the first time it is needed.
   Future<void> _play(int i) async {
     final p = _passage, who = _reciter;
     if (p == null || who == null || _audioBusy) return;
+    if (_tafsirAt != null) {
+      // Play is a Continue too
+      _tafsirResume = false;
+      _closeTafsir();
+    }
     if (!_player.hasAudio) {
       final seq = _seq;
       setState(() => _audioBusy = true);
@@ -246,18 +358,11 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
   Widget build(BuildContext context) {
     final p = _passage, e = _error;
     final off = quranOff();
-    final pages = _index?.pages ?? 604;
-    return PopScope(
-      // back leaves the focus first, then the page
-      canPop: !_focus,
-      onPopInvokedWithResult: (did, _) {
-        if (!did) _setFocus(false);
-      },
-      child: SdArea(
+    return SdArea(
       area: AppArea.quran,
       child: BasePage(
         width: AppWidth.reading,
-        appBar: _focus && p != null ? null : ScreenAppBar(
+        appBar: ScreenAppBar(
           title: quranPlaceTitle(_place, _index),
           helpPageId: 'quran.reader',
           actions: [
@@ -280,7 +385,18 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
                               actionLabel: 'hub_q_index'.tr,
                               onAction: _contents,
                             )
-                          : quranFontGate(QuranReaderView(
+                          // in focus the page is drawn by the root navigator's route
+                          : _focus
+                              ? const SizedBox.expand()
+                              : _reader(p, focus: false),
+        ),
+      ),
+    );
+  }
+
+  Widget _reader(QuranPassage p, {required bool focus}) {
+    final pages = _index?.pages ?? 604;
+    return quranFontGate(QuranReaderView(
                               key: ValueKey(_seq),
                               place: _place,
                               passage: p,
@@ -296,8 +412,15 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
                                 QuranReading.keepPaper(_owner, x);
                                 setState(() => _paper = x);
                               },
-                              focus: _focus,
+                              focus: focus,
                               onFocus: _setFocus,
+                              meanings: _meanings,
+                              tafsirAt: _tafsirAt,
+                              tafsir: _tafsir,
+                              tafsirError: _tafsirError,
+                              tafsirResume: _tafsirResume,
+                              onTafsir: _openTafsir,
+                              onTafsirClose: _closeTafsir,
                               reciters: _reciters,
                               reciter: _reciter,
                               onReciter: _setReciter,
@@ -309,11 +432,7 @@ class _QuranReaderPageState extends State<QuranReaderPage> {
                               onGo: _go,
                               onTest: quranTestReady ? _test : null,
                               onLearn: quranLearnReady && _place.by != QuranReadBy.juz ? _learn : null,
-                            )),
-        ),
-      ),
-      ),
-    );
+                            ));
   }
 }
 
@@ -330,6 +449,13 @@ class QuranReaderView extends StatefulWidget {
     this.onPaper,
     this.focus = false,
     this.onFocus,
+    this.meanings = const QuranMeanings(),
+    this.tafsirAt,
+    this.tafsir,
+    this.tafsirError,
+    this.tafsirResume = false,
+    this.onTafsir,
+    this.onTafsirClose,
     this.reciters = const [],
     this.reciter,
     this.onReciter,
@@ -360,6 +486,17 @@ class QuranReaderView extends StatefulWidget {
   /// and the next tap hides them. [onFocus] null = no focus button.
   final bool focus;
   final ValueChanged<bool>? onFocus;
+
+  /// The short meanings of the passage; the ayah being recited wears its own. A tap on it calls [onTafsir] with
+  /// the ayah's index, and the explanation panel ([tafsirAt] set; [tafsir] null = loading) stays until
+  /// [onTafsirClose]. [tafsirResume]: closing goes on reciting.
+  final QuranMeanings meanings;
+  final int? tafsirAt;
+  final QuranTafsir? tafsir;
+  final Object? tafsirError;
+  final bool tafsirResume;
+  final ValueChanged<int>? onTafsir;
+  final VoidCallback? onTafsirClose;
 
   /// Empty = no audio bar.
   final List<GameReciter> reciters;
@@ -395,6 +532,9 @@ class _QuranReaderViewState extends State<QuranReaderView> {
 
   /// In focus: whether the controls are on the page.
   bool _controls = false;
+
+  /// A wide focus page: the meaning and the explanation stand beside the text, not inside it.
+  bool _beside = false;
 
   void _toggleControls() => setState(() => _controls = !_controls);
 
@@ -485,8 +625,21 @@ class _QuranReaderViewState extends State<QuranReaderView> {
       builder: (context, _) => LayoutBuilder(builder: (context, box) {
         final wide = box.maxWidth >= AppWidth.phoneMax;
         final step = (w.sizeStep ?? (wide ? QuranTextSize.wide : QuranTextSize.phone)).clamp(0, QuranTextSize.steps.length - 1);
-        final side = (box.maxWidth - AppWidth.reading.inside(box.maxWidth)) / 2;
+        // focus: the text takes the whole width
+        final side = w.focus ? (wide ? AppSpace.lg : 0.0) : (box.maxWidth - AppWidth.reading.inside(box.maxWidth)) / 2;
         final n = _ayat.length;
+        _beside = w.focus && wide;
+        final at = w.tafsirAt != null && w.tafsirAt! < n ? w.tafsirAt : null;
+        final cur = w.player.current;
+        final meaning = cur != null && cur < n ? w.meanings.of(_ayat[cur].surah, _ayat[cur].ayah) : null;
+        Widget tafsirPanel() => AyahTafsirPanel(
+              ayah: _ayat[at!].ayah,
+              tafsir: w.tafsir,
+              error: w.tafsirError,
+              onRetry: w.onTafsir == null ? null : () => w.onTafsir!(at),
+              onDone: () => w.onTafsirClose?.call(),
+              resume: w.tafsirResume,
+            );
         // rows: 0 = the top, 1..n = the ayat, n + 1 = the end
         Widget row(int r) {
           if (r == 0) return w.focus ? const SizedBox(height: AppSpace.md) : _top(side, step);
@@ -522,16 +675,22 @@ class _QuranReaderViewState extends State<QuranReaderView> {
             ),
             ),
           ),
+          if (at != null && !_beside)
+            SizedBox(height: box.maxHeight * QuranMeaningDims.sheetShare, child: tafsirPanel()),
           if (w.reciters.isNotEmpty && (!w.focus || _controls))
-            _AudioBar(player: w.player, side: side, wide: wide, busy: w.audioBusy, onPlay: w.onPlay),
+            _AudioBar(player: w.player, side: side, wide: wide, busy: w.audioBusy, by: w.place.by, onPlay: w.onPlay),
         ]);
         if (!w.focus) return page;
         final c = context.colors;
+        final last = QuranTextSize.steps.length - 1;
+        final panelW = (box.maxWidth * QuranMeaningDims.sideShare).clamp(QuranMeaningDims.sideMin, QuranMeaningDims.sideMax);
         // focus: the page's colour fills the screen; the controls come and go with a tap
         return ColoredBox(
           key: const ValueKey('quran.read.focus'),
           color: quranPaperColors(context, w.paper).bg,
-          child: Stack(children: [
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: Stack(children: [
             page,
             if (_controls)
               PositionedDirectional(
@@ -542,8 +701,22 @@ class _QuranReaderViewState extends State<QuranReaderView> {
                   shape: StadiumBorder(side: BorderSide(color: c.divider)),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (w.onPaper != null) _PaperDots(value: w.paper, onChanged: w.onPaper!),
+                      AppIconButton(
+                        key: const ValueKey('quran.read.focus.size.less'),
+                        icon: Icons.text_decrease_rounded,
+                        tooltip: 'hub_q_size_less'.tr,
+                        onPressed: step > 0 && w.onSize != null ? () => w.onSize!(step - 1) : null,
+                      ),
+                      AppIconButton(
+                        key: const ValueKey('quran.read.focus.size.more'),
+                        icon: Icons.text_increase_rounded,
+                        tooltip: 'hub_q_size_more'.tr,
+                        onPressed: step < last && w.onSize != null ? () => w.onSize!(step + 1) : null,
+                      ),
                       AppIconButton(
                         key: const ValueKey('quran.read.focus.exit'),
                         icon: Icons.fullscreen_exit_rounded,
@@ -551,8 +724,28 @@ class _QuranReaderViewState extends State<QuranReaderView> {
                         onPressed: w.onFocus == null ? null : () => w.onFocus!(false),
                       ),
                     ]),
+                    ),
                   ),
                 ),
+              ),
+              ]),
+            ),
+            // beside the text: the meaning of the ayah being recited, or its explanation
+            if (_beside && (at != null || meaning != null))
+              SizedBox(
+                key: const ValueKey('quran.read.beside'),
+                width: panelW,
+                child: at != null
+                    ? tafsirPanel()
+                    : SingleChildScrollView(
+                        padding: const EdgeInsets.all(AppSpace.md),
+                        child: AyahMeaningCard(
+                          meaning: meaning!,
+                          source: w.meanings.brief,
+                          roomy: true,
+                          onOpen: w.onTafsir == null ? null : () => w.onTafsir!(cur!),
+                        ),
+                      ),
               ),
           ]),
         );
@@ -630,6 +823,15 @@ class _QuranReaderViewState extends State<QuranReaderView> {
               // in focus a tap is for the controls; the audio bar plays
               onTap: widget.focus ? _toggleControls : (widget.reciters.isNotEmpty && widget.onPlay != null ? () => widget.onPlay!(i) : null),
             ),
+            if (active && !_beside && widget.meanings.of(a.surah, a.ayah) != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                child: AyahMeaningCard(
+                  meaning: widget.meanings.of(a.surah, a.ayah)!,
+                  source: widget.meanings.brief,
+                  onOpen: widget.onTafsir == null ? null : () => widget.onTafsir!(i),
+                ),
+              ),
           ]),
         ),
       ),
@@ -886,7 +1088,10 @@ String _speedText(double v) => '${appDigits(v == v.roundToDouble() ? '${v.round(
 
 /// Repeat · the ayah before, play / pause, the ayah after · speed.
 class _AudioBar extends StatelessWidget {
-  const _AudioBar({required this.player, required this.side, required this.wide, required this.busy, this.onPlay});
+  const _AudioBar({required this.player, required this.side, required this.wide, required this.busy, required this.by, this.onPlay});
+
+  /// What a pass repeats: the surah, the page or the juz.
+  final QuranReadBy by;
 
   final PathPlayer player;
   final double side;
@@ -957,16 +1162,41 @@ class _AudioBar extends StatelessWidget {
       active: p.speed != 1,
       onTap: () => p.setSpeed(GameAudio.recitationSpeeds[(GameAudio.recitationSpeeds.indexOf(p.speed) + 1) % GameAudio.recitationSpeeds.length]),
     );
+    // read with the reciter: he waits after each ayah for the learner to say it
+    final echo = PathCyclePill(
+      key: const ValueKey('quran.read.echo'),
+      label: 'hub_q_echo'.tr,
+      value: (p.waiting ? 'hub_q_echo_turn' : p.echo ? 'hub_q_on' : 'hub_q_off').tr,
+      icon: Icons.record_voice_over_outlined,
+      active: p.echo,
+      onTap: () => p.setEcho(!p.echo),
+    );
+    final passes = PathCyclePill(
+      key: const ValueKey('quran.read.passes'),
+      label: switch (by) { QuranReadBy.surah => 'hub_q_passes_surah', QuranReadBy.page => 'hub_q_passes_page', QuranReadBy.juz => 'hub_q_passes_juz' }.tr,
+      value: '${appDigits('${p.passes}')}×',
+      icon: Icons.replay_rounded,
+      active: p.passes != 1,
+      onTap: () => p.setPasses(PathPlayer.passChoices[(PathPlayer.passChoices.indexOf(p.passes) + 1) % PathPlayer.passChoices.length]),
+    );
     return Container(
       key: const ValueKey('quran.read.audio'),
       decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
       padding: EdgeInsets.fromLTRB(side, AppSpace.xs, side, AppSpace.xs),
-      child: Row(children: [
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          Expanded(child: echo),
+          SizedBox(width: wide ? AppSpace.lg : AppSpace.xs),
+          Expanded(child: passes),
+        ]),
+        const SizedBox(height: AppSpace.xs),
+        Row(children: [
         Expanded(child: repeat),
         SizedBox(width: wide ? AppSpace.lg : AppSpace.xs),
         transport,
         SizedBox(width: wide ? AppSpace.lg : AppSpace.xs),
         Expanded(child: speed),
+      ]),
       ]),
     );
   }

@@ -91,7 +91,11 @@ class NahwSession extends StatefulWidget {
     required this.onRestart,
     this.test = true,
     this.ruleTitles = const {},
+    this.onRule,
   });
+
+  /// "Review this rule" under a wrong answer whose question names its rule (null: not offered).
+  final ValueChanged<String>? onRule;
 
   final NahwHubDraw draw;
   final Future<NahwHubResult> Function(List<Map<String, dynamic>> answers) submit;
@@ -202,6 +206,15 @@ class _NahwSessionState extends State<NahwSession> {
     widget.onRestart();
   }
 
+  /// The rule of the question at place [i], from the result (else the drawn question), as "Review this rule".
+  VoidCallback? _ruleAction(NahwHubResult r, int i) {
+    if (i < 0 || i >= _all.length) return null;
+    final q = _all[i];
+    final key = r.results.where((a) => a.key == q.key).firstOrNull?.ruleKey ?? q.ruleKey;
+    if (key == null || key.isEmpty) return null;
+    return () => widget.onRule?.call(key);
+  }
+
   Widget _body(BuildContext context) {
     final r = _result;
     final canHide = canHideQuestions(context);
@@ -218,6 +231,7 @@ class _NahwSessionState extends State<NahwSession> {
         card: widget.card(r),
         after: [if (r.rules.isNotEmpty) NahwRuleMovesCard(rules: r.rules)],
         onHide: canHide ? (id) => _hide(id - 1) : null,
+        onRuleOf: widget.onRule == null ? null : (id) => _ruleAction(r, id - 1),
       );
     }
     final live = _live;

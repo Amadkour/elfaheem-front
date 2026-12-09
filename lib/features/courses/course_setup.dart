@@ -6,6 +6,15 @@ library;
 import 'package:flutter_education_app/config/app_config.dart';
 
 String _s(dynamic v) => v == null ? '' : '$v';
+
+/// The server's `program_kind` as one of course | subject | quran (anything else is a course).
+String courseProgramKind(dynamic v) => v == 'quran' || v == 'subject' ? '$v' : 'course';
+
+/// A study subject must serve at least one grade (a stage AND a grade): the server answers 422
+/// `subject_target_required` otherwise.
+bool subjectTargetsOk(String programKind, List<CourseTarget> targets) =>
+    programKind != 'subject' || targets.any((t) => t.gradeId != null);
+
 String _pick(String ar, String en) {
   final first = AppConfig.lang == 'ar' ? ar : en;
   return first.isNotEmpty ? first : (AppConfig.lang == 'ar' ? en : ar);
@@ -95,11 +104,12 @@ class CourseSetup {
         for (final t in (j['targets'] as List? ?? const []))
           if (t is Map) CourseTarget.fromJson(Map<String, dynamic>.from(t)),
       ],
-      programKind: j['program_kind'] == 'quran' ? 'quran' : 'course',
+      programKind: courseProgramKind(j['program_kind']),
     );
   }
 
-  /// course | quran (D-1343: a Quran program is a course with `program_kind = 'quran'`).
+  /// course | subject | quran (D-1343: a Quran program is a course with `program_kind = 'quran'`; home v2: a study
+  /// subject is a course with `program_kind = 'subject'` that serves at least one grade).
   final String programKind;
 
   /// online | in_person | both.

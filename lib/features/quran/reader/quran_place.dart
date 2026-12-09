@@ -173,7 +173,7 @@ abstract final class QuranReading {
 
 /// The reader's text sizes: optical sizes of the Quran role.
 abstract final class QuranTextSize {
-  static const List<double> steps = [18, 22, 26, 30, 36];
+  static const List<double> steps = [18, 22, 26, 30, 36, 44, 52, 60, 72];
   static const int phone = 1, wide = 2;
 }
 

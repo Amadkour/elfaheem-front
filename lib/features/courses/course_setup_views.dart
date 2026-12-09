@@ -42,6 +42,10 @@ IconData _deliveryIcon(String mode) => switch (mode) {
 /// The bilingual text of the server's 422 `course_area_required`.
 String courseAreaRequiredText() => _t('اختر المحافظة أو المنطقة للدورة الحضورية', 'Pick the area for an in-person course');
 
+/// The bilingual text of the server's 422 `subject_target_required`: a study subject serves at least one grade.
+String courseSubjectTargetRequiredText() =>
+    _t('اختر المرحلة والصف اللذين تخدمهما المادة الدراسية', 'Pick the stage and grade this study subject serves');
+
 /// A 48 px pill that is selected or not.
 class _Pick extends StatelessWidget {
   const _Pick({required this.label, required this.selected, required this.onTap, this.icon});
@@ -151,6 +155,7 @@ class CourseSetupSection extends StatefulWidget {
     this.area2,
     this.labels = const EduGeoLabels(),
     this.areaMissing = false,
+    this.subjectTargetMissing = false,
     this.part = CourseSetupPart.all,
   });
 
@@ -173,6 +178,9 @@ class CourseSetupSection extends StatefulWidget {
 
   /// The save was refused for want of an area: the tile says so.
   final bool areaMissing;
+
+  /// A study subject was saved with no grade: the stages say so (shown only while no grade is chosen).
+  final bool subjectTargetMissing;
 
   @override
   State<CourseSetupSection> createState() => _CourseSetupSectionState();
@@ -250,6 +258,15 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
               _TargetChip(label: t.label, onRemove: () => widget.onToggleTarget(t)),
           ]),
         ],
+        if (widget.subjectTargetMissing && !widget.targets.any((t) => t.gradeId != null))
+          Padding(
+            key: const ValueKey('course_setup.subject_target_missing'),
+            padding: const EdgeInsets.only(top: AppSpace.xs),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(courseSubjectTargetRequiredText(), style: AppType.meta(context).copyWith(color: context.colors.danger)),
+            ),
+          ),
         const SizedBox(height: AppSpace.lg),
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.xs),
@@ -333,7 +350,7 @@ class _Mode extends StatelessWidget {
 
   final String title, subtitle;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   /// The narrowest box that takes the three modes across.
   static const double across = 560;
@@ -377,40 +394,68 @@ class _Mode extends StatelessWidget {
   }
 }
 
-/// The program type (D-1343): a course or a Quran program. [locked] = the course has students, so the server refuses a
-/// change (409 `program_kind_locked`): the field is disabled and says why. The form shows it only while the Quran tab
-/// is on.
+/// The program type (D-1343, home v2): a study subject (it serves a stage and grade, which the targets below then
+/// require), a learning course, or (while the Quran tab is on, [quran]) a Quran program. [locked] = the course has
+/// students: the server refuses a change to or from a Quran program then (409 `program_kind_locked`), so the Quran
+/// choice is closed and a Quran program keeps its type; course <-> subject stays free.
 class CourseProgramKindField extends StatelessWidget {
-  const CourseProgramKindField({super.key, required this.value, required this.onChanged, this.locked = false});
+  const CourseProgramKindField({super.key, required this.value, required this.onChanged, this.locked = false, this.quran = true});
 
-  /// course | quran.
+  /// course | subject | quran.
   final String value;
   final ValueChanged<String> onChanged;
   final bool locked;
 
+  /// The Quran tab is on: the Quran program is offered (a Quran program being edited always shows its own choice).
+  final bool quran;
+
   @override
   Widget build(BuildContext context) {
+    final v = courseProgramKind(value);
+    final quranShown = quran || v == 'quran';
+    bool closed(String k) => locked && (k == 'quran' || v == 'quran') && k != v;
+    Widget option(String k, String title, String sub) => _Mode(
+          key: ValueKey('course_setup.kind.$k'),
+          title: title,
+          subtitle: sub,
+          selected: v == k,
+          onTap: closed(k) ? null : () => onChanged(k),
+        );
+    final options = [
+      option('subject', _t('مادة دراسية', 'Study subject'),
+          _t('تخدم مرحلة وصفًّا دراسيًّا، وتظهر للطلاب في «المواد الدراسية»', 'Serves a stage and grade; students find it under "Study subjects"')),
+      option('course', _t('دورة تعليمية', 'Learning course'),
+          _t('مهارة أو موضوع لأي متعلّم، وتظهر في «الدورات»', 'A skill or topic for any learner; listed under "Courses"')),
+      if (quranShown)
+        option('quran', _t('برنامج تحفيظ قرآن', 'Quran program'),
+            _t('يظهر في قائمة معلمي القرآن، وتنطبق عليه قواعد الحجز', 'Listed under the Quran teachers, with its booking rules')),
+    ];
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppDropdown<String>(
-          value: value == 'quran' ? 'quran' : 'course',
-          enabled: !locked,
-          decoration: InputDecoration(labelText: _t('نوع البرنامج', 'Program type')),
-          items: [
-            DropdownMenuItem(value: 'course', child: Text(_t('دورة', 'Course'))),
-            DropdownMenuItem(value: 'quran', child: Text(_t('برنامج تحفيظ قرآن', 'Quran program'))),
-          ],
-          onChanged: locked ? null : (v) => onChanged(v ?? 'course'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.xs),
+          child: Text(_t('ماذا تضيف؟', 'What are you adding?'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w700)),
         ),
-        const SizedBox(height: AppSpace.xs),
-        Text(
-          locked
-              ? _t('لا يمكن تغيير النوع بعد تسجيل طلاب في الدورة', 'The type cannot change once the course has students')
-              : _t('برنامج القرآن يظهر في قائمة معلمي القرآن، وتنطبق عليه قواعد الحجز',
-                  'A Quran program is listed under the Quran teachers, and its booking rules apply'),
-          style: AppType.meta(context),
-        ),
+        LayoutBuilder(builder: (context, box) {
+          if (box.maxWidth < _Mode.across) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var i = 0; i < options.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.sm), options[i]],
+            ]);
+          }
+          return IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var i = 0; i < options.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: options[i])],
+            ]),
+          );
+        }),
+        if (locked) ...[
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            _t('للدورة طلاب مسجّلون: لا يمكن التحويل من برنامج القرآن أو إليه', 'The course has students: it cannot change to or from a Quran program'),
+            style: AppType.meta(context),
+          ),
+        ],
       ],
     );
   }

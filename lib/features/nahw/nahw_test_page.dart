@@ -15,6 +15,7 @@ import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'nahw_api.dart' show nahwErrorText;
+import 'nahw_learn.dart';
 import 'nahw_lesson_page.dart' show nahwFramed;
 import 'nahw_path_views.dart';
 import 'nahw_session.dart';
@@ -63,6 +64,20 @@ class _NahwTestPageState extends State<NahwTestPage> {
   bool _busy = false;
   String? _error;
 
+  /// The level's rules before the test ("Learn the rules"), decided once from what the path told.
+  late bool _learning = !nahwTestsOff() && nahwLearnWanted(_ruleKeys, _states);
+
+  List<String> get _ruleKeys => [for (final r in widget.level.rules) r.key];
+
+  Map<String, String> get _states => {for (final r in widget.level.rules) r.key: r.mastery.state};
+
+  /// Read or skipped: the test is drawn at once. [start] false: the rules could not be shown, the intro stays.
+  void _learned({bool start = true}) {
+    if (start) NahwLearnMemory.markSeen(_ruleKeys);
+    setState(() => _learning = false);
+    if (start) _start();
+  }
+
   Future<void> _start() async {
     if (_busy) return;
     setState(() {
@@ -94,6 +109,8 @@ class _NahwTestPageState extends State<NahwTestPage> {
         onReview: nahwReviewOff() ? null : widget.onReview,
       );
 
+  void _rule(String key) => nahwOpenRule(context, key, band: widget.band, api: _api);
+
   @override
   Widget build(BuildContext context) {
     final d = _draw;
@@ -109,6 +126,18 @@ class _NahwTestPageState extends State<NahwTestPage> {
         hero: hero,
         card: _card,
         onRestart: _start,
+        onRule: _rule,
+      );
+    } else if (_learning) {
+      body = NahwLearnStep(
+        load: () => _api.levelRules(widget.level.id, band: widget.band),
+        kicker: widget.level.title.text,
+        states: _states,
+        finishLabel: 'nahw_learn_start_test'.tr,
+        onFinish: _learned,
+        skipLabel: 'nahw_learn_skip_test'.tr,
+        onSkip: _learned,
+        onUnavailable: () => _learned(start: false),
       );
     } else {
       body = NahwTestIntro(level: widget.level, hero: hero, busy: _busy, error: _error, onStart: _start);

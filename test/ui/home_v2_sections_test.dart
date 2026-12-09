@@ -139,7 +139,10 @@ void main() {
       ),
       act: (tester) async {
         expect(find.text('hv2_teachers_title'.tr), findsOneWidget);
-        expect(find.text('explorer_courses'.tr), findsOneWidget);
+        // two sections, named apart: the learning courses and the study subjects
+        expect(find.text('hv2_learning_courses'.tr), findsOneWidget);
+        expect(find.text('hv2_study_subjects'.tr), findsOneWidget);
+        expect(find.text('explorer_courses'.tr), findsNothing);
         expect(find.byKey(const ValueKey('home.road.all')), findsOneWidget);
         expect(find.byType(TeacherPortrait), findsWidgets);
         expect(find.byKey(const ValueKey('home.nudge.path')), findsOneWidget);
@@ -153,18 +156,32 @@ void main() {
     await expectNoLayoutErrors(tester, () => const AllTeachersView(teachers: [], onOpen: _none));
     final opened = <(int, int)>[];
     await tester.pumpWidget(layoutHost(SingleChildScrollView(child: HomeLevelSubjects(levels: hv2Levels, onOpen: (l, x) => opened.add((l.gradeId, x.id))))));
-    await tester.tap(find.byKey(const ValueKey('home.level.own.2')));
-    await tester.tap(find.byKey(const ValueKey('home.level.next.6')));
-    expect(opened, [(9, 2), (10, 6)]);
+    await tester.tap(find.byKey(const ValueKey('home.level.own.12')));
+    await tester.tap(find.byKey(const ValueKey('home.level.next.16')));
+    expect(opened, [(9, 12), (10, 16)]);
+    // mine: a tick and the progress figure; not mine: no figure
+    expect(find.byKey(const ValueKey('home.level.mine')), findsNWidgets(2));
+    expect(find.text('62%'), findsOneWidget);
+    expect(find.text('0%'), findsOneWidget);
+    AppConfig.lang = 'ar';                     // the harness above ends in English
     expect(HomeLevels.fromHome(null), isNull);
     expect(HomeLevels.fromHome(const {'grade': {'id': 3, 'stage_id': 1, 'name_ar': 'أ'}, 'subjects': <Object>[], 'next': null}), isNull);
     final got = HomeLevels.fromHome(const {
       'country': 'EG',
       'grade': {'id': 3, 'stage_id': 1, 'name_ar': 'الثالث', 'name_en': 'Third'},
-      'subjects': [{'id': 5, 'name_ar': 'علوم', 'name_en': 'Science', 'mine': true}],
+      'subjects': [
+        {'id': 5, 'name_ar': 'علوم الصف الثالث', 'name_en': 'Grade 3 science', 'subject_id': 2, 'subject_name_ar': 'علوم',
+         'subject_name_en': 'Science', 'teacher_name': 'أ. منى', 'image_url': null, 'mine': true, 'progress': 140, 'saved': false},
+        {'id': 6, 'name_ar': 'رسم', 'name_en': 'Drawing', 'subject_name_ar': null, 'mine': false, 'progress': null, 'saved': true},
+        {'id': 0, 'name_ar': 'x'},
+      ],
       'next': {'grade': {'id': 4, 'stage_id': 1, 'name_ar': 'الرابع', 'name_en': 'Fourth'}, 'subjects': <Object>[]},
     })!;
-    expect((got.own.subjects.single.mine, got.next, got.country), (true, null, 'EG'));
+    expect((got.next, got.country), (null, 'EG'));
+    expect(got.own.subjects, hasLength(2));
+    final a = got.own.subjects.first, b = got.own.subjects.last;
+    expect((a.id, a.name, a.subject, a.teacher, a.mine, a.progress, a.saved), (5, 'علوم الصف الثالث', 'علوم', 'أ. منى', true, 100.0, false));
+    expect((b.mine, b.progress, b.saved, b.subject), (false, null, true, ''));
     // nothing to study or attend today: no day card (never play time alone)
     final day = DateTime(2026, 12, 9);
     expect(dayPlanHasWork(DayPlanData(input: ScheduleInput(today: day))), isFalse);

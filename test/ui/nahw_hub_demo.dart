@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/hubs/nahw_hub.dart';
 
 /// The new strings are folded into assets/translation.json at the merge; until then the tests read both.
@@ -216,6 +217,20 @@ Map<String, dynamic> nahwJarrLesson({Map<String, dynamic>? ayah, int reached = 0
       ],
     };
 
+/// A rule as GET /nahw/rules/{key} (and GET /nahw/levels/{id}/rules) answers it: the real lesson on prepositions is
+/// its text, examples and mistakes.
+Map<String, dynamic> nahwRuleDetailJson(int level, int i, {String state = 'new'}) {
+  final lesson = nahwJarrLesson();
+  final rule = nahwRuleJson(level, i, state: state, summary: 'الاسم بعد حرف الجر مجرور.');
+  return {
+    ...rule,
+    'lessons': [for (final l in rule['lessons'] as List) {...l as Map<String, dynamic>, 'body_ar': lesson['body_ar']}],
+    'examples': lesson['examples'],
+    'mistakes': lesson['mistakes'],
+    'attribution': null,
+  };
+}
+
 /// Answers like the server, and keeps what was asked.
 class FakeNahwHub extends NahwHubApi {
   FakeNahwHub({this.passed = false, this.emptyReview = false});
@@ -229,6 +244,32 @@ class FakeNahwHub extends NahwHubApi {
   final submits = <({String token, List<Map<String, dynamic>> answers})>[];
   final rules = <String?>[];
   int draws = 0;
+
+  /// What GET /nahw/levels/{id}/rules answers (null: it fails, as offline), and how often it was asked.
+  List<Map<String, dynamic>>? levelRuleJson;
+  int levelRuleCalls = 0;
+
+  /// What GET /nahw/rules/{key} answers by key (a key missing: it fails), and the keys asked.
+  Map<String, Map<String, dynamic>> ruleJson = {};
+  final ruleCalls = <String>[];
+
+  static const _down = ApiException(statusCode: 0, message: 'offline', type: ApiErrorType.network);
+
+  @override
+  Future<List<NahwRule>> levelRules(int levelId, {String? band}) async {
+    levelRuleCalls++;
+    final l = levelRuleJson;
+    if (l == null) throw _down;
+    return [for (final r in l) NahwRule.fromJson(r)];
+  }
+
+  @override
+  Future<NahwRule> rule(String key, {String? band}) async {
+    ruleCalls.add(key);
+    final r = ruleJson[key];
+    if (r == null) throw _down;
+    return NahwRule.fromJson(r);
+  }
 
   void _fail() {
     if (fails.isNotEmpty) throw fails.removeAt(0);

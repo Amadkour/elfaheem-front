@@ -757,10 +757,19 @@ Widget nahwFramed(Widget? hero, Widget card) {
 }
 
 class NahwReadingView extends StatelessWidget {
-  const NahwReadingView({super.key, required this.lesson, this.onStart, this.startLabel, this.hero});
+  const NahwReadingView({super.key, required this.lesson, this.onStart, this.startLabel, this.hero, this.startIcon, this.top, this.footer});
 
   final NahwLesson lesson;
   final VoidCallback? onStart;
+
+  /// The button's trailing icon (null = the forward chevron).
+  final IconData? startIcon;
+
+  /// Over the reading card (the "Learn the rules" step: "Rule 2 of 5" and the text size).
+  final Widget? top;
+
+  /// Under the button (the "Learn the rules" step: Previous and the quiet Skip).
+  final Widget? footer;
 
   /// The button's words (null = "Start the exercises (n)").
   final String? startLabel;
@@ -799,11 +808,12 @@ class NahwReadingView extends StatelessWidget {
           : startLabel ??
               t('ابدأ التمارين (${nahwExercisesText(lesson.exercises.length)})',
                   'Start the exercises (${nahwExercisesText(lesson.exercises.length)})'),
-      trailingIcon: Icons.chevron_right_rounded,
+      trailingIcon: startIcon ?? Icons.chevron_right_rounded,
       size: AppButtonSize.lg,
       expand: true,
       onPressed: onStart,
     );
+    final foot = footer;
     final card = AppReveal(
       group: 'nahw.reading',
       index: 0,
@@ -860,20 +870,24 @@ class NahwReadingView extends StatelessWidget {
               ],
             ]),
           ),
-          if (x.isEmpty) ...[AppSpace.gapLg, start],
+          if (x.isEmpty) ...[AppSpace.gapLg, start, if (foot != null) ...[AppSpace.gapSm, foot]],
         ]),
       ),
     );
-    if (x.isEmpty) return nahwFramed(hero, card);
+    final head = top;
+    if (x.isEmpty && head == null) return nahwFramed(hero, card);
+    if (x.isEmpty) return nahwFramed(hero, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head!, AppSpace.gapMd, card]));
     // the examples and the common mistakes follow the rule; the way on is at the end of the reading
     return nahwFramed(
       hero,
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (head != null) ...[head, AppSpace.gapMd],
         card,
         if (x.examples.isNotEmpty) ...[AppSpace.gapMd, NahwExamplesCard(examples: x.examples, attribution: x.attribution)],
         if (x.mistakes.isNotEmpty) ...[AppSpace.gapMd, NahwMistakesCard(mistakes: x.mistakes)],
         AppSpace.gapLg,
         start,
+        if (foot != null) ...[AppSpace.gapSm, foot],
       ]),
     );
   }

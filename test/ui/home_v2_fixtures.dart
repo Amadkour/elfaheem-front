@@ -87,20 +87,27 @@ const hv2Books = [
   HomeBookItem(id: 6, kind: 'ebook', title: 'كتاب الكيمياء', author: 'د. هالة عمر', subject: 'الكيمياء'),
 ];
 
-/// My grade's subjects and the next grade's (one of mine is on my shelf already).
+/// My grade's study subjects (subject COURSES: two of mine with progress, one saved) and the next grade's.
 const hv2Levels = HomeLevels(
   country: 'EG',
   own: HomeLevel(gradeId: 9, stageId: 2, name: 'الصف الثالث الإعدادي', subjects: [
-    HomeLevelSubject(id: 1, name: 'الرياضيات', mine: true),
-    HomeLevelSubject(id: 2, name: 'العلوم'),
-    HomeLevelSubject(id: 3, name: 'اللغة العربية'),
-    HomeLevelSubject(id: 4, name: 'اللغة الإنجليزية'),
-    HomeLevelSubject(id: 5, name: 'الدراسات الاجتماعية'),
+    HomeLevelSubject(id: 11, name: 'الجبر والهندسة للصف الثالث الإعدادي — الفصل الدراسي الأول', subject: 'الرياضيات', teacher: 'أ. محمد عبد الرحمن', mine: true, progress: 62),
+    HomeLevelSubject(id: 12, name: 'العلوم المتكاملة', subject: 'العلوم', teacher: 'د. هالة عمر', mine: true, progress: 0),
+    HomeLevelSubject(id: 13, name: 'النحو والبلاغة', subject: 'اللغة العربية', teacher: 'أ. سارة', saved: true),
+    HomeLevelSubject(id: 14, name: 'English Grammar', subject: 'اللغة الإنجليزية'),
+    HomeLevelSubject(id: 15, name: 'الدراسات الاجتماعية'),
   ]),
   next: HomeLevel(gradeId: 10, stageId: 3, name: 'الصف الأول الثانوي', subjects: [
-    HomeLevelSubject(id: 6, name: 'الفيزياء'),
-    HomeLevelSubject(id: 7, name: 'الكيمياء'),
-    HomeLevelSubject(id: 8, name: 'الأحياء'),
-    HomeLevelSubject(id: 1, name: 'الرياضيات'),
+    HomeLevelSubject(id: 16, name: 'الفيزياء للمرحلة الثانوية', subject: 'الفيزياء', teacher: 'م. عمر حسن'),
+    HomeLevelSubject(id: 17, name: 'الكيمياء', subject: 'الكيمياء'),
+    HomeLevelSubject(id: 18, name: 'الأحياء', teacher: 'د. منى'),
   ]),
 );
+
+/// /me/home's `library_saved`: a saved study subject, a saved learning course and a saved book.
+const hv2SavedRaw = <Map<String, dynamic>>[
+  {'kind': 'course', 'id': 13, 'name_ar': 'النحو والبلاغة', 'name_en': 'Grammar', 'program_kind': 'subject', 'teacher_name': 'أ. سارة'},
+  {'kind': 'course', 'id': 21, 'name_ar': 'أساسيات التصوير', 'name_en': 'Photography basics', 'program_kind': 'course'},
+  {'kind': 'book', 'id': 4, 'name_ar': 'مرجع النحو', 'name_en': 'Grammar reference', 'book_kind': 'reference', 'author': 'م. عمر'},
+  {'kind': 'video', 'id': 9, 'name_ar': 'x'},
+];

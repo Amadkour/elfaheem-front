@@ -164,6 +164,10 @@ abstract final class StuHome {
 
   /// A grade's subject (a small tinted card) and a category (a row tile): the icon seals.
   static const levelCardW = 104.0, levelSeal = 44.0, catSeal = 40.0;
+
+  /// Home v2, round 7: a study subject is a course; its card is wider (subject, course name, teacher, progress) and
+  /// a saved spine wears a bookmark hanging from its head.
+  static const subjectCardW = 156.0, subjectBar = 4.0, savedMarkW = 12.0, savedMarkH = 20.0, savedMarkEnd = 5.0;
   static const badge = 64.0, badgeNameH = 30.0;
 
   // Phone bottom bar

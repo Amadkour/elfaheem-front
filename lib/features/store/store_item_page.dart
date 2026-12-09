@@ -30,6 +30,7 @@ import 'package:flutter_education_app/features/store/store_checkout.dart';
 import 'package:flutter_education_app/features/store/store_library.dart';
 import 'package:flutter_education_app/features/store/store_models.dart';
 import 'package:flutter_education_app/features/store/store_widgets.dart';
+import 'package:flutter_education_app/features/home/student/library_saves.dart' show LibrarySaveButton;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -463,6 +464,9 @@ class StoreItemView extends StatelessWidget {
           color: c.warning,
         ),
         ?notify,
+        // "Add to my library" (home v2): keep the book on the bookcase until it can be bought
+        const SizedBox(height: AppSpace.sm),
+        LibrarySaveButton(kind: 'book', id: item.id, expand: true),
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -483,6 +487,9 @@ class StoreItemView extends StatelessWidget {
         size: AppButtonSize.lg,
         onPressed: onToggleCart,
       ),
+      // "Add to my library" (home v2): the book stands on the home's bookcase, marked saved, until it is bought
+      const SizedBox(height: AppSpace.sm),
+      LibrarySaveButton(kind: 'book', id: item.id, expand: true),
     ]);
   }
 }

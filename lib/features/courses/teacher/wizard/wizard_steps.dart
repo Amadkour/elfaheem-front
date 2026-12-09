@@ -8,7 +8,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf;
-import 'package:flutter_education_app/features/courses/course_setup_views.dart' show courseAreaRequiredText, courseDeliveryLabel;
+import 'package:flutter_education_app/features/courses/course_setup_views.dart' show courseAreaRequiredText, courseDeliveryLabel, courseSubjectTargetRequiredText;
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_privacy_card.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/course_form_draft.dart';
@@ -55,6 +55,7 @@ String? wizardStepIssue(CourseWizardStep step, CourseFormDraft d, CourseFormProv
       final n = double.tryParse(v);
       return (n == null || n <= 0 || n > 100) ? 'discount_percentage_validator'.tr : null;
     case CourseWizardStep.audience:
+      if (!p.subjectTargetsValid) return courseSubjectTargetRequiredText();
       return p.deliveryMode != 'online' && p.area1 == null ? courseAreaRequiredText() : null;
     case CourseWizardStep.privacy:
       return CoursePrivacyCard.validateCode(d.isPrivate, d.accessCode.text);

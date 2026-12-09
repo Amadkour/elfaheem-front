@@ -432,7 +432,16 @@ String apiErrorText(ApiException e) {
       return hubErrorText(e.code, d) ?? _t('هذا الطالب دون السن القانونية: يلزم موافقتك كولي أمر أولاً. افتح "أبنائي" واضغط "إعطاء الموافقة".',
           'This student is under the legal age: your consent as their parent is needed first. Open My children and tap Give consent.');
     case 'program_kind_locked':
-      return _t('لا يمكن تغيير نوع البرنامج بعد تسجيل طلاب فيه', 'The program type cannot change once the course has students');
+      return _t('لا يمكن التحويل من برنامج القرآن أو إليه بعد تسجيل طلاب فيه',
+          'A course with students cannot change to or from a Quran program');
+    // home v2: a study subject serves at least one grade
+    case 'subject_target_required':
+      return _t('اختر المرحلة والصف اللذين تخدمهما المادة الدراسية', 'Pick the stage and grade this study subject serves');
+    // home v2: "Add to my library"
+    case 'library_item_not_found':
+      return _t('هذا العنصر لم يعد متاحًا', 'This item is no longer available');
+    case 'library_students_only':
+      return _t('مكتبتي متاحة للطلاب فقط', 'My library is for students only');
     case 'WEAK_PASSWORD':
       return _t('كلمة المرور ضعيفة — 8 أحرف على الأقل', 'The password is too weak — at least 8 characters');
     case 'PHONE_TAKEN':
