@@ -1503,7 +1503,7 @@ class _ChatThreadViewState extends State<ChatThreadView> with WidgetsBindingObse
         replyTo: _replyTo,
         replyIsMine: _replyTo?.senderId == _hub.myId,
         onCancelReply: () => setState(() => _replyTo = null),
-        hint: conv.announceOnly ? 'sc_chat_reply_hint'.tr : null,
+        hint: conv.announceOnly ? 'sc_chat_reply_hint'.tr : (conv.isGroup && conv.course != null ? 'sc_chat_staff_hint'.tr : null),
       ),
     );
   }

@@ -12,11 +12,11 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
+import 'package:flutter_education_app/design/app_overlays.dart' show showAppDialog;
 
 import 'package:flutter_education_app/features/attendance/attendance_store.dart';
 import 'package:flutter_education_app/features/attendance/attendance_strings.dart';
 import 'package:flutter_education_app/features/attendance/teacher_attendance_controller.dart';
-import 'package:flutter_education_app/core/display/app_fonts.dart';
 
 class AttendanceEvent {
   AttendanceEvent(this.type, this.courseId) : stamp = DateTime.now().microsecondsSinceEpoch;
@@ -65,23 +65,23 @@ class AttendancePush {
     }
     // Could not read the position by itself (permission / GPS off): ask the teacher.
     if (ctx == null || !ctx.mounted) return;
-    await showDialog<void>(
-      context: ctx,
-      builder: (d) => AlertDialog(
-        icon: const Icon(Icons.location_searching_rounded),
-        title: Text(attT('att_t_web_asks_title'), style: TextStyle(fontFamily: AppFonts.family)),
-        content: Text(attT('att_t_web_asks_body'), style: TextStyle(fontFamily: AppFonts.family)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: Text(attT('att_later'))),
-          FilledButton(
+    await showAppDialog<void>(
+      ctx,
+      icon: Icons.location_searching_rounded,
+      title: attT('att_t_web_asks_title'),
+      body: Text(attT('att_t_web_asks_body')),
+      actions: [
+        Builder(builder: (d) => TextButton(onPressed: () => Navigator.pop(d), child: Text(attT('att_later')))),
+        Builder(
+          builder: (d) => FilledButton(
             onPressed: () async {
               Navigator.pop(d);
               if (await t.shareLocationForWeb()) t.markWebRequest(false);
             },
             child: Text(attT('att_t_share_now')),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
