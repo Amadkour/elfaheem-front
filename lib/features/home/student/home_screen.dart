@@ -71,7 +71,7 @@ import 'package:flutter_education_app/features/store/store_library.dart' show St
 import 'package:flutter_education_app/features/store/store_shelf.dart';
 import 'package:flutter_education_app/features/messaging/inbox/unified_inbox.dart' show InboxEntry, InboxItem, InboxScreen, inboxEntryCounts, inboxEntryShown;
 import 'package:flutter_education_app/features/courses/roadmap/journey_page.dart';
-import 'package:flutter_education_app/features/courses/roadmap/recommendations.dart' show showInterestsSheet;
+import 'package:flutter_education_app/features/courses/roadmap/recommendations.dart' show RecommendationsPage, showInterestsSheet;
 import 'package:flutter_education_app/features/home/student/home_continue.dart';
 import 'package:flutter_education_app/features/home/student/home_event_rows.dart';
 import 'package:flutter_education_app/features/home/student/home_hero.dart';
@@ -79,6 +79,12 @@ import 'package:flutter_education_app/features/home/student/home_hero_panels.dar
 import 'package:flutter_education_app/features/home/student/home_sections.dart';
 import 'package:flutter_education_app/features/courses/category/subject_tiles.dart' show SubjectsCard;
 import 'package:flutter_education_app/features/home/student/home_journey.dart';
+import 'package:flutter_education_app/features/home/student/home_market.dart';
+import 'package:flutter_education_app/features/home/student/home_roadmap.dart';
+import 'package:flutter_education_app/features/home/student/library_cabinet_page.dart';
+import 'package:flutter_education_app/features/home/student/schedule/day_card.dart';
+import 'package:flutter_education_app/features/home/student/schedule/day_plan_data.dart';
+import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/games/champions/champions_models.dart' show HomeChampion, championsOff;
 import 'package:flutter_education_app/features/games/champions/champions_page.dart' show HallOfChampionsPage;
 import 'package:flutter_education_app/features/games/champions/winner_sheet.dart' show HomeChampionLine;
@@ -108,7 +114,7 @@ import 'package:flutter_education_app/features/guest/guest_home_parts.dart' show
 import 'package:flutter_education_app/features/courses/student/list/courses_list_screen.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart' show CalendarIcon, NotificationIcon, UserChipButton;
 import 'package:flutter_education_app/features/home/student/models.dart';
-import 'package:flutter_education_app/features/home/student/component/instractor_roe.dart';
+import 'package:flutter_education_app/features/profile/course_instractor_profile.dart' show InstructorProfileScreen;
 import 'package:flutter_education_app/features/home/student/component/search_bar_icon.dart';
 import 'package:flutter_education_app/design/quick_meeting_entry.dart';
 
@@ -306,8 +312,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             onOpenTodoItem: (x) => openAttentionItem(context, AttentionItem(x.raw)).then((_) => svc.refresh()),
                             onOpenTodo: () => showAttentionItems(context, AttentionTabs.home),
                             onOpenOrgs: () => showContextSwitcherSheet(context),
-                            onOpenEvent: (e) => openHomeEvent(context, e),
-                            onSchedule: _studentTabOn('my_schedule') ? () => _tab('my_schedule') : null,
                           ),
                         ),
                 ),
@@ -421,6 +425,7 @@ class _HomeScreenState extends State<HomeScreen> {
               return AppFoldHead(
                 maxWidth: kHomeWideMax,
                 onRefresh: _refresh,
+                hideOnScroll: true, // home v2: the bar leaves on the way down, returns on the way up
                 hero: hero,
                 body: body,
                 toolbar: (context, fold) => phone
@@ -630,6 +635,7 @@ class StudentHomeBody extends StatelessWidget {
     this.onCompleteStudy,
     this.onDismissStudy,
     this.feeds,
+    this.dayStore,
   });
 
   final StudentHomeData data;
@@ -658,6 +664,9 @@ class StudentHomeBody extends StatelessWidget {
 
   /// Ads, organizations, other courses … (network widgets) — null in layout tests.
   final Widget? feeds;
+
+  /// Where the day card keeps the student's marks (this device by default; tests pass a MemoryDayPlanStore).
+  final DayPlanStore? dayStore;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -758,18 +767,24 @@ class _Sections extends StatelessWidget {
 
     // v11 P5 (the owner): ONE column at every width — live · pick up where you left off · my library · the rest;
     // "Needs your attention" and "Today" are in the hero (StudentHeroPanels)
-    final nextOf = homeCourseNextEvents(events), lastOf = homeCourseLastEvents(events);
-    final cont = home.coursesProgress.isEmpty
+    // home v2: the day is ONE card (the planner's): fixed events, the lessons that fit, "continue where you left off"
+    // as its first lesson; it replaces the continue card and the hero's "Today"
+    final byId = {for (final e in events) '${e.source}:${e.id}': e};
+    final cont = (home.coursesProgress.isEmpty && events.isEmpty) || AppConfig.disableList.contains('student_home.day_plan')
         ? null
-        : StudentContinueCard(
-            courses: home.coursesProgress,
-            // StuHome: the next lesson's name alone; without one, the line the course page would give
-            lineFor: (x) => (x.nextLecture?.name ?? '').trim().isNotEmpty
-                ? x.nextLecture!.name.trim()
-                : homeNextLectureLine(x, event: nextOf[x.courseId], last: lastOf[x.courseId]),
-            onOpen: body.onOpenCourse,
-            onShowAll: _studentTabOn('my_courses') ? () => body.onTab('my_courses') : null,
-            streakDays: studentStreakDays(home),
+        : StudentDayCard(
+            key: const ValueKey('home.day'),
+            data: dayPlanDataOf(home, now),
+            now: now,
+            store: body.dayStore ?? DeviceDayPlanStore('${Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.id ?? 0}'),
+            onOpenCourse: body.onOpenCourse,
+            onOpenEvent: (id) {
+              final e = byId[id];
+              if (e != null) openHomeEvent(context, e);
+            },
+            onGames: _studentTabOn('games') ? () => AppNavigator.openModule('games') : null,
+            onSchedule: _studentTabOn('my_schedule') ? () => body.onTab('my_schedule') : null,
+            onBudget: body.dayStore == null ? pushPlanBudget : null,
           );
 
     // ── inbox: ONE slim entry, only while it holds something (its count is the actionable one)
@@ -814,19 +829,38 @@ class _Sections extends StatelessWidget {
     // an empty library still shows its (empty) shelf with the way to the store, as StuHome does; no store, no shelf
     // the courses I am enrolled in stand on the same shelf, one book each (from the same /me/home payload)
     final courseBooks = home.coursesProgress;
+    final shelfBooks = [
+      for (final b in books)
+        StudentShelfBook(title: b.title, percent: _libraryPercent(home.library, b.id), onOpen: () => openStoreShelfBook(context, b)),
+    ];
+    final shelfCourses = [
+      for (final x in courseBooks)
+        StudentShelfBook(
+            title: AppConfig.lang == 'ar' ? x.nameAr : x.nameEn,
+            percent: x.progress.round().clamp(0, 100),
+            course: true,
+            onOpen: () => body.onOpenCourse?.call(x.courseId)),
+    ];
+    void openAllBooks() => Navigator.of(context)
+        .push(MaterialPageRoute<void>(settings: const RouteSettings(name: '/store/library'), builder: (_) => const StoreLibraryPage()));
+    void openSuggested() => Navigator.of(context)
+        .push(MaterialPageRoute<void>(settings: const RouteSettings(name: '/recommendations'), builder: (_) => const RecommendationsPage()));
     final shelf = books.isEmpty && courseBooks.isEmpty && (storeOff() || !_studentTabOn('store'))
         ? null
         : StudentShelfCard(
             key: const ValueKey('home.library'),
-            books: [
-              for (final b in books)
-                StudentShelfBook(title: b.title, percent: _libraryPercent(home.library, b.id), onOpen: () => openStoreShelfBook(context, b)),
-              for (final x in courseBooks)
-                StudentShelfBook(
-                    title: AppConfig.lang == 'ar' ? x.nameAr : x.nameEn,
-                    percent: x.progress.round(),
-                    onOpen: () => body.onOpenCourse?.call(x.courseId)),
-            ],
+            books: shelfBooks,
+            courses: shelfCourses,
+            // the whole cabinet: both groups on as many shelves as they take, behind two doors that swing open
+            onAll: () => Navigator.of(context).push(libraryCabinetRoute(
+                builder: (_) => LibraryCabinetPage(
+                      courses: shelfCourses,
+                      books: shelfBooks,
+                      onAllBooks: storeOff() ? null : openAllBooks,
+                      onAddCourse: openSuggested,
+                    ))),
+            onAdd: openSuggested,
+            onGame: _studentTabOn('games') ? () => AppNavigator.openModule('games') : null,
             onStore: _studentTabOn('store')
                 ? () => body.onTab('store')
                 : () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -855,18 +889,15 @@ class _Sections extends StatelessWidget {
       // what an organization asks me (D-1400): it waits for MY answer, so it sits with the banners
       if (asks.isNotEmpty) HomeAsksCard(items: asks, onOpen: body.onOpenAsk),
     ];
+    final Widget? road = j != null
+        ? HomeRoadmapCard(
+            key: const ValueKey('home.road'),
+            journey: j,
+            onTap: body.onOpenJourney,
+            onContinue: body.onOpenCourse == null ? null : () => body.onOpenCourse!(j.next.id),
+          )
+        : (invite ? HomeJourneyInvite(onPick: body.onPickInterests!) : null);
     final main = <Widget>[
-      ?cont,
-      ?courses,
-      ?shelf,
-      if (j != null)
-        HomeJourneyCard(
-          journey: j,
-          onTap: body.onOpenJourney,
-          onContinue: body.onOpenCourse == null ? null : () => body.onOpenCourse!(j.next.id),
-        )
-      else if (invite)
-        HomeJourneyInvite(onPick: body.onPickInterests!),
       if (study)
         ParentComponent(
           featureKey: kStudyProfileFeatureKey,
@@ -878,7 +909,9 @@ class _Sections extends StatelessWidget {
     // StuHome: the gap between blocks is 18 (phone 14)
     final gap = wide ? StuHome.gapWide : StuHome.gapPhone;
     final Widget work = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final (i, w) in [?cont, ?courses, ?reminder, ?shelf, ?inbox, ?champion, ...main.where((w) => w != cont && w != courses && w != shelf)].indexed) ...[
+      // home v2 order: the day · the small sections · the roadmap · my library (teachers, explore and the subjects
+      // follow in the feeds)
+      for (final (i, w) in [?cont, ?courses, ?reminder, ?inbox, ?champion, ...main, ?road, ?shelf].indexed) ...[
         if (i > 0) SizedBox(height: gap),
         if (i < 2) HomeEntrance(index: i + 1, child: w) else w,
       ],
@@ -907,14 +940,8 @@ Widget studentHeroPanelsOf(
   ValueChanged<StudentTodo>? onOpenTodoItem,
   VoidCallback? onOpenTodo,
   VoidCallback? onOpenOrgs,
-  ValueChanged<CalEvent>? onOpenEvent,
-  VoidCallback? onSchedule,
 }) {
   final todo = home.attentionCount(AttentionTabs.home);
-  String? courseName(int id) {
-    final x = home.coursesProgress.where((c) => c.courseId == id).firstOrNull;
-    return x == null ? null : (AppConfig.lang == 'ar' ? x.nameAr : x.nameEn);
-  }
 
   return StudentHeroPanels(
     needs: HelpTourTarget(
@@ -927,14 +954,6 @@ Widget studentHeroPanelsOf(
         onOpenAll: orgWaiting > 0 && todo == 0 ? onOpenOrgs : onOpenTodo,
         caughtUpLine: home.firstUpcoming == null ? null : homeFreeDaySummary('home_nothing_waiting'.tr, home.firstUpcoming),
       ),
-    ),
-    today: StudentHeroToday(
-      events: home.today,
-      now: now,
-      courseName: courseName,
-      freeLine: homeFreeDaySummary('home_no_classes_today'.tr, home.firstUpcoming),
-      onOpen: onOpenEvent,
-      onSchedule: onSchedule,
     ),
   );
 }
@@ -1022,30 +1041,56 @@ class _Feeds extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final guest = GuestState.active;
+    // home v2 order: teachers · explore other courses · ads · the organizations' items · subjects (always last)
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Consumer<HomeProvider>(builder: (context, provider, _) => _MarketingFeeds(provider: provider, guest: guest, part: _FeedPart.people)),
       // ── Featured (ads) — after personal content, never above the greeting
-      HomeAdsSlider(padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.xxs, _homeInset(context), AppSpace.md)), // the sections' inset
+      HomeAdsSlider(padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.md, _homeInset(context), 0)), // the sections' inset
       // ── the organizations' required items and blocking requests (sheets); the "Join your university" entry
       //    (OrgHomeEntry) moved to the More page (v11 P5)
       if (!guest) const ParentComponent(key: ValueKey('student_home.org'), child: HomeOrgMix(showJoin: false)),
-      // ── the marketing call (GET /teacher/student-dashboard): categories · best teachers
-      Consumer<HomeProvider>(builder: (context, provider, _) => _MarketingFeeds(provider: provider, guest: guest)),
+      Consumer<HomeProvider>(builder: (context, provider, _) => _MarketingFeeds(provider: provider, guest: guest, part: _FeedPart.subjects)),
     ]);
   }
 }
 
+enum _FeedPart { people, subjects }
+
 class _MarketingFeeds extends StatelessWidget {
-  const _MarketingFeeds({required this.provider, required this.guest});
+  const _MarketingFeeds({required this.provider, required this.guest, required this.part});
   final HomeProvider provider;
   final bool guest;
+  final _FeedPart part;
 
   @override
   Widget build(BuildContext context) {
     if (provider.isLoading && !provider.hasData) {
+      if (part == _FeedPart.subjects) return const SizedBox.shrink();
       return Padding(
           padding: const EdgeInsets.only(top: AppSpace.sm), child: AppListSkeleton(items: 2, padding: EdgeInsets.symmetric(horizontal: _homeInset(context))));
     }
-    final categories = context.watch<CategoriesProvider>().categories;
+    final inset = _homeInset(context);
+    if (part == _FeedPart.subjects) {
+      final categories = context.watch<CategoriesProvider>().categories;
+      // ── Subjects: round colour badges, the page's last section
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (!guest && categories.isNotEmpty)
+          ParentComponent(
+            featureKey: 'student_home.category',
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(inset, AppSpace.lg, inset, 0),
+              child: HomeSubjectBadges(
+                categories: categories,
+                onOpen: (cat) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoriesScreen(selectedId: cat.id))),
+                onAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
+              ),
+            ),
+          ),
+        const SizedBox(height: AppSpace.xl),
+      ]);
+    }
+    final ar = AppConfig.lang == 'ar';
+    final other = guest ? const <CourseModel>[] : provider.otherCourses;
     // every feed uses the home's section title; an empty feed draws nothing (no empty box below the fold)
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // ── guests: the catalogue's enrolled list is empty, their own courses live in "My courses"
@@ -1074,30 +1119,40 @@ class _MarketingFeeds extends StatelessWidget {
         ),
       ],
 
-      // ── Subjects, the same card as the explorer's (Stu1Discover)
-      if (!guest && categories.isNotEmpty)
-        ParentComponent(
-          featureKey: 'student_home.category',
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.md, _homeInset(context), 0),
-            child: SubjectsCard(
-              categories: categories,
-              onOpen: (cat) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoriesScreen(selectedId: cat.id))),
-              onAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
-            ),
-          ),
-        ),
-
-      // ── Best teachers, in the language of the teachers list (Stu2Teachers)
+      // ── Teachers who match my interests: small figure cards
       if (provider.instructors.isNotEmpty)
         ParentComponent(
           featureKey: 'student_home.best_teachers',
           child: Padding(
-            padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.md, _homeInset(context), 0),
-            child: BestTeachersCard(teachers: provider.instructors),
+            padding: EdgeInsets.fromLTRB(inset, AppSpace.md, inset, 0),
+            child: HomeTeachersStrip(
+              teachers: provider.instructors,
+              onOpen: (x) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InstructorProfileScreen(teacher: x.teacher!))),
+            ),
           ),
         ),
-      const SizedBox(height: AppSpace.xl),
+
+      // ── Explore other courses: colour posters
+      if (other.isNotEmpty)
+        ParentComponent(
+          featureKey: 'student_home.other_courses',
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(inset, AppSpace.lg, inset, 0),
+            child: HomeExploreGrid(
+              courses: [
+                for (final x in other)
+                  HomeExploreItem(
+                    name: ((ar ? x.titleAr : x.titleEn) ?? x.titleAr ?? x.titleEn ?? '').trim(),
+                    teacher: x.teacher?.name ?? '',
+                    lessons: x.sessionsCount,
+                    price: coursePriceLabel(x.currency, x.finalPrice ?? x.price),
+                  ),
+              ],
+              onOpen: (i) => openCourse(context, other[i], provider.api),
+              onAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoursesListScreen(homeCourses: [], forMyCourses: false))),
+            ),
+          ),
+        ),
     ]);
   }
 }

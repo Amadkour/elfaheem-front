@@ -248,7 +248,7 @@ void main() {
             line: studentHeroLine(featured: h.coursesProgress.firstOrNull),
             daySummary: longEn,
             panels: studentHeroPanelsOf(h, now,
-                orgWaiting: orgWaiting, onOpenTodoItem: (_) {}, onOpenTodo: () {}, onOpenEvent: (_) {}, onSchedule: () {}),
+                orgWaiting: orgWaiting, onOpenTodoItem: (_) {}, onOpenTodo: () {}),
           ),
         );
     await expectNoLayoutErrors(tester, () => hero(full(), orgWaiting: 99999));

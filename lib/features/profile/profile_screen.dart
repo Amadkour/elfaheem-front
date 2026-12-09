@@ -19,6 +19,7 @@ import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/design/calendar_entry.dart';
 import 'package:flutter_education_app/core/offline/offline_video_service.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/home/student/schedule/study_hours_tile.dart';
 import 'package:flutter_education_app/features/profile/student_delete_sheet.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
@@ -384,6 +385,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
         ),
         const AppLanguageTile(),
         const DisplaySettingsTile(),
+        StudyHoursTile(userKey: '${cx.read<MyAuthProvider>().currentUser?.id ?? 0}'), // students: the day card's budget (home v2)
         const AppAssistantOpenTile(),
         const AppAssistantBubbleTile(),
         if (GetAppTile.available) const GetAppTile(), // web: the store / installer for this device
@@ -828,6 +830,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
         trailing: AppSwitch(value: p.darkMode, onChanged: (b) async => p.changeMode(b), semanticLabel: 'dark_mode'.tr),
       ),
       const DisplaySettingsTile(),
+      StudyHoursTile(userKey: '${cx.read<MyAuthProvider>().currentUser?.id ?? 0}'), // students: the day card's budget (home v2)
       const AppAssistantOpenTile(),
       const AppAssistantBubbleTile(),
       if (GetAppTile.available) const GetAppTile(),

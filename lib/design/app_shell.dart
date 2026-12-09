@@ -2089,7 +2089,17 @@ String? shellHelpPageId(BuildContext context, String tabKey, bool first) {
 // ── Top bar (wide + rail) ─────────────────────────────────────────────────────
 
 /// The app-wide actions the shell offers: the top bar draws a role's few ([_barToolsFor]), the person's menu the rest.
-enum _ShellTool { meet, calendar, chat, assistant, help, bell, inbox, viewAs }
+enum _ShellTool { meet, calendar, chat, assistant, help, bell, inbox, viewAs, notebook }
+
+/// The student's notebook button on the top bar (home v2): "My notebooks", which loads only when it is opened. The
+/// student home registers what it opens while it is shown, so the shell never imports the notebook (the editor is
+/// heavy); unset = the button is hidden. Kill switches: `student_home.notebook`, and the notebook's own `course.notebook`.
+class ShellStudentTools {
+  ShellStudentTools._();
+
+  static void Function(BuildContext context)? openNotebook;
+  static const featureKey = 'student_home.notebook';
+}
 
 /// The admin console's two top-bar buttons that open admin pages (the references' AdmHome / SupHome bars): the
 /// requests & approvals inbox (an admin's) and View as (the super admin's). The dashboard registers what they open
@@ -2101,13 +2111,25 @@ class ShellAdminTools {
   static VoidCallback? openViewAs;
 }
 
+/// The student's notebook button: see [ShellStudentTools].
+class _NotebookTool extends StatelessWidget {
+  const _NotebookTool();
+
+  @override
+  Widget build(BuildContext context) => ChromeIconButton(
+      key: const ValueKey('app.shell.notebook'),
+      icon: Icons.menu_book_outlined,
+      label: 'nbs_title'.tr,
+      onTap: () => ShellStudentTools.openNotebook?.call(context));
+}
+
 /// The buttons on a role's top bar, in their order (the references' `tools`): a student's messages, assistant and
 /// bell; a teacher's Meet now, calendar, messages, assistant and bell; a parent's calendar, messages and bell; an
 /// admin's bell and help (a super admin's help and bell). Every other action stays one tap away in the person's menu ([_ShellMenu]).
 List<_ShellTool> _barToolsFor(String? role) {
   if (GuestState.active) return const []; // a guest has no bell: the bar holds the sign-in pill (Stu1Public)
   return switch (role) {
-    'student' => const [_ShellTool.chat, _ShellTool.assistant, _ShellTool.bell],
+    'student' => const [_ShellTool.notebook, _ShellTool.chat, _ShellTool.assistant, _ShellTool.bell],
     'teacher' => const [_ShellTool.meet, _ShellTool.calendar, _ShellTool.chat, _ShellTool.assistant, _ShellTool.bell],
     'parent' => const [_ShellTool.calendar, _ShellTool.chat, _ShellTool.bell],
     'admin' => const [_ShellTool.inbox, _ShellTool.bell, _ShellTool.help],
@@ -2123,6 +2145,7 @@ List<_ShellTool> _phoneToolsFor(String? role) {
   return switch (role) {
     'teacher' => const [_ShellTool.meet, _ShellTool.calendar, _ShellTool.chat, _ShellTool.bell],
     'admin' || 'super-admin' || 'developer' => const [_ShellTool.bell],
+    'student' => const [_ShellTool.notebook, _ShellTool.chat, _ShellTool.bell],
     _ => const [_ShellTool.chat, _ShellTool.bell],
   };
 }
@@ -2147,6 +2170,8 @@ bool _toolOn(_ShellTool t, {String? helpPageId}) {
     _ShellTool.bell => true,
     _ShellTool.inbox => ShellAdminTools.openInbox != null,
     _ShellTool.viewAs => ShellAdminTools.openViewAs != null && !ViewAsState.active,
+    _ShellTool.notebook =>
+        ShellStudentTools.openNotebook != null && !off.contains(ShellStudentTools.featureKey) && !off.contains('course.notebook'),
   };
 }
 
@@ -2374,6 +2399,7 @@ class _TopBar extends StatelessWidget {
         _ShellTool.inbox => const _InboxTool(),
         _ShellTool.viewAs => ChromeIconButton(
             icon: Icons.visibility_outlined, label: 'view_as_user'.tr, onTap: ShellAdminTools.openViewAs),
+        _ShellTool.notebook => const _NotebookTool(),
       };
 }
 
@@ -2540,6 +2566,7 @@ class ShellPhoneTools extends StatelessWidget {
           _ShellTool.inbox => const _InboxTool(),
           _ShellTool.viewAs => ChromeIconButton(
               icon: Icons.visibility_outlined, label: 'view_as_user'.tr, onTap: ShellAdminTools.openViewAs),
+          _ShellTool.notebook => const _NotebookTool(),
         },
       if (guest && helpPageId != null) HelpInfoButton(pageId: helpPageId!),
       if (guest) const _GuestSignInPill(),

@@ -1,0 +1,78 @@
+// Home v2: the values the section tests and the review renders share.
+import 'package:flutter_education_app/features/courses/category/categories_provider.dart' show CategoryModel;
+import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart';
+import 'package:flutter_education_app/features/home/student/home_market.dart';
+import 'package:flutter_education_app/features/home/student/home_provider.dart' show InstructorData;
+import 'package:flutter_education_app/features/home/student/models.dart' show TeacherProfileData;
+import 'package:flutter_education_app/features/home/student/schedule/day_planner.dart';
+
+/// 16:15 on a plain day (the planner's wall clock).
+final hv2Now = DateTime(2026, 12, 9, 16, 15);
+
+SchedulePlan hv2Plan({Map<String, String> choices = const {}}) => generateSchedule(
+      ScheduleInput(
+        today: hv2Now,
+        fixed: [
+          PlanFixed(id: 'session:1', kind: PlanKind.live, title: 'الرياضيات: الدوال الأسية', start: DateTime(2026, 12, 9, 17), end: DateTime(2026, 12, 9, 17, 50), courseId: 2),
+          PlanFixed(id: 'meeting:9', kind: PlanKind.meeting, title: 'اجتماع وليّ الأمر', start: DateTime(2026, 12, 9, 17, 20), end: DateTime(2026, 12, 9, 17, 50)),
+          PlanFixed(id: 'session:0', kind: PlanKind.live, title: 'مراجعة الخط العربي: الدرس ٣', start: DateTime(2026, 12, 9, 9, 10), end: DateTime(2026, 12, 9, 9, 40), courseId: 1),
+        ],
+        courses: const [
+          PlanCourse(id: 1, title: 'أساسيات الخط العربي', remaining: [PlanLesson(id: 14, title: 'أساسيات الخط العربي: الدرس ٤', minutes: 30)]),
+          PlanCourse(id: 3, title: 'الفيزياء', remaining: [PlanLesson(id: 31, title: 'الفيزياء: قوانين نيوتن والحركة على المستوى المائل', minutes: 60)]),
+        ],
+        continueCourseId: 1,
+        choices: choices,
+      ),
+      hv2Now,
+    );
+
+Journey hv2Journey({int steps = 4, int at = 1}) => Journey.fromJson({
+      'source': 'roadmap',
+      'done': at,
+      'total': steps,
+      'next': {'id': at + 1, 'name_ar': _roads[at % _roads.length], 'name_en': 'Step ${at + 1}', 'kind': 'continue'},
+      'steps': [
+        for (var i = 0; i < steps; i++)
+          {
+            'id': i + 1,
+            'name_ar': _roads[i % _roads.length],
+            'name_en': 'Course number ${i + 1} of the path',
+            'state': i < at ? 'completed' : (i == at ? 'in_progress' : 'not_started'),
+            'current': i == at,
+          },
+      ],
+    })!;
+
+const _roads = ['أساسيات الخط', 'قواعد النسخ', 'خط الرقعة', 'الخط الديواني', 'الخط الكوفي المربّع والزخرفة', 'الثلث', 'الإجازة'];
+
+List<InstructorData> hv2Teachers([int n = 6]) => [
+      for (var i = 0; i < n; i++)
+        InstructorData(
+          doctorRate: 4.9 - i * .1,
+          totalCourses: 3,
+          teacher: TeacherProfileData(
+            id: i + 1,
+            name: const ['أ. ليلى نبيل', 'د. كريم فؤاد عبد الرحمن', 'أ. منى سالم', 'د. هالة عمر', 'أ. سامي علي', 'م. عمر حسن'][i % 6],
+            gmail: '',
+            role: 'teacher',
+            isVerified: true,
+            isActive: true,
+            loginTimes: 0,
+            registrationStep: 'done',
+            createdAt: DateTime(2026),
+          ),
+        ),
+    ];
+
+const hv2Explore = [
+  HomeExploreItem(name: 'الهندسة الفراغية', teacher: 'أ. منى سالم', lessons: 24, price: '١٩٩ ج.م'),
+  HomeExploreItem(name: 'الكيمياء العضوية والتفاعلات الكيميائية المتقدمة', teacher: 'د. هالة عمر', lessons: 18, price: '١٧٩ ج.م'),
+  HomeExploreItem(name: 'قواعد اللغة', teacher: 'أ. سامي علي', lessons: 12, price: 'مجانية'),
+  HomeExploreItem(name: 'برمجة بايثون', teacher: 'م. عمر حسن', lessons: 30, price: '٢٤٩ ج.م'),
+];
+
+List<CategoryModel> hv2Subjects() => [
+      for (final (i, n) in const ['الرياضيات', 'العلوم', 'اللغة العربية', 'اللغة الإنجليزية', 'الحاسب الآلي', 'التاريخ', 'الفنون', 'القرآن الكريم'].indexed)
+        CategoryModel(id: '$i', nameAr: n, nameEn: const ['Mathematics', 'Science', 'Arabic', 'English', 'Computer science', 'History', 'Arts', 'Quran'][i], imageUrl: null, description: ''),
+    ];

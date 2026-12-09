@@ -26,15 +26,20 @@ import 'package:flutter_education_app/features/home/student/home_sections.dart' 
 
 /// The two panels: side by side from [sideBySideMin] px, stacked under it.
 class StudentHeroPanels extends StatelessWidget {
-  const StudentHeroPanels({super.key, required this.needs, required this.today});
+  const StudentHeroPanels({super.key, required this.needs, this.today});
 
-  final Widget needs, today;
+  final Widget needs;
+
+  /// Null on the personal home (home v2): the day is the body's first card (StudentDayCard).
+  final Widget? today;
 
   /// Narrower than this, the panels stack.
   static const double sideBySideMin = 640;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final today = this.today;
+        if (today == null) return needs;
         if (box.maxWidth < sideBySideMin) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             needs,

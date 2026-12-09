@@ -185,6 +185,11 @@ flutter:
         - asset: assets/fonts/cert/ArefRuqaa-Regular.ttf
         - asset: assets/fonts/cert/ArefRuqaa-Bold.ttf
           weight: 700
+    # the bookcase's spine titles (home v2): El Messiri Bold (OFL), the certificate studio's file
+    - family: uiSpine
+      fonts:
+        - asset: assets/fonts/cert/ElMessiri-Bold.ttf
+          weight: 700
     - family: uiPlexArabic
       fonts:
         - asset: assets/fonts/ui/plex_arabic/IBMPlexSansArabic-400.ttf

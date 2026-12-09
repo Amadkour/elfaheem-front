@@ -1151,6 +1151,7 @@
   "PATCH /api/v1/me/calendar/series/{sid:int}",
   "PATCH /api/v1/me/calendar/series/{sid:int}/occurrences/{day}",
   "PATCH /api/v1/me/records/{rid:int}",
+  "PATCH /api/v1/me/ui-prefs",
   "PATCH /api/v1/org/me/onboarding/{case_id:int}",
   "PATCH /api/v1/org/orgs/{org_id:int}/governance/entities/{dept_id:int}",
   "PATCH /api/v1/org/orgs/{org_id:int}/governance/items/{item_id:int}",

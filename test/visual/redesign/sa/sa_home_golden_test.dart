@@ -115,7 +115,7 @@ Widget _homePage({bool live = true}) {
             now: _now,
             line: studentHeroLine(live: live ? _live() : const [], featured: h.coursesProgress.first),
             daySummary: _ar ? 'بعدها اختبار الدوال، يقفل ٩ المساء' : 'Then the functions quiz, it closes at 9 pm',
-            panels: studentHeroPanelsOf(h, _now, onOpenTodoItem: (_) {}, onOpenTodo: () {}, onOpenEvent: (_) {}, onSchedule: () {}),
+            panels: studentHeroPanelsOf(h, _now, onOpenTodoItem: (_) {}, onOpenTodo: () {}),
           ),
           body: StudentHomeBody(
             data: StudentHomeData(home: h, now: _now, liveNow: live ? _live() : const []),

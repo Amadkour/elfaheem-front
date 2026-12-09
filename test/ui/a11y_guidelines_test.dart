@@ -211,7 +211,7 @@ void main() {
                     now: student.now,
                     line: (title: 'Today', squiggle: null),
                     panels: studentHeroPanelsOf(student.full(), student.now,
-                        onOpenTodoItem: (_) {}, onOpenTodo: () {}, onOpenEvent: (_) {}, onSchedule: () {}),
+                        onOpenTodoItem: (_) {}, onOpenTodo: () {}),
                   ),
                 ),
               ));

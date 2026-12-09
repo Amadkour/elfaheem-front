@@ -556,7 +556,12 @@ class AppFoldHead extends StatefulWidget {
     this.set,
     this.bottomGap = AppSpace.xl,
     this.joinStart = false,
+    this.hideOnScroll = false,
   });
+
+  /// The folded bar slides away while the page is scrolled down and comes back on the first scroll up (home v2): the
+  /// page keeps the whole screen while reading. It never hides before the head has folded.
+  final bool hideOnScroll;
 
   /// The bar's row (title + actions, in the on-hero inks; chrome buttons draw as glass). [fold] goes 0 (open) → 1
   /// (folded into the bar).
@@ -587,6 +592,48 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
   late final AnimationController _breath = AnimationController(vsync: this, duration: AppHeroMetrics.carveBreath);
   double _headH = 0;
 
+  // hideOnScroll: the bar is away; the travel since the last turn, and where the scroll was
+  final _hidden = ValueNotifier<bool>(false);
+  double _run = 0, _last = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_track);
+  }
+
+  void _track() {
+    if (!widget.hideOnScroll) return;
+    final off = _off, d = off - _last;
+    _last = off;
+    if (off <= _headH) {
+      _run = 0;
+      _hidden.value = false; // the head is still on the page: the bar belongs to it
+      return;
+    }
+    // a turn starts a new run; a small one is a finger settling, not a decision
+    _run = (d > 0) == (_run > 0) ? _run + d : d;
+    if (_run > AppSpace.xl) _hidden.value = true;
+    if (_run < -AppSpace.sm) _hidden.value = false;
+  }
+
+  /// [child] (a piece of the bar) slides up out of the page while the bar is hidden.
+  Widget _hides(Widget child) => !widget.hideOnScroll
+      ? child
+      : ValueListenableBuilder<bool>(
+          valueListenable: _hidden,
+          child: child,
+          builder: (context, hidden, child) => IgnorePointer(
+            ignoring: hidden,
+            child: AnimatedSlide(
+              offset: Offset(0, hidden ? -1.2 : 0),
+              duration: AppMotion.of(context).fast,
+              curve: Curves.easeOutCubic,
+              child: child,
+            ),
+          ),
+        );
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -600,6 +647,7 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
   void dispose() {
     _breath.dispose();
     _scroll.dispose();
+    _hidden.dispose();
     super.dispose();
   }
 
@@ -670,7 +718,7 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
     );
     return Stack(children: [
       Positioned.fill(child: scroll),
-      Positioned(top: 0, left: 0, right: 0, child: bar),
+      Positioned(top: 0, left: 0, right: 0, child: _hides(bar)),
     ]);
   }
 
@@ -844,9 +892,9 @@ class _AppFoldHeadState extends State<AppFoldHead> with SingleTickerProviderStat
     );
 
     return Stack(children: [
-      Positioned(top: 0, left: 0, right: 0, child: IgnorePointer(child: backdrop)),
+      Positioned(top: 0, left: 0, right: 0, child: IgnorePointer(child: _hides(backdrop))),
       Positioned.fill(child: scroll),
-      Positioned(top: 0, left: 0, right: 0, child: bar),
+      Positioned(top: 0, left: 0, right: 0, child: _hides(bar)),
     ]);
   }
 }

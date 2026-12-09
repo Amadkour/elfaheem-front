@@ -4,6 +4,8 @@
 // `context.colors`.
 import 'package:flutter/widgets.dart';
 
+import 'package:flutter_education_app/core/display/app_fonts.dart';
+
 import 'app_tokens.dart';
 
 abstract final class StuHome {
@@ -104,6 +106,41 @@ abstract final class StuHome {
   static double spineHeightPhone(int i) => spineHeights[i % spineHeights.length] * shelfHPhone / shelfHWide;
   static const spineBarH = 4.0, spineBarRadius = 2.0, spineBarSide = 5.0, spineBarBottom = 6.0;
 
+  // Bookcase (home v2): the shelf row, the base board with "Show all", the spine's dress, the wave and the lift
+  static const caseRowWide = 150.0, caseRowPhone = 124.0;
+  static const caseHeadroomWide = 14.0, caseHeadroomPhone = 12.0;
+  static const caseBaseWide = 56.0, caseBasePhone = 52.0;
+  static const caseButtonH = 36.0;
+  static const spineBand = 7.0, spineBandLine = 1.5;
+  static const spineTitlePad = 4.0;
+  static const spineTitleMin = 7.0, spineTitleMax = 15.0, spineTitleMaxPhone = 13.0;
+  static const spineFootGap = 2.0;
+  static const waveRise = 7.0, hoverRise = 9.0;
+  static const waveLag = .15;
+  static const wavePeriod = Duration(milliseconds: 2800);
+  // the cabinet behind "Show all": its doors swing open over the page
+  static const cabinetOpen = Duration(milliseconds: 620), cabinetClose = Duration(milliseconds: 260);
+  static const dayTagMax = 96.0; // a line's "Start" / "Done" tag never takes the title's room
+  static const cabinetPerspective = .0012, cabinetDoorEdge = 3.0, cabinetKnob = 14.0;
+  static const gameSlotH = 66.0, gameSlotRadius = 8.0;
+  static const addDot = 20.0;
+  static const ribbonW = 66.0, ribbonTop = -10.0, ribbonStart = -12.0, ribbonTurn = -.14;
+
+  // Today's plan (home v2)
+  static const dayRing = 76.0, dayRingStroke = 8.0;
+  static const dayBox = 24.0, dayLineEdge = 1.5;
+  static const dayDotPeriod = Duration(milliseconds: 800);
+
+  // Roadmap (home v2)
+  static const roadHWide = 190.0, roadHPhone = 150.0;
+  static const roadStrokeWide = 20.0, roadStrokePhone = 15.0;
+
+  // Teachers, explore, subjects (home v2)
+  static const figureH = 62.0, figureHead = 44.0, figureShoulders = 58.0, figureNameH = 18.0;
+  static const handW = 14.0, handH = 10.0;
+  static const posterMinH = 132.0, posterDot = 110.0, posterArrow = 28.0;
+  static const badge = 64.0, badgeNameH = 30.0;
+
   // Phone bottom bar
   static const bottomBarH = 70.0, bottomBarPad = EdgeInsets.fromLTRB(8, 8, 8, 12), bottomBarGap = 4.0;
   static const bottomIcon = 22.0, bottomLabelGap = 3.0, bottomBlobRadius = 16.0;
@@ -150,4 +187,11 @@ abstract final class StuHomeType {
   static TextStyle spine(BuildContext c) => _t(c, 13, _b, 1.2);
   static TextStyle spinePhone(BuildContext c) => _t(c, 10, _b);
   static TextStyle bottomLabel(BuildContext c) => _t(c, 11, _b);
+
+  /// A spine's title in the bookcase's display face (the size is fitted to the spine by AppFitText).
+  static TextStyle spineTitle(BuildContext c) => _t(c, 13, _b, 1.12)
+      .copyWith(fontFamily: AppFonts.spineFamily, fontFamilyFallback: [?AppType.body(c).fontFamily, ...?AppType.body(c).fontFamilyFallback]);
+  static TextStyle spinePercent(BuildContext c) => _t(c, 8.5, _b, 1.0);
+  static TextStyle slotLabel(BuildContext c) => _t(c, 10, _b, 1.1);
+  static TextStyle ribbon(BuildContext c) => _t(c, 8, _b, 1.2);
 }

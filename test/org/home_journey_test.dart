@@ -12,6 +12,7 @@ import 'package:flutter_education_app/core/home/me_home.dart';
 import 'package:flutter_education_app/features/courses/roadmap/journey_page.dart';
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart';
 import 'package:flutter_education_app/features/home/student/home_journey.dart';
+import 'package:flutter_education_app/features/home/student/home_roadmap.dart';
 import 'package:flutter_education_app/features/home/student/home_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -69,7 +70,7 @@ void main() {
       child: StudentHomeBody(data: StudentHomeData(home: home, now: DateTime.utc(2026, 10, 31, 9)), onTab: (_) {}, onOpenJourney: () {}),
     )));
     await t.pump();
-    expect(find.byType(HomeJourneyCard), findsOneWidget);
+    expect(find.byType(HomeRoadmapCard), findsOneWidget);
     expect(homeJourney(home.journey), isNotNull);
     expect(roadmapOrgAccount('student'), isFalse, reason: 'membership alone no longer hides the roadmap');
   });
@@ -96,7 +97,7 @@ void main() {
       child: StudentHomeBody(data: StudentHomeData(home: home, now: DateTime.utc(2026, 10, 31, 9)), onTab: (_) {}),
     )));
     await t.pump();
-    expect(find.byType(HomeJourneyCard), findsNothing);
+    expect(find.byType(HomeRoadmapCard), findsNothing);
   });
 
   test('an organization login or a switch off: no card', () {
@@ -138,7 +139,8 @@ void main() {
     await t.ensureVisible(find.byKey(const ValueKey('home_journey.continue')));
     await t.tap(find.byKey(const ValueKey('home_journey.continue')));
     expect(opened, homeJourney(home.journey)!.next.id);
-    await t.tap(find.text(homeJourney(home.journey)!.title));
+    await t.ensureVisible(find.byKey(const ValueKey('home.road.all')));
+    await t.tap(find.byKey(const ValueKey('home.road.all')));
     expect(path, 1);
   });
 

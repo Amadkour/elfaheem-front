@@ -19,6 +19,7 @@ import 'package:flutter_education_app/features/courses/student/my_courses/my_cou
 import 'package:flutter_education_app/features/courses/student/my_courses/my_courses_screen.dart';
 import 'package:flutter_education_app/features/messaging/notification/notifications_provider.dart';
 import 'package:flutter_education_app/features/home/student/home_screen.dart';
+import 'package:flutter_education_app/features/notebook/notebooks_page.dart' deferred as notebooks;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart'
     show deferredGamesTab, deferredNahwTab, deferredQuranTab, deferredStoreTab, deferredStudentAnalytics, deferredTeachersTab;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kTeacherDiscoveryFeature;
@@ -103,12 +104,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void dispose() {
     AppNavigator.requestedTab.removeListener(_onTabRequested);
     Helpers.AppConfig.disableListVersion.removeListener(_onDisableListChanged);
+    ShellStudentTools.openNotebook = null;
     super.dispose();
   }
 
   @override
   void initState() {
     AppNavigator.requestedTab.addListener(_onTabRequested);
+    // the top bar's notebook button (home v2): the page and its editor load on the first tap
+    ShellStudentTools.openNotebook = (ctx) async {
+      await notebooks.loadLibrary();
+      if (ctx.mounted) notebooks.openNotebooksPage(ctx);
+    };
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       _onTabRequested(); // a request made BEFORE this screen existed (cold start from a dialog / push)
       // A guest has no account → no notifications request (it would 401).
