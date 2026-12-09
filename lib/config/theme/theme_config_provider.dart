@@ -39,6 +39,7 @@ import 'kit_palette_defaults.dart';
 import 'theme_config_model.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_canvas.dart';
+import 'package:flutter_education_app/design/app_tokens.dart' show AppRadius;
 import 'package:flutter_education_app/design/app_contrast.dart';
 import 'package:flutter_education_app/design/map_picker/maps_config.dart';
 import 'package:flutter_education_app/features/courses/course_filters.dart' show CourseFilterStore;
