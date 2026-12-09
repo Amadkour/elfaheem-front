@@ -207,7 +207,7 @@ class ParentChildCard extends StatelessWidget {
                   const Icon(Icons.chevron_right_rounded),
                 ]),
               ),
-              if (pr != null) ...[
+              if (pr != null && ((pr.progress ?? 0) + (pr.attendance ?? 0) + (pr.examAvg ?? 0)) > 0) ...[
                 const SizedBox(height: AppSpace.sm),
                 Text(anInsightSentence(pr.progress, pr.attendance, pr.examAvg, mine: false), style: AppType.body(context)),
               ],

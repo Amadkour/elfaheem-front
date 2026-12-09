@@ -36,7 +36,7 @@ page fetches them in the browser and shows "—" until they arrive.
 
 ## Where content lives
 
-- Text: `src/i18n/personas.ts` (the main page `persona.all` and the three persona pages, Egyptian Arabic + English, `enP` typed against `arP`); `src/i18n/ar.ts` / `en.ts` keep the site title, description and the root chooser.
+- Text: `src/i18n/personas.ts` (the main page `persona.all` and the three persona pages, polite standard Arabic + English, `enP` typed against `arP`); `src/i18n/ar.ts` / `en.ts` keep the site title, description and the root chooser.
 - Site origin, app path, API prefix: `src/config.ts`. The sitemap is `public/sitemap.xml` (edit by hand if a URL is added).
 - Colors: ONE file, `src/styles/brand.css` (the theme defaults and the brand kit `--k-*`: hero field, buttons, accents, the always-light mock-ups), over which `src/theme/ActiveTheme.astro` paints the live theme (D-949, defaults in `src/theme/theme-default.json`). Logo: `src/assets/logo_mark.png` + the icons in `public/` (`npm run assets`). A downstream product swaps exactly these files (plus the name strings). Logical properties only, so one stylesheet serves RTL and LTR.
 - Fonts are self-hosted through `@fontsource` (IBM Plex Sans Arabic on `/ar/`, Inter on `/en/`), no third-party request.
