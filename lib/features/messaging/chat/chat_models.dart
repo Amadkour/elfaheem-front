@@ -256,7 +256,9 @@ class ChatConversation {
       canManage: j['can_manage'] == true,
       canBlock: j['can_block'] != false,
       memberCount: _intOf(j['member_count']),
-      announceOnly: j['announce_only'] == true,
+      // the server sends announce_only for every course group (features/chat/service.py thread()); only a learner
+      // (private_reply) reads it as "the teacher's announcements": the teacher and co-teachers write them
+      announceOnly: j['announce_only'] == true && j['private_reply'] != false,
       privateReply: j['private_reply'] == true,
       attachmentsOn: j['attachments_on'] != false,
       reportOn: j['report_on'] != false,
