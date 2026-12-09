@@ -277,7 +277,7 @@ class _Poster extends StatelessWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                       Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.tileTitle(context).copyWith(color: ink)),
                       if (who.isNotEmpty)
-                        Text(who, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.agendaSub(context).copyWith(color: ink.withValues(alpha: .92))),
+                        Text(who, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.agendaSub(context).copyWith(color: ink)),
                       const SizedBox(height: AppSpace.md),
                       Row(children: [
                         Expanded(

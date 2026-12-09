@@ -102,10 +102,13 @@ DayPlanData dayPlanDataOf(MeHome home, DateTime nowUtc) {
         gateLessonId: m['gate_lesson_id'] == null ? null : meHomeInt(m['gate_lesson_id']),
       ));
     }
-  } else {
-    // an older server: one next lesson per course still going
+  }
+  // one next lesson for a course the planner did not list: an older server (no planner), or a course whose next
+  // lecture has nothing to tick off yet (a live session, a lesson without material) and is still what comes next
+  {
     for (final x in home.coursesProgress) {
-      if (x.progress >= 100) continue;
+      if (x.progress >= 100 || courses.any((c) => c.id == x.courseId)) continue;
+      if (planner != null && x.nextLecture == null) continue;
       final course = AppConfig.lang == 'ar' ? x.nameAr : x.nameEn;
       final next = (x.nextLecture?.name ?? '').trim();
       final mins = x.nextLecture?.durationMinutes ?? 0;
