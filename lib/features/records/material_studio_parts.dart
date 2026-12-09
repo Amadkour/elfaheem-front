@@ -119,7 +119,7 @@ class MaterialDraftsStrip extends StatelessWidget {
           const SizedBox(width: AppSpace.xxs),
           Expanded(
             child: Text(
-              t('مسودات الاستوديو — يراها فريق الكورس فقط', 'Studio drafts — only the course staff see them'),
+              t('مسودات الاستوديو — يراها فريق الدورة فقط', 'Studio drafts — only the course staff see them'),
               style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600),
             ),
           ),

@@ -121,7 +121,7 @@ AppTableExport adminPaymentsExport(List<Map<String, dynamic>> rows) {
     columns: [
       AppExportColumn('created_at', t('التاريخ', 'Date'), type: AppColType.dateTime),
       AppExportColumn('payer', t('الدافع', 'Payer'), locked: true, total: AppTotal.count),
-      AppExportColumn('course', t('الكورس', 'Course')),
+      AppExportColumn('course', t('الدورة', 'Course')),
       AppExportColumn('amount', t('المبلغ', 'Amount'), type: AppColType.money, total: AppTotal.sum),
       AppExportColumn('currency', t('العملة', 'Currency'), width: 9),
       AppExportColumn('method', t('الطريقة', 'Method')),
@@ -197,7 +197,7 @@ AppTableExport adminUsersExport(String role, List<Map<String, dynamic>> rows) =>
         AppExportColumn('country', t('الدولة', 'Country')),
         _status('state', t('الحالة', 'Status'), {'active': t('نشط', 'Active'), 'inactive': t('موقوف', 'Inactive'), 'pending_deletion': t('بانتظار الحذف', 'Pending deletion')}),
         _status('verified', t('موثّق', 'Verified'), {'yes': t('نعم', 'Yes'), 'no': t('لا', 'No')}),
-        AppExportColumn('courses_count', t('الكورسات', 'Courses'), type: AppColType.integer, total: AppTotal.sum),
+        AppExportColumn('courses_count', t('الدورات', 'Courses'), type: AppColType.integer, total: AppTotal.sum),
         if (role == 'teacher') AppExportColumn('net_earnings', t('صافي الأرباح', 'Net earnings'), type: AppColType.money, total: AppTotal.sum),
         AppExportColumn('login_times', t('مرات الدخول', 'Logins'), type: AppColType.integer, visible: false),
         AppExportColumn('created_at', t('تاريخ التسجيل', 'Joined'), type: AppColType.date),
@@ -222,7 +222,7 @@ AppTableExport adminCategoriesExport(List<Map<String, dynamic>> rows) => AppTabl
         AppExportColumn('name_ar', t('الاسم بالعربية', 'Arabic name'), locked: true, total: AppTotal.count),
         AppExportColumn('name_en', t('الاسم بالإنجليزية', 'English name')),
         AppExportColumn('description', t('الوصف', 'Description'), visible: false),
-        AppExportColumn('courses_count', t('الكورسات', 'Courses'), type: AppColType.integer, total: AppTotal.sum),
+        AppExportColumn('courses_count', t('الدورات', 'Courses'), type: AppColType.integer, total: AppTotal.sum),
         AppExportColumn('teachers_count', t('المعلمون', 'Teachers'), type: AppColType.integer),
         AppExportColumn('students_count', t('الطلاب', 'Students'), type: AppColType.integer),
       ],
@@ -258,9 +258,9 @@ AppTableExport adminSubscriptionsExport(List<Map<String, dynamic>> rows) => AppT
 /// Platform courses.
 AppTableExport adminCoursesExport(List<Map<String, dynamic>> rows) => AppTableExport(
       id: 'admin.courses',
-      title: t('الكورسات', 'Courses'),
+      title: t('الدورات', 'Courses'),
       columns: [
-        AppExportColumn('name', t('الكورس', 'Course'), locked: true, total: AppTotal.count),
+        AppExportColumn('name', t('الدورة', 'Course'), locked: true, total: AppTotal.count),
         AppExportColumn('teacher_name', t('المعلم', 'Teacher')),
         AppExportColumn('category_name', t('التصنيف', 'Category')),
         AppExportColumn('type', t('النوع', 'Type'), visible: false),
@@ -417,11 +417,11 @@ AppTableExport orgMembersExport(String kind, List<Map<String, dynamic>> rows, {S
 /// Organization courses.
 AppTableExport orgCoursesExport(List<Map<String, dynamic>> rows, {String? orgName}) => AppTableExport(
       id: 'org.courses',
-      title: t('الكورسات', 'Courses'),
+      title: t('الدورات', 'Courses'),
       brand: orgName,
       columns: [
         AppExportColumn('code', t('الكود', 'Code'), width: 12),
-        AppExportColumn('name', t('الكورس', 'Course'), locked: true, total: AppTotal.count),
+        AppExportColumn('name', t('الدورة', 'Course'), locked: true, total: AppTotal.count),
         AppExportColumn('teacher', t('المدرس', 'Teacher')),
         AppExportColumn('scope', t('النطاق', 'Scope')),
         AppExportColumn('students', t('الطلاب', 'Students'), type: AppColType.integer, total: AppTotal.sum),

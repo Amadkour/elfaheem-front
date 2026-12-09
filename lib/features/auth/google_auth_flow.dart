@@ -712,12 +712,12 @@ const _roleMeta = {
   'student': _RoleMeta(
     Icons.school_rounded,
     'Join live sessions, courses and exams',
-    'احضر الحصص المباشرة والكورسات والاختبارات',
+    'احضر الحصص المباشرة والدورات والاختبارات',
   ),
   'teacher': _RoleMeta(
     Icons.cast_for_education_rounded,
     'Teach, publish courses and grow your audience',
-    'درّس وانشر كورساتك وابنِ جمهورك',
+    'درّس وانشر دوراتك وابنِ جمهورك',
   ),
   'parent': _RoleMeta(
     Icons.family_restroom_rounded,

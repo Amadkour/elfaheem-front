@@ -193,7 +193,7 @@ class _Type extends StatelessWidget {
           padding: const EdgeInsetsDirectional.only(bottom: AppSpace.sm),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(name, style: AppType.overline(context)),
-            Text(name == 'statFigure' ? '1,240' : _t('حصة الرياضيات شغّالة الحين', 'Your maths class is on now'),
+            Text(name == 'statFigure' ? '1,240' : _t('حصة الرياضيات جارية الآن', 'Your maths class is on now'),
                 style: style),
           ]),
         ),
@@ -256,7 +256,7 @@ class _Cards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     void tap() {}
-    final title = _t('كمّل من وين وقفت', 'Pick up where you left off');
+    final title = _t('أكمل من حيث توقفت', 'Pick up where you left off');
     final more = AppButton.ghost(label: _t('كل دوراتي', 'All my courses'), onPressed: tap, size: AppButtonSize.sm);
     Widget body() => Text(_t('الرياضيات: الدوال الأسية', 'Maths: exponential functions'), style: AppType.body(context));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -317,13 +317,13 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     void tap() {}
-    final word = _t('شغّالة', 'on');
+    final word = _t('جارية', 'on');
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width)),
       child: AppHeroOverlap(
         hero: AppHero(
           kicker: _t('صباح الخير يا فيصل', 'Good morning, Faisal'),
-          title: _t('حصة الرياضيات $word الحين', 'Your maths class is $word now'),
+          title: _t('حصة الرياضيات $word الآن', 'Your maths class is $word now'),
           squiggle: word,
           subtitle: _t('مع أ. ماجد الشهري، ٧:٣٠ إلى ٨:٢٠ م', 'With Mr Majed Alshehri, 7:30 to 8:20 pm'),
           stats: [
@@ -335,7 +335,7 @@ class _Hero extends StatelessWidget {
           actions: [AppButton.hot(label: _t('ادخل الحصة', 'Join the class'), onPressed: tap)],
         ),
         body: AppCard(
-          title: _t('كمّل من وين وقفت', 'Pick up where you left off'),
+          title: _t('أكمل من حيث توقفت', 'Pick up where you left off'),
           child: Text(_t('الرياضيات: الدوال الأسية', 'Maths: exponential functions'), style: AppType.body(context)),
         ),
       ),
@@ -619,7 +619,7 @@ class _MotionState extends State<_Motion> {
       _demo('M4 slap', () => AppSlap(group: g('M4'), child: const AppStatusBadge(label: 'NEW', tone: AppTone.gold))),
       _demo('M5 deal', () => Column(children: [for (var i = 0; i < 3; i++) AppDeal(index: i, group: g('M5'), child: card('#$i'))])),
       _demo('M6 wipe', () => AppWipe(group: g('M6'), child: card(_t('مسح من البداية', 'Wipe from the start')))),
-      _demo('M7 squiggle', () => AppSquiggle(child: Text(_t('شغّالة', 'now'), style: AppType.headline(context)))),
+      _demo('M7 squiggle', () => AppSquiggle(child: Text(_t('جارية', 'now'), style: AppType.headline(context)))),
       _demo('M8 breathe', () => AppBreathe(child: card(_t('مباشر', 'Live')))),
       _demo('M9 jelly', () => AppJelly(child: AppButton.primary(label: _t('اضغط', 'Press'), onPressed: () {}))),
       _demo('M10 odometer', () => AppOdometer('${1240 + (_runs['M10 odometer'] ?? 0) * 17}', style: AppType.figureLarge(context))),

@@ -79,7 +79,7 @@ class OrgHomeEntry extends StatelessWidget {
                   Text(
                     first == null
                         ? (pending > 0 ? t('طلبك قيد المراجعة', 'Your request is being reviewed') : t('اطّلع على دورات مؤسستك واشترك بها', "See your institution's courses and subscribe"))
-                        : t('${active.length} مؤسسة · الكورسات والجدول', '${active.length} organization(s) · courses & timetable'),
+                        : t('${active.length} مؤسسة · الدورات والجدول', '${active.length} organization(s) · courses & timetable'),
                     style: AppType.meta(context).copyWith(color: c.onHeroMuted),
                   ),
                 ]),
@@ -208,7 +208,7 @@ class _OrgCard extends StatelessWidget {
               danger: true,
               confirmLabel: active ? t('خروج', 'Leave') : t('سحب', 'Withdraw'),
               message: active
-                  ? t('الخروج من «${OrgSession.nameOf(o)}»؟ تفقد وصولك إلى صفوفها وجداولها وإعلاناتها، وتبقى اشتراكاتك في الكورسات كما هي. يمكنك الانضمام مجدداً بكود أو بطلب جديد.',
+                  ? t('الخروج من «${OrgSession.nameOf(o)}»؟ تفقد وصولك إلى صفوفها وجداولها وإعلاناتها، وتبقى اشتراكاتك في الدورات كما هي. يمكنك الانضمام مجدداً بكود أو بطلب جديد.',
                       'Leave "${OrgSession.nameOf(o)}"? You lose access to its classes, timetable and announcements; your course enrollments stay. You can join again with a code or a new request.')
                   : t('سحب الطلب المرسل إلى «${OrgSession.nameOf(o)}»؟', 'Withdraw your request to "${OrgSession.nameOf(o)}"?'),
             )) {
@@ -280,12 +280,12 @@ class _CoursesBody extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.xs),
-          child: SearchBox(hint: t('ابحث عن كورس', 'Search a course'), onChanged: (q) => p.loadCourses(asInt(org['id']), search: q)),
+          child: SearchBox(hint: t('ابحث عن دورة', 'Search a course'), onChanged: (q) => p.loadCourses(asInt(org['id']), search: q)),
         ),
         if (p.isLoading && p.courses.isEmpty)
           const AppListSkeleton(items: 3)
         else if (p.courses.isEmpty)
-          SizedBox(height: 240, child: OrgEmpty(icon: Icons.menu_book_rounded, title: t('لا توجد كورسات منشورة بعد', 'No published courses yet')))
+          SizedBox(height: 240, child: OrgEmpty(icon: Icons.menu_book_rounded, title: t('لا توجد دورات منشورة بعد', 'No published courses yet')))
         else
           for (final row in p.courses)
             Padding(

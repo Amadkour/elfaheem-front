@@ -248,7 +248,7 @@ Future<void> openStoreLibraryItem(
 String storeOrderStatusText(StoreOrderStatus s) => switch (s) {
       StoreOrderStatus.paid => t('مدفوع', 'Paid'),
       StoreOrderStatus.pending => t('ننتظر الدفع', 'Waiting for payment'),
-      StoreOrderStatus.failed => t('ما اكتمل', 'Not completed'),
+      StoreOrderStatus.failed => t('لم يكتمل', 'Not completed'),
       StoreOrderStatus.cancelled => t('أُلغي', 'Cancelled'),
       StoreOrderStatus.refunded => t('رجع لك المبلغ', 'Refunded'),
     };

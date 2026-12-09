@@ -1602,7 +1602,7 @@ String conflictLine(Map<String, dynamic> x) =>
 Future<void> _slotSheet(BuildContext context, OrgScheduleProvider p, Map<String, dynamic>? slot, String? day0, int? period0) async {
   final courses = p.loads;
   if (courses.isEmpty || p.periods.isEmpty) {
-    toast(t('أضف الفترات والكورسات أولاً', 'Add periods and courses first'), error: true);
+    toast(t('أضف الفترات والدورات أولاً', 'Add periods and courses first'), error: true);
     return;
   }
   int course = asInt(slot?['course_id'], asInt(courses.first['course_id']));

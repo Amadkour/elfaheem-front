@@ -266,7 +266,7 @@ class _WardrobePageState extends State<WardrobePage> {
       final r = await _api.buy(i.key);
       if (!mounted) return;
       await _equip(i, bought: r.coins);
-      if (mounted) showAppNotice(t('صار لك «${cosmeticName(i)}»', 'You got “${cosmeticName(i)}”'));
+      if (mounted) showAppNotice(t('أصبح لك «${cosmeticName(i)}»', 'You got “${cosmeticName(i)}”'));
     } catch (e) {
       if (!mounted) return;
       showAppNotice(_buyError(e), error: true);

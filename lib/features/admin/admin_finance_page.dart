@@ -1220,7 +1220,7 @@ class _PaymentCardState extends State<_PaymentCard> {
                   _Kv(t('مرجع المعاملة', 'Transaction'), asStr(p['transaction_id']), copy: true),
                   _Kv(t('مزود الدفع', 'Provider'), asStr(p['provider'])),
                   if (p['price_paid'] != null)
-                    _Kv(t('سعر الكورس', 'Course price'), finMoney(asDouble(p['price_paid']), currency)),
+                    _Kv(t('سعر الدورة', 'Course price'), finMoney(asDouble(p['price_paid']), currency)),
                   if (fees != null)
                     for (final e in fees.entries)
                       if (e.value is num && e.key != 'total')

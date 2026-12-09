@@ -195,8 +195,8 @@ class RecsAdminView extends StatelessWidget {
   static String _weightHelp(String k) => switch (k) {
         'similar_students' => t('ما درسه طلاب يشبهونه في الاهتمامات والمسار.', 'What students with similar interests and paths took.'),
         'content' => t('قرب المجال والمواضيع والمستوى من اهتمامات الطالب.', 'How close the field, topics and level are to the student’s interests.'),
-        'same_teacher' => t('كورسات مدرّسين سبق للطالب أن درس معهم.', 'Courses by instructors the student already learned from.'),
-        _ => t('الكورسات الأكثر اشتراكاً هذه الفترة.', 'The courses most students enrolled in lately.'),
+        'same_teacher' => t('دورات مدرّسين سبق للطالب أن درس معهم.', 'Courses by instructors the student already learned from.'),
+        _ => t('الدورات الأكثر اشتراكاً هذه الفترة.', 'The courses most students enrolled in lately.'),
       };
 
   @override
@@ -238,7 +238,7 @@ class RecsAdminView extends StatelessWidget {
         AppSpace.gapLg,
         AppSection(
           title: t('حسب السبب', 'By reason'),
-          subtitle: t('السبب الذي ظهر تحت الكورس، وما فعله الطلاب بعده.', 'The reason shown under the course, and what students did next.'),
+          subtitle: t('السبب الذي ظهر تحت الدورة، وما فعله الطلاب بعده.', 'The reason shown under the course, and what students did next.'),
           child: s.byReason.isEmpty
               ? Text(t('لا أرقام بعد في هذه الفترة.', 'No numbers yet for this period.'), style: AppType.body(context).copyWith(color: c.textLight))
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

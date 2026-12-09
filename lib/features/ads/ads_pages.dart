@@ -139,7 +139,7 @@ class _HomeAdsSliderState extends State<HomeAdsSlider> {
           Navigator.of(context).push(MaterialPageRoute(settings: RouteSettings(name: '/course-detail', arguments: course), builder: (_) => CourseDetailScreen(course: course)));
         }
       } catch (_) {
-        toast(t('تعذّر فتح الكورس', 'Could not open the course'), error: true);
+        toast(t('تعذّر فتح الدورة', 'Could not open the course'), error: true);
       }
     } else if (type == 'page' && value.startsWith('/')) {
       // an ad pointing to Downloads is for the app: on the web it opens nothing
@@ -510,7 +510,7 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
             if (targetType == 'url') Field(controller: target, label: 'https://…', ltr: true),
             if (targetType == 'course')
               OrgPickField<String>(
-                label: t('الكورس', 'Course'),
+                label: t('الدورة', 'Course'),
                 icon: Icons.menu_book_rounded,
                 value: target.text.isEmpty ? null : target.text,
                 options: {for (final co in courses) '${co['id']}': '${co['title']}'},
@@ -532,7 +532,7 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
                       onTap: () => set(() => roles.contains(e.key) ? roles.remove(e.key) : roles.add(e.key))),
               ]),
             ] else
-              Text(t('يظهر لطلاب كورساتك فقط', 'Shown to the students of your courses only'), style: AppType.meta(ctx).copyWith(color: c.textMedium)),
+              Text(t('يظهر لطلاب دوراتك فقط', 'Shown to the students of your courses only'), style: AppType.meta(ctx).copyWith(color: c.textMedium)),
             AppSpace.gapSm,
             if (teacher) ...[
               AppFieldLabel('ads_dur'.tr),

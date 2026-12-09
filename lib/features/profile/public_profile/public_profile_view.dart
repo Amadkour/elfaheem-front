@@ -137,14 +137,14 @@ class _ProfileBody extends StatelessWidget {
         ),
       if (p.isTeacher && p.sections['courses'] != false)
         AppSection(
-          title: t('الكورسات', 'Courses'),
+          title: t('الدورات', 'Courses'),
           subtitle: p.coursesCount == 0
               ? null
               : countText(p.coursesCount,
-                  ar1: 'كورس منشور واحد',
-                  ar2: 'كورسان منشوران',
-                  arFew: '${p.coursesCount} كورسات منشورة',
-                  arMany: '${p.coursesCount} كورساً منشوراً',
+                  ar1: 'دورة منشورة واحدة',
+                  ar2: 'دورتان منشورتان',
+                  arFew: '${p.coursesCount} دورات منشورة',
+                  arMany: '${p.coursesCount} دورةً منشورةً',
                   en1: '1 published course',
                   en: '${p.coursesCount} published courses'),
           child: p.courses.isEmpty
@@ -153,7 +153,7 @@ class _ProfileBody extends StatelessWidget {
                     Icon(Icons.school_rounded, size: AppIconSize.md, color: c.textLight),
                     const SizedBox(width: AppSpace.sm),
                     Expanded(
-                      child: Text(t('لا توجد كورسات عامة بعد', 'No public courses yet'), style: AppType.body(context)),
+                      child: Text(t('لا توجد دورات عامة بعد', 'No public courses yet'), style: AppType.body(context)),
                     ),
                   ]),
                 )
@@ -162,7 +162,7 @@ class _ProfileBody extends StatelessWidget {
       if (p.isStudent && learning != null) _LearningSection(learning: learning),
       if (p.isStudent && p.completedCourses.isNotEmpty)
         AppSection(
-          title: t('كورسات أكملها', 'Courses completed'),
+          title: t('دورات أكملها', 'Courses completed'),
           child: _CourseRanking(courses: p.completedCourses, onOpen: onOpenCourseId, done: true),
         ),
       if (joinCard != null) Padding(padding: const EdgeInsets.only(top: AppSpace.xl), child: joinCard),
@@ -231,7 +231,7 @@ class _ProfileHero extends StatelessWidget {
     if (p.isStudent && l != null) {
       return [
         _Figure(value: '${l.streakDays}', label: t('أيام متتالية', 'Day streak'), memoryKey: '$key.streak'),
-        _Figure(value: '${l.coursesCompleted}', label: t('كورسات مكتملة', 'Completed'), memoryKey: '$key.done'),
+        _Figure(value: '${l.coursesCompleted}', label: t('دورات مكتملة', 'Completed'), memoryKey: '$key.done'),
         _Figure(value: '${l.certificates}', label: t('شهادات', 'Certificates'), memoryKey: '$key.certs'),
       ];
     }
@@ -525,7 +525,7 @@ class _LearningSection extends StatelessWidget {
                 ar0: 'لا أيام متتالية بعد', ar1: 'يوم متتالٍ', ar2: 'يومان متتاليان', arFew: 'أيام متتالية',
                 arMany: 'يوماً متتالياً', en1: 'day streak', en: 'day streak'),
             c.accent2),
-        _Stat(Icons.task_alt_rounded, '${l.coursesCompleted}', t('كورسات مكتملة', 'Courses completed'), c.primary),
+        _Stat(Icons.task_alt_rounded, '${l.coursesCompleted}', t('دورات مكتملة', 'Courses completed'), c.primary),
         _Stat(Icons.menu_book_rounded, '${l.coursesInProgress}', t('قيد الدراسة', 'In progress'), c.accent3),
         _Stat(Icons.workspace_premium_rounded, '${l.certificates}', t('شهادات', 'Certificates'), c.accent),
       ]),
@@ -596,7 +596,7 @@ class ProfileJoinCard extends StatelessWidget {
           const SizedBox(height: AppSpace.xs),
           Text(
             teacher
-                ? t('أنشئ حساباً مجانياً لتشترك في كورساته وتتابع جديده.', 'Create a free account to join their courses and follow what is new.')
+                ? t('أنشئ حساباً مجانياً لتشترك في دوراته وتتابع جديده.', 'Create a free account to join their courses and follow what is new.')
                 : t('أنشئ حساباً مجانياً وابدأ رحلتك في التعلّم.', 'Create a free account and start your own learning journey.'),
             style: AppType.body(context).copyWith(color: b.muted),
           ),
