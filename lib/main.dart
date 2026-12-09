@@ -954,6 +954,12 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
           return _fade(_Guard(child: deferredEntityDetailPage(ref, from: EntityRef.tryParse(page.query['from']))), settings);
         }
     }
+    // an inner page of a learning hub with no page of its own (`/games/wardrobe`, `/quran/teachers/5`, `/teachers/7`,
+    // `/packages/3`): a reload opens the hub's tab, not the "page loading" fallback
+    final hubTab = AppRoutes.hubTabOf(settings.name);
+    if (hubTab != null && context.read<MyAuthProvider>().currentUser?.role == 'student') {
+      return _fade(_Guard(child: _RedirectHome(tab: hubTab)), settings);
+    }
     // a role home on one of its tabs (`/dashboard/my-courses`): the person's own home, switched to that tab
     final homeTab = AppRoutes.splitTab(settings.name);
     if (homeTab != null) {

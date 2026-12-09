@@ -1,18 +1,18 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_header.dart';
-import 'dart:async';
-import 'package:flutter_education_app/utils/widget/parent_component.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_education_app/design/app_area.dart';
-import 'package:flutter_education_app/config/theme/app_theme.dart';
-import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/features/exams/legacy/student/student_exam_api.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/exam_tr.dart';
+import 'package:flutter_education_app/features/exams/legacy/student/student_exam_api.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
-import 'package:flutter_education_app/core/display/app_fonts.dart';
-import 'package:flutter_education_app/design/app_tokens.dart' show AppWidth;
+import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
-class StudentExamFrozenScreen extends StatefulWidget {
+/// An exam the student can no longer sit (deadline passed or attempts used up), Stu2Exams "result / frozen": the hero
+/// with the reason, the last result on a card riding on it, the facts, and the way back.
+class StudentExamFrozenScreen extends StatelessWidget {
   final StudentExamListItem exam;
   final VoidCallback onBack;
 
@@ -22,198 +22,50 @@ class StudentExamFrozenScreen extends StatefulWidget {
     required this.onBack,
   });
 
-  @override
-  State<StudentExamFrozenScreen> createState() =>
-      _StudentExamFrozenScreenState();
-}
-
-class _StudentExamFrozenScreenState extends State<StudentExamFrozenScreen>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  Timer? _ticker;
-  Duration _remaining = Duration.zero;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 900));
-    _ctrl.forward();
-
-    // If deadline hasn't passed yet (submissions used up) still show countdown
-    if (widget.exam.endDate != null && !widget.exam.isDeadlineFrozen) {
-      _remaining = widget.exam.endDate!.difference(DateTime.now());
-      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted) return;
-        setState(() {
-          _remaining = widget.exam.endDate!.difference(DateTime.now());
-          if (_remaining.isNegative) _remaining = Duration.zero;
-        });
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    _ticker?.cancel();
-    super.dispose();
-  }
-
-  StudentExamListItem get e => widget.exam;
+  StudentExamListItem get e => exam;
 
   bool get _isDeadline => e.isDeadlineFrozen;
   bool get _isSubmissions => e.isSubmissionsFrozen;
-  bool get _hasScore =>
-      e.isSubmitted && e.percentage != null;
+  bool get _hasScore => e.isSubmitted && e.percentage != null;
 
-  Color get _accent =>
-      _hasScore ? (e.passed == true ? AppTheme.success : context.colors.danger) : context.colors.textMedium;
-
-  // the exam area (redesign S-C): the kit hero, the forward button and the area accent
   @override
   Widget build(BuildContext context) => AppAreaScope(area: AppArea.exam, child: Builder(builder: _buildPage));
 
   Widget _buildPage(BuildContext context) {
+    final hero = AppHero(
+      kicker: e.name,
+      kickerPill: true,
+      title: _isDeadline ? tx('exam_frozen_deadline_title') : tx('exam_frozen_attempts_title'),
+      subtitle: _isDeadline ? tx('exam_frozen_deadline_msg') : tx('exam_frozen_attempts_msg', {'count': e.submissionCount}),
+    );
+    final facts = <(IconData, String, String, AppTone)>[
+      if (_isDeadline && e.endDate != null) (Icons.event_busy_rounded, tx('exam_deadline'), AppTime.dateTime(e.endDate!), AppTone.danger),
+      if (_isSubmissions) (Icons.repeat_rounded, tx('exam_used_attempts'), appDigits('${e.submissionCount} / ${e.maxSubmissions}'), AppTone.brand),
+    ];
+    final meta = <(IconData, String, String, AppTone)>[
+      if (e.duration != null) (Icons.timer_outlined, tx('exam_exam_duration'), appDigits(tx('exam_n_minutes', {'n': e.duration})), AppTone.success),
+      if (e.questionCount > 0) (Icons.help_outline_rounded, tx('exam_question_count'), appDigits('${e.questionCount}'), AppTone.info),
+      if (e.passingScore != null) (Icons.star_outline_rounded, tx('exam_passing_score'), appDigits('${e.passingScore!.toInt()}%'), AppTone.warning),
+    ];
+    final cards = <Widget>[
+      if (_hasScore) ParentComponent(featureKey: 'exam_frozen.score', child: FrozenScoreCard(exam: e)),
+      if (facts.isNotEmpty) AppCard(child: FrozenFacts(rows: facts)),
+      if (meta.isNotEmpty) ParentComponent(featureKey: 'exam_frozen.meta', child: AppCard(child: FrozenFacts(rows: meta))),
+      AppButton.primary(label: tx('exam_back_to_exams'), icon: Icons.arrow_back_rounded, expand: true, onPressed: onBack),
+    ];
     return BasePage(
       key: const ValueKey('exam_frozen'),
-      useWebCard: true,
-      width: AppWidth.reading,
-      appBar: AppHeader(title: e.name, onBack: widget.onBack, color: _accent),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(children: [
-          // ── Freeze icon ─────────────────────────────────────────────────
-          FadeTransition(
-            opacity: _ctrl,
-            child: ScaleTransition(
-              scale: CurvedAnimation(parent: _ctrl, curve: Curves.elasticOut),
-              child: Container(
-                width: 110,
-                height: 110,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _accent.withValues(alpha: 0.1),
-                  border: Border.all(
-                      color: _accent.withValues(alpha: 0.3), width: 3),
-                ),
-                child: Icon(
-                  _isDeadline
-                      ? Icons.event_busy_rounded
-                      : Icons.block_rounded,
-                  size: 52,
-                  color: _accent,
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          // ── Freeze reason ───────────────────────────────────────────────
-          Text(
-            _isDeadline
-                ? tx('exam_frozen_deadline_title')
-                : tx('exam_frozen_attempts_title'),
-            style: TextStyle(
-                fontFamily: AppFonts.display,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: _accent),
-            textAlign: TextAlign.center,
-          ),
-
-          const SizedBox(height: 8),
-
-          Text(
-            _isDeadline
-                ? tx('exam_frozen_deadline_msg')
-                : tx('exam_frozen_attempts_msg', {'count': e.submissionCount}),
-            style: TextStyle(
-                fontFamily: AppFonts.display, fontSize: 14, color: context.colors.textLight),
-            textAlign: TextAlign.center,
-          ),
-
-          const SizedBox(height: 24),
-
-          // ── Deadline passed timestamp ────────────────────────────────────
-          if (_isDeadline && e.endDate != null)
-            _InfoCard(children: [
-              _InfoRow(
-                icon: Icons.event_busy_rounded,
-                label: tx('exam_deadline'),
-                value: AppTime.dateTime(e.endDate!),
-                color: context.colors.danger,
-              ),
-            ]),
-
-          // ── Submissions info ─────────────────────────────────────────────
-          if (_isSubmissions)
-            _InfoCard(children: [
-              _InfoRow(
-                icon: Icons.repeat_rounded,
-                label: tx('exam_used_attempts'),
-                value: '${e.submissionCount} / ${e.maxSubmissions}',
-                color: context.colors.purple,
-              ),
-            ]),
-
-          // ── Score summary if submitted ───────────────────────────────────
-          if (_hasScore) ...[
-            const SizedBox(height: 12),
-            ParentComponent(featureKey: 'exam_frozen.score', child: _ScoreSummaryCard(exam: e, accent: _accent)),
-          ],
-
-          // ── Exam meta ────────────────────────────────────────────────────
-          const SizedBox(height: 12),
-          ParentComponent(
-              featureKey: 'exam_frozen.meta',
-              child: _InfoCard(children: [
-                if (e.duration != null)
-                  _InfoRow(
-                    icon: Icons.timer_outlined,
-                    label: tx('exam_exam_duration'),
-                    value: tx('exam_n_minutes', {'n': e.duration}),
-                    color: context.colors.success,
-                  ),
-                if (e.questionCount > 0)
-                  _InfoRow(
-                    icon: Icons.help_outline_rounded,
-                    label: tx('exam_question_count'),
-                    value: '${e.questionCount}',
-                    color: context.colors.primary,
-                  ),
-                if (e.passingScore != null)
-                  _InfoRow(
-                    icon: Icons.star_outline_rounded,
-                    label: tx('exam_passing_score'),
-                    value: '${e.passingScore!.toInt()}%',
-                    color: context.colors.warning,
-                  ),
-              ])),
-
-          const SizedBox(height: 28),
-
-          // ── Back button ──────────────────────────────────────────────────
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: widget.onBack,
-              icon: Icon(Icons.arrow_back_rounded,
-                  size: 16, color: context.colors.onHero),
-              label: Text(tx('exam_back_to_exams'),
-                  style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _accent,
-                foregroundColor: context.colors.onHero,
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-                elevation: 0,
-              ),
+      appBar: AppHeader(title: e.name, onBack: onBack),
+      child: ExamPageWidth(
+        width: AppWidth.reading,
+        builder: (side) => ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
+          AppHeroOverlap(
+            hero: hero,
+            body: Padding(
+              padding: EdgeInsets.symmetric(horizontal: side),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final (i, w) in cards.indexed) ...[if (i > 0) AppSpace.gapMd, w],
+              ]),
             ),
           ),
         ]),
@@ -222,131 +74,60 @@ class _StudentExamFrozenScreenState extends State<StudentExamFrozenScreen>
   }
 }
 
-// ── Score summary card ────────────────────────────────────────────────────────
+/// The last result on a card: the ring, the verdict and the marks (plain values, tested by the layout harness).
+class FrozenScoreCard extends StatelessWidget {
+  const FrozenScoreCard({super.key, this.exam, this.percentage, this.passed, this.marks});
 
-class _ScoreSummaryCard extends StatelessWidget {
-  final StudentExamListItem exam;
-  final Color accent;
-  const _ScoreSummaryCard({required this.exam, required this.accent});
+  final StudentExamListItem? exam;
+  final double? percentage;
+  final bool? passed;
+
+  /// The "obtained of total" line.
+  final String? marks;
 
   @override
   Widget build(BuildContext context) {
-    final pct = exam.percentage!;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: context.colors.cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accent.withValues(alpha: 0.25)),
-        boxShadow: [
-          BoxShadow(
-              color: context.colors.heroShade.withValues(alpha: 0.04),
-              blurRadius: 10)
-        ],
-      ),
+    final c = context.colors;
+    final x = exam;
+    final pct = percentage ?? x?.percentage ?? 0;
+    final ok = (passed ?? x?.passed) == true;
+    final line = marks ??
+        (x?.marksObtained != null && x?.totalMarks != null
+            ? tx('exam_marks_of_total', {'obtained': x!.marksObtained!.toStringAsFixed(1), 'total': x.totalMarks!.toStringAsFixed(0)})
+            : null);
+    return AppCard(
       child: Column(children: [
-        Text(tx('exam_last_result'),
-            style: TextStyle(
-                fontFamily: AppFonts.display,
-                fontSize: 13,
-                color: context.colors.textLight)),
-        const SizedBox(height: 12),
-        // Mini ring
-        Stack(alignment: Alignment.center, children: [
-          SizedBox(
-            width: 90,
-            height: 90,
-            child: CircularProgressIndicator(
-              value: pct / 100,
-              strokeWidth: 9,
-              backgroundColor: context.colors.inputBg,
-              color: accent,
-            ),
-          ),
-          Text('${pct.toStringAsFixed(0)}%',
-              style: TextStyle(
-                  fontFamily: AppFonts.display,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  color: accent)),
-        ]),
-        const SizedBox(height: 12),
-        Text(
-          exam.passed == true ? tx('exam_passed_mark') : tx('exam_failed_mark'),
-          style: TextStyle(
-              fontFamily: AppFonts.display,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: accent),
-        ),
-        if (exam.marksObtained != null && exam.totalMarks != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            tx('exam_marks_of_total', {'obtained': exam.marksObtained!.toStringAsFixed(1), 'total': exam.totalMarks!.toStringAsFixed(0)}),
-            style: TextStyle(
-                fontFamily: AppFonts.display, fontSize: 13, color: context.colors.textLight),
-          ),
+        Text(tx('exam_last_result'), style: AppType.label(context).copyWith(color: c.textMedium)),
+        AppSpace.gapSm,
+        AppProgressRing(value: pct / 100, size: 120, stroke: AppSpace.sm, tone: ok ? c.kit.ok : c.kit.error),
+        AppSpace.gapSm,
+        AppStatusBadge(label: ok ? tx('exam_passed_mark') : tx('exam_failed_mark'), tone: ok ? AppTone.success : AppTone.danger),
+        if (line != null) ...[
+          AppSpace.gapXs,
+          Text(appDigits(line), style: AppType.meta(context), textAlign: TextAlign.center),
         ],
       ]),
     );
   }
 }
 
-// ── Shared micro widgets ──────────────────────────────────────────────────────
+/// Icon tile, label and value per row, a hairline between rows.
+class FrozenFacts extends StatelessWidget {
+  const FrozenFacts({super.key, required this.rows});
 
-class _InfoCard extends StatelessWidget {
-  final List<Widget> children;
-  const _InfoCard({required this.children});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-    decoration: BoxDecoration(
-      color: context.colors.cardBg,
-      borderRadius: BorderRadius.circular(14),
-      boxShadow: [
-        BoxShadow(
-            color: context.colors.heroShade.withValues(alpha: 0.04),
-            blurRadius: 8)
-      ],
-    ),
-    child: Column(
-      children: children
-          .expand((w) => [
-        w,
-        if (w != children.last) const Divider(height: 16)
-      ])
-          .toList(),
-    ),
-  );
-}
-
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
-  const _InfoRow(
-      {required this.icon,
-        required this.label,
-        required this.value,
-        required this.color});
+  final List<(IconData, String, String, AppTone)> rows;
 
   @override
-  Widget build(BuildContext context) => Row(children: [
-    Icon(icon, size: 16, color: color),
-    const SizedBox(width: 8),
-    Text(label,
-        style: TextStyle(
-            fontFamily: AppFonts.display, fontSize: 13, color: context.colors.textLight)),
-    const Spacer(),
-    Text(value,
-        style: TextStyle(
-            fontFamily: AppFonts.display,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: color)),
-  ]);
+  Widget build(BuildContext context) => Column(children: [
+        for (final (i, r) in rows.indexed) ...[
+          if (i > 0) Divider(height: AppSpace.lg, thickness: AppBorder.hairline, color: context.colors.divider),
+          Row(children: [
+            AppIconBox(icon: r.$1, tone: appKitTone(context, r.$4)),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(child: Text(r.$2, style: AppType.body(context).copyWith(color: context.colors.textMedium))),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(child: Text(r.$3, style: AppType.bodyStrong(context), textAlign: TextAlign.end)),
+          ]),
+        ],
+      ]);
 }

@@ -238,6 +238,21 @@ class AppRoutes {
   static String tabLocation(String home, String tab) => '$home/${tab.replaceAll('_', '-')}';
 
   /// A home-tab URL split into its home and the tab's key (`/dashboard/my-courses` → ('/dashboard', 'my_courses')).
+  /// The student tab a learning hub's inner address belongs to (`/games/wardrobe` → games, `/packages/3` → teachers),
+  /// or null. Only used after every page of the registry failed to match.
+  static String? hubTabOf(String? location) {
+    if (location == null) return null;
+    final segs = (Uri.tryParse(location)?.pathSegments ?? const <String>[]).where((s) => s.isNotEmpty).toList();
+    if (segs.length < 2) return null;
+    return switch (segs.first) {
+      'games' => 'games',
+      'nahw' => 'nahw',
+      'quran' => 'quran',
+      'teachers' || 'packages' => 'teachers',
+      _ => null,
+    };
+  }
+
   static ({String home, String tab})? splitTab(String? location) {
     if (location == null) return null;
     final segs = (Uri.tryParse(location)?.pathSegments ?? const <String>[]).where((s) => s.isNotEmpty).toList();
