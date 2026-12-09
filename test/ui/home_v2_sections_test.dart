@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/home/student/home_hero_panels.dart';
 import 'package:flutter_education_app/features/home/student/home_market.dart';
 import 'package:flutter_education_app/features/home/student/home_roadmap.dart';
 import 'package:flutter_education_app/features/home/student/schedule/day_card.dart';
@@ -122,6 +123,12 @@ void main() {
       () => SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           HomeRoadmapCard(journey: hv2Journey(steps: 7, at: 3), onTap: () {}, onContinue: () {}),
+          HomeRoadmapCard(journey: homeStarterJourney(const []), onContinue: () {}),
+          HomeRoadmapCard(journey: homeStarterJourney(const [(1, 'أساسيات الخط العربي', 'Arabic Calligraphy Basics', 40.0), (2, 'الرياضيات', 'Mathematics', 0.0)]), onContinue: () {}),
+          StudentHeroNeeds(items: const [], count: 0, nudges: [
+            StudentNudge(id: 'study', icon: Icons.school_outlined, label: 'hv2_nudge_profile'.tr, onTap: () {}),
+            StudentNudge(id: 'path', icon: Icons.route_outlined, label: 'hv2_nudge_path'.tr, onTap: () {}),
+          ]),
           HomeTeachersStrip(teachers: hv2Teachers(), onOpen: (_) {}),
           HomeExploreGrid(courses: hv2Explore, onOpen: (_) {}, onAll: () {}),
           HomeSubjectBadges(categories: hv2Subjects(), onOpen: (_) {}, onAll: () {}),
@@ -131,6 +138,9 @@ void main() {
         expect(find.text('hv2_teachers_title'.tr), findsOneWidget);
         expect(find.text('explorer_courses'.tr), findsOneWidget);
         expect(find.byKey(const ValueKey('home.road.all')), findsOneWidget);
+        expect(find.byType(TeacherFace), findsWidgets);
+        expect(find.byKey(const ValueKey('home.nudge.path')), findsOneWidget);
+        expect(find.text('home_caught_up'.tr), findsNothing);
       },
     );
   });

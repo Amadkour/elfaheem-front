@@ -51,6 +51,7 @@ List<InstructorData> hv2Teachers([int n = 6]) => [
         InstructorData(
           doctorRate: 4.9 - i * .1,
           totalCourses: 3,
+          gender: const ['female', 'male', 'female', 'female', 'male', null][i % 6],
           teacher: TeacherProfileData(
             id: i + 1,
             name: const ['أ. ليلى نبيل', 'د. كريم فؤاد عبد الرحمن', 'أ. منى سالم', 'د. هالة عمر', 'أ. سامي علي', 'م. عمر حسن'][i % 6],

@@ -52,6 +52,10 @@ class InstructorData {
   final int totalStudents;
   final TeacherProfileData? teacher;
 
+  /// 'male' | 'female' from the teacher's card (the student home's list only); null = unknown. It picks the drawn
+  /// face of a teacher without a photo.
+  final String? gender;
+
   const InstructorData({
     this.compositeRate = 0.0,
     this.doctorRate = 0.0,
@@ -60,6 +64,7 @@ class InstructorData {
     this.totalCourses = 0,
     this.totalStudents = 0,
     this.teacher,
+    this.gender,
   });
 
   factory InstructorData.fromJson(Map<String, dynamic> json) {
@@ -73,6 +78,7 @@ class InstructorData {
       materialRate: (json['material_rate'] as num?)?.toDouble() ?? 0.0,
       totalCourses: (json['total_courses'] as num?)?.toInt() ?? 0,
       totalStudents: (json['total_students'] as num?)?.toInt() ?? 0,
+      gender: json['gender'] is String ? json['gender'] as String : null,
     );
   }
 }

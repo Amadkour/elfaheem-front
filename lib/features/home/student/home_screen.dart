@@ -95,8 +95,8 @@ import 'package:flutter_education_app/features/quran/quran_routes.dart' show ope
 import 'package:flutter_education_app/features/quran/reader/quran_place.dart' show QuranPlace;
 import 'package:flutter_education_app/features/home/student/home_live.dart';
 import 'package:flutter_education_app/features/home/student/home_provider.dart';
-import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart' show StudyProfileApi, kStudyProfileFeatureKey;
-import 'package:flutter_education_app/features/profile/study_profile/study_profile_pages.dart' show StudyPromptCard, StudyProfilePage;
+import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart' show kStudyProfileFeatureKey;
+import 'package:flutter_education_app/features/profile/study_profile/study_profile_pages.dart' show StudyProfilePage;
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 import 'package:provider/provider.dart';
 
@@ -166,14 +166,6 @@ class _HomeScreenState extends State<HomeScreen> {
   /// The feeds move from under the skeleton to under the sections when /me/home answers: a GlobalKey moves them
   /// instead of mounting them again (a remount asked GET /ads/feed, /home/mix and /org/public/mine a second time).
   final _feedsKey = GlobalKey(debugLabel: 'student_home.feeds');
-
-  /// "Not now" on the study card (D-793): hidden at once; the server keeps it hidden for 30 days.
-  bool _studyHidden = false;
-
-  void _dismissStudy() {
-    setState(() => _studyHidden = true);
-    StudyProfileApi().dismiss().catchError((_) {}); // a hint: a failed dismissal only means the card comes back later
-  }
 
   @override
   void initState() {
@@ -312,6 +304,16 @@ class _HomeScreenState extends State<HomeScreen> {
                             onOpenTodoItem: (x) => openAttentionItem(context, AttentionItem(x.raw)).then((_) => svc.refresh()),
                             onOpenTodo: () => showAttentionItems(context, AttentionTabs.home),
                             onOpenOrgs: () => showContextSwitcherSheet(context),
+                            // home v2: "Complete your profile" and "Plan your path" are small chips in this panel
+                            nudges: studentNudgesOf(
+                              home,
+                              onStudy: () => Navigator.of(context)
+                                  .push(MaterialPageRoute(builder: (_) => const StudyProfilePage()))
+                                  .then((_) => svc.refresh()),
+                              onInterests: () => showInterestsSheet(context).then((saved) {
+                                if (saved == true) svc.refresh();
+                              }),
+                            ),
                           ),
                         ),
                 ),
@@ -346,14 +348,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 onOpenApplication: (x) => openHomeApplication(context, x, onClosed: svc.refresh),
                 // an ask of an organization (D-1400) → my ask page; the answer leaves the card on return
                 onOpenAsk: (x) => AppNavigator.openModule('student_ask', targetId: x.id, orgId: x.orgId).then((_) => svc.refresh()),
-                // the study card (D-793): the page, then a reload (a saved profile drops the card);
-                // "Not now" hides it at once and for 30 days on the server
-                onCompleteStudy: _studyHidden
-                    ? null
-                    : () => Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => const StudyProfilePage()))
-                        .then((_) => svc.refresh()),
-                onDismissStudy: _studyHidden ? null : _dismissStudy,
                 // the search leads the discovery part below the day (the design's Explore carries it too)
                 feeds: KeyedSubtree(
                   key: _feedsKey,
@@ -632,8 +626,6 @@ class StudentHomeBody extends StatelessWidget {
     this.onOpenNotifications,
     this.onOpenApplication,
     this.onOpenAsk,
-    this.onCompleteStudy,
-    this.onDismissStudy,
     this.feeds,
     this.dayStore,
   });
@@ -658,9 +650,6 @@ class StudentHomeBody extends StatelessWidget {
 
   /// An ask of "Waiting for your answer" (`/me/home` asks[], D-1400) → the ask page.
   final ValueChanged<MeAskItem>? onOpenAsk;
-
-  /// The "Complete your study profile" card (D-793): open the study page / hide it; both null = no card.
-  final VoidCallback? onCompleteStudy, onDismissStudy;
 
   /// Ads, organizations, other courses … (network widgets) — null in layout tests.
   final Widget? feeds;
@@ -808,8 +797,6 @@ class _Sections extends StatelessWidget {
             ),
           );
     final j = homeJourney(home.journey);
-    final invite = j == null && body.onPickInterests != null && homeJourneyInvite(home.journeyHint);
-    final study = home.studyPrompt && body.onCompleteStudy != null && body.onDismissStudy != null;
     final asks = homeAsksOf(home.raw);
     // Games v3 (D-1772): my newest win, from /me/home's `champion` block — one slim line, no request of its own
     final champ = championsOff() ? null : HomeChampion.maybe(home.raw['champion']);
@@ -889,20 +876,31 @@ class _Sections extends StatelessWidget {
       // what an organization asks me (D-1400): it waits for MY answer, so it sits with the banners
       if (asks.isNotEmpty) HomeAsksCard(items: asks, onOpen: body.onOpenAsk),
     ];
-    final Widget? road = j != null
-        ? HomeRoadmapCard(
-            key: const ValueKey('home.road'),
-            journey: j,
-            onTap: body.onOpenJourney,
-            onContinue: body.onOpenCourse == null ? null : () => body.onOpenCourse!(j.next.id),
-          )
-        : (invite ? HomeJourneyInvite(onPick: body.onPickInterests!) : null);
+    // home v2: the roadmap is always drawn (personal context, switch on). Without a journey it is the road of the
+    // courses I study, or three starting stations whose button opens the interests (else the courses)
+    final Widget? road;
+    if (j != null) {
+      road = HomeRoadmapCard(
+        key: const ValueKey('home.road'),
+        journey: j,
+        onTap: body.onOpenJourney,
+        onContinue: body.onOpenCourse == null ? null : () => body.onOpenCourse!(j.next.id),
+      );
+    } else if (homeRoadShown()) {
+      final sj = homeStarterJourney([for (final x in home.coursesProgress) (x.courseId, x.nameAr, x.nameEn, x.progress.toDouble())]);
+      final blank = sj.next.id < 0;
+      final pick = body.onPickInterests != null && homeJourneyInvite(home.journeyHint);
+      road = HomeRoadmapCard(
+        key: const ValueKey('home.road'),
+        journey: sj,
+        onContinue: blank
+            ? (pick ? body.onPickInterests : () => body.onTab('my_courses'))
+            : (body.onOpenCourse == null ? null : () => body.onOpenCourse!(sj.next.id)),
+      );
+    } else {
+      road = null;
+    }
     final main = <Widget>[
-      if (study)
-        ParentComponent(
-          featureKey: kStudyProfileFeatureKey,
-          child: StudyPromptCard(onOpen: body.onCompleteStudy!, onDismiss: body.onDismissStudy!),
-        ),
       if (home.onboarding.isNotEmpty && !homeApplicationNeedsAction(home.onboarding))
         HomeApplicationCard(items: home.onboarding, onOpen: body.onOpenApplication),
     ];
@@ -930,6 +928,16 @@ class _Sections extends StatelessWidget {
   }
 }
 
+/// The small reminders of "Needs your attention" (home v2), from the /me/home payload: "Complete your profile" (the
+/// study prompt, D-793; its kill switch hides it) and "Plan your path" (no journey + the server's pick-interests
+/// hint). They were full cards in the body. Pure but for the kill switches.
+List<StudentNudge> studentNudgesOf(MeHome home, {VoidCallback? onStudy, VoidCallback? onInterests}) => [
+      if (home.studyPrompt && onStudy != null && !AppConfig.disableList.contains(kStudyProfileFeatureKey))
+        StudentNudge(id: 'study', icon: Icons.school_outlined, label: 'hv2_nudge_profile'.tr, onTap: onStudy),
+      if (onInterests != null && homeJourney(home.journey) == null && homeJourneyInvite(home.journeyHint))
+        StudentNudge(id: 'path', icon: Icons.route_outlined, label: 'hv2_nudge_path'.tr, onTap: onInterests),
+    ];
+
 /// The hero's two glass panels (v11 P5) from the /me/home payload: "Needs your attention" (the attention items; the
 /// count is every waiting thing plus the organizations', each counted once) and "Today" (one row per event, a free
 /// day is one line). [now] is UTC.
@@ -940,6 +948,7 @@ Widget studentHeroPanelsOf(
   ValueChanged<StudentTodo>? onOpenTodoItem,
   VoidCallback? onOpenTodo,
   VoidCallback? onOpenOrgs,
+  List<StudentNudge> nudges = const [],
 }) {
   final todo = home.attentionCount(AttentionTabs.home);
 
@@ -953,6 +962,7 @@ Widget studentHeroPanelsOf(
         onOpen: onOpenTodoItem,
         onOpenAll: orgWaiting > 0 && todo == 0 ? onOpenOrgs : onOpenTodo,
         caughtUpLine: home.firstUpcoming == null ? null : homeFreeDaySummary('home_nothing_waiting'.tr, home.firstUpcoming),
+        nudges: nudges,
       ),
     ),
   );

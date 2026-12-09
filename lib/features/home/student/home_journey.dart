@@ -32,6 +32,10 @@ Journey? homeJourney(Map<String, dynamic>? raw, {String? role}) {
   return Journey.fromJson(raw);
 }
 
+/// Whether the home draws a roadmap at all (home v2 draws one even before a journey exists): the personal context
+/// with the journey switch on.
+bool homeRoadShown({String? role}) => !roadmapOff(kRoadmapJourneyKey) && !roadmapOrgAccount(role);
+
 /// Whether the slot invites the student to pick interests (no journey yet, /me/home's `journey_hint`).
 bool homeJourneyInvite(String? hint, {String? role}) =>
     hint == 'pick_interests' && !roadmapOff(kRoadmapJourneyKey) && !roadmapOff(kRoadmapRecsKey) && !roadmapOrgAccount(role);

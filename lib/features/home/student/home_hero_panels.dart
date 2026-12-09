@@ -57,6 +57,15 @@ class StudentHeroPanels extends StatelessWidget {
       });
 }
 
+/// A small reminder inside "Needs your attention" (home v2): an icon and two words in a glass chip ("Complete
+/// your profile", "Plan your path"). It replaces the full cards those reminders had in the body.
+class StudentNudge {
+  const StudentNudge({required this.id, required this.icon, required this.label, required this.onTap});
+  final String id, label;
+  final IconData icon;
+  final VoidCallback onTap;
+}
+
 /// "Needs your attention" on the hero. [count] is every waiting thing (also those without a row); [onOpenAll] opens
 /// the whole list.
 class StudentHeroNeeds extends StatelessWidget {
@@ -68,7 +77,11 @@ class StudentHeroNeeds extends StatelessWidget {
     this.onOpenAll,
     this.caughtUpLine,
     this.max = 3,
+    this.nudges = const [],
   });
+
+  /// The small reminders under the rows; with nothing else waiting they stand alone (no "all caught up").
+  final List<StudentNudge> nudges;
 
   final List<StudentTodo> items;
   final int count;
@@ -89,7 +102,9 @@ class StudentHeroNeeds extends StatelessWidget {
       linkLabel: count > 0 && onOpenAll != null ? 'show_all'.tr : null,
       onLink: onOpenAll,
       children: [
-        if (count <= 0 && shown.isEmpty)
+        if (count <= 0 && shown.isEmpty && nudges.isNotEmpty)
+          ...const <Widget>[]
+        else if (count <= 0 && shown.isEmpty)
           _HeroRow(
             leading: _Glyph(child: Icon(Icons.check_rounded, size: StuHome.todoGlyphIcon, color: c.onHero)),
             title: 'home_caught_up'.tr,
@@ -110,6 +125,11 @@ class StudentHeroNeeds extends StatelessWidget {
               sub: x.subtitle,
               onTap: onOpen == null ? null : () => onOpen!(x),
             ),
+        if (nudges.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.xxs),
+            child: Wrap(spacing: AppSpace.xs, children: [for (final n in nudges) _NudgeChip(nudge: n)]),
+          ),
       ],
     );
   }
@@ -350,6 +370,50 @@ class _Glyph extends StatelessWidget {
 
 /// A small glass word (a count, Live, Exam, Done); [live] adds the live dot before it (the word is never the colour
 /// alone).
+/// One reminder chip: a 48 target around a small glass pill (the icon and its label).
+class _NudgeChip extends StatelessWidget {
+  const _NudgeChip({required this.nudge});
+  final StudentNudge nudge;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: nudge.label,
+      child: InkWell(
+        key: ValueKey('home.nudge.${nudge.id}'),
+        onTap: nudge.onTap,
+        borderRadius: BorderRadius.circular(StuHome.tagRadius),
+        child: ExcludeSemantics(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Center(
+              widthFactor: 1,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+                decoration: BoxDecoration(
+                  color: c.heroGlass,
+                  borderRadius: BorderRadius.circular(StuHome.tagRadius),
+                  border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(nudge.icon, size: AppIconSize.sm, color: c.onHero),
+                  const SizedBox(width: AppSpace.xxs),
+                  Flexible(
+                    child: Text(nudge.label,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: c.onHero)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _GlassTag extends StatelessWidget {
   const _GlassTag({required this.label, this.live = false});
 

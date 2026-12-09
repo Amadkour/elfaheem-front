@@ -149,7 +149,10 @@ class TeacherFigureCard extends StatelessWidget {
                       border: Border.all(color: c.cardBg, width: 2),
                       boxShadow: [BoxShadow(color: c.textDark.withValues(alpha: .22), offset: const Offset(0, 4), blurRadius: 6)],
                     ),
-                    child: AppAvatar(name: name, url: p.imageUrl ?? '', size: StuHome.figureHead),
+                    // a photo is the teacher's own face; without one a drawn teacher (never a letter)
+                    child: (p.imageUrl ?? '').trim().isNotEmpty
+                        ? AppAvatar(name: name, url: p.imageUrl!, size: StuHome.figureHead)
+                        : TeacherFace(female: data.gender == 'female', tone: s.tone.color, size: StuHome.figureHead),
                   ),
                 ]),
               ),
@@ -188,6 +191,107 @@ class TeacherFigureCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The drawn face of a teacher without a photo (home v2): a man with short hair, or a woman in a hijab of the
+/// subject's colour ([female], from the teacher card's gender; unknown draws the man). Colours come from the theme.
+class TeacherFace extends StatelessWidget {
+  const TeacherFace({super.key, required this.female, required this.tone, required this.size});
+
+  final bool female;
+  final Color tone;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ClipOval(
+      child: SizedBox.square(
+        dimension: size,
+        child: CustomPaint(
+          painter: _FacePainter(
+            female: female,
+            tone: tone,
+            back: Color.alphaBlend(tone.withValues(alpha: .18), c.cardBg),
+            skin: c.kit.wood.light,
+            ink: c.textDark,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FacePainter extends CustomPainter {
+  _FacePainter({required this.female, required this.tone, required this.back, required this.skin, required this.ink});
+
+  final bool female;
+  final Color tone, back, skin, ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    Offset o(double x, double y) => Offset(w * x, h * y);
+    Rect oval(double cx, double cy, double rx, double ry) => Rect.fromCenter(center: o(cx, cy), width: w * rx * 2, height: h * ry * 2);
+    final fill = Paint()..isAntiAlias = true;
+    canvas.drawRect(Offset.zero & size, fill..color = back);
+    final double eyeY, mouthY, eyeDx;
+    if (female) {
+      // the hijab: round over the head, falling wide to the shoulders; the face is its opening
+      canvas.drawPath(
+          Path()
+            ..moveTo(w * .50, h * .08)
+            ..cubicTo(w * .96, h * .08, w * .92, h * .62, w * .98, h * 1.02)
+            ..lineTo(w * .02, h * 1.02)
+            ..cubicTo(w * .08, h * .62, w * .04, h * .08, w * .50, h * .08)
+            ..close(),
+          fill..color = tone);
+      canvas.drawOval(oval(.50, .50, .235, .27), fill..color = skin);
+      // the under-cap's edge across the forehead
+      canvas.drawArc(oval(.50, .50, .235, .27), 3.6, 2.22, false,
+          Paint()
+            ..isAntiAlias = true
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = w * .05
+            ..color = Color.alphaBlend(ink.withValues(alpha: .22), tone));
+      eyeY = .51;
+      mouthY = .60;
+      eyeDx = .085;
+    } else {
+      // the shirt's collar under the chin, the ears, the face, then short hair over the forehead
+      canvas.drawOval(oval(.50, 1.06, .40, .22), fill..color = tone);
+      canvas.drawRect(Rect.fromLTRB(w * .43, h * .70, w * .57, h * .90), fill..color = skin);
+      canvas.drawCircle(o(.245, .53), w * .05, fill..color = skin);
+      canvas.drawCircle(o(.755, .53), w * .05, fill..color = skin);
+      canvas.drawOval(oval(.50, .50, .25, .29), fill..color = skin);
+      canvas.drawPath(
+          Path()
+            ..moveTo(w * .235, h * .47)
+            ..cubicTo(w * .20, h * .10, w * .80, h * .10, w * .765, h * .47)
+            ..cubicTo(w * .70, h * .30, w * .42, h * .34, w * .235, h * .47)
+            ..close(),
+          fill..color = ink);
+      eyeY = .53;
+      mouthY = .63;
+      eyeDx = .095;
+    }
+    canvas.drawCircle(o(.50 - eyeDx, eyeY), w * .027, fill..color = ink);
+    canvas.drawCircle(o(.50 + eyeDx, eyeY), w * .027, fill..color = ink);
+    canvas.drawArc(
+        oval(.50, mouthY, .085, .06),
+        .35,
+        2.44,
+        false,
+        Paint()
+          ..isAntiAlias = true
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = w * .035
+          ..color = ink);
+  }
+
+  @override
+  bool shouldRepaint(_FacePainter old) => old.female != female || old.tone != tone || old.back != back || old.skin != skin || old.ink != ink;
 }
 
 // ════════════════════════════════════════════════════════════════════════════

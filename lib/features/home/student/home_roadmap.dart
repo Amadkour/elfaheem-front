@@ -35,6 +35,36 @@ int homeRoadAt(List<RmCourse> steps) {
   return open >= 0 ? open : steps.length - 1;
 }
 
+/// The road of a student who has no journey yet (home v2: the roadmap is always drawn): the courses they study,
+/// one station each in the order given (the first unfinished one is where they are); with no course at all,
+/// three starting stations (pick your interests · start a first course · keep going), station ids below zero.
+/// [courses] is (id, Arabic name, English name, percent). Pure.
+Journey homeStarterJourney(List<(int, String, String, double)> courses, {int max = 6}) {
+  if (courses.isEmpty) {
+    final steps = [
+      for (final (i, k) in const ['hv2_road_s1', 'hv2_road_s2', 'hv2_road_s3'].indexed)
+        RmCourse(id: -(i + 1), nameAr: k.tr, nameEn: k.tr, state: RmState.notStarted, current: i == 0, kind: 'start'),
+    ];
+    return Journey(source: 'starter', next: steps.first, total: steps.length, steps: steps);
+  }
+  final shown = courses.take(max).toList();
+  var at = shown.indexWhere((x) => x.$4 < 100);
+  if (at < 0) at = shown.length - 1;
+  final steps = [
+    for (final (i, x) in shown.indexed)
+      RmCourse(
+        id: x.$1,
+        nameAr: x.$2,
+        nameEn: x.$3,
+        progress: x.$4,
+        state: x.$4 >= 100 ? RmState.completed : (x.$4 > 0 ? RmState.inProgress : RmState.notStarted),
+        current: i == at,
+        kind: 'continue',
+      ),
+  ];
+  return Journey(source: 'starter', next: steps[at], done: steps.where((x) => x.done).length, total: steps.length, steps: steps);
+}
+
 class HomeRoadmapCard extends StatelessWidget {
   const HomeRoadmapCard({super.key, required this.journey, this.onTap, this.onContinue});
 

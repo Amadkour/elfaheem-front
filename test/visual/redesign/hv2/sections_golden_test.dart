@@ -7,6 +7,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/features/home/student/home_hero_panels.dart';
 import 'package:flutter_education_app/features/home/student/home_market.dart';
 import 'package:flutter_education_app/features/home/student/home_roadmap.dart';
 import 'package:flutter_education_app/features/home/student/home_sections.dart';
@@ -52,6 +55,19 @@ Widget _page() {
       ),
       const SizedBox(height: 16),
       HomeTeachersStrip(teachers: hv2Teachers(), onOpen: (_) {}),
+      const SizedBox(height: 24),
+      HomeRoadmapCard(journey: homeStarterJourney(const []), onContinue: () {}),
+      const SizedBox(height: 16),
+      Builder(
+        builder: (context) => Container(
+          color: context.colors.primary,
+          padding: const EdgeInsets.all(16),
+          child: StudentHeroNeeds(items: const [], count: 0, nudges: [
+            StudentNudge(id: 'study', icon: Icons.school_outlined, label: 'hv2_nudge_profile'.tr, onTap: () {}),
+            StudentNudge(id: 'path', icon: Icons.route_outlined, label: 'hv2_nudge_path'.tr, onTap: () {}),
+          ]),
+        ),
+      ),
       const SizedBox(height: 24),
       HomeExploreGrid(courses: hv2Explore, onOpen: (_) {}, onAll: () {}),
       const SizedBox(height: 24),

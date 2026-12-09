@@ -87,7 +87,7 @@ void main() {
     expect(roadmapOrgAccount('student'), isTrue);
   });
 
-  testWidgets('no clear interest yet (the server sends no block): no card — the one "no data" reason', (t) async {
+  testWidgets('no clear interest yet (the server sends no block): no journey card; the home still draws the starter road', (t) async {
     await t.pumpWidget(layoutHost(_slot(null)));
     expect(find.byType(HomeJourneyCard), findsNothing);
     // a block without a next step is no card either
@@ -97,7 +97,7 @@ void main() {
       child: StudentHomeBody(data: StudentHomeData(home: home, now: DateTime.utc(2026, 10, 31, 9)), onTab: (_) {}),
     )));
     await t.pump();
-    expect(find.byType(HomeRoadmapCard), findsNothing);
+    expect(find.byType(HomeRoadmapCard), findsOneWidget);
   });
 
   test('an organization login or a switch off: no card', () {
@@ -153,10 +153,17 @@ void main() {
       child: StudentHomeBody(data: StudentHomeData(home: home, now: DateTime.utc(2026, 10, 31, 9)), onTab: (_) {}, onPickInterests: () => picked++),
     )));
     await t.pump();
-    expect(find.byType(HomeJourneyInvite), findsOneWidget);
-    await t.ensureVisible(find.byKey(const ValueKey('home_journey.pick')));
-    await t.tap(find.byKey(const ValueKey('home_journey.pick')));
+    // home v2: the roadmap is drawn anyway (the road of my courses, or the starting stations), and the invitation is
+    // a chip of "Needs your attention"
+    expect(find.byType(HomeJourneyInvite), findsNothing);
+    expect(find.byType(HomeRoadmapCard), findsOneWidget);
+    expect([for (final n in studentNudgesOf(home, onInterests: () => picked++)) n.id], ['path']);
+    studentNudgesOf(home, onInterests: () => picked++).single.onTap();
     expect(picked, 1);
+    final blank = homeStarterJourney(const []);
+    expect((blank.steps.length, blank.next.id), (3, -1));
+    final mine = homeStarterJourney(const [(7, 'أ', 'A', 100.0), (8, 'ب', 'B', 20.0), (9, 'ج', 'C', 0.0)]);
+    expect((mine.next.id, mine.done, mine.steps.first.done), (8, 1, true));
     // recommendations off, Organization mode, or no hint: nothing
     AppConfig.disableList = [kRoadmapRecsKey];
     expect(homeJourneyInvite(home.journeyHint), isFalse);
