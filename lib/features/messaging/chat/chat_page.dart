@@ -957,10 +957,14 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
         size.height >= _heroFrom &&
         MediaQuery.viewInsetsOf(context).bottom == 0;
     const ride = AppSpace.xl;
-    final gutter = hero ? AppSpace.gutter(size.width) : 0.0;
+    // a parent's or student's phone chat wears the role's coloured bar with the person's name, as the teacher's hero does
+    final role = AppAreaScope.roleOf(context);
+    final bar = !hero && size.width < kChatSplitFrom && (role == AppRoleAccent.parent || AppAreaScope.areaOf(context) == AppArea.chat);
+    final lifted = hero || bar;
+    final gutter = lifted ? AppSpace.gutter(size.width) : 0.0;
     return BasePage(
       child: SafeArea(
-        top: !hero, // the bar over the hero paints the status bar itself
+        top: !lifted && !hero, // the bar over the hero paints the status bar itself
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (hero) AppHeader(title: widget.heading),
           AnimatedSize(
@@ -977,19 +981,43 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                       ride: ride,
                     ),
                   )
-                : const SizedBox(width: double.infinity),
+                : bar
+                    ? AppCarvedHead(
+                        child: AppHeroSurface(
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: ride + AppCarvedHead.roomOf(context)),
+                            child: SafeArea(
+                              bottom: false,
+                              child: Padding(
+                                padding: EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.md, 0),
+                                child: Row(children: [
+                                  AppBackButton(onPressed: () => Navigator.of(context).maybePop(), onHero: true),
+                                  const SizedBox(width: AppSpace.xs),
+                                  Expanded(
+                                    child: Text(widget.heading.isEmpty ? 'chat_title'.tr : widget.heading,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppType.section(context).copyWith(color: context.colors.onHero)),
+                                  ),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
           ),
           Expanded(
             child: Transform.translate(
-              offset: Offset(0, hero ? -ride : 0),
+              offset: Offset(0, lifted ? -ride : 0),
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: gutter),
                 child: Container(
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: context.colors.cardBg,
-                    borderRadius: hero ? AppRadius.blockAll : BorderRadius.zero,
-                    boxShadow: hero ? AppElevation.of(context, 2) : null,
+                    borderRadius: lifted ? AppRadius.blockAll : BorderRadius.zero,
+                    boxShadow: lifted ? AppElevation.of(context, 2) : null,
                   ),
                   child: Focus(
                     canRequestFocus: false,
@@ -1000,7 +1028,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                         if (n.direction != ScrollDirection.idle && n.metrics.axis == Axis.vertical) _room();
                         return false;
                       },
-                      child: ChatThreadView(conversationId: widget.conversationId, showBack: !hero),
+                      child: ChatThreadView(conversationId: widget.conversationId, showBack: !lifted),
                     ),
                   ),
                 ),
