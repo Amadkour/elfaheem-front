@@ -138,7 +138,7 @@ void main() {
         expect(find.text('hv2_teachers_title'.tr), findsOneWidget);
         expect(find.text('explorer_courses'.tr), findsOneWidget);
         expect(find.byKey(const ValueKey('home.road.all')), findsOneWidget);
-        expect(find.byType(TeacherFace), findsWidgets);
+        expect(find.byType(TeacherPortrait), findsWidgets);
         expect(find.byKey(const ValueKey('home.nudge.path')), findsOneWidget);
         expect(find.text('home_caught_up'.tr), findsNothing);
       },
