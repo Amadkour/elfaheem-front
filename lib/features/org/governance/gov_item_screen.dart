@@ -29,6 +29,7 @@ import 'package:provider/provider.dart';
 
 import '../../admin/admin_common.dart' show dirArrow, SheetHeader, asMap, t;
 import '../../admin/admin_list.dart' show AdminAvatar;
+import '../org_page_kit.dart' show OrgHeroPage;
 import '../org_page_header.dart' show OrgPageRefresh, OrgPushedPage, orgUsesDashboardHeader;
 import '../org_messages.dart' show msgSubmitterAction;
 import '../org_providers.dart' show OrgSession;
@@ -1069,7 +1070,7 @@ class _GovItemScreenState extends State<GovItemScreen> {
         if (it != null) IconButton(tooltip: t('تحديث', 'Refresh'), onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
         if (!widget.member) const ContextExitButton(),
       ]),
-      child: child,
+      child: OrgHeroPage(title: t('تفاصيل المعاملة', 'Request details'), subtitle: title, child: child),
     );
   }
 }

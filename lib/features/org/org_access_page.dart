@@ -23,7 +23,7 @@ import '../admin/admin_list.dart';
 import 'org_common.dart';
 import 'org_effective_access.dart';
 import 'org_page_header.dart' show OrgPageRefresh, OrgPushedPage, orgUsesDashboardHeader;
-import 'org_page_kit.dart' show OrgMenuItem, OrgMoreMenu;
+import 'org_page_kit.dart' show OrgHeroPage, OrgMenuItem, OrgMoreMenu;
 import 'org_providers.dart';
 import 'org_ui.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppCard, AppIconSize, AppListSkeleton, AppRefresh, AppSpace, AppStatusBadge, AppTone, AppType;
@@ -608,7 +608,7 @@ class _OrgPersonAccessState extends State<OrgPersonAccess> {
       useWebCard: true,
       maxWith: 860,
       appBar: ScreenAppBar(title: title, actions: const [ContextExitButton()]),
-      child: body,
+      child: OrgHeroPage(title: t('صلاحيات الشخص', 'What this person can do'), subtitle: title, child: body),
     );
   }
 }

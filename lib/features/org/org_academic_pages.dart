@@ -24,7 +24,7 @@ import 'org_join_pages.dart' show OrgUnitJoinHub;
 import 'org_levels_pages.dart' show MyLevelCard, OrgLevelsTab, showEnrollBlock;
 import 'org_program_form.dart' show orgAllCourses, showProgramForm;
 import 'org_v3.dart';
-import 'org_page_kit.dart' show OrgPartPicker;
+import 'org_page_kit.dart' show OrgHeroPage, OrgPartPicker;
 import 'org_page_header.dart' show OrgPageRefresh, OrgPushedPage, orgUsesDashboardHeader;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'org_suggestions.dart' show OrgTermSuggestions;
@@ -789,7 +789,7 @@ class _CourseArchiveScreenState extends State<CourseArchiveScreen> {
       useWebCard: true,
       maxWith: 820,
       appBar: ScreenAppBar(title: title, actions: const [ContextExitButton()]),
-      child: _content(context, d),
+      child: OrgHeroPage(title: t('أرشيف الدورة', 'Course archive'), subtitle: title, child: _content(context, d)),
     );
   }
 

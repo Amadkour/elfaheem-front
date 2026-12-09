@@ -26,6 +26,7 @@ import 'package:flutter_education_app/core/share/external_link.dart';
 
 import '../../admin/admin_common.dart' show asInt, asMap, t;
 import '../governance/gov_request_parts.dart' show govAttachmentExtensions;
+import '../org_page_kit.dart' show OrgHeroPage;
 import '../org_page_header.dart' show OrgPageRefresh, OrgPushedPage, orgUsesDashboardHeader;
 import '../org_ui.dart' show orgPickAndUpload;
 import '../org_v3.dart' show orgCall;
@@ -89,7 +90,7 @@ class AdvCommScaffold extends StatelessWidget {
     if (orgUsesDashboardHeader(context, orgId)) {
       return OrgPushedPage(title: title, subtitle: subtitle, helpPageId: 'org.advising', maxWidth: maxWidth, refresh: refresh, child: child);
     }
-    return BasePage(useWebCard: true, maxWith: maxWidth, appBar: ScreenAppBar(title: title, helpPageId: 'org.advising'), child: child);
+    return BasePage(useWebCard: true, maxWith: maxWidth, appBar: ScreenAppBar(title: t('الإرشاد الأكاديمي', 'Academic advising'), helpPageId: 'org.advising'), child: OrgHeroPage(title: title, subtitle: subtitle, child: child));
   }
 }
 
