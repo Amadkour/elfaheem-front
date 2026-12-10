@@ -25,6 +25,9 @@ int _int(dynamic v, [int d = 0]) => v is num ? v.toInt() : int.tryParse('$v') ??
 
 Map<String, dynamic> _map(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 
+/// A list field of a payload; anything else (a string, a number, null) is no list.
+List<dynamic> _list(dynamic v) => v is List ? v : const [];
+
 List<Map<String, dynamic>> _maps(dynamic v) => v is List ? [for (final x in v) if (x is Map) Map<String, dynamic>.from(x)] : const [];
 
 /// A student's result on one lesson.
@@ -192,9 +195,11 @@ class NahwExercise {
   bool get supported =>
       kinds.contains(kind) &&
       switch (kind) {
-        'choose' => options.isNotEmpty && answer['index'] is num,
+        // a right option outside the list could never be picked
+        'choose' => options.isNotEmpty && answer['index'] is num && answerIndex >= 0 && answerIndex < options.length,
         'case_ending' => options.length >= 2 && answerIndex >= 0 && answerIndex < options.length,
-        'fill' => options.isNotEmpty && (answer['text'] ?? '').toString().isNotEmpty,
+        // the right word has to be one of the words offered
+        'fill' => (answer['text'] ?? '').toString().trim().isNotEmpty && options.any((o) => nahwSameText(o, '${answer['text']}')),
         'fix' => words.length >= 2 && fixIndex >= 0 && fixIndex < words.length && fixCorrect.isNotEmpty,
         _ => items.isNotEmpty && categories.isNotEmpty && answerItems.length == items.length,
       };
@@ -209,7 +214,7 @@ class NahwExercise {
   String get targetWord => '${data['word'] ?? ''}'.trim();
 
   /// fix: the sentence's words in order.
-  List<String> get words => [for (final w in (data['words'] as List? ?? const [])) '$w'];
+  List<String> get words => [for (final w in _list(data['words'])) '$w'];
 
   /// fix: the wrong word's place and its correct form.
   int get fixIndex => _int(answer['wrong_index'], -1);
@@ -227,19 +232,19 @@ class NahwExercise {
   String get title => learnText(prompt, promptEn);
 
   /// choose / fill: the choices.
-  List<String> get options => [for (final o in (data['options'] as List? ?? const [])) '$o'];
+  List<String> get options => [for (final o in _list(data['options'])) '$o'];
 
   /// fill: the sentence with `___` where the answer goes.
   String get text => '${data['text'] ?? ''}';
 
   /// classify: the words / sentences to sort.
-  List<String> get items => [for (final i in (data['items'] as List? ?? const [])) i is Map ? '${i['text'] ?? ''}' : '$i'];
+  List<String> get items => [for (final i in _list(data['items'])) i is Map ? '${i['text'] ?? ''}' : '$i'];
 
   List<NahwCategory> get categories => [
         for (final c in _maps(data['categories'])) NahwCategory('${c['key'] ?? ''}', '${c['label_ar'] ?? ''}', '${c['label_en'] ?? ''}'),
       ];
 
-  List<String> get answerItems => [for (final a in (answer['items'] as List? ?? const [])) '$a'];
+  List<String> get answerItems => [for (final a in _list(answer['items'])) '$a'];
 
   int get maxScore => kind == 'classify' ? items.length : 1;
 
@@ -432,9 +437,11 @@ class NahwLesson {
     ];
     final progress = NahwProgress.from(m['progress']);
     final counts = {for (final k in nahwStageKeys) k: exercises.where((e) => e.stage == k).length};
-    final reached = m['stage_reached'] is num
-        ? _int(m['stage_reached'])
-        : nahwReachedFrom(progress?.stageReached, progress?.completed ?? false, counts);
+    // inside 0..3 before the path is worked out from it (a negative reach would lock the first stage)
+    final reached = (m['stage_reached'] is num
+            ? _int(m['stage_reached'])
+            : nahwReachedFrom(progress?.stageReached, progress?.completed ?? false, counts))
+        .clamp(0, nahwStageKeys.length);
     final stages = NahwStage.listFrom(m['stages']);
     return NahwLesson(
       id: _int(m['id']),

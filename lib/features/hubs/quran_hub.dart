@@ -132,7 +132,15 @@ class QuranAyah {
       sajda: hubStrN(m['sajda']),
       checksum: hubStr(m['checksum']),
       basmala: m['basmala'] == true,
-      audio: audio['url'] is String ? RecitationSegment.fromJson(audio, ref: '$s:$a') : null,
+      // read field by field: an odd number or name in the audio never costs the ayah its text
+      audio: audio['url'] is String
+          ? RecitationSegment(
+              url: audio['url'] as String,
+              startMs: hubInt(audio['start_ms']),
+              endMs: hubIntN(audio['end_ms']),
+              reciter: audio['reciter'] is String ? audio['reciter'] as String : null,
+              ref: '$s:$a')
+          : null,
       card: QuranMemoCard.from(m['card']),
     );
   }

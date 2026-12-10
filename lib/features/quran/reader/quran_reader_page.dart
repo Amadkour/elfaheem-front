@@ -692,6 +692,8 @@ class _QuranReaderViewState extends State<QuranReaderView> {
           Expanded(
             child: GestureDetector(
             behavior: HitTestBehavior.translucent,
+            // every ayah is a labelled button that does the same: this one is for the finger on the page's blank
+            excludeFromSemantics: true,
             onTap: w.focus ? _toggleControls : null,
             child: NotificationListener<ScrollEndNotification>(
               onNotification: (_) {
@@ -1155,11 +1157,12 @@ class _AyahRow extends StatelessWidget {
       label: '${'hub_q_ayah_n'.tr.replaceAll('{n}', '${a.ayah}')}. ${a.text}${a.sajda == null ? '' : '. ${'hub_q_sajda'.tr}'}',
       hint: onTap != null ? translate('v5_path_tap_listen') : null,
       onTap: onTap,
-      excludeSemantics: true,
+      // the text is in the label; the "show the meaning" button inside the box stays a node of its own
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           key: ValueKey('quran.read.ayah.$index'),
+          excludeFromSemantics: true,
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppRadius.tile),
           child: AnimatedContainer(
@@ -1172,12 +1175,12 @@ class _AyahRow extends StatelessWidget {
               border: Border.all(color: playing ? tone.color : tone.color.withValues(alpha: 0), width: AppBorder.strong),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              AyahText(ayah: quranPathAyah(a), size: size, color: active ? appInkOn(context, c.textDark, tone.tint) : ink),
+              ExcludeSemantics(child: AyahText(ayah: quranPathAyah(a), size: size, color: active ? appInkOn(context, c.textDark, tone.tint) : ink)),
               if (a.sajda != null)
-                Padding(
+                ExcludeSemantics(child: Padding(
                   padding: const EdgeInsets.only(bottom: AppSpace.xs),
                   child: Center(child: AppStatusBadge(label: 'hub_q_sajda'.tr, tone: AppTone.gold, dense: true)),
-                ),
+                )),
               if (onMeaning != null)
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
@@ -1305,7 +1308,7 @@ class _AudioBar extends StatelessWidget {
           SizedBox(width: wide ? AppSpace.lg : AppSpace.xs),
           Expanded(child: passes),
           if (onNext != null)
-            AppIconButton(key: const ValueKey('quran.read.audio.next'), icon: Icons.skip_next_rounded, tooltip: nextLabel ?? 'hub_q_next'.tr, onPressed: onNext),
+            AppIconButton(key: const ValueKey('quran.read.audio.next'), icon: Icons.queue_play_next_rounded, tooltip: nextLabel ?? 'hub_q_next'.tr, onPressed: onNext),
         ]),
         const SizedBox(height: AppSpace.xs),
         Row(children: [
