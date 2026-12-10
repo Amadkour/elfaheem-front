@@ -140,13 +140,16 @@ TextStyle _reading(BuildContext context) => AppType.body(context).copyWith(color
 
 /// The short meaning of the ayah being recited. [roomy] = the side panel: the whole text; otherwise a few lines.
 class AyahMeaningCard extends StatelessWidget {
-  const AyahMeaningCard({super.key, required this.meaning, this.source, this.onOpen, this.roomy = false});
+  const AyahMeaningCard({super.key, required this.meaning, this.source, this.onOpen, this.onHide, this.roomy = false});
 
   final QuranMeaning meaning;
   final QuranSource? source;
 
   /// Opens the explanation (null = the card is not a button).
   final VoidCallback? onOpen;
+
+  /// Puts the meanings away: the whole screen is the text (null = no such button).
+  final VoidCallback? onHide;
   final bool roomy;
 
   @override
@@ -166,6 +169,7 @@ class AyahMeaningCard extends StatelessWidget {
             style: AppType.tileTitle(context).copyWith(color: c.textDark),
           ),
         ),
+        if (onHide != null) _HideMeaning(onHide: onHide!),
       ]),
       if (brief != null) ...[
         const SizedBox(height: AppSpace.xs),
@@ -217,6 +221,20 @@ class AyahMeaningCard extends StatelessWidget {
   }
 }
 
+/// The X on a meaning or an explanation: puts them away so the text has the whole screen.
+class _HideMeaning extends StatelessWidget {
+  const _HideMeaning({required this.onHide});
+  final VoidCallback onHide;
+
+  @override
+  Widget build(BuildContext context) => AppIconButton(
+        key: const ValueKey('quran.read.meaning.hide'),
+        icon: Icons.close_rounded,
+        tooltip: 'hub_q_meaning_hide'.tr,
+        onPressed: onHide,
+      );
+}
+
 /// The explanation of ayah [ayah]. While it is open the recitation stays stopped; [onDone] hides it, and goes on
 /// reciting when [resume] (the button then reads "Continue").
 class AyahTafsirPanel extends StatelessWidget {
@@ -229,6 +247,7 @@ class AyahTafsirPanel extends StatelessWidget {
     required this.onDone,
     this.resume = false,
     this.floating = false,
+    this.onHide,
   });
 
   final int ayah;
@@ -238,6 +257,7 @@ class AyahTafsirPanel extends StatelessWidget {
   final Object? error;
   final VoidCallback? onRetry;
   final VoidCallback onDone;
+  final VoidCallback? onHide;
   final bool resume;
 
   /// A card of its own (beside the ayah), not a panel joined to an edge.
@@ -309,6 +329,7 @@ class AyahTafsirPanel extends StatelessWidget {
                 style: AppType.section(context).copyWith(color: c.textDark),
               ),
             ),
+            if (onHide != null) _HideMeaning(onHide: onHide!),
           ]),
         ),
         Expanded(child: body),

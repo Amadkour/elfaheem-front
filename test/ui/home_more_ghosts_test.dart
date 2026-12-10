@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_dashed.dart';
 import 'package:flutter_education_app/features/home/student/home_market.dart';
-import 'package:flutter_education_app/features/home/student/home_sections.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'home_v2_fixtures.dart';
@@ -81,26 +80,5 @@ void main() {
       final s = tester.getSize(find.byKey(ValueKey(k)));
       expect(s.shortestSide, greaterThanOrEqualTo(48), reason: k);
     }
-  });
-
-  testWidgets('the bookcase: "Show all" is the bottom shelf\'s last book, a dashed spine', (tester) async {
-    await expectNoLayoutErrors(
-      tester,
-      () => SingleChildScrollView(
-        child: StudentShelfCard(
-          courses: [for (var i = 0; i < 12; i++) StudentShelfBook(title: 'جبر $i', percent: 40, course: true, onOpen: () {})],
-          books: [for (var i = 0; i < 12; i++) StudentShelfBook(title: 'كتاب $i', onOpen: () {})],
-          onStore: () {},
-          onAll: () {},
-          onAdd: () {},
-          onGame: () {},
-        ),
-      ),
-      act: (tester) async {
-        final all = find.byKey(const ValueKey('home.library.all'));
-        expect(all, findsOneWidget);
-        expect(find.descendant(of: all, matching: find.byType(AppDashedBox)), findsOneWidget);
-      },
-    );
   });
 }

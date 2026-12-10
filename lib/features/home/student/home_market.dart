@@ -633,7 +633,7 @@ class HomeExploreGrid extends StatelessWidget {
   /// Every course (the row's last card, "More").
   final VoidCallback? onAll;
 
-  static const max = 8;
+  static const max = 5;
 
   @override
   Widget build(BuildContext context) {
@@ -824,6 +824,7 @@ class HomeBooksRow extends StatelessWidget {
   const HomeBooksRow({super.key, required this.books, required this.kindLabel, required this.onOpen, this.onMore});
 
   final List<HomeBookItem> books;
+  static const max = 5;
 
   /// The kind's name ("Summary", "Revision" …).
   final String Function(String kind) kindLabel;
@@ -833,6 +834,8 @@ class HomeBooksRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (books.isEmpty) return const SizedBox.shrink();
+    // five on the home, the rest behind More
+    final shown = books.length < max ? books.length : max;
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       _SectionHead(title: 'hv2_books_title'.tr),
@@ -844,12 +847,12 @@ class HomeBooksRow extends StatelessWidget {
           clipBehavior: Clip.none,
           padding: const EdgeInsets.symmetric(vertical: StuHome.bookLean, horizontal: AppSpace.xs),
           // the last "book" is the store's: a dashed cover that leans with the others
-          itemCount: books.length + (onMore != null ? 1 : 0),
+          itemCount: shown + (onMore != null ? 1 : 0),
           separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
           itemBuilder: (context, i) => Transform.rotate(
             // every cover leans the same way
             angle: StuHome.bookTilt,
-            child: i == books.length
+            child: i == shown
                 ? _BookCoverGhost(width: StuHome.bookCoverW * scale, onTap: onMore!)
                 : _BookCover(book: books[i], kind: kindLabel(books[i].kind), width: StuHome.bookCoverW * scale, onTap: () => onOpen(books[i])),
           ),
@@ -1128,7 +1131,7 @@ class HomeSubjectBadges extends StatelessWidget {
   final ValueChanged<CategoryModel> onOpen;
   final VoidCallback? onAll;
 
-  static const max = 6;
+  static const max = 5;
 
   static String _nameOf(CategoryModel x) =>
       AppConfig.lang == 'ar' ? (x.nameAr.isNotEmpty ? x.nameAr : x.nameEn) : (x.nameEn.isNotEmpty ? x.nameEn : x.nameAr);

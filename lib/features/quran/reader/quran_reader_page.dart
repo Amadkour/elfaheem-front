@@ -545,6 +545,13 @@ class _QuranReaderViewState extends State<QuranReaderView> {
 
   void _toggleControls() => setState(() => _controls = !_controls);
 
+  /// The X on the meaning: the text has the whole screen; an open explanation closes (the recitation goes on).
+  void _hideMeaning() {
+    final open = widget.tafsirAt != null;
+    setState(() => QuranReading.keepMeaningOff(true));
+    if (open) widget.onTafsirClose?.call();
+  }
+
   /// The card follows its ayah: called after every frame that may have moved it, and while the text scrolls.
   void _placeCard() {
     if (!mounted || !_beside) return;
@@ -656,10 +663,10 @@ class _QuranReaderViewState extends State<QuranReaderView> {
         final side = w.focus ? (wide ? AppSpace.lg : 0.0) : (box.maxWidth - AppWidth.reading.inside(box.maxWidth)) / 2;
         final n = _ayat.length;
         _beside = w.focus && wide;
-        final at = w.tafsirAt != null && w.tafsirAt! < n ? w.tafsirAt : null;
+        final at = !QuranReading.meaningOff && w.tafsirAt != null && w.tafsirAt! < n ? w.tafsirAt : null;
         final cur = w.player.current;
-        // focus: the meaning can be put away, and the text takes its room
-        final hidden = w.focus && QuranReading.meaningOff;
+        // the meaning can be put away, and the text takes its room
+        final hidden = QuranReading.meaningOff;
         final meaning = !hidden && cur != null && cur < n ? w.meanings.of(_ayat[cur].surah, _ayat[cur].ayah) : null;
         Widget tafsirPanel() => AyahTafsirPanel(
               ayah: _ayat[at!].ayah,
@@ -669,6 +676,7 @@ class _QuranReaderViewState extends State<QuranReaderView> {
               onDone: () => w.onTafsirClose?.call(),
               resume: w.tafsirResume,
               floating: _beside,
+              onHide: _hideMeaning,
             );
         if (_beside) WidgetsBinding.instance.addPostFrameCallback((_) => _placeCard());
         // rows: 0 = the top, 1..n = the ayat, n + 1 = the end
@@ -710,7 +718,15 @@ class _QuranReaderViewState extends State<QuranReaderView> {
           if (at != null && !_beside)
             SizedBox(height: box.maxHeight * QuranMeaningDims.sheetShare, child: tafsirPanel()),
           if (w.reciters.isNotEmpty && (!w.focus || _controls))
-            _AudioBar(player: w.player, side: side, wide: wide, busy: w.audioBusy, by: w.place.by, onPlay: w.onPlay),
+            _AudioBar(
+                player: w.player,
+                side: side,
+                wide: wide,
+                busy: w.audioBusy,
+                by: w.place.by,
+                onPlay: w.onPlay,
+                onNext: w.next == null || w.onGo == null ? null : () => w.onGo!(w.next!),
+                nextLabel: w.next == null ? null : (w.next!.by == QuranReadBy.surah && w.index != null ? quranPlaceTitle(w.next!, w.index) : 'hub_q_next'.tr)),
         ]);
         if (!w.focus) return page;
         final c = context.colors;
@@ -759,13 +775,6 @@ class _QuranReaderViewState extends State<QuranReaderView> {
                         onPressed: step < last && w.onSize != null ? () => w.onSize!(step + 1) : null,
                       ),
                       ],
-                      if (w.meanings.items.isNotEmpty)
-                        AppIconButton(
-                          key: const ValueKey('quran.read.focus.meaning'),
-                          icon: hidden ? Icons.menu_book_outlined : Icons.menu_book_rounded,
-                          tooltip: (hidden ? 'hub_q_meaning_show' : 'hub_q_meaning_hide').tr,
-                          onPressed: () => setState(() => QuranReading.keepMeaningOff(!hidden)),
-                        ),
                       AppIconButton(
                         key: const ValueKey('quran.read.focus.exit'),
                         icon: Icons.close_rounded,
@@ -817,6 +826,7 @@ class _QuranReaderViewState extends State<QuranReaderView> {
                                             meaning: meaning!,
                                             source: w.meanings.brief,
                                             roomy: true,
+                                            onHide: _hideMeaning,
                                             onOpen: w.onTafsir == null ? null : () => w.onTafsir!(cur!),
                                           ),
                                         ),
@@ -906,14 +916,19 @@ class _QuranReaderViewState extends State<QuranReaderView> {
               ink: paper.ink,
               // in focus a tap is for the controls; the audio bar plays
               onTap: widget.focus ? _toggleControls : (widget.reciters.isNotEmpty && widget.onPlay != null ? () => widget.onPlay!(i) : null),
+              // the meanings are put away: the ayah being recited carries the way back
+              onMeaning: active && QuranReading.meaningOff && widget.meanings.of(a.surah, a.ayah) != null
+                  ? () => setState(() => QuranReading.keepMeaningOff(false))
+                  : null,
             ),
-            if (active && !_beside && !(widget.focus && QuranReading.meaningOff) && widget.meanings.of(a.surah, a.ayah) != null)
+            if (active && !_beside && !QuranReading.meaningOff && widget.meanings.of(a.surah, a.ayah) != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.sm),
                 child: AyahMeaningCard(
                   meaning: widget.meanings.of(a.surah, a.ayah)!,
                   source: widget.meanings.brief,
                   onOpen: widget.onTafsir == null ? null : () => widget.onTafsir!(i),
+                  onHide: _hideMeaning,
                 ),
               ),
           ]),
@@ -1114,7 +1129,7 @@ class _SurahPlate extends StatelessWidget {
 }
 
 class _AyahRow extends StatelessWidget {
-  const _AyahRow({required this.index, required this.ayah, required this.size, required this.active, required this.playing, this.ink, this.onTap});
+  const _AyahRow({required this.index, required this.ayah, required this.size, required this.active, required this.playing, this.ink, this.onTap, this.onMeaning});
 
   final int index;
   final QuranAyah ayah;
@@ -1124,6 +1139,9 @@ class _AyahRow extends StatelessWidget {
   /// The ink of the page's colour (null = the theme's).
   final Color? ink;
   final VoidCallback? onTap;
+
+  /// Brings the meanings back (null = nothing to bring back): a small button in this ayah's box.
+  final VoidCallback? onMeaning;
 
   @override
   Widget build(BuildContext context) {
@@ -1160,6 +1178,16 @@ class _AyahRow extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: AppSpace.xs),
                   child: Center(child: AppStatusBadge(label: 'hub_q_sajda'.tr, tone: AppTone.gold, dense: true)),
                 ),
+              if (onMeaning != null)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: AppIconButton(
+                    key: const ValueKey('quran.read.meaning.show'),
+                    icon: Icons.lightbulb_outline_rounded,
+                    tooltip: 'hub_q_meaning_show'.tr,
+                    onPressed: onMeaning,
+                  ),
+                ),
             ]),
           ),
         ),
@@ -1172,7 +1200,11 @@ String _speedText(double v) => '${appDigits(v == v.roundToDouble() ? '${v.round(
 
 /// Repeat · the ayah before, play / pause, the ayah after · speed.
 class _AudioBar extends StatelessWidget {
-  const _AudioBar({required this.player, required this.side, required this.wide, required this.busy, required this.by, this.onPlay});
+  const _AudioBar({required this.player, required this.side, required this.wide, required this.busy, required this.by, this.onPlay, this.onNext, this.nextLabel});
+
+  /// The surah (page, juz) after this one, beside the pass count; null = this is the last.
+  final VoidCallback? onNext;
+  final String? nextLabel;
 
   /// What a pass repeats: the surah, the page or the juz.
   final QuranReadBy by;
@@ -1272,6 +1304,8 @@ class _AudioBar extends StatelessWidget {
           Expanded(child: echo),
           SizedBox(width: wide ? AppSpace.lg : AppSpace.xs),
           Expanded(child: passes),
+          if (onNext != null)
+            AppIconButton(key: const ValueKey('quran.read.audio.next'), icon: Icons.skip_next_rounded, tooltip: nextLabel ?? 'hub_q_next'.tr, onPressed: onNext),
         ]),
         const SizedBox(height: AppSpace.xs),
         Row(children: [

@@ -177,7 +177,7 @@ double studentShelfWave(double t, int index) {
 /// "My library" (see the file header): a whole bookcase, never a shelf alone. The top shelf holds my courses (the
 /// name and the progress on the spine), the bottom shelf my store books; each shelf ends with a game, the top one
 /// has an empty dashed place after its last course ("Add a course" → the suggested courses). What does not fit is
-/// behind "Show all", the bottom shelf's last book (a dashed spine). On a phone the spines rise and fall one after the other like a slow wave
+/// behind "Show all" on the base board. On a phone the spines rise and fall one after the other like a slow wave
 /// until the first tap; with a pointer a spine lifts under it. Reduce motion: neither.
 class StudentShelfCard extends StatefulWidget {
   const StudentShelfCard({super.key, required this.books, this.courses = const [], this.total, this.onStore, this.onAll, this.onAdd, this.onGame});
@@ -252,11 +252,9 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
             final list = r == 0 ? courses : books;
             final add = r == 0 && widget.onAdd != null;
             final game = widget.onGame != null;
-            // "Show all" is the bottom shelf's last book: a dashed spine standing with the others
-            final all = r == 1 && widget.onAll != null && !empty;
             final browse = !add && list.isEmpty && r == 1 && widget.onStore != null;
             final fit = studentShelfFit(inner,
-                spine: g.spine, gap: g.gap, slots: (add || browse ? 1 : 0) + (game ? 1 : 0) + (all ? 1 : 0));
+                spine: g.spine, gap: g.gap, slots: (add || browse ? 1 : 0) + (game ? 1 : 0)); 
             final n = list.length < fit ? list.length : fit;
             return SizedBox(
               height: g.rowH + g.plank,
@@ -284,7 +282,6 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
                         hint: 'hv2_add_course_hint'.tr)
                   else if (n == 0 && r == 1 && widget.onStore != null)
                     _AddSlot(gap: g.gap, width: g.spine, height: spineH(4), onTap: widget.onStore!, hint: 'sa_home_shelf_browse'.tr),
-                  if (all) _AllSpine(gap: g.gap, width: g.spine, height: spineH(2), count: total, onTap: widget.onAll!),
                   const Spacer(),
                   if (game) _GameSlot(width: g.spine, onTap: widget.onGame!),
                 ]),
@@ -329,8 +326,12 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
                   shelfRow(0),
                   shelfRow(1),
                 ],
-                // the base board is bare wood: "Show all" stands on the bottom shelf as its last book
-                SizedBox(height: g.base),
+                SizedBox(
+                  height: g.base,
+                  child: widget.onAll == null || empty
+                      ? null
+                      : Center(child: _ShowAll(count: total, wood: wood, onTap: widget.onAll!)),
+                ),
               ]),
             ),
           );
@@ -347,80 +348,59 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
   }
 }
 
-/// "Show all" as the bottom shelf's last book: a spine with nothing printed yet, drawn as a dashed outline on a soft
-/// tint, the way forward where the kind's band stands, the count at its foot and the words along it. The place
-/// before it belongs to it (a full 48 target, like every spine). It opens the cabinet (the whole library).
-class _AllSpine extends StatelessWidget {
-  const _AllSpine({required this.gap, required this.width, required this.height, required this.count, required this.onTap});
+/// "Show all" on the case's base board: a small round brass knob with a keyhole, the count beside it; the target
+/// around it is a full 48. It opens the cabinet (the whole library).
+class _ShowAll extends StatelessWidget {
+  const _ShowAll({required this.count, required this.wood, required this.onTap});
 
-  final double gap, width, height;
   final int count;
+  final _Wood wood;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final wood = c.kit.wood;
-    final ink = AppAreaScope.of(context).ink;
     // the count in brackets: a middle dot next to Arabic-Indic digits reads as a zero
     final label = '${'hv2_show_all'.tr} (${appDigits('$count')})';
-    return MergeSemantics(
+    const d = StuHome.caseKnob;
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
       child: Semantics(
         button: true,
         label: label,
-        child: Tooltip(
-          message: label,
-          excludeFromSemantics: true,
-          child: _ShelfSlot(
-            gap: gap,
-            onTap: onTap,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                key: const ValueKey('home.library.all'),
-                borderRadius: StuHome.spineRadius,
-                onTap: onTap,
-                child: AppDashedBox(
-                  color: wood.dark.withValues(alpha: .7),
-                  fill: wood.a.withValues(alpha: .45),
-                  radius: StuHome.spineRadius,
-                  child: SizedBox(
-                    width: width,
-                    height: height,
-                    child: ExcludeSemantics(
-                      child: Padding(
-                        padding: StuHome.spinePad,
-                        child: Column(children: [
-                          Container(
-                            width: StuHome.addDot,
-                            height: StuHome.addDot,
-                            decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
-                            // arrow_forward turns with the reading direction by itself
-                            child: Icon(Icons.arrow_forward_rounded, size: AppIconSize.sm, color: appInkOnFill(context, ink)),
-                          ),
-                          const SizedBox(height: AppSpace.xxs),
-                          Expanded(
-                            child: RotatedBox(
-                              quarterTurns: 1,
-                              child: Center(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text('hv2_show_all'.tr, maxLines: 1, style: StuHomeType.slotLabel(context).copyWith(color: wood.dark)),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpace.xxs),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(appDigits('$count'), maxLines: 1, style: StuHomeType.spinePercent(context).copyWith(color: wood.dark)),
-                          ),
-                        ]),
-                      ),
+        child: InkWell(
+          key: const ValueKey('home.library.all'),
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min, minWidth: AppTouch.min),
+            child: ExcludeSemantics(
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const SizedBox(width: AppSpace.xs),
+                Container(
+                  width: d,
+                  height: d,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    // brass lit from the top start: a bright spot, the metal, a dark rim
+                    gradient: RadialGradient(
+                      center: const Alignment(-.35, -.45),
+                      radius: .95,
+                      colors: [wood.a, wood.light, Color.lerp(wood.light, wood.dark, .55)!],
+                      stops: const [0, .45, 1],
                     ),
+                    border: Border.all(color: wood.dark.withValues(alpha: .65)),
+                    boxShadow: [
+                      BoxShadow(color: wood.dark.withValues(alpha: .55), offset: const Offset(0, 2), blurRadius: 3),
+                    ],
                   ),
+                  child: Icon(Icons.key_rounded, size: AppIconSize.sm, color: wood.dark),
                 ),
-              ),
+                const SizedBox(width: AppSpace.xxs),
+                Text(appDigits('$count'), maxLines: 1, style: StuHomeType.slotLabel(context).copyWith(color: wood.a)),
+                const SizedBox(width: AppSpace.xs),
+              ]),
             ),
           ),
         ),
