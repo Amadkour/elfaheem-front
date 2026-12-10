@@ -86,11 +86,9 @@ class _GhostKnob extends StatelessWidget {
     final g = _ghostInks(context);
     return SizedBox.square(
       dimension: size,
-      child: AppDashedBox(
-        color: g.line,
-        fill: g.well,
-        circle: radius == null,
-        radius: radius ?? BorderRadius.zero,
+      // a plain well: only the card's outer frame is dashed
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: g.well, shape: radius == null ? BoxShape.circle : BoxShape.rectangle, borderRadius: radius),
         // arrow_forward turns with the reading direction by itself
         child: Center(child: Icon(Icons.arrow_forward_rounded, size: icon, color: g.ink)),
       ),
@@ -199,10 +197,8 @@ class _CourseTicketGhost extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(AppSpace.xxs, AppSpace.xxs, AppSpace.xxs, 0),
           child: SizedBox(
             height: StuHome.ticketTop - AppSpace.xxs,
-            child: AppDashedBox(
-              color: g.line,
-              fill: g.well,
-              radius: BorderRadius.circular(AppRadius.glyph),
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: g.well, borderRadius: BorderRadius.circular(AppRadius.glyph)),
               child: Center(child: Icon(Icons.arrow_forward_rounded, size: AppIconSize.xl, color: g.ink)),
             ),
           ),
@@ -892,7 +888,7 @@ class _BookCoverGhost extends StatelessWidget {
             bottom: AppSpace.xs,
             start: StuHome.bookFold,
             width: AppBorder.strong,
-            child: AppDashedBox(color: g.line, shape: (s) => Path()..moveTo(s.width / 2, 0)..lineTo(s.width / 2, s.height)),
+            child: ColoredBox(color: g.well),
           ),
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(StuHome.bookFold + AppSpace.xs, AppSpace.xs, AppSpace.xs, AppSpace.xs),

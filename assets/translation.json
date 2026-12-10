@@ -30524,6 +30524,8 @@
   "hub_q_size_more": {"en": "Larger text", "ar": "تكبير الخط"},
   "hub_q_focus": {"en": "Focus", "ar": "تركيز"},
   "hub_q_focus_exit": {"en": "Exit focus", "ar": "خروج من التركيز"},
+  "hub_q_meaning_hide": {"en": "Hide the meaning", "ar": "إخفاء التفسير"},
+  "hub_q_meaning_show": {"en": "Show the meaning", "ar": "إظهار التفسير"},
   "hub_q_focus_hint": {"en": "Tap the screen to show the controls", "ar": "اضغط على الشاشة لإظهار أزرار التحكم"},
   "hub_q_paper": {"en": "Page colour", "ar": "لون الصفحة"},
   "hub_q_paper_light": {"en": "Light", "ar": "فاتح"},

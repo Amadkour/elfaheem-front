@@ -99,10 +99,21 @@ abstract final class QuranReading {
   static QuranPaper? _paper;
   static const _placeKey = 'quran.last_read', _sizeKey = 'quran.text_size', _paperKey = 'quran.paper';
 
+  /// Focus: the meaning beside (or under) the recited ayah is put away, so the text has the whole screen. A choice
+  /// of this device, kept for the next visit.
+  static bool meaningOff = false;
+  static const _meaningKey = 'quran.focus_meaning_off';
+
+  static void keepMeaningOff(bool off) {
+    meaningOff = off;
+    unawaited(ReadCache.instance.put(_meaningKey, {'off': off}));
+  }
+
   /// Brings back what [owner] left before the app was closed. What happened in this run is newer and stays.
   static Future<void> restore(String? owner) async {
     if (owner == null || owner == _owner && _place != null && _size != null) return;
     final cache = ReadCache.instance;
+    if (hubMap((await cache.get(_meaningKey))?.body)['off'] == true) meaningOff = true;
     final place = QuranPlace.from((await cache.get(_placeKey))?.body);
     final size = hubIntN(hubMap((await cache.get(_sizeKey))?.body)['step']);
     final kept = hubMap((await cache.get(_paperKey))?.body)['paper'];
@@ -168,6 +179,7 @@ abstract final class QuranReading {
     _place = null;
     _size = null;
     _paper = null;
+    meaningOff = false;
   }
 }
 

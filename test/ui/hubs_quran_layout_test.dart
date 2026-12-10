@@ -495,6 +495,17 @@ void main() {
       // the card stands beside its ayah
       final card = t.getTopLeft(find.byKey(const ValueKey('quran.read.meaning'))).dy, row = t.getTopLeft(find.byKey(const ValueKey('quran.read.ayah.1'))).dy;
       expect((card - row).abs() < 80, isTrue, reason: 'card $card, ayah $row');
+      // the flag puts the meaning away (the text takes its room) and brings it back
+      addTearDown(() => QuranReading.meaningOff = false);
+      final wideBefore = t.getSize(find.byKey(const ValueKey('quran.read.ayah.1'))).width;
+      await mouse.moveTo(const Offset(700, 20));
+      await _frames(t, 3);
+      await _tap(t, 'quran.read.focus.meaning');
+      expect(find.byKey(const ValueKey('quran.read.meaning')), findsNothing);
+      expect(find.byKey(const ValueKey('quran.read.beside')), findsNothing);
+      expect(t.getSize(find.byKey(const ValueKey('quran.read.ayah.1'))).width > wideBefore, isTrue);
+      await _tap(t, 'quran.read.focus.meaning');
+      expect(find.byKey(const ValueKey('quran.read.meaning')), findsOneWidget);
       expect(t.takeException(), isNull);
       await _close(t);
     });

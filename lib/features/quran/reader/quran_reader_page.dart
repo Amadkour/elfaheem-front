@@ -658,7 +658,9 @@ class _QuranReaderViewState extends State<QuranReaderView> {
         _beside = w.focus && wide;
         final at = w.tafsirAt != null && w.tafsirAt! < n ? w.tafsirAt : null;
         final cur = w.player.current;
-        final meaning = cur != null && cur < n ? w.meanings.of(_ayat[cur].surah, _ayat[cur].ayah) : null;
+        // focus: the meaning can be put away, and the text takes its room
+        final hidden = w.focus && QuranReading.meaningOff;
+        final meaning = !hidden && cur != null && cur < n ? w.meanings.of(_ayat[cur].surah, _ayat[cur].ayah) : null;
         Widget tafsirPanel() => AyahTafsirPanel(
               ayah: _ayat[at!].ayah,
               tafsir: w.tafsir,
@@ -757,6 +759,13 @@ class _QuranReaderViewState extends State<QuranReaderView> {
                         onPressed: step < last && w.onSize != null ? () => w.onSize!(step + 1) : null,
                       ),
                       ],
+                      if (w.meanings.items.isNotEmpty)
+                        AppIconButton(
+                          key: const ValueKey('quran.read.focus.meaning'),
+                          icon: hidden ? Icons.menu_book_outlined : Icons.menu_book_rounded,
+                          tooltip: (hidden ? 'hub_q_meaning_show' : 'hub_q_meaning_hide').tr,
+                          onPressed: () => setState(() => QuranReading.keepMeaningOff(!hidden)),
+                        ),
                       AppIconButton(
                         key: const ValueKey('quran.read.focus.exit'),
                         icon: Icons.close_rounded,
@@ -898,7 +907,7 @@ class _QuranReaderViewState extends State<QuranReaderView> {
               // in focus a tap is for the controls; the audio bar plays
               onTap: widget.focus ? _toggleControls : (widget.reciters.isNotEmpty && widget.onPlay != null ? () => widget.onPlay!(i) : null),
             ),
-            if (active && !_beside && widget.meanings.of(a.surah, a.ayah) != null)
+            if (active && !_beside && !(widget.focus && QuranReading.meaningOff) && widget.meanings.of(a.surah, a.ayah) != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.sm),
                 child: AyahMeaningCard(
