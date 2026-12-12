@@ -273,9 +273,7 @@ void main() {
             canPublish: true,
             maxGuestsController: TextEditingController(text: '25'),
             pinController: TextEditingController(),
-            editing: false,
             showQr: true,
-            joinsOpen: true,
             joins: [
               for (var i = 0; i < 3; i++)
                 GuestJoinRecord(
@@ -292,12 +290,11 @@ void main() {
             onCopy: () {},
             onShare: () {},
             onToggleQr: () {},
-            onToggleSettings: () {},
+            onEditPin: () {},
             onSaveSettings: () {},
             onRemovePin: () {},
             onRotate: () {},
             onRevoke: () {},
-            onToggleJoins: () {},
             onRefreshJoins: () {},
           ),
         ),

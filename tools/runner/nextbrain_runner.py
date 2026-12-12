@@ -103,6 +103,8 @@ class Config:
         kp = get("NB_KEY_PROPERTIES")
         self.key_properties = Path(kp).expanduser() if kp else None
         self.bash = get("NB_BASH") or self._find_bash()
+        # the address map's keys (codemagic.yaml hands them to flutter); empty = the app has no map button
+        self.maps_keys = {k: get(k) for k in ("GOOGLE_MAPS_KEY_ANDROID", "GOOGLE_MAPS_KEY_IOS")}
         self.poll = float(get("NB_POLL_SECONDS", "15") or 15)
 
     @staticmethod
@@ -362,7 +364,7 @@ class Build:
         return d
 
     def base_env(self, wf: dict, sha: str, cm_env: Path) -> Dict[str, str]:
-        env = os.environ.copy()
+        env = {**os.environ, **self.cfg.maps_keys}
         envd = wf.get("environment") or {}
         for k, v in (envd.get("vars") or {}).items():
             env[str(k)] = str(v)

@@ -14,6 +14,7 @@
 library;
 
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,15 +22,20 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_side_sheet.dart' show appScrimColor;
+import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSideSheetFrame, appScrimColor;
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/design/app_keyboard.dart' show AppCommandPaletteScope;
 
-import 'admin_common.dart' show isSuperNow, t;
+import 'admin_common.dart' show SheetHeader, isSuperNow, showAdminSheet, t;
 import 'admin_recents.dart';
 import 'admin_services_hub.dart' show AdminService, adminServiceGroups;
 import 'admin_view_as_page.dart' show AdminViewAsPage;
 
 const adminSearchMinChars = 2;
+
+/// The most rows of one group the server sends (`limit` 1..10).
+const adminSearchMaxItems = 10;
 const adminSearchDebounce = Duration(milliseconds: 300);
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -38,11 +44,17 @@ const adminSearchDebounce = Duration(milliseconds: 300);
 
 /// A page the palette can open (an admin service or a shell tab).
 class AdminSearchPage {
-  const AdminSearchPage({required this.label, required this.icon, required this.onOpen, this.desc = '', this.group = ''});
+  const AdminSearchPage({required this.label, required this.icon, required this.onOpen, this.desc = '', this.group = '', this.waiting = 0});
+
+  /// What waits on that page (its badge); the super admin's search says it at the row's end.
+  final int waiting;
 
   final String label, desc, group;
   final IconData icon;
   final VoidCallback onOpen;
+
+  /// The same page under a command's words.
+  AdminSearchPage as(String label, String desc) => AdminSearchPage(label: label, desc: desc, icon: icon, onOpen: onOpen);
 }
 
 class AdminSearchHit {
@@ -111,16 +123,19 @@ List<AdminSearchPage> matchAdminPages(List<AdminSearchPage> pages, String q) {
 typedef AdminRemoteSearch = Future<List<AdminSearchGroup>> Function(String q);
 
 /// GET /api/v1/admin/search through the shared ApiClient.
-Future<List<AdminSearchGroup>> adminRemoteSearch(String q) async {
-  final r = await ApiClient().get('/api/v1/admin/search', queryParams: {'q': q, 'limit': '5'});
+Future<List<AdminSearchGroup>> adminRemoteSearch(String q, {int limit = 5}) async {
+  final r = await ApiClient().get('/api/v1/admin/search', queryParams: {'q': q, 'limit': '$limit'});
   return parseAdminSearch(r);
 }
 
 /// One selectable row of the palette (a header is not selectable).
 class AdminSearchRow {
-  const AdminSearchRow.header(this.title, {this.total}) : page = null, hit = null;
-  const AdminSearchRow.page(AdminSearchPage this.page) : hit = null, title = null, total = null;
-  const AdminSearchRow.hit(AdminSearchHit this.hit) : page = null, title = null, total = null;
+  const AdminSearchRow.header(this.title, {this.total}) : page = null, hit = null, command = false;
+  const AdminSearchRow.page(AdminSearchPage this.page, {this.command = false}) : hit = null, title = null, total = null;
+  const AdminSearchRow.hit(AdminSearchHit this.hit) : page = null, title = null, total = null, command = false;
+
+  /// A quick command (the super admin's search), not a result.
+  final bool command;
 
   final String? title;
   final int? total;
@@ -141,20 +156,54 @@ String adminSearchGroupTitle(String kind) => switch (kind) {
       _ => kind,
     };
 
-IconData adminSearchGroupIcon(String kind) => switch (kind) {
-      'students' => Icons.school_rounded,
-      'teachers' => Icons.co_present_rounded,
-      'admins' => Icons.admin_panel_settings_rounded,
-      'courses' => Icons.auto_stories_rounded,
-      'categories' => Icons.category_rounded,
-      'organizations' => Icons.domain_rounded,
-      'payments' => Icons.receipt_long_rounded,
-      _ => Icons.search_rounded,
+/// The line glyph of a group's rows (`kit_line_icons.dart`).
+String adminSearchGroupGlyph(String kind) => switch (kind) {
+      'students' => 'users',
+      'teachers' => 'learn',
+      'admins' => 'shield',
+      'courses' => 'book',
+      'categories' => 'layers',
+      'organizations' => 'grid',
+      'payments' => 'receipt',
+      _ => 'search',
     };
 
 class AdminSearchController extends ChangeNotifier {
-  AdminSearchController({required this.pages, this.recents = const [], AdminRemoteSearch? search, this.debounce = adminSearchDebounce})
-      : _search = search ?? adminRemoteSearch;
+  AdminSearchController({
+    required this.pages,
+    this.recents = const [],
+    this.commands = const [],
+    AdminRemoteSearch? search,
+    AdminRemoteSearch? searchAll,
+    this.debounce = adminSearchDebounce,
+  })  : _search = search ?? adminRemoteSearch,
+        _searchAll = searchAll ?? search ?? ((q) => adminRemoteSearch(q, limit: adminSearchMaxItems));
+
+  /// The super admin's quick commands: always on top, never what Enter opens unless the arrows chose one.
+  final List<AdminSearchPage> commands;
+  final AdminRemoteSearch _searchAll;
+
+  /// One group only: 'pages' or a server kind; null = everything.
+  String? _filter;
+  String? get filter => _filter;
+  void setFilter(String? f) {
+    _filter = f;
+    _active = 0;
+    _moved = false;
+    _notify();
+  }
+
+  /// The server's full page of every group was asked for ([showAll]).
+  bool _all = false;
+  bool _moved = false;
+
+  /// A group holds more than is listed, and the server can send more.
+  bool get hasMore => !_all && !_loading && _groups.any((g) => (_filter == null || g.kind == _filter) && g.total > g.items.length);
+
+  void showAll() {
+    _all = true;
+    run();
+  }
 
   final List<AdminSearchPage> pages;
 
@@ -184,30 +233,40 @@ class AdminSearchController extends ChangeNotifier {
   List<AdminSearchGroup> get groups => _groups;
 
   List<AdminSearchRow> get rows => [
-        if (isIdle && recents.isNotEmpty) ...[
+        if (commands.isNotEmpty && _filter == null) ...[
+          AdminSearchRow.header(t('أوامر سريعة', 'Quick commands')),
+          for (final p in commands) AdminSearchRow.page(p, command: true),
+        ],
+        if (isIdle && recents.isNotEmpty && (_filter == null || _filter == 'pages')) ...[
           AdminSearchRow.header(t('الأحدث', 'Recent')),
           for (final p in recents) AdminSearchRow.page(p),
         ],
-        if (_pageHits.isNotEmpty) ...[
+        if (_pageHits.isNotEmpty && (_filter == null || _filter == 'pages')) ...[
           AdminSearchRow.header(t('الصفحات', 'Pages')),
           for (final p in _pageHits.take(8)) AdminSearchRow.page(p),
         ],
-        for (final g in _groups) ...[
+        for (final g in _groups)
+          if (_filter == null || g.kind == _filter) ...[
           AdminSearchRow.header(adminSearchGroupTitle(g.kind), total: g.total > g.items.length ? g.total : null),
           for (final h in g.items) AdminSearchRow.hit(h),
         ],
       ];
 
   List<AdminSearchRow> get selectable => [for (final r in rows) if (!r.isHeader) r];
-  int get active => _active;
+
+  /// The marked row; -1 while a query has no result yet and only commands are listed.
+  int get active => _moved || commands.isEmpty || isIdle ? _active : selectable.indexWhere((r) => !r.command);
   AdminSearchRow? get activeRow {
     final s = selectable;
-    return s.isEmpty ? null : s[_active.clamp(0, s.length - 1)];
+    final i = active;
+    return s.isEmpty || i < 0 ? null : s[i.clamp(0, s.length - 1)];
   }
 
   void setQuery(String q) {
     _query = q;
     _active = 0;
+    _moved = false;
+    _all = false;
     _pageHits = matchAdminPages(pages, q);
     _timer?.cancel();
     if (tooShort) {
@@ -234,7 +293,7 @@ class AdminSearchController extends ChangeNotifier {
     _error = null;
     _notify();
     try {
-      final g = await _search(q);
+      final g = await (_all ? _searchAll : _search)(q);
       if (id != _request) return; // a newer keystroke owns the screen
       _groups = g;
       _loading = false;
@@ -250,12 +309,15 @@ class AdminSearchController extends ChangeNotifier {
   void move(int delta) {
     final n = selectable.length;
     if (n == 0) return;
-    _active = (_active + delta) % n;
+    final from = active;
+    _moved = true;
+    _active = (from + delta) % n;
     if (_active < 0) _active += n;
     _notify();
   }
 
   void setActive(int i) {
+    _moved = true;
     _active = i;
     _notify();
   }
@@ -274,7 +336,7 @@ class AdminSearchController extends ChangeNotifier {
 
 /// What the palette shows beyond the caller's [pages]: the "View as a user" command (super admin only; not added when
 /// the services already list it), page openings that feed [AdminRecents], and the recent pages themselves.
-({List<AdminSearchPage> pages, List<AdminSearchPage> recents}) adminPaletteSetup(BuildContext context, List<AdminSearchPage> pages) {
+({List<AdminSearchPage> pages, List<AdminSearchPage> recents, List<AdminSearchPage> commands}) adminPaletteSetup(BuildContext context, List<AdminSearchPage> pages) {
   final byKey = <String, AdminService>{};
   try {
     for (final g in adminServiceGroups(context, watch: false)) {
@@ -294,6 +356,7 @@ class AdminSearchController extends ChangeNotifier {
         desc: p.desc,
         group: p.group,
         icon: p.icon,
+        waiting: byKey[key]!.badge ?? 0,
         onOpen: () {
           AdminRecents.instance.record(key);
           p.onOpen();
@@ -307,22 +370,33 @@ class AdminSearchController extends ChangeNotifier {
   final all = [for (final p in pages) tracked(p)];
   // the hub has no View-as tile any more (R1): this command is its path besides the user rows and sheet
   final viewAsLabel = t('عرض كمستخدم', 'View as a user');
-  if (superNow && !pages.any((p) => p.label == viewAsLabel)) {
-    all.add(AdminSearchPage(
-      label: t('عرض كمستخدم', 'View as a user'),
-      desc: t('افتح التطبيق كما يراه مستخدم آخر', 'Open the app as another user sees it'),
-      group: t('الأشخاص', 'People'),
-      icon: Icons.supervised_user_circle_rounded,
-      onOpen: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminViewAsPage())),
-    ));
+  final viewAs = AdminSearchPage(
+    label: t('عرض كمستخدم', 'View as a user'),
+    desc: t('افتح التطبيق كما يراه مستخدم آخر', 'Open the app as another user sees it'),
+    group: t('الأشخاص', 'People'),
+    icon: Icons.visibility_outlined,
+    onOpen: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminViewAsPage())),
+  );
+  if (superNow && !pages.any((p) => p.label == viewAsLabel)) all.add(viewAs);
+  AdminSearchPage? command(String key, String label, IconData icon) {
+    final s = byKey[key];
+    return s == null ? null : tracked(AdminSearchPage(label: s.labelText, icon: icon, onOpen: s.onTap)).as(label, s.labelText);
   }
+
+  final commands = [
+    if (superNow) ...[
+      viewAs,
+      ?command('svc_app_releases', t('بناء إصدار جديد', 'Build a new version'), Icons.rocket_launch_outlined),
+      ?command('features', t('إيقاف وحدة مؤقتًا', 'Switch a module off for a while'), Icons.toggle_on_outlined),
+    ],
+  ];
   final recents = [
     for (final k in AdminRecents.instance.keys)
       if (byKey[k] != null)
         tracked(AdminSearchPage(
             label: byKey[k]!.labelText, desc: byKey[k]!.descText, icon: byKey[k]!.icon, onOpen: byKey[k]!.onTap)),
   ].take(AdminRecents.shown).toList();
-  return (pages: all, recents: recents);
+  return (pages: all, recents: recents, commands: commands);
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -338,7 +412,8 @@ Future<void> showAdminGlobalSearch(
   AdminRemoteSearch? search,
 }) async {
   final setup = adminPaletteSetup(context, pages);
-  final controller = AdminSearchController(pages: setup.pages, recents: setup.recents, search: search);
+  final superLook = setup.commands.isNotEmpty;
+  final controller = AdminSearchController(pages: setup.pages, recents: setup.recents, commands: setup.commands, search: search);
   AdminSearchRow? picked;
   void select(BuildContext ctx, AdminSearchRow row) {
     picked = row;
@@ -346,33 +421,34 @@ Future<void> showAdminGlobalSearch(
   }
 
   final wide = MediaQuery.sizeOf(context).width >= 720;
-  if (wide) {
+  if (superLook) {
+    // the super admin's is a sheet like the dashboard's others (SupHome `sheet=search`)
+    await showAdminSheet<void>(context, (ctx) => AdminSearchSheet(controller: controller, onSelect: (r) => select(ctx, r)));
+  } else if (wide) {
+    final scoped = AppAreaScope.keeper(context);
     await showDialog<void>(
       context: context,
       barrierColor: appScrimColor(context),
       builder: (ctx) {
         final h = MediaQuery.sizeOf(ctx).height;
-        return Align(
-          alignment: Alignment.topCenter,
-          child: Padding(
-            padding: EdgeInsets.only(top: (h * 0.12).clamp(24, 120), left: AppSpace.md, right: AppSpace.md),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 680, maxHeight: (h * 0.72).clamp(320, 640)),
-              child: Material(
-                color: ctx.colors.cardBg,
-                borderRadius: BorderRadius.circular(AppRadius.sheet),
-                clipBehavior: Clip.antiAlias,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.sheet),
-                    border: Border.all(color: ctx.colors.divider),
-                  ),
+        return scoped(BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: AppSideSheetFrame.kitBlur, sigmaY: AppSideSheetFrame.kitBlur),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: EdgeInsets.only(top: (h * 0.09).clamp(AppSpace.lg, AppSpace.xxxl + AppSpace.md), left: AppSpace.md, right: AppSpace.md),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: AppWidth.form.max + AppSpace.xxxl, maxHeight: h * 0.8),
+                child: Material(
+                  color: ctx.colors.cardBg,
+                  borderRadius: BorderRadius.circular(AppRadius.sheet),
+                  clipBehavior: Clip.antiAlias,
                   child: AdminSearchPanel(controller: controller, wide: true, onSelect: (r) => select(ctx, r)),
                 ),
               ),
             ),
           ),
-        );
+        ));
       },
     );
   } else {
@@ -486,7 +562,10 @@ class _KeyCap extends StatelessWidget {
 // ═════════════════════════════════════════════════════════════════════════════
 
 class AdminSearchPanel extends StatefulWidget {
-  const AdminSearchPanel({super.key, required this.controller, required this.onSelect, this.onClose, this.wide = false});
+  const AdminSearchPanel({super.key, required this.controller, required this.onSelect, this.onClose, this.wide = false, this.sheet = false});
+
+  /// The super admin's sheet ([AdminSearchSheet]): the boxed field, the filter chips and bordered rows.
+  final bool sheet;
 
   final AdminSearchController controller;
   final void Function(AdminSearchRow row) onSelect;
@@ -540,60 +619,114 @@ class _AdminSearchPanelState extends State<AdminSearchPanel> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.xs, AppSpace.xs, AppSpace.xs),
-        child: Row(children: [
-          Icon(Icons.search_rounded, size: AppIconSize.lg, color: c.textMedium),
-          AppSpace.gapSm,
-          Expanded(
-            child: CallbackShortcuts(
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1),
-                const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1),
-              },
-              child: TextField(
-                controller: _field,
-                focusNode: _focus,
-                autofocus: true,
-                textInputAction: TextInputAction.go,
-                onChanged: _c.setQuery,
-                onSubmitted: (_) => _submit(),
-                style: AppType.section(context).copyWith(fontWeight: FontWeight.w500, color: c.textDark),
-                decoration: InputDecoration(
-                  hintText: t('ابحث في الصفحات والطلاب والمعلمين والدورات', 'Search pages, students, teachers and courses'),
-                  hintStyle: AppType.section(context).copyWith(fontWeight: FontWeight.w400, color: c.textLight),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  filled: false,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-                ),
-              ),
-            ),
+    final line = Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider);
+    final field = Expanded(
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1),
+          const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1),
+        },
+        child: TextField(
+          controller: _field,
+          focusNode: _focus,
+          autofocus: true,
+          textInputAction: TextInputAction.go,
+          onChanged: _c.setQuery,
+          onSubmitted: (_) => _submit(),
+          style: widget.sheet ? AppType.body(context).copyWith(color: c.textDark) : AppType.section(context).copyWith(fontWeight: FontWeight.w500, color: c.textDark),
+          decoration: InputDecoration(
+            hintText: widget.sheet
+                ? t('اكتب اسمًا أو صفحة أو رقم دفعة', 'Type a name, a page or a payment number')
+                : t('ابحث في الصفحات والطلاب والمعلمين والدورات', 'Search pages, students, teachers and courses'),
+            hintStyle: AppType.body(context).copyWith(color: c.textLight),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
           ),
+        ),
+      ),
+    );
+    final set = AppAreaScope.of(context);
+    if (widget.sheet) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, 0),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.sm),
+            decoration: BoxDecoration(
+              color: c.cardBg,
+              borderRadius: AppRadius.controlAll,
+              border: Border.all(color: set.b, width: AppBorder.hairline),
+              boxShadow: [BoxShadow(color: set.b.withValues(alpha: .16), spreadRadius: AppSpace.xxs)],
+            ),
+            child: Row(children: [
+              KitLineIcon('search', size: AppIconSize.md, color: c.textDark),
+              AppSpace.gapSm,
+              field,
+              const _KeyCap('Esc'),
+            ]),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, 0),
+          child: Wrap(spacing: AppSpace.xs, children: [
+            for (final f in _filters()) AppChip(label: f == null ? t('الكل', 'All') : _filterTitle(f), selected: _c.filter == f, onTap: () => _c.setFilter(f)),
+          ]),
+        ),
+        Flexible(child: _results(context)),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md + AppSpace.hair, AppSpace.sm, AppSpace.md, AppSpace.sm),
+        child: Row(children: [
+          KitLineIcon('search', size: AppIconSize.lg, color: set.ink),
+          AppSpace.gapSm,
+          field,
           if (widget.onClose != null)
-            IconButton(tooltip: t('إغلاق', 'Close'), onPressed: widget.onClose, icon: Icon(Icons.close_rounded, color: c.textMedium))
+            AppIconButton(icon: Icons.close_rounded, tooltip: t('إغلاق', 'Close'), onPressed: widget.onClose)
           else
-            const Padding(padding: EdgeInsets.symmetric(horizontal: AppSpace.xs), child: _KeyCap('Esc')),
+            const _KeyCap('Esc'),
         ]),
       ),
-      Divider(height: 1, thickness: 1, color: c.divider),
-      Expanded(child: _results(context)),
+      line,
+      if (widget.wide) Flexible(child: _results(context)) else Expanded(child: _results(context)),
       if (widget.wide) ...[
-        Divider(height: 1, thickness: 1, color: c.divider),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-          child: Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xxs, children: [
-            _Hint(const ['↑', '↓'], t('للتنقل', 'to move')),
-            _Hint(const ['Enter'], t('للفتح', 'to open')),
-            _Hint(const ['Esc'], t('للإغلاق', 'to close')),
+        line,
+        Container(
+          color: c.background,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md + AppSpace.hair, vertical: AppSpace.xs),
+          child: Wrap(spacing: AppSpace.lg, runSpacing: AppSpace.xxs, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xxs, children: [
+              _Hint(const ['↑', '↓'], t('للتنقل', 'to move')),
+              _Hint(const ['Enter'], t('للفتح', 'to open')),
+              _Hint(const ['Esc'], t('للإغلاق', 'to close')),
+            ]),
+            Text(t('ابحث برقم الدفعة مثل ${appDigits('#48213')}', 'Search a payment number such as #48213'), style: AppType.meta(context)),
           ]),
         ),
       ],
     ]);
   }
+
+  /// Everything, the pages, then the server's groups: the everyday ones always, the others once they have results.
+  List<String?> _filters() => [
+        null,
+        'pages',
+        'students',
+        'teachers',
+        'courses',
+        'admins',
+        'payments',
+        for (final g in _c.groups)
+          if (g.kind == 'categories' || g.kind == 'organizations') g.kind,
+      ];
+
+  static String _filterTitle(String f) => f == 'pages' ? t('الصفحات', 'Pages') : adminSearchGroupTitle(f);
 
   Widget _results(BuildContext context) {
     final rows = _c.rows;
@@ -601,7 +734,7 @@ class _AdminSearchPanelState extends State<AdminSearchPanel> {
     var sel = -1;
     for (final r in rows) {
       if (r.isHeader) {
-        children.add(_GroupHeader(title: r.title!, total: r.total));
+        children.add(_GroupHeader(title: r.title!, total: r.total, boxed: widget.sheet));
         continue;
       }
       sel++;
@@ -611,6 +744,7 @@ class _AdminSearchPanelState extends State<AdminSearchPanel> {
         key: active ? _activeKey : null,
         row: r,
         active: active,
+        boxed: widget.sheet,
         onTap: () => widget.onSelect(r),
         onHover: () => _c.setActive(index),
       ));
@@ -634,6 +768,7 @@ class _AdminSearchPanelState extends State<AdminSearchPanel> {
       final idle = _c.isIdle;
       // scrollable: with the keyboard open on a phone this area is short
       return ListView(
+        shrinkWrap: widget.wide || widget.sheet,
         padding: const EdgeInsets.all(AppSpace.lg),
         children: [
           AppEmpty(
@@ -652,15 +787,28 @@ class _AdminSearchPanelState extends State<AdminSearchPanel> {
         ],
       );
     }
+    // what this person opened last stays one press away under the results
+    if (!_c.isIdle && !widget.sheet && _c.recents.isNotEmpty) {
+      children
+        ..add(_GroupHeader(title: t('الأحدث', 'Recent')))
+        ..add(Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md + AppSpace.hair),
+          child: Wrap(spacing: AppSpace.xs, children: [
+            for (final p in _c.recents) AppChip(label: p.label, icon: p.icon, onTap: () => widget.onSelect(AdminSearchRow.page(p))),
+          ]),
+        ));
+    }
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+      shrinkWrap: widget.wide || widget.sheet,
+      padding: const EdgeInsets.only(top: AppSpace.xs, bottom: AppSpace.sm),
       children: children,
     );
   }
 }
 
 class _GroupHeader extends StatelessWidget {
-  const _GroupHeader({required this.title, this.total});
+  const _GroupHeader({required this.title, this.total, this.boxed = false});
+  final bool boxed;
   final String title;
   final int? total;
 
@@ -668,21 +816,28 @@ class _GroupHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxs),
+      padding: boxed
+          ? const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.xs)
+          : const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.lg, AppSpace.xxs),
       child: Row(children: [
-        Expanded(child: Semantics(header: true, child: Text(title, style: AppType.overline(context).copyWith(color: c.textMedium)))),
-        if (total != null) Text('$total', style: AppType.meta(context)),
+        Expanded(child: Semantics(header: true, child: Text(title, style: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)))),
+        if (total != null) Text(appNumber(total!), style: AppType.meta(context)),
       ]),
     );
   }
 }
 
 class _ResultRow extends StatelessWidget {
-  const _ResultRow({super.key, required this.row, required this.active, required this.onTap, required this.onHover});
+  const _ResultRow({super.key, required this.row, required this.active, required this.onTap, required this.onHover, this.boxed = false});
+
+  /// The super admin's bordered row.
+  final bool boxed;
 
   final AdminSearchRow row;
   final bool active;
   final VoidCallback onTap, onHover;
+
+  static const double _box = 36;
 
   static AppTone _tone(String? s) => switch (s) {
         'active' || 'published' || 'approved' => AppTone.success,
@@ -708,12 +863,13 @@ class _ResultRow extends StatelessWidget {
     final c = context.colors;
     final page = row.page;
     final hit = row.hit;
-    final IconData icon = page?.icon ?? adminSearchGroupIcon(hit!.kind);
     final title = page?.label ?? hit!.label;
     final sub = page != null
-        ? (page.group.isEmpty ? page.desc : page.group)
-        : [if (hit!.username != null && hit.username!.isNotEmpty) '@${hit.username}', if (hit.sub != null && hit.sub!.isNotEmpty) hit.sub!].join(' · ');
+        ? (row.command || page.group.isEmpty ? page.desc : page.group)
+        : [if (hit!.username != null && hit.username!.isNotEmpty) '@${hit.username}', if (hit.sub != null && hit.sub!.isNotEmpty) hit.sub!].join(t('، ', ', '));
     final status = hit?.status;
+    final set = AppAreaScope.of(context);
+    final radius = BorderRadius.circular(AppRadius.control);
     return MouseRegion(
       onEnter: (_) => onHover(),
       child: Semantics(
@@ -723,24 +879,22 @@ class _ResultRow extends StatelessWidget {
         excludeSemantics: true,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+          padding: boxed ? const EdgeInsets.fromLTRB(AppSpace.lg, 0, AppSpace.lg, AppSpace.sm) : const EdgeInsets.symmetric(horizontal: AppSpace.xs),
           child: Material(
-            color: active ? c.primaryWash : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.chip),
+            color: active ? set.tone.tint.withValues(alpha: .6) : (boxed ? c.kit.well : Colors.transparent),
+            shape: RoundedRectangleBorder(
+                borderRadius: radius, side: boxed ? BorderSide(color: active ? set.b : c.divider, width: AppBorder.hairline) : BorderSide.none),
+            clipBehavior: Clip.antiAlias,
             child: InkWell(
-              borderRadius: BorderRadius.circular(AppRadius.chip),
               onTap: onTap,
-              child: ConstrainedBox(
+              // the picked row's bar at its start
+              child: Container(
+                foregroundDecoration: active && !boxed ? BoxDecoration(border: BorderDirectional(start: BorderSide(color: set.ink, width: AppSpace.xxs))) : null,
                 constraints: const BoxConstraints(minHeight: AppTouch.min),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm - AppSpace.hair),
                   child: Row(children: [
-                    Container(
-                      width: AppTouch.min - AppSpace.sm,
-                      height: AppTouch.min - AppSpace.sm,
-                      decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.chip)),
-                      child: Icon(icon, size: AppIconSize.md, color: c.primary),
-                    ),
+                    if (page != null) AppIconBox(icon: page.icon, size: _box) else AppIconBox(glyph: adminSearchGroupGlyph(hit!.kind), size: _box),
                     AppSpace.gapSm,
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -750,7 +904,13 @@ class _ResultRow extends StatelessWidget {
                     ),
                     if (status != null && status.isNotEmpty) ...[
                       AppSpace.gapSm,
-                      AppStatusBadge(label: _statusText(status), tone: _tone(status)),
+                      AppStatusBadge(label: _statusText(status), tone: boxed ? AppTone.neutral : _tone(status)),
+                    ] else if (row.command) ...[
+                      AppSpace.gapSm,
+                      AppStatusBadge(label: t('أمر', 'Command')),
+                    ] else if (boxed && (page?.waiting ?? 0) > 0) ...[
+                      AppSpace.gapSm,
+                      AppStatusBadge(label: t('${appNumber(page!.waiting)} بانتظارك', '${page.waiting} waiting')),
                     ],
                   ]),
                 ),
@@ -761,6 +921,41 @@ class _ResultRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The super admin's search as a sheet (SupHome `sheet=search`): the head, the panel and the foot's two buttons.
+class AdminSearchSheet extends StatelessWidget {
+  const AdminSearchSheet({super.key, required this.controller, required this.onSelect});
+
+  final AdminSearchController controller;
+  final void Function(AdminSearchRow row) onSelect;
+
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SheetHeader(t('البحث في المنصة', 'Search the platform'),
+            subtitle: t('صفحات وأشخاص ودورات ومدفوعات وأوامر', 'Pages, people, courses, payments and commands')),
+        Expanded(child: AdminSearchPanel(controller: controller, sheet: true, onSelect: onSelect)),
+        Container(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: context.colors.divider, width: AppBorder.hairline))),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.sm),
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              final row = controller.activeRow;
+              final q = controller.query.trim();
+              return Row(children: [
+                Flexible(
+                  child: controller.hasMore
+                      ? AppButton.primary(label: t('اعرض نتائج «$q» كلها', 'Show every result for "$q"'), glyph: 'search', onPressed: controller.showAll)
+                      : AppButton.primary(label: t('افتح المحدد', 'Open the selected one'), onPressed: row == null ? null : () => onSelect(row)),
+                ),
+                AppSpace.gapSm,
+                AppButton.secondary(label: t('إغلاق', 'Close'), onPressed: () => Navigator.of(context).maybePop()),
+              ]);
+            },
+          ),
+        ),
+      ]);
 }
 
 class _SkeletonRows extends StatelessWidget {

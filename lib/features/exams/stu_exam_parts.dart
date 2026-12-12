@@ -18,6 +18,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPop;
+import 'package:flutter_education_app/features/exams/stu_exam_sit.dart' show ExamRichText;
 
 /// "Save for review": a pill at the end of the question's number row. Only this sitting remembers it (the strip and
 /// the grid show the saved questions in the sun colour), nothing is sent.
@@ -45,7 +46,7 @@ class ExamFlagPill extends StatelessWidget {
           onTap: onTap,
           customBorder: const StadiumBorder(),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xxs),
+            constraints: const BoxConstraints(minHeight: 36),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -138,15 +139,14 @@ class _ExamMatchBoardState extends State<ExamMatchBoard> {
               onTap: onTap,
               borderRadius: BorderRadius.circular(AppRadius.tile),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: AppTouch.primary + AppSpace.xs),
+                constraints: const BoxConstraints(minHeight: 52),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                   child: Center(
-                    child: Text(appDigits(text),
+                    child: ExamRichText(text,
                         textAlign: TextAlign.center,
                         maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.bodyStrong(context).copyWith(color: tone?.ink ?? c.textDark)),
+                        style: AppType.bodyStrong(context).copyWith(fontSize: 16.5, fontWeight: FontWeight.w700, color: tone?.ink ?? c.textDark)),
                   ),
                 ),
               ),
@@ -155,7 +155,7 @@ class _ExamMatchBoardState extends State<ExamMatchBoard> {
           if (n != null)
             PositionedDirectional(
               top: -AppSpace.xs,
-              start: -AppSpace.xs,
+              end: -AppSpace.xs,
               child: AppPop(
                 trigger: true,
                 child: Container(
@@ -185,7 +185,7 @@ class _ExamMatchBoardState extends State<ExamMatchBoard> {
       ]),
       const SizedBox(height: AppSpace.md),
       for (var i = 0; i < rows; i++) ...[
-        if (i > 0) const SizedBox(height: AppSpace.sm),
+        if (i > 0) const SizedBox(height: AppSpace.sm - 2),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: i < widget.left.length
@@ -251,7 +251,11 @@ class ExamUploadZone extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(fileName!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: ok.ink)),
-                Text('s7e_upload_done'.tr, style: AppType.meta(context).copyWith(color: ok.ink)),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(child: Text('s7e_upload_done'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: ok.ink, fontWeight: FontWeight.w600))),
+                  const SizedBox(width: AppSpace.xxs),
+                  Icon(Icons.check_rounded, size: AppIconSize.xs, color: ok.ink),
+                ]),
               ]),
             ),
             if (onPick != null)

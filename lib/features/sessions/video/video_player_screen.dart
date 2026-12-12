@@ -1,7 +1,9 @@
 /// lib/screens/video_player/video_player_screen.dart
 library;
 
+import 'package:flutter_education_app/design/app_overlays.dart' show AppAlertDialog;
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -34,9 +36,11 @@ import 'package:flutter_education_app/features/sessions/video/fullscreen_stub.da
 if (dart.library.js_interop) 'package:flutter_education_app/features/sessions/video/fullscreen_web.dart' as webfs;
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent;
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/sessions/video/vod_player_parts.dart';
+import 'package:flutter_education_app/features/sessions/video/vod_full_chrome.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_listen.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_lesson_page.dart';
 import 'package:flutter_education_app/features/notebook/notebook_workspace.dart'
@@ -52,6 +56,7 @@ import 'package:flutter_education_app/core/media_focus.dart';
 import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistant;
 import 'package:flutter_education_app/design/app_tokens.dart';
+import 'package:flutter_education_app/design/app_area.dart' show AppAreaScope, AppArea;
 import 'package:flutter_education_app/design/app_side_sheet.dart' show appSheetIsSide;
 import 'package:flutter_education_app/design/app_buttons.dart' show AppButton, AppIconButton;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale, AppEase;
@@ -514,7 +519,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     if (!mounted) return true;
     final remove = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => AppAlertDialog(
         title: Text('dl_access_ended_title'.tr),
         content: Text(accessReasonText(access!)),
         actions: [
@@ -545,7 +550,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         barrierDismissible: false,
         builder: (ctx) => Directionality(
           textDirection: TextDirection.rtl,
-          child: AlertDialog(
+          child: AppAlertDialog(
             title: Text(offlineT('dl_views_ended')),
             content: Text(e.message),
             actions: [
@@ -1438,7 +1443,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         context: context,
         builder: (ctx) => Directionality(
           textDirection: TextDirection.rtl,
-          child: AlertDialog(
+          child: AppAlertDialog(
             title: Text(offlineT('dl_delete_title')),
             content: Text(offlineT('dl_delete_body')),
             actions: [
@@ -1756,7 +1761,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     final notesOn = _notesOpen && !AppConfig.disableList.contains('course.notebook');
     // writing under the video on a phone: a smaller video, smaller still while the keyboard is up
     final phoneH = !notesOn
-        ? (w * 0.78).clamp(300.0, 440.0).toDouble()
+        ? (w * 9 / 16).clamp(200.0, 440.0).toDouble()
         : MediaQuery.viewInsetsOf(context).bottom > 0
             ? 160.0
             : (w * 9 / 16).clamp(180.0, 280.0).toDouble();
@@ -1906,7 +1911,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
 
   /// How much the bottom controls take: captions, the resume chip and next-up sit above it. Phones stack the chips
   /// on their own row over the seek bar ([_buildBottomPanel]).
-  double get _controlsHeight => MediaQuery.sizeOf(context).width < 600 ? 152 : 104;
+  double get _controlsHeight {
+    final w = MediaQuery.sizeOf(context).width;
+    if (!_isFullScreen && _paged) return VodPageBar.heightFor(w);
+    return _isFullScreen ? vodFullBarHeight(w) + AppSpace.sm : (w < 600 ? 152 : 104);
+  }
 
   Widget _buildPlayerBody() {
     // The player chrome is always LTR so "left = rewind / right = forward"
@@ -1968,9 +1977,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
             ),
           if (_resumedAt != null && !_isLocked && !_isLoading)
             Align(
-              alignment: Alignment.bottomCenter,
+              // the lesson page: the chip hangs at the top of the picture (`.l1-resume`), over nothing the bar needs
+              alignment: _paged ? Alignment.topCenter : Alignment.bottomCenter,
               child: Padding(
-                padding: EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, _controlsHeight + bottomInset),
+                padding: _paged
+                    ? const EdgeInsets.all(AppSpace.xs)
+                    : EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, _controlsHeight + bottomInset),
                 child: Directionality(
                     textDirection: appDir, child: VodResumeChip(at: _resumedAt!, onStartOver: _startOver)),
               ),
@@ -2043,24 +2055,27 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
             ),
           ),
         if (finished && _next != null && !_isLocked)
+          // Stu1Learn mode=end (.l1-upn): the stage dims under the card, which sits in the middle; the dim lets
+          // taps through so the controls under it keep working
           LayoutBuilder(builder: (_, box) {
-            final narrow = box.maxWidth < 500;
-            return Align(
-              alignment: appDir == TextDirection.rtl ? Alignment.bottomLeft : Alignment.bottomRight,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(AppSpace.md, 70, AppSpace.md, box.maxHeight < 420 ? 64 : _controlsHeight),
-                child: Directionality(
-                  textDirection: appDir,
-                  child: VodNextUpCard(
-                    next: _next!,
-                    seconds: _nextIn,
-                    maxWidth: narrow ? box.maxWidth - 32 : (box.maxWidth * 0.38).clamp(220.0, 360.0),
-                    onPlay: _playNext,
-                    onCancel: _stopNextTimer,
+            return Stack(children: [
+              Positioned.fill(child: IgnorePointer(child: ColoredBox(color: VodInk.shade(0.72)))),
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpace.md),
+                  child: Directionality(
+                    textDirection: appDir,
+                    child: VodNextUpCard(
+                      next: _next!,
+                      seconds: _nextIn,
+                      maxWidth: math.min(480.0, box.maxWidth - AppSpace.xl),
+                      onPlay: _playNext,
+                      onCancel: _stopNextTimer,
+                    ),
                   ),
                 ),
               ),
-            );
+            ]);
           }),
         // Thin progress line when controls are hidden
         if (!_controlsShown && !_isLocked)
@@ -2109,61 +2124,18 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     return _buildAudioOnlyBg();
   }
 
-  /// Listening without a picture: the letterbox stays black (no colour wash), the lecture's name in the editorial
-  /// face under a slow breathing ring, the stream as a glass pill.
-  Widget _buildAudioOnlyBg() {
-    final c = context.colors;
-    return ColoredBox(
-      color: VodInk.letterbox,
-      child: Center(
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ScaleTransition(
-              scale: _pulseAnim,
-              child: Container(
-                width: 136,
-                height: 136,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: VodInk.ink(0.16), width: AppBorder.hairline),
-                ),
-                padding: const EdgeInsets.all(AppSpace.md),
-                child: Container(
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: c.primaryFill),
-                  child: const Icon(Icons.headphones_rounded, size: AppIconSize.hero, color: VodInk.textHigh),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpace.xl),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxl),
-              child: Text(_mat.name,
-                  style: vodText(AppType.headline(context)),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis),
-            ),
-            if (_mat.description != null) ...[
-              const SizedBox(height: AppSpace.xs),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxl),
-                child: Text(_mat.description!,
-                    style: vodText(AppType.body(context), VodInk.textSoft),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis),
-              ),
-            ],
-            const SizedBox(height: AppSpace.md),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-              child: _GlassPill(label: _activeVariant.fullLabel, icon: Icons.headphones_rounded),
-            ),
-          ]),
+  /// Listening without a picture (Stu1Learn mode=audio): the colour disc breathing with the pulse, the equaliser,
+  /// "sound only", and the stream as a glass pill.
+  Widget _buildAudioOnlyBg() => AppAreaScope(
+        area: AppArea.learn,
+        child: VodAudioStage(
+          scale: _pulseAnim,
+          below: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+            child: _GlassPill(label: _activeVariant.fullLabel, icon: Icons.headphones_rounded),
+          ),
         ),
-      ),
-    );
-  }
+      );
 
   // ── Gesture zones ─────────────────────────────────────────────────────────
 
@@ -2270,6 +2242,52 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     required Duration pos,
     required Duration dur,
   }) {
+    if (_isFullScreen) {
+      return _buildFullScreenChrome(
+        appDir: appDir,
+        isPlaying: isPlaying,
+        finished: finished,
+        buffering: buffering,
+        fraction: fraction,
+        buffered: buffered,
+        pos: pos,
+        dur: dur,
+      );
+    }
+    if (_paged) {
+      final scrub = Duration(milliseconds: (_seekFraction * dur.inMilliseconds).round());
+      return Directionality(
+        textDirection: appDir,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: VodPageBar(
+            playing: isPlaying,
+            finished: finished,
+            buffering: buffering,
+            time: '${_fmt(_isSeeking ? scrub : pos)} / ${_fmt(dur)}',
+            speed: '$_speed×',
+            onPlay: finished ? _replay : _togglePlayPause,
+            onBack: () => _seekRelative(10, forward: false),
+            onForward: () => _seekRelative(10, forward: true),
+            onSpeed: _openSpeedSheet,
+            onListen: _canListen ? _startListenOnly : null,
+            onSettings: _openFullMenu,
+            onFullScreen: _toggleFullScreen,
+            seek: VodSeekBar(
+              fraction: fraction,
+              buffered: buffered,
+              dragging: _isSeeking,
+              accent: context.colors.kit.warmTone.color,
+              previewLabel: _fmt(scrub),
+              line: VodPageBar.line,
+              onStart: _onSeekStart,
+              onUpdate: _onSeekUpdate,
+              onEnd: _onSeekEnd,
+            ),
+          ),
+        ),
+      );
+    }
     return Column(children: [
       _buildTopBar(appDir),
       Expanded(
@@ -2279,6 +2297,141 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       _buildBottomPanel(
           fraction: fraction, buffered: buffered, pos: pos, dur: dur),
     ]);
+  }
+
+  // ── Full screen (SubjectProfile fs-video, vod_full_chrome.dart) ────────────
+
+  Widget _buildFullScreenChrome({
+    required TextDirection appDir,
+    required bool isPlaying,
+    required bool finished,
+    required bool buffering,
+    required double fraction,
+    required double buffered,
+    required Duration pos,
+    required Duration dur,
+  }) {
+    final scrub = Duration(milliseconds: (_seekFraction * dur.inMilliseconds).round());
+    return Directionality(
+      textDirection: appDir,
+      child: VodFullChrome(
+        title: _mat.name,
+        elapsed: _fmt(_isSeeking ? scrub : pos),
+        total: _fmt(dur),
+        speed: '$_speed×',
+        padding: MediaQuery.of(context).padding,
+        onExit: _exitFullScreen,
+        onSpeed: _openSpeedSheet,
+        onMore: _openFullMenu,
+        center: VodFullTransport(
+          playing: isPlaying,
+          finished: finished,
+          buffering: buffering,
+          onPlay: finished ? _replay : _togglePlayPause,
+          back: _CircleCtrlBtn(
+            label: 'vod_back10'.tr,
+            icon: Icons.replay_10_rounded,
+            onTap: () => _seekRelative(10, forward: false),
+          ),
+          forward: _CircleCtrlBtn(
+            label: 'vod_fwd10'.tr,
+            icon: Icons.forward_10_rounded,
+            onTap: () => _seekRelative(10, forward: true),
+          ),
+        ),
+        seek: VodSeekBar(
+          fraction: fraction,
+          buffered: buffered,
+          dragging: _isSeeking,
+          accent: context.colors.kit.accent(AppAccent.sun).color,
+          previewLabel: _fmt(scrub),
+          line: kVodFullLine,
+          onStart: _onSeekStart,
+          onUpdate: _onSeekUpdate,
+          onEnd: _onSeekEnd,
+        ),
+      ),
+    );
+  }
+
+  /// ⋮ over the full screen: everything the bar has no room for.
+  List<VodMenuItem> _fullMenuItems() => [
+        for (final (i, a) in _actions.indexed)
+          VodMenuItem(id: a.id ?? 'action$i', icon: a.icon, label: a.label, onTap: a.onTap),
+        if (_mat.availableVariants.length > 1)
+          VodMenuItem(
+            id: 'quality',
+            icon: _isAudioMode ? Icons.headphones_rounded : Icons.hd_outlined,
+            label: '${'stream_quality'.tr}: ${_activeVariant.label}',
+            onTap: _openStreamPicker,
+          ),
+        if (_hasCaptions)
+          VodMenuItem(
+            id: 'captions',
+            icon: Icons.closed_caption_outlined,
+            label: 'p6_vod_captions'.tr,
+            active: _captionsOn,
+            onTap: _toggleCaptions,
+          ),
+        if (_list.length > 1)
+          VodMenuItem(
+            id: 'lectures',
+            icon: Icons.playlist_play_rounded,
+            label: t('المحاضرات', 'Lectures'),
+            onTap: _openLectures,
+          ),
+        if (_next != null)
+          VodMenuItem(id: 'next', icon: Icons.skip_next_rounded, label: 'p6_vod_next'.tr, onTap: _playNext),
+        if (!_touchDevice)
+          VodMenuItem(
+            id: 'mute',
+            icon: _volume == 0 ? Icons.volume_off_outlined : Icons.volume_up_outlined,
+            label: 'p6_vod_mute'.tr,
+            active: _volume == 0,
+            onTap: _toggleMute,
+          ),
+        if (!kIsWeb)
+          VodMenuItem(
+            id: 'rotate',
+            icon: Icons.screen_rotation_rounded,
+            label: 'p6_vod_rotate'.tr,
+            active: _autoRotate,
+            onTap: _toggleAutoRotate,
+          ),
+        if (_canDownload && !OfflineVideoService.instance.downloading.value
+            .containsKey(OfflineVideoService.instance.idOf(_mat.sessionId, _mat.id)))
+          VodMenuItem(
+            id: 'download',
+            icon: _downloaded ? Icons.download_done_rounded : Icons.download_rounded,
+            label: offlineT(_downloaded ? 'dl_delete_title' : 'dl_tooltip_download'),
+            onTap: () => unawaited(_onDownloadTap()),
+          ),
+        if (_pipAvailable && !_isAudioMode)
+          VodMenuItem(
+            id: 'pip',
+            icon: Icons.picture_in_picture_alt_rounded,
+            label: offlineT('dl_minimize'),
+            onTap: () => unawaited(_enterPip()),
+          ),
+        if (_canListen)
+          VodMenuItem(
+            id: 'listen',
+            icon: Icons.headphones_rounded,
+            label: 'vod_audio_only_title'.tr,
+            onTap: _startListenOnly,
+          ),
+        VodMenuItem(id: 'lock', icon: Icons.lock_outline_rounded, label: 'lock_controls'.tr, onTap: _lock),
+      ];
+
+  Future<void> _openFullMenu() async {
+    _hideTimer?.cancel();
+    final picked = await showVodPicker<VodMenuItem>(
+      context,
+      (_, pick) => _SheetFrame(title: 'more'.tr, child: VodFullMenu(items: _fullMenuItems(), onPick: pick)),
+    );
+    if (!mounted) return;
+    _startHideTimer();
+    picked?.onTap();
   }
 
   // ── Top bar ───────────────────────────────────────────────────────────────
@@ -2606,7 +2759,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
           child: Row(mainAxisSize: MainAxisSize.min, children: children),
         );
 
-    final seek = _SeekBar(
+    final seek = VodSeekBar(
       fraction: fraction,
       buffered: buffered,
       dragging: _isSeeking,
@@ -2756,125 +2909,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         ]),
       ),
     );
-  }
-}
-
-// ════════════════════════════════════════════════════════════════════════════
-// _SeekBar — custom: aligned buffer + progress + thumb + scrub-time bubble
-// ════════════════════════════════════════════════════════════════════════════
-
-class _SeekBar extends StatelessWidget {
-  const _SeekBar({
-    required this.fraction,
-    required this.buffered,
-    required this.dragging,
-    required this.accent,
-    required this.previewLabel,
-    required this.onStart,
-    required this.onUpdate,
-    required this.onEnd,
-  });
-
-  final double fraction;
-  final double buffered;
-  final bool dragging;
-  final Color accent;
-  final String previewLabel;
-  final void Function(double) onStart;
-  final void Function(double) onUpdate;
-  final VoidCallback onEnd;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, cons) {
-      final w = cons.maxWidth;
-      double toFrac(Offset p) =>
-          w <= 0 ? 0.0 : (p.dx / w).clamp(0.0, 1.0).toDouble();
-
-      // the track thickens and the thumb grows under the finger: the bar says "you have it"
-      final trackH = dragging ? 6.0 : 4.0;
-      final thumb = dragging ? 18.0 : 12.0;
-      final x = (fraction * w).clamp(0.0, w).toDouble();
-      final dur = AppMotion.of(context).fast;
-      const bubbleW = AppSpace.xxxl;
-      final radius = BorderRadius.circular(AppRadius.pill);
-
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapUp: (d) {
-          onStart(toFrac(d.localPosition));
-          onEnd();
-        },
-        onHorizontalDragStart: (d) => onStart(toFrac(d.localPosition)),
-        onHorizontalDragUpdate: (d) => onUpdate(toFrac(d.localPosition)),
-        onHorizontalDragEnd: (_) => onEnd(),
-        onHorizontalDragCancel: onEnd,
-        child: SizedBox(
-          height: AppSpace.xl + 2,
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.centerLeft,
-            children: [
-              // track
-              AnimatedContainer(
-                duration: dur,
-                curve: AppEase.out,
-                height: trackH,
-                width: w,
-                decoration: BoxDecoration(color: VodInk.ink(0.18), borderRadius: radius),
-              ),
-              // buffered
-              AnimatedContainer(
-                duration: dur,
-                curve: AppEase.out,
-                height: trackH,
-                width: w * buffered,
-                decoration: BoxDecoration(color: VodInk.ink(0.32), borderRadius: radius),
-              ),
-              // played
-              AnimatedContainer(
-                duration: dur,
-                curve: AppEase.out,
-                height: trackH,
-                width: x,
-                decoration: BoxDecoration(color: accent, borderRadius: radius),
-              ),
-              // thumb
-              Positioned(
-                left: x - thumb / 2,
-                child: AnimatedContainer(
-                  duration: dur,
-                  curve: AppEase.out,
-                  width: thumb,
-                  height: thumb,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: VodInk.textHigh,
-                    border: Border.all(color: accent, width: dragging ? 3 : 2),
-                    boxShadow: [BoxShadow(color: VodInk.shade(0.35), blurRadius: AppSpace.xxs)],
-                  ),
-                ),
-              ),
-              // scrub-time bubble
-              if (dragging)
-                Positioned(
-                  top: -AppSpace.xl,
-                  left: (x - bubbleW / 2).clamp(0.0, (w - bubbleW).clamp(0.0, w)).toDouble(),
-                  child: Container(
-                    width: bubbleW,
-                    padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-                    alignment: Alignment.center,
-                    decoration: vodGlass(radius: AppRadius.chip, alpha: 0.8),
-                    child: Text(previewLabel,
-                        textDirection: TextDirection.ltr,
-                        style: vodText(AppType.label(context)).copyWith(fontWeight: FontWeight.w600, fontFeatures: vodTabular)),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
-    });
   }
 }
 

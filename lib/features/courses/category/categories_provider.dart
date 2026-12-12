@@ -30,7 +30,11 @@ class CategoryModel {
   final String description;
   final String? imageUrl;
 
+  /// How many courses the subject has (`courses_count`, optional: the tile shows the line only when the server sends it).
+  final int? coursesCount;
+
   const CategoryModel({
+    this.coursesCount,
     required this.id,
     required this.nameEn,
     required this.nameAr,
@@ -45,6 +49,7 @@ class CategoryModel {
       nameAr: json['name_ar'] as String? ?? '',
       nameEn: json['name_en'] as String? ?? '',
       imageUrl: json['image_url'] as String?,
+      coursesCount: (json['courses_count'] as num?)?.toInt(),
     );
   }
 

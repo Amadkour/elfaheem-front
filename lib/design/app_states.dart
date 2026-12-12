@@ -120,7 +120,11 @@ class AppEmpty extends StatelessWidget {
     this.onAction,
     this.actionIcon,
     this.tone = AppBlockTone.peach,
+    this.hot = false,
   });
+
+  /// The action is the forward button (orange) instead of the area's own.
+  final bool hot;
 
   final IconData icon;
   final String title;
@@ -143,15 +147,19 @@ class AppEmpty extends StatelessWidget {
         title: title,
         message: message,
         action: actionLabel != null && onAction != null
-            ? (bool phone) => AppButton.primary(label: actionLabel!, icon: actionIcon, onPressed: onAction, expand: phone)
+            ? (bool phone) => AppButton(
+                label: actionLabel!,
+                icon: actionIcon,
+                variant: hot ? AppButtonVariant.hot : AppButtonVariant.primary,
+                onPressed: onAction)
             : null,
         measure: _measure,
       );
 }
 
 /// The shared layout of the empty, error and success states (KIT_SPEC §5.9): the plate, the title in the section
-/// role, the message in body text at most [measure] wide, and the one action: full width on phones, hugging its
-/// label from 700 px. Centred in the free height; scrolls inside a box shorter than itself.
+/// role, the message in body text at most [measure] wide, and the one action, hugging its label at every
+/// width (`.k-empty .k-btn`). Centred in the free height; scrolls inside a box shorter than itself.
 class AppStateLayout extends StatelessWidget {
   const AppStateLayout({
     super.key,
@@ -174,29 +182,44 @@ class AppStateLayout extends StatelessWidget {
   final double measure;
   final TextStyle? titleStyle;
 
+  /// The design's `.k-empty` (kit.css): 10 between the parts, 4 more under the art, 6 more over the button; h4
+  /// 17 / 700 at 1.5; the line 14 muted at 1.6; padding 30 / 16.
+  static const double kitGap = 10, kitArtGap = 14, kitActionGap = 16, kitPadV = 30;
+
   @override
   Widget build(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
     final msg = message;
+    final c = context.colors;
+    final g = c.kit.gradient;
     return Center(
       child: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(horizontal: phone ? AppSpace.md : AppSpace.lg, vertical: AppSpace.xl),
+        padding: g
+            ? const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: kitPadV)
+            : EdgeInsets.symmetric(horizontal: phone ? AppSpace.md : AppSpace.lg, vertical: AppSpace.xl),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: phone ? double.infinity : AppWidth.form.max),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             plate,
-            const SizedBox(height: AppSpace.lg),
-            Text(title, textAlign: TextAlign.center, style: titleStyle ?? AppType.section(context)),
+            SizedBox(height: g ? kitArtGap : AppSpace.lg),
+            Text(title,
+                textAlign: TextAlign.center,
+                style: titleStyle ??
+                    (g
+                        ? AppType.section(context).copyWith(fontSize: 17, fontWeight: FontWeight.w700, height: 1.5, color: c.textDark)
+                        : AppType.section(context))),
             if (msg != null && msg.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.xs),
+              SizedBox(height: g ? kitGap : AppSpace.xs),
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: measure),
-                child: Text(msg, textAlign: TextAlign.center, style: AppType.body(context)),
+                child: Text(msg,
+                    textAlign: TextAlign.center,
+                    style: g ? AppType.body(context).copyWith(fontSize: 14, height: 1.6) : AppType.body(context)),
               ),
             ],
             if (action != null) ...[
-              const SizedBox(height: AppSpace.lg),
-              phone ? SizedBox(width: double.infinity, child: action!(true)) : action!(false),
+              SizedBox(height: g ? kitActionGap : AppSpace.lg),
+              action!(phone),
             ],
             if (secondary != null) ...[const SizedBox(height: AppSpace.xs), secondary!],
           ]),
@@ -228,7 +251,7 @@ class AppNeedsConnection extends StatelessWidget {
           action: onRetry == null
               ? null
               : (phone) => AppButton.secondary(
-                  label: AppConfig.lang == 'ar' ? 'أعد المحاولة' : 'Try again', onPressed: onRetry, expand: phone),
+                  label: AppConfig.lang == 'ar' ? 'أعد المحاولة' : 'Try again', onPressed: onRetry),
         ),
       );
 }
@@ -299,7 +322,7 @@ class AppErrorState extends StatelessWidget {
         action: onRetry == null
             ? null
             : (phone) =>
-                AppButton.secondary(label: 'retry'.tr, icon: Icons.refresh_rounded, onPressed: onRetry, expand: phone),
+                AppButton.secondary(label: 'retry'.tr, icon: Icons.refresh_rounded, onPressed: onRetry),
       ),
     );
   }
@@ -321,7 +344,11 @@ class AppSuccess extends StatefulWidget {
     this.onAction,
     this.burst,
     this.secondary,
+    this.hot = false,
   });
+
+  /// The action is the forward button (orange) instead of the area's own.
+  final bool hot;
 
   final String title;
   final String? message;
@@ -384,7 +411,11 @@ class _AppSuccessState extends State<AppSuccess> {
         titleStyle: AppType.pageTitle(context),
         message: w.message,
         action: w.actionLabel != null && w.onAction != null
-            ? (phone) => AppButton.primary(label: w.actionLabel!, onPressed: w.onAction, expand: phone)
+            ? (phone) => AppButton(
+                label: w.actionLabel!,
+                variant: w.hot ? AppButtonVariant.hot : AppButtonVariant.primary,
+                onPressed: w.onAction,
+                expand: phone)
             : null,
         secondary: w.secondary,
       ),

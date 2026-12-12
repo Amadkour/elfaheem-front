@@ -38,11 +38,16 @@ import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/guest/guest_live_api.dart' show guestPinValid;
+import 'package:flutter_education_app/features/live/room/widgets/live_avatar.dart';
 import 'package:flutter_education_app/features/live/room/widgets/live_palette.dart';
+import 'package:flutter_education_app/features/live/room/widgets/live_room_frame.dart' show liveAvatarLetter;
 import 'package:flutter_education_app/features/live/live_room.dart';
+import 'package:flutter_education_app/features/live/room/prejoin_layout.dart' show kPreJoinWideBreakpoint;
+import 'package:flutter_education_app/features/live/room/prejoin_student.dart' show LiveWaitRings, StudentPreJoinSurface, kStudentPreJoinPanel;
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppBump, AppEase, AppPopIn;
 
@@ -387,7 +392,62 @@ class LiveLobbyController extends ChangeNotifier with WidgetsBindingObserver {
 
 /// Opens the lobby of [ref]. Pass the room's [controller] to share its state; otherwise one is created for the sheet.
 Future<void> showLobbySheet(BuildContext context, LiveRoomRef ref, {LiveLobbyController? controller, String? title}) =>
-    showAppSheet<void>(context, (_) => LobbySheet(ref: ref, controller: controller, title: title));
+    controller != null && MediaQuery.sizeOf(context).width >= Breakpoints.mobile
+        ? showLobbyCard(context, (_) => LobbySheet(ref: ref, controller: controller, title: title))
+        : showAppSheet<void>(context, (_) => LobbySheet(ref: ref, controller: controller, title: title));
+
+/// Over the room on a wide window (`.lv-lob`): a paper card standing at the end side, between the top row and the bar.
+Future<void> showLobbyCard(BuildContext context, WidgetBuilder builder) => showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: t('إغلاق', 'Close'),
+      barrierColor: Colors.transparent,
+      transitionDuration: AppMotion.of(context).base,
+      pageBuilder: (ctx, _, _) => LobbyCardFrame(child: builder(ctx)),
+      transitionBuilder: (ctx, a, _, child) {
+        final side = Directionality.of(ctx) == TextDirection.rtl ? -1.0 : 1.0;
+        final curve = CurvedAnimation(parent: a, curve: AppMotion.curve);
+        return FadeTransition(
+          opacity: curve,
+          child: SlideTransition(position: Tween(begin: Offset(.06 * side, 0), end: Offset.zero).animate(curve), child: child),
+        );
+      },
+    );
+
+/// The design's own sizes of the lobby card and its rows.
+const double _kCardWidth = 380;
+const double _kCardTop = 70;
+const double _kCardBottom = 90;
+const double _kClose = 40;
+const double _kReject = 36;
+const double _kEdge = 1.5;
+
+class LobbyCardFrame extends StatelessWidget {
+  const LobbyCardFrame({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.ml, _kCardTop, AppSpace.ml, _kCardBottom),
+            child: SizedBox(
+              width: _kCardWidth,
+              height: double.infinity,
+              child: Material(
+                color: context.colors.cardBg,
+                elevation: AppSpace.md,
+                borderRadius: BorderRadius.circular(AppRadius.block),
+                clipBehavior: Clip.antiAlias,
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      );
+}
 
 /// Copies a share link and says so.
 Future<void> copyLiveLink(String url) async {
@@ -579,19 +639,11 @@ class LobbyBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final allBusy = busyIds.contains('*');
-    return AppAreaScope.role(role: AppRoleAccent.teacher, child: Column(mainAxisSize: MainAxisSize.min, children: [
-      AppSheetHeader(
-        waiting.isEmpty ? t('غرفة الانتظار', 'Lobby') : '${t('غرفة الانتظار', 'Lobby')} (${appDigits('${waiting.length}')})',
-        trailing: IconButton(
-          key: const ValueKey('lobby.refresh'),
-          tooltip: t('تحديث', 'Refresh'),
-          onPressed: loading ? null : onRefresh,
-          icon: Icon(Icons.refresh_rounded, color: appInk(context, c.primary)),
-        ),
-      ),
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      _LobbyHeader(count: waiting.length),
       Flexible(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(AppSpace.lg, 0, AppSpace.lg, AppSpace.lg),
+          padding: const EdgeInsets.fromLTRB(AppSpace.ml, AppSpace.sm, AppSpace.ml, AppSpace.ml),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             // ── Waiting ──────────────────────────────────────────────────
             Padding(
@@ -617,7 +669,14 @@ class LobbyBody extends StatelessWidget {
                     size: AppButtonSize.sm,
                     onPressed: allBusy || loading ? null : onAdmitAll,
                   ),
-                ],
+                ] else
+                  // the list keeps itself fresh; by hand only while there is nothing to admit together
+                  IconButton(
+                    key: const ValueKey('lobby.refresh'),
+                    tooltip: t('تحديث', 'Refresh'),
+                    onPressed: loading ? null : onRefresh,
+                    icon: Icon(Icons.refresh_rounded, color: c.textMedium),
+                  ),
               ]),
             ),
             if (loading)
@@ -642,14 +701,15 @@ class LobbyBody extends StatelessWidget {
               )
             else
               for (var i = 0; i < waiting.length; i++) ...[
-                if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
                 LobbyRequestRow(
                   key: ValueKey('lobby.row.${waiting[i].id}'),
                   request: waiting[i],
                   busy: allBusy || busyIds.contains(waiting[i].id),
                   onAdmit: () => onAdmit(waiting[i].id),
                   onReject: () => onReject(waiting[i].id),
+                  student: courseClass,
                 ),
+                CustomPaint(size: const Size(double.infinity, AppBorder.hairline), painter: _DashedLine(c.kit.line)),
               ],
             if (error != null && waiting.isNotEmpty) ...[
               const SizedBox(height: AppSpace.xs),
@@ -658,18 +718,22 @@ class LobbyBody extends StatelessWidget {
 
             // ── Entry rules ──────────────────────────────────────────────
             Padding(
-              padding: AppSpace.sectionHead,
+              padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.xs),
               child: Text(courseClass ? 't1_lv_lobby_entry'.tr : t('من يدخل مباشرة؟', 'Who gets in without asking?'),
-                  style: AppType.section(context)),
+                  style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
             ),
-            AppCard(
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xxs),
+              decoration: BoxDecoration(
+                border: Border.all(color: c.kit.line, width: _kEdge),
+                borderRadius: BorderRadius.circular(AppRadius.nav),
+              ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (courseClass)
                   AppSwitchTile(
                     key: const ValueKey('lobby.everyone_approval'),
                     title: 't1_lv_lobby_students_direct'.tr,
                     subtitle: 't1_lv_lobby_students_direct_sub'.tr,
-                    icon: Icons.how_to_reg_rounded,
                     value: !everyoneNeedsApproval,
                     onChanged: onEveryoneNeedsApproval == null ? null : (v) => onEveryoneNeedsApproval!(!v),
                   )
@@ -678,37 +742,96 @@ class LobbyBody extends StatelessWidget {
                     key: const ValueKey('lobby.everyone_approval'),
                     title: t('الجميع يحتاج موافقتي', 'Everyone needs my approval'),
                     subtitle: t('حتى الطلاب والمدعوون ينتظرون حتى تقبلهم.', 'Even students and invitees wait until you admit them.'),
-                    icon: Icons.how_to_reg_rounded,
                     value: everyoneNeedsApproval,
                     onChanged: onEveryoneNeedsApproval,
                   ),
+                if (quickLink != null) ...[
+                  Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
+                  quickLink!,
+                ],
+                Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
                 AppSwitchTile(
                   key: const ValueKey('lobby.guests_auto'),
-                  title: t('الزوار يدخلون تلقائياً', 'Guests join automatically'),
+                  title: t('الضيوف يدخلون تلقائيًا', 'Guests join automatically'),
                   subtitle: t('من يأتي عبر رابط المشاركة يدخل دون انتظار.', 'Visitors from the share link come straight in.'),
-                  icon: Icons.link_rounded,
                   value: guestsJoinAutomatically,
                   onChanged: onGuestsJoinAutomatically,
                 ),
               ]),
             ),
-            if (quickLink != null) ...[
-              const SizedBox(height: AppSpace.md),
-              quickLink!,
-            ],
           ]),
         ),
       ),
-    ]));
+    ]);
   }
+}
+
+/// "غرفة الانتظار (٣)" and the round close button, a hairline under them.
+class _LobbyHeader extends StatelessWidget {
+  const _LobbyHeader({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final name = t('غرفة الانتظار', 'Lobby');
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.ml, AppSpace.sm, AppSpace.md, AppSpace.sm),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+      child: Row(children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(count == 0 ? name : '$name (${appDigits('$count')})',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+          ),
+        ),
+        IconButton(
+          key: const ValueKey('lobby.close'),
+          tooltip: t('إغلاق', 'Close'),
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: Container(
+            width: _kClose,
+            height: _kClose,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.kit.line, width: _kEdge)),
+            child: Icon(Icons.close_rounded, size: AppIconSize.md, color: c.textDark),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _DashedLine extends CustomPainter {
+  const _DashedLine(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = size.height;
+    for (var x = 0.0; x < size.width; x += AppSpace.xs) {
+      canvas.drawLine(Offset(x, size.height / 2), Offset(math.min(x + AppSpace.xxs, size.width), size.height / 2), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedLine old) => old.color != color;
 }
 
 /// One waiting person: avatar / initials, name, member / guest, since when, Reject · Admit (Admit is the row's
 /// primary: the solid emerald square).
 class LobbyRequestRow extends StatelessWidget {
-  const LobbyRequestRow({super.key, required this.request, required this.onAdmit, required this.onReject, this.busy = false});
+  const LobbyRequestRow({super.key, required this.request, required this.onAdmit, required this.onReject, this.busy = false, this.student = false});
 
   final LobbyRequest request;
+
+  /// A course class: whoever is not a guest is one of its students.
+  final bool student;
   final bool busy;
   final VoidCallback onAdmit;
   final VoidCallback onReject;
@@ -717,19 +840,28 @@ class LobbyRequestRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final r = request;
-    final since = r.requestedAt == null ? '' : AppTime.time(r.requestedAt!);
-    final role = r.isGuest ? 't1_lv_lobby_guest'.tr : 't1_lv_lobby_member'.tr;
+    final late = r.lateMinutes ?? 0;
+    final role = r.isGuest ? 't1_lv_lobby_guest'.tr : (student ? t('طالب', 'Student') : 't1_lv_lobby_member'.tr);
+    final when = late > 0
+        ? t('وصل متأخرًا ${appDigits('$late')} د', '$late min late')
+        : (r.requestedAt == null || r.isGuest ? '' : AppTime.time(r.requestedAt!));
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
       child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        AppAvatar(name: r.displayName, url: r.imageUrl, size: AppSpace.xl + AppSpace.xs),
+        LiveAvatar(
+          name: r.displayName,
+          initials: liveAvatarLetter(r.displayName),
+          imageUrl: r.imageUrl,
+          size: _kReject,
+          ring: false,
+          shadow: false,
+        ),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(r.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
-            const SizedBox(height: AppSpace.xxs),
             Text(
-              since.isEmpty ? role : '$role · $since',
+              when.isEmpty ? role : '$role${t('،', ',')} $when',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: AppType.meta(context).copyWith(color: c.textMedium),
@@ -743,13 +875,21 @@ class LobbyRequestRow extends StatelessWidget {
             child: SizedBox.square(dimension: AppIconSize.sm, child: CircularProgressIndicator(strokeWidth: 2)),
           )
         else ...[
-          AppIconButton(
+          IconButton(
             key: ValueKey('lobby.reject.${r.id}'),
-            icon: Icons.close_rounded,
             tooltip: t('رفض', 'Reject'),
             onPressed: onReject,
+            icon: Container(
+              width: _kReject,
+              height: _kReject,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                border: Border.all(color: c.kit.line, width: _kEdge),
+              ),
+              child: Icon(Icons.close_rounded, size: AppIconSize.sm, color: c.danger),
+            ),
           ),
-          const SizedBox(width: AppSpace.xs),
           AppButton.primary(
             key: ValueKey('lobby.admit.${r.id}'),
             label: t('قبول', 'Admit'),
@@ -766,10 +906,10 @@ class LobbyRequestRow extends StatelessWidget {
 // Quick guest link (the lobby's top card, spec §10)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// "Quick guest link" (plain values): no link or not direct → one primary button (create / let guests in directly);
-/// a link → its URL with Copy · Share · QR; direct → a switch that turns direct entry off again. The lobby's one
-/// tinted block (sky: a thing to pass on), the waiting list on the sheet's paper under it.
-class QuickGuestLinkCard extends StatelessWidget {
+/// "رابط ضيوف سريع" (plain values), a row of the lobby's entry card: what the link asks for and Copy; the chevron opens
+/// the address with Share · QR and the switch that turns direct entry off. No link, or one that still asks → one
+/// button (create it / let guests in directly).
+class QuickGuestLinkCard extends StatefulWidget {
   const QuickGuestLinkCard({
     super.key,
     required this.loading,
@@ -798,57 +938,99 @@ class QuickGuestLinkCard extends StatelessWidget {
   final VoidCallback onToggleQr;
 
   @override
+  State<QuickGuestLinkCard> createState() => _QuickGuestLinkCardState();
+}
+
+class _QuickGuestLinkCardState extends State<QuickGuestLinkCard> {
+  late bool _open = widget.showQr;
+
+  String _line(LiveLink? l) {
+    if (l == null) return t('يدخل به الضيوف مباشرة دون انتظار موافقتك', 'Guests come straight in, without waiting for you');
+    final max = l.maxGuests;
+    final parts = [
+      if (l.hasPin) t('برمز دخول', 'With a PIN'),
+      if (max != null && max > 0) t('حد أقصى ${appDigits('$max')} ضيوف', 'up to $max guests'),
+    ];
+    if (parts.isNotEmpty) return parts.join(t('، ', ', '));
+    return l.direct
+        ? t('من يفتح الرابط يدخل مباشرة', 'Anyone who opens it comes straight in')
+        : t('من يفتح الرابط ينتظر موافقتك', 'Anyone who opens it waits for you');
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final bc = AppBlockColors.of(context, AppBlockTone.sky);
-    final l = link;
+    final l = widget.link;
     final direct = l != null && l.direct;
-    return AppBlock(
+    final busy = widget.busy;
+    return Padding(
       key: const ValueKey('lobby.quick_link'),
-      tone: AppBlockTone.sky,
-      padding: const EdgeInsets.all(AppSpace.md),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: AppSpace.xl + AppSpace.xs,
-            height: AppSpace.xl + AppSpace.xs,
-            decoration: BoxDecoration(color: c.cardBg, shape: BoxShape.circle),
-            child: Icon(Icons.bolt_rounded, color: bc.accentInk(c.primary), size: AppIconSize.md),
-          ),
-          const SizedBox(width: AppSpace.sm),
+        Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t('رابط سريع للزوار', 'Quick guest link'), style: AppType.section(context).copyWith(color: bc.ink)),
-              const SizedBox(height: AppSpace.xxs),
-              Text(
-                direct
-                    ? t('من يفتح الرابط يدخل مباشرة — دون انتظار.', 'Anyone who opens the link comes straight in — no waiting.')
-                    : t('أنشئ رابطاً يدخل به الزوار مباشرة دون انتظار موافقتك.', 'Make a link that lets guests in directly, without waiting for you.'),
-                style: AppType.meta(context).copyWith(color: bc.muted, height: 1.45),
-              ),
+              Text(t('رابط ضيوف سريع', 'Quick guest link'), style: AppType.row(context)),
+              Text(_line(l), style: AppType.meta(context).copyWith(color: c.textMedium)),
             ]),
           ),
+          if (l != null) ...[
+            IconButton(
+              key: const ValueKey('lobby.quick_link.more'),
+              tooltip: _open ? t('إخفاء التفاصيل', 'Hide the details') : t('المزيد', 'More'),
+              onPressed: () => setState(() => _open = !_open),
+              icon: Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: c.textMedium),
+            ),
+            if (!_open)
+              IconButton(
+                key: const ValueKey('lobby.quick_link.copy'),
+                tooltip: t('نسخ', 'Copy'),
+                onPressed: widget.onCopy,
+                icon: Container(
+                  width: _kReject,
+                  height: _kReject,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(color: c.kit.line, width: _kEdge),
+                  ),
+                  child: Icon(Icons.copy_rounded, size: AppIconSize.sm, color: c.textDark),
+                ),
+              ),
+          ],
         ]),
-        const SizedBox(height: AppSpace.md),
-        if (loading)
+        if (widget.loading)
           const SizedBox(
             height: AppSpace.xxxl,
             child: AppListSkeleton(items: 1, withAvatar: false, padding: EdgeInsets.zero),
           )
-        else if (error != null && l == null)
+        else if (widget.error != null && l == null)
           AppBanner(
             key: const ValueKey('lobby.quick_link.error'),
             icon: Icons.error_outline_rounded,
-            text: error!,
-            color: bc.accentInk(c.danger),
+            text: widget.error!,
+            color: c.danger,
             action: IconButton(
               tooltip: t('إعادة المحاولة', 'Retry'),
-              onPressed: onRetry,
-              icon: Icon(Icons.refresh_rounded, color: bc.accentInk(c.danger)),
+              onPressed: widget.onRetry,
+              icon: Icon(Icons.refresh_rounded, color: c.danger),
             ),
           )
         else ...[
-          if (l != null)
+          if (!direct) ...[
+            const SizedBox(height: AppSpace.xs),
+            AppButton.secondary(
+              key: const ValueKey('lobby.quick_link.create'),
+              label: l == null ? t('إنشاء رابط سريع', 'Create quick link') : t('اسمح بالدخول المباشر', 'Let guests in directly'),
+              icon: Icons.bolt_rounded,
+              size: AppButtonSize.sm,
+              busy: busy,
+              expand: true,
+              onPressed: busy ? null : widget.onMakeDirect,
+            ),
+          ],
+          if (l != null && _open) ...[
+            const SizedBox(height: AppSpace.sm),
             LiveLinkWell(
               child: Text(
                 l.url,
@@ -859,42 +1041,27 @@ class QuickGuestLinkCard extends StatelessWidget {
                 style: AppType.row(context),
               ),
             ),
-          if (!direct) ...[
-            if (l != null) const SizedBox(height: AppSpace.sm),
-            AppButton.primary(
-              key: const ValueKey('lobby.quick_link.create'),
-              label: l == null ? t('إنشاء رابط سريع', 'Create quick link') : t('اسمح بالدخول المباشر', 'Let guests in directly'),
-              icon: Icons.bolt_rounded,
-              busy: busy,
-              expand: true,
-              onPressed: busy ? null : onMakeDirect,
-            ),
-          ],
-          if (l != null) ...[
             const SizedBox(height: AppSpace.sm),
             LiveLinkActions(
               busy: busy,
-              showQr: showQr,
-              onCopy: onCopy,
-              onShare: onShare,
-              onToggleQr: onToggleQr,
+              showQr: widget.showQr,
+              onCopy: widget.onCopy,
+              onShare: widget.onShare,
+              onToggleQr: widget.onToggleQr,
               keyPrefix: 'lobby.quick_link',
             ),
-            if (showQr) ...[
+            if (widget.showQr) ...[
               const SizedBox(height: AppSpace.md),
               LiveQrPlate(key: const ValueKey('lobby.quick_link.qr_image'), data: l.url, size: AppSpace.xxxl * 2 + AppSpace.xl + AppSpace.xs),
             ],
-          ],
-          if (direct) ...[
-            const SizedBox(height: AppSpace.xxs),
-            AppSwitchTile(
-              key: const ValueKey('lobby.quick_link.direct'),
-              title: t('الدخول المباشر', 'Direct entry'),
-              subtitle: t('أوقفه ليعود الزوار إلى الانتظار حتى تقبلهم.', 'Turn it off and guests wait again until you admit them.'),
-              icon: Icons.door_front_door_outlined,
-              value: true,
-              onChanged: busy ? null : onDirectChanged,
-            ),
+            if (direct)
+              AppSwitchTile(
+                key: const ValueKey('lobby.quick_link.direct'),
+                title: t('الدخول المباشر', 'Direct entry'),
+                subtitle: t('أوقفه ليعود الضيوف إلى الانتظار حتى تقبلهم.', 'Turn it off and guests wait again until you admit them.'),
+                value: true,
+                onChanged: busy ? null : widget.onDirectChanged,
+              ),
           ],
         ],
       ]),
@@ -1221,6 +1388,10 @@ class ShareLinkBody extends StatelessWidget {
               style: AppType.row(context),
             ),
           ),
+          if (liveLinkUsesText(l.uses, l.lastUsedAt) case final String used) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(used, key: const ValueKey('share_link.uses'), style: AppType.label(context).copyWith(color: bc.ink)),
+          ],
           if (l.seriesId != null) ...[
             const SizedBox(height: AppSpace.sm),
             Row(key: const ValueKey('share_link.series'), crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1441,7 +1612,11 @@ enum WaitingState { waiting, rejected, expired }
 ///   `final admitted = await Navigator.push<JoinOutcome>(context, MaterialPageRoute(`
 ///   `    builder: (_) => WaitingForHostPage(waiting: outcome, title: name)));`
 class WaitingForHostPage extends StatefulWidget {
-  const WaitingForHostPage({super.key, required this.waiting, this.title, this.hostName, this.poll});
+  const WaitingForHostPage({super.key, required this.waiting, this.title, this.hostName, this.poll, this.builder});
+
+  /// Draws the page in place of [WaitingForHostScreen] (the student's pre-join page in its waiting state): the
+  /// state and the cancel / back action; the polling stays here.
+  final Widget Function(BuildContext context, WaitingState state, VoidCallback onCancel)? builder;
 
   /// The `waiting` outcome of the join call (request id, secret, poll interval).
   final JoinOutcome waiting;
@@ -1556,13 +1731,14 @@ class _WaitingForHostPageState extends State<WaitingForHostPage> {
           if (!did) _leave();
         },
         child: Scaffold(
-          backgroundColor: context.colors.background,
-          body: WaitingForHostScreen(
-            state: _state,
-            title: widget.title,
-            hostName: widget.hostName,
-            onCancel: _leave,
-          ),
+          backgroundColor: context.colors.kit.deep,
+          body: widget.builder?.call(context, _state, _leave) ??
+              WaitingForHostScreen(
+                state: _state,
+                title: widget.title,
+                hostName: widget.hostName,
+                onCancel: _leave,
+              ),
         ),
       );
 }
@@ -1584,19 +1760,12 @@ class WaitingForHostScreen extends StatefulWidget {
 }
 
 class _WaitingForHostScreenState extends State<WaitingForHostScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
-
-  /// The measure of the page: a short centred column (about 55 characters a line).
-  static const double _maxWidth = 440;
-
-  /// The plate the rings grow from, and the room they grow into.
-  static const double _plate = AppSpace.xxxl + AppSpace.lg;
-  static const double _stage = _plate + AppSpace.xxxl + AppSpace.xs;
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // The rings say "still waiting"; under Reduce motion they rest as two quiet circles.
+    // The rings say "still waiting"; under Reduce motion they rest.
     syncMotionLoop(context, _pulse, rest: 0.5);
   }
 
@@ -1615,145 +1784,115 @@ class _WaitingForHostScreenState extends State<WaitingForHostScreen> with Single
     final title = (widget.title ?? '').trim();
     final host = (widget.hostName ?? '').trim();
     final headline = waiting
-        ? t('بانتظار المضيف…', 'Waiting for the host…')
+        ? (host.isEmpty
+            ? t('ننتظر أن يُدخلك المضيف', 'Waiting for the host to let you in')
+            : t('ننتظر أن يُدخلك $host', 'Waiting for $host to let you in'))
         : rejected
             ? t('لم يُسمح لك بالدخول', 'You were not let in')
             : t('انتهت مهلة الطلب', 'The request expired');
     final body = waiting
-        ? (host.isEmpty
-            ? t('أُبلغ المضيف بطلبك. ستدخل فور الموافقة.', 'The host was told about you. You will be let in as soon as they approve.')
-            : '${t('أُبلغ', 'We told')} $host ${t('بطلبك. ستدخل فور الموافقة.', 'about you. You will be let in as soon as they approve.')}')
+        ? t('ابقَ هنا، وستدخل فور الموافقة', 'Stay here; you join as soon as you are accepted')
         : rejected
             ? t('لم يقبل المضيف طلب الانضمام هذه المرة.', 'The host did not admit you this time.')
             : t('لم يرد المضيف خلال عشر دقائق. يمكنك طلب الانضمام مرة أخرى.', 'The host did not answer within ten minutes. You can ask to join again.');
-    // Waiting is information (the sky block); a refusal speaks in danger, an expiry in warning.
-    final sky = AppBlockColors.of(context, AppBlockTone.sky);
-    final ink = waiting ? sky.accentInk(c.primary) : appInk(context, rejected ? c.danger : c.warning);
-    final plate = waiting ? sky.surface : (rejected ? c.dangerTint : c.warning.withValues(alpha: c.isDark ? 0.16 : 0.1));
-    final ring = waiting ? appInk(context, c.primary) : ink;
-    final icon = waiting ? Icons.meeting_room_rounded : (rejected ? Icons.block_rounded : Icons.timer_off_rounded);
-
-    return SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _maxWidth),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpace.lg),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(
-                height: _stage,
-                child: Center(
-                  child: AnimatedBuilder(
-                    animation: _pulse,
-                    builder: (_, child) => CustomPaint(
-                      painter: _PulsePainter(progress: waiting ? _pulse.value : 0, color: ring, from: _plate / 2),
-                      child: child,
-                    ),
-                    // A change of state (admitted elsewhere, refused, expired) settles in; the rings stop.
-                    child: AnimatedSwitcher(
+    final phone = MediaQuery.sizeOf(context).width < kPreJoinWideBreakpoint;
+    final avatar = phone ? AppDashSize.avatar + AppSpace.xxs : AppDashSize.avatar + AppSpace.lg;
+    final box = phone ? AppDashSize.courseTile * 0.55 : AppDashSize.ring * 2;
+    final tone = rejected ? c.kit.error : c.kit.warn;
+    // Stu1Learn wait=1 (.l1-pjc on .l1-pj): the deep plum page, a glass card, the host inside spreading rings; a
+    // refusal or an expiry settles into a tinted plate with its icon.
+    final mark = waiting
+        ? AnimatedBuilder(
+            animation: _pulse,
+            builder: (_, _) => LiveWaitRings(
+              name: host.isEmpty ? title : host,
+              avatar: avatar,
+              box: box,
+              progress: motion.off ? null : _pulse.value,
+            ),
+          )
+        : SizedBox.square(
+            dimension: box,
+            child: Center(
+              child: Container(
+                width: avatar,
+                height: avatar,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: tone.color.withValues(alpha: 0.22)),
+                child: Icon(rejected ? Icons.block_rounded : Icons.timer_off_rounded, size: AppIconSize.hero, color: tone.color),
+              ),
+            ),
+          );
+    return AppAreaScope(
+      area: AppArea.learn,
+      child: StudentPreJoinSurface(
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: kStudentPreJoinPanel + AppSpace.xl),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpace.md),
+                child: Container(
+                  padding: phone
+                      ? const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.ml)
+                      : const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.xl - AppSpace.xxs),
+                  decoration: BoxDecoration(
+                    color: c.onHero.withValues(alpha: 0.07),
+                    borderRadius: BorderRadius.circular(AppRadius.block + AppBorder.focus),
+                    border: Border.all(color: c.onHero.withValues(alpha: 0.14), width: AppBorder.hairline),
+                  ),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    AnimatedSwitcher(
                       duration: motion.base,
                       switchInCurve: AppEase.out,
                       switchOutCurve: AppEase.out,
-                      transitionBuilder: (child, a) => FadeTransition(
-                        opacity: a,
-                        child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(a), child: child),
-                      ),
-                      child: Container(
-                        key: ValueKey('waiting_host.${widget.state.name}'),
-                        width: _plate,
-                        height: _plate,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: plate),
-                        child: Icon(icon, size: AppIconSize.hero, color: ink),
-                      ),
+                      child: KeyedSubtree(key: ValueKey('waiting_host.${widget.state.name}'), child: Center(child: mark)),
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpace.md),
-              Text(headline, textAlign: TextAlign.center, style: AppType.headline(context)),
-              if (title.isNotEmpty) ...[
-                const SizedBox(height: AppSpace.xs),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.bodyStrong(context).copyWith(color: c.textMedium),
-                ),
-              ],
-              const SizedBox(height: AppSpace.sm),
-              Text(body, textAlign: TextAlign.center, style: AppType.body(context).copyWith(height: 1.55)),
-              if (waiting) ...[
-                const SizedBox(height: AppSpace.lg),
-                ExcludeSemantics(
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    for (var i = 0; i < 3; i++)
-                      AnimatedBuilder(
-                        animation: _pulse,
-                        builder: (_, _) {
-                          final ph = ((_pulse.value * 3) - i).clamp(0.0, 1.0);
-                          final a = 0.25 + 0.75 * math.sin(ph * math.pi);
-                          return Container(
-                            width: AppSpace.xs,
-                            height: AppSpace.xs,
-                            margin: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: ring.withValues(alpha: a)),
-                          );
-                        },
+                    const SizedBox(height: AppSpace.sm),
+                    Text(headline,
+                        textAlign: TextAlign.center,
+                        style: AppType.headline(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+                    if (title.isNotEmpty) ...[
+                      const SizedBox(height: AppSpace.xxs),
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.bodyStrong(context).copyWith(color: c.kit.warmOnDark),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpace.xs),
+                    Text(body, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.onHeroMuted, height: 1.6)),
+                    const SizedBox(height: AppSpace.md),
+                    if (waiting)
+                      OutlinedButton(
+                        key: const ValueKey('waiting_host.leave'),
+                        onPressed: widget.onCancel,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: c.onHero,
+                          minimumSize: const Size(0, AppTouch.primary),
+                          shape: const StadiumBorder(),
+                          side: BorderSide(color: c.onHero.withValues(alpha: 0.3), width: AppBorder.strong),
+                        ),
+                        child: Text(t('إلغاء', 'Cancel'),
+                            style: AppType.section(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+                      )
+                    else
+                      AppButton.hot(
+                        key: const ValueKey('waiting_host.leave'),
+                        label: t('رجوع', 'Back'),
+                        expand: true,
+                        onPressed: widget.onCancel,
                       ),
                   ]),
                 ),
-              ],
-              const SizedBox(height: AppSpace.xl),
-              if (waiting)
-                AppButton.secondary(
-                  key: const ValueKey('waiting_host.leave'),
-                  label: t('إلغاء', 'Cancel'),
-                  icon: Icons.close_rounded,
-                  expand: true,
-                  onPressed: widget.onCancel,
-                )
-              else
-                AppButton.primary(
-                  key: const ValueKey('waiting_host.leave'),
-                  label: t('رجوع', 'Back'),
-                  icon: Icons.arrow_back_rounded,
-                  expand: true,
-                  onPressed: widget.onCancel,
-                ),
-            ]),
+              ),
+            ),
           ),
         ),
       ),
     );
   }
-}
-
-/// Two rings growing out of the plate (radius [from]) while the request waits.
-class _PulsePainter extends CustomPainter {
-  const _PulsePainter({required this.progress, required this.color, required this.from});
-
-  final double progress;
-  final Color color;
-  final double from;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0) return;
-    final center = Offset(size.width / 2, size.height / 2);
-    for (var k = 0; k < 2; k++) {
-      final p = ((progress + k * 0.5) % 1.0);
-      final r = from + p * from;
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = AppBorder.strong
-        ..color = color.withValues(alpha: (1 - p) * 0.4);
-      canvas.drawCircle(center, r, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PulsePainter old) => old.progress != progress || old.color != color || old.from != from;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

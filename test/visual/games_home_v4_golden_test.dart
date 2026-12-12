@@ -10,6 +10,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show AppTabs, AppTabItem;
+import 'package:flutter_education_app/features/courses/course_filters.dart';
+import 'package:flutter_education_app/features/games/games_models.dart';
+import 'package:flutter_education_app/features/games/games_tab.dart';
 import 'package:flutter_education_app/features/games/learner/games_home_v4.dart';
 import 'package:flutter_education_app/features/games/learner/games_settings_sheet.dart';
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
@@ -65,6 +69,47 @@ void main() {
       await shoot(tester, const Size(1280, 1300), GamesHomeV4View(home: homeOf(band: band), levels: levelsOf(), subjectId: 1, showCoins: true), '${label}_desktop');
     });
   }
+
+  // Stu2Games `view-classic`: the hub stays, the levels card shows the quick games as cover tiles
+  GameSummary game(int id, String engine, String ar, String difficulty, {int stars = 0}) => GameSummary(
+        id: id,
+        key: 'g$id',
+        engine: engine,
+        titleAr: ar,
+        titleEn: ar,
+        difficulty: difficulty,
+        pointsReward: 5,
+        progress: stars == 0 ? null : GameProgress(gameId: id, bestScore: 5, stars: stars, plays: 2),
+        config: const {},
+      );
+  Widget quick() => GamesHomeV4View(
+        home: homeOf(),
+        levels: levelsOf(),
+        subjectId: 1,
+        showCoins: true,
+        onProgress: () {},
+        onWardrobe: () {},
+        onChallenges: () {},
+        onContinue: () {},
+        viewSwitch: AppTabs(expand: true, items: [AppTabItem('المستويات'), AppTabItem('ألعاب سريعة')], index: 1, onChanged: (_) {}),
+        quickGames: GamesBrowseView(
+          filters: CourseFilters.empty,
+          onFilters: (_) {},
+          onDifficulty: (_) {},
+          items: [
+            game(1, 'quiz', 'صيد الإعراب', 'medium', stars: 2),
+            game(2, 'match', 'رتّب الآيات', 'easy', stars: 3),
+            game(3, 'order', 'بالونات البحر', 'easy'),
+            game(4, 'memory', 'الضرب السريع', 'hard', stars: 1),
+          ],
+        ).embed(),
+      );
+  testWidgets('home quick desktop', (tester) async {
+    await shoot(tester, const Size(1280, 1500), quick(), 'quick_desktop');
+  });
+  testWidgets('home quick phone', (tester) async {
+    await shoot(tester, const Size(390, 1700), quick(), 'quick_phone');
+  });
 
   testWidgets('settings phone', (tester) async {
     final rs = [

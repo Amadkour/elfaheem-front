@@ -7,7 +7,11 @@
 //     rootLabel: 'Students',                    // the first breadcrumb
 //     deepLinks: true,                          // `?open=<kind>:<id>` on the list's URL, and opened from it
 //     detailBuilder: (context, ref, scroll) => …, // optional: the page's own detail in the side panel / overlay
+//     pageBuilder: (context, pane) => …,        // optional instead of `list`: the page places the panel itself
 //   )
+//
+// pageBuilder (the admin frame, AdmCourses 022): from 1000 the open panel comes as [pane], a card the page stands beside
+// its list under the hero; below that the panel is a page of its own over the list, with a Back row.
 //
 // Measured on its own width (a page inside a shell is narrower than the window):
 //   >= 1000   the list stays, the panel sits beside it at the END side (left in Arabic), resizable by its handle
@@ -30,6 +34,8 @@ import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/core/routing/web_history.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../app_kit.dart' show AppCard;
+import '../app_buttons.dart' show AppIconButton;
 import '../app_responsive.dart';
 import '../app_shell_nav.dart' show ShellScope;
 import '../app_tokens.dart';
@@ -43,15 +49,19 @@ class MasterDetailScaffold extends StatefulWidget {
   const MasterDetailScaffold({
     super.key,
     required this.controller,
-    required this.list,
+    this.list,
+    this.pageBuilder,
     this.actions,
     this.rootLabel,
     this.deepLinks = false,
     this.detailBuilder,
-  });
+  }) : assert(list != null || pageBuilder != null);
 
   final EntityPanelController controller;
-  final Widget list;
+  final Widget? list;
+
+  /// The page with the panel inside it (see the file header); [pane] is null while nothing is open beside the list.
+  final Widget Function(BuildContext context, Widget? pane)? pageBuilder;
   final EntityActionsBuilder? actions;
   final String? rootLabel;
 
@@ -242,7 +252,8 @@ class _MasterDetailScaffoldState extends State<MasterDetailScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    final list = MasterDetailScope(controller: _c, child: widget.list);
+    final placed = widget.pageBuilder;
+    final list = MasterDetailScope(controller: _c, child: placed == null ? widget.list! : const SizedBox.shrink());
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1),
@@ -284,6 +295,71 @@ class _MasterDetailScaffoldState extends State<MasterDetailScaffold> {
                       }
                     : null,
               );
+
+          if (placed != null) {
+            final beside = mode == EntityPanelMode.inline;
+            final bare = EntityPanel(
+              key: const ValueKey('md.panel'),
+              controller: _c,
+              mode: EntityPanelMode.inline,
+              actions: widget.actions,
+              detailBuilder: widget.detailBuilder,
+              rootLabel: widget.rootLabel,
+              bare: true,
+            );
+            // the pane scrolls on its own, never with the page's list
+            final pane = PrimaryScrollController.none(
+              child: AppCard(
+                key: const ValueKey('md.inline'),
+                padding: EdgeInsets.zero,
+                child: ClipRRect(borderRadius: BorderRadius.circular(AppRadius.cardFor(w)), child: bare),
+              ),
+            );
+            return Stack(children: [
+              Positioned.fill(
+                child: Offstage(
+                  offstage: open && !beside,
+                  child: MasterDetailScope(
+                    controller: _c,
+                    child: Builder(
+                      builder: (context) => placed(
+                          context, open && beside ? _SlideIn(rtl: rtl, duration: motion.base, child: pane) : null),
+                    ),
+                  ),
+                ),
+              ),
+              if (open && !beside)
+                Positioned.fill(
+                  child: Material(
+                    key: const ValueKey('md.phone_page'),
+                    color: c.pinnedBackground,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                        child: Row(children: [
+                          AppIconButton(
+                            key: const ValueKey('md.close'),
+                            icon: Icons.arrow_back_rounded,
+                            tooltip: 'md_back_page'.tr,
+                            onPressed: _c.close,
+                          ),
+                          AppSpace.gapXs,
+                          Expanded(
+                            child: Text(widget.rootLabel ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+                          ),
+                        ]),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(AppSpace.gutter(w), 0, AppSpace.gutter(w), AppSpace.sm),
+                          child: pane,
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+            ]);
+          }
 
           switch (mode) {
             case EntityPanelMode.inline:

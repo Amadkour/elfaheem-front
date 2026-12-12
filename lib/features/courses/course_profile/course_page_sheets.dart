@@ -180,7 +180,7 @@ class _CourseRulesSheetState extends State<CourseRulesSheet> {
         Row(children: [
           Expanded(child: Text(_t('توزيع الدرجات', 'Grade breakdown'), style: AppType.label(context))),
           if (_grades.isNotEmpty)
-            AppTag(total == 100 ? _t('المجموع ١٠٠ ✓', 'Total 100 ✓') : '$total / 100', total == 100 ? c.success : c.danger),
+            AppTag(total == 100 ? _t('المجموع ١٠٠', 'Total 100') : '$total / 100', total == 100 ? c.success : c.danger),
         ]),
         if (_grades.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xs),
@@ -210,7 +210,7 @@ class _CourseRulesSheetState extends State<CourseRulesSheet> {
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: AppButton(
-            label: _t('أضف جزء', 'Add a part'),
+            label: _t('إضافة جزء', 'Add a part'),
             icon: Icons.add_rounded,
             variant: AppButtonVariant.ghost,
             size: AppButtonSize.sm,
@@ -402,17 +402,17 @@ class _CourseSectionsSheetState extends State<CourseSectionsSheet> {
         final locked = _busy || !editable;
         children.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           ClOptionCard(
-            title: _t('أنا أوزّع', 'I assign'),
-            subtitle: _t('تحدد كل طالب بنفسك', 'You place each student yourself'),
+            title: _t('أنا أوزّعهم', 'I assign them'),
+            subtitle: _t('تحدد سكشن كل طالب بنفسك', 'You place each student yourself'),
             selected: !s.studentPicks,
-            onTap: locked || !s.studentPicks ? null : () => _act(() => widget.api.setMode('teacher_assigns'), _t('حُفظ', 'Saved')),
+            onTap: locked || !s.studentPicks ? null : () => _act(() => widget.api.setMode('teacher_assigns'), _t('تم الحفظ', 'Saved')),
           ),
           const SizedBox(height: AppSpace.xs),
           ClOptionCard(
-            title: _t('الطالب يختار مرة', 'Students pick once'),
-            subtitle: _t('وما يقدر يغيّر بعدها', 'And cannot change it afterwards'),
+            title: _t('يختار الطالب مرة واحدة', 'Students pick once'),
+            subtitle: _t('ولا يستطيع التغيير بعدها', 'And cannot change it afterwards'),
             selected: s.studentPicks,
-            onTap: locked || s.studentPicks ? null : () => _act(() => widget.api.setMode('student_picks_once'), _t('حُفظ', 'Saved')),
+            onTap: locked || s.studentPicks ? null : () => _act(() => widget.api.setMode('student_picks_once'), _t('تم الحفظ', 'Saved')),
           ),
         ]));
       }

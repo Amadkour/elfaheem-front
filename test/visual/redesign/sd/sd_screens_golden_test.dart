@@ -1,4 +1,4 @@
-// VISUAL review renders of the S-D screens (redesign phase 2): the student's account page, the store, the teachers
+// VISUAL review renders of the S-D screens (redesign phase 2): the student's More page, the store, the teachers
 // list, Nahw, the parent link code and the rewards, with the CAST.md demo data, at 390x844 and 1360x900, Arabic and
 // English, light, Reduce motion ON. Into test/visual/redesign/sd/goldens/; compared by eye with
 // D:/platform/redesign-ref/ref/student/*Stu2*.
@@ -7,7 +7,12 @@
 @Tags(['visual'])
 library;
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart' show translation;
+import 'package:flutter_education_app/features/org/org_more_entry.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_filters.dart';
@@ -46,42 +51,85 @@ StoreItem _item(int id, String kind, String ar, String en, num gross, int points
 
 void main() {
   late StorageService storage;
-  setUpAll(() async => storage = await kitGoldenSetUp());
-
-  testWidgets('profile', (tester) async {
-    await kitRender(
-      tester,
-      'sd_profile',
-      () => SdArea(
-        area: AppArea.me,
-        child: StudentProfileView(
-          hero: StudentProfileHero(name: sdT('فيصل العنزي', 'Faisal Alanazi'), username: 'faisal.alanazi', onEdit: () {}),
-          shortcuts: [
-            SdShortcut(id: 'g', accent: AppAccent.sun, icon: Icons.workspace_premium_outlined, title: sdT('درجاتي وشهاداتي', 'Marks and certificates'), meta: sdT('شهادتين، ١٨ درجة', '2 certificates, 18 marks'), onTap: () {}),
-            SdShortcut(id: 'w', accent: AppAccent.mint, icon: Icons.account_balance_wallet_outlined, title: sdT('محفظتي', 'My wallet'), meta: sdT('١٬٢٤٠ نقطة', '1,240 points'), onTap: () {}),
-            SdShortcut(id: 'p', accent: AppAccent.sky, icon: Icons.receipt_long_outlined, title: sdT('المدفوعات', 'Payments'), meta: sdT('آخر دفعة ٢٤ نوفمبر', 'Last paid 24 Nov'), onTap: () {}),
-            SdShortcut(id: 'f', accent: AppAccent.pink, icon: Icons.favorite_border_rounded, title: sdT('المفضلة', 'Favourites'), meta: sdT('٧ دورات ومعلمين', '7 courses and teachers'), onTap: () {}),
-          ],
-          menuA: [
-            _row(Icons.public_rounded, 'ملفي العام', 'My public profile', accent: AppAccent.sky),
-            _row(Icons.download_rounded, 'التحميلات', 'Downloads', subAr: '١٢ درس على جوالك', subEn: '12 lessons on your phone', accent: AppAccent.mint),
-            _row(Icons.card_giftcard_rounded, 'مكافآتي', 'My rewards', accent: AppAccent.sun),
-            _row(Icons.link_rounded, 'ربط ولي الأمر', 'Link a parent', subAr: 'أبوك وأمك مربوطين', subEn: 'Both parents linked', accent: AppAccent.grape),
-          ],
-          menuB: [
-            _row(Icons.notifications_none_rounded, 'الإشعارات', 'Notifications', subAr: 'الحصص والاختبارات والرسائل', subEn: 'Classes, exams and messages', accent: AppAccent.pink),
-            _row(Icons.text_fields_rounded, 'العرض والقراءة', 'Display and reading', accent: AppAccent.sky),
-            _row(Icons.verified_user_outlined, 'الأمان والأجهزة', 'Security and devices', accent: AppAccent.mint),
-            _row(Icons.support_agent_rounded, 'المساعدة والدعم', 'Help and support', accent: AppAccent.pink),
-          ],
-          advanced: [_row(Icons.school_outlined, 'بياناتي الدراسية', 'Study details'), _row(Icons.translate_rounded, 'اللغة', 'Language')],
-          exits: [AppSettingsTile(icon: Icons.logout_rounded, label: sdT('تسجيل الخروج', 'Sign out'), danger: true, onTap: () {})],
-        ),
-      ),
-      storage: storage,
-      modes: const [false],
-    );
+  setUpAll(() async {
+    storage = await kitGoldenSetUp();
+    final more = File('docs/v11-home/strings/new_p5m.json');
+    if (more.existsSync()) translation.addAll(jsonDecode(more.readAsStringSync()) as Map<String, dynamic>);
   });
+
+  Future<void> more(WidgetTester tester, String name, OrgMoreState state) => kitRender(
+        tester,
+        name,
+        () => SdArea(
+          area: AppArea.me,
+          child: StudentProfileView(
+            hero: StudentProfileHero(
+              name: sdT('فيصل العنزي', 'Faisal Alanazi'),
+              username: 'faisal.alanazi',
+              role: sdT('طالب', 'Student'),
+              stats: [
+                AppHeroStat(icon: Icons.menu_book_outlined, value: '4', label: sdT('دوراتي', 'My courses')),
+                AppHeroStat(icon: Icons.local_fire_department_outlined, value: '6', label: sdT('أيام متتالية', 'Day streak')),
+                AppHeroStat(icon: Icons.download_rounded, value: '12', label: sdT('دروس محفوظة', 'Saved lessons')),
+              ],
+              onEdit: () {},
+            ),
+            shortcuts: [
+              SdShortcut(id: 'g', accent: AppAccent.sun, icon: Icons.workspace_premium_outlined, title: sdT('درجاتي وشهاداتي', 'Marks and certificates'), meta: sdT('شهادتان، ١٨ درجة', '2 certificates, 18 marks'), onTap: () {}),
+              SdShortcut(id: 'w', accent: AppAccent.mint, icon: Icons.account_balance_wallet_outlined, title: sdT('محفظتي', 'My wallet'), meta: sdT('١٬٢٤٠ نقطة', '1,240 points'), onTap: () {}),
+              SdShortcut(id: 'p', accent: AppAccent.sky, icon: Icons.receipt_long_outlined, title: sdT('المدفوعات', 'Payments'), meta: sdT('آخر دفعة ٢٤ نوفمبر', 'Last paid 24 Nov'), onTap: () {}),
+              SdShortcut(id: 'f', accent: AppAccent.pink, icon: Icons.favorite_border_rounded, title: sdT('المفضلة', 'Favourites'), meta: sdT('٧ دورات ومعلمين', '7 courses and teachers'), onTap: () {}),
+            ],
+            org: OrgMoreCard(
+              state: state,
+              orgName: sdT('جامعة القاهرة', 'Cairo University'),
+              orgIcon: Icons.account_balance_rounded,
+              orgCount: 2,
+              onTap: () {},
+            ),
+            orgProminent: state == OrgMoreState.none,
+            categories: [
+              AppSettingsGroup(id: 'learning', section: 0, title: sdT('تعلّمي', 'My learning'), subtitle: sdT('ملفك وبياناتك الدراسية وتنزيلاتك ومكافآتك', 'Your profile, study details, downloads and rewards'), icon: Icons.auto_stories_outlined, children: [
+                _row(Icons.public_rounded, 'ملفي العام', 'My public profile'),
+                _row(Icons.school_outlined, 'بياناتي الدراسية', 'Study details'),
+                _row(Icons.download_rounded, 'التحميلات', 'Downloads', subAr: '١٢ درساً على جهازك', subEn: '12 lessons on this device'),
+                _row(Icons.card_giftcard_rounded, 'مكافآتي', 'My rewards'),
+              ]),
+              AppSettingsGroup(id: 'talk', section: 0, title: sdT('التواصل والمواعيد', 'Messages and schedule'), subtitle: sdT('محادثاتك وتقويمك وربط وليّ أمرك', 'Your conversations, calendar and parent link'), icon: Icons.forum_outlined, children: [
+                _row(Icons.chat_bubble_outline_rounded, 'الرسائل', 'Messages'),
+                _row(Icons.calendar_month_outlined, 'التقويم', 'Calendar'),
+                _row(Icons.link_rounded, 'ربط وليّ الأمر', 'Link a parent'),
+              ]),
+              AppSettingsGroup(id: 'prefs', section: 1, title: sdT('الإعدادات', 'Settings'), subtitle: sdT('الإشعارات والمظهر واللغة والمساعد', 'Notifications, appearance, language and the assistant'), icon: Icons.tune_rounded, children: [
+                _row(Icons.notifications_none_rounded, 'الإشعارات', 'Notifications'),
+                _row(Icons.translate_rounded, 'اللغة', 'Language'),
+                _row(Icons.dark_mode_outlined, 'الوضع الداكن', 'Dark mode'),
+                _row(Icons.text_fields_rounded, 'العرض والقراءة', 'Display and reading'),
+              ]),
+              AppSettingsGroup(id: 'security', section: 1, title: sdT('الحساب والأمان', 'Account and security'), subtitle: sdT('كلمة المرور وحماية الدخول وحساباتك', 'Your password, sign-in protection and accounts'), icon: Icons.shield_outlined, children: [
+                _row(Icons.verified_user_outlined, 'تغيير كلمة المرور', 'Change password'),
+                _row(Icons.phonelink_lock_outlined, 'التحقق بخطوتين', 'Two-step sign-in'),
+              ]),
+              AppSettingsGroup(id: 'help', section: 2, title: sdT('المساعدة والسياسات', 'Help and policies'), subtitle: sdT('الدعم والسياسات وبياناتك', 'Support, policies and your data'), icon: Icons.help_outline_rounded, children: [
+                _row(Icons.support_agent_rounded, 'الشكاوى والدعم', 'Complaints and support'),
+                _row(Icons.gavel_rounded, 'شروط الخدمة', 'Terms of service'),
+                _row(Icons.privacy_tip_outlined, 'سياسة الخصوصية', 'Privacy policy'),
+                _row(Icons.info_outline_rounded, 'عن التطبيق', 'About'),
+              ]),
+            ],
+            exits: [
+              AppButton.secondary(label: sdT('تسجيل الخروج', 'Sign out'), icon: Icons.logout_rounded, size: AppButtonSize.sm, onPressed: () {}),
+              AppButton.danger(label: sdT('حذف الحساب', 'Delete account'), size: AppButtonSize.sm, dangerOutline: true, onPressed: () {}),
+            ],
+          ),
+        ),
+        storage: storage,
+        langs: const ['ar'],
+        modes: const [false],
+      );
+
+  testWidgets('more', (tester) => more(tester, 'sd_more', OrgMoreState.none));
+  testWidgets('more member', (tester) => more(tester, 'sd_more_member', OrgMoreState.member));
 
   testWidgets('store', (tester) async {
     final items = [

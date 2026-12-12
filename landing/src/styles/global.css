@@ -198,7 +198,7 @@ p {
 }
 .hero__kicker {
   display: inline-block;
-  background: rgba(255, 255, 255, 0.14);
+  background: color-mix(in srgb, var(--k-white) 14%, transparent);
   color: var(--on-hero);
   border-radius: 999px;
   padding: 2px 14px;
@@ -247,10 +247,10 @@ p {
 }
 .sentence select option {
   color: var(--on-gold);
-  background: #fff;
+  background: var(--k-white);
 }
 .sentence select:focus-visible {
-  outline: 3px solid #fff;
+  outline: 3px solid var(--k-white);
   outline-offset: 2px;
 }
 .sentence [hidden] {
@@ -270,10 +270,10 @@ p {
 }
 .hero .btn--ghost {
   color: var(--on-hero);
-  border-color: rgba(255, 255, 255, 0.5);
+  border-color: color-mix(in srgb, var(--k-white) 50%, transparent);
 }
 .hero .btn--ghost:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--k-white) 12%, transparent);
 }
 .hero .btn:not(.btn--ghost) {
   background: var(--gold-soft);

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/features/courses/course_setup.dart';
 import 'package:flutter_education_app/features/courses/course_setup_views.dart';
@@ -100,8 +101,69 @@ void main() {
   });
 
   testWidgets('program kind field: open and locked, no layout error', (tester) async {
-    await expectNoLayoutErrors(tester, () => CourseProgramKindField(value: 'quran', onChanged: (_) {}));
-    await expectNoLayoutErrors(tester, () => CourseProgramKindField(value: 'course', locked: true, onChanged: (_) {}));
+    // the field sits in the scrolling form (three cards stack on a phone)
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: CourseProgramKindField(value: 'quran', onChanged: (_) {})));
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: CourseProgramKindField(value: 'course', locked: true, onChanged: (_) {})));
+  });
+
+  test('home v2: a study subject is a kind of its own and needs a grade; course <-> subject is free', () {
+    expect(CourseSetup.fromJson({'program_kind': 'subject'}).programKind, 'subject');
+    expect(courseProgramKind('subject'), 'subject');
+    expect(courseProgramKind(null), 'course');
+    final p = CourseFormProvider();
+    expect(p.subjectTargetsValid, isTrue, reason: 'a learning course needs no target');
+    p.setProgramKind('subject');
+    expect(p.setupBodyForTest()['program_kind'], 'subject');
+    expect(p.subjectTargetsValid, isFalse, reason: 'a subject with no target');
+    p.toggleTarget(const CourseTarget(stageId: 1));
+    expect(p.subjectTargetsValid, isFalse, reason: 'a whole stage is not a grade');
+    p.toggleTarget(const CourseTarget(stageId: 1, gradeId: 11));
+    expect(p.subjectTargetsValid, isTrue);
+    expect(subjectTargetsOk('course', const []), isTrue);
+    p.markAudienceMissing();
+    expect(p.subjectTargetMissing, isFalse, reason: 'flagged only while the rule fails');
+    p.setProgramKind('course');
+    expect(p.programKind, 'course');
+  });
+
+  testWidgets('kind field (home v2): subject and course cards, Quran only while on; locked closes Quran only', (tester) async {
+    final picked = <String>[];
+    await expectNoLayoutErrors(
+      tester,
+      () => SingleChildScrollView(child: CourseProgramKindField(value: 'subject', onChanged: picked.add)),
+      act: (tester) async {
+        expect(find.byKey(const ValueKey('course_setup.kind.quran')), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('course_setup.kind.course')));
+      },
+    );
+    expect(picked, contains('course'));
+    picked.clear();
+    await expectNoLayoutErrors(
+      tester,
+      () => SingleChildScrollView(child: CourseProgramKindField(value: 'course', quran: false, locked: true, onChanged: picked.add)),
+      act: (tester) async {
+        expect(find.byKey(const ValueKey('course_setup.kind.quran')), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('course_setup.kind.subject')));
+      },
+    );
+    expect(picked, contains('subject'), reason: 'course -> subject stays open with students');
+    picked.clear();
+    await expectNoLayoutErrors(
+      tester,
+      () => SingleChildScrollView(child: CourseProgramKindField(value: 'quran', quran: false, locked: true, onChanged: picked.add)),
+      act: (tester) async {
+        await tester.tap(find.byKey(const ValueKey('course_setup.kind.subject')));
+      },
+    );
+    expect(picked, isEmpty, reason: 'a Quran program with students keeps its type');
+  });
+
+  test('the bilingual text of subject_target_required', () {
+    AppConfig.lang = 'ar';
+    expect(courseSubjectTargetRequiredText(), contains('الصف'));
+    expect(apiErrorText(const ApiException(statusCode: 422, message: 'x', code: 'subject_target_required')), contains('الصف'));
+    AppConfig.lang = 'en';
+    expect(courseSubjectTargetRequiredText(), contains('grade'));
   });
 
   test('the bilingual text of course_area_required', () {
@@ -206,6 +268,27 @@ void main() {
       await _toAudienceStep(tester);
       expect(find.text('Primary'), findsOneWidget);
       expect(find.text('Whole stage'), findsWidgets);
+    });
+
+    testWidgets('create a study subject: no grade stops the step with the inline line; a grade clears it', (tester) async {
+      await _pumpForm(tester);
+      await tester.enterText(find.byType(TextFormField).first, 'Algebra');
+      await _toAudienceStep(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('course_setup.kind.subject')));
+      await tester.tap(find.byKey(const ValueKey('course_setup.kind.subject')));
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('wizard.next')));
+      await tester.tap(find.byKey(const ValueKey('wizard.next')));
+      for (var k = 0; k < 4; k++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byKey(const ValueKey('course_setup.subject_target_missing')), findsOneWidget);
+      expect(find.text('Primary'), findsOneWidget, reason: 'still on the audience step');
+      await tester.ensureVisible(find.text('Primary 1'));
+      await tester.tap(find.text('Primary 1'));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('course_setup.subject_target_missing')), findsNothing);
+      await tester.pump(const Duration(seconds: 4));       // the notice's timer
     });
 
     testWidgets('edit: a failed detail call shows Retry instead of the section; Retry loads it', (tester) async {

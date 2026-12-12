@@ -1,24 +1,27 @@
-// student_exam_detail_screen.dart — Premium redesign (analytics style)
-//
-// Entry gate: shows exam info, score history, then launches quiz.
-// Shows "Try Again" when maxSubmissions allows more rounds.
+// student_exam_detail_screen.dart: the page before a course exam (the older exams), Stu2Exams?screen=consent: the exam in
+// the hero, its figures and the one forward button on the card riding on it, then the best result so far, the countdown
+// of an exam that has not opened, and the facts. Retry shows while attempts are left.
 library;
 
-import 'package:flutter_education_app/core/app_time.dart';
-import 'package:flutter_education_app/design/app_tokens.dart' show AppWidth;
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/design/app_area.dart';
-import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_bidi.dart' show AutoDirText;
+import 'package:flutter_education_app/design/app_motion_kit.dart' show AppDeal;
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/features/exams/exam_consent_screen.dart' show ConsentDeck, ConsentFigures;
+import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/exam_tr.dart';
-import 'package:flutter_education_app/features/exams/legacy/student/exam_ui.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_api.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_frozen_screen.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_provider.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_quiz_screen.dart';
+import 'package:flutter_education_app/utils/widget/base_page.dart';
+import 'package:provider/provider.dart';
 
 class StudentExamDetailScreen extends StatefulWidget {
   final StudentExamListItem exam;
@@ -59,14 +62,13 @@ class _StudentExamDetailScreenState extends State<StudentExamDetailScreen> {
     );
   }
 
-  // Platform / organization timezone and 12h/24h (the server sends UTC).
-  String _fmtDate(DateTime d) => AppTime.dateTime(d);
+  String? _firstName(BuildContext context) {
+    final name = Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.name.trim() ?? '';
+    return name.isEmpty ? null : name.split(RegExp(r'\s+')).first;
+  }
 
-  // the exam area (redesign S-C): the kit hero, the forward button and the area accent
   @override
-  Widget build(BuildContext context) => AppAreaScope(area: AppArea.exam, child: Builder(builder: _buildPage));
-
-  Widget _buildPage(BuildContext context) {
+  Widget build(BuildContext context) {
     final exam = widget.exam;
     if (exam.isFrozen && !exam.isSubmitted) {
       return StudentExamFrozenScreen(
@@ -74,216 +76,141 @@ class _StudentExamDetailScreenState extends State<StudentExamDetailScreen> {
         onBack: () => Navigator.pop(context),
       );
     }
+    return BasePage(
+      appBar: AppHeader(title: t('قبل الاختبار', 'Before the exam')),
+      child: ExamDetailBody(
+        exam: exam,
+        firstName: _firstName(context),
+        starting: _starting,
+        error: _entryError,
+        onStart: _start,
+        onBack: () => Navigator.pop(context),
+        onOpened: () => setState(() {}), // the countdown reached its end: the start button takes its place
+      ),
+    );
+  }
+}
 
+/// The page's body from plain values (the layout harness and the goldens pump it).
+class ExamDetailBody extends StatelessWidget {
+  const ExamDetailBody({super.key, required this.exam, required this.onStart, this.onBack, this.onOpened, this.firstName, this.starting = false, this.error});
+
+  final StudentExamListItem exam;
+  final String? firstName;
+  final bool starting;
+
+  /// Why the exam did not start.
+  final String? error;
+  final VoidCallback onStart;
+  final VoidCallback? onBack;
+
+  /// The start time has come while the page is open.
+  final VoidCallback? onOpened;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     final isDone = exam.isSubmitted;
     final canRetry = exam.canRetry && isDone;
-    final isScheduled =
-        exam.startDate != null && exam.startDate!.isAfter(DateTime.now());
-
-    final Color accent;
-    if (isDone) {
-      accent = exam.passed == true ? c.success : context.colors.danger;
-    } else if (isScheduled) {
-      accent = context.colors.warning;
-    } else {
-      accent = c.primary;
-    }
-
-    final heroColors = isDone || isScheduled
-        ? [Color.lerp(accent, context.colors.heroShade, .35)!, accent]
-        : [context.colors.primaryDark, c.primary];
-
+    final isScheduled = exam.startDate != null && exam.startDate!.isAfter(DateTime.now());
+    final limited = exam.maxSubmissions != null && exam.maxSubmissions! > 0;
     final remaining = exam.computedRemainingSubmissions ?? 0;
+    final description = exam.description?.trim() ?? '';
+    final canStart = !isScheduled && (!isDone || canRetry);
+    final course = exam.courseName?.trim() ?? '';
 
-    return BasePage( useWebCard: true, width: AppWidth.content, child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(children: [
-          // ── Hero ────────────────────────────────────────────────────────
-          ExamHero(
-            colors: heroColors,
-            child: Column(children: [
-              ExamHeroBar(
-                title: exam.courseName ?? tx('exam_exams'),
-                subtitle: tx('exam_n_questions', {'n': exam.questionCount}),
-              ),
-              const SizedBox(height: 22),
-              if (isDone && exam.percentage != null)
-                ExamRing(
-                  value: exam.percentage!,
-                  size: 128,
-                  stroke: 10,
-                  center: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text('${exam.percentage!.toStringAsFixed(0)}%',
-                        style:
-                        examT(30, w: FontWeight.w800, c: context.colors.onHero)),
-                    Text(
-                        exam.passed == true
-                            ? tx('exam_passed_mark')
-                            : tx('exam_failed_mark'),
-                        style: examT(12, c: c.onHeroMuted)),
-                  ]),
-                )
-              else
-                Container(
-                  width: 92,
-                  height: 92,
-                  decoration: BoxDecoration(
-                    color: c.onHero.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: c.onHeroFaint, width: 2),
-                  ),
-                  child: Icon(
-                    isScheduled ? Icons.schedule_rounded : Icons.quiz_rounded,
-                    color: c.onHero,
-                    size: 44,
-                  ),
-                ),
-              const SizedBox(height: 16),
-              Text(exam.name,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: examT(19, w: FontWeight.w800, c: context.colors.onHero, h: 1.4)),
-              if (exam.description != null && exam.description!.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(exam.description!,
-                    textAlign: TextAlign.center,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: examT(12.5, c: c.onHeroMuted, h: 1.6)),
-              ],
-              const SizedBox(height: 18),
-              Row(children: [
-                HeroStat(
-                  icon: Icons.timer_outlined,
-                  color: context.colors.primaryLight,
-                  value: tx('exam_n_minutes', {'n': exam.duration ?? 0}),
-                  label: tx('exam_duration'),
-                ),
-                if (exam.passingScore != null) ...[
-                  const SizedBox(width: 10),
-                  HeroStat(
-                    icon: Icons.star_rounded,
-                    color: context.colors.accent,
-                    value: '${exam.passingScore!.toInt()}%',
-                    label: tx('exam_passing_score'),
-                  ),
-                ],
-                if (exam.totalMarks != null) ...[
-                  const SizedBox(width: 10),
-                  HeroStat(
-                    icon: Icons.grade_rounded,
-                    color: c.success,
-                    value: '${exam.totalMarks!.toInt()}',
-                    label: tx('exam_total_marks'),
-                  ),
-                ],
-              ]),
-            ]),
+    final hero = AppHero(
+      wipe: false,
+      kicker: exam.endDate == null ? null : t('يُغلق ${AppTime.dateTime(exam.endDate!)}', 'Closes ${AppTime.dateTime(exam.endDate!)}'),
+      kickerPill: true,
+      title: exam.name,
+      subtitle: course.isEmpty ? null : course,
+    );
+
+    final ready = AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(
+          isDone && !canRetry
+              ? t('أنهيت هذا الاختبار', 'You finished this exam')
+              : isScheduled
+                  ? t('لم يبدأ الاختبار بعد', 'The exam has not opened yet')
+                  : (firstName == null ? t('هل أنت جاهز؟', 'Ready?') : t('هل أنت جاهز يا $firstName؟', 'Ready, $firstName?')),
+          style: AppType.section(context),
+        ),
+        if (description.isNotEmpty) ...[
+          AppSpace.gapXs,
+          AutoDirText(description, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.7)),
+        ],
+        AppSpace.gapMd,
+        ConsentFigures(questions: exam.questionCount > 0 ? exam.questionCount : null, minutes: exam.duration, attempts: limited ? exam.maxSubmissions : null),
+        if (error != null) ...[
+          AppSpace.gapMd,
+          AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+        ],
+        if (canStart) ...[
+          AppSpace.gapMd,
+          AppBanner(icon: Icons.warning_amber_rounded, color: c.warning, text: tx('exam_start_warning')),
+          AppSpace.gapMd,
+          AppButton.hot(
+            key: const ValueKey('exam.detail.start'),
+            label: isDone ? tx('exam_retry') : tx('exam_start_now'),
+            icon: isDone ? Icons.replay_rounded : Icons.play_arrow_rounded,
+            size: AppButtonSize.lg,
+            expand: true,
+            busy: starting,
+            onPressed: onStart,
           ),
+          AppSpace.gapSm,
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.schedule_rounded, size: AppIconSize.sm, color: c.textMedium),
+            const SizedBox(width: AppSpace.xxs),
+            Flexible(
+              child: Text(
+                  isDone && limited ? appDigits(countText(remaining, ar1: 'بقيت لك محاولة واحدة', ar2: 'بقيت لك محاولتان', arFew: 'بقيت لك {n} محاولات', arMany: 'بقيت لك {n} محاولة', en1: '1 attempt left', en: '{n} attempts left')) : t('يبدأ الوقت لحظة الضغط', 'Your time starts when you tap'),
+                  style: AppType.meta(context)),
+            ),
+          ]),
+        ],
+        if (isDone) ...[
+          AppSpace.gapMd,
+          AppButton.secondary(label: tx('exam_back'), expand: true, onPressed: onBack),
+        ],
+      ]),
+    );
 
-          // ── Body ────────────────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
-            child: Column(children: [
-              if (isDone) ...[
-                _ScoreCard(exam: exam),
-                const SizedBox(height: 16),
-              ],
-              if (isScheduled && !isDone) ...[
-                _CountdownCard(target: exam.startDate!),
-                const SizedBox(height: 16),
-              ],
+    final facts = <(IconData, String, String, AppTone)>[
+      if (exam.passingScore != null) (Icons.star_outline_rounded, tx('exam_passing_score'), appPercent(exam.passingScore!), AppTone.warning),
+      if (exam.totalMarks != null) (Icons.grade_outlined, tx('exam_total_marks'), appDigits('${exam.totalMarks!.toInt()}'), AppTone.info),
+      if (exam.startDate != null) (Icons.schedule_rounded, tx('exam_start_time'), AppTime.dateTime(exam.startDate!), AppTone.success),
+      if (exam.endDate != null)
+        (Icons.hourglass_bottom_rounded, tx('exam_deadline'), AppTime.dateTime(exam.endDate!), exam.isDeadlineFrozen ? AppTone.danger : AppTone.warning),
+      if (limited) ...[
+        (Icons.repeat_rounded, tx('exam_used_attempts'), appDigits(t('${exam.submissionCount} من ${exam.maxSubmissions}', '${exam.submissionCount} of ${exam.maxSubmissions}')), AppTone.brand),
+        (Icons.replay_rounded, tx('exam_remaining_attempts'), appDigits('$remaining'), remaining > 0 ? AppTone.success : AppTone.danger),
+      ],
+    ];
 
-              // Schedule & attempts
-              if (exam.startDate != null ||
-                  exam.endDate != null ||
-                  (exam.maxSubmissions != null && exam.maxSubmissions! > 0))
-                ExamCard(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(children: [
-                    if (exam.startDate != null)
-                      ExamInfoRow(Icons.schedule_rounded,
-                          tx('exam_start_time'), _fmtDate(exam.startDate!), context.colors.warning),
-                    if (exam.endDate != null) ...[
-                      if (exam.startDate != null) const _Gap(),
-                      ExamInfoRow(
-                        Icons.hourglass_bottom_rounded,
-                        tx('exam_deadline'),
-                        _fmtDate(exam.endDate!),
-                        exam.isDeadlineFrozen ? context.colors.danger : context.colors.warning,
-                      ),
-                    ],
-                    if (exam.maxSubmissions != null &&
-                        exam.maxSubmissions! > 0) ...[
-                      if (exam.startDate != null || exam.endDate != null)
-                        const _Gap(),
-                      ExamInfoRow(
-                          Icons.repeat_rounded,
-                          tx('exam_used_attempts'),
-                          '${exam.submissionCount} / ${exam.maxSubmissions}',
-                          context.colors.purple),
-                      const _Gap(),
-                      ExamInfoRow(
-                        Icons.replay_circle_filled_rounded,
-                        tx('exam_remaining_attempts'),
-                        '$remaining',
-                        remaining > 0 ? c.success : context.colors.danger,
-                      ),
-                    ],
-                  ]),
-                ),
-              if (exam.startDate != null ||
-                  exam.endDate != null ||
-                  (exam.maxSubmissions != null && exam.maxSubmissions! > 0))
-                const SizedBox(height: 16),
+    final cards = <Widget>[
+      AppDeal(child: ConsentDeck(child: ready)),
+      if (isScheduled && !isDone) ExamCountdownCard(target: exam.startDate!, onDone: onOpened),
+      if (isDone) ExamBestScoreCard(exam: exam),
+      if (facts.isNotEmpty) AppCard(child: FrozenFacts(rows: facts)),
+    ];
 
-              if (_entryError != null) ...[
-                ExamBanner(
-                    icon: Icons.error_outline_rounded,
-                    color: context.colors.danger,
-                    text: _entryError!),
-                const SizedBox(height: 16),
-              ],
-
-              if ((!isDone && !isScheduled) || canRetry) ...[
-                ExamBanner(
-                    icon: Icons.warning_amber_rounded,
-                    color: context.colors.warning,
-                    text: tx('exam_start_warning')),
-                const SizedBox(height: 18),
-              ],
-
-              if (!isScheduled) ...[
-                if (!isDone)
-                  GradientButton(
-                    loading: _starting,
-                    loader: const SizedBox(
-                        width: 26, height: 26, child: AppLoadingIndicator()),
-                    label: tx('exam_start_now'),
-                    icon: Icons.play_arrow_rounded,
-                    onTap: _start,
-                  )
-                else ...[
-                  if (canRetry) ...[
-                    GradientButton(
-                      loading: _starting,
-                      label: tx('exam_retry'),
-                      icon: Icons.replay_rounded,
-                      color: context.colors.purple,
-                      subtitle: tx('exam_n_attempts_left', {'n': remaining}),
-                      onTap: _start,
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  SoftButton(
-                    label: tx('exam_back'),
-                    onTap: () => Navigator.pop(context),
-                  ),
-                ],
-              ],
-            ]),
+    return AppAreaScope(
+      area: AppArea.exam,
+      child: ExamPageWidth(
+        width: AppWidth.form,
+        builder: (side) => ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
+          AppHeroOverlap(
+            hero: hero,
+            // its own nodes: a page with one button was read (and tapped) as one long button
+            body: Semantics(container: true, explicitChildNodes: true, child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: side),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final (i, w) in cards.indexed) ...[if (i > 0) AppSpace.gapMd, w],
+              ]),
+            )),
           ),
         ]),
       ),
@@ -291,91 +218,70 @@ class _StudentExamDetailScreenState extends State<StudentExamDetailScreen> {
   }
 }
 
-class _Gap extends StatelessWidget {
-  const _Gap();
+/// The best result so far: the ring, the verdict, the marks, how many were answered and how many times it was handed in.
+class ExamBestScoreCard extends StatelessWidget {
+  const ExamBestScoreCard({super.key, required this.exam});
 
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 10),
-    child: Divider(
-        height: 1, color: context.colors.divider.withValues(alpha: 0.6)),
-  );
-}
-
-// ── Score card ────────────────────────────────────────────────────────────────
-
-class _ScoreCard extends StatelessWidget {
   final StudentExamListItem exam;
-  const _ScoreCard({required this.exam});
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final color = exam.passed == true ? c.success : context.colors.danger;
+    final k = context.colors.kit;
+    final ok = exam.passed == true;
     final pct = exam.percentage ?? 0;
-
-    return ExamSectionCard(
-      icon: Icons.emoji_events_rounded,
-      accent: color,
+    final marks = exam.marksObtained ?? 0, total = exam.totalMarks ?? 0;
+    return AppCard(
       title: tx('exam_best_score'),
-      trailing: ExamBadge(
-        exam.passed == true ? tx('exam_passed_mark') : tx('exam_failed_mark'),
-        color,
-      ),
-      child: Column(children: [
-        ExamBar(pct: pct, color: color, height: 9),
-        const SizedBox(height: 14),
-        Row(children: [
-          ExamStatBox('${pct.toStringAsFixed(1)}%', tx('exam_percentage'), color),
-          const SizedBox(width: 10),
-          ExamStatBox(
-            '${exam.marksObtained?.toStringAsFixed(0) ?? 0} / ${exam.totalMarks?.toStringAsFixed(0) ?? 0}',
-            tx('exam_grade'),
-            c.primary,
-          ),
-          const SizedBox(width: 10),
-          ExamStatBox('${exam.answeredCount} / ${exam.questionCount}',
-              tx('exam_you_answered'), context.colors.primary),
-        ]),
-        if (exam.submissionCount > 0) ...[
-          const SizedBox(height: 12),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.repeat_rounded, size: 14, color: c.textMedium),
-            const SizedBox(width: 5),
-            Text(tx('exam_submitted_n_times', {'n': exam.submissionCount}),
-                style: examT(12, c: c.textMedium)),
+      child: Row(children: [
+        AppProgressRing(value: (pct / 100).clamp(0.0, 1.0), size: 88, stroke: AppSpace.xs, tone: ok ? k.ok : k.warmTone, labelStyle: AppType.bodyStrong(context)),
+        const SizedBox(width: AppSpace.md),
+        Expanded(
+          child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            AppStatusBadge(label: ok ? t('نجحت', 'Passed') : t('لم تجتز', 'Not passed'), tone: ok ? AppTone.success : AppTone.warning),
+            AppStatusBadge(label: appDigits(t('${marks.toStringAsFixed(0)} من ${total.toStringAsFixed(0)}', '${marks.toStringAsFixed(0)} of ${total.toStringAsFixed(0)}'))),
+            AppStatusBadge(label: appDigits(t('أجبتَ عن ${exam.answeredCount} من ${exam.questionCount}', '${exam.answeredCount} of ${exam.questionCount} answered'))),
+            if (exam.submissionCount > 0) AppStatusBadge(label: appDigits(countText(exam.submissionCount, ar1: 'سُلّم مرة واحدة', ar2: 'سُلّم مرتين', arFew: 'سُلّم {n} مرات', arMany: 'سُلّم {n} مرة', en1: 'Handed in once', en: 'Handed in {n} times'))),
           ]),
-        ],
+        ),
       ]),
     );
   }
 }
 
-// ── Countdown card ────────────────────────────────────────────────────────────
+/// "Starts in 02 : 14 : 09" until [target], then [onDone] once.
+class ExamCountdownCard extends StatefulWidget {
+  const ExamCountdownCard({super.key, required this.target, this.onDone});
 
-class _CountdownCard extends StatefulWidget {
   final DateTime target;
-  const _CountdownCard({required this.target});
+  final VoidCallback? onDone;
 
   @override
-  State<_CountdownCard> createState() => _CountdownCardState();
+  State<ExamCountdownCard> createState() => _ExamCountdownCardState();
 }
 
-class _CountdownCardState extends State<_CountdownCard> {
+class _ExamCountdownCardState extends State<ExamCountdownCard> {
   late final Timer _timer;
   Duration _remaining = Duration.zero;
 
   @override
   void initState() {
     super.initState();
-    _tick();
+    _remaining = _left();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  Duration _left() {
+    final r = widget.target.difference(DateTime.now());
+    return r.isNegative ? Duration.zero : r;
   }
 
   void _tick() {
     if (!mounted) return;
-    final r = widget.target.difference(DateTime.now());
-    setState(() => _remaining = r.isNegative ? Duration.zero : r);
+    setState(() => _remaining = _left());
+    if (_remaining == Duration.zero) {
+      _timer.cancel();
+      widget.onDone?.call();
+    }
   }
 
   @override
@@ -385,52 +291,33 @@ class _CountdownCardState extends State<_CountdownCard> {
   }
 
   @override
-  Widget build(BuildContext context) => ExamSectionCard(
-    icon: Icons.hourglass_top_rounded,
-    accent: context.colors.warning,
-    title: tx('exam_starts_in'),
-    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      _TimeBox(_remaining.inHours.toString().padLeft(2, '0'),
-          tx('exam_hours')),
-      const _Colon(),
-      _TimeBox((_remaining.inMinutes % 60).toString().padLeft(2, '0'),
-          tx('exam_minutes')),
-      const _Colon(),
-      _TimeBox((_remaining.inSeconds % 60).toString().padLeft(2, '0'),
-          tx('exam_seconds')),
-    ]),
-  );
-}
-
-class _TimeBox extends StatelessWidget {
-  final String value, label;
-  const _TimeBox(this.value, this.label);
-
-  @override
-  Widget build(BuildContext context) => Column(children: [
-    Container(
-      width: 64,
-      height: 64,
-      decoration: BoxDecoration(
-        color: context.colors.warning.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.colors.warning.withValues(alpha: 0.25)),
-      ),
-      child: Center(
-        child: Text(value, style: examT(25, w: FontWeight.w900, c: context.colors.warning)),
-      ),
-    ),
-    const SizedBox(height: 6),
-    Text(label, style: examT(11, c: context.colors.textMedium)),
-  ]);
-}
-
-class _Colon extends StatelessWidget {
-  const _Colon();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 8, right: 8, bottom: 22),
-    child: Text(':', style: examT(26, w: FontWeight.w900, c: context.colors.warning)),
-  );
+  Widget build(BuildContext context) {
+    final tone = context.colors.kit.accent(AppAccent.sun);
+    Widget box(int n, String label) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs, vertical: AppSpace.sm),
+            decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+            child: Column(children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(appDigits('$n'.padLeft(2, '0')),
+                    style: AppType.figureLarge(context).copyWith(color: tone.ink, fontFeatures: const [FontFeature.tabularFigures()])),
+              ),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone.ink)),
+            ]),
+          ),
+        );
+    final days = _remaining.inDays;
+    return AppCard(
+      title: tx('exam_starts_in'),
+      child: Row(children: [
+        if (days > 0) ...[box(days, t('يوم', 'days')), const SizedBox(width: AppSpace.sm)],
+        box(_remaining.inHours % 24, tx('exam_hours')),
+        const SizedBox(width: AppSpace.sm),
+        box(_remaining.inMinutes % 60, tx('exam_minutes')),
+        const SizedBox(width: AppSpace.sm),
+        box(_remaining.inSeconds % 60, tx('exam_seconds')),
+      ]),
+    );
+  }
 }

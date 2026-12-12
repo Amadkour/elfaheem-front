@@ -25,8 +25,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly;
+
+import '../adm_frame.dart' show AdmSquare;
 
 /// The hero's figures of a people list ([role] `student` or `teacher`).
 class AdmUserCounts extends ChangeNotifier {
@@ -98,7 +101,7 @@ class AdmAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final tone = c.kit.accent(_accents[seed.abs() % _accents.length]);
-    final initial = name.trim().isEmpty ? '?' : name.trim().replaceFirst(RegExp(r'^(أ\.|د\.|م\.)\s*'), '').characters.first;
+    final initial = name.trim().isEmpty ? '?' : name.withoutTitle.characters.first;
     final fallback = Container(
       width: size,
       height: size,
@@ -258,7 +261,10 @@ class AdmFiltersChip extends StatelessWidget {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(icon ?? Icons.filter_alt_outlined, size: AppIconSize.sm, color: c.textDark),
                   const SizedBox(width: AppSpace.xxs + AppSpace.xxs / 2),
-                  Text(label, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                  Flexible(
+                    child: Text(label,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                  ),
                   if (count > 0) ...[
                     const SizedBox(width: AppSpace.xs),
                     Container(
@@ -266,7 +272,7 @@ class AdmFiltersChip extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: role.ink, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                      child: Text('$count',
+                      child: Text(appNumber(count),
                           style: AppType.overline(context).copyWith(color: c.isDark ? c.textDark : c.onHero, fontWeight: FontWeight.w700)),
                     ),
                   ],
@@ -282,13 +288,16 @@ class AdmFiltersChip extends StatelessWidget {
 
 /// A label over its value in a soft box.
 class AdmFact extends StatelessWidget {
-  const AdmFact({super.key, required this.label, required this.value, this.ltr = false, this.plain = false});
+  const AdmFact({super.key, required this.label, required this.value, this.ltr = false, this.plain = false, this.whole = false});
 
   final String label, value;
   final bool ltr;
 
   /// On the card colour (inside a tinted block) instead of the soft fill.
   final bool plain;
+
+  /// A sentence (a source, a reason): every line of it, not the first one.
+  final bool whole;
 
   @override
   Widget build(BuildContext context) {
@@ -304,8 +313,8 @@ class AdmFact extends StatelessWidget {
         Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
         Text(
           value.isEmpty ? '—' : value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          maxLines: whole ? null : 1,
+          overflow: whole ? null : TextOverflow.ellipsis,
           textDirection: ltr ? TextDirection.ltr : null,
           style: AppType.bodyStrong(context),
         ),
@@ -314,16 +323,18 @@ class AdmFact extends StatelessWidget {
   }
 }
 
-/// [AdmFact]s two per row (one under 280 px).
+/// [AdmFact]s two per row (one under 280 px), or [columns] when there is room.
 class AdmFactGrid extends StatelessWidget {
-  const AdmFactGrid({super.key, required this.facts});
+  const AdmFactGrid({super.key, required this.facts, this.columns = 2});
 
   final List<AdmFact> facts;
+  final int columns;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final two = box.maxWidth >= AppWidth.chip * 1.75;
-        final w = two ? (box.maxWidth - AppSpace.xs) / 2 : box.maxWidth;
+        final n = !two ? 1 : (columns > 2 && box.maxWidth >= AppWidth.strip ? columns : 2);
+        final w = ((box.maxWidth - AppSpace.xs * (n - 1)) / n).floorToDouble();
         return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final f in facts) SizedBox(width: w, child: f),
         ]);
@@ -344,11 +355,11 @@ class AdmSecHeading extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.xxs),
       child: Row(children: [
-        Expanded(child: Text(title, style: AppType.section(context), maxLines: 1, overflow: TextOverflow.ellipsis)),
+        Expanded(flex: 3, child: Text(title, style: AppType.section(context), maxLines: 1, overflow: TextOverflow.ellipsis)),
         if (n != null) ...[
           AppSpace.gapXs,
-          Flexible(
-            flex: 2,
+          Expanded(
+            flex: 3,
             child: Text(n, maxLines: 2, textAlign: TextAlign.end, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
           ),
         ],
@@ -361,12 +372,12 @@ class AdmSecHeading extends StatelessWidget {
 /// One line of a detail list: a glyph box, a title and a line under it, something at the end; a dashed rule under
 /// it unless [last].
 class AdmListLine extends StatelessWidget {
-  const AdmListLine({super.key, required this.title, this.line, this.icon, this.trailing, this.last = false, this.tone});
+  const AdmListLine({super.key, required this.title, this.line, this.icon, this.leading, this.trailing, this.last = false, this.tone});
 
   final String title;
   final String? line;
   final IconData? icon;
-  final Widget? trailing;
+  final Widget? leading, trailing;
   final bool last;
   final KitTone? tone;
 
@@ -381,6 +392,7 @@ class AdmListLine extends StatelessWidget {
         border: last ? null : Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline)),
       ),
       child: Row(children: [
+        if (leading != null) ...[leading!, AppSpace.gapSm],
         if (icon != null) ...[
           Container(
             width: AppIconSize.xl,
@@ -544,11 +556,7 @@ class AdmSheetHead extends StatelessWidget {
         ),
         AppSpace.gapSm,
         Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
-        AppIconButton(
-          icon: Icons.close_rounded,
-          tooltip: 'close'.tr,
-          onPressed: onClose ?? () => Navigator.of(context).maybePop(),
-        ),
+        AdmSquare(icon: Icons.close_rounded, label: 'close'.tr, onTap: onClose ?? () => Navigator.of(context).maybePop()),
       ]),
     );
   }

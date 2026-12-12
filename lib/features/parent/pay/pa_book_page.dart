@@ -26,7 +26,10 @@ import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import '../pa_kit.dart';
+import '../parent_pulse_widgets.dart' show parentSubjectIcon;
+import 'pa_payments_page.dart' show paCurrency;
 import '../parent_link_providers.dart';
+import 'package:flutter_education_app/core/plural.dart';
 
 bool paBookingOn() => !AppConfig.disableList.contains('booking');
 
@@ -50,6 +53,23 @@ class _ParentBookPageState extends State<ParentBookPage> {
   String? _catalogFor;
   Map<String, dynamic>? _options;
   bool _optionsLoading = false;
+
+  /// What each subject card says, per child and grade (GET /booking/subjects): null while loading or not sent.
+  Map<int, PaBookSubject>? _facts;
+  String? _factsFor;
+
+  Future<void> _loadFacts(int childId, int gradeId) async {
+    final key = '$childId/$gradeId';
+    if (key == _factsFor) return;
+    _factsFor = key;
+    _facts = null;
+    try {
+      final r = await _api.get('/api/v1/booking/subjects', queryParams: {'grade_id': gradeId, 'student_id': childId});
+      if (mounted && _factsFor == key) setState(() => _facts = PaBookSubject.listOf(r));
+    } catch (_) {
+      // the cards stay with their names only
+    }
+  }
 
   @override
   void initState() {
@@ -129,6 +149,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
     final row = kids.where((k) => (k['id'] as num).toInt() == _child).firstOrNull;
     final gradeId = (row?['grade_id'] as num?)?.toInt();
     if (row != null) _loadCatalog(row['curriculum_country_code'] as String? ?? row['country_code'] as String?);
+    if (row != null && gradeId != null) _loadFacts(_child!, gradeId);
     final subjects = _catalog == null ? null : (gradeId == null ? _catalog!.subjects : _catalog!.subjectsOf(gradeId));
     final grade = '${row?['grade_name'] ?? ''}';
     final c = context.colors;
@@ -138,18 +159,20 @@ class _ParentBookPageState extends State<ParentBookPage> {
       title: 'pa_book_who'.tr,
       child: kids.isEmpty
           ? (p == null || !p.loadedOnce ? const AppListSkeleton(items: 1, padding: EdgeInsets.zero) : Text('pl_no_children'.tr))
-          : Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
+          : _picks(context, phone: 3, children: [
               for (final k in kids)
                 _PickCard(
                   key: ValueKey('pa.book.kid.${k['id']}'),
                   selected: (k['id'] as num).toInt() == _child,
+                  tone: paKidTone(context, (k['id'] as num).toInt()),
+                  centre: true,
                   onTap: () => setState(() {
                     _child = (k['id'] as num).toInt();
                     _subject = null;
                     _options = null;
                   }),
                   child: Column(children: [
-                    PaKidAvatar(id: (k['id'] as num).toInt(), name: '${k['name']}', size: AppDashSize.avatarSm),
+                    PaKidAvatar(id: (k['id'] as num).toInt(), name: '${k['name']}', size: paWide(context) ? AppSpace.xxxl : AppTouch.min),
                     const SizedBox(height: AppSpace.xs),
                     Text('${k['name']}', textAlign: TextAlign.center, maxLines: 2, style: AppType.tileTitle(context)),
                     if ('${k['grade_name'] ?? ''}'.isNotEmpty)
@@ -162,36 +185,69 @@ class _ParentBookPageState extends State<ParentBookPage> {
         ? null
         : AppCard(
             title: 'pa_book_which'.tr,
-            action: grade.isEmpty ? null : Text(paFmt('pa_book_grade_subjects', {'grade': grade}), style: AppType.meta(context)),
+            action: grade.isEmpty ? null : PaCardHint(paFmt('pa_book_grade_subjects', {'grade': grade})),
             child: subjects == null
                 ? const AppListSkeleton(items: 2, padding: EdgeInsets.zero)
                 : subjects.isEmpty
                     ? Text('pa_book_no_subjects'.tr, style: AppType.body(context))
-                    : Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
+                    : _picks(context, phone: 2, children: [
                         for (final s in subjects)
                           _PickCard(
                             key: ValueKey('pa.book.subject.${s.id}'),
                             selected: s.id == _subject,
-                            onTap: () {
+                            onTap: _facts?[s.id]?.taken == true ? null : () {
                               setState(() => _subject = s.id);
                               _loadOptions(s.id, gradeId);
                             },
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              AppIconBox(icon: Icons.menu_book_rounded, tone: subjectColors(context, s.key).tone),
+                              paIconBox(parentSubjectIcon(s.name), tone: subjectColors(context, s.key).tone),
                               const SizedBox(height: AppSpace.xs),
                               Text(s.name, maxLines: 2, style: AppType.tileTitle(context)),
+                              if (_facts case final Map<int, PaBookSubject> f) ..._subjectFacts(context, f[s.id]),
                             ]),
                           ),
                       ]),
           );
-    final offer = _subject == null
-        ? null
-        : AppCard(
-            title: 'pa_book_offer'.tr,
-            child: _optionsLoading
-                ? const AppListSkeleton(items: 1, padding: EdgeInsets.zero)
-                : _offer(context, _options),
-          );
+    final subject = _catalog?.subjects.where((x) => x.id == _subject).firstOrNull;
+    final from = _fromPrice(_options);
+    // Pa2Pay `.sum`: the picked child, the subject, "starts from", the offer, then the way on
+    final summary = AppCard(
+      title: 'pa2_book_summary'.tr,
+      child: PaStack(gap: AppSpace.sm, children: [
+        if (row != null)
+          Container(
+            padding: const EdgeInsets.all(AppSpace.xs),
+            decoration: BoxDecoration(color: c.kit.well, borderRadius: BorderRadius.circular(AppRadius.tile)),
+            child: Row(children: [
+              PaKidAvatar(id: _child!, name: '${row['name']}', size: AppDashSize.glyph),
+              const SizedBox(width: AppSpace.xs),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${row['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+                  if (grade.isNotEmpty) Text(grade, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                ]),
+              ),
+            ]),
+          ),
+        if (subject == null)
+          Text('pa2_book_pick'.tr, style: AppType.meta(context).copyWith(color: c.textMedium))
+        else ...[
+          _SumRow(label: 'pa2_book_subject'.tr, value: subject.name),
+          if (from != null) _SumRow(label: 'pa2_book_from'.tr, value: from, strong: true),
+          if (_optionsLoading) const AppListSkeleton(items: 1, padding: EdgeInsets.zero) else _offer(context, _options),
+        ],
+        AppButton.primary(
+          key: const ValueKey('pa.book.next'),
+          label: 'pa_book_next'.tr,
+          expand: true,
+          onPressed: row == null || gradeId == null || _subject == null || _options == null
+              ? null
+              : () => _book(childId: _child!, childName: '${row['name'] ?? ''}', gradeId: gradeId, grade: grade),
+        ),
+        Text('ow_pa_book_note'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
+      ]),
+    );
+    final main = PaStack(children: [who, ?which]);
     return BasePage(
       appBar: ScreenAppBar(title: 'pa_book_for_child'.tr, actions: paBarTools(context)),
       child: Column(children: [
@@ -203,24 +259,66 @@ class _ParentBookPageState extends State<ParentBookPage> {
         Expanded(
           child: PaHeroPage(
             hero: hero,
-            body: PaStack(children: [
-              who,
-              ?which,
-              ?offer,
-              AppButton.hot(
-                key: const ValueKey('pa.book.next'),
-                label: 'pa_book_next'.tr,
-                expand: true,
-                onPressed: row == null || gradeId == null || _subject == null || _options == null
-                    ? null
-                    : () => _book(childId: _child!, childName: '${row['name'] ?? ''}', gradeId: gradeId, grade: grade),
-              ),
-              Text('ow_pa_book_note'.tr, textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: c.textMedium)),
-            ]),
+            // a wide screen: the choices at the start, the summary at the end (Pa2Pay `.two`); a phone stacks them
+            body: paWide(context)
+                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: main),
+                    const SizedBox(width: AppSpace.md),
+                    SizedBox(width: AppWidth.form.max * .6, child: summary),
+                  ])
+                : PaStack(children: [main, summary]),
           ),
         ),
       ]),
     );
+  }
+
+  /// The teachers of a subject's card and its tag: "from 450 EGP", "enrolled", or no teacher now.
+  List<Widget> _subjectFacts(BuildContext context, PaBookSubject? f) {
+    final String tag;
+    if (f?.taken == true) {
+      tag = 'w3_book_taken'.tr;
+    } else if (f == null || f.teachers == 0) {
+      tag = 'w3_book_none'.tr;
+    } else if (f.fromPrice case final num p) {
+      tag = paFmt('pa_from_price', {'p': appDigits('${p.round()}'), 'c': paCurrency(f.currency)});
+    } else {
+      tag = '';
+    }
+    final open = f != null && !f.taken && f.teachers > 0;
+    return [
+      if (f != null && f.teachers > 0)
+        Text(
+          countText(f.teachers, ar1: 'معلم واحد', ar2: 'معلمان', arFew: '{n} معلمين', arMany: '{n} معلمًا', en1: '1 teacher', en: '{n} teachers'),
+          style: AppType.meta(context),
+        ),
+      if (tag.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.xs),
+        AppStatusBadge(label: tag, tone: open ? AppTone.success : AppTone.neutral, dense: true),
+      ],
+    ];
+  }
+
+  /// Three equal cards in a row ([phone] on a phone; one fewer on large text).
+  Widget _picks(BuildContext context, {required int phone, required List<Widget> children}) {
+    final wide = paWide(context);
+    final big = MediaQuery.textScalerOf(context).scale(1) > 1.2 || MediaQuery.sizeOf(context).width < 360;
+    return PaGrid(columns: wide ? 3 : (big ? 1 : phone), gap: AppSpace.xs, children: children);
+  }
+
+  /// The lowest price of the offer ("from ..."), or null when the server sent none.
+  String? _fromPrice(Map<String, dynamic>? o) {
+    if (o == null) return null;
+    final modes = [for (final m in (o['modes'] as List? ?? const [])) if (m is Map && m['available'] == true) '${m['key']}'];
+    final vals = <num>[
+      for (final k in (o['kinds'] as List? ?? const []))
+        if (k is Map && k['available'] == true)
+          for (final m in modes)
+            if ((k['prices'] as Map?)?[m] is num) (k['prices'] as Map)[m] as num,
+    ];
+    if (vals.isEmpty) return null;
+    final min = vals.reduce((a, b) => a < b ? a : b);
+    return paFmt('pa_from_price', {'p': appDigits('${min.round()}'), 'c': paCurrency('${o['currency'] ?? ''}')});
   }
 
   Widget _offer(BuildContext context, Map<String, dynamic>? o) {
@@ -233,7 +331,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
       final vals = [for (final m in modes) if (prices[m] is num) prices[m] as num];
       if (vals.isEmpty) return '—';
       final min = vals.reduce((a, b) => a < b ? a : b);
-      return paFmt('pa_from_price', {'p': appDigits('${min.round()}'), 'c': currency});
+      return paFmt('pa_from_price', {'p': appDigits('${min.round()}'), 'c': paCurrency(currency)});
     }
 
     return PaStack(gap: AppSpace.sm, children: [
@@ -253,46 +351,101 @@ class _ParentBookPageState extends State<ParentBookPage> {
   }
 }
 
+/// A subject's card facts (GET /booking/subjects); a subject the answer does not list has no teacher now.
+class PaBookSubject {
+  const PaBookSubject({this.taken = false, this.teachers = 0, this.fromPrice, this.currency = ''});
+
+  final bool taken;
+  final int teachers;
+  final num? fromPrice;
+  final String currency;
+
+  static Map<int, PaBookSubject>? listOf(Object? r) {
+    if (r is! Map || r['items'] is! List) return null;
+    return {
+      for (final x in r['items'] as List)
+        if (x is Map && x['subject_id'] is num)
+          (x['subject_id'] as num).toInt(): PaBookSubject(
+            taken: x['taken'] == true,
+            teachers: (x['teachers'] as num?)?.toInt() ?? 0,
+            fromPrice: x['from_price'] as num?,
+            currency: '${x['currency'] ?? ''}',
+          ),
+    };
+  }
+}
+
 /// A selectable card (a child, a subject) with the check at its top corner.
 class _PickCard extends StatelessWidget {
-  const _PickCard({super.key, required this.selected, required this.onTap, required this.child});
+  const _PickCard({super.key, required this.selected, required this.onTap, required this.child, this.tone, this.centre = false});
 
   final bool selected;
-  final VoidCallback onTap;
-  final Widget child;
 
-  static const double _width = 148;
+  /// A child's card centres its avatar and name; a subject's starts at the start.
+  final bool centre;
+
+  /// A child's own colour for the outline (null = the page's accent).
+  final KitTone? tone;
+
+  /// Null: shown faded, cannot be picked.
+  final VoidCallback? onTap;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
-    return Semantics(
+    final edge = tone?.color ?? set.a;
+    return Opacity(
+      opacity: onTap == null ? .6 : 1,
+      child: Semantics(
       button: true,
+      enabled: onTap != null,
       selected: selected,
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.tile),
         onTap: onTap,
         child: Container(
-          width: _width,
-          padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
-            gradient: selected ? LinearGradient(colors: [c.cardBg, set.tint]) : null,
+            gradient: selected ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [tone?.tint ?? set.tint, c.cardBg]) : null,
             color: selected ? null : c.cardBg,
             borderRadius: BorderRadius.circular(AppRadius.tile),
-            border: Border.all(color: selected ? set.a : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
+            border: Border.all(color: selected ? edge : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
           ),
           child: Stack(children: [
-            Center(child: child),
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: centre ? AppSpace.xxs : AppSpace.sm),
+              child: Align(alignment: centre ? Alignment.topCenter : AlignmentDirectional.topStart, child: child),
+            ),
             PositionedDirectional(
-              top: 0,
-              start: 0,
+              top: AppSpace.xs,
+              end: AppSpace.xs,
               child: Icon(selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                  size: AppIconSize.md, color: selected ? set.a : c.kit.line),
+                  size: AppIconSize.md, color: selected ? edge : c.kit.line),
             ),
           ]),
         ),
-      ),
+      )),
     );
+  }
+}
+
+/// One label / value line of the booking summary.
+class _SumRow extends StatelessWidget {
+  const _SumRow({required this.label, required this.value, this.strong = false});
+
+  final String label, value;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      Expanded(child: Text(label, style: AppType.meta(context))),
+      const SizedBox(width: AppSpace.xs),
+      Flexible(
+        child: Text(value,
+            textAlign: TextAlign.end, style: strong ? AppType.tileTitle(context) : AppType.row(context)),
+      ),
+    ]);
   }
 }

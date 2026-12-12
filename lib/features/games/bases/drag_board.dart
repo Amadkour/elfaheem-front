@@ -15,6 +15,9 @@
 //                    light haptic), the hovered slot glows and swells, a drop snaps in with a spring. A tap on a tray
 //                    piece calls `onTapToken` (the template places it in the next open slot): the same board works
 //                    with a mouse, a keyboard, a screen reader and a finger that does not drag.
+//   Keys (stage_keys.dart)  1-9 press the piece of that place in the tray; while a piece is picked (`DragToken.picked`) they
+//                    press the places instead (with `onTapSlot`), and the mark goes there and back by itself. The arrows
+//                    follow the screen, so ← is the left in an Arabic line too.
 //
 // Wrong drop: the template sets the slot `wrong` and bumps `shakeSlot`; the board shakes the slot (calm round: a soft
 // amber, no shake). Right: `correct` slot, the token pops in.
@@ -28,12 +31,13 @@ import 'package:flutter_education_app/design/app_motion_kit.dart' show appMotion
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
+import 'stage_keys.dart';
 import 'stage_kit.dart';
 
 enum DragSlotState { open, correct, wrong, fixed, hint }
 
 class DragToken {
-  const DragToken({required this.id, required this.text, this.quran = false, this.used = false, this.hint = false, this.image});
+  const DragToken({required this.id, required this.text, this.quran = false, this.used = false, this.hint = false, this.picked = false, this.image});
   final int id;
   final String text;
   final bool quran;
@@ -46,6 +50,9 @@ class DragToken {
 
   /// The token the hint points at.
   final bool hint;
+
+  /// Picked by a tap or a key: the next press on a place puts it there. Drawn like [hint].
+  final bool picked;
 }
 
 class DragSlotData {
@@ -77,6 +84,9 @@ class DragSlotData {
   final int? number;
 
   bool get full => tokens.length >= capacity;
+
+  /// A piece can be put here.
+  bool get takes => state != DragSlotState.fixed && !full;
 }
 
 enum DragBoardLayout { line, buckets, board }
@@ -118,7 +128,7 @@ class _BoardImages extends InheritedWidget {
 /// The side of a piece's picture and of a bucket's picture.
 const double _kPieceImage = AppTouch.primary + AppSpace.md, _kBucketImage = AppTouch.min;
 
-class DragBoard extends StatelessWidget {
+class DragBoard extends StatefulWidget {
   const DragBoard({
     super.key,
     required this.theme,
@@ -171,8 +181,36 @@ class DragBoard extends StatelessWidget {
   final TextDirection? textDirection;
   final bool silent;
 
+  /// The piece picked now, or -1.
+  int get pickedId => tray.where((t) => t.picked && !t.used).firstOrNull?.id ?? -1;
+
+  @override
+  State<DragBoard> createState() => _DragBoardState();
+}
+
+class _DragBoardState extends State<DragBoard> {
+  @override
+  void didUpdateWidget(DragBoard old) {
+    super.didUpdateWidget(old);
+    final keys = StageKeys.maybeOf(context);
+    if (keys == null || !keys.byKey) return;
+    // a piece was picked: on to the places; it was put down: back to the tray
+    if (old.pickedId != widget.pickedId) {
+      keys.markFirst();
+      return;
+    }
+    bool gone(List<DragToken> l, int id) => l.any((t) => t.id == id && t.used);
+    if (widget.tray.any((t) => t.used && !gone(old.tray, t.id))) {
+      // the marked piece left the tray (it was placed straight away): the mark goes to the next one
+      keys.markNext();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final DragBoard(:theme, :slots, :layout, :shakeSlot, :shakeNonce, :onDrop, :silent, :boardImage, :boardAspect, :bucketColumns) = widget;
+    final DragBoard(:onTapSlot, :slotBuilder, :tray, :onTapToken, :tokenBuilder, :imageBuilder, :textDirection) = widget;
+    final picked = widget.pickedId >= 0;
     final sf = StageSurface(theme, context);
     final area = _SlotArea(
       sf: sf,
@@ -186,9 +224,10 @@ class DragBoard extends StatelessWidget {
       boardAspect: boardAspect,
       bucketColumns: bucketColumns,
       onTapSlot: onTapSlot,
+      picked: picked,
       slotBuilder: slotBuilder,
     );
-    final tr = _Tray(sf: sf, tray: tray, onTapToken: onTapToken, silent: silent, tokenBuilder: tokenBuilder);
+    final tr = _Tray(sf: sf, tray: tray, numbered: !picked, onTapToken: onTapToken, silent: silent, tokenBuilder: tokenBuilder);
     final Widget body = layout == DragBoardLayout.board
         ? LayoutBuilder(builder: (context, box) {
             // a wide screen: the picture and the tray side by side, not a stretched phone
@@ -203,7 +242,7 @@ class DragBoard extends StatelessWidget {
           })
         : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [area, AppSpace.gapLg, tr]);
     final board = _BoardImages(builder: imageBuilder ?? _networkImage, child: body);
-    return textDirection == null ? board : Directionality(textDirection: textDirection!, child: board);
+    return textDirection == null ? board : Directionality(textDirection: textDirection, child: board);
   }
 }
 
@@ -303,9 +342,12 @@ class _SnapIn extends StatelessWidget {
 // ── the tray ──────────────────────────────────────────────────────────────────
 
 class _Tray extends StatelessWidget {
-  const _Tray({required this.sf, required this.tray, required this.onTapToken, required this.silent, this.tokenBuilder});
+  const _Tray({required this.sf, required this.tray, required this.numbered, required this.onTapToken, required this.silent, this.tokenBuilder});
   final DragTokenBuilder? tokenBuilder;
   final StageSurface sf;
+
+  /// The number keys press the pieces (not while one is picked).
+  final bool numbered;
   final List<DragToken> tray;
   final ValueChanged<int>? onTapToken;
   final bool silent;
@@ -325,12 +367,12 @@ class _Tray extends StatelessWidget {
           spacing: AppSpace.sm,
           runSpacing: AppSpace.md,
           children: [
-            for (final tk in tray)
+            for (final (i, tk) in tray.indexed)
               KeyedSubtree(
                 key: ValueKey('tray-${tk.id}'),
                 child: tk.used
                     ? Opacity(opacity: 0.0, child: tokenBuilder != null ? tokenBuilder!(context, tk, false) : _Chip(sf: sf, token: tk, maxWidth: maxW))
-                    : _TrayToken(sf: sf, token: tk, maxWidth: maxW, onTap: onTapToken, silent: silent, builder: tokenBuilder),
+                    : _TrayToken(sf: sf, token: tk, digit: numbered ? i + 1 : null, maxWidth: maxW, onTap: onTapToken, silent: silent, builder: tokenBuilder),
               ),
           ],
         ),
@@ -340,7 +382,8 @@ class _Tray extends StatelessWidget {
 }
 
 class _TrayToken extends StatefulWidget {
-  const _TrayToken({required this.sf, required this.token, required this.onTap, required this.silent, this.maxWidth, this.builder});
+  const _TrayToken({required this.sf, required this.token, required this.onTap, required this.silent, this.maxWidth, this.builder, this.digit});
+  final int? digit;
   final DragTokenBuilder? builder;
   final StageSurface sf;
   final DragToken token;
@@ -361,7 +404,7 @@ class _TrayTokenState extends State<_TrayToken> {
     final tk = widget.token;
     final pic = _BoardImages.picture(context, tk.image, _kPieceImage, sf.radius - 8);
     final custom = widget.builder;
-    final chip = custom != null ? custom(context, tk, false) : _Chip(sf: sf, token: tk, state: tk.hint ? StageTileState.hint : StageTileState.idle, maxWidth: widget.maxWidth, picture: pic);
+    final chip = custom != null ? custom(context, tk, false) : _Chip(sf: sf, token: tk, state: tk.hint || tk.picked ? StageTileState.hint : StageTileState.idle, maxWidth: widget.maxWidth, picture: pic);
     final pressed = AnimatedScale(
       scale: _down ? 0.95 : 1,
       duration: Duration(milliseconds: appMotionOff(context) ? 0 : 90),
@@ -370,6 +413,7 @@ class _TrayTokenState extends State<_TrayToken> {
     );
     return Semantics(
       button: true,
+      selected: tk.picked,
       label: tk.text,
       image: tk.image != null,
       child: Draggable<int>(
@@ -395,7 +439,12 @@ class _TrayTokenState extends State<_TrayToken> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap == null ? null : () => widget.onTap!(tk.id),
-            child: pressed,
+            child: StageFocus(
+              onTap: widget.onTap == null ? null : () => widget.onTap!(tk.id),
+              digit: widget.digit,
+              radius: sf.radius - AppSpace.xxs,
+              child: pressed,
+            ),
           ),
         ),
       ),
@@ -419,7 +468,11 @@ class _SlotArea extends StatelessWidget {
     this.bucketColumns,
     this.onTapSlot,
     this.slotBuilder,
+    this.picked = false,
   });
+
+  /// A piece is picked: the keyboard reaches the places.
+  final bool picked;
   final DragSlotBuilder? slotBuilder;
   final ValueChanged<int>? onTapSlot;
   final String? boardImage;
@@ -436,10 +489,11 @@ class _SlotArea extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
       final maxW = box.maxWidth.isFinite ? box.maxWidth : null;
+      final open = [for (final s in slots) if (s.takes) s.id];
       Widget slot(DragSlotData s) => StageReact(
             key: ValueKey('slot-${s.id}'),
             shake: s.id == shakeSlot && !sf.calm ? shakeNonce : 0,
-            child: _Slot(sf: sf, slot: s, layout: layout, maxWidth: maxW, onDrop: onDrop, silent: silent, onTap: onTapSlot, builder: slotBuilder),
+            child: _Slot(sf: sf, slot: s, layout: layout, maxWidth: maxW, onDrop: onDrop, silent: silent, onTap: onTapSlot, digit: picked && s.takes ? open.indexOf(s.id) + 1 : null, builder: slotBuilder),
           );
       if (layout == DragBoardLayout.board) {
         final aspect = boardAspect <= 0 ? 1.5 : boardAspect;
@@ -561,7 +615,10 @@ class _DotsPainter extends CustomPainter {
 }
 
 class _Slot extends StatefulWidget {
-  const _Slot({required this.sf, required this.slot, required this.layout, required this.onDrop, required this.silent, this.maxWidth, this.onTap, this.builder});
+  const _Slot({required this.sf, required this.slot, required this.layout, required this.onDrop, required this.silent, this.maxWidth, this.onTap, this.builder, this.digit});
+
+  /// Its number key while a piece is picked and fits here; null = the keyboard does not reach it.
+  final int? digit;
   final DragSlotBuilder? builder;
   final ValueChanged<int>? onTap;
   final StageSurface sf;
@@ -581,7 +638,7 @@ class _SlotState extends State<_Slot> {
   DragSlotData get s => widget.slot;
   StageSurface get sf => widget.sf;
 
-  bool _accepts(DragTargetDetails<int> d) => s.state != DragSlotState.fixed && s.state != DragSlotState.correct && !s.full;
+  bool _accepts(DragTargetDetails<int> d) => s.takes;
 
   @override
   Widget build(BuildContext context) {
@@ -617,7 +674,11 @@ class _SlotState extends State<_Slot> {
           curve: Curves.easeOutBack,
           child: widget.onTap == null
               ? child
-              : GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => widget.onTap!(s.id), child: child),
+              : GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => widget.onTap!(s.id),
+                  child: StageFocus(onTap: widget.digit == null ? null : () => widget.onTap!(s.id), digit: widget.digit, radius: sf.radius, child: child),
+                ),
         );
       },
     );

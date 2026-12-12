@@ -18,6 +18,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/features/help/help_info_button.dart';
 import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart';
@@ -243,8 +244,9 @@ class _StoreTabState extends State<StoreTab> {
         appBar: ScreenAppBar(
           title: t('المتجر', 'Store'),
           showBack: false,
-          helpPageId: StuPhoneTools.on(context) ? null : 'store.browse',
-          actions: const [StuPhoneTools(helpPageId: 'store.browse')],
+          // on a wide window the shell's bar holds the title and the hero the help: no second band
+          helpPageId: StuPhoneTools.on(context) || MediaQuery.sizeOf(context).width >= Breakpoints.mobile ? null : 'store.browse',
+          actions: [if (StuPhoneTools.on(context)) const StuPhoneTools(helpPageId: 'store.browse')],
         ),
         child: SafeArea(
           child: StoreBrowseView(
@@ -384,7 +386,7 @@ class StoreBrowseView extends StatelessWidget {
   Future<void> _pickCategory(BuildContext context) async {
     final picked = await showAppSheet<int>(
       context,
-      (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      (ctx) => AppSheetContent(title: t('القسم', 'Section'), icon: Icons.category_outlined, children: [
         for (final (id, name) in [(0, 's7m_store_all_sections'.tr), for (final c in categories) (c.id, c.name)])
           ListTile(
             key: ValueKey('store.category.$id'),
@@ -441,6 +443,7 @@ class StoreBrowseView extends StatelessWidget {
               badge: cartCount,
               onPressed: onCart,
             ),
+            if (wide) ...const [SizedBox(width: AppSpace.sm), HelpInfoButton(pageId: 'store.browse', onHero: true)],
           ]),
         ),
       ),

@@ -12,19 +12,22 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_number_field.dart' show AppDigitsController, AppLatinDigits;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 
 import 'admin_common.dart';
 import 'admin_filter_models.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppChip, AppListSkeleton, AppTabItem, AppTabs;
+import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppChip, AppListSkeleton, AppTabItem, AppTabs, AppTile;
 import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode;
 import 'package:flutter_education_app/core/app_time.dart';
 import 'sup/sup_parts_g.dart' show AdmSheetHead;
 import 'package:flutter_education_app/design/app_buttons.dart' show AppIconButton, AppIconButtonVariant;
 import 'package:flutter_education_app/design/app_search_field.dart';
+import 'package:flutter_education_app/design/app_area.dart' show AppAreaScope;
 import 'package:flutter_education_app/design/app_username.dart' show usernameFrom;
 import 'admin_money_p8.dart' show parseAmountLoose;
 
@@ -302,7 +305,7 @@ class _ActiveChips extends StatelessWidget {
         final raw = v[s.key];
         if (raw == null) return null;
         final k = s.options['$raw'];
-        return '$title: ${k == null ? raw : k.tr}';
+        return appDigits('$title: ${k == null ? raw : k.tr}');
       case FilterKind.remoteChoice:
       case FilterKind.lookup:
         final raw = v[s.key];
@@ -353,7 +356,15 @@ class _ActiveChips extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xxs),
         children: [
           ...chips,
-          if (host.hasActiveQuery)
+          if (host.hasActiveQuery && c.kit.gradient)
+            // AdmStudents: a plain "Clear all" after the chips
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: c.textDark, visualDensity: VisualDensity.compact),
+              onPressed: host.clearAll,
+              child: Text('admin_filter_clear_all'.tr,
+                  style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+            )
+          else if (host.hasActiveQuery)
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 2),
               child: TextButton.icon(
@@ -382,9 +393,49 @@ class _RemovableChip extends StatelessWidget {
   final VoidCallback onRemove;
   final IconData? icon;
 
+  /// AdmStudents `.ad-fc`: 30 high, radius 15, padding 12 at the start / 6 at the end, the x in an 18 px white disc.
+  static const double _h = 30, _padStart = 12, _padEnd = 6, _x = 18;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    if (c.kit.gradient) {
+      final set = AppAreaScope.of(context);
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
+        child: Center(
+          child: Semantics(
+            button: true,
+            label: '$text, ${MaterialLocalizations.of(context).deleteButtonTooltip}',
+            excludeSemantics: true,
+            child: Material(
+              color: set.tint,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onRemove,
+                child: Container(
+                  height: _h,
+                  padding: const EdgeInsetsDirectional.fromSTEB(_padStart, 0, _padEnd, 0),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (icon != null) ...[Icon(icon, size: AppIconSize.sm, color: set.ink), const SizedBox(width: AppSpace.xxs)],
+                    Text(text, style: AppType.meta(context).copyWith(color: set.ink, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    const SizedBox(width: AppSpace.xs - 2),
+                    Container(
+                      width: _x,
+                      height: _x,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: c.cardBg),
+                      child: Icon(Icons.close_rounded, size: AppIconSize.xs, color: set.ink),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
       child: InputChip(
@@ -979,7 +1030,7 @@ class _NumberRangeState extends State<_NumberRange> {
       children: [
         Expanded(
           child: TextField(
-            controller: _min,
+            inputFormatters: const [AppLatinDigits()], controller: AppDigitsController(_min),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textDirection: TextDirection.ltr,
             decoration: deco('admin_filter_min'.tr),
@@ -992,7 +1043,7 @@ class _NumberRangeState extends State<_NumberRange> {
         ),
         Expanded(
           child: TextField(
-            controller: _max,
+            inputFormatters: const [AppLatinDigits()], controller: AppDigitsController(_max),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textDirection: TextDirection.ltr,
             decoration: deco('admin_filter_max'.tr),
@@ -1157,13 +1208,9 @@ class _LookupPickerState extends State<_LookupPicker> {
                       Divider(height: 1, color: c.divider),
                   itemBuilder: (ctx, i) {
                     final it = _items[i];
-                    return ListTile(
-                      title: Text(
-                        it.label,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.body(context).copyWith(color: c.textDark),
-                      ),
+                    return AppTile(
+                      dense: true,
+                      title: it.label,
                       onTap: () {
                         widget.onPick(it);
                         Navigator.pop(ctx);

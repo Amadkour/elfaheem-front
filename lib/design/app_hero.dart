@@ -14,6 +14,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitSet;
@@ -26,7 +27,7 @@ import 'app_fold_head.dart'
 import 'app_shell_nav.dart' show ShellScope;
 import 'app_contrast.dart' show passesContrast;
 import 'app_motion_kit.dart';
-import 'app_page_bleed.dart' show appBleedCarve;
+import 'app_page_bleed.dart' show appBleedCarve, appBleedGradient;
 import 'app_responsive.dart' show Breakpoints;
 import 'app_tokens.dart';
 import 'stu_home_tokens.dart';
@@ -61,7 +62,7 @@ class AppHeroSurface extends StatelessWidget {
         center: center,
         radius: 1,
         colors: set.heroStops,
-        stops: const [0, .45, 1],
+        stops: set.heroStopsAt,
         transform: AppEllipseTransform(center, 1.2, 1.6),
       );
     }
@@ -74,19 +75,220 @@ class AppHeroSurface extends StatelessWidget {
     // D-1900: a full-bleed hero is the brand's field — inside the shell (one piece with the sidebar) and on a page
     // pushed over it alike, so a page never changes colour by how it was opened; a rounded hero card keeps its own
     // gradient. v11: under a gradient kit there is no window field: every hero paints its own gradient
-    final field = borderRadius == BorderRadius.zero && !context.colors.kit.gradient;
-    return ClipRRect(
+    final gradient = context.colors.kit.gradient;
+    final field = borderRadius == BorderRadius.zero && !gradient;
+    // a full-bleed gradient hero in a card page runs into the gutters beside the card, as wide as the bar above it
+    final bleed = borderRadius == BorderRadius.zero && gradient;
+    final surface = ClipRRect(
       borderRadius: borderRadius,
       child: Stack(children: [
-        Positioned.fill(
-          child: field
-              ? const AppFieldPaint(child: SizedBox.expand())
-              : DecoratedBox(decoration: BoxDecoration(gradient: gradientOf(context, s))),
-        ),
+        if (!bleed)
+          Positioned.fill(
+            child: field
+                ? const AppFieldPaint(child: SizedBox.expand())
+                : DecoratedBox(decoration: BoxDecoration(gradient: gradientOf(context, s))),
+          ),
         if (shapes) Positioned.fill(child: AppDriftShapes(set: s, scroll: scroll, compact: !_wideOf(context))),
         child,
       ]),
     );
+    // every full-bleed hero, also one a page builds by hand (the Games / Quran / Nahw switch, parent, teacher home),
+    // tells the bar above it what to wear
+    return bleed ? _HeroBarClaim(set: s, child: appBleedGradient(context, gradient: gradientOf(context, s), child: surface)) : surface;
+  }
+}
+
+/// A page's full-bleed hero as the bar above it needs it: its colour set and its size (the bar continues the hero's
+/// gradient and shapes from above the hero's top edge).
+@immutable
+class AppHeroBarInfo {
+  const AppHeroBarInfo({required this.set, required this.height, required this.width});
+
+  final KitSet set;
+  final double height, width;
+
+  @override
+  bool operator ==(Object other) => other is AppHeroBarInfo && other.set == set && other.height == height && other.width == width;
+
+  @override
+  int get hashCode => Object.hash(set, height, width);
+}
+
+/// The hero a route shows, as its claims set it: [AppHero] claims its own route; the bar above it — the shell's top
+/// bar over a tab's first page, a pushed page's [AppKitPageBar] — listens.
+class _HeroBarNote extends ValueNotifier<AppHeroBarInfo?> {
+  _HeroBarNote() : super(null);
+
+  Object? owner;
+}
+
+final Expando<_HeroBarNote> _heroBars = Expando('appHeroBars');
+
+/// The full-bleed hero on [route] (null = none), for the bar above it (the owner, v11 P5: "the top bar takes the top
+/// component's colour when the page has one").
+ValueListenable<AppHeroBarInfo?> appHeroBarOf(Route<dynamic> route) => _heroBars[route] ??= _HeroBarNote();
+
+/// The bar over a page whose first block is a full-bleed [AppHero] (the owner, v11 P5): the bar wears the hero's
+/// colour so the two read as one block. Under a gradient kit it paints the hero's own gradient as if the hero
+/// began right under it at its own height (its bottom row meets the hero's top row); the flat kit paints its
+/// piece of the window's field, as the hero does.
+class AppHeroBarFill extends StatelessWidget {
+  const AppHeroBarFill({super.key, required this.hero, required this.child});
+
+  final AppHeroBarInfo hero;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.colors.kit.gradient) return AppFieldPaint(child: child);
+    return CustomPaint(
+      painter: _HeroBarPainter(AppHeroSurface.gradientOf(context, hero.set), hero.height),
+      child: Stack(children: [
+        // the hero's shapes start above its top edge: the bar draws that part, so they are whole
+        Positioned.fill(
+          child: ClipRect(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(
+                width: hero.width,
+                height: 0,
+                child: AppDriftShapes(set: hero.set, compact: !_wideOf(context), clip: Clip.none),
+              ),
+            ),
+          ),
+        ),
+        child,
+      ]),
+    );
+  }
+}
+
+/// A dark bar that takes its own page's hero colour under a gradient kit ([AppHeroBarFill]), else the window's field.
+class AppHeroBarFollow extends StatelessWidget {
+  const AppHeroBarFollow({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final route = context.colors.kit.gradient ? ModalRoute.of(context) : null;
+    if (route == null) return AppFieldPaint(child: child);
+    return ValueListenableBuilder<AppHeroBarInfo?>(
+      valueListenable: appHeroBarOf(route),
+      builder: (context, hero, _) => hero == null ? AppFieldPaint(child: child) : AppHeroBarFill(hero: hero, child: child),
+    );
+  }
+}
+
+class _HeroBarPainter extends CustomPainter {
+  _HeroBarPainter(this.gradient, this.heroHeight);
+
+  final Gradient gradient;
+  final double heroHeight;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final hero = Rect.fromLTWH(0, size.height, size.width, math.max(heroHeight, 1));
+    canvas.drawRect(Offset.zero & size, Paint()..shader = gradient.createShader(hero));
+  }
+
+  @override
+  bool shouldRepaint(_HeroBarPainter old) => old.gradient != gradient || old.heroHeight != heroHeight;
+}
+
+/// Tells the route this full-bleed hero is on (and how tall it is), so the bar above it wears the hero's colour
+/// ([AppHeroBarFill]); a hero outside a route claims nothing.
+class _HeroBarClaim extends StatefulWidget {
+  const _HeroBarClaim({required this.set, required this.child});
+
+  final KitSet set;
+  final Widget child;
+
+  @override
+  State<_HeroBarClaim> createState() => _HeroBarClaimState();
+}
+
+class _HeroBarClaimState extends State<_HeroBarClaim> {
+  _HeroBarNote? _note;
+  Size _size = Size.zero;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    final note = route == null ? null : appHeroBarOf(route) as _HeroBarNote;
+    if (identical(note, _note)) return;
+    _release();
+    _note = note;
+    _claimSoon();
+  }
+
+  @override
+  void didUpdateWidget(_HeroBarClaim old) {
+    super.didUpdateWidget(old);
+    if (old.set != widget.set) _claimSoon();
+  }
+
+  void _sized(Size s) {
+    if (s == _size) return;
+    _size = s;
+    _claimSoon();
+  }
+
+  void _claimSoon() {
+    if (_note == null || _size.height <= 0) return;
+    // the bars listening are being built in this frame: they hear it right after it
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final note = _note;
+      if (!mounted || note == null) return;
+      note.owner = this;
+      note.value = AppHeroBarInfo(set: widget.set, height: _size.height, width: _size.width);
+    });
+  }
+
+  void _release() {
+    final note = _note;
+    if (note == null) return;
+    // the tree is locked while this state is disposed: the bar hears it right after the frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!identical(note.owner, this)) return; // a newer hero claimed the route meanwhile
+      note.owner = null;
+      note.value = null;
+    });
+  }
+
+  @override
+  void dispose() {
+    _release();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _SizeProbe(onSize: _sized, child: widget.child);
+}
+
+/// Reports its child's laid-out size whenever it changes.
+class _SizeProbe extends SingleChildRenderObjectWidget {
+  const _SizeProbe({required this.onSize, super.child});
+
+  final ValueChanged<Size> onSize;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderSizeProbe(onSize);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSizeProbe renderObject) => renderObject.onSize = onSize;
+}
+
+class _RenderSizeProbe extends RenderProxyBox {
+  _RenderSizeProbe(this.onSize);
+
+  ValueChanged<Size> onSize;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    onSize(size);
   }
 }
 
@@ -155,15 +357,32 @@ class AppCarvedHead extends StatelessWidget {
   }
 }
 
+/// What a hero figure's change means: good, bad, or only information.
+enum AppHeroDelta { up, down, neutral }
+
 /// One figure on a hero: a glass tile, the value rolls in (AppOdometer), the label under it.
 class AppHeroStat extends StatelessWidget {
-  const AppHeroStat({super.key, this.icon, required this.value, required this.label, this.delta, this.onTap});
+  const AppHeroStat({super.key, this.icon, required this.value, required this.label, this.delta, this.deltaTone, this.onTap, this.chip = false});
 
   final IconData? icon;
+
+  /// The glyph in its own glass box before the figure and the label (Stu2Analysis `.an-st`), instead of a small icon
+  /// beside the figure.
+  final bool chip;
   final String value, label;
 
-  /// A signed, already formatted change ("+3"), drawn in the ok tone.
+  /// A signed, already formatted change ("+3"), in [deltaTone].
   final String? delta;
+
+  /// The change's colour (SupFinance `.su-delta`): up = the light ok tone, down = the light error tone, neutral = the
+  /// muted on-hero ink. Null: down for a text that starts with a minus, else up. Pass it when a fall is good news.
+  final AppHeroDelta? deltaTone;
+
+  /// The tone in use.
+  AppHeroDelta get deltaToneUsed => deltaTone ?? (_minus.hasMatch(delta ?? '') ? AppHeroDelta.down : AppHeroDelta.up);
+
+  /// A leading minus, after any direction marks.
+  static final RegExp _minus = RegExp('^[\\u200E\\u200F\\u061C\\u2066-\\u2069\\s]*[-\\u2212]');
   final VoidCallback? onTap;
 
   @override
@@ -171,6 +390,38 @@ class AppHeroStat extends StatelessWidget {
     final c = context.colors;
     final wide = _wideOf(context);
     final radius = BorderRadius.circular(AppRadius.tile);
+    if (chip && icon != null && wide) {
+      final boxed = Container(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.sm),
+        decoration: BoxDecoration(
+          color: c.heroGlass,
+          borderRadius: radius,
+          border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+        ),
+        child: Row(children: [
+          Container(
+            width: AppDashSize.glyph - AppSpace.xxs,
+            height: AppDashSize.glyph - AppSpace.xxs,
+            decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+            child: Icon(icon, size: AppIconSize.md, color: c.onHeroMuted),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: AppOdometer(value,
+                    memoryKey: 'herostat:$label', style: AppType.statFigure(context, wide: wide).copyWith(color: c.onHero)),
+              ),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+            ]),
+          ),
+        ]),
+      );
+      if (onTap == null) return Semantics(container: true, child: boxed);
+      return Material(type: MaterialType.transparency, child: InkWell(borderRadius: radius, onTap: onTap, child: boxed));
+    }
     final tile = Container(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.sm),
       decoration: BoxDecoration(
@@ -201,7 +452,13 @@ class AppHeroStat extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppType.meta(context)
-                  .copyWith(color: Color.lerp(c.kit.ok.color, c.onHero, .35), fontWeight: FontWeight.w600)),
+                  .copyWith(
+                      color: switch (deltaToneUsed) {
+                        AppHeroDelta.up => Color.lerp(c.kit.ok.color, c.onHero, .35),
+                        AppHeroDelta.down => Color.lerp(c.kit.error.color, c.onHero, .6),
+                        AppHeroDelta.neutral => c.onHeroMuted,
+                      },
+                      fontWeight: FontWeight.w700)),
       ]),
     );
     if (onTap == null) return Semantics(container: true, child: tile);
@@ -234,6 +491,11 @@ class AppHero extends StatelessWidget {
     this.kickerPill = false,
     this.squiggle,
     this.leading,
+    this.leadingWide,
+    this.leadingBox,
+    this.aboveTitle,
+    this.belowTitle,
+    this.titleTag,
     this.actions = const [],
     this.trailing,
     this.headAction,
@@ -265,6 +527,15 @@ class AppHero extends StatelessWidget {
   /// An avatar or a book cover before the text.
   final Widget? leading;
 
+  /// A larger [leading] box on wide screens (the profile's 96 px avatar); null = [leadingSize].
+  final double? leadingWide;
+
+  /// The [leading] box when it is not the square [leadingSize] (a mascot: Stu2Games `.gm-owl`).
+  final Size? leadingBox;
+
+  /// In the text column beside [leading]: a block over the title (a speech bubble) and one under it (pills).
+  final Widget? aboveTitle, belowTitle;
+
   /// At most 2 buttons under the text.
   final List<Widget> actions;
 
@@ -274,6 +545,9 @@ class AppHero extends StatelessWidget {
   /// A small control at the end of the title row (an icon button, a menu), on phones and wide pages alike; it sits
   /// after the text column, before the wide glyph. Keep it compact (one [AppTouch.min] square or a small chip).
   final Widget? headAction;
+
+  /// A small tag right after the title (a role); it drops under a title that fills the line.
+  final Widget? titleTag;
 
   /// Under everything, full width, still on the gradient (a search pill, a notice).
   final Widget? bottom;
@@ -377,6 +651,7 @@ class AppHero extends StatelessWidget {
     }
     final sub = subtitle;
     final textCol = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      if (aboveTitle != null) ...[aboveTitle!, const SizedBox(height: AppSpace.xs)],
       if (kicker != null && kicker!.isNotEmpty) ...[
         if (kickerPill)
           Container(
@@ -395,7 +670,10 @@ class AppHero extends StatelessWidget {
                   : AppType.kicker(context).copyWith(color: kickerInk(context, s))),
         SizedBox(height: kickerPill ? AppSpace.xs : (playful ? StuHome.heroGreetGap : AppSpace.xxs)),
       ],
-      _title(context, titleStyle, c.kit.decoB),
+      if (titleTag == null)
+        _title(context, titleStyle, c.kit.decoB)
+      else
+        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [_title(context, titleStyle, c.kit.decoB), titleTag!]),
       if (sub != null && sub.isNotEmpty) ...[
         SizedBox(height: playful ? StuHome.heroSubGap : AppSpace.xs),
         Text(sub,
@@ -405,6 +683,7 @@ class AppHero extends StatelessWidget {
                 ? StuHomeType.heroSub(context).copyWith(color: c.onHero.withValues(alpha: .8))
                 : AppType.body(context).copyWith(color: c.onHeroMuted)),
       ],
+      if (belowTitle != null) ...[const SizedBox(height: AppSpace.xs), belowTitle!],
     ]);
 
     final lead = leading;
@@ -425,7 +704,10 @@ class AppHero extends StatelessWidget {
 
     Widget head = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       if (lead != null) ...[
-        SizedBox.square(dimension: leadingSize(wide), child: lead),
+        if (leadingBox != null)
+          SizedBox.fromSize(size: leadingBox, child: lead)
+        else
+          SizedBox.square(dimension: wide ? (leadingWide ?? leadingSize(wide)) : leadingSize(wide), child: lead),
         SizedBox(width: wide ? AppSpace.md : AppSpace.sm),
       ],
       Expanded(child: textCol),
@@ -435,7 +717,7 @@ class AppHero extends StatelessWidget {
 
     final showStats = stats.isNotEmpty && (wide || (statsOnPhone ?? !playful));
     final children = <Widget>[head];
-    if (showStats) {
+    if (showStats && wide) {
       children
         ..add(const SizedBox(height: AppSpace.md))
         ..add(_Stats(stats: stats.take(4).toList(), wide: wide));
@@ -445,9 +727,19 @@ class AppHero extends StatelessWidget {
       children.add(const SizedBox(height: AppSpace.md));
       children.add(wide
           ? Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: a)
-          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (var i = 0; i < a.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.xs), a[i]],
-            ]));
+          // one action keeps its own width at the start (`.k-hero .k-btn`); two stack full width
+          : a.length == 1
+              ? Align(alignment: AlignmentDirectional.centerStart, child: a.single)
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (var i = 0; i < a.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.xs), a[i]],
+                ]));
+    }
+
+    // on a phone what the page is for comes first, the figures after it (`.k-hero` in one column)
+    if (showStats && !wide) {
+      children
+        ..add(const SizedBox(height: AppSpace.md))
+        ..add(_Stats(stats: stats.take(4).toList(), wide: wide));
     }
 
     Widget body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children);
@@ -473,12 +765,16 @@ class AppHero extends StatelessWidget {
     final content = Padding(padding: pad, child: DefaultTextStyle.merge(style: TextStyle(color: c.onHero), child: body));
     Widget hero = content;
     // inside the shell the surface is the window's green field (AppHeroSurface)
-    if (surface) hero = AppCarvedHead(child: AppHeroSurface(set: s, scroll: scroll, child: content));
+    if (surface) {
+      // a tab's first page: the shell's top bar above wears this hero's colour (one block, the owner's v11 P5)
+      hero = AppCarvedHead(child: AppHeroSurface(set: s, scroll: scroll, child: content));
+    }
     if (wipe) hero = AppWipe(group: 'hero', child: hero);
     return hero;
   }
 }
 
+/// The figures: one row, or two across; the tiles of a row are as tall as the tallest (one with a delta line).
 class _Stats extends StatelessWidget {
   const _Stats({required this.stats, required this.wide});
 
@@ -491,22 +787,26 @@ class _Stats extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final oneRow = wide || (stats.length == 4 && box.maxWidth >= _oneRowMin) || stats.length == 1;
         if (oneRow) {
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (var i = 0; i < stats.length; i++) ...[
-              if (i > 0) const SizedBox(width: AppSpace.xs),
-              Expanded(child: stats[i]),
-            ],
-          ]);
+          return IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var i = 0; i < stats.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppSpace.xs),
+                Expanded(child: stats[i]),
+              ],
+            ]),
+          );
         }
         final rows = (stats.length / 2).ceil();
         return Column(mainAxisSize: MainAxisSize.min, children: [
           for (var r = 0; r < rows; r++) ...[
             if (r > 0) const SizedBox(height: AppSpace.xs),
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: stats[r * 2]),
-              const SizedBox(width: AppSpace.xs),
-              Expanded(child: r * 2 + 1 < stats.length ? stats[r * 2 + 1] : const SizedBox.shrink()),
-            ]),
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: stats[r * 2]),
+                const SizedBox(width: AppSpace.xs),
+                Expanded(child: r * 2 + 1 < stats.length ? stats[r * 2 + 1] : const SizedBox.shrink()),
+              ]),
+            ),
           ],
         ]);
       });

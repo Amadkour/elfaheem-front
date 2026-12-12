@@ -4,6 +4,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
@@ -17,7 +19,7 @@ import 'package:flutter_education_app/features/store/store_models.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
 String storeKindLabel(String kind) => switch (kind) {
-      'ebook' => t('كتاب إلكتروني', 'E-book'),
+      'ebook' => t('كتاب', 'Book'),
       'summary' => t('ملخص', 'Summary'),
       'notes' => t('مذكرة', 'Notes'),
       _ => t('ملف', 'File'),
@@ -30,7 +32,7 @@ IconData storeKindIcon(String kind) => switch (kind) {
       _ => Icons.description_rounded,
     };
 
-String storePagesText(int pages) => t('$pages صفحة', pages == 1 ? '1 page' : '$pages pages');
+String storePagesText(int pages) => countText(pages, ar1: 'صفحة واحدة', ar2: 'صفحتان', arFew: '{n} صفحات', arMany: '{n} صفحة', en1: '1 page', en: '{n} pages');
 
 /// "2.4 MB".
 String storeSizeText(int bytes) {
@@ -149,6 +151,12 @@ String storeShortMoney(double amount, String currency) {
   return appDigits(code.isEmpty ? n : (AppConfig.lang == 'ar' ? '$n $code' : '$code $n'));
 }
 
+/// The words on a cover: the title up to its first comma or colon ("ملخص الرياضيات ٢ ث، الفصل الأول" → its first part).
+String storeCoverTitle(String title) {
+  final cut = title.split(RegExp('[،,:]')).first.trim();
+  return cut.isEmpty ? title : cut;
+}
+
 /// A drawn book (Stu2Store `.st-cv`): the subject's colour under a light-to-dark wash, the spine on the binding edge,
 /// the pages' edge peeking out on the other side, a soft disc in the closing corner, the kind as a glass tag at the
 /// top and the title at the bottom. With a picture ([StoreItem.coverUrl]) the picture is drawn in the same frame.
@@ -171,7 +179,7 @@ class StoreBookCover extends StatelessWidget {
     final radius = BorderRadiusDirectional.only(topStart: spineR, bottomStart: spineR, topEnd: pageR, bottomEnd: pageR);
     final tag = Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppBorder.focus),
-      decoration: BoxDecoration(color: colors.fg.withValues(alpha: .26), borderRadius: AppRadius.chipAll),
+      decoration: BoxDecoration(color: c.onHero.withValues(alpha: .24), borderRadius: AppRadius.chipAll),
       child: Text(storeKindLabel(item.kind),
           maxLines: 1, style: AppType.overline(context).copyWith(color: colors.fg, fontWeight: FontWeight.w700)),
     );
@@ -217,10 +225,17 @@ class StoreBookCover extends StatelessWidget {
                       start: AppSpace.md,
                       end: AppSpace.sm,
                       bottom: AppSpace.sm,
-                      child: Text(item.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.tileTitle(context).copyWith(color: colors.fg, fontWeight: FontWeight.w700)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text(storeCoverTitle(item.title),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.tileTitle(context).copyWith(color: colors.fg, fontWeight: FontWeight.w800)),
+                        if (item.ownerName.isNotEmpty)
+                          Text(item.ownerName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppType.overline(context).copyWith(color: colors.fg, fontWeight: FontWeight.w700)),
+                      ]),
                     ),
                 ]),
               ),
@@ -273,7 +288,7 @@ class StoreItemCard extends StatelessWidget {
         ? AppStatusBadge(label: 's7m_store_owned'.tr, icon: Icons.check_rounded, tone: AppTone.success, dense: true)
         : inCart
             ? AppStatusBadge(label: t('في السلة', 'In cart'), tone: AppTone.warning, dense: true)
-            : onAdd == null || p.isFree
+            : onAdd == null
                 ? null
                 : AppPop(
                     child: Semantics(
@@ -293,7 +308,7 @@ class StoreItemCard extends StatelessWidget {
                                   width: AppIconSize.xl + AppSpace.xxs / 2,
                                   height: AppIconSize.xl + AppSpace.xxs / 2,
                                   decoration: BoxDecoration(
-                                    color: c.kit.warm,
+                                    color: c.kit.accent(AppAccent.sun).color,
                                     shape: BoxShape.circle,
                                     boxShadow: AppElevation.of(context, 1),
                                   ),
@@ -309,10 +324,8 @@ class StoreItemCard extends StatelessWidget {
     return Semantics(
       button: true,
       label: '${item.title}, $price',
-      child: AppCard(
+      child: StuFramed(
         key: ValueKey('store.card.${item.id}'),
-        variant: AppCardVariant.flat,
-        padding: const EdgeInsets.all(AppSpace.sm),
         onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -326,6 +339,8 @@ class StoreItemCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppType.tileTitle(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
             ),
+            if (item.ownerName.isNotEmpty)
+              ExcludeSemantics(child: Text(item.ownerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
             if (item.pages != null && item.pages! > 0)
               ExcludeSemantics(
                 child: Text(appDigits(storePagesText(item.pages!)), maxLines: 1, style: AppType.meta(context)),

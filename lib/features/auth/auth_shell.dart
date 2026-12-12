@@ -21,16 +21,20 @@ import 'package:flutter/services.dart';
 import 'package:flutter_education_app/features/profile/profile_provider.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:provider/provider.dart';
+import '../../core/app_identity.dart';
 import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
+import '../../core/app_digits.dart';
 import '../../core/display/app_fonts.dart';
 import '../../design/app_area.dart';
 import '../../design/app_blocks.dart';
 import '../../design/app_hero.dart';
+import '../../design/app_icons.dart';
 import '../../design/app_badges.dart' show AppTone, appKitTone;
 import '../../design/app_motion_kit.dart' show AppEase, AppSquiggle;
 import '../../design/app_responsive.dart' show Breakpoints;
 import '../../design/app_tokens.dart';
+import '../../design/app_kit.dart';
 import 'package:flutter_education_app/features/profile/legal/legal_links.dart' show LegalLinksRow;
 import 'auth_widgets.dart';
 
@@ -39,12 +43,30 @@ typedef AuthBodyBuilder = Widget Function(BuildContext context, bool isWide);
 /// Window width from which the brand panel sits beside the form.
 const double kAuthWideBreakpoint = 900;
 
+/// The form card's width beside the panel (kit `.a1-card`), and the wider one of the pages with tiles (`.wide`).
+const double kAuthCardWidth = 470;
+const double kAuthCardWide = 540;
+
+/// The room between two blocks of the card (`.a1-card{gap}`: 14 on a phone, 16 wide).
+double authGap(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= Breakpoints.mobile ? AppSpace.md : AppSpace.md - AppSpace.hair;
+
+/// The card's heading (`.a1-h h1`: 22 on a phone, 26 wide).
+TextStyle authTitle(BuildContext context) {
+  final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+  return AppType.heading(context, optical: wide ? 26 : 22, sans: wide ? 24 : 20);
+}
+
+/// The line under the heading.
+TextStyle authSubtitle(BuildContext context) =>
+    AppType.body(context).copyWith(fontSize: 14.5, color: context.colors.textMedium, height: 1.6);
+
 // ── Page scaffold ────────────────────────────────────────────────────────────
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
     super.key,
     required this.builder,
-    this.maxWidth = 440,
+    this.maxWidth = kAuthCardWidth,
     this.pageKey,
     required this.title,
     this.subtitle,
@@ -57,7 +79,13 @@ class AuthScaffold extends StatelessWidget {
     this.heroSubtitle,
     this.glyph,
     this.glyphTone,
+    this.glyphTo,
+    this.centered = false,
+    this.extras,
   });
+
+  /// Under the card, above the legal links: what the app offers beyond the design's card.
+  final Widget? extras;
 
   /// Builds the page content. It is called again whenever the language changes,
   /// so every `.tr` text refreshes.
@@ -92,6 +120,12 @@ class AuthScaffold extends StatelessWidget {
   final IconData? glyph;
   final KitTone? glyphTone;
 
+  /// The glyph's second colour (default: a deeper shade of the tone).
+  final Color? glyphTo;
+
+  /// The card's heading and line centred (the design's kid-code screens) even without a glyph.
+  final bool centered;
+
   @override
   Widget build(BuildContext context) {
     return Consumer<LangProvider>(
@@ -109,6 +143,9 @@ class AuthScaffold extends StatelessWidget {
           heroSubtitle: heroSubtitle,
           glyph: glyph,
           glyphTone: glyphTone,
+          glyphTo: glyphTo,
+          centered: centered,
+          extras: extras,
           actions: (onHero) => AuthSwitches(onHero: onHero),
           body: builder,
           footer: legalLinks ? const LegalLinksRow() : null,
@@ -126,7 +163,7 @@ class AuthLayout extends StatelessWidget {
     required this.body,
     required this.title,
     this.subtitle,
-    this.maxWidth = 440,
+    this.maxWidth = kAuthCardWidth,
     this.showBack,
     this.header = true,
     this.actions,
@@ -137,6 +174,9 @@ class AuthLayout extends StatelessWidget {
     this.heroSubtitle,
     this.glyph,
     this.glyphTone,
+    this.glyphTo,
+    this.centered = false,
+    this.extras,
   });
 
   final AuthBodyBuilder body;
@@ -156,6 +196,11 @@ class AuthLayout extends StatelessWidget {
   final String? heroSubtitle;
   final IconData? glyph;
   final KitTone? glyphTone;
+  final Color? glyphTo;
+  final bool centered;
+
+  /// Under the card, above [footer].
+  final Widget? extras;
 
   /// The hero line: [heroTitle], else the page title (then the card shows no second heading).
   String get _heroLine => (heroTitle?.trim().isNotEmpty ?? false) ? heroTitle! : title;
@@ -186,13 +231,15 @@ class AuthLayout extends StatelessWidget {
         lead: !_cardHeading && header ? subtitle : null,
         glyph: glyph,
         glyphTone: glyphTone,
+        glyphTo: glyphTo,
+        centered: centered,
         child: Builder(builder: (context) => body(context, wide)),
       );
 
   // ── phone / tablet ──────────────────────────────────────────────────────
   Widget _narrow(BuildContext context, BoxConstraints box, bool canBack) {
     final mq = MediaQuery.of(context);
-    final overlap = AppHeroOverlap.defaultOverlap(context);
+    const overlap = AppHeroMetrics.overlapPhone;
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.only(bottom: mq.padding.bottom + AppSpace.lg),
@@ -205,33 +252,40 @@ class AuthLayout extends StatelessWidget {
             hero: AppCarvedHead(
               join: false,
               child: AppHeroSurface(
-              child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(AppSpace.md, mq.padding.top + AppSpace.xs, AppSpace.md,
+              shapes: false,
+              child: AuthShapes(
+                child: Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(AppSpace.md, mq.padding.top + AppSpace.xxs + AppSpace.hair, AppSpace.md,
                     AppHeroMetrics.padBottom(overlap) + AppCarvedHead.roomOf(context, join: false)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     AuthHeroBar(showBack: canBack, onHero: true, actions: actions?.call(true)),
-                    const SizedBox(height: AppSpace.sm),
+                    const SizedBox(height: AppSpace.xs),
                     AuthHeroText(kicker: kicker, title: _heroLine, squiggle: squiggle),
                   ],
                 ),
+              ),
               ),
             ),
             ),
             body: Center(
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: maxWidth + 2 * AppSpace.md),
+                constraints: BoxConstraints(maxWidth: maxWidth + 2 * AppSpace.sm),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
                   child: AuthEntrance(rise: 8, child: _card(context, false)),
                 ),
               ),
             ),
           ),
+          if (extras != null) ...[
+            const SizedBox(height: AppSpace.md),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm), child: extras!),
+          ],
           if (footer != null) ...[
-            const SizedBox(height: AppSpace.lg),
+            SizedBox(height: extras != null ? AppSpace.xs : AppSpace.lg),
             footer!,
           ],
         ],
@@ -241,16 +295,20 @@ class AuthLayout extends StatelessWidget {
 
   // ── wide: hero panel + form card ────────────────────────────────────────
   Widget _wide(BuildContext context, BoxConstraints box, bool canBack) {
-    final panel = (box.maxWidth * 0.44).clamp(380.0, 600.0);
+    final panel = (box.maxWidth * 0.44).clamp(380.0, 900.0);
     return Row(
       children: [
         SizedBox(
           width: panel,
           child: AppHeroSurface(
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpace.xl),
-                child: AuthHeroPanelBody(kicker: kicker, title: _heroLine, squiggle: squiggle, subtitle: heroSubtitle),
+            shapes: false,
+            child: AuthShapes(
+              wide: true,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xl + AppSpace.sm, vertical: AppSpace.xl),
+                  child: AuthHeroPanelBody(kicker: kicker, title: _heroLine, squiggle: squiggle, subtitle: heroSubtitle),
+                ),
               ),
             ),
           ),
@@ -278,6 +336,7 @@ class AuthLayout extends StatelessWidget {
                         constraints: BoxConstraints(maxWidth: maxWidth),
                         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           AuthEntrance(child: _card(context, true)),
+                          if (extras != null) ...[const SizedBox(height: AppSpace.sm), extras!],
                           if (footer != null) ...[
                             const SizedBox(height: AppSpace.md),
                             footer!,
@@ -311,7 +370,7 @@ class AuthHeroText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final style = (large ? AppType.display(context) : AppType.headline(context)).copyWith(color: c.onHero);
+    final style = (large ? AppType.heading(context, optical: 38, sans: 34) : AppType.headline(context)).copyWith(color: c.onHero);
     final word = squiggle?.trim();
     final at = word == null || word.isEmpty ? -1 : title.indexOf(word);
     final line = at < 0
@@ -363,58 +422,145 @@ class AuthHeroPanelBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return CustomScrollView(slivers: [
+    // measured outside the scroll view: a LayoutBuilder has no intrinsic height, and the filling sliver asks for it
+    return LayoutBuilder(builder: (context, box) => CustomScrollView(slivers: [
       SliverFillRemaining(
         hasScrollBody: false,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const AuthLogoTile(size: AppTouch.min, hero: true),
             const SizedBox(width: AppSpace.sm),
-            Expanded(child: AuthBrandName(ink: c.onHero, muted: c.onHeroMuted)),
+            Expanded(child: AuthBrandName(ink: c.onHero, tagline: false, large: true)),
           ]),
           const Spacer(),
           const SizedBox(height: AppSpace.xl),
           AuthHeroText(kicker: kicker, title: title, squiggle: squiggle, subtitle: subtitle, large: true),
           const SizedBox(height: AppSpace.xl),
-          // three moments of a student's day float on the panel, staggered (Stu1Auth web: `.float-card`)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: _FloatCard(
-              lead: _FloatGlyph(letter: 's7l_float_live_initial'.tr, tone: AppTone.gold),
-              title: 's7l_float_live_title'.tr,
-              subtitle: 's7l_float_live_sub'.tr,
-              live: true,
-            ),
-          ),
-          const SizedBox(height: AppSpace.md),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: AppSpace.xxl),
-              child: _FloatCard(
-                lead: const _FloatGlyph(icon: Icons.check_rounded, tone: AppTone.success),
-                title: 's7l_float_exam_title'.tr,
-                subtitle: 's7l_float_exam_sub'.tr,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpace.md),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(start: AppSpace.xxxl + AppSpace.xl),
-              child: _FloatCard(
-                lead: const _FloatGlyph(icon: Icons.local_fire_department_rounded, tone: AppTone.warning),
-                title: 's7l_float_streak_title'.tr,
-                subtitle: 's7l_float_streak_sub'.tr,
-              ),
-            ),
+          // three moments of a student's day float on the panel (`.a1-stk`): one at the start, one at the end lower
+          // down, one back toward the start
+          SizedBox(
+            width: box.maxWidth,
+            child: Stack(clipBehavior: Clip.none, children: [
+                const SizedBox(height: _stickers),
+                PositionedDirectional(
+                  top: AppSpace.xxs + AppSpace.hair,
+                  start: 0,
+                  child: _FloatCard(
+                    lead: _FloatGlyph(letter: 's7l_float_live_initial'.tr, tone: AppTone.gold),
+                    title: 's7l_float_live_title'.tr,
+                    subtitle: 's7l_float_live_sub'.tr,
+                    live: true,
+                  ),
+                ),
+                PositionedDirectional(
+                  top: _stickers * .38,
+                  end: 0,
+                  child: _FloatCard(
+                    lead: const _FloatGlyph(icon: Icons.check_rounded, tone: AppTone.success),
+                    title: 's7l_float_exam_title'.tr,
+                    subtitle: 's7l_float_exam_sub'.tr,
+                  ),
+                ),
+                PositionedDirectional(
+                  top: _stickers * .71,
+                  start: box.maxWidth * .18,
+                  child: _FloatCard(
+                    lead: const _FloatGlyph(icon: Icons.local_fire_department_outlined, tone: AppTone.warning),
+                    title: 's7l_float_streak_title'.tr,
+                    subtitle: 's7l_float_streak_sub'.tr,
+                  ),
+                ),
+              ]),
           ),
           const Spacer(),
+          // the admin's tagline at the foot of the panel (`.a1-copy`)
+          const _PanelTagline(),
         ]),
       ),
-    ]);
+    ]));
   }
+}
+
+/// The stickers' field on the wide panel.
+const double _stickers = 240;
+
+class _PanelTagline extends StatelessWidget {
+  const _PanelTagline();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: AppIdentity.instance,
+        builder: (context, _) {
+          final id = AppIdentity.instance;
+          return Text(id.tagline.isNotEmpty ? id.tagline : 'learning_platform'.tr,
+              maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: context.colors.onHeroMuted));
+        },
+      );
+}
+
+/// The auth hero's three quiet shapes at the design's places (`.a1-shp`): a disc past the top end corner, a squircle
+/// outline and a tilted plus. The kit's AppDriftShapes keeps the dashboards' places; these sit round the form.
+class AuthShapes extends StatelessWidget {
+  const AuthShapes({super.key, required this.child, this.wide = false});
+
+  final Widget child;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _AuthShapesPainter(
+          wide: wide,
+          rtl: Directionality.of(context) == TextDirection.rtl,
+          disc: context.colors.kit.decoA.withValues(alpha: .2),
+          ring: context.colors.kit.decoB.withValues(alpha: .3),
+          plus: context.colors.onHero.withValues(alpha: .12),
+        ),
+        child: child,
+      );
+}
+
+class _AuthShapesPainter extends CustomPainter {
+  const _AuthShapesPainter({required this.wide, required this.rtl, required this.disc, required this.ring, required this.plus});
+
+  final bool wide, rtl;
+  final Color disc, ring, plus;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    // the design measures from the physical left of an Arabic page: the reading end
+    if (!rtl) {
+      canvas.translate(size.width, 0);
+      canvas.scale(-1, 1);
+    }
+    canvas.drawCircle(wide ? const Offset(70, 30) : const Offset(45, 5), wide ? 150 : 85, Paint()..color = disc);
+    final side = wide ? 150.0 : 64.0;
+    final at = wide ? Offset(size.width * .10, size.height - 110 - side) : Offset(size.width * .31, 56);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(at & Size.square(side), Radius.circular(side * .31)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = wide ? 3 : 2.5
+        ..color = ring,
+    );
+    final p = wide ? 70.0 : 34.0, bar = wide ? 20.0 : 10.0;
+    canvas.translate((wide ? size.width * .34 : size.width * .08) + p / 2, (wide ? size.height * .16 : 86) + p / 2);
+    canvas.rotate(.24);
+    canvas.drawPath(
+      Path.combine(
+        PathOperation.union,
+        Path()..addRect(Rect.fromCenter(center: Offset.zero, width: p, height: bar)),
+        Path()..addRect(Rect.fromCenter(center: Offset.zero, width: bar, height: p)),
+      ),
+      Paint()..color = plus,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_AuthShapesPainter old) =>
+      old.wide != wide || old.rtl != rtl || old.disc != disc || old.ring != ring || old.plus != plus;
 }
 
 /// A floating glass card on the wide hero panel: a glyph tile, a bold line and a small line (a live dot before it
@@ -447,7 +593,7 @@ class _FloatCard extends StatelessWidget {
             const SizedBox(width: AppSpace.sm),
             Flexible(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                Text(appDigits(title), maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: AppType.row(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
                 const SizedBox(height: AppSpace.xxs),
                 Row(mainAxisSize: MainAxisSize.min, children: [
@@ -460,7 +606,7 @@ class _FloatCard extends StatelessWidget {
                     const SizedBox(width: AppSpace.xxs),
                   ],
                   Flexible(
-                    child: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    child: Text(appDigits(subtitle), maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: AppType.meta(context).copyWith(
                             color: live ? c.kit.warmOnDark : c.onHeroMuted, fontWeight: FontWeight.w600)),
                   ),
@@ -488,8 +634,8 @@ class _FloatGlyph extends StatelessWidget {
     final t = appKitTone(context, tone);
     // the letter sits on the hot (forward) fill, an icon on its tone's glass
     return Container(
-      width: AppTouch.min,
-      height: AppTouch.min,
+      width: AppTouch.min - AppSpace.xs,
+      height: AppTouch.min - AppSpace.xs,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         gradient: letter != null ? kit.hotButton : null,
@@ -514,14 +660,18 @@ class _AuthFormCard extends StatelessWidget {
     this.lead,
     this.glyph,
     this.glyphTone,
+    this.glyphTo,
+    this.centered = false,
   });
 
+  final bool centered;
   final String title;
   final String? subtitle;
   final bool heading;
   final String? lead;
   final IconData? glyph;
   final KitTone? glyphTone;
+  final Color? glyphTo;
   final Widget child;
 
   @override
@@ -529,14 +679,14 @@ class _AuthFormCard extends StatelessWidget {
     final c = context.colors;
     final w = MediaQuery.sizeOf(context).width;
     final wide = w >= Breakpoints.mobile;
-    final centred = glyph != null;
+    final centred = glyph != null || centered;
     final align = centred ? CrossAxisAlignment.center : CrossAxisAlignment.start;
     final textAlign = centred ? TextAlign.center : TextAlign.start;
     return Container(
-      padding: EdgeInsets.all(wide ? AppSpace.xl : AppSpace.md),
+      padding: wide ? const EdgeInsets.all(AppSpace.xl) : const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.ml),
       decoration: BoxDecoration(
         color: c.cardBg,
-        borderRadius: BorderRadius.circular(AppRadius.cardFor(w)),
+        borderRadius: BorderRadius.circular(wide ? AppRadius.cardWide + AppSpace.xxs : AppRadius.cardWide),
         boxShadow: AppShadow.card(context),
       ),
       child: Column(
@@ -544,24 +694,24 @@ class _AuthFormCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (glyph != null) ...[
-            Center(child: AuthGlyph(icon: glyph!, tone: glyphTone)),
-            const SizedBox(height: AppSpace.md),
+            Center(child: AuthGlyph(icon: glyph!, tone: glyphTone, to: glyphTo)),
+            SizedBox(height: authGap(context)),
           ],
           if (heading) ...[
             Semantics(
               header: true,
-              child: Text(title, textAlign: textAlign, style: AppType.pageTitle(context)),
+              child: Text(title, textAlign: textAlign, style: authTitle(context)),
             ),
             if (subtitle != null && subtitle!.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.xs),
-              Text(subtitle!, textAlign: textAlign, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.5)),
+              const SizedBox(height: AppSpace.xxs),
+              Text(subtitle!, textAlign: textAlign, style: authSubtitle(context)),
             ],
-            const SizedBox(height: AppSpace.lg),
+            SizedBox(height: authGap(context)),
           ] else if (lead != null && lead!.isNotEmpty) ...[
             Column(crossAxisAlignment: align, children: [
-              Text(lead!, textAlign: textAlign, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.5)),
+              Text(lead!, textAlign: textAlign, style: authSubtitle(context)),
             ]),
-            const SizedBox(height: AppSpace.lg),
+            SizedBox(height: authGap(context)),
           ],
           child,
         ],
@@ -570,18 +720,21 @@ class _AuthFormCard extends StatelessWidget {
   }
 }
 
-/// The design's large squircle glyph (72): the tone's colour fading toward its tint, the icon in the tone's ink.
+/// The design's large squircle glyph (72, `.a1-icon`): the tone running into [to], the icon dark on the sun and on-hero
+/// on every other tone.
 class AuthGlyph extends StatelessWidget {
-  const AuthGlyph({super.key, required this.icon, this.tone});
+  const AuthGlyph({super.key, required this.icon, this.tone, this.to});
 
   final IconData icon;
 
-  /// Default: the sun accent (the design's key and hourglass).
+  /// Default: the sun accent (the design's key and hourglass), running into the kit's warm orange.
   final KitTone? tone;
+  final Color? to;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final sun = tone == null;
     final t = tone ?? c.kit.accent(AppAccent.sun);
     return ExcludeSemantics(
       child: Container(
@@ -590,12 +743,12 @@ class AuthGlyph extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.cardWide),
           gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [t.color, Color.lerp(t.color, t.ink, .18)!],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [t.color, to ?? (sun ? Color.lerp(t.color, c.kit.hotButton.colors.first, .8)! : Color.lerp(t.color, t.ink, .55)!)],
           ),
         ),
-        child: Icon(icon, size: AppIconSize.xl, color: t.ink),
+        child: Icon(icon, size: AppIconSize.xl, color: sun ? t.ink : c.onHero),
       ),
     );
   }
@@ -624,7 +777,7 @@ class AuthHeroBar extends StatelessWidget {
             const AuthLogoTile(size: AppTouch.min - AppSpace.xs, hero: true),
             const SizedBox(width: AppSpace.sm),
             Expanded(
-              child: onHero ? AuthBrandName(ink: c.onHero, muted: c.onHeroMuted) : const AuthBrandName(onHero: false),
+              child: onHero ? AuthBrandName(ink: c.onHero, tagline: false) : const AuthBrandName(onHero: false),
             ),
           ] else
             const Spacer(),
@@ -672,7 +825,7 @@ class _RoundButtonState extends State<_RoundButton> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    const plate = AppTouch.min - AppSpace.xs;
+    final plate = widget.onHero ? AppTouch.min - AppSpace.md + AppSpace.hair : AppTouch.min - AppSpace.sm;
     return Tooltip(
       message: widget.tooltip,
       child: Semantics(
@@ -701,8 +854,8 @@ class _RoundButtonState extends State<_RoundButton> {
                   },
                   onHighlightChanged: (v) => setState(() => _down = v),
                   child: Container(
-                    constraints: const BoxConstraints(minWidth: plate, minHeight: plate),
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                    constraints: BoxConstraints(minWidth: plate, minHeight: plate),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + AppSpace.hair),
                     alignment: Alignment.center,
                     child: widget.child,
                   ),
@@ -801,7 +954,7 @@ class AuthInfoBanner extends StatelessWidget {
 
 // ── Switches ─────────────────────────────────────────────────────────────────
 
-/// Language + theme, side by side.
+/// The design's "?" and the language, side by side; the theme toggle sits inside the "?" sheet.
 class AuthSwitches extends StatelessWidget {
   const AuthSwitches({super.key, this.onHero = true});
 
@@ -810,8 +963,65 @@ class AuthSwitches extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
-        children: [AuthLangSwitch(onHero: onHero), AuthThemeSwitch(onHero: onHero)],
+        children: [AuthLangSwitch(onHero: onHero), AuthHelpButton(onHero: onHero)],
       );
+}
+
+/// The "?" of every auth page (Stu1Auth): a short sheet of three answers and the dark-mode switch, which used to be
+/// a button of its own on the hero.
+class AuthHelpButton extends StatelessWidget {
+  const AuthHelpButton({super.key, this.onHero = true});
+
+  final bool onHero;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ar = AppConfig.lang == 'ar';
+    return _RoundButton(
+      tooltip: ar ? 'مساعدة' : 'Help',
+      onHero: onHero,
+      onTap: () => showAppSheet<void>(context, (_) => const AuthHelpSheet()),
+      child: Text('?', style: AppType.label(context).copyWith(color: onHero ? c.onHero : c.textDark, fontWeight: FontWeight.w800, height: 1.1)),
+    );
+  }
+}
+
+class AuthHelpSheet extends StatelessWidget {
+  const AuthHelpSheet({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final provider = context.watch<ProfileProvider>();
+    final ar = AppConfig.lang == 'ar';
+    Widget line(IconData icon, String ar_, String en) => Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.sm),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: AppIconSize.md, color: c.primary),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(child: Text(ar ? ar_ : en, style: AppType.body(context))),
+          ]),
+        );
+    return AppSheetContent(
+      title: ar ? 'تحتاج مساعدة؟' : 'Need a hand?',
+      children: [
+        line(DirIcons.login, 'سجّل دخولك ببريدك أو هاتفك أو اسم المستخدم، ثم كلمة المرور.',
+            'Sign in with your email, phone or username, then your password.'),
+        line(Icons.lock_reset_rounded, 'نسيت كلمة المرور؟ اضغط «نسيت كلمة المرور» وسنرسل لك رمزًا.',
+            'Forgot your password? Tap "Forgot password" and we will send you a code.'),
+        line(Icons.family_restroom_rounded, 'إن أنشأ لك ولي أمرك حسابًا، ادخل بالكود الذي أعطاك إياه.',
+            'If a parent made your account, sign in with the code they gave you.'),
+        AppSwitchTile(
+          key: const ValueKey('auth.help.dark'),
+          icon: Icons.dark_mode_rounded,
+          title: ar ? 'الوضع الداكن' : 'Dark mode',
+          value: provider.darkMode,
+          onChanged: (v) => provider.changeMode(v),
+        ),
+      ],
+    );
+  }
 }
 
 class AuthThemeSwitch extends StatelessWidget {
@@ -901,22 +1111,15 @@ class AuthLangButton extends StatelessWidget {
       semanticLabel: arabic ? 'Switch to English' : 'التبديل إلى العربية',
       onHero: onHero,
       onTap: onTap,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.translate_rounded, size: AppIconSize.sm, color: onHero ? c.onHeroMuted : c.textMedium),
-          const SizedBox(width: AppSpace.xxs + 2),
-          AnimatedSwitcher(
-            duration: AppMotion.of(context).base,
-            child: Text(
-              arabic ? 'English' : 'عربي',
-              key: ValueKey(arabic),
-              // the other language's name: its own font is the fallback (Inter has no Arabic letters)
-              style: AppType.label(context).copyWith(
-                  color: onHero ? c.onHero : c.textDark, fontWeight: FontWeight.w600, height: 1.1, fontFamilyFallback: AppFonts.fallback),
-            ),
-          ),
-        ],
+      child: AnimatedSwitcher(
+        duration: AppMotion.of(context).base,
+        child: Text(
+          arabic ? 'English' : 'عربي',
+          key: ValueKey(arabic),
+          // the other language's name: its own font is the fallback (Inter has no Arabic letters)
+          style: AppType.label(context).copyWith(
+              color: onHero ? c.onHero : c.textDark, fontWeight: FontWeight.w700, height: 1.1, fontFamilyFallback: AppFonts.fallback),
+        ),
       ),
     );
   }

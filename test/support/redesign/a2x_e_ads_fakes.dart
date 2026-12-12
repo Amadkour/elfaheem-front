@@ -1,6 +1,6 @@
 // Redesign group A2x-e (super admin ads, SupAds 091–096): demo ads, the teacher ads settings, the message history
 // and the role totals on top of FakeApi, for the review renders and the layout test. Numbers near the reference's;
-// names from CAST.md; no currency in the payloads (the server's ads carry none).
+// names from CAST.md; `currency` is optional on the server (need_sup3.md).
 import '../fake_api.dart';
 
 String _iso(DateTime d) => d.toIso8601String();
@@ -11,38 +11,38 @@ List<Map<String, dynamic>> a2eAds() {
   final day = DateTime(now.year, now.month, now.day);
   return [
     {
-      'id': 41, 'owner_kind': 'teacher', 'owner': {'id': 7, 'name': 'أ. خالد المطيري'},
-      'title': 'خصم ٢٠٪ على دورة القدرات', 'body': 'سجّل قبل نهاية الأسبوع', 'media_type': 'image', 'media_url': null,
+      'id': 41, 'owner_kind': 'teacher', 'owner': {'id': 7, 'name': 'أ. خالد منصور'},
+      'title': 'خصم ٢٠٪ على دورة الكيمياء', 'body': 'سجّل قبل نهاية الأسبوع', 'media_type': 'image', 'media_url': null,
       'target_type': 'course', 'target_value': '12', 'audience': {'roles': [], 'course_ids': [12]},
       'starts_at': _iso(day.add(const Duration(days: 1))), 'ends_at': _iso(day.add(const Duration(days: 8))),
-      'is_active': true, 'status': 'pending', 'cost': 105.0, 'paid': false, 'impressions': 0, 'clicks': 0, 'likes': 0, 'dislikes': 0,
+      'is_active': true, 'status': 'pending', 'currency': 'EGP', 'cost': 105.0, 'paid': false, 'impressions': 0, 'clicks': 0, 'likes': 0, 'dislikes': 0,
     },
     {
-      'id': 42, 'owner_kind': 'teacher', 'owner': {'id': 8, 'name': 'أ. ماجد الشهري'},
+      'id': 42, 'owner_kind': 'teacher', 'owner': {'id': 8, 'name': 'أ. ماجد حسن'},
       'title': 'مراجعة نهائية للفيزياء', 'body': '٣ حصص قبل الاختبار، مع أ. ماجد', 'media_type': 'video',
       'media_url': 'https://alfheemacademy.com/media/review-physics.mp4',
       'target_type': 'course', 'target_value': '21', 'audience': {'roles': [], 'course_ids': [21]},
       'starts_at': _iso(day.add(const Duration(days: 1))), 'ends_at': _iso(day.add(const Duration(days: 15))),
-      'is_active': true, 'status': 'pending', 'cost': 210.0, 'paid': true, 'impressions': 0, 'clicks': 0, 'likes': 0, 'dislikes': 0,
+      'is_active': true, 'status': 'pending', 'currency': 'EGP', 'cost': 210.0, 'paid': true, 'impressions': 0, 'clicks': 0, 'likes': 0, 'dislikes': 0,
     },
     {
-      'id': 43, 'owner_kind': 'platform', 'owner': {'id': 1, 'name': 'سلمان الدوسري'},
-      'title': 'التسجيل للفصل الثاني مفتوح', 'body': 'اختر دوراتك الحين', 'media_type': 'link', 'media_url': null,
+      'id': 43, 'owner_kind': 'platform', 'owner': {'id': 1, 'name': 'سلمان فؤاد'},
+      'title': 'التسجيل للفصل الثاني مفتوح', 'body': 'اختر دوراتك الآن', 'media_type': 'link', 'media_url': null,
       'target_type': 'page', 'target_value': '/subscription', 'audience': {'roles': ['student', 'parent']},
       'starts_at': _iso(day.subtract(const Duration(days: 10))), 'ends_at': _iso(day.add(const Duration(days: 20))),
-      'is_active': true, 'status': 'approved', 'cost': 0.0, 'paid': true, 'impressions': 48200, 'clicks': 3100, 'likes': 210, 'dislikes': 4,
+      'is_active': true, 'status': 'approved', 'currency': 'EGP', 'cost': 0.0, 'paid': true, 'impressions': 48200, 'clicks': 3100, 'likes': 210, 'dislikes': 4,
     },
     {
-      'id': 44, 'owner_kind': 'teacher', 'owner': {'id': 9, 'name': 'أ. عبدالله الزهراني'},
+      'id': 44, 'owner_kind': 'teacher', 'owner': {'id': 9, 'name': 'أ. عبدالله سالم'},
       'title': 'حلقات تحفيظ مسائية', 'body': 'كل يوم بعد العشاء', 'media_type': 'link', 'media_url': null,
       'target_type': 'url', 'target_value': 'https://alfheemacademy.com/quran', 'audience': {'roles': [], 'course_ids': [30]},
       'starts_at': _iso(day.subtract(const Duration(days: 5))), 'ends_at': _iso(day.add(const Duration(days: 25))),
-      'is_active': true, 'status': 'approved', 'cost': 450.0, 'paid': true, 'impressions': 12400, 'clicks': 620, 'likes': 64, 'dislikes': 2,
+      'is_active': true, 'status': 'approved', 'currency': 'EGP', 'cost': 450.0, 'paid': true, 'impressions': 12400, 'clicks': 620, 'likes': 64, 'dislikes': 2,
     },
   ];
 }
 
-Map<String, dynamic> a2eAdsSettings() => {'teacher_ads_enabled': true, 'price_per_day': 15.0, 'requires_approval': true, 'max_days': 30};
+Map<String, dynamic> a2eAdsSettings() => {'teacher_ads_enabled': true, 'price_per_day': 15.0, 'currency': 'EGP', 'requires_approval': true, 'max_days': 30};
 
 /// GET /api/v1/admin/ads, /settings, /api/v1/ads/course-options, the role totals and the message history.
 Map<String, FakeHandler> a2eAdsRoutes() => {
@@ -55,7 +55,7 @@ Map<String, FakeHandler> a2eAdsRoutes() => {
       'GET /api/v1/ads/course-options': (_) => {
             'items': [
               {'id': 21, 'title': 'الفيزياء ٣ ث'},
-              {'id': 12, 'title': 'القدرات'},
+              {'id': 12, 'title': 'الكيمياء'},
             ],
           },
       'GET /api/v1/admin/users': (o) => {

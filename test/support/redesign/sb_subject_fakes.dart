@@ -6,6 +6,7 @@ import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAcc
 import 'package:flutter_education_app/features/courses/course_space/course_bookmark_api.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_space.dart';
+import 'package:flutter_education_app/features/courses/student/details/session_exam_gate.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 
@@ -191,3 +192,17 @@ Map<String, FakeHandler> lessonMaterialRoutes() => {
             _mat(6, 'image', 'ملخص المجال والمدى', 'Summary: domain and range'),
           ],
     };
+
+/// The lesson's own quiz: the "تمارين" tab and the footer's "حل التمارين".
+SessionExamGate demoLessonGate() => SessionExamGate([
+      SessionExamInfo(
+        id: 5,
+        name: sbT('تمارين الدرس', 'Lesson exercises'),
+        passingScore: 60,
+        duration: 15,
+        questionCount: 10,
+        submissionCount: 0,
+        attempted: false,
+        passed: false,
+      ),
+    ]);

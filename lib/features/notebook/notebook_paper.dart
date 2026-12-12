@@ -210,7 +210,7 @@ class NotebookBlockView extends StatelessWidget {
     final line = _ruled(body.fontSize ?? 14);
     switch (block.kind) {
       case NoteBlockKind.heading:
-        final h = AppType.headline(context).copyWith(color: c.kit.hot);
+        final h = AppType.pageTitle(context).copyWith(color: c.kit.hot);
         return Text(block.text, style: h.copyWith(height: kNotebookLine * 1.25 / (h.fontSize ?? 24)));
       case NoteBlockKind.bullet:
         return Row(
@@ -218,27 +218,25 @@ class NotebookBlockView extends StatelessWidget {
           children: [
             Text('•', style: body.copyWith(height: line, color: c.kit.hot)),
             const SizedBox(width: AppSpace.xs),
-            Expanded(child: Text(block.text, style: body.copyWith(height: line))),
+            Expanded(child: _superText(block.text, body.copyWith(height: line))),
           ],
         );
       case NoteBlockKind.highlight:
-        return Text.rich(
-          TextSpan(
-            text: block.text,
-            style: body.copyWith(height: line, background: Paint()..color = c.kit.accent(AppAccent.sun).color.withValues(alpha: 0.55)),
-          ),
+        return _superText(
+          block.text,
+          body.copyWith(height: line, background: Paint()..color = c.kit.accent(AppAccent.sun).color.withValues(alpha: 0.55)),
         );
       case NoteBlockKind.equation:
-        return Text(
+        return _superText(
           block.text,
+          AppType.bodyStrong(context).copyWith(color: c.textDark, height: line),
           textDirection: AppConfig.lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-          style: AppType.bodyStrong(context).copyWith(color: c.textDark, height: line),
         );
       case NoteBlockKind.sticky:
         return NotebookSticky(text: block.text);
       case NoteBlockKind.paragraph:
       case NoteBlockKind.image:
-        return Text(block.text, style: body.copyWith(height: line));
+        return _superText(block.text, body.copyWith(height: line));
     }
   }
 }
@@ -410,7 +408,7 @@ class NotebookSticky extends StatelessWidget {
       child: Align(
         alignment: AlignmentDirectional.centerEnd,
         child: AppSlap(
-          tilt: 0,
+          tilt: -2,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
             decoration: BoxDecoration(
@@ -488,4 +486,30 @@ class NotebookInkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(NotebookInkPainter old) => true;
+}
+
+/// `x^y` drawn as x with y raised and smaller ("٢^س" -> ٢ to the power س). [text] without a caret is a plain Text.
+Widget _superText(String text, TextStyle style, {TextDirection? textDirection}) {
+  final re = RegExp(r'\^([\p{L}\p{N}+\-]+)', unicode: true);
+  final hits = re.allMatches(text).toList();
+  if (hits.isEmpty) return Text(text, style: style, textDirection: textDirection);
+  final size = style.fontSize ?? 14;
+  final spans = <InlineSpan>[];
+  var at = 0;
+  for (final m in hits) {
+    if (m.start > at) spans.add(TextSpan(text: text.substring(at, m.start)));
+    spans.add(
+      WidgetSpan(
+        alignment: PlaceholderAlignment.baseline,
+        baseline: TextBaseline.alphabetic,
+        child: Transform.translate(
+          offset: Offset(0, -size * 0.4),
+          child: Text(m.group(1)!, style: style.copyWith(fontSize: size * 0.7, height: 1, background: null)),
+        ),
+      ),
+    );
+    at = m.end;
+  }
+  if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
+  return Text.rich(TextSpan(style: style, children: spans), textDirection: textDirection);
 }

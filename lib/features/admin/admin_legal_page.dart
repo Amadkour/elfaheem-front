@@ -9,9 +9,13 @@
 //                          points, sections (add · move · remove); Save sends it whole
 //   LegalDocCard           plain values, pumped by the layout test
 //
-// Reads : GET    /api/v1/admin/legal/{privacy|terms}   {current, default, customized} (bilingual)
+//   LegalVersionsCard      the versions that were replaced (drawn only when the server keeps them)
+//
+// Reads : GET    /api/v1/admin/legal/{privacy|terms}   {current, default, customized} (bilingual), and when the server
+//                                                      keeps them: draft (or null), history, affected_users
 // Writes: PUT    /api/v1/admin/legal/{doc}             the whole document
 //         DELETE /api/v1/admin/legal/{doc}             back to the shipped text
+//         PUT    /api/v1/admin/legal/{doc}/draft       the same body, kept unpublished (only when `draft` is sent)
 // Saving the terms also replaces the older terms sections (the "Terms (older apps)" tab), which installed app
 // versions still read. The website's /privacy and /terms pages take the edit at their next build.
 library;
@@ -20,11 +24,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/profile/about/about_and_terms_screen.dart' show TermsScreen;
 
 import 'admin_common.dart' as admin show t, asMap;
+import 'adm_frame.dart' show AdmLink;
 import 'admin_page.dart';
 import 'sup/sup_kit.dart';
 import 'sup/sup_parts_e.dart';
@@ -89,7 +95,13 @@ class _AdminLegalPanelState extends State<AdminLegalPanel> {
     final d = _data[doc];
     if (d == null) return;
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => AdminLegalEditorPage(doc: doc, initial: admin.asMap(d['current'])),
+      builder: (_) => AdminLegalEditorPage(
+        doc: doc,
+        initial: admin.asMap(d['draft'] is Map ? d['draft'] : d['current']),
+        published: '${admin.asMap(d['current'])['version'] ?? ''}',
+        drafts: d.containsKey('draft'),
+        affectedUsers: int.tryParse('${d['affected_users'] ?? ''}'),
+      ),
     ));
     if (saved == true) await _load();
   }
@@ -107,6 +119,36 @@ class _AdminLegalPanelState extends State<AdminLegalPanel> {
     try {
       await _api.delete('$_base/$doc');
       appToast(_t('تمت استعادة النص الافتراضي', 'Default text restored'));
+      await _load();
+    } catch (e) {
+      appToast(appErrorMessage(e), error: true);
+    }
+    if (mounted) setState(() => _busy = null);
+  }
+
+  /// Publishes the saved draft as it is.
+  Future<void> _publishDraft(String doc) async {
+    final d = _data[doc]!;
+    final draft = admin.asMap(d['draft']);
+    final ok = await showSupConfirm(
+      context,
+      icon: Icons.publish_rounded,
+      title: legalPublishTitle(_pick(draft['title']), '${draft['version'] ?? ''}'),
+      message: _legalPublishLine,
+      consequences: legalPublishConsequences(
+        from: '${admin.asMap(d['current'])['version'] ?? ''}',
+        effective: DateTime.tryParse('${draft['effective_date'] ?? ''}'),
+        terms: doc == 'terms',
+        keepsHistory: d['history'] is List,
+        affectedUsers: int.tryParse('${d['affected_users'] ?? ''}'),
+      ),
+      confirmLabel: legalPublishLabel('${draft['version'] ?? ''}'),
+    );
+    if (ok == null || !mounted) return;
+    setState(() => _busy = doc);
+    try {
+      await _api.put('$_base/$doc', body: draft);
+      appToast(_t('تم النشر', 'Published'));
       await _load();
     } catch (e) {
       appToast(appErrorMessage(e), error: true);
@@ -159,12 +201,31 @@ class _AdminLegalPanelState extends State<AdminLegalPanel> {
             for (var i = 0; i < docs.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.md), card(docs[i])],
           ]);
         }
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: card(docs[0])),
-          const SizedBox(width: AppSpace.md),
-          Expanded(child: card(docs[1])),
-        ]);
+        return IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: card(docs[0])),
+            const SizedBox(width: AppSpace.md),
+            Expanded(child: card(docs[1])),
+          ]),
+        );
       }),
+      for (final doc in docs)
+        if (_data[doc]!['draft'] case final Map draft) ...[
+          const SizedBox(height: AppSpace.md),
+          SupNote(
+            key: ValueKey('legal_draft_$doc'),
+            tone: AppTone.warning,
+            icon: Icons.info_outline_rounded,
+            lead: _t('في «${_pick(draft['title'])}» تعديل لم يُنشر.', '"${_pick(draft['title'])}" has an unpublished edit.'),
+            text: _t('يبقى النص الحالي ظاهرًا للجميع إلى أن تنشره.', 'Everyone keeps reading the current text until you publish it.'),
+            action: AppButton.primary(
+              label: legalPublishLabel('${draft['version'] ?? ''}'),
+              size: AppButtonSize.sm,
+              busy: _busy == doc,
+              onPressed: _busy == null ? () => _publishDraft(doc) : null,
+            ),
+          ),
+        ],
       const SizedBox(height: AppSpace.md),
       SupNote(
         tone: AppTone.info,
@@ -213,9 +274,8 @@ class LegalDocCard extends StatelessWidget {
     final c = context.colors;
     final when = DateTime.tryParse(effectiveDate);
     final meta = [
-      if (version.isNotEmpty) '${_t('الإصدار', 'Version')} $version',
+      if (version.isNotEmpty) '${_t('الإصدار', 'Version')} ${appDigits(version)}',
       if (when != null) '${_t('سارية منذ', 'Effective')} ${AppTime.date(_noon(when))}',
-      countText(sections, ar1: 'قسم واحد', ar2: 'قسمان', arFew: '{n} أقسام', arMany: '{n} قسمًا', en1: '1 section', en: '{n} sections'),
     ].join(_t('، ', ', '));
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -224,7 +284,7 @@ class LegalDocCard extends StatelessWidget {
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
+              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
               Text(meta, style: AppType.meta(context)),
             ]),
           ),
@@ -246,13 +306,137 @@ class LegalDocCard extends StatelessWidget {
           AppButton.primary(label: _t('تعديل', 'Edit'), icon: Icons.edit_outlined, size: AppButtonSize.sm, onPressed: busy ? null : onEdit),
           AppButton.secondary(label: _t('معاينة', 'Preview'), icon: Icons.visibility_outlined, size: AppButtonSize.sm, onPressed: onPreview),
           if (customized)
-            AppButton.ghost(
-                label: _t('استعادة النص الافتراضي', 'Restore default'),
-                size: AppButtonSize.sm,
-                busy: busy,
-                onPressed: busy ? null : onRestore),
+            AdmLink(label: _t('استعادة النص الافتراضي', 'Restore default'), onTap: () => busy ? null : onRestore()),
         ]),
       ]),
+    );
+  }
+}
+
+/// "Publish version 4".
+String legalPublishLabel(String version) => _t('نشر الإصدار ${appDigits(version)}', 'Publish version $version');
+
+String legalPublishTitle(String name, String version) =>
+    _t('تنشر $name، الإصدار ${appDigits(version)}؟', 'Publish $name, version $version?');
+
+String get _legalPublishLine => _t('يقرؤه الجميع في التطبيق فورًا، وعلى الموقع عند بنائه التالي.',
+    'Everyone reads it in the app at once, and on the website at its next build.');
+
+/// What publishing a document does, one line each; the people and the history only when the server knows them.
+List<SupConseq> legalPublishConsequences({
+  required String from,
+  required DateTime? effective,
+  bool terms = false,
+  bool keepsHistory = false,
+  int? affectedUsers,
+}) =>
+    [
+      if (affectedUsers != null)
+        SupConseq(
+            countText(affectedUsers,
+                ar1: 'يُطلب من مستخدم واحد الموافقة',
+                ar2: 'يُطلب من مستخدمين الموافقة',
+                arFew: 'يُطلب من {n} مستخدمين الموافقة',
+                arMany: 'يُطلب من {n} مستخدمًا الموافقة',
+                en1: '1 user is asked to agree',
+                en: '{n} users are asked to agree'),
+            tone: AppTone.warning),
+      keepsHistory
+          ? SupConseq(_t('ينتقل الإصدار ${appDigits(from)} إلى الإصدارات القديمة', 'Version $from moves to the older versions'), tone: AppTone.info)
+          : SupConseq(_t('النص الحالي (الإصدار ${appDigits(from)}) يُستبدل بهذا النص', 'The current text (version $from) is replaced by this one'),
+              tone: AppTone.warning),
+      if (effective != null) SupConseq('${_t('سارية منذ', 'Effective')} ${AppTime.date(_noon(effective))}', tone: AppTone.info),
+      if (terms)
+        SupConseq(_t('تُستبدل أيضًا أقسام الشروط في الإصدارات القديمة من التطبيق', 'The terms sections older app versions read are replaced too'),
+            tone: AppTone.info),
+    ];
+
+/// The versions of both documents that newer ones replaced, newest first; a row opens its text. Nothing is drawn while
+/// the server keeps no history.
+class LegalVersionsCard extends StatefulWidget {
+  const LegalVersionsCard({super.key, this.onCount});
+
+  /// How many there are, once known.
+  final ValueChanged<int>? onCount;
+
+  @override
+  State<LegalVersionsCard> createState() => _LegalVersionsCardState();
+}
+
+class _LegalVersionsCardState extends State<LegalVersionsCard> {
+  List<Map<String, dynamic>> _items = const [];
+  int? _open;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final got = await Future.wait([for (final d in _docs) ApiClient().get('$_base/$d')]);
+      final items = [
+        for (final d in got)
+          for (final h in (admin.asMap(d)['history'] as List? ?? const []))
+            if (h is Map) Map<String, dynamic>.from(h),
+      ]..sort((a, b) => '${b['until'] ?? ''}'.compareTo('${a['until'] ?? ''}'));
+      if (!mounted) return;
+      setState(() => _items = items);
+      widget.onCount?.call(items.length);
+    } catch (_) {
+      // the list is a history: the page reads without it
+    }
+  }
+
+  String _date(dynamic v) {
+    final d = DateTime.tryParse('${v ?? ''}');
+    return d == null ? '' : AppTime.date(_noon(d));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_items.isEmpty) return const SizedBox.shrink();
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      child: SupBox(
+        title: _t('الإصدارات القديمة', 'Older versions'),
+        children: [
+          for (final (i, h) in _items.indexed) ...[
+            InkWell(
+              onTap: () => setState(() => _open = _open == i ? null : i),
+              child: SupRow(last: i == _items.length - 1 || _open == i, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(_t('${_pick(h['title'])}، الإصدار ${appDigits('${h['version'] ?? ''}')}', '${_pick(h['title'])}, version ${h['version'] ?? ''}'),
+                        style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                    Text(
+                        [
+                          if (_date(h['effective_date']).isNotEmpty) '${_t('من', 'From')} ${_date(h['effective_date'])}',
+                          if (_date(h['until']).isNotEmpty) '${_t('إلى', 'to')} ${_date(h['until'])}',
+                        ].join(' '),
+                        style: AppType.meta(context)),
+                  ]),
+                ),
+                Icon(_open == i ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: AppIconSize.md, color: c.textLight),
+              ]),
+            ),
+            if (_open == i)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final s in (h['sections'] as List? ?? const []))
+                    if (s is Map) ...[
+                      Text(_pick(s['title']), style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                      Text(_pick(s['body']), style: AppType.body(context).copyWith(color: c.textMedium)),
+                      AppSpace.gapXs,
+                    ],
+                ]),
+              ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -297,7 +481,14 @@ class _Section {
 }
 
 class AdminLegalEditorPage extends StatefulWidget {
-  const AdminLegalEditorPage({super.key, required this.doc, required this.initial});
+  const AdminLegalEditorPage({super.key, required this.doc, required this.initial, this.published, this.drafts = false, this.affectedUsers});
+
+  /// The version everyone reads now, when [initial] is a draft of the next one.
+  final String? published;
+
+  /// The server keeps an unpublished edit, so "Save as a draft" is offered.
+  final bool drafts;
+  final int? affectedUsers;
 
   final String doc;
   final Map<String, dynamic> initial;
@@ -376,23 +567,25 @@ class _AdminLegalEditorPageState extends State<AdminLegalEditorPage> {
     final ok = await showSupConfirm(
       context,
       icon: Icons.publish_rounded,
-      title: _t('تنشر $name، الإصدار ${_version.text.trim()}؟', 'Publish $name, version ${_version.text.trim()}?'),
-      message: _t('يقرؤه الجميع في التطبيق فورًا، وعلى الموقع عند بنائه التالي.',
-          'Everyone reads it in the app at once, and on the website at its next build.'),
-      consequences: [
-        SupConseq(_t('النص الحالي (الإصدار ${'${widget.initial['version'] ?? ''}'}) يُستبدل بهذا النص',
-            'The current text (version ${'${widget.initial['version'] ?? ''}'}) is replaced by this one'), tone: AppTone.warning),
-        SupConseq('${_t('سارية منذ', 'Effective')} ${AppTime.date(_noon(_effective))}', tone: AppTone.info),
-        if (!privacy)
-          SupConseq(_t('أقسام الشروط في الإصدارات القديمة من التطبيق تُستبدل كمان', 'The terms sections older app versions read are replaced too'),
-              tone: AppTone.info),
-      ],
-      confirmLabel: _t('نشر الإصدار ${_version.text.trim()}', 'Publish version ${_version.text.trim()}'),
+      title: legalPublishTitle(name, _version.text.trim()),
+      message: _legalPublishLine,
+      consequences: legalPublishConsequences(
+        from: widget.published ?? '${widget.initial['version'] ?? ''}',
+        effective: _effective,
+        terms: !privacy,
+        keepsHistory: widget.drafts,
+        affectedUsers: widget.affectedUsers,
+      ),
+      confirmLabel: legalPublishLabel(_version.text.trim()),
     );
     if (ok == null || !mounted) return;
+    await _send('$_base/${widget.doc}', _t('تم الحفظ', 'Saved'));
+  }
+
+  Future<void> _send(String path, String done) async {
     setState(() => _saving = true);
     try {
-      await ApiClient().put('$_base/${widget.doc}', body: {
+      await ApiClient().put(path, body: {
         'version': _version.text.trim(),
         'effective_date': _iso,
         'title': _title.value,
@@ -403,7 +596,7 @@ class _AdminLegalEditorPageState extends State<AdminLegalEditorPage> {
             if (!(s.title.isEmpty && s.body.isEmpty)) {'id': s.id, 'icon': s.icon, 'title': s.title.value, 'body': s.body.value},
         ],
       });
-      appToast(_t('تم الحفظ', 'Saved'));
+      appToast(done);
       _dirty = false;
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -566,7 +759,14 @@ class _AdminLegalEditorPageState extends State<AdminLegalEditorPage> {
           ),
         ],
       ),
-        actions: [AppButton.primary(label: _t('حفظ', 'Save'), icon: Icons.check_rounded, busy: _saving, onPressed: _saving ? null : _save)],
+        actions: [
+          if (widget.drafts)
+            AppButton.secondary(
+              label: _t('حفظ كمسودة', 'Save as a draft'),
+              onPressed: _saving || !_dirty ? null : () => _send('$_base/${widget.doc}/draft', _t('حُفظت المسودة', 'Draft saved')),
+            ),
+          AppButton.primary(label: _t('حفظ', 'Save'), icon: Icons.check_rounded, busy: _saving, onPressed: _saving ? null : _save),
+        ],
       );
   }
 }

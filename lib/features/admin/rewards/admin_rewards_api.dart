@@ -202,6 +202,19 @@ class RewardRule {
   RewardRule copyWith({bool? active}) => RewardRule.fromJson({...toJson(), 'id': id, 'active': active ?? this.active});
 }
 
+/// The money the rules gave this month and the sum of their monthly budgets.
+class RewardsBudget {
+  const RewardsBudget({this.spent = 0, this.limit = 0, this.currency});
+
+  final double spent, limit;
+  final String? currency;
+
+  factory RewardsBudget.fromJson(Object? v) {
+    final j = _m(v);
+    return RewardsBudget(spent: _d(j['spent']), limit: _d(j['limit']), currency: _sn(j['currency']));
+  }
+}
+
 /// A champion period (`admin_champion.period`).
 class RewardsPeriod {
   const RewardsPeriod({required this.id, this.kind = 'daily', this.scopeKind = 'platform', this.scopeKey, this.start, this.end, this.status = 'computed'});
@@ -343,7 +356,11 @@ class AdminReferral {
     this.reason,
     this.createdAt,
     this.qualifiedAt,
+    this.profileDone,
   });
+
+  /// Whether the invited person completed the profile (optional `referee_profile_complete`).
+  final bool? profileDone;
 
   final int id;
   final RewardsUser? referrer, referee;
@@ -369,6 +386,7 @@ class AdminReferral {
         reason: _sn(j['reason']),
         createdAt: rewardsUtc(j['created_at']),
         qualifiedAt: rewardsUtc(j['qualified_at']),
+        profileDone: j['referee_profile_complete'] as bool?,
       );
 }
 
@@ -431,8 +449,14 @@ class AdminRewardsApi {
 
   final ApiClient _api;
 
-  Future<List<RewardRule>> rules() async =>
-      [for (final e in _l(_m(await _api.get('/api/v1/admin/rewards/rules'))['items'])) RewardRule.fromJson(e)];
+  /// What the rules spent this month of their budgets, from the last [rules] answer (optional `budget`).
+  RewardsBudget? budget;
+
+  Future<List<RewardRule>> rules() async {
+    final m = _m(await _api.get('/api/v1/admin/rewards/rules'));
+    budget = m['budget'] is Map ? RewardsBudget.fromJson(m['budget']) : null;
+    return [for (final e in _l(m['items'])) RewardRule.fromJson(e)];
+  }
 
   Future<RewardRule> createRule(RewardRule r) async =>
       RewardRule.fromJson(_m(await _api.post('/api/v1/admin/rewards/rules', body: r.toJson())));

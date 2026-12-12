@@ -23,6 +23,8 @@ import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asBool, asInt, asMap, asMapList, asStr, shortDateTime, t;
+import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRole;
+import 'package:flutter_education_app/features/profile/sd_area.dart' show SdHeroColumn;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult, engineCall;
 import 'package:flutter_education_app/features/rag/rag_library.dart' show ragLibraryCodeText;
 
@@ -619,7 +621,14 @@ class RagFeedbackReviewPage extends StatelessWidget {
     return BasePage(
       key: const ValueKey('rag.feedback_review'),
       appBar: ScreenAppBar(title: t('مراجعة التقييمات', 'Feedback review')),
-      child: FeedbackReviewBody(api: api ?? FeedbackReviewApi(orgId: orgId)),
+      child: AppAreaScope.role(
+        role: admRole(context),
+        child: SdHeroColumn(
+          title: t('مراجعة التقييمات', 'Feedback review'),
+          subtitle: t('الإجابات التي لم ترضِ المستخدمين وما يمكن تصحيحه', 'Answers people were not happy with, and what to correct'),
+          child: FeedbackReviewBody(api: api ?? FeedbackReviewApi(orgId: orgId)),
+        ),
+      ),
     );
   }
 }

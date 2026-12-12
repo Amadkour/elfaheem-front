@@ -27,6 +27,8 @@ import 'package:flutter_education_app/features/games/admin/v4/editors/sequence_e
 import 'package:flutter_education_app/features/games/admin/v4/hadith_picker.dart';
 import 'package:flutter_education_app/features/games/admin/v4/items_api.dart';
 import 'package:flutter_education_app/features/games/admin/v4/quran_picker.dart';
+import 'package:flutter_education_app/features/games/admin/v4/topic_names.dart';
+import 'package:flutter_education_app/features/admin/content/content_words.dart' show contentValueText, kContentBands;
 
 Json defaultBody(String type) => switch (type) {
       'mcq' => {'options': [{'text': ''}, {'text': ''}], 'answer': 0},
@@ -153,7 +155,7 @@ class ItemEditorForm extends StatelessWidget {
             : (v) => onChanged({...item, 'type': v, 'body': defaultBody(v)}),
       ),
       AppSpace.gapSm,
-      EdText(label: t('الموضوع', 'Topic'), value: '${item['topic'] ?? ''}', hint: t('مثل: الجمع والطرح', 'Like: adding and taking away'), onChanged: (v) => set('topic', v)),
+      EdText(label: t('الموضوع', 'Topic'), value: '${item['topic'] ?? ''}', hint: t('مثل: الجمع والطرح', 'Like: adding and taking away'), helper: topicHelper('${item['topic'] ?? ''}'), onChanged: (v) => set('topic', v)),
       AppSpace.gapSm,
       EdBilingual(label: t('نص السؤال', 'The question'), value: jmap(item['prompt']), onChanged: (v) => set('prompt', v)),
       if (sacredSubject) ...[
@@ -200,6 +202,8 @@ class ItemEditorForm extends StatelessWidget {
         Expanded(child: AppNumberField(label: t('أكبر عمر', 'Oldest age'), initialValue: jint(item['age_max'], 30), min: 4, max: 99, onChanged: (v) => set('age_max', v?.toInt() ?? 30))),
       ]),
       AppSpace.gapSm,
+      ItemAudienceFields(item: item, onChanged: onChanged),
+      AppSpace.gapSm,
       EdBilingual(label: t('شرح الإجابة (اختياري)', 'Explanation (optional)'), value: jmap(item['explain']), onChanged: (v) => set('explain', v)),
     ]);
 
@@ -214,6 +218,48 @@ class ItemEditorForm extends StatelessWidget {
       }
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [preview, AppSpace.gapMd, form]);
     });
+  }
+}
+
+/// Who the question is for and where it comes from: school stages, country and the source. No stage chosen = every
+/// stage (the five are sent); a question that was never given stages keeps none until one is chosen.
+class ItemAudienceFields extends StatelessWidget {
+  const ItemAudienceFields({super.key, required this.item, required this.onChanged});
+  final Json item;
+  final ValueChanged<Json> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final chosen = <String>{if (item['stages'] is List) for (final x in item['stages'] as List) '$x'};
+    void toggle(String b) {
+      final next = {...chosen};
+      next.contains(b) ? next.remove(b) : next.add(b);
+      onChanged({...item, 'stages': [for (final x in kContentBands) if (next.isEmpty || next.contains(x)) x]});
+    }
+
+    final country = item['country'] == null ? '' : '${item['country']}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppFieldLabel(t('المراحل الدراسية', 'School stages')),
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        for (final b in kContentBands) AppChip(key: ValueKey('stage_$b'), label: contentValueText('band', b), selected: chosen.contains(b), onTap: () => toggle(b)),
+      ]),
+      AppSpace.gapXs,
+      Text(t('إن لم تختر مرحلة فالسؤال لكل المراحل.', 'With no stage chosen, the question is for every stage.'), style: AppType.meta(context)),
+      AppSpace.gapSm,
+      EdSelect<String>(
+        label: t('البلد', 'Country'),
+        value: const ['', 'EG', 'SA'].contains(country) ? country : '',
+        options: [('', t('كل البلدان', 'All countries')), ('EG', t('مصر', 'Egypt')), ('SA', t('السعودية', 'Saudi Arabia'))],
+        onChanged: (v) => onChanged({...item, 'country': v.isEmpty ? null : v}),
+      ),
+      AppSpace.gapSm,
+      EdText(
+        label: t('المصدر', 'Source'),
+        value: '${item['source_ref'] ?? ''}',
+        hint: t('من أين جاءت المعلومة (كتاب، موقع، …)', 'Where the fact comes from (a book, a site, …)'),
+        onChanged: (v) => onChanged({...item, 'source_ref': v.trim().isEmpty ? null : v}),
+      ),
+    ]);
   }
 }
 

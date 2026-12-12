@@ -39,7 +39,9 @@ import 'kit_palette_defaults.dart';
 import 'theme_config_model.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_canvas.dart';
+import 'package:flutter_education_app/design/app_tokens.dart' show AppRadius;
 import 'package:flutter_education_app/design/app_contrast.dart';
+import 'package:flutter_education_app/design/map_picker/maps_config.dart';
 import 'package:flutter_education_app/features/courses/course_filters.dart' show CourseFilterStore;
 
 // v2: drops palettes cached before the new default theme, so offline users
@@ -638,10 +640,11 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
   // D-1927: and it rises (to full ink at most) while it would read under 4.5:1 on the field under a hover's divider
   Color get onHeroMuted {
     final under = Color.alphaBlend(heroDivider, kit.field.first);
-    var a = _hc ? 0.96 : 0.9;
+    var a = 0.9;
     while (a < 1 && contrastRatio(Color.alphaBlend(onHero.withValues(alpha: a), under), under) < 4.5) {
       a = math.min(1.0, a + 0.02);
     }
+    if (_hc) a = math.min(1.0, a + 0.06); // always a step above the normal ink
     return onHero.withValues(alpha: a);
   }
 
@@ -1080,6 +1083,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
     // The same for a selected chip's label and check: it sits on the 14 % primary tint.
     final chipTint = p.withValues(alpha: 0.14);
     final pOnChip = ensureContrast(p, [for (final s in [bg, card, surface, input]) Color.alphaBlend(chipTint, s)]);
+    final chipOn = dark ? chipTint : kit.ink, chipOnInk = dark ? pOnChip : heroInk;
 
     // ── blocks, mode by mode (the getters read [isDark]) ──
     final wasDark = isDark;
@@ -1242,10 +1246,11 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
     }
 
     // ── component geometry (D-612): controls 14 · cards 16 · sheets and dialogs 28; 48 px targets ──
-    final control = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusControl));
+    // a button is the kit's full pill, also when a screen draws Material's own button (D-2308)
+    const control = StadiumBorder();
     const buttonSize = Size(64, 48);
     const buttonPad = EdgeInsets.symmetric(horizontal: 24);
-    final buttonText = ts(15, FontWeight.w600);
+    final buttonText = ts(15, FontWeight.w700);
     WidgetStateProperty<Color?> on(Color sel, Color off) =>
         WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? sel : off);
     OutlineInputBorder ob(Color c, [double w = 1]) => OutlineInputBorder(
@@ -1330,7 +1335,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
         focusElevation: 3,
         hoverElevation: 4,
         highlightElevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMedium)),
+        shape: control,
         extendedTextStyle: buttonText,
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
@@ -1379,14 +1384,16 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
       sliderTheme: base.sliderTheme.copyWith(
           activeTrackColor: dark ? pText : p, thumbColor: dark ? pText : p, inactiveTrackColor: p.withValues(alpha: 0.18)),
       chipTheme: ChipThemeData(
-        backgroundColor: input,
-        selectedColor: chipTint,
-        secondarySelectedColor: chipTint,
-        checkmarkColor: pOnChip,
+        // AppChip's look (D-2308): a full pill on the card colour; picked = the kit ink with the on-hero label (dark
+        // mode: the tint with its ink)
+        backgroundColor: card,
+        selectedColor: chipOn,
+        secondarySelectedColor: chipOn,
+        checkmarkColor: chipOnInk,
         side: BorderSide(color: divider),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSmall)),
-        labelStyle: ts(13, FontWeight.w500, text),
-        secondaryLabelStyle: ts(13, FontWeight.w600, pOnChip),
+        shape: control,
+        labelStyle: ts(13, FontWeight.w700, WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? chipOnInk : text)),
+        secondaryLabelStyle: ts(13, FontWeight.w700, chipOnInk),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -1396,13 +1403,15 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
         borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
       ),
       tabBarTheme: base.tabBarTheme.copyWith(
-        labelColor: pText,
-        indicatorColor: pText,
+        labelColor: chipOnInk,
+        indicator: ShapeDecoration(shape: control, color: chipOn),
+        indicatorColor: chipOn,
         unselectedLabelColor: muted,
-        dividerColor: divider,
-        indicatorSize: TabBarIndicatorSize.label,
-        labelStyle: ts(14, FontWeight.w600),
-        unselectedLabelStyle: ts(14, FontWeight.w500),
+        dividerColor: Colors.transparent,
+        indicatorSize: TabBarIndicatorSize.tab,
+        splashBorderRadius: const BorderRadius.all(Radius.circular(AppRadius.pill)),
+        labelStyle: ts(14, FontWeight.w700),
+        unselectedLabelStyle: ts(14, FontWeight.w600),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: card,
@@ -1492,7 +1501,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
         subtitleTextStyle: ts(13, FontWeight.w400, muted),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16),
         minVerticalPadding: 12,
-        shape: control,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusControl)),
       ),
       dividerTheme: base.dividerTheme.copyWith(color: divider, space: 1, thickness: 1),
       expansionTileTheme: ExpansionTileThemeData(
@@ -1681,6 +1690,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
     );
     AppConfig.setOrgsEnabled(p['orgs_enabled'] != false);
     AppDigits.configure(p['digits']);
+    MapsConfig.instance.configure(p['maps']); // the address map picker (D-2230)
   }
 }
 

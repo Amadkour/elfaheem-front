@@ -21,6 +21,7 @@ import 'package:flutter_education_app/design/app_area.dart' show AppArea;
 import 'dart:async' show unawaited;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -216,7 +217,7 @@ class _ShareLinkPageState extends State<ShareLinkPage> {
     return Scaffold(
       backgroundColor: context.colors.background,
       body: SafeArea(
-        child: SaHeroPage(area: AppArea.learn, kicker: 'sa_share_kicker'.tr, title: 'sa_share_title'.tr, child: signedIn && _error == null
+        child: SaHeroPage(area: AppArea.learn, kicker: 'sa_share_kicker'.tr, title: p?.title ?? 'sa_share_title'.tr, subtitle: p?.subtitle, child: signedIn && _error == null
             ? const AppListSkeleton(items: 3)
             : ShareLinkPreviewView(
                 kind: kind,
@@ -228,6 +229,8 @@ class _ShareLinkPageState extends State<ShareLinkPage> {
                 description: p?.description,
                 price: p?.price,
                 outcomes: p?.outcomes ?? const [],
+                shareUrl: p?.title != null && _link.kind == AppLinkKind.course ? _link.url() : null,
+                showHeading: p?.title == null,
                 imageUrl: p?.imageUrl,
                 isPublic: p?.isPublic ?? false,
                 note: _link.kind == AppLinkKind.meeting
@@ -260,6 +263,8 @@ class ShareLinkPreviewView extends StatelessWidget {
     this.note,
     this.price,
     this.outcomes = const [],
+    this.shareUrl,
+    this.showHeading = true,
     this.onRetry,
     this.onSignIn,
     this.onRegister,
@@ -271,6 +276,12 @@ class ShareLinkPreviewView extends StatelessWidget {
   final bool loading, isPublic;
   final String? error, title, subtitle, description, imageUrl, note, price;
   final List<String> outcomes;
+
+  /// The link to pass on (the "Share the course" card); null draws no card.
+  final String? shareUrl;
+
+  /// False when the page's hero already names the course.
+  final bool showHeading;
   final VoidCallback? onRetry, onSignIn, onRegister, onHome;
 
   @override
@@ -278,59 +289,50 @@ class ShareLinkPreviewView extends StatelessWidget {
     final c = context.colors;
     final ink = appInk(context, c.primary);
     final heading = title ?? (error != null ? t('هذا الرابط غير متاح', 'This link is not available') : t('سجّل الدخول لعرضه', 'Sign in to see it'));
-    final body = loading
+    // a course (or anything with a name) that loaded: the redesign's cards (Stu1Public?screen=share): the price and
+    // the one forward button, the link to pass on, what you will learn
+    final rich = !loading && error == null && title != null;
+    final main = loading
         ? const SizedBox(height: 220, child: AppListSkeleton(items: 2))
         : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (imageUrl != null && error == null)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.card),
-                child: AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: Image.network(imageUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: c.inputBg)),
+            if (!rich || showHeading) ...[
+              if (imageUrl != null && error == null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Image.network(imageUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: c.inputBg)),
+                  ),
+                )
+              else
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.card)),
+                    child: Icon(error != null ? Icons.link_off_rounded : icon, color: ink, size: AppIconSize.lg),
+                  ),
                 ),
-              )
-            else
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.card)),
-                  child: Icon(error != null ? Icons.link_off_rounded : icon, color: ink, size: AppIconSize.lg),
-                ),
-              ),
-            const SizedBox(height: AppSpace.md),
-            Text(kind, style: AppType.overline(context).copyWith(color: ink)),
-            const SizedBox(height: AppSpace.xxs),
-            Text(heading, style: AppType.headline(context)),
-            if (subtitle != null && error == null) ...[
+              const SizedBox(height: AppSpace.md),
+              Text(kind, style: AppType.overline(context).copyWith(color: ink)),
               const SizedBox(height: AppSpace.xxs),
-              Text(subtitle!, style: AppType.bodyStrong(context)),
+              Text(heading, style: AppType.headline(context)),
+              if (subtitle != null && error == null) ...[
+                const SizedBox(height: AppSpace.xxs),
+                Text(subtitle!, style: AppType.bodyStrong(context)),
+              ],
             ],
             if (description != null && error == null) ...[
               const SizedBox(height: AppSpace.sm),
               Text(description!, maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.body(context)),
             ],
-            // redesign (Stu1Public?screen=share): the price as it is charged, then what you will learn
+            // the price as it is charged
             if (price != null && error == null) ...[
               const SizedBox(height: AppSpace.md),
               Text(t('الاشتراك', 'Subscription'), style: AppType.label(context).copyWith(color: c.textMedium)),
               const SizedBox(height: AppSpace.xxs),
-              Text(price!, key: const ValueKey('share_link.price'), style: AppType.display(context)),
-            ],
-            if (outcomes.isNotEmpty && error == null) ...[
-              const SizedBox(height: AppSpace.md),
-              Text(t('وش بتتعلّم', "What you'll learn"), style: AppType.section(context)),
-              const SizedBox(height: AppSpace.xs),
-              for (final o in outcomes.take(5))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.xs),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    AppIconBox(icon: Icons.check_rounded, tone: c.kit.ok, size: AppIconSize.xl),
-                    const SizedBox(width: AppSpace.sm),
-                    Expanded(child: Text(o, style: AppType.body(context))),
-                  ]),
-                ),
+              Text(price!, key: const ValueKey('share_link.price'), style: AppType.display(context).copyWith(color: ink)),
             ],
             const SizedBox(height: AppSpace.sm),
             Text(
@@ -338,7 +340,7 @@ class ShareLinkPreviewView extends StatelessWidget {
                   (isPublic
                       ? t('سجّل دخولك أو أنشئ حساب وتكمل له على طول.', 'Sign in or create an account to go straight to it.')
                       : t('هذا المحتوى خاص بأعضائه. سجّل الدخول بالحساب المدعو لفتحه.', 'This is for its members. Sign in with the invited account to open it.')),
-              style: AppType.body(context),
+              style: AppType.body(context).copyWith(color: c.textMedium),
             ),
             if (note != null && error == null) ...[
               const SizedBox(height: AppSpace.sm),
@@ -348,20 +350,22 @@ class ShareLinkPreviewView extends StatelessWidget {
             if (onSignIn != null)
               AppButton.hot(
                 key: const ValueKey('share_link.sign_in'),
-                label: t('سجّل دخولك وكمّل', 'Sign in and continue'),
+                label: t('سجّل دخولك وأكمل', 'Sign in and continue'),
                 expand: true,
                 size: AppButtonSize.lg,
                 onPressed: onSignIn,
               ),
             if (onRegister != null) ...[
               const SizedBox(height: AppSpace.xs),
-              AppButton.secondary(
-                key: const ValueKey('share_link.register'),
-                label: t('إنشاء حساب جديد', 'Create an account'),
-                icon: Icons.person_add_alt_1_rounded,
-                expand: true,
-                onPressed: onRegister,
-              ),
+              Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text('sa_gate_no_account'.tr, style: AppType.body(context).copyWith(color: c.textMedium)),
+                TextButton(
+                  key: const ValueKey('share_link.register'),
+                  onPressed: onRegister,
+                  style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), foregroundColor: ink),
+                  child: Text('sa_gate_create'.tr, style: AppType.bodyStrong(context).copyWith(color: ink)),
+                ),
+              ]),
             ],
             if (error != null && onRetry != null) ...[
               const SizedBox(height: AppSpace.xs),
@@ -372,6 +376,70 @@ class ShareLinkPreviewView extends StatelessWidget {
               AppButton.secondary(label: t('الرئيسية', 'Home'), icon: Icons.home_rounded, expand: true, onPressed: onHome),
             ],
           ]);
+    final body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppCard(padding: const EdgeInsets.all(AppSpace.lg), child: main),
+      if (rich && shareUrl != null) ...[
+        const SizedBox(height: AppSpace.md),
+        AppCard(
+          key: const ValueKey('share_link.share'),
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Text('sa_share_pass_on'.tr, style: AppType.section(context)),
+            const SizedBox(height: AppSpace.sm),
+            Row(children: [
+              Expanded(
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: AppTouch.primary),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: c.cardBg,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(color: c.kit.fieldEdge, width: AppBorder.strong),
+                  ),
+                  child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(shareUrl!.replaceFirst(RegExp(r'^https?://'), ''),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: ink)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              IconButton.outlined(
+                key: const ValueKey('share_link.copy'),
+                tooltip: 'legal_copy_link'.tr,
+                icon: const Icon(Icons.copy_rounded, size: AppIconSize.md),
+                constraints: const BoxConstraints(minWidth: AppTouch.primary, minHeight: AppTouch.primary),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: shareUrl!));
+                  if (context.mounted) showAppNotice('md_p8_link_copied'.tr);
+                },
+              ),
+            ]),
+          ]),
+        ),
+      ],
+      if (rich && outcomes.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.md),
+        AppCard(
+          key: const ValueKey('share_link.outcomes'),
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Text(t('ماذا ستتعلّم', "What you'll learn"), style: AppType.section(context)),
+            const SizedBox(height: AppSpace.sm),
+            for (final o in outcomes.take(5))
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  AppIconBox(icon: Icons.check_rounded, tone: c.kit.ok, size: AppIconSize.xl),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(child: Text(o, style: AppType.body(context))),
+                ]),
+              ),
+          ]),
+        ),
+      ],
+    ]);
     return LayoutBuilder(builder: (context, box) {
       final g = AppSpace.gutter(box.maxWidth);
       // centred in the window; scrolls when it does not fit (a phone in landscape, a large text size)
@@ -382,7 +450,7 @@ class ShareLinkPreviewView extends StatelessWidget {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
-              child: AppCard(padding: const EdgeInsets.all(AppSpace.lg), child: body),
+              child: body,
             ),
           ),
         ),

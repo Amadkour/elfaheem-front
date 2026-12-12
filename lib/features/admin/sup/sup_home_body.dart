@@ -16,12 +16,14 @@
 // Layout test: test/ui/sup_home_layout_test.dart. Review renders: test/visual/redesign/a2/sup_home_golden_test.dart.
 library;
 
+import '../admin_common.dart' show asInt, asStr, t;
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart' show NumberFormat;
+import 'package:flutter_education_app/core/app_digits.dart' show appCompact, appDigits, appNumber, appPercent;
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/core/plural.dart' show daysText;
+import 'package:flutter_education_app/core/plural.dart' show countText, daysText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_keyboard.dart' show AppCommandPaletteScope;
 import 'package:flutter_education_app/design/app_responsive.dart';
@@ -35,17 +37,40 @@ import '../admin_recents.dart';
 import '../admin_services_hub.dart' show AdminService, AdminServiceGroup, adminServiceGroups;
 import 'sup_kit.dart' show SupHeroButton;
 
-/// "486,200 SAR": grouped digits.
+/// "486,200 SAR" (en) · "٤٨٦٬٢٠٠ ر.س" (ar): grouped digits through AppDigits, the currency as [supCurrency] reads it.
 String supMoney(num v, [String? currency]) {
-  final s = NumberFormat(v == v.roundToDouble() ? '#,##0' : '#,##0.00', 'en').format(v);
-  return currency == null || currency.isEmpty ? s : '$s $currency';
+  final s = appNumber(v, decimals: v == v.roundToDouble() ? 0 : 2, fixed: true);
+  return currency == null || currency.isEmpty ? s : '$s ${supCurrency(currency)}';
+}
+
+/// A currency code as the reader says it: the symbol in Arabic ("ر.س", "ج.م"), the code in English.
+String supCurrency(String code) {
+  if (AppConfig.lang != 'ar') return code;
+  return switch (code.toUpperCase()) {
+    'SAR' => 'ر.س',
+    'EGP' => 'ج.م',
+    'USD' => r'$',
+    _ => code,
+  };
 }
 
 /// "+12%" / "−4%" (null without a base). The fonts carry no triangle glyph, so the sign says the direction.
 String? supDelta(double? d) {
   if (d == null || d.round() == 0) return null;
-  return '\u2066${d > 0 ? '+' : '−'}${d.abs().round()}%\u2069';
+  return '\u2066${d > 0 ? '+' : '−'}${appPercent(d.abs().round())}\u2069';
 }
+
+/// The super admin's headline: the platform runs well, and how many things wait (polite فصحى; A1's helper keeps the
+/// admin's line).
+String supHomeHeadline(int waiting) => waiting <= 0
+    ? 'a1_home_clear_sup'.tr
+    : countText(waiting,
+        ar1: 'المنصة تعمل بصورة سليمة، وأمر واحد ينتظر قرارك',
+        ar2: 'المنصة تعمل بصورة سليمة، وأمران ينتظران قرارك',
+        arFew: 'المنصة تعمل بصورة سليمة، و{n} أمور تنتظر قرارك',
+        arMany: 'المنصة تعمل بصورة سليمة، و{n} أمرًا ينتظر قرارك',
+        en1: 'The platform is running well, and one thing waits for you',
+        en: 'The platform is running well, and {n} things wait for you');
 
 class SupHomeBody extends StatelessWidget {
   const SupHomeBody({
@@ -82,8 +107,12 @@ class SupHomeBody extends StatelessWidget {
         final income = data.hasSeries ? _IncomeCard(data: data, actions: actions) : null;
         final chart = data.hasSeries ? _ActivityChart(data: data) : null;
         final health = data.hasRealtime || data.hasAlerts || data.hasSeries ? _HealthCard(data: data, actions: actions) : null;
-        final ai = showAi
-            ? _AssistantCard(health: assistant!, onOpen: AppConfig.disableList.contains('rag.admin') ? null : actions.openAssistant)
+        final ai = showAi || data.liveNow != null
+            ? _AssistantCard(
+                health: showAi ? assistant : null,
+                live: data.liveNow,
+                activeToday: data.activeToday,
+                onOpen: !showAi || AppConfig.disableList.contains('rag.admin') ? null : actions.openAssistant)
             : null;
         final sources = _SourcesCard.has(data) ? _SourcesCard(data: data, onTap: actions.openIncome) : null;
         final roles = _RolesCard(data: data, onAnalytics: actions.openAnalytics);
@@ -148,7 +177,7 @@ class _Hero extends StatelessWidget {
   List<AppHeroStat> _stats() {
     final main = data.mainCurrency;
     final users = AppHeroStat(
-      value: supMoney(data.users + data.admins),
+      value: supMoney(data.users + data.admins + (data.parents ?? 0)),
       label: 'a2h_all_users'.tr,
       delta: data.hasSeries && data.signups30 > 0 ? '+${'a2h_new_signups'.tr.replaceAll('{n}', supMoney(data.signups30))}' : null,
       onTap: actions.openStudents,
@@ -183,11 +212,11 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: AppTime.version,
-      builder: (context, _, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([AppTime.version, AttentionService.instance]),
+      builder: (context, _) {
         final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
-        final waiting = data.queueTotal(pendingPayouts);
+        final waiting = data.queueTotal(pendingPayouts) + adminHubWaiting();
         final at = updatedAt;
         final events = data.eventsLast24h;
         final line = [
@@ -198,7 +227,7 @@ class _Hero extends StatelessWidget {
           if (actions.openViewAs != null)
             SupHeroButton(label: 'view_as_user'.tr, icon: Icons.visibility_outlined, onTap: actions.openViewAs),
           if (actions.openIncome != null)
-            AppButton.hot(label: 'a1_income_breakdown'.tr, icon: Icons.bar_chart_rounded, onPressed: actions.openIncome),
+            AppButton.primary(label: 'a1_income_breakdown'.tr, icon: Icons.bar_chart_rounded, onPressed: actions.openIncome),
         ];
         final stats = _stats();
         final search = AppCommandPaletteScope.openerOf(context);
@@ -215,7 +244,7 @@ class _Hero extends StatelessWidget {
             ]);
         return AppHero(
           kicker: HomeHeader.greetingLine(name.trim()),
-          title: adminHomeHeadline(waiting, superAdmin: true),
+          title: supHomeHeadline(waiting),
           subtitle: line,
           wipe: false,
           headAction: wide && buttons.isNotEmpty ? Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: buttons) : null,
@@ -395,7 +424,7 @@ class _QueueTile extends StatelessWidget {
     final radius = BorderRadius.circular(AppRadius.tile);
     return Semantics(
       button: onTap != null,
-      label: [title, if (n != null && n > 0) '$n', ?sub].join('. '),
+      label: [title, if (n != null && n > 0) appNumber(n), ?sub].join('. '),
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
@@ -418,7 +447,11 @@ class _QueueTile extends StatelessWidget {
               ),
               if (n != null && n > 0) ...[
                 AppSpace.gapSm,
-                _fig(Text(appCompactNumber(n), style: AppType.figure(context).copyWith(color: c.textDark))),
+                // a sixth of a phone at most (an Arabic compact figure is a word longer): it scales down instead
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width / 6),
+                  child: _fig(Text(appCompact(n), style: AppType.figure(context).copyWith(color: c.textDark))),
+                ),
               ],
             ]),
           ),
@@ -490,6 +523,9 @@ class _NeedsCard extends StatelessWidget {
       'jobs_failed_24h' => (Icons.warning_amber_rounded, kit.live),
       'teacher_documents_pending' => (Icons.fact_check_outlined, kit.accent(AppAccent.grape)),
       'orgs_pending_approval' => (Icons.domain_verification_rounded, kit.ok),
+      'ads_pending' => (adminAlertIcon(a.key), kit.accent(AppAccent.grape)),
+      'store_refunds_pending' => (adminAlertIcon(a.key), kit.warmTone),
+      'release_ready' => (adminAlertIcon(a.key), kit.ok),
       _ => (adminAlertIcon(a.key), a.isDanger ? kit.live : (a.isWarning ? kit.warn : kit.accent(AppAccent.sky))),
     };
   }
@@ -564,6 +600,14 @@ class _NeedsCard extends StatelessWidget {
         final todo = svc.count(todoTabKey);
         final all = [
           ...rows,
+          for (final i in adminHubQueues())
+            _QueueTile(
+              icon: adminHubQueueIcon(i),
+              tone: kit.accent(AppAccent.grape),
+              title: t2(i.titleAr, i.titleEn),
+              count: i.count,
+              onTap: () => openAttentionItem(context, i),
+            ),
           if (todo > 0)
             _QueueTile(
               icon: Icons.task_alt_rounded,
@@ -574,7 +618,7 @@ class _NeedsCard extends StatelessWidget {
               onTap: () => showAttentionItems(context, todoTabKey),
             ),
         ];
-        final total = data.queueTotal(pendingPayouts) + todo;
+        final total = data.queueTotal(pendingPayouts) + adminHubWaiting() + todo;
         final o = otp;
         return AppSectionCard(
           title: 'a2h_needs'.tr,
@@ -626,7 +670,7 @@ class _MoneyPanel extends StatelessWidget {
         Row(children: [
           Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
           AppSpace.gapXs,
-          AppStatusBadge(label: currency, tone: AppTone.gold, dense: true, icon: Icons.payments_outlined),
+          AppStatusBadge(label: supCurrency(currency), tone: AppTone.gold, dense: true, icon: Icons.payments_outlined),
           const Spacer(),
           if (delta != null) ...[
             Icon(delta!.contains('−') ? Icons.arrow_drop_down_rounded : Icons.arrow_drop_up_rounded,
@@ -642,7 +686,7 @@ class _MoneyPanel extends StatelessWidget {
           child: Text.rich(
             TextSpan(children: [
               TextSpan(text: value, style: AppType.figureLarge(context).copyWith(color: c.textDark)),
-              TextSpan(text: ' $currency', style: AppType.meta(context)),
+              TextSpan(text: ' ${supCurrency(currency)}', style: AppType.meta(context)),
             ]),
           ),
         ),
@@ -791,7 +835,7 @@ class _ActivityChartState extends State<_ActivityChart> {
               title: 'admin_home_activity_title'.tr,
               height: AppDashSize.courseTile,
               integerAxis: true,
-              labels: [for (final p in recent) p.dayLabel],
+              labels: [for (final p in recent) appDigits(p.dayLabel)],
               series: [
                 AppChartSeries('${'a2h_new_signups_l'.tr} ${supMoney(signups)}', [for (final p in recent) p.signups.toDouble()],
                     color: context.colors.kit.warmTone.color),
@@ -862,7 +906,7 @@ class _HealthCard extends StatelessWidget {
           icon: Icons.warning_amber_rounded,
           tone: kit.live,
           label: 'a1_jobs_failed_24h'.tr,
-          value: '$failed',
+          value: appNumber(failed),
           onTap: failed > 0 ? actions.openJobs : null,
         ),
       if (data.hasSeries) ...[
@@ -889,16 +933,21 @@ class _HealthCard extends StatelessWidget {
 /// The assistant now: the dark hero-coloured card (the reference's "Live now"), questions today with the answered
 /// share, the window's questions and the median answer time, then the daily bars.
 class _AssistantCard extends StatelessWidget {
-  const _AssistantCard({required this.health, this.onOpen});
-  final AdminAssistantHealth health;
+  const _AssistantCard({this.health, this.live, this.activeToday, this.onOpen});
+  final AdminAssistantHealth? health;
+
+  /// The rooms open now and today's active people: with them the card is the reference's "Live now".
+  final AdminLiveNow? live;
+  final int? activeToday;
   final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final h = health;
-    final today = h.daily.isEmpty ? 0 : h.daily.last;
-    final answered = h.noAnswerRate == null ? null : ((1 - h.noAnswerRate!) * 100).round();
+    final l = live;
+    final today = h == null || h.daily.isEmpty ? 0 : h.daily.last;
+    final answered = h?.noAnswerRate == null ? null : ((1 - h!.noAnswerRate!) * 100).round();
     final gold = c.kit.warmOnDark;
     Widget row(String label, String sub, String value) => Container(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
@@ -925,7 +974,7 @@ class _AssistantCard extends StatelessWidget {
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text('a2h_ai_now'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
+                child: Text(l == null ? 'a2h_ai_now'.tr : 'w3_live_now'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
               ),
             ),
             if (onOpen != null)
@@ -937,14 +986,21 @@ class _AssistantCard extends StatelessWidget {
                 ),
               ),
           ]),
-          row('a2h_ai_today'.tr, answered == null ? '' : 'a2h_ai_answered'.tr.replaceAll('{n}', '$answered'), supMoney(today)),
-          row('a2h_ai_window'.tr.replaceAll('{n}', '${h.days}'), '', supMoney(h.questions)),
-          row('admin_home_ai_p50'.tr, '', h.p50Text),
-          if (h.questions > 0) ...[
+          if (l != null) ...[
+            row('w3_live_sessions'.tr, l.topTitle.isEmpty ? '' : 'w3_live_newest'.tr.replaceAll('{t}', l.topTitle), supMoney(l.sessions)),
+            if (l.meetings > 0) row('w3_live_meetings'.tr, '', supMoney(l.meetings)),
+            if (activeToday != null) row('w3_active_today'.tr, '', supMoney(activeToday!)),
+          ],
+          if (h != null) ...[
+            row('a2h_ai_today'.tr, answered == null ? '' : 'a2h_ai_answered'.tr.replaceAll('{n}', appNumber(answered)), supMoney(today)),
+            if (l == null) row('a2h_ai_window'.tr.replaceAll('{n}', appNumber(h.days)), '', supMoney(h.questions)),
+            row('admin_home_ai_p50'.tr, '', appDigits(h.p50Text)),
+          ],
+          if (h != null && h.questions > 0) ...[
             AppSpace.gapMd,
             _MiniBars(values: h.spark, color: gold, height: AppSpace.xxl, label: 'admin_home_ai_questions'.tr),
             AppSpace.gapXs,
-            Text('a2h_ai_caption'.tr.replaceAll('{n}', '${h.days}'), style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+            Text('a2h_ai_caption'.tr.replaceAll('{n}', appNumber(h.days)), style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
           ],
         ]),
       ),
@@ -959,19 +1015,23 @@ class _SourcesCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   static String? currency(AdminHomeData d) {
-    final all = {...d.incomeByCurrency.keys, ...d.subscriptionIncomeByCurrency.keys};
+    final all = {for (final m in _maps(d)) ...m.keys};
     if (all.isEmpty) return null;
     final main = d.mainCurrency;
     if (main != null && all.contains(main)) return main;
     return (all.toList()
-          ..sort((a, b) => ((d.incomeByCurrency[b] ?? 0) + (d.subscriptionIncomeByCurrency[b] ?? 0))
-              .compareTo((d.incomeByCurrency[a] ?? 0) + (d.subscriptionIncomeByCurrency[a] ?? 0))))
+          ..sort((a, b) => _sum(d, b).compareTo(_sum(d, a))))
         .first;
   }
 
+  static List<Map<String, double>> _maps(AdminHomeData d) =>
+      [d.incomeByCurrency, d.subscriptionIncomeByCurrency, d.storeIncomeByCurrency, d.adsIncomeByCurrency];
+
+  static double _sum(AdminHomeData d, String cur) => _maps(d).fold(0, (s, m) => s + (m[cur] ?? 0));
+
   static bool has(AdminHomeData d) {
     final cur = currency(d);
-    return cur != null && (d.incomeByCurrency[cur] ?? 0) + (d.subscriptionIncomeByCurrency[cur] ?? 0) > 0;
+    return cur != null && _sum(d, cur) > 0;
   }
 
   @override
@@ -982,6 +1042,8 @@ class _SourcesCard extends StatelessWidget {
     final parts = [
       AppChartPart('a2h_src_courses'.tr, data.incomeByCurrency[cur] ?? 0, color: c.kit.warmTone.color),
       AppChartPart('a2h_src_subs'.tr, data.subscriptionIncomeByCurrency[cur] ?? 0, color: palette.first),
+      AppChartPart('w3_src_store'.tr, data.storeIncomeByCurrency[cur] ?? 0, color: c.kit.ok.color),
+      AppChartPart('w3_src_ads'.tr, data.adsIncomeByCurrency[cur] ?? 0, color: c.kit.accent(AppAccent.grape).color),
     ].where((p) => p.value > 0).toList();
     final total = parts.fold<double>(0, (s, p) => s + p.value);
     final donut = AppDonut(
@@ -993,8 +1055,8 @@ class _SourcesCard extends StatelessWidget {
       center: FittedBox(
         fit: BoxFit.scaleDown,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(appCompactNumber(total), textDirection: TextDirection.ltr, style: AppType.figure(context).copyWith(color: c.textDark)),
-          Text('a2h_all_time'.tr.replaceAll('{c}', cur), style: AppType.overline(context).copyWith(color: c.textMedium)),
+          Text(appCompact(total), style: AppType.figure(context).copyWith(color: c.textDark)),
+          Text('a2h_all_time'.tr.replaceAll('{c}', supCurrency(cur)), style: AppType.overline(context).copyWith(color: c.textMedium)),
         ]),
       ),
     );
@@ -1010,12 +1072,12 @@ class _SourcesCard extends StatelessWidget {
             ),
             AppSpace.gapXs,
             Expanded(child: Text(p.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark))),
-            Text('${(p.value / total * 100).round()}%', style: AppType.meta(context)),
+            Text(appPercent((p.value / total * 100).round()), style: AppType.meta(context)),
           ]),
         ),
     ]);
     return AppSectionCard(
-      title: 'a2h_sources_c'.tr.replaceAll('{c}', cur),
+      title: 'a2h_sources_c'.tr.replaceAll('{c}', supCurrency(cur)),
       child: LayoutBuilder(builder: (context, box) {
         if (box.maxWidth < AppWidth.chip * 1.8) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Center(child: donut), AppSpace.gapSm, legend]);
@@ -1039,6 +1101,7 @@ class _RolesCard extends StatelessWidget {
     final roles = <(String, int, Color)>[
       ('a2h_role_students'.tr, data.students, kit.warmTone.color),
       ('a2h_role_teachers'.tr, data.teachers, kit.ok.color),
+      if ((data.parents ?? 0) > 0) ('w3_role_parents'.tr, data.parents!, kit.accent(AppAccent.sky).color),
       if (data.admins > 0) ('a2h_role_admins'.tr, data.admins, kit.live.color),
     ];
     final total = roles.fold<int>(0, (s, r) => s + r.$2);
@@ -1158,7 +1221,7 @@ class _ShortcutsCardState extends State<_ShortcutsCard> {
     final a = widget.actions;
     final recents = _recents();
     final commands = <Widget>[
-      if (a.inviteAdmin != null) AppButton.hot(label: 'a2h_invite_admin'.tr, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: a.inviteAdmin),
+      if (a.inviteAdmin != null) AppButton.primary(label: 'a2h_invite_admin'.tr, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: a.inviteAdmin),
       if (a.buildRelease != null)
         AppButton.secondary(label: 'a2h_build_release'.tr, icon: Icons.rocket_launch_outlined, size: AppButtonSize.sm, onPressed: a.buildRelease),
       if (a.sendMessage != null)
@@ -1233,69 +1296,127 @@ class _RecentChip extends StatelessWidget {
   }
 }
 
-/// "Jobs that failed in the last 24 hours" (the reference's SupHome `sheet=jobs`): one card per job kind with its
-/// failure count, the note on where the details are, and Close. The overview carries counts per kind only, so the
-/// reference's per-job retry is not offered (no endpoint yet).
-class SupJobsSheetView extends StatelessWidget {
-  const SupJobsSheetView({super.key, required this.byKind, required this.total, this.onClose});
+/// "Jobs that failed in the last 24 hours" (the reference's SupHome `sheet=jobs`): one card per failed job with its
+/// reason and Try again / Details when the server lists them ([jobs]), else one per job kind with its count.
+class SupJobsSheetView extends StatefulWidget {
+  const SupJobsSheetView({super.key, required this.byKind, required this.total, this.jobs = const [], this.onRetry, this.onClose});
 
   final Map<String, int> byKind;
   final int total;
+
+  /// `{id, kind, title, reason, failed_at, count, can_retry}`.
+  final List<Map<String, dynamic>> jobs;
+  final Future<void> Function(List<Object> ids)? onRetry;
   final VoidCallback? onClose;
+
+  @override
+  State<SupJobsSheetView> createState() => _SupJobsSheetViewState();
+}
+
+class _SupJobsSheetViewState extends State<SupJobsSheetView> {
+  final _open = <Object?>{};
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final rows = byKind.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
+    final rows = widget.byKind.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
     final sky = c.kit.accent(AppAccent.sky);
-    Widget card(String title, int n) => Container(
-          padding: const EdgeInsets.all(AppSpace.md),
-          decoration: BoxDecoration(
-            color: c.cardBg,
-            borderRadius: BorderRadius.circular(AppRadius.cardWide),
-            border: Border.all(color: c.divider, width: AppBorder.hairline),
+    final retry = widget.onRetry;
+    final retryable = [
+      for (final j in widget.jobs)
+        if (j['can_retry'] == true && j['id'] != null) j['id'] as Object,
+    ];
+
+    Widget card(String title, int n, {String detail = '', List<Widget> actions = const [], String more = ''}) => Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.sm),
+          child: Container(
+            padding: const EdgeInsets.all(AppSpace.md - AppSpace.hair),
+            decoration: BoxDecoration(
+              color: c.cardBg,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: c.divider, width: AppBorder.hairline),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
+                AppSpace.gapSm,
+                AppStatusBadge(label: 'a2h_jobs_n_failed'.tr.replaceAll('{n}', appNumber(n)), tone: AppTone.danger, dense: true),
+              ]),
+              if (detail.isNotEmpty) ...[AppSpace.gapXs, Text(detail, style: AppType.meta(context))],
+              if (more.isNotEmpty) ...[AppSpace.gapXs, SelectableText(more, style: AppType.meta(context).copyWith(color: c.textDark))],
+              if (actions.isNotEmpty) ...[AppSpace.gapSm, Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, alignment: WrapAlignment.start, children: actions)],
+            ]),
           ),
-          child: Row(children: [
-            Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark))),
-            AppSpace.gapSm,
-            AppStatusBadge(label: 'a2h_jobs_n_failed'.tr.replaceAll('{n}', '$n'), tone: AppTone.danger, dense: true),
-          ]),
         );
+
+    Widget job(Map<String, dynamic> j) {
+      final at = DateTime.tryParse(asStr(j['failed_at']));
+      final detail = asStr(j['detail']);
+      final open = _open.contains(j['id']);
+      return card(
+        asStr(j['title']).isEmpty ? adminJobKindKey(asStr(j['kind'])).tr : asStr(j['title']),
+        asInt(j['count']) == 0 ? 1 : asInt(j['count']),
+        detail: [
+          if (at != null) t('آخر محاولة ${AppTime.friendly(at)}', 'Last tried ${AppTime.friendly(at)}'),
+          if (asStr(j['reason']).isNotEmpty) asStr(j['reason']),
+        ].join(t('، ', ', ')),
+        more: open ? detail : '',
+        actions: [
+          if (retry != null && j['can_retry'] == true && j['id'] != null)
+            AppButton.primary(label: t('إعادة المحاولة', 'Try again'), size: AppButtonSize.sm, onPressed: () => retry([j['id'] as Object])),
+          if (detail.isNotEmpty)
+            AppButton.secondary(
+              label: open ? t('إخفاء التفاصيل', 'Hide details') : t('التفاصيل', 'Details'),
+              size: AppButtonSize.sm,
+              onPressed: () => setState(() => open ? _open.remove(j['id']) : _open.add(j['id'])),
+            ),
+        ],
+      );
+    }
+
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppSheetHeader('a2h_jobs_24h'.tr),
       Flexible(
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, AppSpace.lg),
+          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.lg),
           children: [
-            if (rows.isEmpty) card('a2h_jobs_24h'.tr, total),
-            for (final e in rows) ...[card(adminJobKindKey(e.key).tr, e.value), AppSpace.gapSm],
-            AppSpace.gapXs,
+            if (widget.jobs.isNotEmpty)
+              for (final j in widget.jobs) job(j)
+            else if (rows.isEmpty)
+              card('a2h_jobs_24h'.tr, widget.total)
+            else
+              for (final e in rows) card(adminJobKindKey(e.key).tr, e.value),
             Container(
-              padding: const EdgeInsets.all(AppSpace.md),
+              padding: const EdgeInsets.all(AppSpace.md - AppSpace.hair),
               decoration: BoxDecoration(
                 color: sky.tint.withValues(alpha: .6),
-                borderRadius: BorderRadius.circular(AppRadius.cardWide),
+                borderRadius: BorderRadius.circular(AppRadius.card),
                 border: Border.all(color: sky.color.withValues(alpha: .3), width: AppBorder.hairline),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(Icons.help_outline_rounded, size: AppIconSize.md, color: sky.ink),
+                KitLineIcon('help', size: AppIconSize.md, color: sky.ink),
                 AppSpace.gapXs,
-                Text('admin_alert_jobs_hint'.tr, style: AppType.body(context).copyWith(color: c.textDark, height: 1.5)),
+                Text(
+                    retryable.isEmpty
+                        ? 'admin_alert_jobs_hint'.tr
+                        : t('إعادة المحاولة ترسل المهمة نفسها مرة ثانية، ولا تكرر ما نجح من قبل.', 'Trying again sends the same job once more; what already worked is not repeated.'),
+                    style: AppType.body(context).copyWith(color: sky.ink, height: 1.6)),
               ]),
             ),
           ],
         ),
       ),
-      if (onClose != null)
+      if (widget.onClose != null)
         DecoratedBox(
           decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.md),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppButton.secondary(label: 'close'.tr, onPressed: onClose),
-            ),
+            child: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
+              if (retry != null && retryable.isNotEmpty)
+                AppButton.primary(label: t('أعد الكل', 'Try them all again'), glyph: 'refresh', onPressed: () => retry(retryable)),
+              AppButton.secondary(label: 'close'.tr, onPressed: widget.onClose),
+            ]),
           ),
         ),
     ]);

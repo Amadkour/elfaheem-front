@@ -8,9 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -48,10 +46,12 @@ class _DevicesSettingsFormState extends State<DevicesSettingsForm> {
   int? _days = 30;
   bool _filled = false;
   bool _allowResub = true;
+  bool _reminder = false;
   bool _busy = false;
   // what the server holds (the unsaved-changes guard)
   int _sDevices = 1, _sVideos = 1, _sDays = 30;
   bool _sResub = true;
+  bool? _sReminder;
   DateTime? _loadedAt;
   // bumped on Undo / reload so the typed fields show the saved numbers again
   int _gen = 0;
@@ -64,13 +64,18 @@ class _DevicesSettingsFormState extends State<DevicesSettingsForm> {
     _videos = _sVideos = s.maxVideos.clamp(1, 1000);
     _days = _sDays = s.switchDays.clamp(1, 365);
     _allowResub = _sResub = s.allowResubscribe;
+    final reminder = s.values['subscription_end_reminder'];
+    _sReminder = reminder == null ? null : reminder == true || '$reminder' == 'true';
+    _reminder = _sReminder ?? false;
   }
+
+  static int? _inRange(num? v, int min, int max) => v == null || v < min || v > max ? null : v.toInt();
 
   bool get _valid => _devices != null && _videos != null && _days != null;
 
   int get _changes => !_filled
       ? 0
-      : [_devices != _sDevices, _videos != _sVideos, _days != _sDays, _allowResub != _sResub].where((x) => x).length;
+      : [_devices != _sDevices, _videos != _sVideos, _days != _sDays, _allowResub != _sResub, _sReminder != null && _reminder != _sReminder].where((x) => x).length;
 
   bool get _dirty => _changes > 0;
 
@@ -79,6 +84,7 @@ class _DevicesSettingsFormState extends State<DevicesSettingsForm> {
         _videos = _sVideos;
         _days = _sDays;
         _allowResub = _sResub;
+        _reminder = _sReminder ?? false;
         _gen++;
       });
 
@@ -92,12 +98,14 @@ class _DevicesSettingsFormState extends State<DevicesSettingsForm> {
         'device_switch_days': _days!.clamp(1, 365),
         'max_monthly_view': _videos!.clamp(1, 1000),
         'allow_resubscribe': _allowResub,
+        if (_sReminder != null) 'subscription_end_reminder': _reminder,
       });
       if (ok) {
         _sDevices = _devices!;
         _sVideos = _videos!;
         _sDays = _days!;
         _sResub = _allowResub;
+        if (_sReminder != null) _sReminder = _reminder;
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -139,37 +147,40 @@ class _DevicesSettingsFormState extends State<DevicesSettingsForm> {
               )
             : null,
         child: ListView(
-          padding: SupPage.bodyPadding(context, fab: true),
+          padding: SupPage.bodyPadding(context, fab: true, edge: widget.embedded),
           children: [
             SupGrid(children: [
               SupPanel(title: 'a2d_dev_card'.tr, children: [
-                SupGrid(stretch: false, gap: AppSpace.sm, min: AppWidth.control, children: [
-                  _NumberField(
+                SupGrid(stretch: false, gap: AppSpace.sm, runGap: 0, min: AppWidth.control, children: [
+                  AppNumberField.plain(
                     key: ValueKey('devices.max.$_gen'),
                     label: 'a2d_dev_per_student'.tr,
-                    value: _devices,
+                    initialValue: _devices,
                     min: 1,
                     max: 10,
                     unit: 'a2d_unit_device'.tr,
-                    onChanged: (v) => setState(() => _devices = v),
+                    helper: 'a2d_range'.tr.replaceAll('{a}', '1').replaceAll('{b}', '10'),
+                    onChanged: (v) => setState(() => _devices = _inRange(v, 1, 10)),
                   ),
-                  _NumberField(
+                  AppNumberField.plain(
                     key: ValueKey('devices.days.$_gen'),
                     label: 'a2d_dev_switch_days'.tr,
-                    value: _days,
+                    initialValue: _days,
                     min: 1,
                     max: 365,
                     unit: 'a2d_unit_day'.tr,
-                    onChanged: (v) => setState(() => _days = v),
+                    helper: 'a2d_range'.tr.replaceAll('{a}', '1').replaceAll('{b}', '365'),
+                    onChanged: (v) => setState(() => _days = _inRange(v, 1, 365)),
                   ),
-                  _NumberField(
+                  AppNumberField.plain(
                     key: ValueKey('devices.views.$_gen'),
                     label: 'a2d_dev_views'.tr,
-                    value: _videos,
+                    initialValue: _videos,
                     min: 1,
                     max: 1000,
                     unit: 'a2d_unit_view'.tr,
-                    onChanged: (v) => setState(() => _videos = v),
+                    helper: 'a2d_range'.tr.replaceAll('{a}', '1').replaceAll('{b}', '1000'),
+                    onChanged: (v) => setState(() => _videos = _inRange(v, 1, 1000)),
                   ),
                 ]),
                 Text('admin_a_student_may_request_one_device'.tr, style: AppType.meta(context)),
@@ -179,9 +190,19 @@ class _DevicesSettingsFormState extends State<DevicesSettingsForm> {
                   title: 'admin_global_allow_resubscribe'.tr,
                   subtitle: 'admin_global_allow_resubscribe_hint'.tr,
                   value: _allowResub,
-                  last: true,
+                  last: _sReminder == null,
                   onChanged: (v) => setState(() => _allowResub = v),
                 ),
+                // a server without the reminder sends no value: the row is not drawn
+                if (_sReminder != null)
+                  SupSwitchRow(
+                    key: const ValueKey('devices.reminder'),
+                    title: t('إشعار قبل انتهاء الاشتراك', 'Reminder before a subscription ends'),
+                    subtitle: t('قبل ٣ أيام وقبل يوم', '3 days and 1 day before'),
+                    value: _reminder,
+                    last: true,
+                    onChanged: (v) => setState(() => _reminder = v),
+                  ),
               ]),
             ]),
           ],
@@ -200,79 +221,6 @@ class _DevicesSettingsFormState extends State<DevicesSettingsForm> {
       updatedAt: _loadedAt,
       dirty: _dirty,
       body: body,
-    );
-  }
-}
-
-/// A label, a typed number with its unit at the end, and "from [min] to [max]" under it (digits only, range
-/// checked). [onChanged] gets null while the text is empty or out of range.
-class _NumberField extends StatefulWidget {
-  const _NumberField({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.unit,
-    required this.onChanged,
-  });
-
-  final String label;
-  final int? value;
-  final int min, max;
-  final String unit;
-  final ValueChanged<int?> onChanged;
-
-  @override
-  State<_NumberField> createState() => _NumberFieldState();
-}
-
-class _NumberFieldState extends State<_NumberField> {
-  late final TextEditingController _ctl = TextEditingController(text: '${widget.value ?? ''}');
-
-  @override
-  void dispose() {
-    _ctl.dispose();
-    super.dispose();
-  }
-
-  void _typed(String text) {
-    final n = int.tryParse(text);
-    widget.onChanged(n != null && n >= widget.min && n <= widget.max ? n : null);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final invalid = widget.value == null;
-    final range = 'a2d_range'.tr.replaceAll('{a}', '${widget.min}').replaceAll('{b}', '${widget.max}');
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.control),
-      borderSide: BorderSide(color: invalid ? c.danger : c.divider, width: AppBorder.strong),
-    );
-    return SupField(
-      label: widget.label,
-      helper: invalid
-          ? t('أدخل رقمًا من ${widget.min} إلى ${widget.max}', 'Enter a number from ${widget.min} to ${widget.max}')
-          : range,
-      child: TextField(
-        controller: _ctl,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
-        style: AppType.bodyStrong(context).copyWith(color: c.textDark),
-        decoration: InputDecoration(
-          isDense: true,
-          filled: true,
-          fillColor: c.inputBg,
-          suffixText: widget.unit,
-          suffixStyle: AppType.meta(context),
-          enabledBorder: border,
-          focusedBorder: border.copyWith(
-              borderSide: BorderSide(color: invalid ? c.danger : c.primary, width: AppBorder.focus)),
-          contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + AppSpace.xxs / 2, vertical: AppSpace.sm),
-        ),
-        onChanged: _typed,
-      ),
     );
   }
 }

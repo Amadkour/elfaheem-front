@@ -24,7 +24,6 @@ import 'package:flutter_education_app/features/courses/teacher/courses_screen.da
 import 'package:flutter_education_app/features/courses/teacher/teacher_courses_provider.dart';
 import 'package:flutter_education_app/features/exams/legacy/teacher/teacher_exam_hub_screen.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_home_provider.dart';
-import 'package:flutter_education_app/features/quran/quran_models.dart';
 import 'package:flutter_education_app/features/quran/quran_tab.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -61,7 +60,7 @@ final _pages = <String, Widget Function()>{
           appBar: ScreenAppBar(title: 'sd_quran_title'.tr, showBack: false, actions: [
             AppIconButton(tooltip: 'x', icon: Icons.auto_graph_rounded, onPressed: () {}),
           ]),
-          child: QuranBrowseView(filters: QuranFilters.empty, onFilters: (_) {}, items: const [], onRefresh: () async {}),
+          child: QuranBrowseView(onRefresh: () async {}),
         ),
       ),
   'teacher_courses': () => MultiProvider(

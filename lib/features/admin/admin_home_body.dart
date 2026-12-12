@@ -20,11 +20,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText, daysText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
 
+import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo;
 import 'adm_kit.dart';
 import 'admin_common.dart' show t;
 import 'admin_global_search.dart';
@@ -32,6 +34,7 @@ import 'admin_home_data.dart';
 import 'admin_recents.dart';
 import 'admin_services_hub.dart' show AdminService, AdminServiceGroup, adminServiceGroups;
 import 'sup/sup_home_body.dart';
+import 'sup/sup_parts_g.dart' show AdmNoticeBanner;
 import 'sup/sup_kit.dart' show SupHeroButton;
 import '../auth/auth_provider.dart' show MyAuthProvider;
 
@@ -89,6 +92,9 @@ String adminAlertTitleKey(String key) => switch (key) {
       'transfers_pending' => 'admin_pending_transfers',
       'orgs_pending_approval' => 'admin_home_org_approvals',
       'otp_provider_unconfigured' => 'admin_alert_otp_provider_unconfigured',
+      'ads_pending' => 'w3_alert_ads',
+      'store_refunds_pending' => 'w3_alert_refunds',
+      'release_ready' => 'w3_alert_release',
       _ => key,
     };
 
@@ -99,6 +105,9 @@ IconData adminAlertIcon(String key) => switch (key) {
       'transfers_pending' => Icons.pending_actions_rounded,
       'orgs_pending_approval' => Icons.domain_verification_rounded,
       'otp_provider_unconfigured' => Icons.sms_failed_outlined,
+      'ads_pending' => Icons.campaign_outlined,
+      'store_refunds_pending' => Icons.shopping_bag_outlined,
+      'release_ready' => Icons.rocket_launch_outlined,
       _ when key.startsWith('rag.') => Icons.smart_toy_outlined,
       _ => Icons.notification_important_outlined,
     };
@@ -117,13 +126,26 @@ String? adminAlertHint(AdminAlert a) {
   if (a.hint != null) return a.hint;
   if (a.key == 'otp_provider_unconfigured') return 'admin_alert_otp_hint'.tr;
   if (a.key == 'payouts_overdue' && a.days != null) {
-    return 'admin_alert_older_than_days'.tr.replaceAll('{n}', '${a.days}');
+    return 'admin_alert_older_than_days'.tr.replaceAll('{n}', appNumber(a.days!));
   }
   if (a.key == 'jobs_failed_24h' && a.byKind.isNotEmpty) {
-    final parts = a.byKind.entries.where((e) => e.value > 0).map((e) => '${adminJobKindKey(e.key).tr} ${e.value}');
+    final parts = a.byKind.entries.where((e) => e.value > 0).map((e) => '${adminJobKindKey(e.key).tr} ${appNumber(e.value)}');
     return parts.join(' · ');
   }
-  return null;
+  if (a.key == 'release_ready' && a.version != null) {
+    return 'w3_alert_release_hint'.tr.replaceAll('{v}', a.version!).replaceAll('{p}', switch (a.platform) {
+      'android' => AppConfig.lang == 'ar' ? 'أندرويد' : 'Android',
+      'ios' => AppConfig.lang == 'ar' ? 'آيفون' : 'iPhone',
+      final p? => p,
+      null => '',
+    }).trim();
+  }
+  // since when the oldest one waits, and the money it is about
+  final parts = [
+    if (a.oldestAt != null) 'w3_alert_oldest'.tr.replaceAll('{ago}', mdAgo(a.oldestAt)),
+    if ((a.amount ?? 0) > 0 && a.currency != null) supMoney(a.amount!, a.currency),
+  ];
+  return parts.isEmpty ? null : parts.join(AppConfig.lang == 'ar' ? '، ' : ', ');
 }
 
 class AdminHomeBody extends StatelessWidget {
@@ -191,14 +213,14 @@ class AdminHomeBody extends StatelessWidget {
         final showAi = assistant != null && !AppConfig.disableList.contains('rag.assistant');
         final banners = <Widget>[
           if (notice != null) AppBanner(icon: Icons.cloud_off_rounded, text: notice!, color: context.colors.warning),
+          // the reference's `.ad-banner` (AdmHome): the warn tint with its edge, the sentence, "Details" at the end
           for (final a in data.alerts.where(isBannerAlert))
-            AppBanner(
+            AdmNoticeBanner(
               icon: Icons.warning_amber_rounded,
               text: sup ? 'a1_otp_off_sup'.tr : 'a1_otp_off'.tr,
-              color: context.colors.warning,
-              action: actions.openAlert == null
-                  ? null
-                  : TextButton(onPressed: () => actions.openAlert!(a), child: Text(sup ? 'a1_set_provider'.tr : 'a1_details'.tr)),
+              tone: context.colors.kit.warn,
+              link: actions.openAlert == null ? null : (sup ? 'a1_set_provider'.tr : 'a1_details'.tr),
+              onTap: actions.openAlert == null ? null : () => actions.openAlert!(a),
             ),
         ];
         final hero = _HomeHero(
@@ -266,22 +288,34 @@ class AdminHomeBody extends StatelessWidget {
 // 1. Hero
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// The queues the overview does not count: teacher packages and reported questions, a row each. Only these two open by
+/// the server's `target`; the rest of the approvals tab is already in the inbox badge.
+List<AttentionItem> adminHubQueues() => [
+      for (final tab in const [AttentionTabs.adminApprovals, AttentionTabs.adminLearning])
+        for (final i in AttentionService.instance.items(tab))
+          if (i.count > 0 && attentionTargetLink(i) != null) i,
+    ];
+
+int adminHubWaiting() => adminHubQueues().fold(0, (n, i) => n + i.count);
+
+IconData adminHubQueueIcon(AttentionItem i) => i.key == AttentionTabs.packageQueueItem ? Icons.inventory_2_outlined : Icons.visibility_off_outlined;
+
 /// The headline: how many decisions wait (the super admin's says the platform is running first).
 String adminHomeHeadline(int waiting, {required bool superAdmin}) {
   if (waiting <= 0) return superAdmin ? 'a1_home_clear_sup'.tr : 'a1_home_clear'.tr;
   return superAdmin
       ? countText(waiting,
-          ar1: 'المنصة شغالة تمام، وشي واحد ينتظر قرارك',
-          ar2: 'المنصة شغالة تمام، وشيئين ينتظرون قرارك',
-          arFew: 'المنصة شغالة تمام، و{n} أشياء تنتظر قرارك',
-          arMany: 'المنصة شغالة تمام، و{n} شي ينتظر قرارك',
+          ar1: 'المنصة تعمل بكفاءة، وأمر واحد ينتظر قرارك',
+          ar2: 'المنصة تعمل بكفاءة، وأمران ينتظران قرارك',
+          arFew: 'المنصة تعمل بكفاءة، و{n} أمور تنتظر قرارك',
+          arMany: 'المنصة تعمل بكفاءة، و{n} أمرًا ينتظر قرارك',
           en1: 'The platform is running well, and one thing waits for you',
           en: 'The platform is running well, and {n} things wait for you')
       : countText(waiting,
-          ar1: 'عندك طلب واحد ينتظر قرارك',
-          ar2: 'عندك طلبين ينتظرون قرارك',
-          arFew: 'عندك {n} طلبات تنتظر قرارك',
-          arMany: 'عندك {n} طلب ينتظر قرارك',
+          ar1: 'لديك طلب واحد ينتظر قرارك',
+          ar2: 'لديك طلبان ينتظران قرارك',
+          arFew: 'لديك {n} طلبات تنتظر قرارك',
+          arMany: 'لديك {n} طلبًا ينتظر قرارك',
           en1: 'One request waits for your decision',
           en: '{n} requests wait for your decision');
 }
@@ -314,7 +348,7 @@ class _HomeHero extends StatelessWidget {
   List<AppHeroStat> _stats() {
     final spark = data.hasSeries;
     final main = data.mainCurrency;
-    String? pct(double? d) => d == null || d == 0 ? null : '${d > 0 ? '+' : ''}${d.round()}%';
+    String? pct(double? d) => d == null || d == 0 ? null : appDigits('${d > 0 ? '+' : ''}${appPercent(d.round())}');
     final revenue = spark && main != null
         ? AppHeroStat(
             value: supMoney(data.revenue30ByCurrency[main] ?? 0, main),
@@ -324,28 +358,28 @@ class _HomeHero extends StatelessWidget {
           )
         : null;
     final students = AppHeroStat(
-      value: appCompactNumber(superAdmin ? data.users : data.students),
+      value: appNumber(superAdmin ? data.users : data.students),
       label: superAdmin ? 'a1_all_users'.tr : 'admin_students'.tr,
       delta: spark && data.signups30 > 0
-          ? (superAdmin ? '+${appCompactNumber(data.signups30)}' : 'a1h_signed_30'.tr.replaceAll('{n}', appCompactNumber(data.signups30)))
+          ? (superAdmin ? '+${appNumber(data.signups30)}' : appDigits('a1h_signed_30'.tr.replaceAll('{n}', appNumber(data.signups30))))
           : null,
       onTap: actions.openStudents,
     );
     final docs = data.alert('teacher_documents_pending')?.count ?? 0;
     final teachers = AppHeroStat(
-      value: appCompactNumber(data.teachers),
+      value: appNumber(data.teachers),
       label: 'a1_teachers'.tr,
-      delta: !superAdmin && docs > 0 ? 'a1h_teachers_waiting'.tr.replaceAll('{n}', appCompactNumber(docs)) : null,
+      delta: !superAdmin && docs > 0 ? appDigits('a1h_teachers_waiting'.tr.replaceAll('{n}', appNumber(docs))) : null,
       onTap: actions.openTeachers,
     );
     final courses = AppHeroStat(
-      value: appCompactNumber(data.courses),
+      value: appNumber(data.courses),
       label: 'a1_courses'.tr,
-      delta: !superAdmin && data.publishedCourses > 0 ? 'a1h_published'.tr.replaceAll('{n}', appCompactNumber(data.publishedCourses)) : null,
+      delta: !superAdmin && data.publishedCourses > 0 ? appDigits('a1h_published'.tr.replaceAll('{n}', appNumber(data.publishedCourses))) : null,
       onTap: actions.openCourses,
     );
     final subscribers = AppHeroStat(
-      value: appCompactNumber(data.activeSubscriptions),
+      value: appNumber(data.activeSubscriptions),
       label: 'admin_active_subscribers'.tr,
       onTap: actions.openSubscriptions,
     );
@@ -356,11 +390,11 @@ class _HomeHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: AppTime.version,
-      builder: (context, _, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([AppTime.version, AttentionService.instance]),
+      builder: (context, _) {
         final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
-        final waiting = data.queueTotal(pendingPayouts);
+        final waiting = data.queueTotal(pendingPayouts) + adminHubWaiting();
         final date = AppTime.date(DateTime.now().toUtc(), pattern: 'EEEE d MMMM');
         final at = updatedAt;
         final line = [date, if (at != null) appUpdatedText(at, DateTime.now())].join('، ');
@@ -408,7 +442,9 @@ class _HomeHero extends StatelessWidget {
             // a warning on the hero sits on the card colour: its tint and its action are measured against it
             for (final b in banners) ...[
               AppSpace.gapMd,
-              DecoratedBox(decoration: BoxDecoration(color: context.colors.cardBg, borderRadius: AppRadius.cardAll), child: b),
+              b is AdmNoticeBanner
+                  ? b
+                  : DecoratedBox(decoration: BoxDecoration(color: context.colors.cardBg, borderRadius: AppRadius.cardAll), child: b),
             ],
           ]),
         );
@@ -435,19 +471,19 @@ class _HealthPanel extends StatelessWidget {
       child: AdmFigureGrid(children: [
         if (data.hasRealtime)
           AdmGlassFigure(
-            value: data.eventsLast24h == null ? '—' : appCompactNumber(data.eventsLast24h!),
-            label: 'a1_events_24h'.tr,
+            value: data.eventsLast24h == null ? '—' : appNumber(data.eventsLast24h!),
+            label: appDigits('a1_events_24h'.tr),
           ),
         if (data.hasAlerts)
           AdmGlassFigure(
-            value: '$failed',
-            label: 'a1_jobs_failed_24h'.tr,
+            value: appNumber(failed),
+            label: appDigits('a1_jobs_failed_24h'.tr),
             warn: failed > 0,
             onTap: failed > 0 ? actions.openJobs : null,
           ),
         if (data.hasSeries) ...[
-          AdmGlassFigure(value: appCompactNumber(data.liveSessions30), label: 'a1_live_classes_30d'.tr),
-          AdmGlassFigure(value: appCompactNumber(data.complaints30), label: 'a1_complaints_30d'.tr),
+          AdmGlassFigure(value: appNumber(data.liveSessions30), label: appDigits('a1_live_classes_30d'.tr)),
+          AdmGlassFigure(value: appNumber(data.complaints30), label: appDigits('a1_complaints_30d'.tr)),
         ],
       ]),
     );
@@ -627,6 +663,15 @@ class _NeedsYou extends StatelessWidget {
         final todo = svc.count(todoTabKey);
         final all = [
           ...rows,
+          for (final i in adminHubQueues())
+            AdmQueueRow(
+              icon: adminHubQueueIcon(i),
+              title: AppConfig.lang == 'ar' ? i.titleAr : i.titleEn,
+              count: i.count,
+              tone: kit.accent(AppAccent.grape),
+              review: review,
+              onTap: () => openAttentionItem(context, i),
+            ),
           if (todo > 0)
             AdmQueueRow(
               icon: Icons.task_alt_rounded,
@@ -638,7 +683,7 @@ class _NeedsYou extends StatelessWidget {
               onTap: () => showAttentionItems(context, todoTabKey),
             ),
         ];
-        final total = data.queueTotal(pendingPayouts) + todo;
+        final total = data.queueTotal(pendingPayouts) + adminHubWaiting() + todo;
         final Widget list;
         if (all.isEmpty) {
           list = AppBanner(icon: Icons.check_circle_rounded, text: 'admin_home_all_clear'.tr, color: context.colors.success);
@@ -743,17 +788,17 @@ class _ActivityChartState extends State<_ActivityChart> {
       child: data.hasActivity
           ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (delta != null) ...[
-                Text('a1h_vs_before'.tr.replaceAll('{p}', delta),
+                Text(appDigits('a1h_vs_before'.tr.replaceAll('{p}', delta)),
                     style: AppType.meta(context).copyWith(color: appInk(context, c.success), fontWeight: FontWeight.w600)),
                 AppSpace.gapXs,
               ],
               AppBarChart(
                 title: 'admin_home_activity_title'.tr,
                 integerAxis: true,
-                labels: [for (final p in recent) p.dayLabel],
+                labels: [for (final p in recent) appDigits(p.dayLabel)],
                 series: [
-                  AppChartSeries('${'admin_home_signups'.tr} ${appCompactNumber(signups)}', [for (final p in recent) p.signups.toDouble()]),
-                  AppChartSeries('${'admin_home_enrollments'.tr} ${appCompactNumber(enrolls)}', [for (final p in recent) p.enrollments.toDouble()],
+                  AppChartSeries('${'admin_home_signups'.tr} ${appNumber(signups)}', [for (final p in recent) p.signups.toDouble()]),
+                  AppChartSeries('${'admin_home_enrollments'.tr} ${appNumber(enrolls)}', [for (final p in recent) p.enrollments.toDouble()],
                       color: c.kit.warmTone.color),
                 ],
               ),
@@ -818,19 +863,19 @@ class AdminAssistantCard extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                child: Text('a1h_last_days'.tr.replaceAll('{n}', '${h.days}'),
+                child: Text('a1h_last_days'.tr.replaceAll('{n}', appNumber(h.days)),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.overline(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
               ),
             ),
           ]),
           AppSpace.gapMd,
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: figure(appCompactNumber(h.questions), 'a1h_ai_q'.tr)),
+            Expanded(child: figure(appCompact(h.questions), 'a1h_ai_q'.tr)),
             AppSpace.gapXs,
-            Expanded(child: figure(h.noAnswerText, 'a1h_ai_none'.tr)),
+            Expanded(child: figure(appDigits(h.noAnswerText), 'a1h_ai_none'.tr)),
             AppSpace.gapXs,
             // the figures are laid out left to right, so "11.4 s" keeps its order inside Arabic
-            Expanded(child: figure(h.p50Text, 'a1h_ai_p50'.tr)),
+            Expanded(child: figure(appDigits(h.p50Text), 'a1h_ai_p50'.tr)),
           ]),
           if (onOpen != null) ...[
             AppSpace.gapMd,

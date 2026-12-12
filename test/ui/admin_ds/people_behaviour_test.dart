@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_buttons.dart';
 import 'package:flutter_education_app/design/app_data_table.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show AppConfirmDialog;
 import 'package:flutter_education_app/design/app_search_field.dart';
 import 'package:flutter_education_app/design/app_tabs.dart';
 import 'package:flutter_education_app/features/admin/admin_admins_page.dart';
@@ -16,8 +17,10 @@ import 'package:flutter_education_app/features/admin/admin_page.dart';
 import 'package:flutter_education_app/features/admin/admin_profile_page.dart';
 import 'package:flutter_education_app/features/admin/admin_users_page.dart';
 import 'package:flutter_education_app/features/admin/admin_view_as_page.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_fin.dart' show FinTable;
 import 'package:flutter_education_app/features/profile/profile_provider.dart';
 import 'package:flutter_education_app/core/entities/entities_api.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -120,7 +123,7 @@ void main() {
       final auth = await peopleSetUp(api);
       await tester.pumpWidget(peopleProviders(auth, layoutHost(const AdminUsersPage(role: 'student', embedded: true), scale: 1)));
       await pumpFrames(tester);
-      expect(find.byIcon(Icons.more_vert_rounded), findsWidgets); // the row's menu: Open, View as (redesign)
+      expect(find.byWidgetPredicate((w) => w is KitLineIcon && w.glyph == 'moreh'), findsWidgets); // the row's menu: Open, View as (the kit's boxed line icon, K7)
       await tester.tap(find.text('سارة أحمد 1').first);
       await pumpFrames(tester);
       expect(api.calls.map((c) => c.path), contains('/api/v1/entities/students/100'));
@@ -183,8 +186,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('admin.user_delete')));
       await pumpFrames(tester, 5);
       expect(find.textContaining('سارة أحمد 1'), findsWidgets);
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.descendant(of: find.byType(AlertDialog), matching: find.textContaining('سارة أحمد 1')), findsOneWidget);
+      expect(find.byType(AppConfirmDialog), findsOneWidget);
+      expect(find.descendant(of: find.byType(AppConfirmDialog), matching: find.textContaining('سارة أحمد 1')), findsOneWidget);
       await tester.tap(find.text('exam_cancel'.tr));
       await pumpFrames(tester, 5);
       expect(api.calls.where((c) => c.method == 'DELETE'), isEmpty);
@@ -266,9 +269,9 @@ void main() {
       final auth = await peopleSetUp(api);
       await tester.pumpWidget(peopleProviders(auth, layoutHost(const AdminAdminsPage(embedded: true), scale: 1)));
       await pumpFrames(tester);
-      expect(find.byWidgetPredicate((w) => w is AppDataTable), findsOneWidget);
+      expect(find.byType(FinTable), findsOneWidget);
       expect(find.byType(FloatingActionButton), findsNothing);
-      expect(find.text('admin_add_admin'.tr), findsOneWidget);
+      expect(find.text('a2f_invite_admin'.tr), findsOneWidget);
       await close(tester);
     });
   });
@@ -283,12 +286,12 @@ void main() {
       expect(find.byType(AppTabs), findsOneWidget);
       expect(find.byType(AppSearchField), findsOneWidget);
       expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
-      expect(find.text('سارة أحمد 1'), findsOneWidget);
+      expect(find.text('سارة أحمد 1'), findsWidgets);
       // switching to teachers asks the server for role=teacher
       api.reset();
-      await tester.tap(find.text('teacher'.tr));
+      await tester.tap(find.text('a2i_va_teachers'.tr));
       await pumpFrames(tester);
-      expect(api.calls.map((c) => c.query['role']), contains('teacher'));
+      expect(api.calls.map((c) => c.query['role']), ['teacher']);
       await close(tester);
     });
 

@@ -197,6 +197,12 @@ abstract final class AppFonts {
   static Future<void> ensureRuqaa() => LazyFonts.ensure(ruqaaFamily);
   static const editorialLatinFamily = 'uiEditorialLatin';
 
+  /// The bookcase's spine titles (home v2): El Messiri Bold (OFL, assets/fonts/cert/), a strong display face that
+  /// reads at 8 px on a spine. ONE weight (700). Lazy on the web: the shelf calls [ensureSpine]. Style:
+  /// `StuHomeType.spineTitle`, never a TextStyle of your own.
+  static const spineFamily = 'uiSpine';
+  static Future<void> ensureSpine() => LazyFonts.ensure(spineFamily);
+
   /// The Quran text face (Games v4 decision 6, gate G2): Amiri Quran Regular (OFL, assets/fonts/quran/), the face
   /// built for Quranic text; it draws every annotation sign of the Tanzil Uthmani edition (the pause marks too) clear
   /// of the letters. ONE weight: never ask it for bold (a synthetic bold smears the marks). Lazy on the web: draw

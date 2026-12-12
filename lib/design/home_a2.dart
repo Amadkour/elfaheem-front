@@ -19,6 +19,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/home_kit.dart' show HomeHeader, homeIsWide;
 
@@ -177,10 +178,10 @@ class _CardHead extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppBorder.focus),
           decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.pill)),
-          child: Text('$count', style: AppType.meta(context).copyWith(color: appInk(context, c.primary), fontWeight: FontWeight.w600)),
+          child: Text(appDigits('$count'), style: AppType.meta(context).copyWith(color: appInk(context, c.primary), fontWeight: FontWeight.w600)),
         ),
       ],
-      if (actionLabel != null && onAction != null) Flexible(child: _HeadAction(label: actionLabel!, onTap: onAction!)),
+      if (actionLabel != null && onAction != null) Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: _HeadAction(label: actionLabel!, onTap: onAction!))),
     ]);
   }
 }

@@ -136,6 +136,9 @@ Color appToneInk(BuildContext context, AppTone tone) => appKitTone(context, tone
 
 /// A full status pill. The label flexes (ellipsis), never clips; a badge is read, not pressed, so it keeps its
 /// own small height and the row around it provides the 48 px target when it is tappable.
+/// `.k-tag`: 10 px at each end.
+const double _tagPadX = 10;
+
 class AppStatusBadge extends StatelessWidget {
   const AppStatusBadge({
     super.key,
@@ -157,7 +160,8 @@ class AppStatusBadge extends StatelessWidget {
   /// A subject (slug or name, see `subjectKeyFor`): its tint and ink; wins over [tone] and [accent].
   final String? subject;
 
-  /// A leading icon (wins over [dot]). Danger and gold fall back to their own glyph ([appToneGlyph], D-862).
+  /// A leading icon (wins over [dot]). Gold falls back to its own glyph ([appToneGlyph], D-862); danger too outside the
+  /// gradient kit, whose `.k-tag.r` is the words alone (D-2252).
   final IconData? icon;
 
   /// A leading coloured dot (the raw tone: a fill, not text).
@@ -180,11 +184,18 @@ class AppStatusBadge extends StatelessWidget {
             : appKitTone(context, tone);
     // the kit ink, lifted where the drawn 11 px label would miss AA on its tint (dark mode keeps a margin)
     final ink = appInkOn(context, t.ink, t.tint);
-    final icon = this.icon ?? (subject == null && accent == null ? appToneGlyph(tone) : null);
-    final style = AppType.overline(context).copyWith(color: ink, fontWeight: FontWeight.w600, letterSpacing: 0, height: 1.2);
+    final own = subject == null && accent == null && !(kit.gradient && tone == AppTone.danger);
+    final icon = this.icon ?? (own ? appToneGlyph(tone) : null);
+    final style = AppType.overline(context).copyWith(
+        color: ink,
+        // `.k-tag` is 11.5 / 700; 11 / 700 is as wide as a rigid badge in a 320 px row may get (a row in the booking
+        // slots and the parents page only just fits)
+        fontWeight: dense ? FontWeight.w600 : FontWeight.w700,
+        letterSpacing: 0,
+        height: 1.2);
     return Container(
       constraints: BoxConstraints(minHeight: dense ? _heightDense : _height),
-      padding: EdgeInsetsDirectional.symmetric(horizontal: dense ? AppSpace.xs : AppSpace.sm, vertical: AppSpace.xxs / 2),
+      padding: EdgeInsetsDirectional.symmetric(horizontal: dense ? AppSpace.xs : _tagPadX, vertical: AppSpace.xxs / 2),
       decoration: BoxDecoration(color: t.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[
@@ -205,7 +216,7 @@ class AppStatusBadge extends StatelessWidget {
 }
 
 /// "99+" style text for a count.
-String appCountText(int n) => n > 99 ? '99+' : '$n';
+String appCountText(int n) => appDigits(n > 99 ? '99+' : '$n');
 
 /// A numeric count bubble; with a [child] it sits over the child's top-end corner.
 class AppCountBadge extends StatelessWidget {
@@ -273,7 +284,8 @@ class AppCountBadge extends StatelessWidget {
                   child: Text(
                     appDigits(appCountText(count)),
                     maxLines: 1,
-                    style: AppType.overline(context).copyWith(color: ink, letterSpacing: 0, height: 1.1),
+                    style: AppType.overline(context).copyWith(
+                        color: ink, fontSize: child == null ? 11.5 : 10.5, fontWeight: FontWeight.w700, letterSpacing: 0, height: 1.1),
                   ),
                 ),
               ),

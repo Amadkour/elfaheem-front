@@ -19,6 +19,7 @@ library;
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/auth/username.dart' show UsernameRules;
 import 'package:flutter_education_app/features/home/student/models.dart' show CourseModel;
+import 'package:flutter_education_app/features/teachers/anon_reviews.dart';
 
 /// Kill switch of the "Share my profile link" and of the profile page (also `auth.username`).
 const kPublicLinkFeatureKey = 'profile.public_link';
@@ -95,8 +96,12 @@ class PublicProfile {
     this.growth = const [],
     this.learning,
     this.completedCourses = const [],
+    this.reviews = const [],
     this.sections = const {},
   });
+
+  /// What students wrote about a teacher, never who (empty when the teacher hides reviews).
+  final List<AnonReview> reviews;
 
   /// "teacher" (full profile + courses + figures), "student" (opt-in sections); any other kind gets the minimal card.
   final String kind;
@@ -177,6 +182,7 @@ class PublicProfile {
       growth: [for (final g in _list(j['growth'])) ?PublicGrowthPoint.fromJson(g)],
       learning: PublicLearning.fromJson(j['learning']),
       completedCourses: [for (final c in _list(j['completed_courses'])) ?PublicCourseBrief.fromJson(c)],
+      reviews: AnonReview.listFrom(j['reviews']),
       sections: _bools(j['sections']),
     );
   }
@@ -340,7 +346,12 @@ class MyPublicProfile {
     this.link,
     this.blocked,
     this.profile,
+    this.landingCard,
   });
+
+  /// A teacher's small card (first name, subject, years, photo) on the website's home page: off until they say so;
+  /// null for everyone else, and on a server without it.
+  final bool? landingCard;
 
   /// The person's choice (visitors see the page only when [live]).
   final bool isPublic;
@@ -374,6 +385,7 @@ class MyPublicProfile {
       link: _pStr(j['link']),
       blocked: _pStr(j['blocked']),
       profile: PublicProfile.fromJson(j['profile'], owner: true),
+      landingCard: st['landing_card'] is bool ? st['landing_card'] as bool : null,
     );
   }
 }
@@ -420,9 +432,10 @@ class PublicProfileApi {
       MyPublicProfile.fromJson(await (api ?? ApiClient()).get(_mine));
 
   /// PUT /api/v1/me/public-profile — only the given parts change. Throws ApiException.
-  static Future<MyPublicProfile?> save({bool? isPublic, Map<String, bool>? fields, ApiClient? api}) async =>
+  static Future<MyPublicProfile?> save({bool? isPublic, Map<String, bool>? fields, bool? landingCard, ApiClient? api}) async =>
       MyPublicProfile.fromJson(await (api ?? ApiClient()).put(_mine, body: {
         'is_public': ?isPublic,
         'fields': ?fields,
+        'landing_card': ?landingCard,
       }));
 }

@@ -75,7 +75,17 @@ class StudioCanvas<P> extends StatefulWidget {
     this.buildKey,
     this.backdrop,
     this.pageShadow,
+    this.selectionBuilder,
+    this.onDrop,
   });
+
+  /// A small bar over the selection (bold, centre, delete): drawn above it, or under it where there is no room; hidden
+  /// while something is dragged or a text is edited in place. Null (the default) draws nothing.
+  final WidgetBuilder? selectionBuilder;
+
+  /// Something dragged onto the canvas (a `Draggable` with `pointerDragAnchorStrategy`) and the page point under the
+  /// pointer. Null (the default): the canvas takes no drops.
+  final void Function(Object data, Offset pagePoint)? onDrop;
 
   /// The colour behind the page (the app's background when null).
   final Color? backdrop;
@@ -698,12 +708,28 @@ class _StudioCanvasState<P> extends State<StudioCanvas<P>> {
                 ),
               ),
             ),
-          if (_editingId.value != null) _editor(context, origin, scale),
+          if (_editingId.value != null)
+            _editor(context, origin, scale)
+          else if (widget.selectionBuilder != null && !_ctl.dragging && _ctl.selectionBounds != null)
+            Positioned.fill(
+              child: CustomSingleChildLayout(
+                delegate: _SelectionBarLayout(
+                  Rect.fromLTWH(
+                    origin.dx + _ctl.selectionBounds!.left * scale,
+                    origin.dy + _ctl.selectionBounds!.top * scale,
+                    _ctl.selectionBounds!.width * scale,
+                    _ctl.selectionBounds!.height * scale,
+                  ),
+                  above: _ctl.rotatable == null ? AppSpace.sm : AppSpace.xxl,
+                ),
+                child: widget.selectionBuilder!(context),
+              ),
+            ),
         ]);
       }),
     );
 
-    final gestures = RawGestureDetector(
+    Widget gestures = RawGestureDetector(
       behavior: HitTestBehavior.opaque,
       gestures: {
         // touch only: a held mouse button must still drag
@@ -723,6 +749,16 @@ class _StudioCanvasState<P> extends State<StudioCanvas<P>> {
       ),
     );
 
+    if (widget.onDrop != null) {
+      final inner = gestures;
+      gestures = DragTarget<Object>(
+        onAcceptWithDetails: (d) {
+          final box = this.context.findRenderObject();
+          if (box is RenderBox) widget.onDrop!(d.data, _toPage(box.globalToLocal(d.offset)));
+        },
+        builder: (_, _, _) => inner,
+      );
+    }
     return Focus(
       focusNode: _focus,
       autofocus: widget.autofocus,
@@ -1398,6 +1434,29 @@ class _OverlayPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _OverlayPainter old) => true;
+}
+
+/// Puts the selection's bar centred over [target], [above] px clear of it; under it when the top has no room.
+class _SelectionBarLayout extends SingleChildLayoutDelegate {
+  const _SelectionBarLayout(this.target, {required this.above});
+
+  final Rect target;
+  final double above;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints box) => box.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    final over = target.top - above - child.height;
+    final y = over >= AppSpace.xxs ? over : target.bottom + AppSpace.sm;
+    double fit(double v, double max) => v.clamp(AppSpace.xxs, math.max(AppSpace.xxs, max)).toDouble();
+    return Offset(fit(target.center.dx - child.width / 2, size.width - child.width - AppSpace.xxs),
+        fit(y, size.height - child.height - AppSpace.xxs));
+  }
+
+  @override
+  bool shouldRelayout(_SelectionBarLayout old) => old.target != target || old.above != above;
 }
 
 /// Draws a [StudioBorder] and a background around [child] at the canvas scale: what an item builder (and a

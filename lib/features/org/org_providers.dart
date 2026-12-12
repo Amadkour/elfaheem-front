@@ -491,7 +491,7 @@ class OrgCoursesProvider extends AdminPagedProvider {
   }
 
   Future<bool> unlink(int id) async {
-    final r = await call(() => api.delete('$path/$id'), ok: t('تم فصل الكورس عن المؤسسة', 'Course removed from the organization'));
+    final r = await call(() => api.delete('$path/$id'), ok: t('تم فصل الدورة عن المؤسسة', 'Course removed from the organization'));
     if (r != null) await refresh();
     return r != null;
   }

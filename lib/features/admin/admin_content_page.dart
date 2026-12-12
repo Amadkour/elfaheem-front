@@ -29,8 +29,9 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import 'adm_frame.dart' show AdmMenuItem, AdmTableMenu;
 import 'admin_common.dart';
-import 'admin_legal_page.dart' show AdminLegalPanel;
+import 'admin_legal_page.dart' show AdminLegalPanel, LegalVersionsCard;
 import 'cfg_common.dart';
 import 'admin_premium_widgets.dart';
 import 'package:flutter_education_app/design/app_image_cropper.dart';
@@ -150,6 +151,9 @@ class _AdminContentPageState extends State<AdminContentPage> {
   List<Map<String, dynamic>> _stats = [], _team = [], _contacts = [];
   Map<String, dynamic>? _meta;
   List<Map<String, dynamic>> _sections = [];
+
+  /// The replaced versions of the two documents, once the older-versions tab read them.
+  int _oldVersions = 0;
 
   @override
   void initState() {
@@ -318,21 +322,28 @@ class _AdminContentPageState extends State<AdminContentPage> {
     );
   }
 
-  /// A labelled read-only box (the reference's `.su-field` showing a value).
-  Widget _valueBox(String label, Widget child) {
+  /// A labelled box showing a value (the reference's `.su-field`); a tap opens the form that edits it in both languages.
+  Widget _valueBox(String label, Widget child, {required VoidCallback onTap, double minHeight = AppTouch.primary}) {
     final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(label, style: AppType.label(context).copyWith(color: c.textDark)),
+      Text(label, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
       const SizedBox(height: AppSpace.xs),
-      Container(
-        constraints: const BoxConstraints(minHeight: AppTouch.min),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-        decoration: BoxDecoration(
-          color: c.cardBg,
+      Material(
+        color: c.cardBg,
+        shape: RoundedRectangleBorder(
           borderRadius: AppRadius.controlAll,
-          border: Border.all(color: c.divider, width: AppBorder.hairline),
+          side: BorderSide(color: c.divider, width: AppBorder.strong),
         ),
-        child: child,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: BoxConstraints(minHeight: minHeight),
+            alignment: minHeight > AppTouch.primary ? AlignmentDirectional.topStart : AlignmentDirectional.centerStart,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+            child: child,
+          ),
+        ),
       ),
     ]);
   }
@@ -508,20 +519,27 @@ class _AdminContentPageState extends State<AdminContentPage> {
               : Icon(Icons.school_rounded, size: AppIconSize.xl, color: role.ink),
     );
 
+    void edit() => _form(_aboutCfg, item: info, path: '/about/info', single: true);
     return SupBox(
       title: 'a2e_site_identity'.tr,
-      trailing: AppIconButton(
-        tooltip: 'btn_edit'.tr,
-        icon: Icons.edit_outlined,
-        onPressed: () => _form(_aboutCfg, item: info, path: '/about/info', single: true),
-      ),
+      trailing: AdmTableMenu(items: [
+        AdmMenuItem(icon: Icons.edit_outlined, label: 'btn_edit'.tr, onTap: edit),
+        if (!uploading) AdmMenuItem(icon: Icons.add_photo_alternate_outlined, label: 'content_upload_logo'.tr, onTap: () => _pickImage('/about/info/logo')),
+        if (!uploadingSplash)
+          AdmMenuItem(icon: Icons.wallpaper_rounded, label: 'content_upload_splash_logo'.tr, onTap: () => _pickImage('/about/info/splash-logo')),
+        if (splashLogo.isNotEmpty && !uploadingSplash)
+          AdmMenuItem(
+              icon: Icons.hide_image_outlined,
+              label: 'content_remove_splash_logo'.tr,
+              onTap: () => _run(() => _api.delete('$_write/about/info/splash-logo'), ok: 'content_photo_removed')),
+      ]),
       children: [
         if (info == null)
-          Text('content_not_set'.tr, style: AppType.label(context).copyWith(color: c.textLight))
+          _valueBox('a2e_site_mission'.tr, Text('content_not_set'.tr, style: AppType.label(context).copyWith(color: c.textLight)), onTap: edit)
         else ...[
           Row(children: [
             logoBox,
-            const SizedBox(width: AppSpace.md),
+            const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(_loc(info, 'name'), style: AppType.section(context).copyWith(color: c.textDark)),
@@ -529,10 +547,14 @@ class _AdminContentPageState extends State<AdminContentPage> {
               ]),
             ),
           ]),
-          const SizedBox(height: AppSpace.md),
-          _valueBox('a2e_site_mission'.tr,
-              Text(mission.isEmpty ? 'content_not_set'.tr : mission, style: AppType.body(context).copyWith(color: c.textDark, height: 1.6))),
-          const SizedBox(height: AppSpace.md),
+          const SizedBox(height: AppSpace.sm),
+          _valueBox(
+            'a2e_site_mission'.tr,
+            Text(mission.isEmpty ? 'content_not_set'.tr : mission, style: AppType.body(context).copyWith(color: c.textDark, height: 1.7)),
+            onTap: edit,
+            minHeight: AppSpace.xxxl + AppSpace.lg + AppSpace.xxs,
+          ),
+          const SizedBox(height: AppSpace.sm),
           _valueBox(
             'a2e_site_splash_line'.tr,
             Row(children: [
@@ -551,33 +573,9 @@ class _AdminContentPageState extends State<AdminContentPage> {
                     style: AppType.body(context).copyWith(color: footer.isEmpty ? c.textLight : c.textDark)),
               ),
             ]),
+            onTap: edit,
           ),
-          const SizedBox(height: AppSpace.xxs),
-          Text('content_splash_footer_hint'.tr, style: AppType.meta(context)),
         ],
-        const SizedBox(height: AppSpace.md),
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          AppButton.secondary(
-            label: 'content_upload_logo'.tr,
-            icon: Icons.add_photo_alternate_outlined,
-            size: AppButtonSize.sm,
-            onPressed: uploading ? null : () => _pickImage('/about/info/logo'),
-          ),
-          AppButton.secondary(
-            label: 'content_upload_splash_logo'.tr,
-            icon: Icons.add_photo_alternate_outlined,
-            size: AppButtonSize.sm,
-            onPressed: uploadingSplash ? null : () => _pickImage('/about/info/splash-logo'),
-          ),
-          if (splashLogo.isNotEmpty)
-            AppButton.ghost(
-              label: 'content_remove_splash_logo'.tr,
-              size: AppButtonSize.sm,
-              onPressed: uploadingSplash
-                  ? null
-                  : () => _run(() => _api.delete('$_write/about/info/splash-logo'), ok: 'content_photo_removed'),
-            ),
-        ]),
       ],
     );
   }
@@ -655,7 +653,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
               builder: (context, inner) => supGridOf(
                 inner.maxWidth,
                 [for (var i = 0; i < _team.length; i++) _member(i, _team[i])],
-                min: AppWidth.chip,
+                min: AppWidth.chip - AppSpace.lg,
                 max: 4,
                 gap: AppSpace.sm,
               ),
@@ -747,6 +745,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
     return ListView(
       padding: SupPage.bodyPadding(context),
       children: [
+        LegalVersionsCard(onCount: (n) => setState(() => _oldVersions = n)),
         SupNote(
           tone: AppTone.warning,
           icon: Icons.history_rounded,
@@ -829,6 +828,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
         kicker: 'a2_legal_kicker'.tr, headline: 'a2_legal_head'.tr, line: 'a2_legal_line'.tr,
         title: t('من نحن والشروط', 'About & terms'),
         width: AppWidth.wide,
+        ride: true,
         onRefresh: () => _load(silent: _info != null),
         actions: [
           SupHeroButton(key: const ValueKey('content.preview_about'), label: 'a2e_site_preview_about'.tr, icon: Icons.visibility_outlined, onTap: _previewAbout),
@@ -838,7 +838,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
                 AppHeroStat(value: '2', label: 'a2e_site_stat_docs'.tr),
                 AppHeroStat(value: '${_team.length}', label: 'a2e_site_stat_team'.tr),
                 AppHeroStat(value: '${_contacts.length}', label: 'a2e_site_stat_contacts'.tr),
-                AppHeroStat(value: '${_sections.length}', label: 'a2e_site_stat_old'.tr),
+                AppHeroStat(value: '${_oldVersions > 0 ? _oldVersions : _sections.length}', label: 'a2e_site_stat_old'.tr),
               ]
             : const [],
         tabs: [

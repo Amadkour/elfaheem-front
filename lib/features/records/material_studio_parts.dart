@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -87,7 +88,7 @@ class MaterialDraftTile extends StatelessWidget {
             if (d.canPublish) pill(MaterialDraftAction.publish, Icons.publish_rounded, t('نشر', 'Publish')),
             if (r.isFailed) pill(MaterialDraftAction.retry, Icons.refresh_rounded, t('إعادة المحاولة', 'Retry'), color: c.warning),
             if (d.pendingReplace) ...[
-              pill(MaterialDraftAction.restore, Icons.undo_rounded, t('استرجاع الأصل', 'Restore the original'), color: c.warning),
+              pill(MaterialDraftAction.restore, DirIcons.undo, t('استرجاع الأصل', 'Restore the original'), color: c.warning),
               pill(MaterialDraftAction.confirm, Icons.delete_outline_rounded, t('حذف الملف القديم', 'Delete the old file'), color: c.danger),
             ],
             if (d.isDraft) pill(MaterialDraftAction.discard, Icons.close_rounded, t('تجاهل', 'Discard'), color: c.textMedium),
@@ -118,7 +119,7 @@ class MaterialDraftsStrip extends StatelessWidget {
           const SizedBox(width: AppSpace.xxs),
           Expanded(
             child: Text(
-              t('مسودات الاستوديو — يراها فريق الكورس فقط', 'Studio drafts — only the course staff see them'),
+              t('مسودات الاستوديو — يراها فريق الدورة فقط', 'Studio drafts — only the course staff see them'),
               style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600),
             ),
           ),

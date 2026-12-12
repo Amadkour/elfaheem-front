@@ -19,11 +19,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 
 import '../../../config/app_config.dart';
 import '../../../config/theme/theme_config_provider.dart';
 import '../../../core/display/app_fonts.dart';
 import '../../../core/live/event_wait.dart';
+import '../../../core/app_digits.dart';
 import '../../../design/app_kit.dart';
 import '../../../design/app_notice.dart';
 import '../../../design/app_tokens.dart';
@@ -199,11 +201,11 @@ class AppReleaseDetailPageState extends State<AppReleaseDetailPage> {
     if (_ownSheets) {
       final pw = await showSupConfirm(context,
           icon: Icons.rocket_launch_rounded,
-          title: t('تنشر ${releasePlatformShort(r.platform)} ${r.label} الحين؟', 'Make ${releasePlatformShort(r.platform)} ${r.label} live now?'),
-          message: t('البناء والنشر يحتاجون كلمة مرورك، حتى لو كنت داخل.', 'Building and publishing need your password, even when signed in.'),
+          title: t('تنشر ${releasePlatformShort(r.platform)} ${r.label} الآن؟', 'Make ${releasePlatformShort(r.platform)} ${r.label} live now?'),
+          message: t('يحتاج البناء والنشر إلى كلمة مرورك، حتى وأنت مسجّل الدخول.', 'Building and publishing need your password, even when signed in.'),
           consequences: [SupConseq('${releasePolicyHint(r.policy)}.', tone: AppTone.info)],
           password: true,
-          confirmLabel: t('انشره الحين', 'Make live'));
+          confirmLabel: t('انشره الآن', 'Make live'));
       if (pw == null || !mounted) return;
       await _run('publish', () => _api.publish(widget.id, password: pw), t('${r.label} منشور الآن', '${r.label} is live now'));
       return;
@@ -223,15 +225,15 @@ class AppReleaseDetailPageState extends State<AppReleaseDetailPage> {
     if (_ownSheets) {
       final name = releasePlatformShort(r.platform);
       final pw = await showSupConfirm(context,
-          icon: Icons.undo_rounded,
+          icon: DirIcons.undo,
           danger: true,
-          title: t('ترجع $name عن ${r.label}؟', 'Roll $name back from ${r.label}?'),
-          message: t('الإصدار ${r.label} ينسحب من «الأحدث»، ويرجع الإصدار المنشور اللي قبله.',
+          title: t('ترجع في $name عن ${r.label}؟', 'Roll $name back from ${r.label}?'),
+          message: t('يُسحب الإصدار ${r.label} من «الأحدث»، ويعود الإصدار المنشور قبله.',
               '${r.label} leaves “latest”, and the live version before it comes back.'),
           consequences: [
-            SupConseq(t('اللي حدّثوا لـ ${r.version} يبقون عليه، الرجوع ما يحذف التطبيق من أجهزتهم',
-                'Whoever updated to ${r.version} keeps it; a rollback removes nothing from their devices'), tone: AppTone.info),
-            SupConseq(t('رسالة التحديث ترجع تشير للإصدار السابق', 'The update prompt points at the previous version again'), tone: AppTone.info),
+            SupConseq(t('من حدّث إلى ${r.version} يبقى عليه، فالرجوع لا يحذف التطبيق من الأجهزة',
+                'Whoever updated to ${r.version} keeps it; a rollback removes nothing from their devices'), tone: AppTone.warning),
+            SupConseq(t('تعود رسالة التحديث لتشير إلى الإصدار السابق', 'The update prompt points at the previous version again'), tone: AppTone.success),
           ],
           password: true,
           passwordFirst: false,
@@ -281,12 +283,13 @@ class AppReleaseDetailPageState extends State<AppReleaseDetailPage> {
         title: t('تفاصيل البناء', 'Build details'),
         kicker: r == null ? 'a2_rel_kicker'.tr : t('بناء ${r.label}', 'Build ${r.label}'),
         headline: r == null ? name : releaseHeadline(r),
-        line: r != null && r.active ? t('تقدر تطلع من الصفحة، والحالة تتحدّث هنا لحالها.', 'You can leave this page; the status updates here by itself.') : null,
+        line: r != null && r.active ? t('يمكنك مغادرة الصفحة، فالحالة تتحدّث هنا تلقائيًا.', 'You can leave this page; the status updates here by itself.') : null,
+        ride: true,
         onRefresh: _load,
         actions: [
           if (r != null && r.canCancel) hero('cancel', t('إلغاء البناء', 'Cancel the build'), Icons.close_rounded, _cancel),
           if (r != null && r.canRetry) hero('retry', t('أعد المحاولة', 'Retry'), Icons.replay_rounded, _retry),
-          if (r != null && r.canRollback) hero('rollback', t('ارجع للإصدار السابق', 'Back to the previous version'), Icons.undo_rounded, _rollback),
+          if (r != null && r.canRollback) hero('rollback', t('ارجع للإصدار السابق', 'Back to the previous version'), DirIcons.undo, _rollback),
         ],
         heroBottom: r == null ? null : ReleaseHeroProgress(release: r),
         body: _error != null && r == null
@@ -314,9 +317,9 @@ String releaseHeadline(AppRelease r) {
   final p = releasePlatformShort(r.platform);
   return switch (r.shownStatus) {
     'queued' => t('$p بانتظار دوره في البناء', '$p is waiting for its build'),
-    'testing' => t('يختبر $p الحين', 'Testing $p now'),
-    'building' => t('يبني $p الحين', 'Building $p now'),
-    'uploading' => t('يرفع $p الحين', 'Uploading $p now'),
+    'testing' => t('يُختبر $p الآن', 'Testing $p now'),
+    'building' => t('يُبنى $p الآن', 'Building $p now'),
+    'uploading' => t('يُرفع $p الآن', 'Uploading $p now'),
     'ready' => t('$p ${r.label} جاهز للنشر', '$p ${r.label} is ready to go live'),
     'live' => t('$p ${r.label} منشور', '$p ${r.label} is live'),
     'failed' => t('فشل بناء $p', 'The $p build failed'),
@@ -356,6 +359,10 @@ class ReleaseHeroProgress extends StatelessWidget {
     if (step == null && !bar) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Row(children: [
+        if (r.builds && r.active) ...[
+          Text(_stepOf(r), style: AppType.label(context).copyWith(color: c.onHero)),
+          AppSpace.gapXs,
+        ],
         Expanded(
           child: Text(step ?? '',
               key: const ValueKey('release.step'),
@@ -364,9 +371,8 @@ class ReleaseHeroProgress extends StatelessWidget {
               style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
         ),
         if (pct != null)
-          Text('$pct%',
-              textDirection: TextDirection.ltr,
-              style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
+          Text(appPercent(pct),
+              style: AppType.label(context).copyWith(color: c.accent2, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
       ]),
       if (bar) ...[
         const SizedBox(height: AppSpace.xs),
@@ -426,6 +432,28 @@ class ReleaseDetailView extends StatelessWidget {
   }
 }
 
+/// The build's steps in order, and how far it is (the index of the one running now).
+(List<(String, String)>, int) releaseSteps(AppRelease r) {
+  final steps = <(String, String)>[
+    ('queued', t('تجهيز', 'Preparing')),
+    if (r.gate == 'test_first') ('testing', t('الاختبارات', 'Tests')),
+    ('building', t('بناء ${releasePlatformShort(r.platform)}', 'Build ${releasePlatformShort(r.platform)}')),
+    ('uploading', t('التوقيع والرفع', 'Signing and upload')),
+    ('ready', t('جاهز للنشر', 'Ready')),
+    ('live', t('النشر', 'Going live')),
+  ];
+  final order = [for (final s in steps) s.$1];
+  final finished = r.status == 'live' || r.status == 'rolled_back';
+  final at = finished ? order.length : order.indexOf(r.status);
+  return (steps, at);
+}
+
+String _stepOf(AppRelease r) {
+  final (steps, at) = releaseSteps(r);
+  final n = appNumber((at + 1).clamp(1, steps.length)), m = appNumber(steps.length);
+  return t('الخطوة $n من $m', 'Step $n of $m');
+}
+
 /// The build's steps from its status: done, now, waiting (the reference's `.su-steps`).
 class ReleaseStepsCard extends StatelessWidget {
   const ReleaseStepsCard({super.key, required this.release});
@@ -436,17 +464,7 @@ class ReleaseStepsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final r = release;
-    final steps = <(String, String)>[
-      ('queued', t('تجهيز', 'Preparing')),
-      if (r.gate == 'test_first') ('testing', t('الاختبارات', 'Tests')),
-      ('building', t('بناء ${releasePlatformShort(r.platform)}', 'Build ${releasePlatformShort(r.platform)}')),
-      ('uploading', t('التوقيع والرفع', 'Signing and upload')),
-      ('ready', t('جاهز للنشر', 'Ready')),
-      ('live', t('النشر', 'Going live')),
-    ];
-    final order = [for (final s in steps) s.$1];
-    final finished = r.status == 'live' || r.status == 'rolled_back';
-    final at = finished ? order.length : order.indexOf(r.status);
+    final (steps, at) = releaseSteps(r);
     final stopped = r.status == 'failed' || r.status == 'canceled';
     final ok = appKitTone(context, AppTone.success), now = appKitTone(context, AppTone.warning);
     return SupBox(
@@ -466,7 +484,7 @@ class ReleaseStepsCard extends StatelessWidget {
                     color: i < at ? ok.color : (i == at ? now.tint : c.inputBg),
                     border: Border.all(color: i == at ? now.color : c.divider, width: i == at ? AppBorder.focus : AppBorder.hairline),
                   ),
-                  child: Text('${i + 1}',
+                  child: Text(appNumber(i + 1),
                       style: AppType.label(context).copyWith(
                           fontWeight: FontWeight.w700, color: i < at ? c.onHero : (i == at ? now.ink : c.textMedium))),
                 ),
@@ -483,7 +501,7 @@ class ReleaseStepsCard extends StatelessWidget {
                       i < at
                           ? t('تم', 'Done')
                           : i == at
-                              ? (r.progress != null && r.active ? t('الحين، ${r.progress!.round()}٪', 'Now, ${r.progress!.round()}%') : t('الحين', 'Now'))
+                              ? (r.progress != null && r.active ? t('الآن، ${appPercent(r.progress!.round())}', 'Now, ${appPercent(r.progress!.round())}') : t('الآن', 'Now'))
                               : (steps[i].$1 == 'live' && !r.autoPublish ? t('ينتظر قرارك', 'Waits for you') : t('ينتظر', 'Waiting')),
                       style: AppType.meta(context),
                     ),
@@ -610,32 +628,42 @@ class _ReleaseLogCardState extends State<ReleaseLogCard> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final lines = widget.lines;
-    final style = AppType.meta(context).copyWith(color: c.textDark, height: 1.45).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final style = AppType.meta(context).copyWith(color: c.onHero, height: 1.45).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
     return AppCard(
       key: const ValueKey('release.log'),
-      padding: const EdgeInsets.all(AppSpace.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Icon(Icons.receipt_long_rounded, size: 20, color: c.textMedium),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(child: Text(t('سجل البناء', 'Build log'), style: AppType.section(context).copyWith(fontFamily: AppFonts.family))),
-          if (widget.running)
-            AppBadgePill(t('مباشر', 'Live tail'), color: c.success, icon: Icons.fiber_manual_record_rounded),
-          IconButton(
-            tooltip: t('نسخ السجل', 'Copy the log'),
-            onPressed: lines.isEmpty
-                ? null
-                : () {
-                    Clipboard.setData(ClipboardData(text: lines.map((l) => l.text).join('\n')));
-                    showAppNotice(t('نُسخ السجل', 'Log copied'));
-                  },
-            icon: const Icon(Icons.copy_rounded, size: 20),
-          ),
-        ]),
-        const SizedBox(height: AppSpace.xs),
+        SupCardHead(
+          widget.running ? t('السجل المباشر', 'Live log') : t('سجل البناء', 'Build log'),
+          trailing: Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (widget.running)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: AppSpace.xs,
+                  height: AppSpace.xs,
+                  decoration: BoxDecoration(color: appKitTone(context, AppTone.success).color, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: AppSpace.xxs),
+                Text(t('مباشر', 'Live'),
+                    style: AppType.label(context).copyWith(color: appKitTone(context, AppTone.success).ink, fontWeight: FontWeight.w700)),
+              ]),
+            AppButton.secondary(
+              label: t('نسخ', 'Copy'),
+              icon: Icons.copy_rounded,
+              size: AppButtonSize.sm,
+              tooltip: t('نسخ السجل', 'Copy the log'),
+              onPressed: lines.isEmpty
+                  ? null
+                  : () {
+                      Clipboard.setData(ClipboardData(text: lines.map((l) => l.text).join('\n')));
+                      showAppNotice(t('نُسخ السجل', 'Log copied'));
+                    },
+            ),
+          ]),
+        ),
         Container(
-          height: 340,
-          decoration: BoxDecoration(color: c.inputBg, borderRadius: AppRadius.chipAll),
+          // a short log keeps a short console
+          height: (lines.length * AppSpace.xl + AppSpace.xl).clamp(AppWidth.chip, AppWidth.control).toDouble(),
+          decoration: BoxDecoration(color: c.primaryDark, borderRadius: BorderRadius.circular(AppRadius.tile)),
           child: lines.isEmpty
               ? Center(
                   child: Padding(
@@ -646,7 +674,7 @@ class _ReleaseLogCardState extends State<ReleaseLogCard> {
                                 ? t('ينتظر أول سطر من مشغّل البناء…', 'Waiting for the first line from the build runner…')
                                 : (widget.codemagic ? t('ينتظر أول خطوة من Codemagic…', 'Waiting for the first step from Codemagic…') : t('ينتظر أول سطر من خادم البناء…', 'Waiting for the first line from the build server…')))
                             : t('لا سجل', 'No log'),
-                        textAlign: TextAlign.center, style: AppType.meta(context).copyWith(fontFamily: AppFonts.family)),
+                        textAlign: TextAlign.center, style: AppType.meta(context).copyWith(fontFamily: AppFonts.family, color: c.onHeroMuted)),
                   ),
                 )
               : Directionality(
@@ -656,16 +684,26 @@ class _ReleaseLogCardState extends State<ReleaseLogCard> {
                       controller: _scroll,
                       child: ListView.builder(
                         controller: _scroll,
-                        padding: const EdgeInsets.all(AppSpace.xs),
+                        padding: const EdgeInsets.all(AppSpace.sm),
                         itemCount: lines.length,
-                        itemBuilder: (_, i) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          SizedBox(
-                            width: 44,
-                            child: Text('${lines[i].n}', style: style.copyWith(color: c.textLight), textAlign: TextAlign.end),
-                          ),
-                          const SizedBox(width: AppSpace.xs),
-                          Expanded(child: Text(lines[i].text, style: style)),
-                        ]),
+                        itemBuilder: (_, i) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: AppSpace.hair),
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            SizedBox(
+                              width: AppSpace.xxl + AppSpace.xl,
+                              child: Text(
+                                lines[i].at == null
+                                    ? '${lines[i].n}'
+                                    : [lines[i].at!.toLocal().hour, lines[i].at!.toLocal().minute, lines[i].at!.toLocal().second]
+                                        .map((x) => '$x'.padLeft(2, '0'))
+                                        .join(':'),
+                                style: style.copyWith(color: c.onHeroMuted),
+                              ),
+                            ),
+                            AppSpace.gapXs,
+                            Expanded(child: Text(lines[i].text, style: style.copyWith(color: _lineColor(context, lines[i].text)))),
+                          ]),
+                        ),
                       ),
                     ),
                   ),
@@ -674,6 +712,16 @@ class _ReleaseLogCardState extends State<ReleaseLogCard> {
       ]),
     );
   }
+}
+
+/// A log line's ink on the console: what passed, what warns, what failed, anything else plain.
+Color _lineColor(BuildContext context, String text) {
+  final c = context.colors;
+  final s = text.trimLeft().toLowerCase();
+  if (RegExp(r'^(✓|ok\b|done\b|passed\b)').hasMatch(s) || s.contains(' passed')) return appInkOn(context, c.success, c.primaryDark);
+  if (RegExp(r'^(!|warning\b)').hasMatch(s) || s.contains('warning')) return c.accent2;
+  if (RegExp(r'^(✗|x |error\b|failed\b)').hasMatch(s) || s.contains('error:')) return appInkOn(context, c.danger, c.primaryDark);
+  return c.onHero;
 }
 
 class _Facts extends StatelessWidget {
@@ -708,59 +756,51 @@ class _Facts extends StatelessWidget {
       if (r.finishedAt != null) (Icons.flag_outlined, t('انتهى', 'Finished'), AppTime.dateTime(r.finishedAt!), false),
       if (r.liveAt != null) (Icons.check_circle_outline_rounded, t('نُشر', 'Went live'), AppTime.dateTime(r.liveAt!), false),
     ];
-    return AppCard(
+    return SupBox(
       key: const ValueKey('release.facts'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(t('تفاصيل', 'Details'), style: AppType.section(context).copyWith(fontFamily: AppFonts.family)),
-        const SizedBox(height: AppSpace.xs),
-        for (final (icon, label, value, ltr) in rows) _FactRow(icon: icon, label: label, value: value, ltr: ltr),
+      title: t('تفاصيل', 'Details'),
+      children: [
+        for (final (_, label, value, ltr) in rows) _FactRow(label: label, value: value, ltr: ltr),
         if (onPublish != null) ...[
           const SizedBox(height: AppSpace.sm),
           AppButton.primary(
             key: const ValueKey('release.action.publish'),
             icon: Icons.rocket_launch_rounded,
-            label: t('انشره الحين', 'Make live'),
+            label: t('انشره الآن', 'Make live'),
             busy: busy == 'publish',
+            size: AppButtonSize.sm,
             expand: true,
             onPressed: busy == null ? onPublish : null,
           ),
         ],
-      ]),
+      ],
     );
   }
 }
 
+/// A fact: its name at the start, the value at the end.
 class _FactRow extends StatelessWidget {
-  const _FactRow({required this.icon, required this.label, required this.value, this.ltr = false});
+  const _FactRow({required this.label, required this.value, this.ltr = false});
 
-  final IconData icon;
   final String label, value;
   final bool ltr;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: AppIconSize.sm, color: c.textLight),
-        const SizedBox(width: AppSpace.xs),
-        Expanded(flex: 2, child: Text(label, style: AppType.meta(context).copyWith(fontFamily: AppFonts.family))),
-        const SizedBox(width: AppSpace.xs),
-        Expanded(
-          flex: 3,
-          // a branch / commit / link stays left-to-right, still at the row's end
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Flexible(child: Text(label, style: AppType.meta(context))),
+          AppSpace.gapSm,
+          Flexible(
+            flex: 2,
+            // a branch / commit / link stays left-to-right, still at the row's end
             child: Text(value,
                 textDirection: ltr ? TextDirection.ltr : null,
                 textAlign: ltr ? TextAlign.left : TextAlign.end,
-                style: AppType.row(context).copyWith(fontFamily: AppFonts.family)),
+                style: AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w700)),
           ),
-        ),
-      ]),
-    );
-  }
+        ]),
+      );
 }
 
 class _Artifacts extends StatelessWidget {
@@ -776,12 +816,18 @@ class _Artifacts extends StatelessWidget {
     return AppCard(
       key: const ValueKey('release.artifacts'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(release.channel == 'website' && (release.viaCodemagic || release.viaRunner) ? t('الملفات على خادمنا', 'Files on our server') : t('الملفات', 'Files'),
+        Text(release.channel == 'website' && (release.viaCodemagic || release.viaRunner) ? t('الملفات على خادمنا', 'Files on our server') : t('الملفات الناتجة', 'Files'),
             style: AppType.section(context).copyWith(fontFamily: AppFonts.family)),
         const SizedBox(height: AppSpace.xs),
         for (final a in release.artifacts)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+          Container(
+            margin: const EdgeInsets.only(top: AppSpace.xs),
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.xs),
+            decoration: BoxDecoration(
+              color: c.inputBg,
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              border: Border.all(color: c.divider, width: AppBorder.hairline),
+            ),
             child: Row(children: [
               Icon(
                   switch (a.kind) {
@@ -791,27 +837,32 @@ class _Artifacts extends StatelessWidget {
                     'deb' => Icons.terminal_rounded,
                     _ => Icons.insert_drive_file_outlined,
                   },
-                  size: AppIconSize.md,
+                  size: AppIconSize.lg,
                   color: c.textMedium),
-              const SizedBox(width: AppSpace.xs),
+              const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(a.name, textDirection: TextDirection.ltr, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: AppType.row(context).copyWith(fontFamily: AppFonts.family)),
+                  Text(a.name,
+                      textDirection: TextDirection.ltr,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
                   if (a.size != null || a.sha256 != null)
                     Text([releaseBytes(a.size), if (a.sha256 != null) 'sha256 ${a.sha256!.substring(0, a.sha256!.length.clamp(0, 12))}…'].where((s) => s.isNotEmpty).join(' · '),
-                        textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: AppType.meta(context).copyWith(fontFamily: AppFonts.family)),
+                        textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
                 ]),
               ),
-              busy == 'artifact:${a.name}'
-                  ? const Padding(padding: EdgeInsets.all(AppSpace.sm + AppBorder.focus), child: SizedBox(width: AppIconSize.md, height: AppIconSize.md, child: CircularProgressIndicator(strokeWidth: AppBorder.focus)))
-                  : IconButton(
-                      key: ValueKey('release.download.${a.name}'),
-                      tooltip: t('تنزيل', 'Download'),
-                      onPressed: onDownload == null || busy != null ? null : () => onDownload!(a),
-                      icon: Icon(Icons.download_rounded, color: c.isDark ? c.primaryLight : c.primary),
-                    ),
+              AppSpace.gapXs,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AppWidth.chip),
+                child: AppButton.secondary(
+                  key: ValueKey('release.download.${a.name}'),
+                  label: release.active ? t('بعد البناء', 'After the build') : t('تنزيل', 'Download'),
+                  size: AppButtonSize.sm,
+                  busy: busy == 'artifact:${a.name}',
+                  onPressed: release.active || onDownload == null || busy != null ? null : () => onDownload!(a),
+                ),
+              ),
             ]),
           ),
       ]),

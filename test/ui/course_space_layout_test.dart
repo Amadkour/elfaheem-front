@@ -234,7 +234,7 @@ void main() {
                   ],
                 )
               : null,
-          panel: i == 5 ? const CourseSessionPanel(action: Text('Add'), footer: Text(_long), child: SizedBox(height: 60)) : null,
+          panel: i == 5 ? const Column(children: [Text('Add'), SizedBox(height: 60), Text(_long)]) : null,
         ),
       ),
     );
@@ -400,7 +400,7 @@ void main() {
         ));
         final label = t.renderObject<RenderParagraph>(find.text(en ? 'Sessions' : 'الجلسات'));
         expect(label.didExceedMaxLines, isFalse, reason: '$lang @ $w');
-        expect(find.text('4'), findsOneWidget, reason: 'the count stays on screen ($lang @ $w)');
+        expect(find.text(lang == 'ar' ? '٤' : '4'), findsOneWidget, reason: 'the count stays on screen ($lang @ $w)');
       }
     }
   });

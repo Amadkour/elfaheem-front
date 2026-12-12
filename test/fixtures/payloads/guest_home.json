@@ -1,0 +1,1100 @@
+{
+ "best_teachers": {
+  "items": [
+   {
+    "teacher": {
+     "id": 4,
+     "name": "Ahmed Madkour",
+     "gmail": "",
+     "phone": null,
+     "username": "madkour",
+     "role": "teacher",
+     "country": "EG",
+     "image_url": "https://nextbrain.site/storage/edu-images/users/615a35ee-b0f4-4d44-9bdd-beaa054367c7.jpg",
+     "is_verified": true,
+     "is_active": true,
+     "login_times": 251,
+     "registration_step": "pending_profile",
+     "created_at": "2026-09-26T00:42:26.290311",
+     "teacher_profile": {
+      "id": 1,
+      "user_id": 4,
+      "experience_years": 5,
+      "specialization": null,
+      "teaching_type": "both",
+      "payment_type": "free",
+      "about": "أستاذ أحمد مدكور – مدرب معتمد في مركز الفهيم.",
+      "created_at": "2026-09-26T00:42:26.549885"
+     }
+    },
+    "composite_rate": 4.6,
+    "doctor_rate": 4,
+    "course_rate": 5,
+    "material_rate": 4.79,
+    "total_courses": 6,
+    "total_students": 264,
+    "experience_years": 5,
+    "specialization_id": null
+   },
+   {
+    "teacher": {
+     "id": 368,
+     "name": "Amira",
+     "gmail": "",
+     "phone": null,
+     "username": null,
+     "role": "teacher",
+     "country": null,
+     "image_url": null,
+     "is_verified": true,
+     "is_active": true,
+     "login_times": 0,
+     "registration_step": "complete",
+     "created_at": "2026-10-23T00:34:25.770527",
+     "teacher_profile": {
+      "id": 5,
+      "user_id": 368,
+      "experience_years": 0,
+      "specialization": null,
+      "teaching_type": "both",
+      "payment_type": "free",
+      "about": null,
+      "created_at": "2026-10-23T00:34:25.788813"
+     }
+    },
+    "composite_rate": 0,
+    "doctor_rate": 0,
+    "course_rate": 0,
+    "material_rate": 0,
+    "total_courses": 0,
+    "total_students": 0,
+    "experience_years": 0,
+    "specialization_id": null
+   },
+   {
+    "teacher": {
+     "id": 327,
+     "name": "Amira Gomaa",
+     "gmail": "",
+     "phone": null,
+     "username": null,
+     "role": "teacher",
+     "country": "EG",
+     "image_url": null,
+     "is_verified": true,
+     "is_active": true,
+     "login_times": 5,
+     "registration_step": "complete",
+     "created_at": "2026-10-12T21:25:01.065950",
+     "teacher_profile": {
+      "id": 2,
+      "user_id": 327,
+      "experience_years": 8,
+      "specialization": null,
+      "teaching_type": "both",
+      "payment_type": "free",
+      "about": null,
+      "created_at": "2026-10-12T21:25:01.070086"
+     }
+    },
+    "composite_rate": 0,
+    "doctor_rate": 0,
+    "course_rate": 0,
+    "material_rate": 0,
+    "total_courses": 1,
+    "total_students": 0,
+    "experience_years": 8,
+    "specialization_id": null
+   },
+   {
+    "teacher": {
+     "id": 361,
+     "name": "Asmaa",
+     "gmail": "",
+     "phone": null,
+     "username": null,
+     "role": "teacher",
+     "country": null,
+     "image_url": null,
+     "is_verified": true,
+     "is_active": true,
+     "login_times": 6,
+     "registration_step": "complete",
+     "created_at": "2026-10-20T14:02:42.206403",
+     "teacher_profile": {
+      "id": 3,
+      "user_id": 361,
+      "experience_years": 0,
+      "specialization": null,
+      "teaching_type": "both",
+      "payment_type": "free",
+      "about": null,
+      "created_at": "2026-10-20T14:02:42.217040"
+     }
+    },
+    "composite_rate": 0,
+    "doctor_rate": 0,
+    "course_rate": 0,
+    "material_rate": 0,
+    "total_courses": 1,
+    "total_students": 0,
+    "experience_years": 0,
+    "specialization_id": null
+   },
+   {
+    "teacher": {
+     "id": 367,
+     "name": "Gamal",
+     "gmail": "",
+     "phone": null,
+     "username": null,
+     "role": "teacher",
+     "country": null,
+     "image_url": null,
+     "is_verified": true,
+     "is_active": true,
+     "login_times": 0,
+     "registration_step": "complete",
+     "created_at": "2026-10-21T22:41:37.348834",
+     "teacher_profile": {
+      "id": 4,
+      "user_id": 367,
+      "experience_years": 0,
+      "specialization": null,
+      "teaching_type": "both",
+      "payment_type": "free",
+      "about": null,
+      "created_at": "2026-10-21T22:41:37.365723"
+     }
+    },
+    "composite_rate": 0,
+    "doctor_rate": 0,
+    "course_rate": 0,
+    "material_rate": 0,
+    "total_courses": 0,
+    "total_students": 0,
+    "experience_years": 0,
+    "specialization_id": null
+   }
+  ],
+  "total": 6,
+  "page": 1,
+  "size": 5,
+  "pages": 2
+ },
+ "enrolled_courses": [
+  [],
+  0
+ ],
+ "categories": [
+  {
+   "name_ar": "الرياضيات",
+   "name_en": "Mathematics",
+   "description": "تعلّم الجبر والهندسة وحساب المثلثات / Mathematics courses",
+   "parent_id": null,
+   "image_url": null,
+   "id": 1
+  },
+  {
+   "name_ar": "اللغة الإنجليزية",
+   "name_en": "English Language",
+   "description": "تحدث وكتابة وقراءة / Speaking, writing & reading",
+   "parent_id": null,
+   "image_url": null,
+   "id": 4
+  },
+  {
+   "name_ar": "الحاسب الآلي",
+   "name_en": "Computer Science",
+   "description": "برمجة وشبكات وذكاء اصطناعي / Programming, networks & AI",
+   "parent_id": null,
+   "image_url": null,
+   "id": 5
+  },
+  {
+   "name_ar": "البرمجة",
+   "name_en": "Programming",
+   "description": null,
+   "parent_id": null,
+   "image_url": null,
+   "id": 10
+  },
+  {
+   "name_ar": "الذكاء الاصطناعي",
+   "name_en": "ِArtificial Intelligence",
+   "description": "AI",
+   "parent_id": null,
+   "image_url": null,
+   "id": 9
+  }
+ ],
+ "other_courses": [
+  {
+   "id": 28,
+   "is_private": false,
+   "allow_resubscribe": true,
+   "name_ar": "Production AI Engineering",
+   "name_en": "Production AI Engineering",
+   "description_ar": null,
+   "description_en": null,
+   "fees": 500,
+   "type": "recorded",
+   "teacher": {
+    "id": 4,
+    "name": "Ahmed Madkour",
+    "gmail": "",
+    "phone": null,
+    "username": "madkour",
+    "role": "teacher",
+    "country": "EG",
+    "image_url": "https://nextbrain.site/storage/edu-images/users/615a35ee-b0f4-4d44-9bdd-beaa054367c7.jpg",
+    "is_verified": true,
+    "is_active": true,
+    "login_times": 251,
+    "registration_step": "pending_profile",
+    "created_at": "2026-09-26T00:42:26.290311",
+    "teacher_profile": {
+     "id": 1,
+     "user_id": 4,
+     "experience_years": 5,
+     "specialization": null,
+     "teaching_type": "both",
+     "payment_type": "free",
+     "about": "أستاذ أحمد مدكور – مدرب معتمد في مركز الفهيم.",
+     "created_at": "2026-09-26T00:42:26.549885"
+    }
+   },
+   "category": {
+    "name_ar": "الذكاء الاصطناعي",
+    "name_en": "ِArtificial Intelligence",
+    "description": "AI",
+    "parent_id": null,
+    "image_url": null,
+    "id": 9
+   },
+   "image_url": null,
+   "is_published": true,
+   "max_students": null,
+   "start_date": null,
+   "end_date": null,
+   "created_at": "2026-11-09T21:01:03.717700",
+   "students_count": null,
+   "sessions_count": 14,
+   "enrollments_count": null,
+   "average_rating": 0,
+   "total_hours": 0,
+   "is_favorite": false,
+   "is_enrolled": false,
+   "access": null,
+   "access_expired": false,
+   "progress": 0,
+   "materials_total": 0,
+   "materials_completed": 0,
+   "schedules": [],
+   "certificates": [],
+   "tools": [],
+   "prerequisites": [],
+   "currency": "EGP",
+   "status": "in_progress",
+   "next_course_ids": [],
+   "recommended_course_ids": [],
+   "level": null,
+   "tags": [],
+   "price": 500,
+   "final_price": 500,
+   "price_yearly": 800,
+   "price_monthly": null,
+   "price_six_months": 500,
+   "price_options": [
+    {
+     "plan": "six_months",
+     "duration_days": 180,
+     "price": 500,
+     "final_price": 500,
+     "discount_active": false,
+     "discount_percentage": 0
+    },
+    {
+     "plan": "yearly",
+     "duration_days": 365,
+     "price": 800,
+     "final_price": 800,
+     "discount_active": false,
+     "discount_percentage": 0
+    }
+   ],
+   "default_price_plan_index": 1,
+   "default_plan": "six_months",
+   "discount_active": false,
+   "discount_ends_at": null,
+   "discount_percentage": null,
+   "discount_days": null,
+   "org": null,
+   "delivery_mode": "online",
+   "program_kind": "course",
+   "country_code": null,
+   "subject": null,
+   "area": null,
+   "targets": [],
+   "address": null,
+   "review_status": null,
+   "review_reason": null
+  },
+  {
+   "id": 11,
+   "is_private": false,
+   "allow_resubscribe": true,
+   "name_ar": "وكلاء الزكاء الاصطناعي (Agentic AI)",
+   "name_en": "Agentic AI",
+   "description_ar": "وكلاء الزكاء الاصطناعي (Agentic AI)",
+   "description_en": "Agentic AI, fine tunning, transformers",
+   "fees": 500,
+   "type": "both",
+   "teacher": {
+    "id": 4,
+    "name": "Ahmed Madkour",
+    "gmail": "",
+    "phone": null,
+    "username": "madkour",
+    "role": "teacher",
+    "country": "EG",
+    "image_url": "https://nextbrain.site/storage/edu-images/users/615a35ee-b0f4-4d44-9bdd-beaa054367c7.jpg",
+    "is_verified": true,
+    "is_active": true,
+    "login_times": 251,
+    "registration_step": "pending_profile",
+    "created_at": "2026-09-26T00:42:26.290311",
+    "teacher_profile": {
+     "id": 1,
+     "user_id": 4,
+     "experience_years": 5,
+     "specialization": null,
+     "teaching_type": "both",
+     "payment_type": "free",
+     "about": "أستاذ أحمد مدكور – مدرب معتمد في مركز الفهيم.",
+     "created_at": "2026-09-26T00:42:26.549885"
+    }
+   },
+   "category": {
+    "name_ar": "الذكاء الاصطناعي",
+    "name_en": "ِArtificial Intelligence",
+    "description": "AI",
+    "parent_id": null,
+    "image_url": null,
+    "id": 9
+   },
+   "image_url": "https://nextbrain.site/storage/edu-images/courses/7ccf0b3d-4544-481e-9992-786aed8ea87c.jpg",
+   "is_published": true,
+   "max_students": null,
+   "start_date": null,
+   "end_date": null,
+   "created_at": "2026-09-27T04:02:42.841521",
+   "students_count": null,
+   "sessions_count": 12,
+   "enrollments_count": null,
+   "average_rating": 0,
+   "total_hours": 0,
+   "is_favorite": false,
+   "is_enrolled": false,
+   "access": null,
+   "access_expired": false,
+   "progress": 0,
+   "materials_total": 0,
+   "materials_completed": 0,
+   "schedules": [],
+   "certificates": [
+    {
+     "id": 9,
+     "course_id": 11,
+     "title": "AI Pro",
+     "description": null,
+     "template_url": "https://nextbrain.site/storage/edu-images/certificate_templates/731152e8-7299-4a7f-85ed-548318bb0853.jpg",
+     "design_id": null
+    }
+   ],
+   "tools": [
+    {
+     "id": 22,
+     "course_id": 11,
+     "title": "HuggingFace",
+     "description": null
+    },
+    {
+     "id": 23,
+     "course_id": 11,
+     "title": "Git",
+     "description": null
+    },
+    {
+     "id": 24,
+     "course_id": 11,
+     "title": "Visual Studio Code",
+     "description": null
+    },
+    {
+     "id": 25,
+     "course_id": 11,
+     "title": "Python SDK",
+     "description": null
+    },
+    {
+     "id": 26,
+     "course_id": 11,
+     "title": "Fast AI",
+     "description": null
+    }
+   ],
+   "prerequisites": [],
+   "currency": "EGP",
+   "status": "in_progress",
+   "next_course_ids": [],
+   "recommended_course_ids": [],
+   "level": null,
+   "tags": null,
+   "price": 500,
+   "final_price": 500,
+   "price_yearly": 800,
+   "price_monthly": null,
+   "price_six_months": 500,
+   "price_options": [
+    {
+     "plan": "six_months",
+     "duration_days": 180,
+     "price": 500,
+     "final_price": 500,
+     "discount_active": false,
+     "discount_percentage": 0
+    },
+    {
+     "plan": "yearly",
+     "duration_days": 365,
+     "price": 800,
+     "final_price": 800,
+     "discount_active": false,
+     "discount_percentage": 0
+    }
+   ],
+   "default_price_plan_index": 1,
+   "default_plan": "six_months",
+   "discount_active": false,
+   "discount_ends_at": "2026-10-07T21:17:17.872310",
+   "discount_percentage": 20,
+   "discount_days": 4,
+   "org": null,
+   "delivery_mode": "online",
+   "program_kind": "course",
+   "country_code": null,
+   "subject": null,
+   "area": null,
+   "targets": [],
+   "address": null,
+   "review_status": null,
+   "review_reason": null
+  },
+  {
+   "id": 10,
+   "is_private": false,
+   "allow_resubscribe": true,
+   "name_ar": "Deep learning",
+   "name_en": "Deep learning",
+   "description_ar": "Deep learning For AI Track",
+   "description_en": "Deep learning For AI Track",
+   "fees": 250,
+   "type": "recorded",
+   "teacher": {
+    "id": 4,
+    "name": "Ahmed Madkour",
+    "gmail": "",
+    "phone": null,
+    "username": "madkour",
+    "role": "teacher",
+    "country": "EG",
+    "image_url": "https://nextbrain.site/storage/edu-images/users/615a35ee-b0f4-4d44-9bdd-beaa054367c7.jpg",
+    "is_verified": true,
+    "is_active": true,
+    "login_times": 251,
+    "registration_step": "pending_profile",
+    "created_at": "2026-09-26T00:42:26.290311",
+    "teacher_profile": {
+     "id": 1,
+     "user_id": 4,
+     "experience_years": 5,
+     "specialization": null,
+     "teaching_type": "both",
+     "payment_type": "free",
+     "about": "أستاذ أحمد مدكور – مدرب معتمد في مركز الفهيم.",
+     "created_at": "2026-09-26T00:42:26.549885"
+    }
+   },
+   "category": {
+    "name_ar": "الذكاء الاصطناعي",
+    "name_en": "ِArtificial Intelligence",
+    "description": "AI",
+    "parent_id": null,
+    "image_url": null,
+    "id": 9
+   },
+   "image_url": "https://nextbrain.site/storage/edu-images/courses/2f4d5139-1bae-4f41-9a69-284f7c5f3f20.jpg",
+   "is_published": true,
+   "max_students": null,
+   "start_date": null,
+   "end_date": null,
+   "created_at": "2026-09-27T03:49:41.686092",
+   "students_count": null,
+   "sessions_count": 13,
+   "enrollments_count": null,
+   "average_rating": 0,
+   "total_hours": 42,
+   "is_favorite": false,
+   "is_enrolled": false,
+   "access": null,
+   "access_expired": false,
+   "progress": 0,
+   "materials_total": 0,
+   "materials_completed": 0,
+   "schedules": [],
+   "certificates": [
+    {
+     "id": 8,
+     "course_id": 10,
+     "title": "Transformer Cert Pro",
+     "description": null,
+     "template_url": null,
+     "design_id": null
+    }
+   ],
+   "tools": [
+    {
+     "id": 19,
+     "course_id": 10,
+     "title": "HuggingFace account",
+     "description": null
+    },
+    {
+     "id": 20,
+     "course_id": 10,
+     "title": "Python SDK",
+     "description": null
+    },
+    {
+     "id": 21,
+     "course_id": 10,
+     "title": "Visual Studio Code",
+     "description": null
+    }
+   ],
+   "prerequisites": [
+    {
+     "id": 13,
+     "course_id": 10,
+     "title": "Python Foundation",
+     "description": null
+    },
+    {
+     "id": 14,
+     "course_id": 10,
+     "title": "Machine Learning",
+     "description": null
+    },
+    {
+     "id": 15,
+     "course_id": 10,
+     "title": "Statistics Foundation",
+     "description": null
+    }
+   ],
+   "currency": "EGP",
+   "status": "in_progress",
+   "next_course_ids": [],
+   "recommended_course_ids": [],
+   "level": null,
+   "tags": null,
+   "price": 250,
+   "final_price": 250,
+   "price_yearly": 400,
+   "price_monthly": null,
+   "price_six_months": 250,
+   "price_options": [
+    {
+     "plan": "six_months",
+     "duration_days": 180,
+     "price": 250,
+     "final_price": 250,
+     "discount_active": false,
+     "discount_percentage": 0
+    },
+    {
+     "plan": "yearly",
+     "duration_days": 365,
+     "price": 400,
+     "final_price": 400,
+     "discount_active": false,
+     "discount_percentage": 0
+    }
+   ],
+   "default_price_plan_index": 1,
+   "default_plan": "six_months",
+   "discount_active": false,
+   "discount_ends_at": "2026-10-11T14:15:36.304265",
+   "discount_percentage": 18,
+   "discount_days": 1,
+   "org": null,
+   "delivery_mode": "online",
+   "program_kind": "course",
+   "country_code": null,
+   "subject": null,
+   "area": null,
+   "targets": [],
+   "address": null,
+   "review_status": null,
+   "review_reason": null
+  },
+  {
+   "id": 9,
+   "is_private": false,
+   "allow_resubscribe": true,
+   "name_ar": "Machine Learning",
+   "name_en": "Machine Learning",
+   "description_ar": "Machine Learning for AI Track",
+   "description_en": "Machine Learning for AI Track",
+   "fees": 190,
+   "type": "recorded",
+   "teacher": {
+    "id": 4,
+    "name": "Ahmed Madkour",
+    "gmail": "",
+    "phone": null,
+    "username": "madkour",
+    "role": "teacher",
+    "country": "EG",
+    "image_url": "https://nextbrain.site/storage/edu-images/users/615a35ee-b0f4-4d44-9bdd-beaa054367c7.jpg",
+    "is_verified": true,
+    "is_active": true,
+    "login_times": 251,
+    "registration_step": "pending_profile",
+    "created_at": "2026-09-26T00:42:26.290311",
+    "teacher_profile": {
+     "id": 1,
+     "user_id": 4,
+     "experience_years": 5,
+     "specialization": null,
+     "teaching_type": "both",
+     "payment_type": "free",
+     "about": "أستاذ أحمد مدكور – مدرب معتمد في مركز الفهيم.",
+     "created_at": "2026-09-26T00:42:26.549885"
+    }
+   },
+   "category": {
+    "name_ar": "الذكاء الاصطناعي",
+    "name_en": "ِArtificial Intelligence",
+    "description": "AI",
+    "parent_id": null,
+    "image_url": null,
+    "id": 9
+   },
+   "image_url": "https://nextbrain.site/storage/edu-images/courses/3db2b1c3-1e4a-4475-a8ed-9857dff00dc5.jpg",
+   "is_published": true,
+   "max_students": null,
+   "start_date": null,
+   "end_date": null,
+   "created_at": "2026-09-27T03:45:49.241290",
+   "students_count": null,
+   "sessions_count": 12,
+   "enrollments_count": null,
+   "average_rating": 5,
+   "total_hours": 40,
+   "is_favorite": false,
+   "is_enrolled": false,
+   "access": null,
+   "access_expired": false,
+   "progress": 0,
+   "materials_total": 0,
+   "materials_completed": 0,
+   "schedules": [],
+   "certificates": [
+    {
+     "id": 7,
+     "course_id": 9,
+     "title": "ML Pro",
+     "description": null,
+     "template_url": null,
+     "design_id": null
+    }
+   ],
+   "tools": [
+    {
+     "id": 16,
+     "course_id": 9,
+     "title": "Vistual Studio Code",
+     "description": null
+    },
+    {
+     "id": 17,
+     "course_id": 9,
+     "title": "Python SDK",
+     "description": null
+    },
+    {
+     "id": 18,
+     "course_id": 9,
+     "title": "Excel",
+     "description": null
+    }
+   ],
+   "prerequisites": [
+    {
+     "id": 10,
+     "course_id": 9,
+     "title": "Python Foundation",
+     "description": null
+    },
+    {
+     "id": 11,
+     "course_id": 9,
+     "title": "Statistics Foundation",
+     "description": null
+    },
+    {
+     "id": 12,
+     "course_id": 9,
+     "title": "Machine Learning",
+     "description": null
+    }
+   ],
+   "currency": "EGP",
+   "status": "in_progress",
+   "next_course_ids": [],
+   "recommended_course_ids": [],
+   "level": null,
+   "tags": null,
+   "price": 190,
+   "final_price": 190,
+   "price_yearly": 300,
+   "price_monthly": null,
+   "price_six_months": 190,
+   "price_options": [
+    {
+     "plan": "six_months",
+     "duration_days": 180,
+     "price": 190,
+     "final_price": 190,
+     "discount_active": false,
+     "discount_percentage": 0
+    },
+    {
+     "plan": "yearly",
+     "duration_days": 365,
+     "price": 300,
+     "final_price": 300,
+     "discount_active": false,
+     "discount_percentage": 0
+    }
+   ],
+   "default_price_plan_index": 1,
+   "default_plan": "six_months",
+   "discount_active": false,
+   "discount_ends_at": "2026-10-11T14:16:07.620127",
+   "discount_percentage": 16,
+   "discount_days": 1,
+   "org": null,
+   "delivery_mode": "online",
+   "program_kind": "course",
+   "country_code": null,
+   "subject": null,
+   "area": null,
+   "targets": [],
+   "address": null,
+   "review_status": null,
+   "review_reason": null
+  },
+  {
+   "id": 8,
+   "is_private": false,
+   "allow_resubscribe": true,
+   "name_ar": "الاحصاء في علم الذكاء الاصطناعي (Statistics Foundations)",
+   "name_en": "Statistics Foundations",
+   "description_ar": null,
+   "description_en": null,
+   "fees": 150,
+   "type": "recorded",
+   "teacher": {
+    "id": 4,
+    "name": "Ahmed Madkour",
+    "gmail": "",
+    "phone": null,
+    "username": "madkour",
+    "role": "teacher",
+    "country": "EG",
+    "image_url": "https://nextbrain.site/storage/edu-images/users/615a35ee-b0f4-4d44-9bdd-beaa054367c7.jpg",
+    "is_verified": true,
+    "is_active": true,
+    "login_times": 251,
+    "registration_step": "pending_profile",
+    "created_at": "2026-09-26T00:42:26.290311",
+    "teacher_profile": {
+     "id": 1,
+     "user_id": 4,
+     "experience_years": 5,
+     "specialization": null,
+     "teaching_type": "both",
+     "payment_type": "free",
+     "about": "أستاذ أحمد مدكور – مدرب معتمد في مركز الفهيم.",
+     "created_at": "2026-09-26T00:42:26.549885"
+    }
+   },
+   "category": {
+    "name_ar": "الذكاء الاصطناعي",
+    "name_en": "ِArtificial Intelligence",
+    "description": "AI",
+    "parent_id": null,
+    "image_url": null,
+    "id": 9
+   },
+   "image_url": "https://nextbrain.site/storage/edu-images/courses/1c83fe80-936d-4321-bc4e-c66953975d29.jpg",
+   "is_published": true,
+   "max_students": null,
+   "start_date": null,
+   "end_date": null,
+   "created_at": "2026-09-27T03:39:20.192860",
+   "students_count": null,
+   "sessions_count": 6,
+   "enrollments_count": null,
+   "average_rating": 5,
+   "total_hours": 25,
+   "is_favorite": false,
+   "is_enrolled": false,
+   "access": null,
+   "access_expired": false,
+   "progress": 0,
+   "materials_total": 0,
+   "materials_completed": 0,
+   "schedules": [],
+   "certificates": [
+    {
+     "id": 6,
+     "course_id": 8,
+     "title": "Statistics-AI Pro",
+     "description": null,
+     "template_url": null,
+     "design_id": null
+    }
+   ],
+   "tools": [
+    {
+     "id": 14,
+     "course_id": 8,
+     "title": "Visual Studio Code",
+     "description": null
+    },
+    {
+     "id": 15,
+     "course_id": 8,
+     "title": "Python SDK",
+     "description": null
+    }
+   ],
+   "prerequisites": [
+    {
+     "id": 9,
+     "course_id": 8,
+     "title": "Python Foundation",
+     "description": null
+    }
+   ],
+   "currency": "EGP",
+   "status": "in_progress",
+   "next_course_ids": [],
+   "recommended_course_ids": [],
+   "level": null,
+   "tags": null,
+   "price": 150,
+   "final_price": 150,
+   "price_yearly": 290,
+   "price_monthly": null,
+   "price_six_months": 150,
+   "price_options": [
+    {
+     "plan": "six_months",
+     "duration_days": 180,
+     "price": 150,
+     "final_price": 150,
+     "discount_active": false,
+     "discount_percentage": 0
+    },
+    {
+     "plan": "yearly",
+     "duration_days": 365,
+     "price": 290,
+     "final_price": 290,
+     "discount_active": false,
+     "discount_percentage": 0
+    }
+   ],
+   "default_price_plan_index": 1,
+   "default_plan": "six_months",
+   "discount_active": false,
+   "discount_ends_at": "2026-10-01T12:01:08.402222",
+   "discount_percentage": 25,
+   "discount_days": 1,
+   "org": null,
+   "delivery_mode": "online",
+   "program_kind": "course",
+   "country_code": null,
+   "subject": null,
+   "area": null,
+   "targets": [],
+   "address": null,
+   "review_status": null,
+   "review_reason": null
+  },
+  {
+   "id": 7,
+   "is_private": false,
+   "allow_resubscribe": true,
+   "name_ar": "Python Foundation",
+   "name_en": "لغة بايثون (Python Foundation)",
+   "description_ar": "لغة بايثون للذكاء الاصطناعي",
+   "description_en": "Python Foundation for AI Track",
+   "fees": 150,
+   "type": "recorded",
+   "teacher": {
+    "id": 4,
+    "name": "Ahmed Madkour",
+    "gmail": "",
+    "phone": null,
+    "username": "madkour",
+    "role": "teacher",
+    "country": "EG",
+    "image_url": "https://nextbrain.site/storage/edu-images/users/615a35ee-b0f4-4d44-9bdd-beaa054367c7.jpg",
+    "is_verified": true,
+    "is_active": true,
+    "login_times": 251,
+    "registration_step": "pending_profile",
+    "created_at": "2026-09-26T00:42:26.290311",
+    "teacher_profile": {
+     "id": 1,
+     "user_id": 4,
+     "experience_years": 5,
+     "specialization": null,
+     "teaching_type": "both",
+     "payment_type": "free",
+     "about": "أستاذ أحمد مدكور – مدرب معتمد في مركز الفهيم.",
+     "created_at": "2026-09-26T00:42:26.549885"
+    }
+   },
+   "category": {
+    "name_ar": "الذكاء الاصطناعي",
+    "name_en": "ِArtificial Intelligence",
+    "description": "AI",
+    "parent_id": null,
+    "image_url": null,
+    "id": 9
+   },
+   "image_url": "https://nextbrain.site/storage/edu-images/courses/3e5f5708-7bad-477b-aa4a-ce0b02b8ff30.jpg",
+   "is_published": true,
+   "max_students": null,
+   "start_date": null,
+   "end_date": null,
+   "created_at": "2026-09-27T03:10:20.474839",
+   "students_count": null,
+   "sessions_count": 8,
+   "enrollments_count": null,
+   "average_rating": 5,
+   "total_hours": 25,
+   "is_favorite": false,
+   "is_enrolled": false,
+   "access": null,
+   "access_expired": false,
+   "progress": 0,
+   "materials_total": 0,
+   "materials_completed": 0,
+   "schedules": [],
+   "certificates": [
+    {
+     "id": 5,
+     "course_id": 7,
+     "title": "Python-AI Pro",
+     "description": null,
+     "template_url": null,
+     "design_id": 5
+    }
+   ],
+   "tools": [
+    {
+     "id": 11,
+     "course_id": 7,
+     "title": "Visual Studio Code",
+     "description": null
+    },
+    {
+     "id": 12,
+     "course_id": 7,
+     "title": "Python SDK",
+     "description": null
+    },
+    {
+     "id": 13,
+     "course_id": 7,
+     "title": "Computer",
+     "description": null
+    }
+   ],
+   "prerequisites": [
+    {
+     "id": 8,
+     "course_id": 7,
+     "title": "any native Programming Language",
+     "description": null
+    }
+   ],
+   "currency": "EGP",
+   "status": "completed",
+   "next_course_ids": [],
+   "recommended_course_ids": [],
+   "level": null,
+   "tags": null,
+   "price": 150,
+   "final_price": 150,
+   "price_yearly": 280,
+   "price_monthly": null,
+   "price_six_months": 150,
+   "price_options": [
+    {
+     "plan": "six_months",
+     "duration_days": 180,
+     "price": 150,
+     "final_price": 150,
+     "discount_active": false,
+     "discount_percentage": 0
+    },
+    {
+     "plan": "yearly",
+     "duration_days": 365,
+     "price": 280,
+     "final_price": 280,
+     "discount_active": false,
+     "discount_percentage": 0
+    }
+   ],
+   "default_price_plan_index": 1,
+   "default_plan": "six_months",
+   "discount_active": false,
+   "discount_ends_at": "2026-10-01T12:02:34.340149",
+   "discount_percentage": 22.5,
+   "discount_days": 1,
+   "org": null,
+   "delivery_mode": "online",
+   "program_kind": "course",
+   "country_code": null,
+   "subject": null,
+   "area": null,
+   "targets": [],
+   "address": null,
+   "review_status": null,
+   "review_reason": null
+  }
+ ],
+ "other_courses_total": 6,
+ "scope": "personal",
+ "applied_filters": {}
+}

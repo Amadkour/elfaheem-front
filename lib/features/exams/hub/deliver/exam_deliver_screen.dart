@@ -14,12 +14,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
-import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/design/engine/design_engine.dart' show DesignPurpose;
@@ -46,6 +46,7 @@ import 'package:flutter_education_app/features/exams/hub/deliver/deliver_summary
 import 'package:flutter_education_app/features/exams/hub/deliver/identifier_plan_step.dart' show openIdentifierPlanSheet;
 import 'package:flutter_education_app/features/exams/hub/deliver/paper_page_replay.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import '../tea_sections.dart';
 
 void _notice(String m, {bool error = false}) => showAppNotice(m, error: error);
 
@@ -56,17 +57,26 @@ const _docxMime = 'application/vnd.openxmlformats-officedocument.wordprocessingm
 Future<void> openExamDeliver(BuildContext context, {required int examId, required String title, int? courseId, String course = ''}) =>
     Navigator.of(context).push(MaterialPageRoute(settings: const RouteSettings(name: '/exam-deliver'), builder: (_) => ExamDeliverScreen(examId: examId, title: title, courseId: courseId, course: course)));
 
-class ExamDeliverScreen extends StatefulWidget {
+class ExamDeliverScreen extends StatelessWidget {
   const ExamDeliverScreen({super.key, required this.examId, required this.title, this.courseId, this.course = ''});
   final int examId;
   final String title, course;
   final int? courseId;
 
   @override
-  State<ExamDeliverScreen> createState() => _ExamDeliverScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _ExamDeliverPage(this));
 }
 
-class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ExamDeliverPage extends StatefulWidget {
+  const _ExamDeliverPage(this.page);
+  final ExamDeliverScreen page;
+
+  @override
+  State<_ExamDeliverPage> createState() => _ExamDeliverScreenState();
+}
+
+class _ExamDeliverScreenState extends State<_ExamDeliverPage> {
   final _vApi = ExamVersionsApi();
   final _dApi = ExamPaperDesignApi();
   final _api = ExamDeliverApi();
@@ -82,7 +92,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
 
   DeliverScope _scope = DeliverScope.students;
   bool _scopeSettled = false;
-  bool _word = false;
+  bool _word = false, _emailTab = false;
   int _blank = 30;
 
   // the NB2 written-answer sheets (D-687)
@@ -99,7 +109,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
   List<ExamDelivery> _deliveries = const [];
   EventOrPoll? _watch;
 
-  int get _id => widget.examId;
+  int get _id => widget.page.examId;
 
   bool get _bookletOn => (_s?.bookletOffered ?? false) && (_booklet ?? _s?.bookletDefault ?? false);
 
@@ -117,9 +127,9 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
   }
 
   Future<void> _reloadAll() async {
-    final accent = (context.colors.primary.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
+    final accent = (AppAreaScope.of(context).ink.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
     setState(() => _previewBusy = true);
-    final load = await loadDeliverSource(_id, accentFallback: accent, course: widget.course);
+    final load = await loadDeliverSource(_id, accentFallback: accent, course: widget.page.course);
     if (!mounted) return;
     setState(() {
       _load = load;
@@ -211,7 +221,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
     if (!mounted) return;
     final student = _roster.isEmpty ? null : _roster[_sampleIndex.clamp(0, _roster.length - 1)];
     final out = await openPaperDesigner(context,
-        purpose: DesignPurpose.examPaper, title: widget.title, initial: doc, sample: deliverDesignerSample(s, identifiers: student?.identifiers ?? s.blankLabels), orgId: s.orgId);
+        purpose: DesignPurpose.examPaper, title: widget.page.title, initial: doc, sample: deliverDesignerSample(s, identifiers: student?.identifiers ?? s.blankLabels), orgId: s.orgId);
     if (out == null || !mounted) return;
     var r = await _dApi.save(_id, document: out, cover: s.cover, version: s.designVersion);
     if (!mounted) return;
@@ -229,7 +239,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
   }
 
   Future<void> _questions() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: _id, courseId: widget.courseId, orgId: _s?.orgId)));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: _id, courseId: widget.page.courseId, orgId: _s?.orgId)));
     if (mounted) await _reloadAll();
   }
 
@@ -241,7 +251,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
   }
 
   Future<void> _identifiers() async {
-    await openIdentifierPlanSheet(context, examId: _id, courseId: _s?.hasCourse == true ? (widget.courseId ?? _s!.view.exam.courseId) : null);
+    await openIdentifierPlanSheet(context, examId: _id, courseId: _s?.hasCourse == true ? (widget.page.courseId ?? _s!.view.exam.courseId) : null);
     if (mounted) await _reloadAll();
   }
 
@@ -250,12 +260,12 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
     final s = _s;
     if (s == null) return;
     final changed = await openExamCoverSheet(context,
-        examId: _id, answerSide: s.isPaper, title: widget.title, sample: deliverDesignerSample(s), orgId: s.orgId);
+        examId: _id, answerSide: s.isPaper, title: widget.page.title, sample: deliverDesignerSample(s), orgId: s.orgId);
     if (changed && mounted) await _reloadAll();
   }
 
   Future<void> _moreOptions() async {
-    await openExamPaper(context, examId: _id, course: widget.course);
+    await openExamPaper(context, examId: _id, course: widget.page.course);
     if (mounted) await _reloadAll();
   }
 
@@ -312,7 +322,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
         DeliverScope.versions => t('كل النماذج', 'all versions'),
         DeliverScope.blank => t('نسخ فارغة', 'blank copies'),
       };
-      final path = await saver.dlSaveBytes(bytes!, '${deliverFileStem(widget.title, suffix)}.${word ? 'docx' : 'pdf'}', word ? _docxMime : _pdfMime);
+      final path = await saver.dlSaveBytes(bytes!, '${deliverFileStem(widget.page.title, suffix)}.${word ? 'docx' : 'pdf'}', word ? _docxMime : _pdfMime);
       showAppNotice(path == null ? t('جاهز للطباعة', 'Ready to print') : '${t('حُفظ في', 'Saved to')} $path');
       if (warning != null) showAppNotice(warning, error: true);
     } catch (e) {
@@ -341,7 +351,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
       return;
     }
     try {
-      final path = await saver.dlSaveBytes(bytes, '${deliverFileStem(widget.title, t('أوراق الإجابة', 'answer sheets'))}.pdf', _pdfMime);
+      final path = await saver.dlSaveBytes(bytes, '${deliverFileStem(widget.page.title, t('أوراق الإجابة', 'answer sheets'))}.pdf', _pdfMime);
       _notice(path == null ? t('أوراق الإجابة جاهزة', 'The answer sheets are ready') : '${t('حُفظ في', 'Saved to')} $path');
     } catch (_) {
       _nb2Error = t('تعذّر حفظ الملف', 'The file could not be saved');
@@ -394,7 +404,7 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
     if (compose == null || !mounted) return;
     final bytes = await _withProgress<Uint8List>(t('جارٍ تجهيز الملف ...', 'Building the file ...'), (control, _) => buildAllVersionsFile(s, word: compose.word, control: control, booklet: _bookletOn));
     if (bytes == null || !mounted) return;
-    final name = '${deliverFileStem(widget.title, t('الاختبار', 'exam'))}.${compose.word ? 'docx' : 'pdf'}';
+    final name = '${deliverFileStem(widget.page.title, t('الاختبار', 'exam'))}.${compose.word ? 'docx' : 'pdf'}';
     final r = await _api.sendWhole(_id, to: compose.to!, file: bytes, fileName: name, message: compose.message);
     if (!mounted) return;
     if (deliverTooLarge(r)) {
@@ -448,140 +458,117 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
       bookletFrom: _sample?.bookletFrom,
     );
     final actions = _actions(context, s);
-    // the redesign (Tea2Exams deliver): the exam on the teacher's hero, the real pages and the ways to hand it out
-    final hero = AppHero(
-      kicker: t('تجهيز الاختبار وتسليمه', 'Print and deliver'),
-      title: widget.title,
-      subtitle: widget.course.isEmpty ? null : widget.course,
+    final canStudio = !AppConfig.disableList.contains('exam.paper_designer');
+    return DeliverPageView(
+      title: widget.page.title,
+      line: deliverHeroLine(
+          course: widget.page.course, students: s.isPaper ? _roster.length : 0, versions: [for (final v in s.versions.items) v.code], named: s.isPaper && _roster.isNotEmpty),
+      onStudio: canStudio ? _studio : null,
+      onVersions: _versions,
+      hasVersions: s.versions.items.isNotEmpty,
+      preview: preview,
+      actions: actions,
     );
-    return LayoutBuilder(builder: (context, box) {
-      if (box.maxWidth >= 980) {
-        return T2HeroScroll(hero: hero, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(flex: 5, child: AppCard(child: preview)),
-            const SizedBox(width: AppSpace.lg),
-            Expanded(flex: 4, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: actions)),
-          ]),
-        ]);
-      }
-      return T2HeroScroll(hero: hero, children: [AppCard(child: preview), ...actions]);
-    });
   }
 
   List<Widget> _actions(BuildContext context, DeliverSource s) {
     final c = context.colors;
     final paper = s.isPaper;
     final showStudents = paper && _roster.isNotEmpty;
+    final canEmail = !AppConfig.disableList.contains(kDeliverEmailFeatureKey);
     final owed = paper ? deliverVersionsOwed(s.plan, s.versions.items.length) : null;
     final noOneToName = paper && s.hasCourse && s.plan?.personal == true && _scopeSettled && _roster.isEmpty && _rosterError == null;
     return [
       if (noOneToName)
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.sm),
-          child: AppBanner(
+        TeaBanner(
               key: const ValueKey('deliver.plan.noStudents'),
               icon: Icons.groups_outlined,
               text: t('خططت لنسخة لكل طالب، لكن لا يوجد طلاب مسجلون في هذا المقرر بعد. ستظهر النسخ الشخصية هنا عند تسجيلهم، ويمكنك حتى ذلك الحين طباعة نسخة عامة.',
                   'You planned a copy for each student, but no students are enrolled in this course yet. Personal copies appear here once they join; until then you can print a general copy.')),
-        ),
       if (owed != null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.sm),
-          child: AppBanner(
+        TeaBanner(
               key: const ValueKey('deliver.plan.versions'),
               icon: Icons.shuffle_rounded,
-              text: t('خططت لهذا الاختبار ${versionsCountText(owed)}، ولم تُنشأ بعد.', 'You planned ${versionsCountText(owed)} for this exam. They are not made yet.'),
-              action: TextButton(onPressed: () => _versions(count: owed), child: Text(t('إنشاؤها', 'Make them')))),
-        ),
+              text: teaDigits(t('خططت لهذا الاختبار ${versionsCountText(owed)}، ولم تُنشأ بعد.', 'You planned ${versionsCountText(owed)} for this exam. They are not made yet.')),
+              action: AppButton.link(label: t('إنشاؤها', 'Make them'), onPressed: () => _versions(count: owed))),
       if (s.versions.stale)
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.sm),
-          child: AppBanner(
+        TeaBanner(
               icon: Icons.warning_amber_rounded,
               color: c.warning,
               text: versionsStaleText,
-              action: TextButton(onPressed: _versions, child: Text(t('إعادة الإنشاء', 'Regenerate')))),
-        ),
+              action: AppButton.link(label: t('إعادة الإنشاء', 'Regenerate'), onPressed: _versions)),
       if (_rosterError != null && !s.versions.stale)
-        Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _rosterError!)),
+        TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _rosterError!),
       if (!paper)
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.sm),
-          child: AppBanner(icon: Icons.phone_iphone_rounded, text: t('هذا اختبار إلكتروني يؤديه الطلاب في التطبيق. الطباعة هنا للمراجعة أو كنسخة احتياطية.', 'This exam is taken in the app. Printing here is for review or as a backup.')),
-        ),
-      _Step(
-        n: 1,
-        title: t('راجع الورقة', 'Check the paper'),
+        TeaBanner(icon: Icons.phone_iphone_rounded, text: t('هذا اختبار إلكتروني يؤديه الطلاب في التطبيق. الطباعة هنا للمراجعة أو كنسخة احتياطية.', 'This exam is taken in the app. Printing here is for review or as a backup.')),
+      AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(t('الاستوديو يغيّر شكل الورقة فقط. لتغيير الأسئلة افتح محرر الأسئلة.', 'Studio changes how the paper looks. To change the questions, open the questions editor.'), style: AppType.meta(context).copyWith(height: 1.4)),
-          const SizedBox(height: AppSpace.xs),
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            if (!AppConfig.disableList.contains('exam.paper_designer')) AppButton.tonal(label: t('تعديل في الاستوديو', 'Edit in Studio'), icon: Icons.brush_rounded, onPressed: _studio),
-            AppButton.ghost(label: t('تعديل الأسئلة', 'Edit the questions'), icon: Icons.edit_rounded, onPressed: _questions),
-            AppButton.ghost(label: s.versions.items.isEmpty ? t('إنشاء نماذج', 'Make versions') : t('النماذج', 'Versions'), icon: Icons.shuffle_rounded, onPressed: _versions),
-          ]),
-          if (paper && s.hasCourse) ...[
-            const SizedBox(height: AppSpace.sm),
-            InkWell(
-              key: const ValueKey('deliver.identifiers'),
-              onTap: _identifiers,
-              borderRadius: AppRadius.cardAll,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-                child: Row(children: [
-                  Icon(Icons.badge_outlined, size: AppIconSize.sm, color: c.textMedium),
-                  const SizedBox(width: AppSpace.xs),
-                  Expanded(
-                      child: Text(s.printed.isEmpty ? t('لم تحدد ما يُطبع تحت اسم الطالب', 'Nothing chosen to print under the name') : t('يُطبع: ${s.printed.map((p) => p.label).join('، ')}', 'Printed: ${s.printed.map((p) => p.label).join(', ')}'),
-                          maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark))),
-                  Text(t('تغيير', 'Change'), style: AppType.label(context).copyWith(color: appInk(context, c.primary), fontWeight: FontWeight.w600)),
-                ]),
+          if (canEmail) ...[
+            AppTabs(
+                key: const ValueKey('deliver.way'),
+                expand: true,
+                items: [AppTabItem(t('طباعة', 'Print')), AppTabItem(t('بريد إلكتروني', 'Email'))],
+                index: _emailTab ? 1 : 0,
+                onChanged: (i) => setState(() => _emailTab = i == 1)),
+            AppSpace.gapMd,
+          ],
+          if (canEmail && _emailTab)
+            DeliverEmailCard(
+              canStudents: showStudents,
+              studentCount: _roster.length,
+              noEmailNames: _email?.missingNames ?? const [],
+              coverageKnown: _email != null && !_email!.unreadable && _email!.namesKnown,
+              earlyWarning: earlyEmailWarning(s.view.exam.startsAt, DateTime.now().toUtc()),
+              deliveries: _deliveries,
+              onStudents: _emailStudents,
+              onWhole: _emailWhole,
+            )
+          else
+            DeliverPrintCard(
+              scope: _scope,
+              onScope: (v) => setState(() {
+                _scope = v;
+                _scopeSettled = true;
+              }),
+              word: _word,
+              onWord: (v) => setState(() => _word = v),
+              studentCount: _roster.length,
+              versionCount: s.versions.items.length,
+              showStudents: showStudents,
+              blank: _blank,
+              onBlank: (v) => setState(() => _blank = v),
+              busy: _printing,
+              onPrint: _printing || s.versions.stale ? null : _print,
+              onMore: _moreOptions,
+              summary: DeliverSummaryCard(
+                summary: deliverPrintSummary(
+                    scope: _scope, format: paper ? s.format : AnswerFormat.online, booklet: _bookletOn, students: _roster.length, versions: s.versions.items.length, blank: _blank),
+                pages: _filePages(s),
+                bookletOffered: s.bookletOffered,
+                booklet: _bookletOn,
+                onBooklet: _printing
+                    ? null
+                    : (v) {
+                        setState(() => _booklet = v);
+                        _rebuildPreview();
+                      },
               ),
             ),
-          ],
         ]),
       ),
-      _Step(
-        n: 2,
-        title: t('اطبع', 'Print'),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          DeliverSummaryCard(
-            summary: deliverPrintSummary(
-                scope: _scope, format: paper ? s.format : AnswerFormat.online, booklet: _bookletOn, students: _roster.length, versions: s.versions.items.length, blank: _blank),
-            bookletOffered: s.bookletOffered,
-            booklet: _bookletOn,
-            onBooklet: _printing
-                ? null
-                : (v) {
-                    setState(() => _booklet = v);
-                    _rebuildPreview();
-                  },
-          ),
-          const SizedBox(height: AppSpace.sm),
-          DeliverPrintCard(
-          scope: _scope,
-          onScope: (v) => setState(() {
-            _scope = v;
-            _scopeSettled = true;
-          }),
-          word: _word,
-          onWord: (v) => setState(() => _word = v),
-          studentCount: _roster.length,
-          versionCount: s.versions.items.length,
-          showStudents: showStudents,
-          blank: _blank,
-          onBlank: (v) => setState(() => _blank = v),
-          busy: _printing,
-          onPrint: _printing || s.versions.stale ? null : _print,
-          onMore: _moreOptions,
-          coverText: AppConfig.disableList.contains('exam.paper_designer') ? null : coverSummaryText(s.cover, answerSide: paper),
-          onCover: _cover,
+      if (!AppConfig.disableList.contains('exam.paper_designer')) DeliverCoverRow(text: coverSummaryText(s.cover, answerSide: paper), onChange: _printing ? null : _cover),
+      // sheets the teacher already has are only read, never printed here (D-687)
+      if (paper && s.bubble && s.sheetPlan?.bubble != BubbleSource.have && !AppConfig.disableList.contains(kExamOmrFeatureKey))
+        _Part(
+          title: t('أوراق التظليل', 'Bubble answer sheets'),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(t('يجيب الطلاب عليها، فاطبعها مع ورقة الأسئلة.', 'Students answer on these, so print them with the question paper.'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w400, height: 1.6)),
+            AppSpace.gapSm,
+            AppButton.secondary(label: t('طباعة أوراق التظليل', 'Print bubble sheets'), icon: Icons.grid_on_rounded, expand: true, onPressed: () => showOmrSheetsSheet(context, examId: _id)),
+          ]),
         ),
-        ]),
-      ),
       if (paper && s.sheetPlan?.answerSheet == true && !AppConfig.disableList.contains(kExamAnswerSheetFeatureKey))
-        _Step(
-          n: 3,
+        _Part(
           title: t('أوراق الإجابة الكتابية', 'Written answer sheets'),
           child: AnswerSheetPrintCard(
             plan: s.sheetPlan!,
@@ -592,63 +579,98 @@ class _ExamDeliverScreenState extends State<ExamDeliverScreen> {
             onDownload: () => _answerSheets(s.sheetPlan!),
           ),
         ),
-      // sheets the teacher already has are only read, never printed here (D-687)
-      if (paper && s.bubble && s.sheetPlan?.bubble != BubbleSource.have && !AppConfig.disableList.contains(kExamOmrFeatureKey))
-        _Step(
-          n: paper && s.sheetPlan?.answerSheet == true ? 4 : 3,
-          title: t('أوراق التظليل', 'Bubble answer sheets'),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(t('يجيب الطلاب عليها، فاطبعها مع ورقة الأسئلة.', 'Students answer on these, so print them with the question paper.'), style: AppType.meta(context).copyWith(height: 1.4)),
-            const SizedBox(height: AppSpace.xs),
-            Align(alignment: AlignmentDirectional.centerStart, child: AppButton.tonal(label: t('طباعة أوراق التظليل', 'Print bubble sheets'), icon: Icons.grid_on_rounded, onPressed: () => showOmrSheetsSheet(context, examId: _id))),
-          ]),
-        ),
-      ParentComponent(
-        featureKey: kDeliverEmailFeatureKey,
-        child: _Step(
-          n: 3 + (paper && s.bubble && s.sheetPlan?.bubble != BubbleSource.have ? 1 : 0) + (paper && s.sheetPlan?.answerSheet == true ? 1 : 0),
-          title: t('أرسل بالبريد', 'Send by email'),
-          child: DeliverEmailCard(
-            canStudents: showStudents,
-            studentCount: _roster.length,
-            noEmailNames: _email?.missingNames ?? const [],
-            coverageKnown: _email != null && !_email!.unreadable && _email!.namesKnown,
-            earlyWarning: earlyEmailWarning(s.view.exam.startsAt, DateTime.now().toUtc()),
-            deliveries: _deliveries,
-            onStudents: _emailStudents,
-            onWhole: _emailWhole,
-          ),
-        ),
+      _Part(
+        title: t('محتوى الورقة', 'What is on the paper'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TeaRow(
+              icon: Icons.edit_outlined,
+              tone: c.kit.primaryTone,
+              title: t('تعديل الأسئلة', 'Edit the questions'),
+              subtitle: t('الاستوديو يغيّر شكل الورقة فقط.', 'Studio only changes how the paper looks.'),
+              last: !(paper && s.hasCourse),
+              trailing: Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight),
+              onTap: _questions),
+          if (paper && s.hasCourse)
+            TeaRow(
+                key: const ValueKey('deliver.identifiers'),
+                icon: Icons.badge_outlined,
+                tone: c.kit.ok,
+                title: t('ما يُطبع تحت اسم الطالب', 'Printed under the name'),
+                subtitle: s.printed.isEmpty ? t('لم تحدد شيئًا بعد', 'Nothing chosen yet') : s.printed.map((p) => p.label).join(t('، ', ', ')),
+                last: true,
+                trailing: TeaLink(t('تغيير', 'Change')),
+                onTap: _identifiers),
+        ]),
       ),
     ];
   }
+
+  /// The file's pages: the sample copy's times the copies; null while the sample is not read.
+  int? _filePages(DeliverSource s) {
+    final one = _sample?.pages.length ?? 0;
+    if (one == 0) return null;
+    final copies = switch (_scope) {
+      DeliverScope.students => _roster.length,
+      DeliverScope.versions => s.versions.items.isEmpty ? 1 : s.versions.items.length,
+      DeliverScope.blank => _blank,
+    };
+    return one * copies;
+  }
 }
 
-class _Step extends StatelessWidget {
-  const _Step({required this.n, required this.title, required this.child});
-  final int n;
+/// "18 students, versions A and B, every paper with the student's name": the hero's line.
+String deliverHeroLine({required String course, required int students, required List<String> versions, required bool named}) {
+  final parts = [
+    if (course.isNotEmpty) course,
+    if (students > 0) countText(students, ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students'),
+    if (versions.length > 1) '${versionsCountText(versions.length)} (${versions.join(t(' و', ', '))})',
+    if (named) t('كل ورقة باسم الطالب ورمزه', 'every paper with the student\'s name and code'),
+  ];
+  return parts.isEmpty ? '' : '${parts.join(t('، ', ', '))}.';
+}
+
+/// The page in plain values (Tea2Exams deliver; the screen and the renders draw it): the hero with Studio and the
+/// versions, the real pages, and beside them the ways to hand them out.
+class DeliverPageView extends StatelessWidget {
+  const DeliverPageView({super.key, required this.title, required this.preview, required this.actions, this.line = '', this.onStudio, this.onVersions, this.hasVersions = false});
+  final String title, line;
+  final Widget preview;
+  final List<Widget> actions;
+  final VoidCallback? onStudio, onVersions;
+  final bool hasVersions;
+
+  static const double _side = 380;
+
+  @override
+  Widget build(BuildContext context) => T2HeroScroll(
+        hero: TeaHero(
+          kicker: t('تجهيز الاختبار وتسليمه', 'Print and deliver'),
+          title: title,
+          subtitle: line.isEmpty ? null : line,
+          phoneGhosts: true,
+          ghosts: [
+            if (onStudio != null) TeaGlass(key: const ValueKey('deliver.studio'), label: t('تعديل في الاستوديو', 'Edit in Studio'), icon: Icons.edit_outlined, onTap: onStudio),
+            if (onVersions != null)
+              TeaGlass(key: const ValueKey('deliver.versions'), label: hasVersions ? t('النماذج', 'Versions') : t('إنشاء نماذج', 'Make versions'), icon: Icons.layers_outlined, onTap: onVersions),
+          ],
+        ),
+        children: [TeaSplit(main: [preview], aside: actions, side: _side)],
+      );
+}
+
+class _Part extends StatelessWidget {
+  const _Part({required this.title, required this.child});
   final String title;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: AppCard(
+  Widget build(BuildContext context) => AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // An editorial step numeral in the serif instead of a tinted dot: the steps read like a printed checklist.
-          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            Text('$n', style: AppType.headline(context).copyWith(color: appInk(context, c.primary))),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(child: Text(title, style: AppType.section(context))),
-          ]),
-          const SizedBox(height: AppSpace.sm),
+          Text(title, style: AppType.section(context)),
+          AppSpace.gapXs,
           child,
         ]),
-      ),
-    );
-  }
+      );
 }
 
 /// The real pages: a page strip on a phone, a column on a wide screen; tap a page to see it large.
@@ -689,6 +711,9 @@ class DeliverPreviewPane extends StatefulWidget {
 class _DeliverPreviewPaneState extends State<DeliverPreviewPane> {
   bool _showBooklet = false;
 
+  /// The page's width on a wide desk.
+  static const double _paper = 440;
+
   void _zoom(ReplayedPage p) => showDialog<void>(
         context: context,
         builder: (ctx) => Dialog(
@@ -704,27 +729,46 @@ class _DeliverPreviewPaneState extends State<DeliverPreviewPane> {
     final split = w.pages != null && w.bookletFrom != null && w.bookletFrom! > 0 && w.bookletFrom! < w.pages!.length ? w.bookletFrom : null;
     final showBooklet = split != null && _showBooklet;
     final pages = split == null ? w.pages : (showBooklet ? w.pages!.sublist(split) : w.pages!.sublist(0, split));
+    final count = pages == null
+        ? null
+        : countText(pages.length, ar1: 'صفحة واحدة', ar2: 'صفحتان', arFew: '{n} صفحات', arMany: '{n} صفحة', en1: '1 page', en: '{n} pages');
+    final version = w.version == null || w.versions.length < 2 ? null : t('نموذج ${w.version}', 'version ${w.version}');
+    Widget step(Key key, String label, {required bool back, VoidCallback? onTap}) => AppButton.secondary(
+        key: key,
+        label: label,
+        size: AppButtonSize.sm,
+        icon: back ? Icons.chevron_left_rounded : null,
+        trailingIcon: back ? null : Icons.chevron_right_rounded,
+        onPressed: onTap);
     final head = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(child: Text(t('معاينة الورقة الحقيقية', 'The real paper'), style: AppType.section(context))),
-        if (pages != null) AppStatusBadge(dense: true, label: countText(pages.length, ar1: 'صفحة', ar2: 'صفحتان', arFew: '{n} صفحات', arMany: '{n} صفحة', en1: '1 page', en: '{n} pages')),
-      ]),
-      if (w.studentName != null) ...[
-        const SizedBox(height: AppSpace.xxs),
-        Row(children: [
-          IconButton(
-              key: const ValueKey('deliver.prev'), tooltip: t('الطالب السابق', 'Previous student'), onPressed: w.onPrevStudent, icon: const Icon(Icons.chevron_left_rounded)),
-          Expanded(
-            child: Column(children: [
-              Text(w.studentName!, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.bodyStrong(context)),
-              Text(t('نسخة ${w.studentIndex + 1} من ${w.studentCount}', 'Copy ${w.studentIndex + 1} of ${w.studentCount}'), style: AppType.meta(context).copyWith(color: c.textLight)),
-            ]),
-          ),
-          IconButton(key: const ValueKey('deliver.next'), tooltip: t('الطالب التالي', 'Next student'), onPressed: w.onNextStudent, icon: const Icon(Icons.chevron_right_rounded)),
-        ]),
-      ] else ...[
-        const SizedBox(height: AppSpace.xxs),
-        Text(w.online ? t('هكذا ستبدو النسخة المطبوعة.', 'How the printed copy will look.') : t('نسخة فارغة، بلا اسم طالب.', 'A blank copy, no student name.'), style: AppType.meta(context)),
+      if (w.studentName != null)
+        LayoutBuilder(builder: (context, box) {
+          final prev = step(const ValueKey('deliver.prev'), teaWide(context) ? t('الطالب السابق', 'Previous student') : t('السابق', 'Previous'), back: true, onTap: w.onPrevStudent);
+          final next = step(const ValueKey('deliver.next'), t('التالي', 'Next'), back: false, onTap: w.onNextStudent);
+          final who = Column(children: [
+            Text(w.studentName!, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.bodyStrong(context)),
+            Text(
+                [t('${appNumber(w.studentIndex + 1)} من ${appNumber(w.studentCount)}', '${w.studentIndex + 1} of ${w.studentCount}'), ?version].join(t('، ', ', ')),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.meta(context)),
+          ]);
+          // a small phone or large text: the name over the two steps
+          if (box.maxWidth < 300 * MediaQuery.textScalerOf(context).scale(1)) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              who,
+              AppSpace.gapXs,
+              Wrap(alignment: WrapAlignment.spaceBetween, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [prev, next]),
+            ]);
+          }
+          return Row(children: [prev, AppSpace.gapXs, Expanded(child: who), AppSpace.gapXs, next]);
+        })
+      else ...[
+        Text(t('معاينة الورقة الحقيقية', 'The real paper'), textAlign: TextAlign.center, style: AppType.bodyStrong(context)),
+        Text(
+            [w.online ? t('هكذا ستبدو النسخة المطبوعة', 'How the printed copy will look') : t('نسخة فارغة بلا اسم طالب', 'A blank copy, no student name'), ?count].join(t('، ', ', ')),
+            textAlign: TextAlign.center,
+            style: AppType.meta(context)),
       ],
       if (split != null) ...[
         const SizedBox(height: AppSpace.xs),
@@ -746,15 +790,18 @@ class _DeliverPreviewPaneState extends State<DeliverPreviewPane> {
       if (w.versions.length > 1) ...[
         const SizedBox(height: AppSpace.xs),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          for (final v in w.versions) AppChoiceChip(label: '${t('نموذج', 'Version')} $v', selected: w.version == v, onTap: () => w.onVersion?.call(v)),
+          for (final v in w.versions) AppChip(label: '${t('نموذج', 'Version')} $v', selected: w.version == v, onTap: () => w.onVersion?.call(v)),
         ]),
       ],
       const SizedBox(height: AppSpace.sm),
     ]);
-    // The paper lies on a sky "desk" block: the one memorable surface of this page, everything else is quiet paper cards.
-    return AppBlock(tone: AppBlockTone.sky, padding: const EdgeInsets.all(AppSpace.md), child: LayoutBuilder(builder: (context, box) {
+    // the paper lies on a grey desk, nothing else on it
+    return Container(
+        padding: EdgeInsets.all(teaWide(context) ? AppSpace.ml : AppSpace.md),
+        decoration: BoxDecoration(color: c.kit.well, borderRadius: BorderRadius.circular(AppRadius.card), boxShadow: AppShadow.card(context)),
+        child: LayoutBuilder(builder: (context, box) {
       final body = pages == null
-          ? AspectRatio(aspectRatio: 0.72, child: AppSkeletonBox(radius: AppRadius.card, height: double.infinity))
+          ? Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: _paper), child: AspectRatio(aspectRatio: 0.72, child: AppSkeletonBox(radius: AppRadius.chip, height: double.infinity))))
           : pages.isEmpty
               ? AppEmpty(icon: Icons.broken_image_outlined, title: t('تعذّر عرض المعاينة', 'The preview could not be drawn'), message: t('الطباعة ما زالت تعمل.', 'Printing still works.'))
               : box.maxWidth >= 560
@@ -762,7 +809,7 @@ class _DeliverPreviewPaneState extends State<DeliverPreviewPane> {
                       for (final p in pages)
                         Padding(
                           padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                          child: InkWell(onTap: () => _zoom(p), child: ReplayedPageView(page: p)),
+                          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: _paper), child: GestureDetector(onTap: () => _zoom(p), child: ReplayedPageView(page: p))),
                         ),
                     ])
                   : SizedBox(
@@ -772,7 +819,7 @@ class _DeliverPreviewPaneState extends State<DeliverPreviewPane> {
                         itemCount: pages.length,
                         itemBuilder: (_, i) => Padding(
                           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-                          child: Center(child: InkWell(onTap: () => _zoom(pages[i]), child: ReplayedPageView(page: pages[i]))),
+                          child: Center(child: GestureDetector(onTap: () => _zoom(pages[i]), child: ReplayedPageView(page: pages[i]))),
                         ),
                       ),
                     );
@@ -781,7 +828,7 @@ class _DeliverPreviewPaneState extends State<DeliverPreviewPane> {
         AnimatedOpacity(opacity: w.busy ? .45 : 1, duration: AppMotion.of(context).base, child: body),
         if (w.busy && pages != null) ...[
           const SizedBox(height: AppSpace.xxs),
-          Text(t('جارٍ تحديث المعاينة ...', 'Updating the preview ...'), textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: AppBlock.colorsOf(context).faint)),
+          Text(t('جارٍ تحديث المعاينة ...', 'Updating the preview ...'), textAlign: TextAlign.center, style: AppType.meta(context)),
         ],
       ]);
     }));
@@ -803,8 +850,7 @@ class DeliverPrintCard extends StatelessWidget {
     required this.onPrint,
     required this.onMore,
     this.busy = false,
-    this.coverText,
-    this.onCover,
+    this.summary,
   });
 
   final DeliverScope scope;
@@ -816,9 +862,8 @@ class DeliverPrintCard extends StatelessWidget {
   final VoidCallback? onPrint;
   final VoidCallback onMore;
 
-  /// The covers in one line (D-730) and the way to change them; null = the row is hidden (no designer).
-  final String? coverText;
-  final VoidCallback? onCover;
+  /// "What will be printed", between the file and the button.
+  final Widget? summary;
 
   @override
   Widget build(BuildContext context) {
@@ -833,88 +878,77 @@ class DeliverPrintCard extends StatelessWidget {
           ar1: 'طباعة نسخة فارغة واحدة', ar2: 'طباعة نسختين فارغتين', arFew: 'طباعة {n} نسخ فارغة', arMany: 'طباعة {n} نسخة فارغة', en1: 'Print 1 blank copy', en: 'Print {n} blank copies'),
     };
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TeaOption(
+          key: const ValueKey('deliver.pdf'),
+          inline: true,
+          icon: Icons.description_outlined,
+          tone: c.kit.error,
+          title: 'PDF',
+          hint: t('موصى به، يُطبع بالشكل نفسه', 'Recommended, prints exactly like this'),
+          selected: !word,
+          onTap: () => onWord(false)),
+      AppSpace.gapSm,
+      TeaOption(
+          key: const ValueKey('deliver.word'),
+          inline: true,
+          icon: Icons.description_outlined,
+          tone: c.kit.primaryTone,
+          title: 'Word',
+          hint: word
+              ? t('يرتّب الصفحات بنفسه، فراجع نسخة قبل طباعة الكل', 'It lays out the pages itself: check one copy first')
+              : t('إن أردت التعديل قبل الطباعة', 'To edit it before printing'),
+          selected: word,
+          onTap: () => onWord(true)),
+      AppSpace.gapSm,
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
         if (showStudents)
-          AppChoiceChip(
-              key: const ValueKey('deliver.scope.students'),
-              label: t('نسخة لكل طالب ($studentCount)', 'A copy for each student ($studentCount)'),
-              icon: Icons.groups_rounded,
-              selected: scope == DeliverScope.students,
-              onTap: () => onScope(DeliverScope.students)),
-        AppChoiceChip(
+          AppChip(
+              key: const ValueKey('deliver.scope.students'), label: t('نسخة لكل طالب', 'A copy per student'), selected: scope == DeliverScope.students, onTap: () => onScope(DeliverScope.students)),
+        AppChip(
             key: const ValueKey('deliver.scope.versions'),
             label: versionCount > 1 ? t('كل نموذج مرة', 'Each version once') : t('نسخة واحدة', 'One copy'),
-            icon: Icons.layers_rounded,
             selected: scope == DeliverScope.versions,
             onTap: () => onScope(DeliverScope.versions)),
-        AppChoiceChip(
-            key: const ValueKey('deliver.scope.blank'),
-            label: t('نسخ فارغة', 'Blank copies'),
-            icon: Icons.note_outlined,
-            selected: scope == DeliverScope.blank,
-            onTap: () => onScope(DeliverScope.blank)),
+        AppChip(key: const ValueKey('deliver.scope.blank'), label: t('نسخ فارغة', 'Blank copies'), selected: scope == DeliverScope.blank, onTap: () => onScope(DeliverScope.blank)),
       ]),
       if (scope == DeliverScope.blank)
         Padding(
           padding: const EdgeInsets.only(top: AppSpace.xs),
           child: Row(children: [
             Expanded(child: Text(t('عدد النسخ', 'Number of copies'), style: AppType.label(context))),
-            IconButton(onPressed: blank > 1 ? () => onBlank(blank - 1) : null, icon: const Icon(Icons.remove_circle_outline_rounded), tooltip: t('أقل', 'Less')),
-            SizedBox(width: AppIconSize.hero, child: Text('$blank', textAlign: TextAlign.center, style: AppType.figure(context))),
-            IconButton(onPressed: blank < 500 ? () => onBlank(blank + 1) : null, icon: const Icon(Icons.add_circle_outline_rounded), tooltip: t('أكثر', 'More')),
+            TeaStepper(value: '$blank', less: t('أقل', 'Less'), more: t('أكثر', 'More'), onMinus: blank > 1 ? () => onBlank(blank - 1) : null, onPlus: blank < 500 ? () => onBlank(blank + 1) : null),
           ]),
         ),
-      const SizedBox(height: AppSpace.sm),
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        AppChoiceChip(key: const ValueKey('deliver.pdf'), label: t('PDF (الموصى به)', 'PDF (recommended)'), icon: Icons.picture_as_pdf_rounded, selected: !word, onTap: () => onWord(false)),
-        AppChoiceChip(key: const ValueKey('deliver.word'), label: 'Word', icon: Icons.description_rounded, selected: word, onTap: () => onWord(true)),
-      ]),
-      if (word)
-        Padding(
-          padding: const EdgeInsets.only(top: AppSpace.xxs),
-          child: Text(t('Word يرتّب الصفحات بنفسه: راجع صفحات نسخة واحدة قبل طباعة الكل.', 'Word lays out the pages itself: check one copy before printing them all.'), style: AppType.meta(context).copyWith(color: c.textLight, height: 1.4)),
-        ),
-      if (coverText != null) ...[
-        const SizedBox(height: AppSpace.sm),
-        DeliverCoverRow(text: coverText!, onChange: busy ? null : onCover),
-      ],
-      const SizedBox(height: AppSpace.sm),
-      AppPrimaryButton(key: const ValueKey('deliver.print'), label: label, icon: Icons.print_rounded, busy: busy, onPressed: onPrint),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton(key: const ValueKey('deliver.more'), onPressed: onMore, child: Text(t('خيارات أخرى: نموذج الإجابة، Excel', 'More: answer key, Excel'))),
+      if (summary != null) ...[AppSpace.gapSm, summary!],
+      AppSpace.gapMd,
+      Semantics(
+        hint: label,
+        child: AppButton.primary(
+            key: const ValueKey('deliver.print'), label: t('جهّز ملف الطباعة', 'Prepare the print file'), icon: Icons.print_outlined, expand: true, busy: busy, onPressed: onPrint),
       ),
+      AppSpace.gapXs,
+      Center(child: TeaLink(key: const ValueKey('deliver.more'), t('خيارات أخرى: نموذج الإجابة، Excel', 'More: answer key, Excel'), onTap: onMore)),
     ]);
   }
 }
 
-/// "Cover page" in the print card: what the covers are, and Change (the cover picker, D-730).
+/// "Cover page": what the covers are, and Change (the cover picker, D-730).
 class DeliverCoverRow extends StatelessWidget {
   const DeliverCoverRow({super.key, required this.text, this.onChange});
   final String text;
   final VoidCallback? onChange;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      key: const ValueKey('deliver.cover'),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-      decoration: BoxDecoration(color: c.primaryWash, borderRadius: AppRadius.cardAll),
-      child: Row(children: [
-        Icon(Icons.menu_book_outlined, color: c.primary, size: AppIconSize.md),
-        const SizedBox(width: AppSpace.xs),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(t('صفحة الغلاف', 'Cover page'), style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
-            Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+  Widget build(BuildContext context) => AppCard(
+        key: const ValueKey('deliver.cover'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Expanded(child: Text(t('الغلاف', 'Cover page'), style: AppType.section(context))),
+            TeaLink(key: const ValueKey('deliver.cover.change'), t('تعديل', 'Change'), onTap: onChange),
           ]),
-        ),
-        const SizedBox(width: AppSpace.xs),
-        AppButton.secondary(key: const ValueKey('deliver.cover.change'), label: t('تغيير', 'Change'), size: AppButtonSize.sm, onPressed: onChange),
-      ]),
-    );
-  }
+          Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w400, height: 1.6)),
+        ]),
+      );
 }
 
 class DeliverEmailCard extends StatelessWidget {
@@ -940,29 +974,19 @@ class DeliverEmailCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    Widget row(IconData icon, String title, String body, VoidCallback? tap, Key key) => InkWell(
+    Widget row(IconData icon, String title, String body, VoidCallback? tap, Key key) => TeaRow(
           key: key,
+          icon: icon,
+          tone: key == const ValueKey('deliver.email.students') ? c.kit.ok : c.kit.primaryTone,
+          title: title,
+          subtitle: body,
+          last: key != const ValueKey('deliver.email.students'),
+          trailing: Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight),
           onTap: tap,
-          borderRadius: AppRadius.cardAll,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-            child: Row(children: [
-              Icon(icon, color: tap == null ? c.textLight : appInk(context, c.primary), size: AppIconSize.lg),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: AppType.bodyStrong(context).copyWith(color: tap == null ? c.textLight : c.textDark)),
-                  const SizedBox(height: AppSpace.xxs),
-                  Text(body, style: AppType.meta(context).copyWith(height: 1.4)),
-                ]),
-              ),
-              Icon(Icons.chevron_right_rounded, color: c.textLight),
-            ]),
-          ),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (earlyWarning != null) ...[
-        AppBanner(icon: Icons.schedule_rounded, color: c.warning, text: earlyWarning!),
+        TeaBanner(icon: Icons.schedule_rounded, color: c.warning, text: earlyWarning!),
         const SizedBox(height: AppSpace.xs),
       ],
       if (canStudents)
@@ -1007,7 +1031,7 @@ class DeliveryRow extends StatelessWidget {
         ]),
         if (when.isNotEmpty || d.createdBy.isNotEmpty) Text([if (when.isNotEmpty) when, if (d.createdBy.isNotEmpty) d.createdBy].join(' · '), style: AppType.meta(context).copyWith(color: c.textLight)),
         if (d.failedText != null) Text(d.failedText!, key: const ValueKey('deliver.row.failed'), style: AppType.meta(context).copyWith(color: appInk(context, c.danger))),
-        if (d.noEmail.isNotEmpty) Text(t('بلا بريد: ${namesText([for (final x in d.noEmail) x.name])}', 'No email: ${namesText([for (final x in d.noEmail) x.name])}'), style: AppType.meta(context).copyWith(color: c.warning)),
+        if (d.noEmail.isNotEmpty) Text(teaDigits(t('بلا بريد: ${namesText([for (final x in d.noEmail) x.name])}', 'No email: ${namesText([for (final x in d.noEmail) x.name])}')), style: AppType.meta(context).copyWith(color: c.warning)),
       ]),
     );
   }
@@ -1043,7 +1067,7 @@ class BuildProgressDialog extends StatelessWidget {
             const SizedBox(height: AppSpace.xs),
             Text(t('يعمل على هذا الجهاز، لا تغلق هذه الصفحة.', 'This runs on this device. Keep this page open.'), style: AppType.meta(context)),
             const SizedBox(height: AppSpace.xs),
-            Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(key: const ValueKey('deliver.cancel'), onPressed: onCancel, child: Text(t('إلغاء', 'Cancel')))),
+            Align(alignment: AlignmentDirectional.centerEnd, child: AppButton.link(key: const ValueKey('deliver.cancel'), label: t('إلغاء', 'Cancel'), onPressed: onCancel)),
           ]),
         ),
       ),
@@ -1091,13 +1115,13 @@ class _EmailComposeSheetState extends State<EmailComposeSheet> {
     final whole = widget.mode == EmailMode.whole;
     final address = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$').hasMatch(_to.text.trim());
     final ready = (!whole || address) && (widget.earlyWarning == null || _ack);
-    return AppSheetContent(title: whole ? t('إرسال الاختبار كاملًا', 'Send the whole exam') : t('إرسال نسخة لكل طالب', 'Send each student their copy'), children: [
+    return AppSheetContent(icon: Icons.outgoing_mail, title: whole ? t('إرسال الاختبار كاملًا', 'Send the whole exam') : t('إرسال نسخة لكل طالب', 'Send each student their copy'), children: [
       if (!whole)
-        Text(t('تُنشأ نسخة كل طالب (${widget.count}) على هذا الجهاز ثم تُرفع وتُرسل. لا يبقى الملف على الخادم بعد الإرسال.',
-            'Each student\'s copy (${widget.count}) is built on this device, uploaded and sent. The file is not kept on the server afterwards.'), style: AppType.label(context).copyWith(height: 1.5)),
+        Text(teaDigits(t('تُنشأ نسخة كل طالب (${widget.count}) على هذا الجهاز ثم تُرفع وتُرسل. لا يبقى الملف على الخادم بعد الإرسال.',
+            'Each student\'s copy (${widget.count}) is built on this device, uploaded and sent. The file is not kept on the server afterwards.')), style: AppType.label(context).copyWith(height: 1.5)),
       if (!whole && widget.coverageKnown && widget.noEmailNames.isNotEmpty) ...[
         const SizedBox(height: AppSpace.xs),
-        AppBanner(icon: Icons.mail_outline_rounded, color: c.warning, text: t('لن يصل إلى من لا بريد له: ${namesText(widget.noEmailNames)}', 'Will not reach those without an email: ${namesText(widget.noEmailNames)}')),
+        TeaBanner(icon: Icons.mail_outline_rounded, color: c.warning, text: teaDigits(t('لن يصل إلى من لا بريد له: ${namesText(widget.noEmailNames)}', 'Will not reach those without an email: ${namesText(widget.noEmailNames)}'))),
       ],
       if (whole) AppField(key: const ValueKey('deliver.to'), controller: _to, label: t('البريد الإلكتروني', 'Email address'), ltr: true, keyboard: TextInputType.emailAddress, onChanged: (_) => setState(() {})),
       const SizedBox(height: AppSpace.sm),
@@ -1109,7 +1133,7 @@ class _EmailComposeSheetState extends State<EmailComposeSheet> {
       ]),
       if (widget.earlyWarning != null) ...[
         const SizedBox(height: AppSpace.sm),
-        AppBanner(icon: Icons.schedule_rounded, color: c.warning, text: widget.earlyWarning!),
+        TeaBanner(icon: Icons.schedule_rounded, color: c.warning, text: widget.earlyWarning!),
         AppSwitchTile(key: const ValueKey('deliver.ack'), title: t('أفهم ذلك، أرسل قبل الموعد', 'I understand, send before the start'), value: _ack, dense: true, onChanged: (v) => setState(() => _ack = v)),
       ],
       const SizedBox(height: AppSpace.sm),

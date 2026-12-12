@@ -646,6 +646,8 @@ def kit_app_theme(text: str) -> str:
         return f'{m.group(1)}Color(0x{alpha}{rgb})'
 
     text = re.sub(r'(static const Color (\w+)(\s*)=\s*)Color\(0x([0-9A-Fa-f]{2})[0-9A-Fa-f]{6}\)', repl, text)
+    # the boot splash's page (NextBrain moved splashCream here): it must equal pubspec's native splash `color`
+    text = re.sub(r'(static const Color splashPage\s*=\s*)Color\(0x[0-9A-Fa-f]{8}\)', lambda m: f'{m.group(1)}Color({hexcolor(E["SPLASH_COLOR"])})', text)
     # the warm gradient ends on the forward button's first stop (hot_a)
     return re.sub(r'(colors: \[accent2, )Color\(0xFF[0-9A-Fa-f]{6}\)\]', lambda m: f'{m.group(1)}Color(0xFF{_rgb("hot_a")})]', text)
 

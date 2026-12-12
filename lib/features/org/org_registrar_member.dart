@@ -15,7 +15,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import '../admin/admin_common.dart';
 import 'org_page_header.dart' show OrgPageRefresh, OrgPushedPage, orgUsesDashboardHeader;
-import 'org_page_kit.dart' show OrgSegmented;
+import 'org_page_kit.dart' show OrgHeroPage, OrgSegmented;
 import 'org_providers.dart';
 import 'org_registrar.dart';
 import 'org_registrar_midterm.dart' show RegMidtermPane, RegMidtermPaneState;
@@ -31,7 +31,7 @@ Widget _staffPage(BuildContext context,
         {required int orgId, required String title, String? subtitle, required OrgPageRefresh refresh, required Widget child}) =>
     orgUsesDashboardHeader(context, orgId)
         ? OrgPushedPage(title: title, subtitle: subtitle, refresh: refresh, width: AppWidth.reading, child: child)
-        : BasePage(useWebCard: true, maxWith: 1000, appBar: ScreenAppBar(title: title), child: child);
+        : BasePage(useWebCard: true, maxWith: 1000, appBar: ScreenAppBar(title: title), child: OrgHeroPage(title: title, subtitle: subtitle, child: child));
 
 String _courseTitle(Map<String, dynamic> c) {
   final name = t('${c['name_ar'] ?? c['name_en'] ?? ''}', '${c['name_en'] ?? c['name_ar'] ?? ''}');
@@ -965,7 +965,7 @@ class _GradesScreenState extends State<_GradesScreen> {
                           SizedBox(
                             width: 76,
                             child: TextField(
-                              controller: _ctrl[asInt(asMap(i['student'])['id'])],
+                              inputFormatters: const [AppLatinDigits()], controller: AppDigitsController.maybe(_ctrl[asInt(asMap(i['student'])['id'])]),
                               enabled: i['grade_state'] != 'approved' && i['status'] != 'withdrawn' && i['denied'] != true &&
                                   (widget.onApprove != null || i['grade_state'] != 'submitted'),
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1376,7 +1376,10 @@ class _OrgMyWeekScreenState extends State<OrgMyWeekScreen> {
       useWebCard: true,
       maxWith: 1000,
       appBar: ScreenAppBar(title: t('جدولي الأسبوعي', 'My week')),
-      child: AppAsync(
+      child: OrgHeroPage(
+        title: t('أسبوعك الدراسي', 'Your study week'),
+        subtitle: t('حصصك على أيام الأسبوع', 'Your sessions across the week'),
+        child: AppAsync(
         loading: _terms == null || (_termId != null && _data == null && !_failed),
         failed: _failed,
         onRetry: _loadTerms,
@@ -1431,6 +1434,7 @@ class _OrgMyWeekScreenState extends State<OrgMyWeekScreen> {
               ),
           ],
         ]),
+      ),
       ),
     );
   }

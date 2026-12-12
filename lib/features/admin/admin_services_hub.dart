@@ -18,7 +18,6 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/features/profile/compalints/complaint_provider.dart';
-import 'package:flutter_education_app/features/profile/compalints/complaints_screen.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:provider/provider.dart';
 
@@ -67,6 +66,7 @@ import 'admin_parents_page.dart' show AdminParentsPage;
 import 'admin_parent_linking_page.dart';
 import 'admin_parent_requests_page.dart' show AdminParentRequestsPage;
 import 'approvals/admin_approvals_inbox.dart' show AdminApprovalsInboxPage;
+import 'approvals/admin_device_requests_page.dart';
 import 'governance/admin_roles_page.dart' show AdminRolesPage;
 import 'governance/audit_log_page.dart' show AdminAuditLogPage;
 import 'governance/gov_api.dart' show kAdminRolesKey, kAuditLogKey, kPublishQueueKey;
@@ -74,8 +74,10 @@ import 'governance/publish_queue_page.dart' show AdminPublishQueuePage;
 import 'governance/cert_queue_page.dart' show AdminCertificateQueuePage;
 import 'governance/gov_api.dart' show kCertQueueKey;
 import 'help/admin_help_page.dart' show AdminHelpPage;
-import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_screen.dart' show TeacherDeviceRequestsScreen;
 import 'admin_recents.dart';
+import 'admin_users_page.dart' show AdminUsersPage;
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
+import 'adm_hub.dart';
 import 'adm_kit.dart';
 import 'sup/sup_kit.dart';
 import 'consoles/admin_booking_page.dart' show AdminBookingPage, kAdminBookingKey;
@@ -83,11 +85,22 @@ import 'consoles/admin_demand_page.dart' show AdminTeacherDemandPage, kAdminTeac
 import 'consoles/admin_markets_page.dart' show AdminPaymentMarketsPage, kAdminPaymentMarketsKey;
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'live_settings/live_settings_page.dart' show LiveSettingsPage, kLiveSettingsFeatureKey, liveSettingsTitle;
+import 'content/admin_store_review_page.dart' show AdminStoreReviewPage;
+import 'data/admin_exports_page.dart' show AdminExportsPage;
+import 'support/admin_sessions_page.dart' show AdminSessionsPage;
+import 'support/admin_tickets_page.dart' show AdminTicketsPage;
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_provider.dart';
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_screen.dart';
 import 'package:flutter_education_app/features/ads/ads_pages.dart';
 import 'package:flutter_education_app/features/admin/admin_datacenter_page.dart';
 import 'package:flutter_education_app/features/exams/parent_grade_visibility.dart' show kParentVisibilityKey, openParentGradeVisibility;
+import 'approvals/packages_right.dart';
+import 'content/content_bank_page.dart' show ContentBankPage;
+import 'content/content_history_page.dart' show ContentHistoryPage;
+import 'content/content_words.dart' show kContentPerm;
+import 'content/question_reports_page.dart' show QuestionReportsPage;
+import 'package:flutter_education_app/features/games/admin/v4/bank_page.dart' show BankPage;
+import 'package:flutter_education_app/features/hubs/admin_content.dart' show contentManagerOff, kContentManagerFeature;
 import 'landing/admin_landing_page.dart' show AdminLandingPage, landingTitle;
 import 'landing/landing_admin_api.dart' show kLandingAdminFeatureKey;
 import 'modules/admin_modules_page.dart' show AdminModulesPage;
@@ -358,7 +371,7 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           descKey: 'a1_device_requests_d',
           icon: Icons.phonelink_setup_rounded,
           colors: AdminPalette.slate,
-          onTap: () => push(const TeacherDeviceRequestsScreen()),
+          onTap: () => push(const AdminDeviceRequestsPage()),
         ),
         // D-2010: the requests still waiting on their teachers, late ones counted on the badge
         AdminService(
@@ -429,8 +442,8 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           labelKey: 'admin_course_trash',
           perm: 'courses.manage',
           descKey: 'admin_course_trash_d',
-          label: t('الكورسات المحذوفة', 'Deleted courses'),
-          desc: t('سلة الكورسات المحذوفة: استرجاع الكورس بطلابه أو حذفه نهائياً مع السجل',
+          label: t('الدورات المحذوفة', 'Deleted courses'),
+          desc: t('سلة الدورات المحذوفة: استرجاع الدورة بطلابها أو حذفها نهائياً مع السجل',
               'The trash of deleted courses: restore a course with its students, or delete it permanently, with the history'),
           icon: Icons.delete_sweep_outlined,
           colors: AdminPalette.rose,
@@ -570,6 +583,16 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           onTap: () => push(StoreAdminHubPage(superAdmin: isSuper)),
         ),
         AdminService(
+          labelKey: 'ad6_st_title',
+          perm: 'store.manage',
+          descKey: 'ad6_st_d',
+          icon: Icons.fact_check_rounded,
+          colors: AdminPalette.blue,
+          featureKey: kAdminStoreFeatureKey,
+          visible: isSuper,
+          onTap: () => push(const AdminStoreReviewPage()),
+        ),
+        AdminService(
           labelKey: 'a1_help_admin',
           perm: 'help.manage',
           descKey: 'a1_help_admin_d',
@@ -632,10 +655,10 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           featureKey: kTeacherOnboardingFeature,
           onTap: () => push(const TeacherReviewPage()),
         ),
-        // V5: teacher packages wait for a super admin before students see them (decision 13)
+        // V5: teacher packages wait for a decision before students see them: a super admin, or a role with packages.review
         AdminService(
           labelKey: 'admin_package_review',
-          perm: 'teachers.manage',
+          perm: kPackagesReviewPerm,
           descKey: 'admin_package_review_d',
           label: t('مراجعة الباقات', 'Package review'),
           desc: t('باقات المعلمين الجديدة وتعديلات الباقات المعتمدة: اعتماد أو رفض مع السبب',
@@ -643,7 +666,8 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           icon: Icons.inventory_2_rounded,
           colors: AdminPalette.green,
           featureKey: kPackagesFeature,
-          visible: isSuper,
+          visible: canReviewPackages(context),
+          badge: _approvalsItem(AttentionTabs.packageQueueItem),
           onTap: () => push(const PackageReviewQueuePage()),
         ),
         // V5: the teaching specialties, their badges and the documents each asks for
@@ -659,18 +683,62 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           visible: isSuper,
           onTap: () => push(const TeacherSpecialtiesPage()),
         ),
-        // grammar (nahw) content editor (6.R #8, D-1349); super admin only, kill switch admin.nahw
+        // the content manager (learning hubs): every admin with learning.manage; the server guards each bank
         AdminService(
-          labelKey: 'admin_nahw',
-          perm: 'learning.manage',
-          descKey: 'admin_nahw_d',
-          label: t('محتوى النحو', 'Grammar content'),
-          desc: t('مستويات النحو ودروسها وتمارينها', 'The grammar levels, lessons and exercises'),
+          labelKey: 'cm_svc_reports',
+          perm: kContentPerm,
+          descKey: 'cm_svc_reports_d',
+          icon: Icons.visibility_off_outlined,
+          colors: AdminPalette.rose,
+          featureKey: kContentManagerFeature,
+          badge: AttentionService.instance.count(AttentionTabs.adminLearning),
+          onTap: () => push(const QuestionReportsPage()),
+        ),
+        AdminService(
+          labelKey: 'cm_svc_reminders',
+          perm: kContentPerm,
+          descKey: 'cm_svc_reminders_d',
+          icon: Icons.notifications_active_outlined,
+          colors: AdminPalette.green,
+          featureKey: kContentManagerFeature,
+          onTap: () => push(const ContentBankPage.reminders()),
+        ),
+        AdminService(
+          labelKey: 'cm_svc_notes',
+          perm: kContentPerm,
+          descKey: 'cm_svc_notes_d',
+          icon: Icons.menu_book_outlined,
+          colors: AdminPalette.teal,
+          featureKey: kContentManagerFeature,
+          onTap: () => push(const ContentBankPage.quranNotes()),
+        ),
+        AdminService(
+          labelKey: 'cm_svc_questions',
+          perm: kContentPerm,
+          descKey: 'cm_svc_questions_d',
+          icon: Icons.quiz_outlined,
+          colors: AdminPalette.violet,
+          featureKey: 'admin.games_content',
+          onTap: () => push(const BankPage()),
+        ),
+        AdminService(
+          labelKey: 'cm_svc_history',
+          perm: kContentPerm,
+          descKey: 'cm_svc_history_d',
+          icon: Icons.history_rounded,
+          colors: AdminPalette.blue,
+          featureKey: kContentManagerFeature,
+          onTap: () => push(const ContentHistoryPage()),
+        ),
+        // the grammar bank: rules, lessons and exercises (levels: NahwAdminPage); kill switch admin.nahw
+        AdminService(
+          labelKey: 'cm_svc_nahw',
+          perm: kContentPerm,
+          descKey: 'cm_svc_nahw_d',
           icon: Icons.spellcheck_rounded,
           colors: AdminPalette.indigo,
           featureKey: 'admin.nahw',
-          visible: isSuper,
-          onTap: () => push(const NahwAdminPage()),
+          onTap: () => push(contentManagerOff() ? const NahwAdminPage() : const ContentBankPage.nahw()),
         ),
         // Games v4 hub: templates, subjects, content, review, levels, analytics + the classic editor (T64); kill switch admin.games_content
         AdminService(
@@ -733,12 +801,20 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
             await push(
               ChangeNotifierProvider<ComplaintProvider>.value(
                 value: provider,
-                child: const ComplaintsScreen(),
+                child: const AdminTicketsPage(),
               ),
             );
             provider
                 .refreshCount(); // read / replied / status changed → recount
           },
+        ),
+        AdminService(
+          labelKey: 'ad6_sessions',
+          perm: 'devices.manage',
+          descKey: 'svc_sessions_d',
+          icon: Icons.devices_rounded,
+          colors: AdminPalette.blue,
+          onTap: () => push(const AdminSessionsPage()),
         ),
         AdminService(
           labelKey: 'admin_devices',
@@ -875,7 +951,8 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           desc: t('سجل التصدير، التصدير المجدول، والروابط المشتركة', 'The export log, scheduled exports and shared links'),
           icon: Icons.ios_share_rounded,
           colors: AdminPalette.teal,
-          onTap: () => Navigator.pushNamed(context, '/exports', arguments: true),
+          // the super admin keeps the tabbed page (its own design); an admin has everything on one
+          onTap: () => isSuper ? Navigator.pushNamed(context, '/exports', arguments: true) : push(const AdminExportsPage()),
         ),
         AdminService(
           labelKey: 'svc_app_assistant',
@@ -926,14 +1003,7 @@ List<AdminServiceGroup> adminServiceGroups(BuildContext context, {bool watch = t
           icon: Icons.tune_rounded,
           colors: AdminPalette.indigo,
           visible: isSuper,
-          onTap: () => push(AdminExamPolicyPage(links: [
-            (Icons.grid_on_rounded, t('أنواع أوراق التظليل', 'Bubble sheet types'), t('مكتبة الأوراق واعتماد أوراق المعلمين', 'The sheet library and approving teachers’ sheets'),
-                () => openOmrTemplateLibrary(context)),
-            (Icons.family_restroom_rounded, t('رؤية أولياء الأمور للدرجات', 'What parents see of grades'),
-                t('دائماً، عند النشر، أو أبداً', 'Always, when published, or never'), () => openParentGradeVisibility(context)),
-            (Icons.rate_review_rounded, t('بيانات تصحيح الامتحانات', 'Grading feedback store'),
-                t('تصحيحات المعلمين لتحسين التصحيح الآلي', 'Teachers’ corrections that improve automatic grading'), () => push(const AdminFeedbackSettingsPage())),
-          ])),
+          onTap: () => push(const AdminExamPolicyPage()),
         ),
         // paper exams (D-155): the global library of bubble-sheet types, learned sheets, approvals
         AdminService(
@@ -1060,33 +1130,72 @@ class AdminServicesHub extends StatefulWidget {
 }
 
 class _AdminServicesHubState extends State<AdminServicesHub> {
+  AdmHubData? _data;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.groupId != 'approvals') _load();
+  }
+
+  Future<void> _load() async {
+    final d = await AdmHubData.fetch(widget.groupId);
+    if (mounted && d != null) setState(() => _data = d);
+  }
+
+  Future<void> _refresh() => Future.wait([_load(), ?widget.onRefresh?.call()]);
+
   @override
   Widget build(BuildContext context) {
     AdminPalette.attach(context);
     context.watch<LangProvider>(); // re-translate when the language changes
-    final group = adminServiceGroups(context).firstWhere((g) => g.id == widget.groupId);
-    final all = [
-      for (final s in group.visibleServices)
-        if (s.featureKey == null || !AppConfig.disableList.contains(s.featureKey)) s,
-    ];
-    final waiting = all.fold<int>(0, (a, s) => a + (s.badge ?? 0));
+    final groups = adminServiceGroups(context);
+    final group = groups.firstWhere((g) => g.id == widget.groupId);
+    bool on(AdminService s) => s.featureKey == null || !AppConfig.disableList.contains(s.featureKey);
+    final own = [for (final s in group.visibleServices) if (on(s)) s];
+    final everywhere = {for (final g in groups) for (final s in g.visibleServices) if (on(s)) s.labelKey: s, 'students': _students(context)};
+    final first = [for (final k in admHubOrder[group.id] ?? const <String>[]) ?everywhere[k]];
+    final all = [...first, for (final s in own) if (!first.any((f) => f.labelKey == s.labelKey)) s];
+    // the design's tab is the inbox itself; the queues' own pages stand under it
+    if (group.id == 'approvals') {
+      return AdminApprovalsInboxPage(
+        tab: true,
+        onRefresh: widget.onRefresh,
+        services: [for (final s in all) if (s.labelKey != 'a1_inbox') s],
+      );
+    }
+    final waiting = own.fold<int>(0, (a, s) => a + (s.badge ?? 0));
     final copy = adminHubCopy(group.id, waiting);
     final open = adminHubPrimary(context, group.id);
+    final d = _data;
+    final stats = d?.stats() ?? const <AppHeroStat>[];
+    final panels = [
+      for (final e in (d?.panels ?? const <String, List<AdmHubItem>>{}).entries)
+        if (admHubPanels[e.key] case final spec? when e.value.isNotEmpty)
+          AdmHubPanel(
+            spec: spec,
+            items: e.value,
+            onOpen: everywhere[spec.service] == null ? null : () => admOpenService(everywhere[spec.service]!),
+          ),
+    ];
     return SupPage(
       role: admRole(context),
       showBack: false,
       title: group.titleKey.tr,
       kicker: group.titleKey.tr,
       headline: copy.$1,
-      line: copy.$2 ?? group.subtitleKey.tr,
-      onRefresh: widget.onRefresh,
+      line: (d == null ? null : admHubLine(group.id, d)) ?? copy.$2 ?? group.subtitleKey.tr,
+      onRefresh: _refresh,
+      ride: true,
       actions: [?open],
-      stats: [
-        if (waiting > 0) ...[
-          AppHeroStat(value: appCompactNumber(waiting), label: 'a1_waiting_decision'.tr),
-          AppHeroStat(value: '${all.length}', label: 'a1_services'.tr),
-        ],
-      ],
+      stats: stats.isNotEmpty
+          ? stats
+          : [
+              if (waiting > 0) ...[
+                AppHeroStat(value: appNumber(waiting), label: 'a1_waiting_decision'.tr),
+                AppHeroStat(value: appNumber(all.length), label: 'a1_services'.tr),
+              ],
+            ],
       body: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: SupPage.bodyPadding(context),
@@ -1094,11 +1203,36 @@ class _AdminServicesHubState extends State<AdminServicesHub> {
           AdmServiceGrid(
             title: 'a1_hub_services'.tr.replaceAll('{x}', group.titleKey.tr),
             services: all,
+            searchHint: 'ad6_search_in'.tr.replaceAll('{x}', group.titleKey.tr),
           ),
+          if (panels.isNotEmpty) ...[
+            const SizedBox(height: AdmSplit.gap),
+            LayoutBuilder(
+              builder: (context, box) => panels.length < 2
+                  ? panels.first
+                  : box.maxWidth < AppWidth.strip * 1.5
+                      ? Column(children: [panels[0], const SizedBox(height: AdmSplit.gap), panels[1]])
+                      : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Expanded(child: panels[0]),
+                          const SizedBox(width: AdmSplit.gap),
+                          Expanded(child: panels[1]),
+                        ]),
+            ),
+          ],
         ],
       ),
     );
   }
+
+  /// The students table is a tab of its own in the shell; the people hub also opens it (the design's eighth tile).
+  AdminService _students(BuildContext context) => AdminService(
+        labelKey: 'students',
+        label: 'ad6_students'.tr,
+        descKey: 'ad6_svc_students_d',
+        icon: Icons.people_outline_rounded,
+        colors: AdminPalette.blue,
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminUsersPage(role: 'student'))),
+      );
 }
 
 /// The hub's headline and line (the reference's AdmPeople / AdmApprovals / AdmContent / AdmSupport heroes).
@@ -1108,7 +1242,7 @@ class _AdminServicesHubState extends State<AdminServicesHub> {
           waiting > 0
               ? countText(waiting,
                   ar1: 'طلب واحد ينتظر قرارك',
-                  ar2: 'طلبين ينتظرون قرارك',
+                  ar2: 'طلبان ينتظران قرارك',
                   arFew: '{n} طلبات تنتظر قرارك',
                   arMany: '{n} طلب ينتظر قرارك',
                   en1: 'One request waits for your decision',
@@ -1127,8 +1261,8 @@ class _AdminServicesHubState extends State<AdminServicesHub> {
 Widget? adminHubPrimary(BuildContext context, String groupId) {
   Future<void> push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
   return switch (groupId) {
-    'people' => SupHeroButton(label: 'a1_new_message'.tr, icon: Icons.send_rounded, onTap: () => push(const AdminSendMessagePage())),
-    'approvals' => SupHeroButton(label: 'a1_open_inbox'.tr, icon: Icons.inbox_rounded, onTap: () => push(const AdminApprovalsInboxPage())),
+    'people' => SupHeroButton(hot: true, label: 'a1_new_message'.tr, icon: Icons.send_rounded, onTap: () => push(const AdminSendMessagePage())),
+    'approvals' => SupHeroButton(hot: true, label: 'a1_open_inbox'.tr, icon: Icons.inbox_rounded, onTap: () => push(const AdminApprovalsInboxPage())),
     _ => null,
   };
 }

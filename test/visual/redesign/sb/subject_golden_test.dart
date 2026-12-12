@@ -8,8 +8,10 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
-import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppArea;
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent, AppArea;
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppAreaScope;
+import 'package:flutter_education_app/features/attendance/student_ui/student_attend_view.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_lesson_panel.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_lessons_page.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_panel.dart';
@@ -26,9 +28,18 @@ Widget _panel(SubjectLessonTab tab) => AppAreaScope(
       area: AppArea.learn,
       child: ChangeNotifierProvider(
         create: (_) => TeacherCourseScreenProvider(initialCourse: demoTeacherCourse()),
-        child: SubjectPanelFrame(
-          title: sbT('الدرس ١: الدوال', 'Lesson 1: Functions'),
-          child: SubjectLessonPanel(session: demoLessonSession().toTeacher, initialTab: tab),
+        child: Builder(
+          builder: (context) => Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Container(
+              width: MediaQuery.sizeOf(context).width < 700 ? null : kSubjectPanelWide,
+              color: context.colors.cardBg,
+              child: SubjectPanelFrame(
+                title: sbT('الدرس ١: الدوال', 'Lesson 1: Functions'),
+                child: SubjectLessonPanel(session: demoLessonSession().toTeacher, initialTab: tab, gate: demoLessonGate()),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -83,6 +94,16 @@ Widget _lessons() => SubjectLessonsPage(
       done: 9,
       total: 24,
       onBack: () {},
+      attendance: StudentAttendOpenCard(
+        compact: true,
+        open: StudentAttendOpen(lesson: sbT('حصة الدوال الأسية', 'Exponential functions'), minutesLeft: 8),
+        onCheckIn: () {},
+      ),
+      tools: [
+        SubjectTool(icon: Icons.fact_check_outlined, label: sbT('حضوري', 'My attendance'), accent: AppAccent.mint, onTap: () {}),
+        SubjectTool(icon: Icons.assignment_turned_in_outlined, label: sbT('اختبارات المادة', 'Subject exams'), note: sbT('٢ قريبًا', '2 soon'), accent: AppAccent.grape, onTap: () {}),
+        SubjectTool(icon: Icons.chat_bubble_outline_rounded, label: sbT('اسأل أ. ماجد', 'Ask Mr Majed'), accent: AppAccent.pink, onTap: () {}),
+      ],
     );
 
 void main() {

@@ -81,6 +81,7 @@ import MediaPlayer  // the listen bar's lock-screen controls (VodNowPlaying, D-1
 import CoreMedia
 import CoreVideo
 import WebRTC
+import GoogleMaps       // the address map picker's key (registerMapsChannel, D-2230)
 import flutter_webrtc   // AudioManager / ExternalAudioProcessingDelegate (ShareAppAudioMixer)
 import os
 
@@ -657,6 +658,21 @@ import os
     private var micLockedFormat: (writer: ObjectIdentifier, sampleRate: Int, channels: Int, format: String)?
 
     // ─────────────────────────────────────────────────────────────────────────
+    // MARK: - Google Maps key
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /// Dart hands over the key (a dart-define, never in this project) before it builds the first map. The plugin
+    /// touches GMSServices.sharedServices() only when it creates a map view, so this is early enough.
+    private func registerMapsChannel(messenger: FlutterBinaryMessenger) {
+        let ch = FlutterMethodChannel(name: "com.doubley.alfaheem/maps", binaryMessenger: messenger)
+        ch.setMethodCallHandler { call, result in
+            guard call.method == "provideKey" else { return result(FlutterMethodNotImplemented) }
+            let key = (call.arguments as? [String: Any])?["key"] as? String ?? ""
+            result(key.isEmpty ? false : GMSServices.provideAPIKey(key))
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
     // MARK: - App lifecycle
     // ─────────────────────────────────────────────────────────────────────────
 
@@ -683,6 +699,7 @@ import os
         registerRecorderChannel(messenger: engine.binaryMessenger)
         registerEventChannel(messenger: engine.binaryMessenger)
         registerBroadcastStateChannel(messenger: engine.binaryMessenger)
+        registerMapsChannel(messenger: engine.binaryMessenger)
         VodNowPlaying.shared.register(messenger: engine.binaryMessenger) // a lecture as sound (D-104)
 
         // Live share: follow the extension's Started / Stopped for the whole

@@ -33,23 +33,30 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_education_app/config/app_config.dart' show translate;
+import 'package:flutter_education_app/config/app_config.dart' show Trans, translate;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/core/game_audio.dart' show GameAudio;
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart' show countText;
+import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/game_fx.dart';
 import 'package:flutter_education_app/features/games/core/game_input.dart' show gameTypingNow;
+import 'package:flutter_education_app/features/games/core/game_items.dart' show GameItem;
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart' show MechanicKind;
 import 'package:flutter_education_app/features/games/shell/game_motion.dart';
 import 'package:flutter_education_app/features/games/shell/game_pause.dart';
+import 'package:flutter_education_app/features/games/shell/game_scene.dart';
 import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
-import 'package:flutter_education_app/features/learn_kit/learn_kit.dart';
+import 'package:flutter_education_app/features/hubs/question_report.dart';
 
 export 'package:flutter_education_app/features/games/shell/game_pause.dart';
+export 'package:flutter_education_app/features/games/shell/game_result.dart';
+export 'package:flutter_education_app/features/games/shell/game_scene.dart';
 export 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -305,99 +312,79 @@ class GameShellHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final b = gameThemeColors(context, theme);
+    final scene = gameSceneTheme(theme, dark: c.isDark);
     final value = total <= 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
     final right = lastCorrect;
-    return Container(
-      key: const ValueKey('games.shell.header'),
-      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.xs, AppSpace.md),
-      decoration: BoxDecoration(
-        color: b.surface,
-        borderRadius: AppRadius.cardAll,
-        border: b.border == null ? null : Border.all(color: b.border!),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text(
-                total <= 0 ? t('جولة', 'Round') : t('$done من $total', '$done of $total'),
-                // lining figures: the editorial face's old-style zero reads as an "o" (N20)
-                style: AppType.section(context).copyWith(color: b.ink, fontFeatures: const [FontFeature.liningFigures(), FontFeature.tabularFigures()]),
+    // v11 S9: the design's HUD on the game's painted sky: dark-glass pills, a gold progress bar, the answer toast
+    return ClipRRect(
+      borderRadius: AppRadius.cardAll,
+      child: GameSceneBackdrop(
+        theme: scene,
+        waves: false,
+        child: Padding(
+          key: const ValueKey('games.shell.header'),
+          padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.sm),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              GameHudPill(
+                theme: scene,
+                child: Text(
+                  total <= 0 ? gt('s9_round') : appDigits(gt('s9_x_of_y', {'a': done, 'b': total})),
+                  style: const TextStyle(fontFeatures: [FontFeature.liningFigures(), FontFeature.tabularFigures()]),
+                ),
               ),
               AppBump(
                 trigger: score,
-                child: Text(t('النقاط $score', 'Score $score'),
-                    key: const ValueKey('games.shell.score'), style: AppType.label(context).copyWith(color: b.muted)),
+                child: GameHudPill(
+                  key: const ValueKey('games.shell.score'),
+                  theme: scene,
+                  semantics: gt('s9_score', {'n': appNumber(score)}),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.star_rounded, size: AppIconSize.sm),
+                    const SizedBox(width: AppSpace.xxs + AppSpace.hair),
+                    Text(appNumber(score)),
+                  ]),
+                ),
               ),
-              if (total > 0) LearnStars(stars: learnStars(score, total), size: AppIconSize.sm),
               if (right != null)
                 AppBump(
                   key: const ValueKey('games.shell.feedback'),
                   trigger: feedbackSeq,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-                    decoration: BoxDecoration(
-                      color: c.cardBg,
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(right ? Icons.check_circle_rounded : Icons.cancel_rounded,
-                          size: AppIconSize.sm, color: right ? c.success : c.danger),
-                      const SizedBox(width: AppSpace.xxs),
-                      Text(right ? t('صحيح', 'Right') : t('ليس تماماً', 'Not quite'),
-                          style: AppType.label(context).copyWith(color: c.textDark)),
-                    ]),
-                  ),
+                  child: GameToast(compact: true, ok: right, text: right ? gt('s9_right') : gt('s9_not_quite')),
                 ),
               GameComboChip(streak: streak),
+              if (showMute) _MuteButton(theme: scene),
             ]),
-          ),
-          if (showMute) _MuteButton(color: b.ink),
-        ]),
-        const SizedBox(height: AppSpace.xs),
-        Semantics(
-          label: t('التقدم $done من $total', 'Progress $done of $total'),
-          excludeSemantics: true,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: SizedBox(
-              height: AppSpace.xs,
-              child: AppFill(
-                value: value,
-                duration: AppMotion.of(context).slow,
-                builder: (context, v) => Stack(fit: StackFit.expand, children: [
-                  ColoredBox(color: b.ink.withValues(alpha: 0.14)),
-                  FractionallySizedBox(
-                    alignment: AlignmentDirectional.centerStart,
-                    widthFactor: v,
-                    child: ColoredBox(color: b.accentInk(c.primary)),
-                  ),
-                ]),
-              ),
+            const SizedBox(height: AppSpace.sm),
+            Semantics(
+              label: gt('s9_progress', {'a': appNumber(done), 'b': appNumber(total)}),
+              excludeSemantics: true,
+              child: GameHudProgress(theme: scene, value: value),
             ),
-          ),
+          ]),
         ),
-      ]),
+      ),
     );
   }
 }
 
 class _MuteButton extends StatelessWidget {
-  const _MuteButton({required this.color});
+  const _MuteButton({required this.theme});
 
-  final Color color;
+  final AgeTheme theme;
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: GameFeedback.instance.muted,
-      builder: (context, muted, _) => IconButton(
+    final fb = GameFeedback.instance;
+    return ListenableBuilder(
+      listenable: fb.sound,
+      builder: (context, _) => GameHudPill(
         key: const ValueKey('games.shell.mute'),
-        tooltip: muted ? t('تشغيل الصوت', 'Turn sound on') : t('كتم الصوت', 'Mute sound'),
-        icon: Icon(muted ? Icons.volume_off_rounded : Icons.volume_up_rounded),
-        color: color,
-        onPressed: () => GameFeedback.instance.setMuted(!muted),
+        theme: theme,
+        icon: true,
+        semantics: fb.quiet ? gt('s9_sound_on') : gt('s9_sound_off'),
+        onTap: fb.toggleSound,
+        child: Icon(fb.quiet ? Icons.volume_off_rounded : Icons.volume_up_rounded),
       ),
     );
   }
@@ -554,152 +541,34 @@ class _GameBurstOnceState extends State<GameBurstOnce> with SingleTickerProvider
 //  Finish
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// One thing earned (a badge) for [GameFinishView].
-typedef GameEarned = ({IconData icon, String label});
-
-class GameFinishView extends StatelessWidget {
-  const GameFinishView({
-    super.key,
-    required this.score,
-    required this.max,
-    this.stars,
-    this.theme,
-    this.points = 0,
-    this.badges = const [],
-    this.saving = false,
-    this.saveError,
-    this.onRetrySave,
-    this.note,
-    this.onReplay,
-    this.onDone,
-    this.rankToday,
-  });
-
-  final int score, max;
-
-  /// A ranked round's place in today's standings (`rank_today`, CONTRACT §2); null = not ranked.
-  final int? rankToday;
-
-  /// The server's stars (null = from the score).
-  final int? stars;
-  final String? theme;
-  final int points;
-  final List<GameEarned> badges;
-  final bool saving;
-  final String? saveError;
-  final VoidCallback? onRetrySave, onReplay, onDone;
-  final String? note;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final b = gameThemeColors(context, theme);
-    final s = (stars ?? learnStars(score, max)).clamp(0, 3);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        key: const ValueKey('games.finish'),
-        padding: const EdgeInsets.all(AppSpace.lg),
-        decoration: BoxDecoration(
-          color: b.surface,
-          borderRadius: AppRadius.cardAll,
-          border: b.border == null ? null : Border.all(color: b.border!),
-        ),
-        child: Column(children: [
-          // the second burst sits behind the stars, inside the card (never over the text below)
-          Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-            Positioned.fill(child: IgnorePointer(child: GameBurstOnce(play: s > 0))),
-            GameStarsFill(stars: s),
-          ]),
-          const SizedBox(height: AppSpace.sm),
-          Text(learnResultTitle(s), textAlign: TextAlign.center, style: AppType.headline(context).copyWith(color: b.ink)),
-          const SizedBox(height: AppSpace.xxs),
-          Text('$score / $max · ${learnPercent(score, max)}%',
-              key: const ValueKey('learn.result.score'),
-              textAlign: TextAlign.center,
-              style: AppType.section(context).copyWith(color: b.muted, fontFeatures: const [FontFeature.liningFigures(), FontFeature.tabularFigures()])),
-          if (points > 0) ...[
-            const SizedBox(height: AppSpace.sm),
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.stars_rounded, color: b.accentInk(appToneColor(context, AppTone.gold)), size: AppIconSize.md),
-              const SizedBox(width: AppSpace.xxs),
-              Flexible(
-                child: AppCountUp('+$points', style: AppType.section(context).copyWith(color: b.ink)),
-              ),
-              const SizedBox(width: AppSpace.xxs),
-              Text(t('نقطة', 'points'), style: AppType.label(context).copyWith(color: b.muted)),
-            ]),
-          ],
-          if (rankToday != null) ...[
-            const SizedBox(height: AppSpace.xs),
-            Row(key: const ValueKey('games.finish.rank'), mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.emoji_events_rounded, color: b.accentInk(appToneColor(context, AppTone.gold)), size: AppIconSize.md),
-              const SizedBox(width: AppSpace.xxs),
-              Flexible(
-                child: Text(t('المركز $rankToday اليوم', 'Rank $rankToday today'),
-                    style: AppType.label(context).copyWith(color: b.ink, fontFeatures: const [FontFeature.liningFigures()])),
-              ),
-            ]),
-          ],
-          if (badges.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.md),
-            Text(t('شارات جديدة', 'New badges'), style: AppType.label(context).copyWith(color: b.muted)),
-            const SizedBox(height: AppSpace.xs),
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.center, children: [
-              for (final e in badges) AppPopIn(child: LearnBadgeChip(icon: e.icon, label: e.label)),
-            ]),
-          ],
-          if (note != null) ...[
-            const SizedBox(height: AppSpace.sm),
-            Text(note!, textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: b.muted)),
-          ],
-        ]),
-      ),
-      if (saving) ...[
-        const SizedBox(height: AppSpace.sm),
-        Text(t('جارٍ حفظ النتيجة…', 'Saving your result…'), textAlign: TextAlign.center, style: AppType.meta(context)),
-      ] else if (saveError != null) ...[
-        const SizedBox(height: AppSpace.sm),
-        Text(saveError!, textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: c.danger)),
-        if (onRetrySave != null)
-          Align(
-            child: AppButton.ghost(
-              key: const ValueKey('learn.result.retry'),
-              label: t('أعد المحاولة', 'Try again'),
-              icon: Icons.refresh_rounded,
-              onPressed: onRetrySave,
-            ),
-          ),
-      ],
-      const SizedBox(height: AppSpace.md),
-      Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, alignment: WrapAlignment.center, children: [
-        if (onReplay != null)
-          AppButton.primary(
-            key: const ValueKey('learn.result.replay'),
-            label: t('العب مرة أخرى', 'Play again'),
-            icon: Icons.replay_rounded,
-            onPressed: onReplay,
-          ),
-        AppButton.secondary(key: const ValueKey('learn.result.done'), label: t('رجوع', 'Back'), onPressed: onDone),
-      ]),
-    ]);
-  }
-}
-
 /// Three stars that fill in one after another (150 ms apart); all at once under Reduce motion.
 class GameStarsFill extends StatelessWidget {
-  const GameStarsFill({super.key, required this.stars, this.size = 44});
+  const GameStarsFill({super.key, required this.stars, this.size = 44, this.sizes, this.lift = false, this.color});
+
+  /// The filled stars' colour (null = the theme's gold).
+  final Color? color;
 
   final int stars;
   final double size;
 
+  /// One size per star (the result card's 64 / 84 / 64, the middle one tallest); null = [size] for all.
+  final List<double>? sizes;
+
+  /// A soft gold glow under each filled star (the result card).
+  final bool lift;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final gold = appToneColor(context, AppTone.gold);
+    final gold = color ?? appToneColor(context, AppTone.gold);
     final still = appMotionOff(context);
     Widget star(int i) {
       final on = i < stars;
-      final icon = Icon(on ? Icons.star_rounded : Icons.star_outline_rounded, size: size, color: on ? gold : c.textLight);
+      final size = sizes != null && i < sizes!.length ? sizes![i] : this.size;
+      final icon = Icon(Icons.star_rounded,
+          size: size,
+          color: on ? gold : c.kit.track,
+          shadows: on && lift ? [Shadow(color: gold.withValues(alpha: 0.45), blurRadius: 8, offset: const Offset(0, 6))] : null);
       if (!on || still) return icon;
       return TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
@@ -710,7 +579,7 @@ class GameStarsFill extends StatelessWidget {
           final start = (150 * i) / (320 + 150 * i);
           final k = v <= start ? 0.0 : ((v - start) / (1 - start)).clamp(0.0, 1.2);
           return Stack(alignment: Alignment.center, children: [
-            Icon(Icons.star_outline_rounded, size: size, color: c.textLight),
+            Icon(Icons.star_rounded, size: size, color: c.kit.track),
             Transform.scale(scale: k, child: child),
           ]);
         },
@@ -721,7 +590,12 @@ class GameStarsFill extends StatelessWidget {
     return Semantics(
       label: t('$stars من 3 نجوم', '$stars of 3 stars'),
       excludeSemantics: true,
-      child: Row(mainAxisSize: MainAxisSize.min, children: [for (var i = 0; i < 3; i++) star(i)]),
+      child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        for (var i = 0; i < 3; i++) ...[
+          if (i > 0 && lift) const SizedBox(width: AppSpace.xs),
+          star(i),
+        ],
+      ]),
     );
   }
 }
@@ -774,7 +648,7 @@ class GameSessionShell extends StatefulWidget {
   final bool guardBack;
 
   /// The height of the bar: a template whose scene fills the frame ([overlay]) keeps its own header below it.
-  static const double barHeight = AppTouch.min + AppSpace.xs * 2;
+  static const double barHeight = 84;
 
   /// The colour of the timer, the icons and the retry line when the bar sits on a painted scene
   /// (`AgeTheme.onSky`); null = on the page background.
@@ -806,6 +680,12 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
   late final GameFxSession _bind;
   late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
   bool _retry = false;
+
+  /// The answer feedback pill (the design's `.gm-toast`): ok, its text, a key that restarts its pop.
+  ({bool ok, String text, int n})? _toast;
+  int _toastN = 0;
+  int _scoreSeen = 0;
+  Timer? _toastTimer;
   int _hintsUsed = 0;
   bool _sheetOpen = false;
   bool _asking = false;
@@ -859,9 +739,12 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
     final k = _fx.last?.kind;
     if (k == null) return;
     final sound = GameFeedback.instance;
+    final gained = s.score - _scoreSeen;
+    _scoreSeen = s.score;
     switch (k) {
       case GameFxKind.correct:
       case GameFxKind.combo:
+        _showToast(true, gained);
         sound.answer(true, streak: _bind.streak, sacred: s.sacred, silent: widget.silent);
       case GameFxKind.wrong:
         if (_calm) {
@@ -871,6 +754,7 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
             if (mounted) setState(() => _retry = false);
           });
         } else {
+          _showToast(false, 0);
           sound.answer(false, sacred: false, silent: widget.silent);
         }
       case GameFxKind.finish:
@@ -878,6 +762,26 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
       case GameFxKind.levelUp:
         sound.play(GameSound.champion, sacred: s.sacred, silent: widget.silent);
     }
+  }
+
+  void _showToast(bool ok, int gained) {
+    if (!widget.fx || widget.silent || !mounted) return;
+    final text = ok
+        ? (gained > 0
+            ? appDigits(countText(gained,
+                ar1: 'صحيح! +{n} نقطة',
+                ar2: 'صحيح! +{n} نقطتان',
+                arFew: 'صحيح! +{n} نقاط',
+                arMany: 'صحيح! +{n} نقطة',
+                en1: 'Right! +{n} point',
+                en: 'Right! +{n} points'))
+            : gt('s9_right_bang'))
+        : gt('s9_try_again_toast');
+    _toastTimer?.cancel();
+    setState(() => _toast = (ok: ok, text: text, n: ++_toastN));
+    _toastTimer = Timer(const Duration(milliseconds: 1400), () {
+      if (mounted) setState(() => _toast = null);
+    });
   }
 
   void _onSession() {
@@ -897,6 +801,7 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
 
   @override
   void dispose() {
+    _toastTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(_onKey);
     WidgetsBinding.instance.removeObserver(this);
     s.removeListener(_onSession);
@@ -909,7 +814,7 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
     super.dispose();
   }
 
-  String _clock(int sec) => '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')}';
+  String _clock(int sec) => appDigits('${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')}');
 
   /// Opens the pause sheet over a held round. Only Resume (or closing the sheet) lets the round go on: ending it
   /// finishes the paused session as it stands, and Start again hands over to the page.
@@ -918,7 +823,13 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
     _sheetOpen = true;
     final session = s;
     session.pause();
-    final choice = await showGamePauseSheet(context, canRestart: session.onRestart != null);
+    final total = session.deck.length;
+    final shown = _shown;
+    final done = {for (final e in session.trace) if (e['i'] is int && (e['i'] as int) >= 0) e['i'] as int}.length;
+    final choice = await showGamePauseSheet(context,
+        canRestart: session.onRestart != null,
+        canHide: shown != null,
+        score: session.score, progress: total > 1 ? gt('s9_x_of_y', {'a': done, 'b': total}) : null);
     _sheetOpen = false;
     switch (choice) {
       case GamePauseChoice.quit:
@@ -932,7 +843,36 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
         }
       case GamePauseChoice.resume:
         session.resume();
+      case GamePauseChoice.hide:
+        // the round stays held until the report was answered
+        if (shown != null && mounted) await _hideQuestion(shown);
     }
+  }
+
+  /// The question on screen when a student may hide it ("hide this question"), else null.
+  GameItem? get _shown {
+    final i = s.deck.current;
+    if (s.onLeave == null || s.finished || i < 0 || s.items[i].id <= 0 || s.deck.isHidden(i)) return null;
+    return canHideQuestions(context) ? s.items[i] : null;
+  }
+
+  /// Hides [item] for this student. The round is held until the server answered, so the play is never sent before the
+  /// report; then the question is left with no answer. One that already has an answer is played to its end.
+  Future<void> _hideQuestion(GameItem item) async {
+    if (_sheetOpen || _asking) return;
+    _sheetOpen = true;
+    final session = s;
+    QuestionHide? hidden;
+    session.pause();
+    try {
+      hidden = await showHideQuestion(context, QuestionRef.game(item.id));
+    } finally {
+      _sheetOpen = false;
+      session.resume();
+    }
+    if (hidden == null) return;
+    final left = session.hide({item.id, for (final r in hidden.refs) ?int.tryParse(r)});
+    if (!left && mounted && !session.finished) showAppNotice('hub_hide_counts'.tr);
   }
 
   /// The back button during a round: hold it, ask, and leave only on a yes.
@@ -944,7 +884,8 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
     final leave = await confirmLeaveRound(context);
     _asking = false;
     if (leave && mounted) {
-      Navigator.of(context).pop();
+      final out = session.onExit;
+      out == null ? Navigator.of(context).pop() : out();
     } else {
       session.resume();
     }
@@ -961,67 +902,10 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
       _pulse.stop();
     }
     final c = context.colors;
-    final quiet = widget.onScene ?? c.textMedium;
     final canHint = s.settings.hints && widget.onHint != null && gameKindsGiveHints(widget.kinds) && !s.finished;
-    Widget bar = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-      child: Row(children: [
-        Expanded(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (lives)
-          Semantics(
-            label: t('الأرواح ${s.lives}', 'Lives ${s.lives}'),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (var i = 0; i < s.settings.lives; i++)
-                Icon(i < s.lives ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 20, color: c.danger),
-            ]),
-          ),
-        if (s.hasTimer && !_calm) ...[
-          if (lives) AppSpace.gapSm,
-          AnimatedBuilder(
-            animation: _pulse,
-            builder: (_, child) => Opacity(opacity: low ? 1 - 0.35 * _pulse.value : 1, child: child),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.timer_outlined, size: 18, color: low ? c.danger : quiet),
-              AppSpace.gapXs,
-              Text(_clock(s.remainingS),
-                  textDirection: TextDirection.ltr,
-                  style: AppType.label(context).copyWith(color: low ? c.danger : quiet, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
-            ]),
-          ),
-        ],
-            ]),
-          ),
-        ),
-        if (canHint)
-          IconButton(
-            tooltip: t('تلميح', 'Hint'),
-            onPressed: () {
-              setState(() => _hintsUsed++);
-              widget.onHint!();
-            },
-            icon: Badge(isLabelVisible: _hintsUsed > 0, label: Text('$_hintsUsed'), child: const Icon(Icons.lightbulb_outline_rounded)),
-          ),
-        IconButton(
-            key: const ValueKey('games.shell.pause'),
-            tooltip: translate('v5_game_pause'),
-            onPressed: s.finished ? null : _pause,
-            icon: const Icon(Icons.pause_rounded)),
-      ]),
-    );
+    final scene = AgeThemeScope.of(context);
     final on = widget.onScene;
-    if (on != null) {
-      bar = Theme(
-        data: Theme.of(context).copyWith(
-          iconTheme: IconThemeData(color: on),
-          iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: on, disabledForegroundColor: on.withValues(alpha: 0.4))),
-        ),
-        child: bar,
-      );
-    }
+    final bar = _hud(context, scene, lives: lives, low: low, canHint: canHint);
     final retry = !_retry
         ? null
         : Semantics(
@@ -1042,7 +926,150 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
     );
   }
 
+  /// The design's HUD (`.gm-hud`): pause, the answered count, the score, hearts, the clock, hint, on dark glass over the
+  /// scene. Wide: one row with the progress bar between the pause button and the pills; a phone: the pills, the bar
+  /// under them.
+  Widget _hud(BuildContext context, AgeTheme scene, {required bool lives, required bool low, required bool canHint}) {
+    final c = context.colors;
+    final wide = MediaQuery.sizeOf(context).width >= kGamePhoneWidth;
+    final total = s.deck.length;
+    final answered = {for (final e in s.trace) if (e['i'] is int && (e['i'] as int) >= 0) e['i'] as int}.length;
+    final shown = _shown;
+    final heart = Color.lerp(c.danger, scene.palette.paper, 0.4)!;
+    final pause = GameHudPill(
+      key: const ValueKey('games.shell.pause'),
+      theme: scene,
+      icon: true,
+      semantics: translate('v5_game_pause'),
+      onTap: s.finished ? null : _pause,
+      child: const Icon(Icons.pause_rounded, size: AppIconSize.md - 2),
+    );
+    final pills = <Widget>[
+      if (total > 1)
+        GameHudPill(
+          key: const ValueKey('games.hud.count'),
+          theme: scene,
+          child: Text(appDigits(gt('s9_x_of_y', {'a': answered, 'b': total})),
+              style: const TextStyle(fontFeatures: [FontFeature.liningFigures(), FontFeature.tabularFigures()])),
+        ),
+      GameHudPill(
+        key: const ValueKey('games.hud.score'),
+        theme: scene,
+        semantics: gt('s9_score', {'n': appNumber(s.score)}),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.star_rounded, size: AppIconSize.sm),
+          const SizedBox(width: AppSpace.xxs + AppSpace.hair),
+          Text(appNumber(s.score)),
+        ]),
+      ),
+      if (lives)
+        GameHudPill(
+          key: const ValueKey('games.hud.lives'),
+          theme: scene,
+          semantics: gt('s9_lives', {'n': appNumber(s.lives)}),
+          tint: heart,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 0; i < s.settings.lives; i++)
+              Opacity(opacity: i < s.lives ? 1 : 0.35, child: Icon(Icons.favorite_rounded, size: AppIconSize.sm + 1, color: heart)),
+          ]),
+        ),
+      if (s.hasTimer && !_calm)
+        AnimatedBuilder(
+          animation: _pulse,
+          builder: (_, child) => Opacity(opacity: low ? 1 - 0.35 * _pulse.value : 1, child: child),
+          child: GameHudPill(
+            key: const ValueKey('games.hud.timer'),
+            theme: scene,
+            tint: low ? heart : null,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.timer_outlined, size: AppIconSize.sm + 1),
+              const SizedBox(width: AppSpace.xxs + AppSpace.hair),
+              Text(_clock(s.remainingS),
+                  textDirection: TextDirection.ltr, style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
+            ]),
+          ),
+        ),
+      if (canHint)
+        GameHudPill(
+          key: const ValueKey('games.hud.hint'),
+          theme: scene,
+          semantics: gt('s9_hint'),
+          onTap: () {
+            setState(() => _hintsUsed++);
+            widget.onHint!();
+          },
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.lightbulb_outline_rounded, size: AppIconSize.sm + 1),
+            const SizedBox(width: AppSpace.xxs + AppSpace.hair),
+            Text(_hintsUsed > 0 ? appDigits(gt('s9_hint_n', {'n': _hintsUsed})) : gt('s9_hint')),
+          ]),
+        ),
+      // on a phone it is in the pause sheet
+      if (wide && shown != null)
+        GameHudPill(
+          key: const ValueKey('games.hud.hide'),
+          theme: scene,
+          icon: true,
+          semantics: 'hub_hide_title'.tr,
+          onTap: () => _hideQuestion(shown),
+          child: const Icon(Icons.visibility_off_outlined, size: AppIconSize.md - 2),
+        ),
+      // the design hides the sound button on a phone (the pause sheet has it)
+      if (wide && !widget.silent) _MuteButton(theme: scene),
+    ];
+    final progress = total > 1 ? GameHudProgress(theme: scene, value: answered / total) : null;
+    final pad = wide
+        ? const EdgeInsets.symmetric(horizontal: AppSpace.ml, vertical: AppSpace.sm + AppSpace.hair)
+        : const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm - AppSpace.hair);
+    if (wide) {
+      return Padding(
+        padding: pad,
+        child: LayoutBuilder(builder: (context, box) => Row(children: [
+          pause,
+          const SizedBox(width: AppSpace.sm - AppSpace.hair),
+          Expanded(child: progress ?? const SizedBox.shrink()),
+          const SizedBox(width: AppSpace.sm - AppSpace.hair),
+          // the pills shrink before they overflow (a window just over a phone's width)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: math.max(0, box.maxWidth - AppTouch.primary - AppDashSize.disc - AppSpace.ml)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < pills.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm - AppSpace.hair), pills[i]],
+              ]),
+            ),
+          ),
+        ])),
+      );
+    }
+    return Padding(
+      padding: pad,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            pause,
+            for (final p in pills) ...[const SizedBox(width: AppSpace.xs - AppSpace.hair), p],
+          ]),
+        ),
+        if (progress != null) ...[const SizedBox(height: AppSpace.xs), progress],
+      ]),
+    );
+  }
+
   Widget _frame(Widget bar, Widget? retry, Widget game) {
+    final toast = _toast;
+    final pop = toast == null
+        ? null
+        : Positioned.fill(
+            child: IgnorePointer(
+              child: Align(
+                alignment: const Alignment(0, -0.1),
+                child: GameToast(key: ValueKey('games.toast.${toast.n}'), ok: toast.ok, text: toast.text),
+              ),
+            ),
+          );
     if (widget.overlay) {
       return Stack(children: [
         Positioned.fill(child: game),
@@ -1052,8 +1079,12 @@ class _GameSessionShellState extends State<GameSessionShell> with SingleTickerPr
           end: 0,
           child: SafeArea(bottom: false, child: Column(mainAxisSize: MainAxisSize.min, children: [bar, ?retry])),
         ),
+        ?pop,
       ]);
     }
-    return Column(children: [bar, ?retry, Expanded(child: game)]);
+    return Stack(children: [
+      Column(children: [bar, ?retry, Expanded(child: game)]),
+      ?pop,
+    ]);
   }
 }

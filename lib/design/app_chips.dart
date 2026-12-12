@@ -1,7 +1,8 @@
 // lib/design/app_chips.dart
 //
 // The kit's chip (KIT_SPEC §5.5, the reference's `.k-chip`): 34 high inside a 48 hit area, a full pill on the card
-// colour with the kit line. Selected: the ink fill with the on-hero label (dark mode: the area tint and ink).
+// colour with the kit line. Selected: the teacher's accent, a student area's ink or
+// the kit ink (parent, admin, super) with the on-hero label (dark mode: the area tint and ink).
 // `onHero` is the glass chip of a top bar (a parent's child switcher). A row of filter chips is a plain `Wrap` or a
 // horizontal `ListView`; the selection does not slide.
 //
@@ -17,8 +18,12 @@ import 'package:flutter_education_app/core/app_digits.dart';
 
 import 'app_area.dart';
 import 'app_async.dart';
+import 'app_contrast.dart' show ensureContrast;
 import 'app_motion_kit.dart';
 import 'app_tokens.dart';
+
+/// `.k-chip`: 13 px at each end.
+const double _padX = 13;
 
 class AppChip extends StatefulWidget {
   const AppChip({
@@ -58,7 +63,7 @@ class _AppChipState extends State<AppChip> with AppAsyncGuardMixin {
   @override
   Widget build(BuildContext context) {
     final w = widget;
-    final label = w.label, selected = w.selected, onHero = w.onHero, leading = w.leading, icon = w.icon, count = w.count;
+    final label = appCountLabel(w.label), selected = w.selected, onHero = w.onHero, leading = w.leading, icon = w.icon, count = w.count;
     final busy = guardBusy;
     const height = AppChip.height, avatar = AppChip.avatar;
     final c = context.colors;
@@ -70,7 +75,14 @@ class _AppChipState extends State<AppChip> with AppAsyncGuardMixin {
       edge = selected ? c.cardBg : c.heroGlassBorder;
       ink = selected ? c.textDark : c.onHero;
     } else if (selected) {
-      fill = c.isDark ? set.tint : kit.ink;
+      // the design's selected chip is the accent on the teacher pages (`.t1/.t2 .k-chip.on`), the area ink in a student
+      // area (`.c1-chips`, `.qr-chips`, `.gm-hscroll`), the base ink elsewhere (`.k-chip.on`: parent, admin, super)
+      final accent = AppAreaScope.roleOf(context) == AppRoleAccent.teacher
+          ? ensureContrast(set.a, [c.onHero])
+          : AppAreaScope.areaOf(context) != null
+              ? set.ink
+              : kit.ink;
+      fill = c.isDark ? set.tint : accent;
       edge = fill;
       ink = c.isDark ? set.ink : c.onHero;
     } else {
@@ -78,14 +90,14 @@ class _AppChipState extends State<AppChip> with AppAsyncGuardMixin {
       edge = kit.line;
       ink = c.textDark;
     }
-    final style = AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600, height: 1.2);
+    final style = AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w700, fontSize: 13, height: 1.2);
     final radius = BorderRadius.circular(AppRadius.pill);
     final chipBody = AnimatedContainer(
       duration: AppMotion.of(context).fast,
       constraints: const BoxConstraints(minHeight: height),
       padding: EdgeInsetsDirectional.only(
-        start: leading != null ? AppSpace.xxs : AppSpace.sm,
-        end: AppSpace.sm,
+        start: leading != null ? AppSpace.xxs : _padX,
+        end: _padX,
       ),
       decoration: BoxDecoration(color: fill, borderRadius: radius, border: Border.all(color: edge, width: AppBorder.strong)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [

@@ -20,7 +20,7 @@ void main() {
   testWidgets('game detail panel', (tester) async {
     await expectNoLayoutErrors(
       tester,
-      () => SingleChildScrollView(child: GameAdminDetail(game: games.first, onEdit: () {}, onDelete: () {})),
+      () => SingleChildScrollView(child: GameAdminDetail(game: games.first, onEdit: () {})),
     );
   });
 

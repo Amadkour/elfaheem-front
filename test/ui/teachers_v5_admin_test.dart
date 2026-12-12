@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/admin/governance/admin_perms.dart';
 import 'package:flutter_education_app/features/teachers/admin_doc_viewer.dart';
 import 'package:flutter_education_app/features/teachers/package_review_admin.dart';
 import 'package:flutter_education_app/features/teachers/teacher_review_admin.dart';
@@ -32,7 +33,7 @@ const _longTitle = 'أحكام النون الساكنة والتنوين وال
 
 PackageReviewItem _item({String? kind = 'new', String? status = 'pending', Map<String, dynamic>? pending, Map<String, dynamic>? live, String? reason}) =>
     PackageReviewItem.fromJson({
-      ...packageJson(status: kind == 'new' ? 'draft' : 'published', price: 12345.5, discount: 15),
+      ...packageJson(owner: true, status: kind == 'new' ? 'draft' : 'published', price: 12345.5, discount: 15),
       'title': _longTitle,
       'description': 'ثماني جلسات أسبوعية للمبتدئين. ' * 6,
       'teacher': {'user_id': 7, 'name': 'الشيخة فاطمة عبد الرحمن محمد الأنصاري الحافظة المجازة', 'gender': 'female'},
@@ -141,7 +142,7 @@ void main() {
         'GET /api/v1/packages/42': (_) {
           reads++;
           return {
-            ...packageJson(status: 'draft', price: 100),
+            ...packageJson(owner: true, status: 'draft', price: 100),
             'id': 42,
             'kind': 'new',
             'review_status': 'pending',
@@ -154,7 +155,7 @@ void main() {
         },
         'POST /api/v1/admin/packages/42/reject': (o) {
           bodies['reject'] = o.data;
-          return {...packageJson(status: 'draft', price: 100), 'id': 42};
+          return {...packageJson(owner: true, status: 'draft', price: 100), 'id': 42};
         },
       }, latency: const Duration(milliseconds: 1))
         ..install();
@@ -178,6 +179,8 @@ void main() {
 
     testWidgets('a notification past page 1 reads the package; changed_since_review reloads it', (tester) async {
       AppConfig.lang = 'en';
+      AdminPerms.instance.set({'packages.review'}); // the buttons follow the right
+      addTearDown(() => AdminPerms.instance.set(null));
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(1400, 2400);
       addTearDown(tester.view.reset);

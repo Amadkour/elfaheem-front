@@ -11,6 +11,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMapList, t;
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText;
+import 'hub/tea_sections.dart';
 
 // ── pure ─────────────────────────────────────────────────────────────────────
 
@@ -170,7 +171,8 @@ class PaperToolsPanel extends StatelessWidget {
     Widget tile(String id, IconData icon, String title, String sub, VoidCallback go) => _ToolTile(
           icon: icon, title: title, subtitle: sub, busy: busy == id, onTap: busy == null ? go : null);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppSectionTitle(t('الأوراق الورقية', 'Paper exam')),
+      TeaHead(t('الأوراق الورقية', 'Paper exam')),
+      AppSpace.gapSm,
       tile('sheets', Icons.print_outlined, t('أوراق الإجابة', 'Answer sheets'), t('نزّل أوراقاً بالرمز لكل طالب أو أوراقاً فارغة', 'Download QR-coded sheets per student, or blank ones'), onSheets),
       tile('upload', Icons.upload_file_rounded, t('رفع الأوراق الممسوحة', 'Upload scans'), t('صور أو PDF — تُسند تلقائياً بالرمز', 'Images or PDFs — matched by the QR code'), onUpload),
       tile('mapping', Icons.table_view_rounded, t('ملف الإسناد', 'Mapping file'), t('CSV أو Excel يربط اسم الملف بالطالب', 'CSV or Excel linking a file name to a student'), onMapping),
@@ -191,17 +193,16 @@ class _ToolTile extends StatelessWidget {
     final c = context.colors;
     return Opacity(
       opacity: onTap == null && !busy ? .55 : 1,
-      child: AppCard(
-        margin: const EdgeInsets.only(bottom: 8),
+      child: TeaBox(
+        margin: const EdgeInsets.only(bottom: AppSpace.xs),
         onTap: onTap,
         child: Row(children: [
-          Icon(icon, color: c.primary),
-          const SizedBox(width: 12),
+          AppIconBox(icon: icon, size: 36),
+          AppSpace.gapSm,
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: appText(14, w: FontWeight.w700, c: c.textDark)),
-              const SizedBox(height: 2),
-              Text(subtitle, style: appText(12, c: c.textMedium)),
+              Text(title, style: AppType.bodyStrong(context)),
+              Text(subtitle, style: AppType.meta(context)),
             ]),
           ),
           const SizedBox(width: 8),
@@ -224,10 +225,10 @@ class PaperResultView extends StatelessWidget {
     final c = context.colors;
     final shown = problems.take(maxRows).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppBanner(icon: problems.isEmpty ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded, text: summary, color: problems.isEmpty ? c.success : c.warning),
+      TeaBanner(icon: problems.isEmpty ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded, text: summary, color: problems.isEmpty ? c.success : c.warning),
       if (problems.isNotEmpty) ...[
         const SizedBox(height: 8),
-        Text(t('${problems.length} صفاً لم يُقبل', '${problems.length} rows were not accepted'), style: appText(13, w: FontWeight.w700, c: c.danger)),
+        Text(teaDigits(t('${problems.length} صفاً لم يُقبل', '${problems.length} rows were not accepted')), style: appText(13, w: FontWeight.w700, c: c.danger)),
         const SizedBox(height: 4),
         for (final p in shown)
           Padding(
@@ -239,7 +240,7 @@ class PaperResultView extends StatelessWidget {
             ]),
           ),
         if (problems.length > shown.length)
-          Padding(padding: const EdgeInsets.only(top: 6), child: Text(t('و${problems.length - shown.length} أخرى…', '…and ${problems.length - shown.length} more'), style: appText(12, c: c.textMedium))),
+          Padding(padding: const EdgeInsets.only(top: 6), child: Text(teaDigits(t('و${problems.length - shown.length} أخرى…', '…and ${problems.length - shown.length} more')), style: appText(12, c: c.textMedium))),
       ],
     ]);
   }
@@ -280,9 +281,9 @@ class SheetsOptionsView extends StatelessWidget {
       ],
       Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: blankController, label: t('عدد الأوراق الفارغة', 'Blank sheets'), min: 0)),
       const SizedBox(height: 12),
-      AppPrimaryButton(label: t('تنزيل PDF', 'Download PDF'), icon: Icons.download_rounded, onPressed: busy ? null : onSubmit, busy: busy),
+      AppButton.primary(expand: true, label: t('تنزيل PDF', 'Download PDF'), icon: Icons.download_rounded, onPressed: busy ? null : onSubmit, busy: busy),
       const SizedBox(height: 8),
-      OutlinedButton.icon(onPressed: busy ? null : onShare, icon: const Icon(Icons.share_rounded, size: 18), label: Text(t('مشاركة PDF', 'Share PDF'))),
+      AppButton.secondary(expand: true, label: t('مشاركة PDF', 'Share PDF'), icon: Icons.share_rounded, onPressed: busy ? null : onShare),
     ]);
   }
 }
@@ -300,7 +301,7 @@ class StudentPickView extends StatelessWidget {
     final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       if (roster.isEmpty)
-        AppBanner(icon: Icons.info_outline_rounded, text: t('لا توجد قائمة طلاب لهذا الاختبار — اكتب رقم الطالب', 'No student list for this exam — type the student id'))
+        TeaBanner(icon: Icons.info_outline_rounded, text: t('لا توجد قائمة طلاب لهذا الاختبار — اكتب رقم الطالب', 'No student list for this exam — type the student id'))
       else
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final id in roster) AppChoiceChip(label: '#$id', selected: selected == id, onTap: () => onSelect(id)),

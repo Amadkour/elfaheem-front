@@ -1,8 +1,8 @@
 // First-run onboarding: three calm pages (learn with the best teachers / study anywhere safely / try it), a page
 // indicator, Skip and Next, a language switch on the first page. The last step leads to the guest search.
 //
-// Redesign (Stu1Auth?screen=onboard, S-A): the whole page is the home area's hero surface (the radial gradient and
-// its drifting shapes); each page draws a glass disc with its mark inside two dashed orbits and three glass chips
+// Redesign (Stu1Auth?screen=onboard, S-A): the whole page is the home area's hero surface (the radial gradient, no
+// shapes); each page draws a glass disc with its mark inside two dashed orbits and three glass chips
 // around it, then the gold kicker, the headline and one line in the on-hero inks; the open page's dot is gold and
 // Next is the area's button (jelly press). Skip is a glass pill.
 library;
@@ -16,6 +16,7 @@ import '../../config/theme/theme_config_provider.dart';
 import '../../design/app_area.dart';
 import '../../design/app_hero.dart' show AppHeroSurface;
 import '../../design/app_language_switch.dart';
+import '../../design/app_responsive.dart' show Breakpoints;
 import '../../design/app_tokens.dart';
 import '../auth/auth_shell.dart' show AuthLangButton;
 import '../../design/app_buttons.dart';
@@ -72,102 +73,137 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       child: Scaffold(
         backgroundColor: c.kit.deep,
         body: AppHeroSurface(
+          shapes: false,
           child: SafeArea(
             child: Column(children: [
               // the brand at the reading start, the language (first page) and Skip at the end (the design's top row)
               Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
+                padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, 0),
                 child: Row(children: [
-                  const AuthLogoTile(size: AppTouch.min - AppSpace.xs, hero: true),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(child: AuthBrandName(ink: c.onHero, muted: c.onHeroMuted)),
+                  const AuthLogoTile(size: AppTouch.min - AppSpace.sm, hero: true),
+                  const SizedBox(width: AppSpace.xs + AppSpace.hair),
+                  Expanded(child: AuthBrandName(ink: c.onHero, tagline: false)),
                   const SizedBox(width: AppSpace.xs),
-                  // the switches never push the row past a narrow phone: they scale down before they overflow
-                  Flexible(
+                  // at large text on a small phone the two buttons shrink rather than run off the row
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: math.max(AppTouch.min, MediaQuery.sizeOf(context).width - AppTouch.min * 2 - AppSpace.md)),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerEnd,
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         if (_index == 0)
                           AuthLangButton(
                             arabic: AppConfig.lang == 'ar',
                             onHero: true,
-                            onTap: () =>
-                                (widget.onLanguage ?? (v) => switchAppLanguage(context, v))(AppConfig.lang == 'ar' ? 'en' : 'ar'),
+                            onTap: () => (widget.onLanguage ?? (v) => switchAppLanguage(context, v))(AppConfig.lang == 'ar' ? 'en' : 'ar'),
                           ),
-                        if (!last) ...[
-                          const SizedBox(width: AppSpace.xxs),
+                        if (_index == 0) const SizedBox(width: AppSpace.xs),
+                        if (!last)
                           TextButton(
                             onPressed: _finish,
                             style: TextButton.styleFrom(
                               minimumSize: const Size(AppTouch.min, AppTouch.min),
-                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                              padding: EdgeInsets.zero,
                               foregroundColor: c.onHero,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(AppRadius.pill),
-                                side: BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline),
-                              ),
                             ),
-                            child: Text('ob_skip'.tr,
-                                style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.onHero)),
+                            child: Container(
+                              height: AppTouch.min - AppSpace.xs - AppSpace.hair,
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                                border: Border.all(color: c.heroGlassBorder, width: AppBorder.strong),
+                              ),
+                              child: Text('ob_skip'.tr,
+                                  style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.onHero, height: 1.2)),
+                            ),
                           ),
-                        ],
                       ]),
                     ),
                   ),
                 ]),
               ),
-              // the art, the words, the dots and Next as ONE centred group with calm room under it
+              // the art, the words, the dots and Next as ONE centred group
               Expanded(
-                flex: 5,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: AppWidth.form.max),
-                  child: PageView.builder(
-                    controller: _pages,
-                    itemCount: _count,
-                    onPageChanged: (i) => setState(() => _index = i),
-                    itemBuilder: (_, i) => _SlideView(slide: items[i]),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpace.md),
-              Semantics(
-                label: 'ob_page_of'.tr.replaceAll('{n}', '${_index + 1}').replaceAll('{total}', '$_count'),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  for (var i = 0; i < _count; i++)
-                    AnimatedContainer(
-                      duration: AppMotion.of(context).slow,
-                      curve: AppMotion.curve,
-                      margin: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-                      height: AppSpace.xs,
-                      width: i == _index ? AppSpace.xl : AppSpace.xs,
-                      decoration: BoxDecoration(
-                        color: i == _index ? c.kit.accent(AppAccent.sun).color : c.heroGlassBorder,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                child: LayoutBuilder(builder: (context, box) {
+                  final wide = box.maxWidth >= Breakpoints.mobile;
+                  final slide = math.min(box.maxHeight - _foot, (wide ? _SlideView.ringWide : _SlideView.ringPhone) + _words);
+                  return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Flexible(
+                      child: SizedBox(
+                        height: math.max(slide, AppTouch.min),
+                        width: math.min(box.maxWidth, AppWidth.form.max),
+                        child: PageView.builder(
+                          controller: _pages,
+                          itemCount: _count,
+                          onPageChanged: (i) => setState(() => _index = i),
+                          itemBuilder: (_, i) => _SlideView(slide: items[i]),
+                        ),
                       ),
                     ),
-                ]),
+                    const SizedBox(height: AppSpace.md),
+                    Semantics(
+                      label: 'ob_page_of'.tr.replaceAll('{n}', '${_index + 1}').replaceAll('{total}', '$_count'),
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        for (var i = 0; i < _count; i++)
+                          AnimatedContainer(
+                            duration: AppMotion.of(context).slow,
+                            curve: AppMotion.curve,
+                            margin: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+                            height: AppSpace.xs,
+                            width: i == _index ? AppSpace.xl - AppSpace.hair : AppSpace.xs,
+                            decoration: BoxDecoration(
+                              color: i == _index ? c.kit.accent(AppAccent.sun).color : c.heroGlassBorder,
+                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                            ),
+                          ),
+                      ]),
+                    ),
+                    const SizedBox(height: AppSpace.ml),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md + AppSpace.hair),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: AppWidth.strip),
+                        child: Row(children: [
+                          // back from the second page on
+                          if (_index > 0) ...[
+                            TextButton(
+                              key: const ValueKey('onboarding.back'),
+                              onPressed: () => _pages.previousPage(duration: AppMotion.of(context).base, curve: AppMotion.curve),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(AppTouch.min, AppTouch.min),
+                                padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                                foregroundColor: c.onHero,
+                                shape: StadiumBorder(side: BorderSide(color: c.heroGlassBorder, width: AppBorder.strong)),
+                              ),
+                              child: Text('su_back'.tr,
+                                  style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700, color: c.onHero)),
+                            ),
+                            const SizedBox(width: AppSpace.xs + AppSpace.hair),
+                          ],
+                          Expanded(
+                            child: AppButton.hot(
+                              key: const ValueKey('onboarding.next'),
+                              expand: true,
+                              label: last ? 'ob_start'.tr : 'ob_next'.tr,
+                              onPressed: _next,
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                  ]);
+                }),
               ),
-              Padding(
-                padding: const EdgeInsets.all(AppSpace.md),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: AppWidth.strip),
-                  child: AppButton.hot(
-                    key: const ValueKey('onboarding.next'),
-                    expand: true,
-                    size: AppButtonSize.lg,
-                    label: last ? 'ob_start'.tr : 'ob_next'.tr,
-                    onPressed: _next,
-                  ),
-                ),
-              ),
-              const Spacer(),
             ]),
           ),
         ),
       ),
     );
   }
+
+  /// The room the words need under the art, and the dots, the button and their gaps under the slide.
+  static const double _words = 170, _foot = 108;
 }
 
 class _Slide {
@@ -187,78 +223,105 @@ class _SlideView extends StatelessWidget {
     final c = context.colors;
     return LayoutBuilder(
       builder: (context, box) {
-        // the art keeps a calm square on a phone and never towers on a short window
-        final art = (box.maxHeight * 0.46).clamp(AppSpace.xxxl * 2, AppSpace.xxxl * 4.5);
-        final disc = (art * 0.42).clamp(AppSpace.xxxl, AppSpace.xxxl * 2);
+        final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+        final full = wide ? ringWide : ringPhone;
+        // the art never towers on a short window
+        final art = math.min(full, math.max(box.maxHeight * .58, AppSpace.xxxl * 2));
+        final scale = art / full;
         return SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: box.maxHeight),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.end, // the words sit right above the dots
+              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ExcludeSemantics(
-                  child: SizedBox(
-                    height: art,
-                    child: CustomPaint(
-                      painter: _OrbitPainter(
-                        color: c.onHero.withValues(alpha: 0.28),
-                        disc: disc,
-                        dotA: c.kit.accent(AppAccent.sun).color,
-                        dotB: c.kit.accent(AppAccent.sky).color,
+                  child: Center(
+                    child: SizedBox.square(
+                      dimension: art,
+                      child: FittedBox(
+                        child: SizedBox.square(dimension: full, child: _art(context, wide)),
                       ),
-                      child: Stack(alignment: Alignment.center, children: [
-                        Container(
-                          width: disc,
-                          height: disc,
-                          decoration: BoxDecoration(
-                            color: c.heroGlass,
-                            borderRadius: BorderRadius.circular(AppRadius.cardWide + AppSpace.xs),
-                            border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
-                          ),
-                          alignment: Alignment.center,
-                          child: slide.icon == null
-                              ? Padding(
-                                  padding: EdgeInsets.all(disc * 0.22),
-                                  child: Image.asset('assets/images/logo_mark_on_dark.png',
-                                      errorBuilder: (_, _, _) => Icon(Icons.videocam_rounded, size: AppIconSize.hero, color: c.onHero)),
-                                )
-                              : Icon(slide.icon, size: AppIconSize.hero, color: c.onHero),
-                        ),
-                        // three glass chips on the orbit (decorative)
-                        Align(
-                          alignment: const AlignmentDirectional(-0.75, -0.62),
-                          child: _OrbitChip(icon: Icons.videocam_rounded, label: 'sa_ob_chip_live'.tr, tone: c.kit.live.color, tilt: .05),
-                        ),
-                        Align(
-                          alignment: const AlignmentDirectional(0.8, 0.28),
-                          child: _OrbitChip(icon: Icons.play_circle_rounded, label: 'sa_ob_chip_recorded'.tr, tone: c.kit.accent(AppAccent.sun).color, tilt: -.06),
-                        ),
-                        Align(
-                          alignment: const AlignmentDirectional(-0.4, 0.9),
-                          child: _OrbitChip(icon: Icons.menu_book_rounded, label: 'sa_ob_chip_book'.tr, tone: c.kit.subject('math').tone.color, tilt: .03),
-                        ),
-                      ]),
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpace.xl),
+                SizedBox(height: AppSpace.lg * scale),
                 Text(slide.kicker,
                     textAlign: TextAlign.center, style: AppType.kicker(context).copyWith(color: c.kit.warmOnDark)),
-                const SizedBox(height: AppSpace.xxs),
                 Semantics(
                   header: true,
-                  child: Text(slide.title, textAlign: TextAlign.center, style: AppType.headline(context).copyWith(color: c.onHero)),
+                  child: Text(slide.title,
+                      textAlign: TextAlign.center,
+                      style: AppType.heading(context, optical: wide ? 32 : 25, sans: wide ? 29 : 23).copyWith(color: c.onHero)),
                 ),
-                const SizedBox(height: AppSpace.sm),
+                const SizedBox(height: AppSpace.xs),
                 Text(slide.body,
-                    textAlign: TextAlign.center, style: AppType.body(context).copyWith(height: 1.6, color: c.onHeroMuted)),
+                    textAlign: TextAlign.center,
+                    style: AppType.body(context).copyWith(fontSize: wide ? 16 : 14.5, height: 1.6, color: c.onHeroMuted)),
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  /// The outer ring's width (`.a1-orb`).
+  static const double ringWide = 300, ringPhone = 250;
+
+  /// The two rings, the glass squircle and three chips, each at its place in the ring's own box.
+  Widget _art(BuildContext context, bool wide) {
+    final c = context.colors;
+    final core = wide ? 124.0 : 104.0;
+    final icon = Icon(slide.icon ?? Icons.videocam_outlined, size: AppIconSize.hero + AppSpace.xxs, color: c.onHero);
+    return CustomPaint(
+      painter: _OrbitPainter(
+        color: c.onHero.withValues(alpha: 0.28),
+        outer: (wide ? ringWide : ringPhone) / 2,
+        inner: 100,
+        dotA: c.kit.accent(AppAccent.sun).color,
+        dotB: c.kit.accent(AppAccent.sky).color,
+      ),
+      child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+        Container(
+          width: core,
+          height: core,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [c.onHero.withValues(alpha: .28), c.onHero.withValues(alpha: .1)],
+            ),
+            borderRadius: BorderRadius.circular(core * .325),
+            border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+          ),
+          alignment: Alignment.center,
+          child: slide.icon == null
+              ? Padding(
+                  padding: EdgeInsets.all(core * 0.22),
+                  child: Image.asset('assets/images/logo_mark_on_dark.png', errorBuilder: (_, _, _) => icon),
+                )
+              : icon,
+        ),
+        // three white chips on the orbit (decorative)
+        PositionedDirectional(
+          top: AppSpace.ml,
+          start: -AppSpace.xxs,
+          child: _OrbitChip(icon: Icons.videocam_outlined, label: 'sa_ob_chip_live'.tr, tone: c.kit.live.color, tilt: .07),
+        ),
+        PositionedDirectional(
+          bottom: 54,
+          end: -AppSpace.ml,
+          child: _OrbitChip(
+              icon: Icons.play_arrow_rounded, label: 'sa_ob_chip_recorded'.tr, tone: c.kit.accent(AppAccent.sun).color, tilt: -.09),
+        ),
+        PositionedDirectional(
+          bottom: 0,
+          start: AppSpace.lg,
+          child: _OrbitChip(icon: Icons.menu_book_outlined, label: 'sa_ob_chip_book'.tr, tone: c.kit.subject('math').tone.color, tilt: .03),
+        ),
+      ]),
     );
   }
 }
@@ -280,7 +343,7 @@ class _OrbitChip extends StatelessWidget {
       child: Transform.rotate(
       angle: tilt,
       child: Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xxs, AppSpace.xxs, AppSpace.sm, AppSpace.xxs),
+        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs, AppSpace.xxs + AppBorder.hairline, AppSpace.sm, AppSpace.xxs + AppBorder.hairline),
         decoration: BoxDecoration(
           color: c.cardBg,
           borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -288,17 +351,17 @@ class _OrbitChip extends StatelessWidget {
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(
-            width: AppIconSize.xl,
-            height: AppIconSize.xl,
+            width: AppIconSize.lg,
+            height: AppIconSize.lg,
             decoration: BoxDecoration(color: tone, shape: BoxShape.circle),
-            child: Icon(icon, size: AppIconSize.sm, color: c.onHero),
+            child: Icon(icon, size: AppIconSize.xs, color: c.onHero),
           ),
           const SizedBox(width: AppSpace.xs),
           Flexible(
             child: Text(label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark)),
+                style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark)),
           ),
         ]),
       ),
@@ -309,10 +372,12 @@ class _OrbitChip extends StatelessWidget {
 
 /// Two dashed orbits around the disc: the page's one drawn detail, in the faint on-hero ink.
 class _OrbitPainter extends CustomPainter {
-  const _OrbitPainter({required this.color, required this.disc, required this.dotA, required this.dotB});
+  const _OrbitPainter({required this.color, required this.outer, required this.inner, required this.dotA, required this.dotB});
 
   final Color color;
-  final double disc;
+
+  /// The rings' radii.
+  final double outer, inner;
 
   /// The two small planets riding the orbits (the design's sun dot on the outer one, the sky dot on the inner one).
   final Color dotA, dotB;
@@ -324,19 +389,18 @@ class _OrbitPainter extends CustomPainter {
       ..strokeWidth = AppBorder.hairline
       ..color = color;
     final centre = size.center(Offset.zero);
-    for (final r in [disc * 0.5 + AppSpace.xl, disc * 0.5 + AppSpace.xxl + AppSpace.lg]) {
-      const dash = AppSpace.sm;
+    for (final r in [inner, outer]) {
+      const dash = AppSpace.xxs;
       final n = (2 * math.pi * r / dash).floor();
       for (var k = 0; k < n; k += 2) {
         final a = 2 * math.pi * k / n, b = 2 * math.pi * (k + 1) / n;
         canvas.drawArc(Rect.fromCircle(center: centre, radius: r), a, b - a, false, paint);
       }
     }
-    final outer = disc * 0.5 + AppSpace.xxl + AppSpace.lg, inner = disc * 0.5 + AppSpace.xl;
     canvas.drawCircle(centre + Offset.fromDirection(-math.pi * 0.36, outer), AppSpace.xs, Paint()..color = dotA);
     canvas.drawCircle(centre + Offset.fromDirection(-math.pi * 0.78, inner), AppSpace.xs, Paint()..color = dotB);
   }
 
   @override
-  bool shouldRepaint(_OrbitPainter old) => old.color != color || old.disc != disc || old.dotA != dotA || old.dotB != dotB;
+  bool shouldRepaint(_OrbitPainter old) => old.color != color || old.outer != outer || old.inner != inner || old.dotA != dotA || old.dotB != dotB;
 }

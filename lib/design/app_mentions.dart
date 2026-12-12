@@ -37,6 +37,7 @@ import '../features/auth/username.dart' show UsernameRules;
 import 'package:flutter_education_app/features/profile/public_profile/mention_card.dart' show showMentionCard;
 import '../utils/widget/app_navigator.dart' show AppNavigator;
 import 'app_keyboard.dart' show AppKeyboard;
+import 'app_names.dart';
 
 /// Kill switch of the whole feature (server: no parsing, empty suggestions).
 const kMentionsFeatureKey = 'mentions';
@@ -271,7 +272,7 @@ class _MentionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final initial = person.name.isEmpty ? '@' : person.name.characters.first.toUpperCase();
+    final initial = person.name.isEmpty ? '@' : person.name.withoutTitle.characters.first.toUpperCase();
     final img = person.imageUrl;
     return InkWell(
       onTap: onTap,

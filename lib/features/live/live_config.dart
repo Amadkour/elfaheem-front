@@ -9,6 +9,7 @@
 //    "camera_max_host":"1080p"|"720p"|"540p"|"360p","camera_max_participant":"540p"|"360p"|"180p","camera_fps":15|24|30,
 //    "camera_fps_host":15|24|30 (D-1504; absent: 30, or 15 when camera_fps is 15),
 //    "screen_fps_max":5..30,"screen_bitrate_kbps":500..6000,"audio_dtx":bool,"audio_red":bool,
+//    "screen_max":"720p"|"1080p"|"1440p","audio_kbps":24|32|48|64 (the host's voice),"noise_suppression":bool (microphones),
 //    "participants_camera_default_off":bool,"pause_hidden_video":bool,
 //    "recording_mode":"server"|"client","server_recording_engine":"composite"|"media"}
 //
@@ -70,6 +71,9 @@ class LiveConfig {
     this.screenBitrateKbps = 2500,
     this.audioDtx = true,
     this.audioRed = true,
+    this.screenMax = 1080,
+    this.audioKbps = 48,
+    this.noiseSuppression = true,
     this.participantsCameraDefaultOff = true,
     this.pauseHiddenVideo = true,
     this.recordingMode,
@@ -105,6 +109,15 @@ class LiveConfig {
   final int screenBitrateKbps;
   final bool audioDtx;
   final bool audioRed;
+
+  /// The shared screen's short side at most: 720, 1080 (default) or 1440 (`screen_max`).
+  final int screenMax;
+
+  /// The host's voice in kbps: 24, 32, 48 (default) or 64. Everyone else keeps the speech preset.
+  final int audioKbps;
+
+  /// The microphones' own noise filter; a shared screen's sound is never filtered.
+  final bool noiseSuppression;
 
   /// Students (not hosts) start with the camera off: no camera track exists until they turn it on.
   final bool participantsCameraDefaultOff;
@@ -177,6 +190,10 @@ class LiveConfig {
     final hostFpsRaw = n('camera_fps_host');
     final hostFps = hostFpsRaw != null ? snapCameraFps(hostFpsRaw) : (fps == 15 ? 15 : d.cameraFpsHost);
     final screenFps = (n('screen_fps_max') ?? d.screenFpsMax).clamp(5, 30);
+    final sideRaw = int.tryParse(s('screen_max').replaceAll('p', ''));
+    final side = const [720, 1080, 1440].contains(sideRaw) ? sideRaw! : d.screenMax;
+    final voiceRaw = n('audio_kbps');
+    final voice = const [24, 32, 48, 64].contains(voiceRaw) ? voiceRaw! : d.audioKbps;
     final screenKbps = (n('screen_bitrate_kbps') ?? d.screenBitrateKbps).clamp(500, 6000);
     final rec = switch (s('recording_mode')) {
       'server' => LiveRecordingMode.server,
@@ -199,6 +216,9 @@ class LiveConfig {
       screenBitrateKbps: screenKbps,
       audioDtx: b('audio_dtx', d.audioDtx),
       audioRed: b('audio_red', d.audioRed),
+      screenMax: side,
+      audioKbps: voice,
+      noiseSuppression: b('noise_suppression', d.noiseSuppression),
       participantsCameraDefaultOff: b('participants_camera_default_off', d.participantsCameraDefaultOff),
       pauseHiddenVideo: b('pause_hidden_video', d.pauseHiddenVideo),
       recordingMode: rec,
@@ -242,6 +262,9 @@ class LiveConfig {
         'screen_bitrate_kbps': screenBitrateKbps,
         'audio_dtx': audioDtx,
         'audio_red': audioRed,
+        'screen_max': '${screenMax}p',
+        'audio_kbps': audioKbps,
+        'noise_suppression': noiseSuppression,
         'participants_camera_default_off': participantsCameraDefaultOff,
         'pause_hidden_video': pauseHiddenVideo,
         if (recordingMode != null) 'recording_mode': recordingMode!.name,
@@ -262,6 +285,9 @@ class LiveConfig {
       other.screenBitrateKbps == screenBitrateKbps &&
       other.audioDtx == audioDtx &&
       other.audioRed == audioRed &&
+      other.screenMax == screenMax &&
+      other.audioKbps == audioKbps &&
+      other.noiseSuppression == noiseSuppression &&
       other.participantsCameraDefaultOff == participantsCameraDefaultOff &&
       other.pauseHiddenVideo == pauseHiddenVideo &&
       other.recordingMode == recordingMode &&
@@ -271,7 +297,7 @@ class LiveConfig {
   @override
   int get hashCode => Object.hash(version, videoCodec, weakNetwork, cameraMaxHost, cameraMaxParticipant, cameraFps,
       cameraFpsHost, screenFpsMax, screenBitrateKbps, audioDtx, audioRed, participantsCameraDefaultOff, pauseHiddenVideo,
-      recordingMode, serverRecordingEngine, fromServer);
+      recordingMode, serverRecordingEngine, fromServer, screenMax, audioKbps, noiseSuppression);
 
   @override
   String toString() => 'LiveConfig(${toJson()}, fromServer: $fromServer)';

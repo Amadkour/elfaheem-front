@@ -79,7 +79,9 @@ void main() {
       ('admin', p.roles['admin']!),
       // D-1910: the teacher's purple start is 4.3:1 under the orange kicker, so AppHero.kickerInk draws it white there
     ]) {
-      for (final stop in [set.heroA, set.heroMid, b.deep, b.heroDarkA, b.heroDarkMid, b.deepDark]) {
+      // D-2024 / D-2027: the gradient's bright corner (hero_a = field_a) carries only the large greeting, 3:1
+      aa('warm_on_dark on the $name hero corner', b.warmOnDark, set.heroA, 3);
+      for (final stop in [set.heroMid, b.deep, b.heroDarkA, b.heroDarkMid, b.deepDark]) {
         aa('warm_on_dark on the $name hero ${stop.toARGB32().toRadixString(16)}', b.warmOnDark, stop);
       }
     }
@@ -87,7 +89,7 @@ void main() {
 
   test('KitColors resolves the dark tone', () {
     const k = KitColors(kKitPaletteDefaults, dark: true);
-    expect(k.area(AppArea.learn).tint, p.areas['learn']!.tintDark);
+    expect(k.area(AppArea.learn).tint, p.areas['home']!.tintDark); // D-2210: every area wears the home set
     expect(k.role(AppRoleAccent.superAdmin).ink, p.roles['super']!.inkDark);
     expect(k.subject('nope').tone.color, p.subjects['other']!.c);
   });

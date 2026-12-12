@@ -11,9 +11,12 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/parent/pa_complaints_view.dart';
+import 'package:flutter_education_app/features/parent/pa_kit.dart' show paRole;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode, showAppSideSheet;
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
@@ -50,6 +53,9 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
   late HubSegment _segment = widget.initialSegment;
   late HubFilter _filter = defaultFilter(widget.initialSegment);
   final Set<String> _busy = {};
+
+  /// The platform complaint open beside the list on a wide student page.
+  HubRow? _open;
 
   /// The person's organizations (id · name · logo), from the mode switcher's overview.
   List<(int, HubName, String?)> get _orgs {
@@ -125,12 +131,16 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
   }
 
   Future<void> _newPlatform() async {
-    final sent = await Navigator.of(context).push<Object?>(MaterialPageRoute(
-      builder: (_) => ChangeNotifierProvider<ComplaintProvider>(
-        create: (_) => ComplaintProvider(),
-        child: const NewComplaintScreen(formOnly: true),
-      ),
-    ));
+    // a teacher writes it in a sheet (Tea2Account newcomplaint), everyone else on a page; switched off, the page says so
+    final sheet = context.read<MyAuthProvider>().currentUser?.role == 'teacher' && !AppConfig.disableList.contains('new_complaint');
+    Widget form(BuildContext _) => ChangeNotifierProvider<ComplaintProvider>(
+          create: (_) => ComplaintProvider(),
+          child: NewComplaintScreen(formOnly: true, sheet: sheet),
+        );
+
+    final sent = sheet
+        ? await showAppSideSheet<Object?>(context, mode: AppSheetMode.side, builder: form)
+        : await Navigator.of(context).push<Object?>(MaterialPageRoute(builder: form));
     if (!mounted || sent == null) return;
     _setSegment(HubSegment.mine);
     await _ctl.refresh(quiet: true, toResolveToo: false);
@@ -143,8 +153,12 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
     await _ctl.refresh(quiet: true, toResolveToo: false);
   }
 
-  Future<void> _open(HubRow r) async {
+  Future<void> _openRow(HubRow r) async {
     _ctl.markRead(r);
+    if (r.source == HubSource.platform && _splitWanted) {
+      setState(() => _open = r);
+      return;
+    }
     final Widget page;
     if (r.source == HubSource.platform) {
       page = ChangeNotifierProvider<ComplaintProvider>(
@@ -160,9 +174,12 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
     if (mounted) await _ctl.refresh(quiet: true);
   }
 
+  bool get _splitWanted =>
+      const {'student', 'teacher'}.contains(context.read<MyAuthProvider>().currentUser?.role) && MediaQuery.sizeOf(context).width >= 900;
+
   Future<void> _action(HubRow r, HubAction a) async {
     final to = statusAfter(a);
-    if (to == null) return _open(r);
+    if (to == null) return _openRow(r);
     setState(() => _busy.add(r.key));
     final ok = await _ctl.setStatus(r, to);
     if (!mounted) return;
@@ -220,7 +237,7 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
         onSegment: _setSegment,
         onFilter: (f) => setState(() => _filter = f),
         onNew: _new,
-        onOpen: _open,
+        onOpen: _openRow,
         onAction: _action,
         onRefresh: _ctl.refresh,
         onClearFilters: () => setState(() {
@@ -243,6 +260,27 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
     // a platform admin's page wears the admin frame (redesign A2x/f, AdmSupport?screen=tickets)
     final role = context.read<MyAuthProvider>().currentUser?.role;
     if (role == 'admin' || role == 'super-admin' || role == 'developer') return _adminPage(seg, show);
+    // a parent writes the complaint in place, beside the list (Pa2Shared?screen=complaints)
+    if (role == 'parent' && !show) {
+      return paRole(Builder(
+        builder: (context) => BasePage(
+          key: const ValueKey('complaints'),
+          appBar: ScreenAppBar(title: 'chub_title'.tr, actions: [AppRefreshAction(onRefresh: _ctl.refresh)]),
+          child: PaComplaintsView(
+            rows: _ctl.mine,
+            loading: _ctl.loadingMine,
+            failed: _ctl.mineFailed,
+            onOpen: _openRow,
+            onSent: () => _ctl.refresh(quiet: true, toResolveToo: false),
+            onRefresh: _ctl.refresh,
+            onFullForm: _newPlatform,
+            onOrganization: _orgs.isEmpty ? null : _new,
+          ),
+        ),
+      ));
+    }
+    // a teacher's wide page opens on its first complaint (Tea2Account complaints: the thread is never empty)
+    final open = _open ?? (teacher && seg == HubSegment.mine && _splitWanted ? visibleRows(_ctl.mine, seg, _filter, _search.text, DateTime.now().toUtc()).where((r) => r.source == HubSource.platform).firstOrNull : null);
     final page = BasePage(
       key: const ValueKey('complaints'),
       useWebCard: !student && !teacher,
@@ -268,11 +306,19 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
               onSegment: _setSegment,
               onFilter: (f) => setState(() => _filter = f),
               onNew: _new,
-              onOpen: _open,
+              onOpen: _openRow,
               onAction: _action,
               onRefresh: _ctl.refresh,
               teacher: teacher,
               student: student,
+              openKey: open?.key,
+              detail: (student || teacher) && open != null
+                  ? ChangeNotifierProvider<ComplaintProvider>(
+                      key: ValueKey('chub.detail.${open.id}'),
+                      create: (_) => ComplaintProvider(),
+                      child: ComplaintDetailScreen(complaintId: open.id, embedded: true),
+                    )
+                  : null,
               onClearFilters: () => setState(() {
                 _search.clear();
                 _filter = defaultFilter(seg);

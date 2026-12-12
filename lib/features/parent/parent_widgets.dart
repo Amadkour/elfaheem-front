@@ -123,7 +123,7 @@ class PlError extends StatelessWidget {
   Widget build(BuildContext context) => PlEmpty(
     message,
     icon: Icons.cloud_off_rounded,
-    action: AppButton.primary(onPressed: onRetry, icon: Icons.refresh_rounded, label: 'pl_retry'.tr),
+    action: AppButton.primary(onPressed: onRetry, glyph: 'refresh', label: 'pl_retry'.tr),
   );
 }
 
@@ -152,7 +152,7 @@ Future<String?> plAskText(BuildContext context, String title,
   final ctrl = TextEditingController();
   final res = await showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => AppAlertDialog(
       title: Text(title),
       content: TextField(
         controller: ctrl,

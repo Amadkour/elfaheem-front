@@ -38,7 +38,11 @@ Route<void> academicPathRoute(int orgId) => MaterialPageRoute<void>(
     );
 
 class HomeOrgMix extends StatefulWidget {
-  const HomeOrgMix({super.key});
+  const HomeOrgMix({super.key, this.showJoin = true});
+
+  /// False: the "required from you" sheet and the blocking availability request only, no "Join your university"
+  /// entry (the student home, whose entry moved to the More page: v11 P5).
+  final bool showJoin;
 
   @override
   State<HomeOrgMix> createState() => _HomeOrgMixState();
@@ -145,6 +149,7 @@ class _HomeOrgMixState extends State<HomeOrgMix> {
     // "Needs your action" lives in ONE place: the unified inbox entry (InboxEntry) above this block.
     // Here only the "join your university" entry for people outside any organization; the organization itself
     // lives in its own home tab.
+    if (!widget.showJoin) return const SizedBox.shrink();
     if (m == null && _error != null) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),

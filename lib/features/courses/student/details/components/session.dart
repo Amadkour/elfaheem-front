@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton, AppEmpty, AppSpace;
+import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton, AppEmpty, AppSpace, AppCard;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:provider/provider.dart';
@@ -105,16 +105,23 @@ class SessionsTab extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(kCourseGutter, 0, kCourseGutter, AppSpace.sm),
           );
     if (presented.isEmpty) {
+      // the empty list is ONE white card with its title inside (not a bare heading over a bare empty state)
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          header,
           ?series,
-          AppEmpty(
-            icon: live ? Icons.sensors_off_rounded : Icons.video_library_outlined,
-            title: live ? gt('لا يوجد بث مباشر الآن', 'Nothing is live right now') : 'sv_sessions_empty'.tr,
-            message: live
-                ? gt('ستظهر الحصة هنا فور أن يبدأ المدرس البث', 'The session shows up here as soon as the teacher goes live')
-                : gt('سيضيف المدرس الحصص قريباً', 'The teacher will add sessions soon'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: kCourseGutter),
+            child: AppCard(
+              title: title ?? gt('الحصص', 'Sessions'),
+              child: AppEmpty(
+                icon: live ? Icons.sensors_off_rounded : Icons.video_library_outlined,
+                title: live ? gt('لا يوجد بث مباشر الآن', 'Nothing is live right now') : 'sv_sessions_empty'.tr,
+                message: live
+                    ? gt('ستظهر الحصة هنا فور أن يبدأ المدرس البث', 'The session shows up here as soon as the teacher goes live')
+                    : gt('سيضيف المدرس الحصص قريباً', 'The teacher will add sessions soon'),
+              ),
+            ),
           ),
         ],
       );

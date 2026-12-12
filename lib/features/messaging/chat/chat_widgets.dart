@@ -7,6 +7,8 @@ library;
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_education_app/features/live/room/student/student_live_parts.dart' show liveInitial;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_bidi.dart';
@@ -16,6 +18,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_bubble.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_models.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_store.dart';
+import 'package:flutter_education_app/features/parent/pa_kit.dart' show PaKidTag;
 
 export 'package:flutter_education_app/features/messaging/chat/chat_bubble.dart';
 
@@ -51,8 +54,8 @@ String chatRowTime(DateTime utc, {DateTime? now}) {
   final days = DateTime(today.year, today.month, today.day).difference(DateTime(local.year, local.month, local.day)).inDays;
   if (days <= 0) return AppTime.time(utc);
   if (days == 1) return 'chat_yesterday'.tr;
-  if (days < 7) return AppTime.date(utc, pattern: 'EEE');
-  return AppTime.date(utc, pattern: 'd/M/yy');
+  if (days < 7) return AppTime.date(utc, pattern: 'EEEE');
+  return AppTime.date(utc, pattern: local.year == today.year ? 'd MMM' : 'd/M/yy');
 }
 
 /// A date separator's words.
@@ -92,7 +95,7 @@ class ChatAvatar extends StatelessWidget {
             decoration: BoxDecoration(shape: BoxShape.circle, gradient: c.primaryGradient),
             child: Icon(Icons.groups_rounded, size: size * 0.52, color: c.onHero),
           )
-        : AppAvatar(name: name, url: url, size: size);
+        : (url == null || url!.isEmpty) ? _ToneAvatar(name: name, size: size) : AppAvatar(name: name, url: url, size: size);
     if (!online) return avatar;
     final dot = (size * 0.26).clamp(11.0, 15.0);
     return SizedBox(
@@ -117,6 +120,50 @@ class ChatAvatar extends StatelessWidget {
   }
 }
 
+/// The teacher's announcements: a sun-to-pink block with the megaphone (Stu1Comm `.c1-ann`).
+class ChatAnnounceAvatar extends StatelessWidget {
+  const ChatAnnounceAvatar({super.key, this.size = 48});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [c.warning, AppAreaScope.of(context).btnA])),
+      child: Icon(Icons.campaign_rounded, size: size * 0.5, color: c.onHero),
+    );
+  }
+}
+
+/// A person without a photo: the first letter on a colour picked from the name (Stu1Comm: each chat has its own colour).
+class _ToneAvatar extends StatelessWidget {
+  const _ToneAvatar({required this.name, required this.size});
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tones = [c.accent2, c.purple, c.success, c.primary, c.warning, c.accent3];
+    final seed = name.trim().runes.fold<int>(0, (a, r) => (a * 31 + r) & 0x7fffffff);
+    final bg = tones[seed % tones.length];
+    final fg = chatReadableOn(bg, Colors.white);
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color.lerp(bg, c.onHero, .14)!, bg]),
+      ),
+      child: Text(liveInitial(name),
+          style: appText(size * 0.42, w: FontWeight.w700, c: fg)),
+    );
+  }
+}
+
 /// A count: the brand's colour, or a quiet grey when the chat is muted.
 class ChatCountPill extends StatelessWidget {
   const ChatCountPill({super.key, required this.count, this.muted = false});
@@ -126,13 +173,13 @@ class ChatCountPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final bg = muted ? c.textLight : c.primary;
+    final bg = muted ? c.textLight : c.live;
     return Container(
       constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
       padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.pill)),
       alignment: Alignment.center,
-      child: Text(count > 99 ? '99+' : '$count', style: appText(11, w: FontWeight.w600, c: chatReadableOn(bg, c.onHero))),
+      child: Text(appDigits(count > 99 ? '99+' : '$count'), style: appText(11, w: FontWeight.w600, c: chatReadableOn(bg, c.onHero))),
     );
   }
 }
@@ -164,13 +211,16 @@ class _ChatConversationTileState extends State<ChatConversationTile> {
     final conv = widget.conversation;
     final unread = conv.unread > 0;
     final preview = _preview(c);
-    final bg = widget.selected ? c.primaryTint : Colors.transparent;
+    final bg = widget.selected ? AppAreaScope.of(context).tint : Colors.transparent;
     final child = conv.child;
-    final who = conv.isGroup
+    // a parent's list (Pa2Shared): the teacher of one of my children, the child's tag before the words
+    final kidTag = child != null && !conv.isGroup && conv.peer?.role == 'teacher';
+    final who = conv.isGroup || kidTag
         ? null
         : child != null
             ? '${'chat_parent_of'.tr} ${child.name.split(' ').first}'
             : null;
+    final tag = kidTag ? null : _tag(c);
     final showMenu = _hover && widget.onMenu != null;
     return Semantics(
       button: true,
@@ -189,35 +239,32 @@ class _ChatConversationTileState extends State<ChatConversationTile> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + 2, vertical: 10),
               child: Row(children: [
-                ChatAvatar(name: conv.title, url: conv.isGroup ? conv.course?.imageUrl : conv.peer?.imageUrl, size: 48, online: conv.online, group: conv.isGroup && conv.course?.imageUrl == null, ring: widget.selected ? c.primaryTint : null),
+                if (conv.announceOnly) const ChatAnnounceAvatar() else ChatAvatar(name: conv.title, url: conv.isGroup ? conv.course?.imageUrl : conv.peer?.imageUrl, size: 48, online: conv.online, group: conv.isGroup && conv.course?.imageUrl == null, ring: widget.selected ? AppAreaScope.of(context).tint : null),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                      Expanded(
+                    Row(children: [
+                      Flexible(
+                        flex: 3,
                         child: Text.rich(
                           TextSpan(children: [
-                            TextSpan(text: conv.title, style: appText(14.5, w: unread ? FontWeight.w600 : FontWeight.w500, c: c.textDark)),
+                            TextSpan(text: conv.title, style: appText(14.5, w: unread ? FontWeight.w700 : FontWeight.w600, c: c.textDark)),
                             if (who != null) TextSpan(text: '  $who', style: appText(11.5, w: FontWeight.w500, c: c.textMedium)),
                           ]),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      const SizedBox(width: AppSpace.xs),
-                      Text(chatRowTime(conv.lastAt, now: widget.now), style: appText(11.5, w: unread ? FontWeight.w600 : FontWeight.w400, c: unread ? chatInk(c) : c.textMedium)),
+                      if (tag != null) ...[const SizedBox(width: AppSpace.xs), Flexible(flex: 2, child: tag)],
                     ]),
                     const SizedBox(height: 3),
                     SizedBox(
                       height: 20,
                       child: Row(children: [
-                        Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: preview)),
+                        if (kidTag) Flexible(child: Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.xs), child: PaKidTag(id: child.id, name: child.name))),
+                        Expanded(flex: 2, child: Align(alignment: AlignmentDirectional.centerStart, child: preview)),
                         if (conv.muted) Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs), child: Icon(Icons.notifications_off_outlined, size: AppIconSize.sm, color: c.textLight)),
                         if (conv.pinned) Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs), child: Icon(Icons.push_pin_rounded, size: AppIconSize.sm, color: c.textLight)),
-                        if (unread) ...[
-                          const SizedBox(width: AppSpace.xxs + 2),
-                          ChatCountPill(count: conv.unread, muted: conv.muted),
-                        ],
                         if (showMenu) ...[
                           const SizedBox(width: AppSpace.xxs),
                           Builder(builder: (context) => SizedBox(
@@ -239,11 +286,39 @@ class _ChatConversationTileState extends State<ChatConversationTile> {
                     ),
                   ]),
                 ),
+                // Stu1Comm: the time and the unread count are one column on the end side
+                const SizedBox(width: AppSpace.xs),
+                Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(chatRowTime(conv.lastAt, now: widget.now), style: appText(11.5, w: unread ? FontWeight.w600 : FontWeight.w400, c: unread ? chatInk(c) : c.textMedium)),
+                  if (unread) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    ChatCountPill(count: conv.unread, muted: conv.muted),
+                  ],
+                ]),
               ]),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// "Teacher" / "Parent" / "Support" beside the name of a one-to-one chat.
+  Widget? _tag(ThemeConfigProvider c) {
+    final conv = widget.conversation;
+    if (conv.isGroup) return null;
+    final (String label, Color tone) = switch (conv.peer?.role) {
+      'teacher' => ('chat_person_teacher'.tr, c.warning),
+      'parent' => ('chat_person_parent'.tr, c.success),
+      'admin' || 'super-admin' || 'developer' => ('chat_person_admin'.tr, c.textMedium),
+      _ => ('', c.textMedium),
+    };
+    if (label.isEmpty) return null;
+    final ink = chatBrandOn(Color.alphaBlend(tone.withValues(alpha: c.isDark ? 0.2 : 0.14), c.cardBg), tone);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1),
+      decoration: BoxDecoration(color: tone.withValues(alpha: c.isDark ? 0.2 : 0.14), borderRadius: BorderRadius.circular(AppRadius.pill)),
+      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(11, w: FontWeight.w600, c: ink)),
     );
   }
 
@@ -374,14 +449,14 @@ class ChatOfflineStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final tone = context.colors.kit.warn; // opaque tint + its AA ink (the translucent wash with a bare warning icon was faint)
     return Container(
-      color: c.warning.withValues(alpha: c.isDark ? 0.18 : 0.12),
+      color: tone.tint,
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
       child: Row(children: [
-        Icon(Icons.cloud_off_rounded, size: AppIconSize.xs, color: c.warning),
+        Icon(Icons.cloud_off_rounded, size: AppIconSize.sm, color: tone.ink),
         const SizedBox(width: AppSpace.xs),
-        Expanded(child: Text('chat_offline_strip'.tr, style: appText(12, w: FontWeight.w500, c: c.textDark))),
+        Expanded(child: Text('chat_offline_strip'.tr, style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600))),
       ]),
     );
   }
@@ -633,15 +708,17 @@ class ChatFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final fg = selected ? chatInk(c) : c.textMedium;
+    // Stu1Comm: an outlined pill; the chosen one is filled with the area's ink
+    final fill = AppAreaScope.of(context).ink;
+    final fg = selected ? chatReadableOn(fill, Colors.white) : c.textDark;
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? c.primaryTint : c.inputBg,
-        borderRadius: BorderRadius.circular(AppRadius.hero),
+        color: selected ? fill : c.cardBg,
+        shape: StadiumBorder(side: BorderSide(color: selected ? fill : c.divider, width: 1.5)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.hero),
+          customBorder: const StadiumBorder(),
           onTap: onTap,
           child: Container(
             constraints: const BoxConstraints(minHeight: 34),
@@ -649,7 +726,7 @@ class ChatFilterChip extends StatelessWidget {
             alignment: Alignment.center,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (icon != null) ...[Icon(icon, size: AppIconSize.xs, color: fg), const SizedBox(width: 5)],
-              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(12.5, w: FontWeight.w600, c: fg))),
+              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w600, c: fg))),
             ]),
           ),
         ),
@@ -738,7 +815,7 @@ class ChatComposerBar extends StatelessWidget {
     final c = context.colors;
     final canSend = controller.text.trim().isNotEmpty || files.isNotEmpty;
     final length = controller.text.length;
-    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.block), borderSide: BorderSide.none);
+    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.pill), borderSide: BorderSide(color: c.divider, width: AppBorder.strong));
     return Container(
       padding: const EdgeInsets.all(AppSpace.xs),
       decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider.withValues(alpha: 0.5)))),
@@ -759,7 +836,16 @@ class ChatComposerBar extends StatelessWidget {
               ]),
             ),
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (onAttach != null) IconButton(tooltip: 'chat_attach'.tr, constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min), icon: Transform.rotate(angle: 0.7, child: Icon(Icons.attach_file_rounded, color: c.textMedium)), onPressed: onAttach),
+            if (onAttach != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
+                child: IconButton(
+                  tooltip: 'chat_attach'.tr,
+                  style: IconButton.styleFrom(side: BorderSide(color: c.divider, width: AppBorder.strong), shape: const CircleBorder()),
+                  constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+                  icon: Transform.rotate(angle: 0.7, child: Icon(Icons.attach_file_rounded, color: AppAreaScope.of(context).ink)),
+                  onPressed: onAttach),
+              ),
             Expanded(
               child: Focus(
                 skipTraversal: true,
@@ -793,11 +879,11 @@ class ChatComposerBar extends StatelessWidget {
                     isDense: true,
                     counterText: '',
                     filled: true,
-                    fillColor: c.inputBg,
+                    fillColor: c.cardBg,
                     contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: 14),
                     border: border,
                     enabledBorder: border,
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.block), borderSide: BorderSide(color: chatInk(c).withValues(alpha: 0.45), width: AppBorder.strong)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.pill), borderSide: BorderSide(color: AppAreaScope.of(context).ink.withValues(alpha: 0.6), width: AppBorder.strong)),
                   ),
                 ),
               ),
@@ -824,6 +910,7 @@ class ChatSendButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final set = AppAreaScope.of(context);
     final motion = AppMotion.of(context).fast;
     return Semantics(
       button: true,
@@ -838,11 +925,17 @@ class ChatSendButton extends StatelessWidget {
             duration: motion,
             width: AppTouch.min,
             height: AppTouch.min,
-            decoration: BoxDecoration(shape: BoxShape.circle, gradient: enabled ? c.primaryGradient : null, color: enabled ? null : c.inputBg),
+            // Stu1Comm: the area's button gradient with its soft shadow; resting (nothing to send) it is the same, quieter
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: enabled ? set.button : null,
+              color: enabled ? null : Color.alphaBlend(set.btnA.withValues(alpha: 0.28), c.cardBg),
+              boxShadow: enabled ? [BoxShadow(color: set.btnA.withValues(alpha: 0.32), blurRadius: 14, offset: const Offset(0, 6))] : null,
+            ),
             child: AnimatedScale(
               duration: motion,
               scale: enabled ? 1 : 0.88,
-              child: Icon(Icons.send_rounded, size: AppIconSize.md, color: enabled ? c.onHero : c.textMedium),
+              child: Icon(Icons.send_rounded, size: AppIconSize.md, color: enabled ? set.btnFg : c.onHero),
             ),
           ),
         ),
@@ -860,32 +953,34 @@ class ChatRequestsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final sun = c.kit.accent(AppAccent.sun);
+    // `.c1-req`: one sun strip, the words and the count
     return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(AppRadius.chip + 2),
+      color: sun.tint,
+      borderRadius: BorderRadius.circular(AppRadius.tile),
       child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.chip + 2),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + 2, vertical: 10),
-          child: Row(children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(color: c.primaryTint, shape: BoxShape.circle),
-              child: Icon(Icons.mark_email_unread_outlined, size: AppIconSize.lg, color: chatInk(c)),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text('chat_requests'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14.5, w: FontWeight.w600, c: c.textDark)),
-                const SizedBox(height: 2),
-                Text('chat_requests_sub'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w400, c: c.textMedium)),
-              ]),
-            ),
-            const SizedBox(width: AppSpace.xs),
-            ChatCountPill(count: count),
-          ]),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppTouch.min),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+            child: Row(children: [
+              Icon(Icons.mark_chat_unread_outlined, size: AppIconSize.md, color: c.textDark),
+              const SizedBox(width: AppSpace.xs),
+              Expanded(
+                child: Text('chat_requests'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w700, c: c.textDark)),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              Container(
+                constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: sun.color, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                child: Text(appDigits('$count'), style: appText(11.5, w: FontWeight.w700, c: chatReadableOn(sun.color, c.textDark))),
+              ),
+            ]),
+          ),
         ),
       ),
     );
@@ -924,7 +1019,7 @@ class ChatRequestCard extends StatelessWidget {
         if (body.isNotEmpty) ...[
           const SizedBox(height: AppSpace.sm),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs + 2),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs + AppSpace.hair),
             decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.chip + 2)),
             child: Text(body, maxLines: 4, overflow: TextOverflow.ellipsis, textDirection: contentDirection(body), style: appText(13.5, w: FontWeight.w400, c: c.textDark, h: 1.4)),
           ),

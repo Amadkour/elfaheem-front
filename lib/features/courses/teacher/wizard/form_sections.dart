@@ -15,12 +15,14 @@ import 'package:flutter_education_app/features/courses/teacher/component/recomme
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_privacy_card.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/course_form_draft.dart';
-import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzDashedBox, WzOption, WzTagPill, WzUnitField;
+import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzDashedBox, WzOption, WzStepper, WzTagPill, WzUnitField, wzSoft;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/quran/quran_api.dart' show quranOff;
 import 'package:flutter_education_app/utils/widget/primary_menue.dart';
 import 'package:flutter_education_app/utils/widget/text_field.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_plan_section.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
@@ -166,9 +168,14 @@ class CfAudienceFields extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<CourseFormProvider>();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      // the program type (D-1343), only while the Quran tab is on
-      if (part != CourseSetupPart.where && !quranOff() && !provider.setupLoadFailed) ...[
-        CourseProgramKindField(value: provider.programKind, locked: provider.programKindLocked, onChanged: provider.setProgramKind),
+      // the program type (home v2): a study subject or a learning course; the Quran program only while its tab is on
+      if (part != CourseSetupPart.where && !provider.setupLoadFailed) ...[
+        CourseProgramKindField(
+          value: provider.programKind,
+          locked: provider.programKindLocked,
+          quran: !quranOff(),
+          onChanged: provider.setProgramKind,
+        ),
         const SizedBox(height: AppSpace.lg),
       ],
       if (provider.setupLoadFailed && part == CourseSetupPart.where)
@@ -195,7 +202,25 @@ class CfAudienceFields extends StatelessWidget {
           labels: provider.eduCatalog?.geoLabels ?? const EduGeoLabels(),
           address: draft.address,
           areaMissing: provider.areaMissing,
+          subjectTargetMissing: provider.subjectTargetMissing,
           part: part,
+        ),
+      // seats by request (server 0227): under "where", a switch and a seat count per offered mode
+      if (part != CourseSetupPart.who && !provider.setupLoadFailed)
+        ParentComponent(
+          featureKey: kSeatRequestsFeature,
+          child: Padding(
+            padding: const EdgeInsets.only(top: AppSpace.lg),
+            child: CourseSeatPlanSection(
+              deliveryMode: provider.deliveryMode,
+              byRequest: provider.joinByRequest,
+              onByRequest: provider.setJoinByRequest,
+              capacityOnline: provider.capacityOnline,
+              capacityInPerson: provider.capacityInPerson,
+              onCapacity: provider.setSeatCapacity,
+              inPersonMissing: provider.seatsMissing,
+            ),
+          ),
         ),
     ]);
   }
@@ -210,10 +235,7 @@ class CfHoursField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => compact
-      ? Semantics(
-          label: 'expected_hours_label'.tr,
-          child: AppNumberField(controller: draft.hours, min: 0, decimals: 1),
-        )
+      ? WzStepper(controller: draft.hours, label: 'expected_hours_label'.tr, decimals: 1)
       : AppNumberField(controller: draft.hours, label: 'expected_hours_label'.tr, min: 0, decimals: 1);
 }
 
@@ -293,12 +315,18 @@ class _CfLevelTagsFieldsState extends State<CfLevelTagsFields> {
     final p = context.watch<CourseFormProvider>();
     const levels = <String?>[null, ...roadmapLevels];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      AppTabs(
-        key: const ValueKey('wizard.level'),
-        expand: true,
-        items: [for (final l in levels) AppTabItem(roadmapLevelLabel(l))],
-        index: levels.indexOf(p.level).clamp(0, levels.length - 1),
-        onChanged: (i) => p.setLevel(levels[i]),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppWidth.control * 1.2),
+          child: AppTabs(
+            key: const ValueKey('wizard.level'),
+            expand: true,
+            items: [for (final l in levels) AppTabItem(roadmapLevelLabel(l))],
+            index: levels.indexOf(p.level).clamp(0, levels.length - 1),
+            onChanged: (i) => p.setLevel(levels[i]),
+          ),
+        ),
       ),
       const SizedBox(height: AppSpace.md),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -357,7 +385,7 @@ class CfPathFields extends StatelessWidget {
         Container(
           key: const ValueKey('wizard.path.note'),
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-          decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+          decoration: BoxDecoration(color: wzSoft(context), borderRadius: BorderRadius.circular(AppRadius.tile)),
           child: Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -367,7 +395,7 @@ class CfPathFields extends StatelessWidget {
               Row(mainAxisSize: MainAxisSize.min, children: [
                 ExcludeSemantics(child: Icon(Icons.info_outline_rounded, size: AppIconSize.md, color: set.ink)),
                 const SizedBox(width: AppSpace.xs),
-                Flexible(child: Text('t1_wz_path_note'.tr, style: AppType.label(context).copyWith(color: set.ink))),
+                Flexible(child: Text('t1_wz_path_note'.tr, style: AppType.label(context).copyWith(fontWeight: FontWeight.w500))),
               ]),
               AppButton.secondary(
                 key: const ValueKey('wizard.path.edit'),

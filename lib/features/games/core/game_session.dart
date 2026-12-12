@@ -9,13 +9,22 @@
 // of a second already spent is kept) and `elapsedMs` stands still. The session watches the app lifecycle by itself
 // once it starts: the app in the background, a hidden browser tab or a window that lost focus pauses the round with
 // [GamePauseReason.background] and coming back lifts it. `onRestart` is what the pause sheet's Restart calls.
+//
+// Hubs U2: which question comes next is the session's GameDeck (core/game_deck.dart: the ladder, the hidden questions).
+// A template asks for it and never counts by itself:
+//   final i = s.next(_item, where: plays);   // the next question, on screen from now on; -1 = finish('done')
+//   s.onLeave = _goOn;                       // the learner hid the question on screen: go on without an answer
+// A game that plans its waves ahead reports `s.show(item)` and calls [replan] before each new wave.
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
+import 'package:flutter_education_app/features/hubs/games_hub.dart' show GameLadder, gameUpgradeLevels;
 
+import 'game_deck.dart';
 import 'game_grade.dart';
 import 'duel.dart';
 import 'game_items.dart';
@@ -112,7 +121,10 @@ enum GamePauseReason { user, background, guard, loading }
 /// One round in progress. Create it from a draw ([GameSession.fromDraw]) or from parts (tests, preview).
 class GameSession extends ChangeNotifier with WidgetsBindingObserver {
   GameSession({
-    required this.items,
+    required List<GameItem> items,
+    GameLadder? ladder,
+    GameDeck? deck,
+    this.upgrades = const {},
     this.settings = const GameSettings(),
     this.templateKey = '',
     this.sacred = false,
@@ -124,7 +136,7 @@ class GameSession extends ChangeNotifier with WidgetsBindingObserver {
     this.onFinished,
     int Function()? nowMs,
   })  : _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
-        _state = GradeState(items),
+        deck = deck ?? GameDeck(items, ladder: ladder),
         _lives = settings.lives,
         _remainingS = settings.timerS;
 
@@ -142,6 +154,8 @@ class GameSession extends ChangeNotifier with WidgetsBindingObserver {
     final template = (draw['template'] ?? '') as String;
     return GameSession(
       items: items,
+      ladder: GameLadder.from(draw['ladder']),
+      upgrades: gameUpgradeLevels(draw['upgrades']),
       settings: GameSettings.fromJson(draw['settings'], sacred: sacred, template: template),
       templateKey: template,
       sacred: sacred,
@@ -155,7 +169,15 @@ class GameSession extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
-  final List<GameItem> items;
+  /// Which questions, in which order.
+  final GameDeck deck;
+
+  /// The round's questions as the template counts them (`answer(i, …)`). With a ladder, one not shown yet may change.
+  List<GameItem> get items => deck.items;
+
+  /// What the learner keeps (`{gun: 2}`): the round starts with it.
+  final Map<String, int> upgrades;
+
   final GameSettings settings;
   final String templateKey;
   final bool sacred;
@@ -176,13 +198,21 @@ class GameSession extends ChangeNotifier with WidgetsBindingObserver {
   /// The owner disposes this session: nothing may be called on it afterwards.
   VoidCallback? onRestart;
 
+  /// The learner confirmed that they leave the round with Back: the owner goes on in its own way (a mix: to its next round).
+  /// Null = the page closes.
+  VoidCallback? onExit;
+
+  /// Leaves the question on screen for the next one, without an answer, a lost heart or a sound: the learner hid it. The
+  /// template sets it; null = the round offers no "hide this question".
+  VoidCallback? onLeave;
+
   /// True: the template keeps the hearts itself (rocket_shooter, soldier). [answer] then takes no life; the template
   /// mirrors each heart it loses with [loseLife] and ends the round with `finish('lives')` after its own last-heart
   /// animation. Pair it with `GameSessionShell(showLives: false)` so only the template's heart row is drawn.
   bool ownLives = false;
 
   final int Function() _now;
-  final GradeState _state;
+  late final GradeState _state = GradeState(items);
   final List<Map<String, dynamic>> _trace = [];
   Timer? _timer;
   int _lives;
@@ -205,7 +235,9 @@ class GameSession extends ChangeNotifier with WidgetsBindingObserver {
   /// The trace so far, in the shape the server takes (CONTRACT §5); the end entry is last once finished.
   List<Map<String, dynamic>> get trace => List.unmodifiable(_trace);
   int get score => _state.score;
-  int get maxScore => _state.maxScore;
+
+  /// The total to show: over the questions the server grades, without the ones the learner hid.
+  int get maxScore => deck.max;
   int get lives => _lives;
   bool get hasLives => settings.lives > 0 && settings.penalty == 'lives';
 
@@ -363,6 +395,8 @@ class GameSession extends ChangeNotifier with WidgetsBindingObserver {
       return null;
     }
     _trace.add(e);
+    // a program's later runs can still raise its points
+    if (r.counted || items[i].type == ItemType.program) deck.answer(i, _state.perItem[i]);
     if (!ownLives && r.counted && r.points == 0 && hasLives && _lives > 0) {
       _lives--;
       if (_lives == 0) {
@@ -372,6 +406,40 @@ class GameSession extends ChangeNotifier with WidgetsBindingObserver {
     }
     notifyListeners();
     return r;
+  }
+
+  /// The question after [after] that [where] takes: it is on screen from now on. -1 = there is none.
+  int next(int after, {bool Function(GameItem item)? where}) => deck.next(after, where: where);
+
+  /// Question [i] is on screen (a game that plans its waves ahead); [again] = a repeat that reports nothing.
+  void show(int i, {bool again = false}) => deck.show(i, again: again);
+
+  int _planned = 0;
+
+  /// Before wave [next] of a game that planned its [waves]: when the questions still to come changed (the ladder moved,
+  /// one was hidden), the waves from [next] on are planned again. [itemOf] = a wave's question; [plan] gets the questions
+  /// not shown yet and how many waves are already out. A question of several waves is never cut, unless it was hidden.
+  void replan<W>(List<W> waves, int next, int Function(W wave) itemOf, List<W> Function(List<GameItem> left, int from) plan) {
+    if (next > 0 && next < waves.length) {
+      final i = itemOf(waves[next]);
+      if (i == itemOf(waves[next - 1]) && (!deck.isHidden(i) || deck.answered(i))) return;
+    }
+    deck.close();
+    if (deck.version == _planned) return;
+    _planned = deck.version;
+    waves
+      ..removeRange(math.min(next, waves.length), waves.length)
+      ..addAll(plan(deck.upcoming, next));
+  }
+
+  /// Takes the questions [ids] out of the round (the learner hid them). The one on screen is left for the next one; one
+  /// that already has an answer stays and counts. True = it was left.
+  bool hide(Iterable<int> ids) {
+    if (_disposed || _finished) return false;
+    final leave = deck.hide(ids);
+    if (leave) onLeave?.call();
+    if (!_finished && !_disposed) notifyListeners();
+    return leave;
   }
 
   /// One heart less, from a template that keeps its own ([ownLives]): a hit taken, a target that got away. Only on a
@@ -399,7 +467,7 @@ class GameSession extends ChangeNotifier with WidgetsBindingObserver {
     _ended = by;
     if (by != 'done') _trace.add({'i': -1, 'a': by, 'ms': elapsedMs});
     try {
-      _result = gradeTrace(items, _trace);
+      _result = gradeTrace(items, _trace, max: deck.max);
     } on BadTrace {
       _result = null;
     }

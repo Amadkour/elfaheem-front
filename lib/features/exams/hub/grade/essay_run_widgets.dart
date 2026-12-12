@@ -11,12 +11,14 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_autograde_widgets.dart' show AutoAnswerText, AutoPointsList, AutoTierLine;
 import 'package:flutter_education_app/features/exams/hub/grade/essay_run.dart';
+import '../tea_sections.dart';
 
 /// The tallest an answer's photo is drawn in its card (the full page opens on tap).
 const kEssayCropMaxHeight = 280.0;
@@ -111,9 +113,9 @@ class _EssayQuestionEditorState extends State<EssayQuestionEditor> {
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text(t('السؤال ${widget.n}', 'Question ${widget.n}'), style: AppType.section(context))),
+          Expanded(child: Text(teaDigits(t('السؤال ${widget.n}', 'Question ${widget.n}')), style: AppType.section(context))),
           if (d.usesRubric)
-            AppBadgePill(t('الدرجة ${_numText(total)}', 'Mark ${total == null ? '—' : _numText(total)}'), icon: Icons.functions_rounded),
+            TeaBadge(t('الدرجة ${_numText(total)}', 'Mark ${total == null ? '—' : _numText(total)}'), icon: Icons.functions_rounded),
           if (widget.onRemove != null)
             IconButton(tooltip: t('حذف السؤال', 'Remove the question'), onPressed: widget.onRemove, icon: Icon(Icons.delete_outline_rounded, color: c.textLight)),
         ]),
@@ -137,10 +139,10 @@ class _EssayQuestionEditorState extends State<EssayQuestionEditor> {
               padding: const EdgeInsets.only(bottom: AppSpace.sm),
               child: Container(
                 padding: const EdgeInsets.all(AppSpace.sm),
-                decoration: BoxDecoration(color: c.primaryWash, borderRadius: BorderRadius.circular(AppRadius.control)),
+                decoration: BoxDecoration(color: AppAreaScope.of(context).tint, borderRadius: BorderRadius.circular(AppRadius.control)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(children: [
-                    Expanded(child: Text(t('المعيار ${i + 1}', 'Criterion ${i + 1}'), style: AppType.label(context))),
+                    Expanded(child: Text(teaDigits(t('المعيار ${i + 1}', 'Criterion ${i + 1}')), style: AppType.label(context))),
                     IconButton(tooltip: t('حذف المعيار', 'Remove the criterion'), onPressed: () => _removeCriterion(i), icon: Icon(Icons.close_rounded, color: c.textLight)),
                   ]),
                   AppField(controller: _crit[i].$1, label: t('ما يجب أن تذكره الإجابة', 'What the answer must say'), maxLines: 2, onChanged: (_) => _sync()),
@@ -196,7 +198,7 @@ class EssayStudentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final s = student;
-    final tone = s.open > 0 ? c.warning : (s.waiting > 0 ? c.primary : c.success);
+    final tone = s.open > 0 ? c.warning : (s.waiting > 0 ? AppAreaScope.of(context).ink : c.success);
     return AppCard(
       onTap: onTap,
       child: Row(children: [
@@ -254,8 +256,8 @@ class EssayAnswerCard extends StatelessWidget {
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text(t('السؤال ${a.n}', 'Question ${a.n}'), style: AppType.section(context))),
-          AppBadgePill(essayStateText(a.state), color: stateColor),
+          Expanded(child: Text(teaDigits(t('السؤال ${a.n}', 'Question ${a.n}')), style: AppType.section(context))),
+          TeaBadge(essayStateText(a.state), color: stateColor),
         ]),
         if ((question?.prompt ?? '').isNotEmpty) ...[
           const SizedBox(height: AppSpace.xxs),
@@ -263,7 +265,7 @@ class EssayAnswerCard extends StatelessWidget {
         ],
         for (final q in a.quality) ...[
           const SizedBox(height: AppSpace.xs),
-          AppBanner(icon: Icons.photo_camera_back_rounded, text: essayQualityText(q), color: c.warning),
+          TeaBanner(icon: Icons.photo_camera_back_rounded, text: essayQualityText(q), color: c.warning),
         ],
         if (a.state != EssayAnswerState.missing) ...[
           const SizedBox(height: AppSpace.sm),
@@ -284,7 +286,7 @@ class EssayAnswerCard extends StatelessWidget {
         ],
         if (a.state == EssayAnswerState.done) ...[
           const SizedBox(height: AppSpace.sm),
-          Text(t('الدرجة: ${essayNum(a.finalScore)} من ${essayNum(points)}', 'Mark: ${essayNum(a.finalScore)} of ${essayNum(points)}'),
+          Text(teaDigits(t('الدرجة: ${essayNum(a.finalScore)} من ${essayNum(points)}', 'Mark: ${essayNum(a.finalScore)} of ${essayNum(points)}')),
               style: AppType.bodyStrong(context).copyWith(color: c.success)),
         ],
         if (a.state == EssayAnswerState.review || a.state == EssayAnswerState.done) ...[
@@ -336,7 +338,7 @@ class _Crop extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.control),
       child: Material(
-        color: c.primaryWash,
+        color: AppAreaScope.of(context).tint,
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: kEssayCropMaxHeight), child: Center(child: child)),
@@ -362,7 +364,7 @@ class _Suggestion extends StatelessWidget {
     final auto = s.pending ? null : s.auto;
     return Container(
       padding: const EdgeInsets.all(AppSpace.sm),
-      decoration: BoxDecoration(color: c.primaryWash, borderRadius: BorderRadius.circular(AppRadius.control)),
+      decoration: BoxDecoration(color: AppAreaScope.of(context).tint, borderRadius: BorderRadius.circular(AppRadius.control)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text(
@@ -370,7 +372,7 @@ class _Suggestion extends StatelessWidget {
                   ? t('لا توجد درجة مقترحة', 'No suggested mark')
                   : t('المقترح: ${essayNum(s.suggested)} من ${essayNum(points)}', 'Suggested: ${essayNum(s.suggested)} of ${essayNum(points)}'),
               style: AppType.bodyStrong(context)),
-          AppBadgePill(essayBandText(s.band), color: bandColor),
+          TeaBadge(essayBandText(s.band), color: bandColor),
         ]),
         if (auto != null) ...[
           const SizedBox(height: AppSpace.xs),
@@ -389,14 +391,14 @@ class _Suggestion extends StatelessWidget {
             const SizedBox(width: AppSpace.xs),
             Expanded(child: Text(p.criterion, textDirection: _dirOf(p.criterion), style: AppType.body(context))),
             const SizedBox(width: AppSpace.xs),
-            Text('${essayNum(p.suggested)} / ${essayNum(p.points)}', style: AppType.label(context)),
+            Text(appDigits('${essayNum(p.suggested)} / ${essayNum(p.points)}'), style: AppType.label(context)),
           ]),
         ],
         if (s.found.isNotEmpty || s.missing.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xs),
           Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
-            for (final k in s.found) AppBadgePill(k, color: c.success, icon: Icons.check_rounded),
-            for (final k in s.missing) AppBadgePill(k, color: c.danger, icon: Icons.remove_rounded),
+            for (final k in s.found) TeaBadge(k, color: c.success, icon: Icons.check_rounded),
+            for (final k in s.missing) TeaBadge(k, color: c.danger, icon: Icons.remove_rounded),
           ]),
         ],
         for (final r in s.reasons.where((r) => r != 'rubric')) ...[
@@ -409,7 +411,7 @@ class _Suggestion extends StatelessWidget {
         ],
         if (s.decision != null && s.decidedScore != null) ...[
           const SizedBox(height: AppSpace.xs),
-          Text(t('قرارك: ${essayNum(s.decidedScore)}', 'Your decision: ${essayNum(s.decidedScore)}'), style: AppType.meta(context)),
+          Text(teaDigits(t('قرارك: ${essayNum(s.decidedScore)}', 'Your decision: ${essayNum(s.decidedScore)}')), style: AppType.meta(context)),
         ],
       ]),
     );
@@ -442,12 +444,12 @@ class EssayPageAssign extends StatelessWidget {
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.body(context)),
             ),
             for (var q = 1; q <= questions; q++)
-              ChoiceChip(label: Text(t('س$q', 'Q$q')), selected: numbers[i] == q, onSelected: (_) => onChanged(i, q)),
+              AppChoiceChip(label: t('س$q', 'Q$q'), selected: numbers[i] == q, onTap: () => onChanged(i, q)),
           ]),
         ),
       if (problem != null) ...[
         const SizedBox(height: AppSpace.xs),
-        AppBanner(icon: Icons.error_outline_rounded, text: problem!, color: c.danger),
+        TeaBanner(icon: Icons.error_outline_rounded, text: problem!, color: c.danger),
       ],
     ]);
   }

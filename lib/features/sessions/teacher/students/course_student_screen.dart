@@ -15,6 +15,8 @@
 // The RULE behind "low progress" is the server's (services/course_students_service.py `classify`, D-871).
 // ─────────────────────────────────────────────────────────────────────────────
 
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/entities/entity_models.dart' show EntitySummary;
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
@@ -33,6 +35,10 @@ import 'package:flutter_education_app/features/home/teacher/teacher_models.dart'
 import 'package:flutter_education_app/features/sessions/teacher/students/course_student_card.dart';
 import 'package:flutter_education_app/features/sessions/teacher/students/course_student_provider.dart';
 import 'package:flutter_education_app/features/sessions/teacher/students/course_students_nudge.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
+import 'package:flutter_education_app/config/theme/kit_palette.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp, AppFill, AppReveal;
 
@@ -51,10 +57,7 @@ class _EnrolledStudentsScreenState extends State<EnrolledStudentsScreen> {
   // (D-290); the nudge and the certificates of this course stay one action away.
   final _panel = EntityPanelController(rowKind: EntityKind.student);
 
-  String get _courseName => (AppConfig.lang == 'ar' ? widget.course.titleAr : widget.course.titleEn) ??
-      widget.course.titleAr ??
-      widget.course.titleEn ??
-      '';
+  String get _courseName => _nameOf(widget.course);
 
   @override
   void initState() {
@@ -62,14 +65,7 @@ class _EnrolledStudentsScreenState extends State<EnrolledStudentsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
-  Future<void> _load() async {
-    final provider = context.read<EnrolledStudentsProvider>();
-    await provider.fetch(widget.course.id);
-    if (!mounted || widget.course.certificates.isEmpty) return;
-    await provider.loadIssuedForCertificates(
-      widget.course.certificates.map((c) => c.id).toList(),
-    );
-  }
+  Future<void> _load() => _loadStudents(context.read<EnrolledStudentsProvider>(), widget.course);
 
   @override
   void dispose() {
@@ -114,29 +110,9 @@ class _EnrolledStudentsScreenState extends State<EnrolledStudentsScreen> {
     ];
   }
 
-  Future<void> _export() async {
-    final p = context.read<EnrolledStudentsProvider>();
-    final all = await p.fetchAll();
-    if (!mounted) return;
-    if (all == null) {
-      showAppNotice(t('تعذّر تحميل الطلاب للتصدير', 'Could not load the students to export'), error: true);
-      return;
-    }
-    await showAppExportSheet(context, courseStudentsExport(all, courseName: _courseName, filter: p.filter, query: p.query));
-  }
+  Future<void> _export() => _exportStudents(context, context.read<EnrolledStudentsProvider>(), _courseName);
 
-  Future<void> _sendCertificateToAll() async {
-    final provider = context.read<EnrolledStudentsProvider>();
-    final cert = await _pickCertificate(context, widget.course.certificates);
-    if (cert == null || !mounted) return;
-    final students = countText(provider.summary.enrolled,
-        ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students');
-    final ok = await appConfirm(context, message: '${'send_to_all_confirm'.tr}\n\n${cert.title} · $students', confirmLabel: 'send_btn'.tr);
-    if (!ok || !mounted) return;
-    final sent = await provider.sendCertificateToAll(cert.id);
-    if (!mounted) return;
-    _showResultSnack(context, sent >= 0, '${'send_to_all_success'.tr} ($sent)');
-  }
+  Future<void> _sendCertificateToAll() => _certificateToAll(context, context.read<EnrolledStudentsProvider>(), widget.course);
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +121,8 @@ class _EnrolledStudentsScreenState extends State<EnrolledStudentsScreen> {
     return BasePage(
       useWebCard: true,
       width: AppWidth.wide,
-      child: SafeArea(
+      child: T2Scope(
+        child: SafeArea(
         child: MasterDetailScaffold(
           controller: _panel,
           rootLabel: 'students'.tr,
@@ -230,8 +207,208 @@ class _EnrolledStudentsScreenState extends State<EnrolledStudentsScreen> {
           ),
         ),
       ),
+      ),
     );
   }
+}
+
+/// The course page's Students tab (Tea1Class.dc.html?screen=students): the same figures, nudge card and list as the
+/// pushed page, in the page's own scroll. The selection's dark bar floats over the page while students are ticked.
+class CourseStudentsTab extends StatefulWidget {
+  const CourseStudentsTab({super.key, required this.course});
+
+  final TeacherCourse course;
+
+  @override
+  State<CourseStudentsTab> createState() => _CourseStudentsTabState();
+}
+
+class _CourseStudentsTabState extends State<CourseStudentsTab> {
+  final _search = TextEditingController();
+  final _bar = OverlayPortalController();
+
+  late final EnrolledStudentsProvider _provider = context.read<EnrolledStudentsProvider>();
+
+  String get _courseName => _nameOf(widget.course);
+
+  @override
+  void initState() {
+    super.initState();
+    _search.text = _provider.query;
+    _bar.show();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_loadStudents(_provider, widget.course));
+    });
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _nudge(List<EnrolledStudent> targets, {bool allLow = false}) =>
+      openNudgeSheet(context, _provider, courseName: _courseName, targets: targets, allLow: allLow);
+
+  Widget _list(BuildContext context, EnrolledStudentsProvider p) {
+    if (p.isLoading && p.students.isEmpty) return const AppListSkeleton(items: 4);
+    if (p.students.isEmpty && p.hasError) {
+      return AppErrorState(message: p.errorMessage ?? 'failed_to_load'.tr, onRetry: () => _loadStudents(_provider, widget.course));
+    }
+    if (p.students.isEmpty) return _noStudents(p);
+    final now = DateTime.now().toUtc();
+    Widget tile(int i) => _StudentTile(
+          student: p.students[i],
+          now: now,
+          onNudge: (s) => _nudge([s]),
+          onOpen: (s) => _showStudentDialog(context, s, widget.course, _progressColorOf(context, s), profile: true),
+        );
+    return LayoutBuilder(builder: (context, box) {
+      final two = box.maxWidth >= 680;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < p.students.length; i += two ? 2 : 1) ...[
+          if (i > 0) AppSpace.gapSm,
+          if (two)
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: tile(i)),
+                AppSpace.gapSm,
+                Expanded(child: i + 1 < p.students.length ? tile(i + 1) : const SizedBox.shrink()),
+              ]),
+            )
+          else
+            tile(i),
+        ],
+        if (p.hasMore) ...[
+          AppSpace.gapSm,
+          Center(
+            child: AppButton.secondary(
+              key: const ValueKey('course_students.more'),
+              size: AppButtonSize.sm,
+              label: t('عرض المزيد', 'Show more'),
+              busy: p.isLoadingMore,
+              onPressed: p.isLoadingMore ? null : p.loadMore,
+            ),
+          ),
+        ],
+        if (p.summary.enrolled > 1) ...[
+          AppSpace.gapSm,
+          Row(children: [
+            SizedBox(width: AppBorder.focus, height: AppSpace.sm, child: ColoredBox(color: context.colors.textDark)),
+            AppSpace.gapXs,
+            Expanded(
+              child: Text(
+                t('الخط على الشريط هو متوسط الصف (${appPercent(p.summary.avgProgress.round())})',
+                    'The line on a bar is the class average (${p.summary.avgProgress.round()}%)'),
+                style: AppType.meta(context).copyWith(color: context.colors.textLight),
+              ),
+            ),
+          ]),
+        ],
+      ]);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<EnrolledStudentsProvider>();
+    final gap = clGap(context);
+    final enrolled = p.summary.enrolled > 0;
+    return OverlayPortal(
+      controller: _bar,
+      overlayChildBuilder: (context) => !p.selecting
+          ? const SizedBox.shrink()
+          : Align(
+              alignment: Alignment.bottomCenter,
+              child: SafeArea(
+                child: T2Scope(
+                  child: CourseStudentsSelectionBar(
+                    count: p.selected.length,
+                    canNudge: p.nudgeEnabled,
+                    onClear: p.clearSelection,
+                    onNudge: () => _nudge(p.selectedStudents),
+                  ),
+                ),
+              ),
+            ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        p.loadedOnce ? CourseStudentsSummaryGrid(summary: p.summary, onAtRisk: () => p.setFilter(StudentFilter.low)) : const _SummarySkeleton(),
+        if (p.nudgeEnabled && p.summary.lowNudgeable > 0) ...[
+          SizedBox(height: gap),
+          CourseStudentsNudgeBanner(
+            students: p.summary.lowNudgeable,
+            withParent: p.summary.lowWithParent,
+            onNudgeAll: () => _nudge(const [], allLow: true),
+          ),
+        ],
+        SizedBox(height: gap),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            CourseStudentsToolbar(
+              search: _search,
+              filter: p.filter,
+              sort: p.sort,
+              countOf: p.countOf,
+              onQuery: p.setQuery,
+              onFilter: p.setFilter,
+              onSort: p.setSort,
+              onExport: enrolled ? () => _exportStudents(context, _provider, _courseName) : null,
+              onCertificate: enrolled && widget.course.certificates.isNotEmpty ? () => _certificateToAll(context, _provider, widget.course) : null,
+              certificateBusy: p.isBulkSending,
+            ),
+            AppSpace.gapSm,
+            _list(context, p),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+String _nameOf(TeacherCourse c) => (AppConfig.lang == 'ar' ? c.titleAr : c.titleEn) ?? c.titleAr ?? c.titleEn ?? '';
+
+/// Page 1 of the students, then which of them already have the course's certificates.
+Future<void> _loadStudents(EnrolledStudentsProvider provider, TeacherCourse course) async {
+  await provider.fetch(course.id);
+  if (course.certificates.isEmpty) return;
+  await provider.loadIssuedForCertificates(course.certificates.map((c) => c.id).toList());
+}
+
+Future<void> _exportStudents(BuildContext context, EnrolledStudentsProvider p, String courseName) async {
+  final all = await p.fetchAll();
+  if (!context.mounted) return;
+  if (all == null) {
+    showAppNotice(t('تعذّر تحميل الطلاب للتصدير', 'Could not load the students to export'), error: true);
+    return;
+  }
+  await showAppExportSheet(context, courseStudentsExport(all, courseName: courseName, filter: p.filter, query: p.query));
+}
+
+Future<void> _certificateToAll(BuildContext context, EnrolledStudentsProvider provider, TeacherCourse course) async {
+  final cert = await _pickCertificate(context, course.certificates);
+  if (cert == null || !context.mounted) return;
+  final students = countText(provider.summary.enrolled,
+      ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students');
+  final ok = await appConfirm(context, message: '${'send_to_all_confirm'.tr}\n\n${cert.title}${t('، ', ', ')}$students', confirmLabel: 'send_btn'.tr);
+  if (!ok || !context.mounted) return;
+  final sent = await provider.sendCertificateToAll(cert.id);
+  if (!context.mounted) return;
+  _showResultSnack(context, sent >= 0, '${'send_to_all_success'.tr} (${appNumber(sent)})');
+}
+
+/// Nobody to show: a filter or a search that found nobody, or a course without students.
+Widget _noStudents(EnrolledStudentsProvider p) {
+  if (p.summary.enrolled == 0 && p.query.isEmpty) {
+    return AppEmpty(icon: Icons.people_outline_rounded, title: 'no_students'.tr, message: 'no_students_hint'.tr);
+  }
+  final low = p.filter == StudentFilter.low && p.query.isEmpty;
+  return AppEmpty(
+    icon: low ? Icons.verified_rounded : Icons.search_off_rounded,
+    title: low ? t('لا أحد متأخر', 'Nobody is behind') : t('لا يوجد طلاب هنا', 'No students here'),
+    message: low ? t('كل الطلاب على المسار. أحسنت!', 'Every student is on track. Nice work!') : t('جرّب بحثًا آخر أو تصفية أخرى.', 'Try another search or filter.'),
+    actionLabel: p.filter != StudentFilter.all ? t('عرض الكل', 'Show all') : null,
+    onAction: p.filter != StudentFilter.all ? () => p.setFilter(StudentFilter.all) : null,
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -312,40 +489,98 @@ class CourseStudentsSummaryGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = summary;
     final share = s.enrolled == 0 ? 0 : (s.activeWeek / s.enrolled * 100).round();
-    return AppKpiGrid(maxColumns: 4, children: [
-      AppStatCard(
-        icon: Icons.people_alt_rounded,
-        value: '${s.enrolled}',
-        label: t('مسجّلون', 'Enrolled'),
-        tone: AppBlockTone.emerald,
+    final cards = [
+      _Figure(
+        icon: Icons.group_outlined,
+        value: appNumber(s.enrolled),
+        label: t('المسجّلون', 'Enrolled'),
         footer: countText(s.completed,
-            ar0: 'لم يُكمل أحد بعد', ar1: 'أكمل طالب واحد', ar2: 'أكمل طالبان', arFew: 'أكمل {n} طلاب', arMany: 'أكمل {n} طالبًا',
+            ar0: 'لم يُتمّها أحد بعد', ar1: 'أتمّها طالب واحد', ar2: 'أتمّها طالبان', arFew: 'أتمّها {n} طلاب', arMany: 'أتمّها {n} طالبًا',
             en0: 'None completed yet', en1: '1 completed', en: '{n} completed'),
       ),
-      AppStatCard(
-        icon: Icons.bolt_rounded,
-        value: '${s.activeWeek}',
-        label: t('نشطون هذا الأسبوع', 'Active this week'),
-        tone: AppBlockTone.sky,
-        footer: t('$share٪ من الطلاب', '$share% of the class'),
+      _Figure(
+        icon: Icons.bolt_outlined,
+        value: appNumber(s.activeWeek),
+        label: t('النشطون هذا الأسبوع', 'Active this week'),
+        footer: t('${appPercent(share)} من الطلاب', '$share% of the class'),
       ),
-      AppStatCard(
-        icon: Icons.trending_up_rounded,
-        value: '${s.avgProgress.round()}%',
-        label: t('متوسط التقدم', 'Average progress'),
-        tone: AppBlockTone.peach,
-        footer: t('من دروس المقرر', 'of the course lessons'),
+      _Figure(
+        icon: Icons.bar_chart_rounded,
+        value: appPercent(s.avgProgress.round()),
+        label: t('متوسط التقدّم', 'Average progress'),
+        footer: t('من دروس الدورة', 'of the course lessons'),
       ),
-      AppStatCard(
+      _Figure(
         key: const ValueKey('course_students.at_risk'),
-        icon: Icons.error_outline_rounded,
-        value: '${s.atRisk}',
+        icon: Icons.warning_amber_rounded,
+        value: appNumber(s.atRisk),
         label: t('يحتاجون متابعة', 'At risk'),
-        tone: AppBlockTone.gold,
-        footer: s.atRisk == 0 ? t('الجميع على المسار', 'Everyone is on track') : t('اضغط لعرضهم', 'Tap to see them'),
+        warm: s.atRisk > 0,
+        footer: s.atRisk == 0 ? t('الجميع على المسار', 'Everyone is on track') : t('اضغط للتصفية', 'Tap to filter'),
         onTap: s.atRisk == 0 ? null : onAtRisk,
       ),
-    ]);
+    ];
+    return LayoutBuilder(builder: (context, box) {
+      final per = box.maxWidth >= 720 ? 4 : 2;
+      final gap = clGap(context);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < cards.length; i += per) ...[
+          if (i > 0) SizedBox(height: gap),
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (j, w) in cards.skip(i).take(per).indexed) ...[if (j > 0) SizedBox(width: gap), Expanded(child: w)],
+            ]),
+          ),
+        ],
+      ]);
+    });
+  }
+}
+
+/// One figure: its name and icon, the number, one quiet line. [warm]: the amber one that asks for a look.
+class _Figure extends StatelessWidget {
+  const _Figure({super.key, required this.icon, required this.value, required this.label, required this.footer, this.warm = false, this.onTap});
+
+  final IconData icon;
+  final String value, label, footer;
+  final bool warm;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final sun = c.kit.accent(AppAccent.sun);
+    final quiet = AppType.meta(context).copyWith(color: c.textLight);
+    final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        color: warm ? Color.alphaBlend(sun.tint.withValues(alpha: .4), c.cardBg) : c.cardBg,
+        border: Border.all(color: warm ? Color.lerp(sun.tint, sun.color, .45)! : c.cardBg, width: AppBorder.strong),
+        boxShadow: AppElevation.of(context, 1),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.md),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: AppIconSize.sm, color: c.textMedium),
+                const SizedBox(width: AppSpace.xs),
+                Flexible(child: Text(label, maxLines: 2, style: quiet)),
+              ]),
+              AppSpace.gapXs,
+              Text(value, maxLines: 1, style: AppType.figureLarge(context).copyWith(color: c.textDark)),
+              AppSpace.gapXs,
+              Text(footer, maxLines: 2, style: quiet),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -375,34 +610,39 @@ class CourseStudentsNudgeBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final title = countText(students,
-        ar1: 'طالب واحد يحتاج تذكيرًا', ar2: 'طالبان يحتاجان تذكيرًا', arFew: '{n} طلاب يحتاجون تذكيرًا', arMany: '{n} طالبًا يحتاجون تذكيرًا',
+        ar1: 'طالب واحد متأخر عن المسار', ar2: 'طالبان متأخران عن المسار', arFew: '{n} طلاب متأخرون عن المسار', arMany: '{n} طالبًا متأخرون عن المسار',
         en1: '1 student needs a nudge', en: '{n} students need a nudge');
     final sub = withParent == 0
         ? t('تذكير ودود يعيدهم إلى المسار.', 'A friendly reminder gets them back on track.')
-        : t('$withParent منهم لديهم ولي أمر مرتبط يمكن إبلاغه.', '$withParent of them have a linked parent you can tell too.');
-    final button = AppButton.primary(
+        : t('تذكير ودود يعيدهم إلى المسار، و${appNumber(withParent)} منهم مرتبطون بولي أمر.', '$withParent of them have a linked parent you can tell too.');
+    final button = ClSunPill(
       key: const ValueKey('course_students.nudge_all'),
       label: t('تذكير الكل', 'Nudge all'),
-      icon: Icons.notifications_active_outlined,
+      icon: Icons.notifications_none_rounded,
       onPressed: onNudgeAll,
     );
+    final sun = c.kit.accent(AppAccent.sun);
     return Container(
-      padding: const EdgeInsets.all(AppSpace.sm),
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
-        // opaque over the card (the page doodles never show through the call to action)
-        color: c.isDark ? Color.alphaBlend(c.warning.withValues(alpha: 0.14), c.cardBg) : appWashOn(context, c.warning),
-        borderRadius: AppRadius.cardAll,
-        border: Border.all(color: c.warning.withValues(alpha: 0.22), width: AppBorder.hairline),
+        color: c.cardBg,
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.centerStart,
+          end: AlignmentDirectional.centerEnd,
+          colors: [Color.alphaBlend(sun.tint.withValues(alpha: .7), c.cardBg), c.cardBg],
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width)),
+        border: Border.all(color: Color.lerp(sun.tint, sun.color, .45)!, width: AppBorder.strong),
+        boxShadow: AppElevation.of(context, 1),
       ),
       child: LayoutBuilder(builder: (context, box) {
-        final text = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.notifications_active_outlined, size: AppIconSize.md, color: appInk(context, c.warning)),
+        final text = Row(children: [
+          ClLead(icon: Icons.notifications_none_rounded, tone: sun),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: AppType.bodyStrong(context)),
-              const SizedBox(height: AppSpace.xxs),
-              Text(sub, style: AppType.meta(context).copyWith(color: c.textMedium)),
+              Text(title, style: AppType.tileTitle(context)),
+              Text(sub, style: AppType.meta(context).copyWith(color: c.textLight)),
             ]),
           ),
         ]);
@@ -412,7 +652,7 @@ class CourseStudentsNudgeBanner extends StatelessWidget {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           text,
           AppSpace.gapSm,
-          Align(alignment: AlignmentDirectional.centerEnd, child: button),
+          Align(alignment: AlignmentDirectional.centerStart, child: button),
         ]);
       }),
     );
@@ -430,8 +670,14 @@ class CourseStudentsToolbar extends StatelessWidget {
     required this.onQuery,
     required this.onFilter,
     required this.onSort,
+    this.onExport,
+    this.onCertificate,
+    this.certificateBusy = false,
   });
 
+  /// Beside the sort on the course page's own tab; null (the pushed page has them in its header): not drawn.
+  final VoidCallback? onExport, onCertificate;
+  final bool certificateBusy;
   final TextEditingController search;
   final StudentFilter filter;
   final StudentSort sort;
@@ -459,7 +705,7 @@ class CourseStudentsToolbar extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: AppTouch.min),
                 child: Row(children: [
                   Icon(s == sort ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
-                      size: AppIconSize.md, color: s == sort ? ctx.colors.primary : ctx.colors.textLight),
+                      size: AppIconSize.md, color: s == sort ? AppAreaScope.of(ctx).mark : ctx.colors.textLight),
                   const SizedBox(width: AppSpace.sm),
                   Expanded(child: Text(s.label, style: AppType.row(ctx))),
                 ]),
@@ -476,36 +722,46 @@ class CourseStudentsToolbar extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (context, box) {
         final labelled = box.maxWidth >= _labelled;
+        Widget act(String key, IconData icon, String label, VoidCallback? onTap, {bool busy = false}) => labelled
+            ? AppButton.secondary(key: ValueKey(key), size: AppButtonSize.sm, icon: icon, label: label, busy: busy, onPressed: busy ? null : onTap)
+            : AppIconButton(key: ValueKey(key), icon: icon, tooltip: label, busy: busy, onPressed: busy ? null : onTap);
         return Row(children: [
-          Expanded(
-            child: AppSearchField(
-              controller: search,
-              hint: 'search_student_by_name_email'.tr,
-              onChanged: onQuery,
-            ),
-          ),
+          Expanded(child: AppSearchField(controller: search, hint: 'search_student_by_name_email'.tr, onChanged: onQuery)),
           const SizedBox(width: AppSpace.xs),
           labelled
-              ? AppPill(
+              ? ClFilterChip(
                   key: const ValueKey('course_students.sort'),
-                  icon: Icons.sort_rounded,
+                  icon: Icons.swap_vert_rounded,
                   label: sort.label,
+                  selected: false,
                   onTap: () => _pickSort(context),
                 )
               : AppIconButton(
                   key: const ValueKey('course_students.sort'),
-                  icon: Icons.sort_rounded,
+                  icon: Icons.swap_vert_rounded,
                   tooltip: '${t('ترتيب', 'Sort')}: ${sort.label}',
                   onPressed: () => _pickSort(context),
                 ),
+          if (onExport != null) ...[
+            const SizedBox(width: AppSpace.xs),
+            act('course_students.export', Icons.file_download_outlined, t('تصدير', 'Export'), onExport),
+          ],
+          if (onCertificate != null) ...[
+            const SizedBox(width: AppSpace.xs),
+            act('course_students.certificate_all', Icons.workspace_premium_outlined, t('شهادة للجميع', 'Certificate to all'), onCertificate, busy: certificateBusy),
+          ],
         ]);
       }),
-      AppSpace.gapSm,
-      AppTabs(
+      const SizedBox(height: AppSpace.xxs),
+      AppHScroll(
         key: const ValueKey('course_students.filter'),
-        items: [for (final f in StudentFilter.values) AppTabItem(f.label, count: countOf(f))],
-        index: StudentFilter.values.indexOf(filter),
-        onChanged: (i) => onFilter(StudentFilter.values[i]),
+        thumbVisibility: false,
+        child: Row(children: [
+          for (final (i, f) in StudentFilter.values.indexed) ...[
+            if (i > 0) const SizedBox(width: AppSpace.xs),
+            ClFilterChip(label: f.label, count: countOf(f), selected: f == filter, onTap: () => onFilter(f)),
+          ],
+        ]),
       ),
     ]);
   }
@@ -523,37 +779,45 @@ class CourseStudentsSelectionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Material(
-      color: c.cardBg,
-      elevation: 0,
-      child: Container(
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
-        padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.xs),
-        child: Row(children: [
-          AppIconButton(
-            key: const ValueKey('course_students.selection.clear'),
-            icon: Icons.close_rounded,
-            tooltip: t('إلغاء التحديد', 'Clear selection'),
-            onPressed: onClear,
+    final set = AppAreaScope.of(context);
+    return Center(
+      heightFactor: 1,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.sm),
+        child: Material(
+          color: set.heroStops.last,
+          elevation: AppSpace.xs,
+          borderRadius: BorderRadius.circular(AppRadius.cardWide),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.xs, AppSpace.xs, AppSpace.xs),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(
+                child: Text(
+                  countText(count, ar1: 'طالب واحد محدد', ar2: 'طالبان محددان', arFew: '{n} طلاب محددون', arMany: '{n} طالبًا محددًا',
+                      en1: '1 selected', en: '{n} selected'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.bodyStrong(context).copyWith(color: c.onHero),
+                ),
+              ),
+              if (canNudge) ...[
+                AppSpace.gapSm,
+                ClSunPill(
+                  key: const ValueKey('course_students.selection.nudge'),
+                  label: t('تذكيرهم', 'Nudge'),
+                  icon: Icons.notifications_none_rounded,
+                  onPressed: onNudge,
+                ),
+              ],
+              IconButton(
+                key: const ValueKey('course_students.selection.clear'),
+                icon: Icon(Icons.close_rounded, color: c.onHero),
+                tooltip: t('إلغاء التحديد', 'Clear selection'),
+                onPressed: onClear,
+              ),
+            ]),
           ),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(
-            child: Text(
-              countText(count, ar1: 'طالب واحد محدد', ar2: 'طالبان محددان', arFew: '{n} طلاب محددون', arMany: '{n} طالبًا محددًا',
-                  en1: '1 selected', en: '{n} selected'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppType.bodyStrong(context),
-            ),
-          ),
-          if (canNudge)
-            AppButton.primary(
-              key: const ValueKey('course_students.selection.nudge'),
-              label: t('تذكير', 'Nudge'),
-              icon: Icons.notifications_active_outlined,
-              onPressed: onNudge,
-            ),
-        ]),
+        ),
       ),
     );
   }
@@ -592,27 +856,7 @@ class _StudentsSliver extends StatelessWidget {
     }
 
     if (p.students.isEmpty) {
-      final narrowed = p.summary.enrolled > 0 || p.query.isNotEmpty;
-      return SliverFillRemaining(
-        hasScrollBody: false,
-        child: narrowed
-            ? AppEmpty(
-                icon: p.filter == StudentFilter.low ? Icons.verified_rounded : Icons.search_off_rounded,
-                title: p.filter == StudentFilter.low && p.query.isEmpty
-                    ? t('لا أحد متأخر', 'Nobody is behind')
-                    : t('لا يوجد طلاب هنا', 'No students here'),
-                message: p.filter == StudentFilter.low && p.query.isEmpty
-                    ? t('كل الطلاب على المسار. أحسنت!', 'Every student is on track. Nice work!')
-                    : t('جرّب بحثًا آخر أو تصفية أخرى.', 'Try another search or filter.'),
-                actionLabel: p.filter != StudentFilter.all ? t('عرض الكل', 'Show all') : null,
-                onAction: p.filter != StudentFilter.all ? () => p.setFilter(StudentFilter.all) : null,
-              )
-            : AppEmpty(
-                icon: Icons.people_outline_rounded,
-                title: 'no_students'.tr,
-                message: 'no_students_hint'.tr,
-              ),
-      );
+      return SliverFillRemaining(hasScrollBody: false, child: _noStudents(p));
     }
 
     // The list's own width: with the detail panel open beside it the list is narrower than the window.
@@ -654,7 +898,10 @@ class _StudentsSliver extends StatelessWidget {
 
 /// A card wired to the provider and the panel: tap opens the student (or toggles while selecting), long press selects.
 class _StudentTile extends StatelessWidget {
-  const _StudentTile({required this.student, required this.now, required this.onNudge});
+  const _StudentTile({required this.student, required this.now, required this.onNudge, this.onOpen});
+
+  /// Opens the student where there is no detail panel (the course page's tab).
+  final ValueChanged<EnrolledStudent>? onOpen;
 
   final EnrolledStudent student;
   final DateTime now;
@@ -673,8 +920,9 @@ class _StudentTile extends StatelessWidget {
           selecting: p.selecting,
           checked: p.selected.contains(student.id),
           showNudge: p.nudgeEnabled && student.atRisk && student.canNudge,
-          onTap: p.selecting ? () => p.toggleSelected(student.id) : () => EntityNavigator.open(context, ref),
+          onTap: p.selecting ? () => p.toggleSelected(student.id) : () => onOpen != null ? onOpen!(student) : EntityNavigator.open(context, ref),
           onLongPress: p.nudgeEnabled ? () => p.toggleSelected(student.id) : null,
+          onCheck: p.nudgeEnabled ? () => p.toggleSelected(student.id) : null,
           onNudge: () => onNudge(student),
         );
     if (panel == null) return build(false);
@@ -863,7 +1111,7 @@ Color _progressColorOf(BuildContext context, EnrolledStudent student) {
 }
 
 void _showStudentDialog(
-    BuildContext context, EnrolledStudent student, TeacherCourse course, Color color) {
+    BuildContext context, EnrolledStudent student, TeacherCourse course, Color color, {bool profile = false}) {
   final provider = context.read<EnrolledStudentsProvider>();
   showAppDialog<void>(
     context,
@@ -874,6 +1122,17 @@ void _showStudentDialog(
     ),
     actions: [
       Builder(builder: (ctx) => AppButton.ghost(label: 'close'.tr, onPressed: () => Navigator.pop(ctx))),
+      if (profile)
+        Builder(
+          builder: (ctx) => AppButton.primary(
+            key: const ValueKey('course_student.profile'),
+            label: t('ملف الطالب', 'Student profile'),
+            onPressed: () {
+              Navigator.pop(ctx);
+              EntityNavigator.openFullPage(context, EntityRef(EntityKind.student, student.id, label: student.name, imageUrl: student.imageUrl));
+            },
+          ),
+        ),
     ],
   );
 }
@@ -915,7 +1174,7 @@ class _StudentDetailsBody extends StatelessWidget {
               ),
               const SizedBox(height: AppSpace.xxs),
               AppCountUp(
-                '${pct.toStringAsFixed(0)}%',
+                appPercent(pct.round()),
                 style: AppType.figureLarge(context).copyWith(color: appInk(context, color)),
               ),
             ]),

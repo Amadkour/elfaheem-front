@@ -12,6 +12,7 @@ import 'package:flutter_education_app/features/certificates/certificate_requests
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/students/course_student_provider.dart';
 import 'package:flutter_education_app/features/sessions/teacher/students/course_student_screen.dart';
+import 'package:flutter_education_app/design/master_detail/entity_chip.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -99,7 +100,7 @@ void main() {
     expect(find.byKey(const ValueKey('md.message')), findsOneWidget);
   });
 
-  testWidgets('teacher: a certificate request\'s student chip opens the loaded student panel', (t) async {
+  testWidgets('teacher: a certificate request\'s student name opens the loaded student panel', (t) async {
     final api = await _serve(t, {
       'GET /api/v1/teacher/certificate-requests': (o) => [
             {
@@ -116,7 +117,7 @@ void main() {
           ],
     });
     await _pump(t, const CertificateRequestsScreen());
-    await t.tap(find.byKey(const ValueKey('md.cert_request.student.9')));
+    await t.tap(find.widgetWithText(EntityLink, mdStudents.first));
     await _settle(t);
     expect(api.calls.any((c) => c.path.endsWith('/entities/students/100')), isTrue);
     expect(_panel, findsOneWidget);

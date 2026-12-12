@@ -30,7 +30,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/live/room/whiteboard/board_controller.dart';
 import 'package:flutter_education_app/features/live/room/whiteboard/board_protocol.dart' show BoardBackground;
 import 'package:flutter_education_app/features/live/room/whiteboard/board_painter.dart' show boardInkColors;
-import 'package:flutter_education_app/features/live/room/whiteboard/board_toolbar.dart' show boardHandleKey, kBoardDockWideWidth;
+import 'package:flutter_education_app/features/live/room/whiteboard/board_toolbar.dart' show boardHandleKey, boardToolLabel, kBoardDockWideWidth;
 import 'package:flutter_education_app/features/live/room/whiteboard/board_view.dart' show WhiteboardDock, showWhiteboardOptionsSheet;
 import 'package:flutter_education_app/features/live/room/whiteboard/board_stage.dart' show WhiteboardStage;
 import 'package:flutter_education_app/features/notebook/notebook_board.dart';
@@ -40,23 +40,161 @@ import 'package:flutter_education_app/features/notebook/notebook_photos.dart';
 
 /// The tray the tools sit in (`nb-tools`): a soft well, chips wrapping onto a second row when they do not fit.
 class NotebookToolTray extends StatelessWidget {
-  const NotebookToolTray({super.key, required this.children});
+  const NotebookToolTray({super.key, required this.children, this.scroll = false});
 
   final List<Widget> children;
+
+  /// One scrolling row instead of wrapping (a short editor keeps its height for the page).
+  final bool scroll;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(color: context.colors.kit.track, borderRadius: BorderRadius.circular(AppRadius.tile)),
     child: Padding(
       padding: const EdgeInsets.all(AppSpace.xs),
-      child: Wrap(
-        spacing: AppSpace.xs,
-        runSpacing: AppSpace.xxs,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: children,
-      ),
+      child: scroll
+          ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, w) in children.indexed) ...[if (i > 0) const SizedBox(width: AppSpace.xs), w],
+                ],
+              ),
+            )
+          : Wrap(
+              spacing: AppSpace.xs,
+              runSpacing: AppSpace.xxs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: children,
+            ),
     ),
   );
+}
+
+/// The pen page's tray (`nb-tools`, the ref's 027): the three drawing tools as chips, undo, then the ink colours as
+/// rings, and "more" for the room's full dock. Plain values: tests pump it directly.
+class NotebookPenTray extends StatelessWidget {
+  const NotebookPenTray({
+    super.key,
+    required this.tool,
+    required this.colors,
+    required this.colorArgb,
+    required this.canUndo,
+    required this.moreOpen,
+    this.onTool,
+    this.onColor,
+    this.onUndo,
+    this.onMore,
+    this.compact = false,
+  });
+
+  final BoardTool tool;
+
+  /// One scrolling row (a short editor).
+  final bool compact;
+  final List<Color> colors;
+  final int colorArgb;
+  final bool canUndo, moreOpen;
+  final ValueChanged<BoardTool>? onTool;
+  final ValueChanged<Color>? onColor;
+  final VoidCallback? onUndo, onMore;
+
+  static const _tools = [BoardTool.pen, BoardTool.highlighter, BoardTool.eraser];
+
+  /// The first four inks (the ref shows four), with the one in use kept in sight; the rest are in "more".
+  List<Color> get _shown {
+    final first = colors.take(4).toList();
+    final used = colors.where((c) => c.toARGB32() == colorArgb);
+    if (used.isNotEmpty && !first.contains(used.first)) first[3] = used.first;
+    return first;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final divider = SizedBox(
+      height: AppSpace.lg,
+      child: VerticalDivider(width: AppSpace.sm, thickness: AppBorder.hairline, color: c.kit.line),
+    );
+    return NotebookToolTray(
+      scroll: compact,
+      children: [
+        for (final tl in _tools)
+          AppChip(
+            key: ValueKey('nb.pen.${tl.name}'),
+            label: boardToolLabel(tl),
+            selected: tool == tl,
+            onTap: onTool == null ? null : () => onTool!(tl),
+          ),
+        AppIconButton(
+          key: const ValueKey('nb.pen.undo'),
+          icon: Icons.undo_rounded,
+          tooltip: 'nb_pen_undo'.tr,
+          onPressed: canUndo ? onUndo : null,
+        ),
+        divider,
+        for (final col in _shown)
+          _InkSwatch(
+            key: ValueKey('nb.pen.color.${col.toARGB32()}'),
+            color: col,
+            selected: col.toARGB32() == colorArgb,
+            onTap: onColor == null ? null : () => onColor!(col),
+          ),
+        divider,
+        AppIconButton(
+          key: const ValueKey('nb.pen.more'),
+          icon: moreOpen ? Icons.expand_less_rounded : Icons.tune_rounded,
+          tooltip: 'nb_pen_more'.tr,
+          onPressed: onMore,
+        ),
+      ],
+    );
+  }
+}
+
+/// One ink colour: a disc in a ring (the colour in use has the strong ring), a 48 px target.
+class _InkSwatch extends StatelessWidget {
+  const _InkSwatch({super.key, required this.color, required this.selected, this.onTap});
+
+  final Color color;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkResponse(
+        onTap: onTap,
+        radius: (AppTouch.min - AppSpace.sm) / 2,
+        child: SizedBox(
+          width: AppTouch.min - AppSpace.sm,
+          height: AppTouch.min - AppSpace.sm,
+          child: Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected ? c.kit.live.color : c.kit.line,
+                  width: selected ? AppBorder.strong : AppBorder.hairline,
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.xxs),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                  child: const SizedBox.square(dimension: AppSpace.lg),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -126,7 +264,7 @@ class _NotebookTypedEditorState extends State<NotebookTypedEditor> {
   TextStyle _style(BuildContext context) {
     final c = context.colors;
     return switch (widget.kind) {
-      NoteBlockKind.heading => AppType.headline(context).copyWith(color: c.kit.hot),
+      NoteBlockKind.heading => AppType.pageTitle(context).copyWith(color: c.kit.hot),
       NoteBlockKind.equation => AppType.bodyStrong(context).copyWith(color: c.textDark),
       _ => AppType.body(context).copyWith(color: c.textDark),
     };
@@ -250,6 +388,9 @@ class _NotebookPenEditorState extends State<NotebookPenEditor> {
   NoteInk? _sent;
   BoardBackground? _bg;
   bool _keys = false;
+
+  /// The room's full tool dock (select, hand, text, shapes, laser) under the board: off until asked for.
+  bool _more = false;
 
   /// The frames pinned on the board's pages, the one selected, and the one being moved (lifted).
   List<NotePhoto> _photos = const [];
@@ -405,15 +546,37 @@ class _NotebookPenEditorState extends State<NotebookPenEditor> {
     return LayoutBuilder(
       builder: (context, box) {
         final h = box.maxHeight.isFinite ? box.maxHeight : notebookPenFallbackHeight(context);
-        final dockH = notebookDockHeight(box.maxWidth);
+        final dockH = _more ? notebookDockHeight(box.maxWidth) : 0.0;
         final column = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            ListenableBuilder(
+              listenable: Listenable.merge([_c, _c.scene.settled]),
+              builder: (context, _) => NotebookPenTray(
+                tool: _c.tool,
+                colors: boardInkColors(_c.background),
+                colorArgb: _c.colorArgb,
+                canUndo: _c.canUndo,
+                moreOpen: _more,
+                compact: h < 520,
+                onTool: (t) {
+                  _c.setTool(t);
+                  _c.setDrawMode(true);
+                },
+                onColor: (col) => _c.setColor(col.toARGB32()),
+                onUndo: _c.undo,
+                onMore: () => setState(() => _more = !_more),
+              ),
+            ),
+            const SizedBox(height: AppSpace.sm),
             if (widget.showCaption || rail.isNotEmpty)
               NotebookPenRail(caption: widget.showCaption ? widget.caption : null, blocks: rail, onPin: _pin),
             ListenableBuilder(
               listenable: Listenable.merge([_c, _c.scene.settled]),
-              builder: (context, _) => NotebookPageBar(
+              // the ref's pen page has no page bar: it shows once there is a second page, over a video, or on "more"
+              builder: (context, _) => !_more && _c.pageCount < 2 && widget.barLeading.isEmpty && widget.barTrailing.isEmpty
+                  ? const SizedBox.shrink()
+                  : NotebookPageBar(
                 pageIndex: _c.pageIndex,
                 pageCount: _c.pageCount,
                 onPrevious: _c.pageIndex > 0 ? _c.previousPage : null,
@@ -462,15 +625,16 @@ class _NotebookPenEditorState extends State<NotebookPenEditor> {
                       ),
                     ),
                   ),
-                  PositionedDirectional(
-                    start: 0,
-                    end: 0,
-                    bottom: 0,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: AppSpace.xs),
-                      child: Center(child: WhiteboardDock(controller: _c, wide: box.maxWidth >= kBoardDockWideWidth)),
+                  if (_more)
+                    PositionedDirectional(
+                      start: 0,
+                      end: 0,
+                      bottom: 0,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: AppSpace.xs),
+                        child: Center(child: WhiteboardDock(controller: _c, wide: box.maxWidth >= kBoardDockWideWidth)),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),

@@ -62,7 +62,7 @@ Future<String?> certAskText(BuildContext context,
       final c = ctx.colors;
       return StatefulBuilder(builder: (ctx, set) {
         final ok = !required || ctrl.text.trim().isNotEmpty;
-        return AlertDialog(
+        return AppAlertDialog(
           title: Text(title, style: AppType.section(ctx)),
           content: SizedBox(
             width: 420,
@@ -72,6 +72,7 @@ Future<String?> certAskText(BuildContext context,
                 controller: ctrl,
                 autofocus: true,
                 maxLength: 255,
+                buildCounter: appFieldCounter,
                 onChanged: (_) => set(() {}),
                 onSubmitted: (v) {
                   if (!required || v.trim().isNotEmpty) Navigator.pop(ctx, v.trim());

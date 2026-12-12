@@ -44,7 +44,7 @@ import 'package:flutter_education_app/features/profile/update_account_widget.dar
 import 'package:flutter_education_app/features/profile/public_profile/public_profile.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_view.dart';
 import 'package:flutter_education_app/design/app_header.dart' show AppHeader;
-import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroScroll, T2Scope;
 import 'package:flutter_education_app/features/profile/teacher/t3_public_panel.dart';
 
 /// True when the signed-in person is [username] (a confirmed name): their link opens the owner's page.
@@ -173,15 +173,15 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     }
   }
 
-  Future<void> _save({bool? isPublic, Map<String, bool>? fields}) async {
+  Future<void> _save({bool? isPublic, Map<String, bool>? fields, bool? landingCard}) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final m = await PublicProfileApi.save(isPublic: isPublic, fields: fields);
+      final m = await PublicProfileApi.save(isPublic: isPublic, fields: fields, landingCard: landingCard);
       if (mounted && m != null) setState(() => _mine = m);
     } catch (e) {
       // 403 personal_off (UX v3 phase 3): the fix turns the personal account on, then publishes again
-      if (mounted) showAppError(context, e, text: ApiException.from(e).message, onRetry: () => _save(isPublic: isPublic, fields: fields));
+      if (mounted) showAppError(context, e, text: ApiException.from(e).message, onRetry: () => _save(isPublic: isPublic, fields: fields, landingCard: landingCard));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -241,6 +241,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     // profile and Share on it; the page as visitors see it scrolls under it
     if (context.read<MyAuthProvider>().isTeacher) {
       final teacherView = PublicProfileView(
+        embedded: true,
         result: result,
         onRetry: _load,
         onOpenCourse: (c) {
@@ -250,22 +251,25 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         onOpenCourseId: (id) => AppNavigator.openCourse(id),
         ownerPanel: m == null
             ? null
-            : T3PublicLinksCard(
-                link: m.link != null && m.live ? m.link : null,
-                onDocuments: _documents(),
-                onAccount: () => Navigator.of(context).pushNamed('/profile'),
-              ),
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                if (m.landingCard != null) ...[
+                  ProfileLandingCard(value: m.landingCard!, onChanged: _busy ? null : (v) => _save(landingCard: v)),
+                  AppSpace.gapMd,
+                ],
+                T3PublicLinksCard(
+                  link: m.link != null && m.live ? m.link : null,
+                  onDocuments: _documents(),
+                  onAccount: () => Navigator.of(context).pushNamed('/profile'),
+                ),
+              ]),
       );
       return T2Scope(
         child: BasePage(
           key: const ValueKey(kMyProfileFeatureKey),
           enableFooterWidget: false,
           appBar: AppHeader(title: 't2_pub_title'.tr),
-          child: NestedScrollView(
-            headerSliverBuilder: (context, _) => [
-              SliverToBoxAdapter(
-                child: AppHero(
-                  overlap: false,
+          child: T2HeroScroll(
+            hero: AppHero(
                   wipe: false,
                   title: 't2_pub_headline'.tr,
                   subtitle: 't2_pub_sub'.tr,
@@ -273,7 +277,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   bottom: m == null
                       ? Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: AppButton.primary(label: t('تعديل الملف', 'Edit profile'), icon: Icons.edit_outlined, onPressed: _edit),
+                          child: AppButton.primary(label: t('تعديل الملف', 'Edit profile'), glyph: 'edit', onPressed: _edit),
                         )
                       : T3PublicHeroPanel(
                           isPublic: m.isPublic,
@@ -290,9 +294,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                           onShare: share,
                         ),
                 ),
-              ),
-            ],
-            body: teacherView,
+            children: [teacherView],
           ),
         ),
       );
@@ -301,6 +303,28 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     // see it"), with Edit profile and Share on it; the page as visitors see it, then the who-sees-what panel
     return StudentMyProfileFrame(onEdit: _edit, onShare: share, view: view);
   }
+}
+
+/// A teacher's own choice to stand on the website's home page: a small card with the first name, the subject, the
+/// years of experience and the photo. Off until they turn it on ([MyPublicProfile.landingCard]).
+class ProfileLandingCard extends StatelessWidget {
+  const ProfileLandingCard({super.key, required this.value, this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        child: AppSwitchTile(
+          key: const ValueKey('profile.landing_card'),
+          icon: Icons.web_rounded,
+          title: t('أظهر بطاقتي في الصفحة الرئيسية للموقع', 'Show my card on the home page of the website'),
+          subtitle: t('يظهر للزوار اسمك الأول ومادتك وسنوات خبرتك وصورتك فقط، وذلك بعد توثيق حسابك.',
+              'Visitors see only your first name, subject, years of experience and photo, once your account is verified.'),
+          value: value,
+          onChanged: onChanged,
+        ),
+      );
 }
 
 /// The student's "My public profile" around the page as visitors see it ([view]): the header, then the hero with Edit
@@ -324,7 +348,7 @@ class StudentMyProfileFrame extends StatelessWidget {
               overlap: false,
               wipe: false,
               title: t('ملفي العام', 'My public profile'),
-              subtitle: t('كده بيشوفه اللي معاه رابطك', 'This is how people with your link see it'),
+              subtitle: t('هكذا يراه من لديه رابطك', 'This is how people with your link see it'),
               actions: [
                 Align(
                   alignment: AlignmentDirectional.centerStart,
@@ -333,7 +357,7 @@ class StudentMyProfileFrame extends StatelessWidget {
                       AppButton.hot(
                         key: const ValueKey('profile.my.edit'),
                         label: t('عدّل ملفك', 'Edit profile'),
-                        icon: Icons.edit_outlined,
+                        glyph: 'edit',
                         onPressed: onEdit,
                       ),
                     if (onShare != null)
@@ -359,11 +383,11 @@ class StudentMyProfileFrame extends StatelessWidget {
 String profileSectionLabel(String key) => switch (key) {
       'bio' => t('النبذة', 'About'),
       'stats' => t('الأرقام (الطلاب، الساعات، التقييم…)', 'Figures (students, hours, rating…)'),
-      'courses' => t('الكورسات والأكثر انضماماً', 'Courses and most joined'),
+      'courses' => t('الدورات والأكثر انضماماً', 'Courses and most joined'),
       'growth' => t('نمو الطلاب على 12 شهراً', 'Student growth over 12 months'),
       'reviews' => t('التقييمات', 'Ratings'),
       'learning' => t('ملخص التعلّم (المواظبة، المكتمل، الشهادات)', 'Learning summary (streak, completed, certificates)'),
-      'completed_courses' => t('الكورسات التي أكملتها', 'Courses I completed'),
+      'completed_courses' => t('الدورات التي أكملتها', 'Courses I completed'),
       _ => key,
     };
 
@@ -452,7 +476,7 @@ class ProfileOwnerPanel extends StatelessWidget {
           const SizedBox(height: AppSpace.md),
           Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
             if (onEdit != null)
-              AppButton.primary(label: t('تعديل الملف', 'Edit profile'), icon: Icons.edit_rounded, onPressed: onEdit, size: AppButtonSize.sm),
+              AppButton.primary(label: t('تعديل الملف', 'Edit profile'), glyph: 'edit', onPressed: onEdit, size: AppButtonSize.sm),
             if (onShare != null)
               AppButton.secondary(label: t('مشاركة', 'Share'), icon: Icons.ios_share_rounded, onPressed: onShare, size: AppButtonSize.sm),
             if (onDocuments != null)

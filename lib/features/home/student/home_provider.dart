@@ -13,7 +13,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/base_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
-import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/features/courses/course_filters.dart';
 import 'package:flutter_education_app/features/courses/course_scope.dart' show modeCourseScopeQuery;
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart';
@@ -53,6 +52,10 @@ class InstructorData {
   final int totalStudents;
   final TeacherProfileData? teacher;
 
+  /// 'male' | 'female' from the teacher's card (the student home's list only); null = unknown. It picks the drawn
+  /// face of a teacher without a photo.
+  final String? gender;
+
   const InstructorData({
     this.compositeRate = 0.0,
     this.doctorRate = 0.0,
@@ -61,6 +64,7 @@ class InstructorData {
     this.totalCourses = 0,
     this.totalStudents = 0,
     this.teacher,
+    this.gender,
   });
 
   factory InstructorData.fromJson(Map<String, dynamic> json) {
@@ -74,6 +78,7 @@ class InstructorData {
       materialRate: (json['material_rate'] as num?)?.toDouble() ?? 0.0,
       totalCourses: (json['total_courses'] as num?)?.toInt() ?? 0,
       totalStudents: (json['total_students'] as num?)?.toInt() ?? 0,
+      gender: json['gender'] is String ? json['gender'] as String : null,
     );
   }
 }
@@ -125,18 +130,9 @@ class HomeProvider extends BaseProvider {
   );
 
   List<CourseModel> myCourses=[];
+  /// The catalogue's other courses (the search's suggestions, a guest's "Courses for your grade"); the home's filtered
+  /// strip moved to the Explore page (the owner, v11 P5).
   List<CourseModel> otherCourses=[];
-
-  /// How many "Other courses" there are for [homeFilters] (the strip shows the first few).
-  int otherCoursesTotal = 0;
-
-  /// The course filter bar's value on the home (D-1326): what the server applied to [otherCourses] (the dashboard's
-  /// `applied_filters`, or the last bar change).
-  CourseFilters homeFilters = CourseFilters.empty;
-
-  /// A bar change is loading (GET /courses).
-  bool filtering = false;
-  int _filterSeq = 0;
   List<CategoryModel> categories=[];
   List<InstructorData> instructors = [];
 
@@ -175,8 +171,6 @@ class HomeProvider extends BaseProvider {
     // the home's filters ride on the same call (D-1326): the remembered ones, else (a signed-in student with nothing
     // remembered) `level=profile` = the study profile's level; nothing with the kill switch courses.filters
     final start = await _filterStart();
-    _filterSeq++; // a bar change still loading is older than this answer
-    filtering = false;
     final query = <String, dynamic>{
       // the mode's side; a guest has none (no token at all → the server answers with the public catalogue)
       if (!GuestState.active) ...modeCourseScopeQuery(),
@@ -229,12 +223,6 @@ class HomeProvider extends BaseProvider {
 
     myCourses = asMapList(result['enrolled_courses']).map(CourseModel.fromJson).toList();
     otherCourses = asMapList(result['other_courses']).map(CourseModel.fromJson).toList();
-    otherCoursesTotal = (result['other_courses_total'] as num?)?.toInt() ?? otherCourses.length;
-    // the bar starts from what the server applied (an older server applies nothing: the bar starts empty)
-    final applied = result['applied_filters'];
-    homeFilters = applied is Map
-        ? CourseFilters.fromQuery(Map<String, dynamic>.from(applied)).withAreaNamesFrom(start.filters ?? CourseFilters.empty)
-        : CourseFilters.empty;
     // the study profile's level, so the explorer starts from it without opening the study page
     final level = result['study_level'];
     if (level is Map) {
@@ -266,41 +254,4 @@ class HomeProvider extends BaseProvider {
       return (filters: null, level: false);
     }
   }
-
-  /// A bar change on the home (D-1326): GET /courses with the filters (the mode's side), the enrolled courses left
-  /// out, the first [_stripSize] shown and the server's total as the count. The dashboard is not reloaded.
-  Future<void> applyHomeFilters(CourseFilters f) async {
-    final seq = ++_filterSeq;
-    homeFilters = f;
-    filtering = true;
-    notifyListeners();
-    final mine = {for (final c in myCourses) c.id};
-    try {
-      final r = await api.get(
-        '/api/v1/courses',
-        queryParams: {
-          'limit': 12,
-          if (!GuestState.active) ...modeCourseScopeQuery(),
-          ...f.toQuery(),
-        },
-        auth: !GuestState.active,
-      );
-      if (seq != _filterSeq) return;
-      final items = r is Map && r['items'] is List ? (r['items'] as List).whereType<Map<String, dynamic>>().toList() : const <Map<String, dynamic>>[];
-      final courses = items.map(CourseModel.fromJson).toList();
-      final kept = [for (final c in courses) if (!mine.contains(c.id)) c];
-      final total = r is Map ? (r['total'] as num?)?.toInt() : null;
-      otherCourses = kept.take(_stripSize).toList();
-      // the server's total counts the enrolled courses too: the ones this page had are taken off
-      otherCoursesTotal = total == null ? kept.length : (total - (courses.length - kept.length)).clamp(kept.length, total);
-    } catch (e) {
-      if (seq != _filterSeq) return;
-      showAppNotice(ApiException.from(e).message, error: true); // the strip keeps what it showed
-    }
-    filtering = false;
-    notifyListeners();
-  }
-
-  /// How many courses the home's strip shows (the server's OTHER_COURSES).
-  static const _stripSize = 6;
 }

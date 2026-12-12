@@ -394,7 +394,7 @@ const _actions = ['view', 'insert', 'update', 'delete'];
 
 Future<void> _permissions(BuildContext context, OrgMembersProvider p, Map<String, dynamic> row) async {
   final modLabel = {
-    'courses': t('الكورسات', 'Courses'),
+    'courses': t('الدورات', 'Courses'),
     'students': t('الطلاب', 'Students'),
     'teachers': t('المدرسون', 'Teachers'),
     'staff': t('الهيئة المعاونة', 'Staff'),
@@ -426,7 +426,7 @@ Future<void> _permissions(BuildContext context, OrgMembersProvider p, Map<String
                   Wrap(spacing: AppSpace.xs, children: [
                     for (final a in _actions)
                       FilterChip(
-                        label: Text(actLabel[a]!, style: AppType.label(context).copyWith(color: context.colors.textDark)),
+                        label: Text(actLabel[a]!),
                         selected: cur[m]!.contains(a),
                         onSelected: (on) => set(() {
                           if (on) {

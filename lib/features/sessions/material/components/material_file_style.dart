@@ -5,6 +5,7 @@
 // extra icon package. The extension comes from SessionMaterialModel.fileExtension.
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/theme/app_theme.dart' show AppTheme;
 
 class MaterialFileStyle {
   final String label; // shown in the type pill
@@ -32,7 +33,7 @@ class MaterialFileStyle {
   static const csv = MaterialFileStyle(
     label: 'CSV',
     badge: 'CSV',
-    color: Color(0xFF00897B),
+    color: AppTheme.success,
   );
   static const powerPoint = MaterialFileStyle(
     label: 'PowerPoint',

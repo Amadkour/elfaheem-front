@@ -2,6 +2,8 @@
 // parsers: a missing field is a default, never a crash.
 library;
 
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show currencySymbolFor;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/champions/champions_models.dart' show HomeChampion, championsUtc;
@@ -39,11 +41,11 @@ String normalizeCouponCode(String raw) => raw.replaceAll(RegExp(r'\s+'), '').toU
 /// The code alphabet (no look-alike letters, CONTRACT §7): 10 characters.
 final RegExp kCouponCodeShape = RegExp(r'^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$');
 
-/// An amount in major units: `30`, `12.50`.
+/// An amount in major units: `30`, `12.50`. Display only: the person's digits.
 String rewardsMoney(double v, [String? currency]) {
-  final n = v == v.truncateToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+  final n = appNumber(v, decimals: v == v.truncateToDouble() ? 0 : 2);
   final c = (currency ?? '').trim();
-  return c.isEmpty ? n : '$n $c';
+  return c.isEmpty ? n : '$n ${currencySymbolFor(c)}';
 }
 
 class Coupon {
@@ -117,6 +119,10 @@ class Coupon {
     if (status == 'active' && (expiresAt == null || expiresAt!.isAfter(nowUtc))) return 'active';
     return 'expired';
   }
+
+  /// The ticket stub's big figure ("15 %" / "50 SAR") and its word under it ("off").
+  String get stubValue => kind == 'percent' ? '${rewardsMoney(value)}${t('٪', ' %')}' : rewardsMoney(value, currency);
+  String get stubWord => t('خصم', 'off');
 
   /// "30 % off (up to 300 EGP)" / "50 EGP off".
   String get valueText {
@@ -256,7 +262,11 @@ class SharesInfo {
 
 /// GET /me/rewards.
 class MyRewards {
-  const MyRewards({this.couponsOn = true, this.referralOn = true, this.coupons = const [], this.wins = const [], this.referral, this.shares});
+  const MyRewards({this.couponsOn = true, this.referralOn = true, this.coupons = const [], this.wins = const [], this.referral, this.shares, this.savedAmount, this.savedCurrency});
+
+  /// What my used coupons took off so far; null with several currencies or an older server.
+  final double? savedAmount;
+  final String? savedCurrency;
 
   final bool couponsOn, referralOn;
   final List<Coupon> coupons;
@@ -274,6 +284,8 @@ class MyRewards {
       wins: [for (final e in _l(j['wins'])) ?HomeChampion.maybe(e)],
       referral: ReferralInfo.maybe(j['referral']),
       shares: SharesInfo.maybe(j['shares']),
+      savedAmount: (j['saved_amount'] as num?)?.toDouble(),
+      savedCurrency: j['saved_currency'] as String?,
     );
   }
 }

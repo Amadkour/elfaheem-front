@@ -15,6 +15,7 @@ import 'package:flutter_education_app/features/admin/admin_devices_page.dart';
 import 'package:flutter_education_app/features/admin/admin_parent_link_settings_page.dart';
 import 'package:flutter_education_app/features/admin/admin_parent_requests_page.dart';
 import 'package:flutter_education_app/features/admin/admin_required_documents_page.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/features/admin/admin_send_message_page.dart';
 import 'package:flutter_education_app/features/admin/admin_username_stats.dart';
 import 'package:flutter_education_app/features/ads/ads_pages.dart';
@@ -220,7 +221,7 @@ void main() {
       // the save bar shows only once something changed (SupPlatform's sticky "unsaved changes" bar)
       final save = find.byKey(const ValueKey('sup.save_bar.save'));
       expect(save, findsNothing);
-      final sw = find.descendant(of: find.byKey(const ValueKey('auth.login.username')), matching: find.byType(AppSwitch)).first;
+      final sw = find.byKey(const ValueKey('auth.login.username'));
       await t.ensureVisible(sw);
       await t.pump();
       await t.tap(sw);
@@ -266,6 +267,8 @@ void main() {
         'GET /api/v1/admin/parent-link/requests/1': (_) => const FakeResponse(500, {'detail': 'boom'}),
       });
       await pumpPage(t, const AdminParentRequestsPage());
+      t.view.physicalSize = const Size(1400, 2600); // the side panel stands under the hero
+      await t.pump(const Duration(milliseconds: 300));
       // the row (the parent's name); the student is a link of its own (D-290)
       await t.tap(find.textContaining('عبد الرحمن').first);
       for (var i = 0; i < 12; i++) {
@@ -286,7 +289,9 @@ void main() {
 
     testWidgets('send message: shows how many people it will reach', (t) async {
       await pumpPage(t, const AdminSendMessagePage());
-      expect(find.textContaining('1204'), findsWidgets);
+      t.view.physicalSize = const Size(1400, 2600); // the send card stands under the form
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining(appNumber(1204)), findsWidgets);
     });
   });
 }

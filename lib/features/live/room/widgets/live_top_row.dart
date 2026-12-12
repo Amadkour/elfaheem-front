@@ -27,7 +27,7 @@
 // into the ⋮ menu (board title, "You can draw", network, lock, board options, minimize, full view, the presenter's
 // page arrows, Stop), and only the LIVE time, the recording control and the page number never leave the row. If
 // even those do not fit (an absurd text scale on a 320 px phone), the line is drawn a little smaller — it never
-// wraps, never scrolls and never overflows. Every tappable piece is a 48 px target; the visual chips are 40 px.
+// wraps, never scrolls and never overflows. Every tappable piece is a 48 px target; the visual chips are 34 px.
 //
 // Full view ([LiveTopRow.onFocus], shown while something fills the stage, D-108): room.dart draws only the shared
 // content; a tap on it slides this row in over the top (with the bar at the bottom), where the full view button
@@ -41,6 +41,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
+import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/live/live_rec_signal.dart' show LiveRemoteRecState;
 import 'package:flutter_education_app/features/live/live_time_limit.dart' show LiveLimitTone, LiveTimeLimit;
@@ -228,7 +229,18 @@ class LiveTopRow extends StatelessWidget {
     this.onPeople,
     this.waitingCount = 0,
     this.onWaiting,
+    this.classroom = false,
+    this.title,
   });
+
+  /// Tea1Live's order, over the room's frame: live · recording (with its pause / stop beside it) · lock | the class's
+  /// name · people · waiting. Everything the design does not draw (board options, Stop presenting, Full view,
+  /// Minimize) is in ⋮, and a phone puts "N waiting" on a line of its own. False (full view, a meeting's overlay): the
+  /// row floats over the content and keeps its D-108 pieces.
+  final bool classroom;
+
+  /// The class's name, on a wide row.
+  final String? title;
 
   /// The host's head count pill (T1, Tea1Live): people in the room, opens the participants panel. Null hides it
   /// (students and guests never see a count, D-1950).
@@ -283,6 +295,48 @@ class LiveTopRow extends StatelessWidget {
       // A phone with a status pill beside the clock: the LIVE chip drops its (i) glyph (it stays the info button).
       final crowded = compact && (limit != null || netLowered || locked || board != null);
       final b = board;
+      final waits = waitingCount > 0 && onWaiting != null;
+      // a phone's second line: the weak network and who is waiting
+      final second = classroom && compact && (waits || netLowered);
+      final rec = recording.phase == LiveRecPhase.none
+          ? null
+          : _Item(
+              'rec',
+              _RecordControl(rec: recording, compact: compact && !classroom, pulse: pulse, inline: classroom),
+              fallback: compact && !classroom ? null : _RecordControl(rec: recording, compact: true, pulse: pulse),
+              group: classroom ? _Group.start : _Group.end,
+              foldAt: 90,
+              pinned: true,
+            );
+      final people = peopleCount == null
+          ? null
+          : _Item(
+              'people',
+              _PeopleChip(count: peopleCount!, onTap: onPeople, compact: compact),
+              fallback: compact ? null : _PeopleChip(count: peopleCount!, onTap: onPeople, compact: true),
+              group: classroom ? _Group.end : _Group.start,
+              foldAt: 22,
+              hideAt: classroom ? 80 : 40,
+              menu: [
+                _MenuEntry('live_room.top_more.people', Icons.people_alt_outlined, t('المشاركون', 'Participants'), onTap: onPeople),
+              ],
+            );
+      final lobby = onWaiting == null || (second && waits)
+          ? null
+          : _Item(
+              'waiting',
+              _WaitingChip(count: waitingCount, onTap: onWaiting!, compact: compact),
+              fallback: compact ? null : _WaitingChip(count: waitingCount, onTap: onWaiting!, compact: true),
+              group: classroom ? _Group.end : _Group.start,
+              foldAt: 30,
+              hideAt: 70,
+              menuOnly: waitingCount <= 0,
+              menu: [
+                _MenuEntry('live_room.top_more.waiting', Icons.meeting_room_outlined,
+                    waitingCount > 0 ? _WaitingChip.text(waitingCount) : t('غرفة الانتظار', 'Lobby'),
+                    onTap: onWaiting, color: waitingCount > 0 ? LivePalette.warning : null),
+              ],
+            );
       final items = <_Item>[
         // ── start ──
         if (liveFor != null)
@@ -295,29 +349,7 @@ class LiveTopRow extends StatelessWidget {
           )
         else if (onInfo != null)
           _Item('info', _InfoButton(onTap: onInfo!), pinned: true),
-        if (peopleCount != null)
-          _Item(
-            'people',
-            _PeopleChip(count: peopleCount!, onTap: onPeople, compact: compact),
-            fallback: compact ? null : _PeopleChip(count: peopleCount!, onTap: onPeople, compact: true),
-            foldAt: 22,
-            hideAt: 40,
-            menu: [
-              _MenuEntry('live_room.top_more.people', Icons.people_alt_outlined, t('المشاركون', 'Participants'), onTap: onPeople),
-            ],
-          ),
-        if (waitingCount > 0 && onWaiting != null)
-          _Item(
-            'waiting',
-            _WaitingChip(count: waitingCount, onTap: onWaiting!, compact: compact),
-            fallback: compact ? null : _WaitingChip(count: waitingCount, onTap: onWaiting!, compact: true),
-            foldAt: 30,
-            hideAt: 70,
-            menu: [
-              _MenuEntry('live_room.top_more.waiting', Icons.meeting_room_outlined, _WaitingChip.text(waitingCount),
-                  onTap: onWaiting, color: LivePalette.warning),
-            ],
-          ),
+        if (classroom) ?rec else ...[?people, ?lobby],
         if (limit != null)
           _Item(
             'limit',
@@ -338,18 +370,6 @@ class LiveTopRow extends StatelessWidget {
                     onTap: limit!.busy ? null : limit!.onUpgrade, color: LivePalette.warning),
             ],
           ),
-        if (netLowered)
-          _Item(
-            'net',
-            _NetChip(recovering: netRecovering, compact: compact),
-            fallback: compact ? null : _NetChip(recovering: netRecovering, compact: true),
-            foldAt: 22,
-            hideAt: 30,
-            menu: [
-              _MenuEntry('live_room.top_more.net', netRecovering ? Icons.network_check_rounded : Icons.speed_rounded,
-                  _NetChip.tip(netRecovering), color: LivePalette.warning),
-            ],
-          ),
         if (locked)
           _Item(
             'locked',
@@ -362,8 +382,27 @@ class LiveTopRow extends StatelessWidget {
                   onTap: onLocked, color: LivePalette.warning),
             ],
           ),
+        if (netLowered && !second)
+          _Item(
+            'net',
+            _NetChip(recovering: netRecovering, compact: compact),
+            fallback: compact ? null : _NetChip(recovering: netRecovering, compact: true),
+            foldAt: 22,
+            hideAt: 30,
+            menu: [
+              _MenuEntry('live_room.top_more.net', netRecovering ? Icons.network_check_rounded : Icons.speed_rounded,
+                  _NetChip.tip(netRecovering), color: LivePalette.warning),
+            ],
+          ),
         // ── center: the whiteboard ──
-        if (b != null) ...[
+        if (b != null && classroom && b.canDraw && !b.presenting)
+          _Item(
+            'board_can_draw',
+            _CanDrawChip(compact: compact),
+            hideAt: 20,
+            menu: [_MenuEntry('live_room.top_more.can_draw', Icons.edit_rounded, t('يمكنك الرسم', 'You can draw'), color: LivePalette.success)],
+          ),
+        if (b != null && !classroom) ...[
           _Item('board_title', _BoardTitleChip(title: b.title), group: _Group.center, hideAt: 10),
           if (b.canDraw && !b.presenting)
             _Item(
@@ -397,15 +436,12 @@ class LiveTopRow extends StatelessWidget {
             _Item('board_page', _BoardPageChip(board: b, compact: compact), group: _Group.center, pinned: true),
         ],
         // ── end ──
-        if (recording.phase != LiveRecPhase.none)
-          _Item(
-            'rec',
-            _RecordControl(rec: recording, compact: compact, pulse: pulse),
-            fallback: compact ? null : _RecordControl(rec: recording, compact: true, pulse: pulse),
-            group: _Group.end,
-            foldAt: 90,
-            pinned: true,
-          ),
+        if (classroom) ...[
+          if (!compact && (title ?? '').trim().isNotEmpty) _Item('title', _Title(title!.trim()), group: _Group.end, hideAt: 5),
+          ?people,
+          ?lobby,
+        ] else
+          ?rec,
         if (b != null && b.onOptions != null)
           _Item(
             'board_options',
@@ -417,6 +453,7 @@ class LiveTopRow extends StatelessWidget {
             ),
             group: _Group.end,
             hideAt: 40,
+            menuOnly: classroom,
             menu: [_MenuEntry('live_room.top_more.board_options', Icons.tune_rounded, t('إعدادات السبورة', 'Board options'), onTap: b.onOptions)],
           ),
         if (b != null && b.onStop != null)
@@ -427,6 +464,7 @@ class LiveTopRow extends StatelessWidget {
             group: _Group.end,
             foldAt: 28,
             hideAt: 70,
+            menuOnly: classroom,
             menu: [
               _MenuEntry('live_room.top_more.board_stop', Icons.stop_circle_rounded, t('إيقاف العرض', 'Stop presenting'),
                   onTap: b.onStop, color: LivePalette.danger),
@@ -440,6 +478,7 @@ class LiveTopRow extends StatelessWidget {
             group: _Group.end,
             foldAt: 27,
             hideAt: 55,
+            menuOnly: classroom && !focused,
             pinned: focused, // in full view it is the way out: never in ⋮
             menu: [
               _MenuEntry(
@@ -458,6 +497,7 @@ class LiveTopRow extends StatelessWidget {
             group: _Group.end,
             foldAt: 26,
             hideAt: 50,
+            menuOnly: classroom,
             menu: [
               _MenuEntry('live_room.top_more.minimize', Icons.close_fullscreen_rounded, t('تصغير', 'Minimize'), onTap: onMinimize),
             ],
@@ -468,20 +508,48 @@ class LiveTopRow extends StatelessWidget {
         for (final i in items) ...[i.child, ?i.fallback],
         _MoreButton(fold: fold),
       ];
-      return SizedBox(
+      final row = SizedBox(
         key: const ValueKey('live_room.top_row'),
         height: height,
         child: _FoldRow(
           fold: fold,
           height: height,
-          gap: compact ? 4 : 6,
+          gap: compact ? 4 : (classroom ? 10 : 6),
           groupGap: compact ? 8 : 12,
           textDirection: Directionality.of(context),
           children: children,
         ),
       );
+      if (!second) return row;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          row,
+          Wrap(spacing: AppSpace.xs, children: [
+            if (netLowered) _NetChip(recovering: netRecovering, compact: false),
+            if (waits) _WaitingChip(count: waitingCount, onTap: onWaiting!, compact: false),
+          ]),
+        ],
+      );
     });
   }
+}
+
+/// The class's name (a label).
+class _Title extends StatelessWidget {
+  const _Title(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 340),
+        child: Text(text,
+            key: const ValueKey('live_room.title'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _label(LivePalette.textHigh, size: 15, w: FontWeight.w700)),
+      );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -513,8 +581,12 @@ class _Item {
     this.hideAt = 0,
     this.pinned = false,
     this.menuWhenFolded = false,
+    this.menuOnly = false,
     this.menu = const [],
   });
+
+  /// Never on the row: only a line of ⋮.
+  final bool menuOnly;
 
   final String id;
   final Widget child;
@@ -692,7 +764,7 @@ class _RenderFoldRow extends RenderBox
       k = childAfter(k);
     }
     for (var i = 0; i < stage.length; i++) {
-      stage[i] = 0;
+      stage[i] = items[i].menuOnly ? 2 : 0;
     }
 
     double widthOf(int i) => switch (stage[i]) {
@@ -1032,7 +1104,7 @@ class _BoardPageChip extends StatelessWidget {
       );
 }
 
-/// The presenter's ‹ 2 / 3 › | + Page — one 40 px pill whose buttons are 48 px targets.
+/// The presenter's ‹ 2 / 3 › | + Page — one 34 px pill whose buttons are 48 px targets.
 class _BoardPager extends StatelessWidget {
   const _BoardPager({required this.board, required this.compact});
   final LiveTopBoard board;
@@ -1066,8 +1138,8 @@ class _BoardPager extends StatelessWidget {
       height: 48,
       child: Stack(children: [
         Positioned.fill(
-          top: 4,
-          bottom: 4,
+          top: (48 - _kPill) / 2,
+          bottom: (48 - _kPill) / 2,
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: _chipFill,
@@ -1148,7 +1220,10 @@ TextStyle _label(Color c, {double size = 13, FontWeight w = FontWeight.w800, dou
 
 Color get _chipFill => LivePalette.surfaceHi.withValues(alpha: 0.88);
 
-/// One chip of the row: a 40 px pill (a 40 px circle with an icon alone) inside a 48 px target, hover and press
+/// The visible pill (Tea1Live); its target stays 48.
+const double _kPill = 34;
+
+/// One chip of the row: a 34 px pill (a circle with an icon alone) inside a 48 px target, hover and press
 /// washes, a tooltip, one semantics node.
 class _TopChip extends StatefulWidget {
   const _TopChip({
@@ -1220,7 +1295,7 @@ class _TopChipState extends State<_TopChip> {
     final content = <Widget>[
       if (w.lead != null) w.lead!,
       if (w.lead != null && (w.icon != null || w.label != null || w.parts != null)) SizedBox(width: inner),
-      if (w.icon != null) Icon(w.icon, size: 18, color: ink),
+      if (w.icon != null) Icon(w.icon, size: 16, color: ink),
       if (w.icon != null && (w.label != null || w.parts != null)) SizedBox(width: inner),
       if (w.parts != null) ...w.parts!,
       // No Flexible: the row lays every chip out at its natural width and folds what does not fit (D-108).
@@ -1229,8 +1304,8 @@ class _TopChipState extends State<_TopChip> {
     ];
     final chip = AnimatedContainer(
       duration: const Duration(milliseconds: 140),
-      height: 40,
-      width: iconOnly ? 40 : null,
+      height: _kPill,
+      width: iconOnly ? _kPill : null,
       padding: iconOnly ? null : EdgeInsets.symmetric(horizontal: w.dense ? 10 : 13),
       decoration: BoxDecoration(
         color: fill,
@@ -1345,7 +1420,7 @@ class _LiveChip extends StatelessWidget {
         _Dot(color: LivePalette.textHigh, size: 8),
         SizedBox(width: compact ? 6 : 8),
         if (!tight) Text(t('مباشر، ', 'Live, '), maxLines: 1, style: _label(LivePalette.textHigh, w: FontWeight.w800)),
-        Text(clock, key: const ValueKey('live_room.live_time'), maxLines: 1, style: _label(LivePalette.textHigh)),
+        Text(appDigits(clock), key: const ValueKey('live_room.live_time'), maxLines: 1, style: _label(LivePalette.textHigh)),
       ],
       onTap: onInfo,
     );
@@ -1502,14 +1577,11 @@ class _LockedChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = LivePalette.warning;
     return _TopChip(
       key: const ValueKey('live_room.locked'),
-      icon: Icons.lock_rounded,
-      label: compact ? null : t('مقفلة', 'Locked'),
+      icon: Icons.lock_outline_rounded,
+      label: compact ? null : t('الغرفة مقفلة', 'Room locked'),
       dense: compact,
-      ink: color,
-      border: color.withValues(alpha: 0.55),
       tooltip: t('الغرفة مقفلة', 'Room locked'),
       onTap: onTap,
     );
@@ -1520,7 +1592,10 @@ enum _RecAction { pause, resume, stop }
 
 /// The recording control (see the header).
 class _RecordControl extends StatelessWidget {
-  const _RecordControl({required this.rec, required this.compact, this.pulse});
+  const _RecordControl({required this.rec, required this.compact, this.pulse, this.inline = false});
+
+  /// Tea1Live: the pause / resume and stop buttons sit in the pill (the menu stays: the time, the upload, the words).
+  final bool inline;
   final LiveTopRecording rec;
   final bool compact;
   final Animation<double>? pulse;
@@ -1580,7 +1655,7 @@ class _RecordControl extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('$_stateText${rec.timed ? ' · ${liveClock(rec.elapsed)}' : ''}',
+                Text('$_stateText${rec.timed ? ' · ${appDigits(liveClock(rec.elapsed))}' : ''}',
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: _label(LivePalette.textHigh, size: 13)),
                 if (rec.detail != null)
                   Text(rec.detail!, maxLines: 1, overflow: TextOverflow.ellipsis, style: _label(LivePalette.textSoft, size: 11.5, w: FontWeight.w600)),
@@ -1618,7 +1693,7 @@ class _RecordControl extends StatelessWidget {
     final danger = LivePalette.danger;
     final amber = LivePalette.warning;
     final chevron = Icon(Icons.expand_more_rounded, size: 18, color: LivePalette.ink(0.8));
-    final clock = Text(liveClock(r.elapsed), maxLines: 1, style: _label(LivePalette.textHigh));
+    final clock = Text(appDigits(liveClock(r.elapsed)), maxLines: 1, style: _label(LivePalette.textHigh));
     switch (r.phase) {
       case LiveRecPhase.none:
         return const SizedBox.shrink();
@@ -1658,6 +1733,27 @@ class _RecordControl extends StatelessWidget {
       case LiveRecPhase.paused:
         final paused = r.phase == LiveRecPhase.paused;
         final c = paused ? amber : danger;
+        if (inline) {
+          final soft = Color.alphaBlend(LivePalette.ink(0.35), c);
+          return _TopChip(
+            key: const ValueKey('live_room.rec_control'),
+            lead: r.busy ? _spinner(c) : _PulseDot(color: c, pulse: paused ? null : pulse),
+            label: paused ? t('متوقف', 'Paused') : t('تسجيل', 'Recording'),
+            ink: soft,
+            trail: r.hasMenu && !r.busy
+                ? Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (!paused && r.onPause != null) _RecDisc(id: 'pause', icon: Icons.pause_rounded, ink: soft, onTap: r.onPause!),
+                    if (paused && r.onResume != null)
+                      _RecDisc(id: 'resume', icon: Icons.play_arrow_rounded, ink: soft, onTap: r.onResume!),
+                    if (r.onStop != null) _RecDisc(id: 'stop', icon: Icons.stop_rounded, ink: soft, onTap: r.onStop!),
+                  ])
+                : null,
+            tooltip: '$_stateText · ${appDigits(liveClock(r.elapsed))}',
+            fill: Color.alphaBlend(c.withValues(alpha: 0.16), _chipFill),
+            border: c.withValues(alpha: 0.4),
+            onTapAnchor: r.hasMenu && !r.busy ? _openMenu : null,
+          );
+        }
         return _TopChip(
           key: const ValueKey('live_room.rec_control'),
           lead: r.busy ? _spinner(c) : (paused ? Icon(Icons.pause_rounded, size: 18, color: c) : _PulseDot(color: c, pulse: pulse)),
@@ -1703,4 +1799,32 @@ class _RecordControl extends StatelessWidget {
         );
     }
   }
+}
+
+/// A round button inside the recording pill.
+class _RecDisc extends StatelessWidget {
+  const _RecDisc({required this.id, required this.icon, required this.ink, required this.onTap});
+  final String id;
+  final IconData icon;
+  final Color ink;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        key: ValueKey('live_room.rec_inline.$id'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: AppSpace.xl,
+          height: _kPill,
+          child: Center(
+            child: Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: LivePalette.ink(0.14)),
+              child: Icon(icon, size: 14, color: ink),
+            ),
+          ),
+        ),
+      );
 }

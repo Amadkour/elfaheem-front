@@ -20,13 +20,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/context_switcher.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
+import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRole;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/profile/sd_area.dart' show SdHeroColumn;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult;
 import 'package:flutter_education_app/features/rag/rag_chat.dart' show kRagPageMaxWidth, ragGutter, ragParseUtc;
 import 'package:flutter_education_app/features/rag/rag_learning.dart';
@@ -423,7 +426,7 @@ class ModelVersionTile extends StatelessWidget {
           const SizedBox(height: AppSpace.xs),
           Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 6, children: [
             if (onRollback != null)
-              TextButton.icon(onPressed: busy ? null : onRollback, icon: const Icon(Icons.undo_rounded, size: 18), label: Text(t('رجوع', 'Rollback'))),
+              TextButton.icon(onPressed: busy ? null : onRollback, icon: const Icon(DirIcons.undo, size: 18), label: Text(t('رجوع', 'Rollback'))),
             if (onPromote != null)
               FilledButton.icon(
                   onPressed: busy ? null : onPromote, icon: const Icon(Icons.rocket_launch_outlined, size: 18), label: Text(t('اعتماد', 'Promote'))),
@@ -686,7 +689,14 @@ class RagLearningPage extends StatelessWidget {
       appBar: ScreenAppBar(
           title: orgId == null ? t('التعلّم من الملاحظات', 'Learning from feedback') : t('تعلّم مساعد المؤسسة', 'Organization assistant learning'),
           actions: [if (orgId != null) const ContextExitButton()]),
-      child: ParentComponent(featureKey: 'rag.learning', child: RagLearningBody(orgId: orgId, api: api)),
+      child: AppAreaScope.role(
+        role: admRole(context),
+        child: SdHeroColumn(
+          title: orgId == null ? t('التعلّم من الملاحظات', 'Learning from feedback') : t('تعلّم مساعد المؤسسة', 'Organization assistant learning'),
+          subtitle: t('اقتراحات ومؤشرات من تقييمات المستخدمين', 'Suggestions and figures from what people rate'),
+          child: ParentComponent(featureKey: 'rag.learning', child: RagLearningBody(orgId: orgId, api: api)),
+        ),
+      ),
     );
   }
 }

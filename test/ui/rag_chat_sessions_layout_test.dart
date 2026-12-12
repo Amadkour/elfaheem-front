@@ -98,7 +98,7 @@ void main() {
   testWidgets('the thumbs-down comment sheet body, and the rename dialog', (tester) async {
     await expectNoLayoutErrors(tester, () => const Align(alignment: Alignment.bottomCenter, child: RagRatingCommentSheet()));
     await expectNoLayoutErrors(tester, () => const Align(alignment: Alignment.bottomCenter, child: RagRatingCommentSheet(reasons: false)));
-    await expectNoLayoutErrors(tester, () => RagRenameDialog(title: _longEn), scaffold: false);
+    await expectNoLayoutErrors(tester, () => RagRenameDialog(title: _longEn));
   });
 
   testWidgets('the comment sheet pops the typed comment, Skip pops an empty one (Track F: with the picked reason)', (tester) async {

@@ -163,9 +163,17 @@ class UpdatePolicy {
     this.overridden = false,
     this.release,
     this.suggestion,
+    this.latestPct,
+    this.blockedPct,
+    this.sessions = 0,
   });
 
   final String platform;
+
+  /// Optional (the server may not send it yet, see need_sup2.md): the share of devices on the latest build, the
+  /// share blocked until they update, and the devices counted.
+  final double? latestPct, blockedPct;
+  final int sessions;
 
   /// versions (app_versions rows) · releases (desktop: the live release, or the admin's override)
   final String kind;
@@ -196,6 +204,9 @@ class UpdatePolicy {
       linkOk: m['link_ok'] == true,
       historyCount: m['history_count'] is num ? (m['history_count'] as num).toInt() : 0,
       overridden: m['overridden'] == true,
+      latestPct: m['adoption'] is Map && m['adoption']['latest_pct'] is num ? (m['adoption']['latest_pct'] as num).toDouble() : null,
+      blockedPct: m['adoption'] is Map && m['adoption']['blocked_pct'] is num ? (m['adoption']['blocked_pct'] as num).toDouble() : null,
+      sessions: m['adoption'] is Map && m['adoption']['devices'] is num ? (m['adoption']['devices'] as num).toInt() : 0,
       release: UpdateRelease.fromJson(m['release']),
       suggestion: sug is Map && _s(sug['version']) != null
           ? UpdatePolicyDraft(

@@ -12,6 +12,7 @@ import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_content_page.dart';
+import 'package:flutter_education_app/features/admin/admin_legal_page.dart';
 import 'package:flutter_education_app/features/admin/landing/admin_landing_page.dart';
 import 'package:flutter_education_app/features/admin/landing/landing_admin_api.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_e.dart';
@@ -85,6 +86,8 @@ void main() {
           reviews: o.testimonials.reversed.toList(),
           rateDirty: true,
           listDirty: true,
+          heroDirty: true,
+          content: o.content,
         ),
         onConfirm: () {},
         onCancel: () {},
@@ -97,15 +100,12 @@ void main() {
   testWidgets('site terms sheet', (t) => sheet(
         t,
         'terms_sheet',
-        () => const SupConfirmView(
+        () => SupConfirmView(
           icon: Icons.publish_rounded,
-          title: 'تنشر سياسة الخصوصية، الإصدار 4؟',
+          title: legalPublishTitle('سياسة الخصوصية', '4'),
           message: 'يقرؤه الجميع في التطبيق فورًا، وعلى الموقع عند بنائه التالي.',
-          consequences: [
-            SupConseq('النص الحالي (الإصدار 3) يُستبدل بهذا النص'),
-            SupConseq('سارية منذ ١ ديسمبر ٢٠٢٦', tone: AppTone.info),
-          ],
-          confirmLabel: 'نشر الإصدار 4',
+          consequences: legalPublishConsequences(from: '3', effective: DateTime(2026, 12), keepsHistory: true, affectedUsers: 20581),
+          confirmLabel: legalPublishLabel('4'),
           onConfirm: _noop,
           onCancel: _noop,
         ),

@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -37,8 +38,8 @@ class PhotoBulkReport {
     final parts = [
       _t('تم رفع $uploaded', '$uploaded uploaded'),
       if (failed > 0) _t('تعذّر رفع $failed', '$failed failed'),
-      if (unmatched.isNotEmpty) _t('${unmatched.length} بلا تطابق', '${unmatched.length} matched nobody'),
-      if (ambiguous.isNotEmpty) _t('${ambiguous.length} تشبه أكثر من شخص', '${ambiguous.length} fit several people'),
+      if (unmatched.isNotEmpty) _t(appDigits('${unmatched.length} بلا تطابق'), '${unmatched.length} matched nobody'),
+      if (ambiguous.isNotEmpty) _t(appDigits('${ambiguous.length} تشبه أكثر من شخص'), '${ambiguous.length} fit several people'),
     ];
     return parts.join(' · ');
   }
@@ -170,35 +171,53 @@ class IssuePhotosHeader extends StatelessWidget {
       ),
       const SizedBox(height: AppSpace.md),
       AppCard(
+        variant: AppCardVariant.flat,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
             Expanded(
               child: Text(
-                finished ? _t('كل الصور جاهزة', 'Every photo is ready') : _t('تبقى $left من $total', '$left of $total to go'),
+                finished ? _t('كل الصور جاهزة', 'Every photo is ready') : appDigits(_t('تبقى $left من $total', '$left of $total to go')),
                 style: AppType.section(context),
               ),
             ),
-            Text('$done / $total', style: AppType.row(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
+            Text(appDigits('$done / $total'), style: AppType.row(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
           ]),
           const SizedBox(height: AppSpace.xs),
           ClipRRect(
             borderRadius: AppRadius.chipAll,
-            child: LinearProgressIndicator(value: progress, minHeight: 6, backgroundColor: c.divider, color: finished ? c.success : c.primary),
+            child: LinearProgressIndicator(value: progress, minHeight: 6, backgroundColor: c.divider, color: finished ? c.success : AppAreaScope.of(context).tone.color),
           ),
           const SizedBox(height: AppSpace.md),
-          FilledButton.icon(
-            key: const ValueKey('cert-photos-bulk'),
-            onPressed: busy ? null : onBulk,
-            icon: busy
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.photo_library_outlined, size: AppIconSize.md),
-            label: Text(busy ? _t('جارٍ الرفع…', 'Uploading…') : _t('رفع عدة صور معًا', 'Upload several photos')),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            _t('سمِّ كل ملف باسم الشخص أو رقمه (مثل 1024.jpg). تُوضع الصور وسط إطار الصورة تلقائيًا.',
-                "Name each file after the person's name or number (like 1024.jpg). Photos are centred in the frame automatically."),
-            style: AppType.meta(context),
+          // the reference's drop zone: one dashed area that picks every photo at once
+          CustomPaint(
+            foregroundPainter: _DropBorder(color: c.kit.line, radius: AppRadius.tile),
+            child: Material(
+              color: c.kit.well,
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              child: InkWell(
+                key: const ValueKey('cert-photos-bulk'),
+                borderRadius: BorderRadius.circular(AppRadius.tile),
+                onTap: busy ? null : onBulk,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpace.lg),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    busy
+                        ? const SizedBox(width: AppIconSize.lg, height: AppIconSize.lg, child: CircularProgressIndicator(strokeWidth: 2))
+                        : Icon(Icons.photo_library_outlined, size: AppIconSize.lg, color: c.textMedium),
+                    AppSpace.gapXs,
+                    Text(busy ? _t('جارٍ الرفع…', 'Uploading…') : _t('اسحب كل الصور هنا', 'Drop every photo here'),
+                        style: AppType.section(context), textAlign: TextAlign.center),
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(
+                      _t('سمِّ كل ملف باسم الشخص أو رقمه (مثل 1024.jpg). تُوضع الصور وسط إطار الصورة تلقائيًا.',
+                          "Name each file after the person's name or number (like 1024.jpg). Photos are centred in the frame automatically."),
+                      style: AppType.meta(context),
+                      textAlign: TextAlign.center,
+                    ),
+                  ]),
+                ),
+              ),
+            ),
           ),
           if (report != null) ...[
             const SizedBox(height: AppSpace.sm),
@@ -215,7 +234,32 @@ class IssuePhotosHeader extends StatelessWidget {
   }
 }
 
-/// One person: who, whether their photo is in, the upload action.
+/// A dashed rounded border (the drop zone's).
+class _DropBorder extends CustomPainter {
+  const _DropBorder({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.focus;
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 10) {
+        canvas.drawPath(m.extractPath(d, (d + 6).clamp(0, m.length)), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DropBorder old) => old.color != color || old.radius != radius;
+}
+
+/// One person as a tile (the reference's photo grid): the picture, the name, whether their photo is in, the upload.
 class IssuePhotoRow extends StatelessWidget {
   const IssuePhotoRow({super.key, required this.person, required this.onUpload, this.preview, this.url, this.uploading = false});
 
@@ -229,40 +273,34 @@ class IssuePhotoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final done = preview != null || url != null;
+    final side = AppDashSize.avatar;
     final Widget avatar = preview != null
-        ? ClipOval(child: Image.memory(preview!, width: 44, height: 44, fit: BoxFit.cover, cacheWidth: 132))
-        : AppAvatar(name: person.name.isEmpty ? '?' : person.name, url: person.studentImage ?? url, size: 44);
+        ? ClipRRect(borderRadius: BorderRadius.circular(AppRadius.card), child: Image.memory(preview!, width: side, height: side, fit: BoxFit.cover, cacheWidth: 216))
+        : AppAvatar(name: person.name.isEmpty ? '?' : person.name, url: person.studentImage ?? url, size: side);
     final ids = person.identifiers.where((v) => v.trim().isNotEmpty).toList();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xs),
-      child: AppCard(
-        child: Row(children: [
-          avatar,
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(person.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
-              const SizedBox(height: 2),
-              Text(
-                done ? _t('الصورة جاهزة', 'Photo added') : (ids.isNotEmpty ? ids.first : _t('بحاجة إلى صورة', 'Needs a photo')),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppType.meta(context).copyWith(color: done ? c.success : c.textMedium),
+    return AppCard(
+      variant: AppCardVariant.flat,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        avatar,
+        AppSpace.gapSm,
+        Text(person.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppType.section(context)),
+        const SizedBox(height: AppSpace.xxs),
+        Text(
+          done ? _t('الصورة جاهزة', 'Photo added') : (ids.isNotEmpty ? ids.first : _t('بحاجة إلى صورة', 'Needs a photo')),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: AppType.meta(context).copyWith(color: done ? c.success : c.textMedium),
+        ),
+        AppSpace.gapSm,
+        uploading
+            ? const SizedBox(height: AppTouch.min, child: Center(child: SizedBox(width: AppIconSize.md, height: AppIconSize.md, child: CircularProgressIndicator(strokeWidth: 2.2))))
+            : AppButton.secondary(
+                label: done ? _t('تغيير', 'Replace') : _t('رفع', 'Upload'),
+                expand: true,
+                onPressed: onUpload,
               ),
-            ]),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          SizedBox(
-            height: AppTouch.min,
-            child: uploading
-                ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2)))
-                : OutlinedButton(
-                    onPressed: onUpload,
-                    child: Text(done ? _t('تغيير', 'Replace') : _t('رفع', 'Upload')),
-                  ),
-          ),
-        ]),
-      ),
+      ]),
     );
   }
 }
@@ -372,34 +410,39 @@ class IssuePhotosBody extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: AppWidth.reading.max),
-        child: ListView.builder(
+        child: ListView(
           key: const ValueKey('cert-photos-list'),
           padding: const EdgeInsets.all(AppSpace.md),
-          itemCount: list.length + 1,
-          itemBuilder: (context, i) {
-            if (i == 0) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.md),
-                child: IssuePhotosHeader(
-                  required: photos.required,
-                  total: total,
-                  done: done,
-                  busy: photos.bulkBusy,
-                  report: photos.report,
-                  onBulk: () => unawaited(photos.pickBulk()),
-                ),
-              );
-            }
-            final p = list[i - 1];
-            return IssuePhotoRow(
-              key: ValueKey(p.key),
-              person: p,
-              preview: photos.previews[p.key],
-              url: photos.urls[p.key],
-              uploading: photos.uploading.contains(p.key),
-              onUpload: () => unawaited(photos.pickOne(context, p)),
-            );
-          },
+          children: [
+            IssuePhotosHeader(
+              required: photos.required,
+              total: total,
+              done: done,
+              busy: photos.bulkBusy,
+              report: photos.report,
+              onBulk: () => unawaited(photos.pickBulk()),
+            ),
+            AppSpace.gapMd,
+            // two tiles on a phone, four on a wide window
+            LayoutBuilder(builder: (context, box) {
+              final cols = box.maxWidth >= AppWidth.strip * 1.5 ? 4 : 2;
+              final w = (box.maxWidth - AppSpace.sm * (cols - 1)) / cols;
+              return Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
+                for (final p in list)
+                  SizedBox(
+                    width: w,
+                    child: IssuePhotoRow(
+                      key: ValueKey(p.key),
+                      person: p,
+                      preview: photos.previews[p.key],
+                      url: photos.urls[p.key],
+                      uploading: photos.uploading.contains(p.key),
+                      onUpload: () => unawaited(photos.pickOne(context, p)),
+                    ),
+                  ),
+              ]);
+            }),
+          ],
         ),
       ),
     );

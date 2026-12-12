@@ -39,6 +39,9 @@ Map<String, dynamic> cfgPlatformSettings({bool canEdit = true, num fee = 500}) =
       },
       'timezone': 'Africa/Cairo',
       'time_format': '12h',
+      'maps_enabled': true,
+      'maps_web_key': '',
+      'map_center': '',
       'currencies': ['EGP', 'SAR', 'USD'],
       'awaiting_fee_review': 2,
       'available_methods': [

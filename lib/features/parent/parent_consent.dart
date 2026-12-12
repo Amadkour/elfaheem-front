@@ -20,6 +20,8 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode, appSheetIsSide;
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/features/parent/pa_kit.dart';
 
 /// The version of the consent text below; sent as `text_version`. Change it with the text.
@@ -74,7 +76,7 @@ class ParentConsentBody extends StatelessWidget {
                     semanticLabel: _t('أوافق على الإقرار أعلاه', 'I agree to the statement above'),
                     onChanged: (v) => onChanged(v ?? false),
                   ),
-                  Expanded(child: Text(_t('أقرّ وأوافق', 'I confirm and agree'), style: AppType.row(context))),
+                  Expanded(child: Text(_t('أقرّ وأوافق', 'I confirm and agree'), style: AppType.row(context).copyWith(fontWeight: FontWeight.w700))),
                 ],
               ),
             ),
@@ -110,54 +112,104 @@ class ParentConsentSheetState extends State<ParentConsentSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PaSheetHead(icon: Icons.shield_outlined, title: _t('موافقة ولي الأمر', 'Parent consent'), subtitle: sub),
+          PaSheetHead(glyph: 'shieldplain', title: _t('موافقة ولي الأمر', 'Parent consent'), subtitle: sub),
           AppSpace.gapMd,
           ParentConsentBody(accepted: _on, onChanged: (v) => setState(() => _on = v)),
           AppSpace.gapMd,
-          AppButtonRow(
-            primary: AppButton.primary(
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            AppButton.primary(
               key: const ValueKey('consent.agree'),
               label: _t('أوافق', 'I agree'),
               onPressed: _on ? () => Navigator.of(context).pop(true) : null,
             ),
-            secondary: [AppButton.secondary(label: _t('إلغاء', 'Cancel'), onPressed: () => Navigator.of(context).pop(false))],
-          ),
+            AppButton.secondary(label: _t('إلغاء', 'Cancel'), onPressed: () => Navigator.of(context).pop(false)),
+          ]),
         ],
       ),
     );
   }
 }
 
+/// Pa2Kids: the consent is a small dialog on a wide window, a bottom sheet on a phone.
+AppSheetMode _place(BuildContext context) => appSheetIsSide(context) ? AppSheetMode.dialog : AppSheetMode.bottom;
+
 /// Ask for the consent (a sheet). True only when the box is ticked and "I agree" is pressed.
 Future<bool> showParentConsentDialog(BuildContext context, {String? childName, String? grade}) async {
-  final r = await showAppSheet<bool>(context, (_) => paRole(ParentConsentSheet(childName: childName, grade: grade)));
+  final r = await showAppSheet<bool>(context, (_) => paRole(ParentConsentSheet(childName: childName, grade: grade)), mode: _place(context));
   return r == true;
 }
 
-/// A child card's "consent needed" line with its action.
+/// A child card's "consent needed" notice (Pa2Kids `.pa-consent`): a dashed box in the grape tone, the shield and one
+/// sentence, the action under it at the start.
 class ConsentNeededNotice extends StatelessWidget {
-  const ConsentNeededNotice({super.key, required this.onGive, this.busy = false});
+  const ConsentNeededNotice({super.key, required this.onGive, this.busy = false, this.childName});
 
   final VoidCallback onGive;
   final bool busy;
 
+  /// The child's first name for the sentence; null = the generic sentence.
+  final String? childName;
+
   @override
   Widget build(BuildContext context) {
-    return AppTile(
-      icon: Icons.lock_outline_rounded,
-      tone: context.colors.kit.accent(AppAccent.grape),
-      title: _t('تنتظر موافقتك', 'Waiting for your consent'),
-      subtitle: _t('دون السن النظامية: نعرض الألعاب والحفظ والنحو بعد موافقتك.',
-          'Under the legal age: games, Quran and grammar show after you consent.'),
-      trailing: AppButton.primary(
-        key: const ValueKey('consent.give'),
-        label: _t('أعطِ الموافقة', 'Give consent'),
-        size: AppButtonSize.sm,
-        busy: busy,
-        onPressed: busy ? null : onGive,
+    final tone = context.colors.kit.accent(AppAccent.grape);
+    final first = childName?.trim().split(' ').first ?? '';
+    return CustomPaint(
+      foregroundPainter: _DashedBox(tone.color, AppRadius.tile),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.sm),
+        decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            KitLineIcon('shieldplain', size: AppIconSize.md, color: tone.ink),
+            AppSpace.gapXs,
+            Expanded(
+              child: Text(
+                first.isEmpty ? 'pa2_consent_notice_generic'.tr : paFmt('pa2_consent_notice', {'name': first}),
+                style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ]),
+          AppSpace.gapXs,
+          AppButton.primary(
+            key: const ValueKey('consent.give'),
+            label: _t('أعطِ الموافقة', 'Give consent'),
+            size: AppButtonSize.sm,
+            busy: busy,
+            onPressed: busy ? null : onGive,
+          ),
+        ]),
       ),
     );
   }
+}
+
+/// The dashed edge of the consent notice.
+class _DashedBox extends CustomPainter {
+  _DashedBox(this.color, this.radius);
+
+  final Color color;
+  final double radius;
+
+  static const double _dash = 6, _gap = 4;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(AppBorder.strong / 2);
+    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.strong;
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += _dash + _gap) {
+        canvas.drawPath(m.extractPath(d, d + _dash), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBox old) => old.color != color || old.radius != radius;
 }
 
 /// True for the 403 `consent_required` a child's games / Quran / grammar route answers (D-1371).
@@ -180,31 +232,26 @@ class ConsentRequiredView extends StatelessWidget {
     final name = childName?.trim() ?? '';
     final first = name.split(' ').first;
     final c = context.colors;
-    return paRole(Center(
+    // `screen=locked`: one roomy card over the hero (PaChildTabPage)
+    return paRole(AppCard(
       key: const ValueKey('consent.required'),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpace.md),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.xxl - AppSpace.xxs),
+      child: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: AppWidth.form.max),
-          child: AppCard(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              AppIconBox(icon: Icons.lock_outline_rounded, size: AppDashSize.disc, tone: c.kit.accent(AppAccent.grape)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+              AppIconBox(glyph: 'lock', size: AppDashSize.disc, tone: c.kit.accent(AppAccent.grape)),
               AppSpace.gapSm,
-              Text(_t('نحتاج موافقتك أول', 'We need your consent first'), textAlign: TextAlign.center, style: AppType.pageTitle(context)),
+              Text('pa2_consent_need_title'.tr, textAlign: TextAlign.center, style: AppType.pageTitle(context)),
               AppSpace.gapXs,
               Text(
-                first.isEmpty
-                    ? _t('هذا الطالب دون السن النظامية، فما نعرض بياناته لولي الأمر إلا بعد موافقته. الموافقة تنسجّل مرة وحدة وتقدر تسحبها متى ما بغيت.',
-                        'This student is under the legal age, so their data is shown to a parent only after the parent consents. You give it once and can withdraw it at any time.')
-                    : _t('$first دون السن النظامية، فما نعرض بياناته لولي الأمر إلا بعد موافقته. الموافقة تنسجّل مرة وحدة وتقدر تسحبها متى ما بغيت.',
-                        '$first is under the legal age, so their data is shown to a parent only after the parent consents. You give it once and can withdraw it at any time.'),
+                first.isEmpty ? 'pa2_consent_need_body_generic'.tr : paFmt('pa2_consent_need_body', {'name': first}),
                 textAlign: TextAlign.center,
                 style: AppType.body(context).copyWith(color: c.textMedium),
               ),
               AppSpace.gapMd,
               AppButton.primary(label: _t('أعطِ الموافقة', 'Give consent'), busy: busy, onPressed: busy ? null : onGive),
             ]),
-          ),
         ),
       ),
     ));
@@ -264,7 +311,7 @@ Future<bool> revokeParentConsentFlow(BuildContext context, int studentId, String
       return false;
     }
     if (!context.mounted) return false;
-    final ok = await showAppSheet<bool>(context, (_) => paRole(ParentRevokeSheet(childName: childName))) == true;
+    final ok = await showAppSheet<bool>(context, (_) => paRole(ParentRevokeSheet(childName: childName)), mode: _place(context)) == true;
     if (!ok) return false;
     await client.delete('/api/v1/parent/children/$studentId/consent');
     showAppNotice(_t('سُحبت موافقتك', 'Your consent was revoked'));
@@ -285,25 +332,24 @@ class ParentRevokeSheet extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(AppSpace.md),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AppIconBox(icon: Icons.warning_amber_rounded, size: AppDashSize.disc, tone: context.colors.kit.error),
+        AppIconBox(icon: Icons.warning_amber_rounded, size: AppDashSize.avatarSm, tone: context.colors.kit.live),
         AppSpace.gapMd,
-        Text(_t('تسحب موافقتك على متابعة $first؟', 'Withdraw your consent to follow $first?'), style: AppType.pageTitle(context)),
+        Text(paFmt('pa2_revoke_title', {'name': first}), style: AppType.pageTitle(context)),
         AppSpace.gapXs,
         Text(
-          _t('ما راح تشوف ألعاب $first وحفظه ونحوه لين توافق مرة ثانية. الربط يبقى مثل ما هو، وتقدر تشوف التقارير والتنبيهات عادي.',
-              "You will not see $first's games, Quran and grammar until you consent again. The link stays, and reports and alerts work as before."),
+          paFmt('pa2_revoke_body', {'name': first}),
           style: AppType.body(context).copyWith(color: context.colors.textMedium),
         ),
         AppSpace.gapMd,
-        AppButtonRow(
-          primary: AppButton.danger(
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          AppButton.danger(
             key: const ValueKey('consent.revoke.confirm'),
             label: _t('اسحب الموافقة', 'Withdraw consent'),
             dangerOutline: true,
             onPressed: () => Navigator.of(context).pop(true),
           ),
-          secondary: [AppButton.secondary(label: _t('تراجع', 'Go back'), onPressed: () => Navigator.of(context).pop(false))],
-        ),
+          AppButton.secondary(label: _t('تراجع', 'Go back'), onPressed: () => Navigator.of(context).pop(false)),
+        ]),
       ]),
     );
   }

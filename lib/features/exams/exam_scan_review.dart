@@ -16,7 +16,6 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asMapList, t;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult;
@@ -31,7 +30,8 @@ import 'package:flutter_education_app/features/exams/paper/scan/omr_scan.dart' s
 import 'package:flutter_education_app/features/exams/paper/scan/omr_scan_section.dart';
 import 'package:flutter_education_app/features/exams/paper/scan/scan_sources.dart';
 import 'package:flutter_education_app/features/exams/paper/scan/scan_upload_view.dart';
-import 'package:flutter_education_app/features/exams/exam_page_width.dart';
+import 'hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// The legacy page image, or — for a bubble-sheet page — the engine's answer that it must be opened in the OMR page
 /// view (409 `omr_page_use_review`; the JSON body of a bytes request arrives as bytes).
@@ -96,7 +96,6 @@ class ScanImageView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     if (bytes == null || bytes!.isEmpty) return const AppSkeletonBox(height: 280);
     return LayoutBuilder(builder: (_, box) {
       return InteractiveViewer(
@@ -107,7 +106,7 @@ class ScanImageView extends StatelessWidget {
                 for (final r in regions)
                   if (r.box.length == 4)
                     Positioned(left: r.box[0] * b.maxWidth, top: r.box[1] * b.maxHeight, width: r.box[2] * b.maxWidth, height: r.box[3] * b.maxHeight,
-                        child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: c.primary, width: 2))))),
+                        child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: AppAreaScope.of(context).ink, width: 2))))),
               ]))),
         ]),
       );
@@ -115,7 +114,7 @@ class ScanImageView extends StatelessWidget {
   }
 }
 
-class ScanPageScreen extends StatefulWidget {
+class ScanPageScreen extends StatelessWidget {
   const ScanPageScreen({super.key, required this.pageId, this.roster = const [], this.initialImage});
   final int pageId;
 
@@ -126,10 +125,19 @@ class ScanPageScreen extends StatefulWidget {
   final List<int> roster;
 
   @override
-  State<ScanPageScreen> createState() => _ScanPageScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _ScanView(this));
 }
 
-class _ScanPageScreenState extends State<ScanPageScreen> {
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ScanView extends StatefulWidget {
+  const _ScanView(this.page);
+  final ScanPageScreen page;
+
+  @override
+  State<_ScanView> createState() => _ScanPageScreenState();
+}
+
+class _ScanPageScreenState extends State<_ScanView> {
   final _api = ExamReviewApi();
   ScanPageInfo? _page;
   Uint8List? _image;
@@ -142,7 +150,7 @@ class _ScanPageScreenState extends State<ScanPageScreen> {
   @override
   void initState() {
     super.initState();
-    _image = widget.initialImage;
+    _image = widget.page.initialImage;
     _load();
   }
 
@@ -157,8 +165,8 @@ class _ScanPageScreenState extends State<ScanPageScreen> {
   }
 
   Future<void> _load() async {
-    final r = await _api.scan(widget.pageId);
-    final img = _image ?? await _api.scanImage(widget.pageId);
+    final r = await _api.scan(widget.page.pageId);
+    final img = _image ?? await _api.scanImage(widget.page.pageId);
     if (!mounted) return;
     setState(() {
       _image = img;
@@ -174,7 +182,7 @@ class _ScanPageScreenState extends State<ScanPageScreen> {
 
   Future<void> _save(int questionId) async {
     setState(() => _busy = true);
-    final r = await _api.correct(widget.pageId, questionId: questionId, text: _text[questionId]!.text);
+    final r = await _api.correct(widget.page.pageId, questionId: questionId, text: _text[questionId]!.text);
     if (!mounted) return;
     setState(() => _busy = false);
     appToast(r.ok ? t('حُفظ النص وسيُعاد تصحيحه', 'Saved — it will be graded again') : paperFailText(r.code, r.message), error: !r.ok);
@@ -187,7 +195,7 @@ class _ScanPageScreenState extends State<ScanPageScreen> {
     final q = _question.text.trim().isEmpty ? null : int.tryParse(_question.text.trim());
     if (_question.text.trim().isNotEmpty && q == null) return appToast(t('رقم السؤال غير صالح', 'Invalid question id'), error: true);
     setState(() => _busy = true);
-    final r = await _api.assign(widget.pageId, studentId: id, questionId: q);
+    final r = await _api.assign(widget.page.pageId, studentId: id, questionId: q);
     if (!mounted) return;
     setState(() => _busy = false);
     appToast(r.ok ? t('أُسندت الصفحة وستُقرأ', 'Assigned — the page will be read') : paperFailText(r.code, r.message), error: !r.ok);
@@ -198,69 +206,80 @@ class _ScanPageScreenState extends State<ScanPageScreen> {
   Widget build(BuildContext context) {
     final p = _page;
     final c = context.colors;
-    final wide = MediaQuery.of(context).size.width >= 900;
     final image = ScanImageView(bytes: _image, regions: p?.regions ?? const []);
-    final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (p == null) const AppListSkeleton(items: 2),
-      if (p != null) ...[
-        Wrap(spacing: 8, runSpacing: 6, children: [
-          AppBadgePill(scanStatusText(p.status), color: p.unmatched ? c.warning : c.primary),
-          for (final w in p.warnings) AppBadgePill(qualityWarningText(w), color: c.danger, icon: Icons.warning_amber_rounded),
-        ]),
-        const SizedBox(height: 10),
-        if (p.unmatched) ...[
-          AppBanner(icon: Icons.qr_code_2_rounded, text: t('لم يُقرأ رمز الورقة — حدد الطالب', 'The sheet code could not be read — choose the student')),
-          const SizedBox(height: 8),
-          StudentPickView(roster: widget.roster, selected: _picked, idController: _student, onSelect: (id) => setState(() => _picked = id)),
-          const SizedBox(height: 8),
-          AppField(controller: _question, label: t('رقم السؤال (اختياري)', 'Question id (optional)'), keyboard: TextInputType.number, ltr: true),
-          const SizedBox(height: 8),
-          AppPrimaryButton(label: t('إسناد', 'Assign'), onPressed: _busy ? null : _assign, busy: _busy, icon: Icons.person_add_alt_1_rounded),
+    final side = AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        if (p == null) const AppListSkeleton(items: 2, padding: EdgeInsets.zero),
+        if (p != null) ...[
+          TeaHead(p.unmatched ? t('لمن هذه الورقة؟', 'Whose page is this?') : t('ما قرأناه', 'What was read')),
+          AppSpace.gapXs,
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            TeaBadge(scanStatusText(p.status), color: p.unmatched ? c.warning : null),
+            for (final w in p.warnings) TeaBadge(qualityWarningText(w), color: c.danger, icon: Icons.warning_amber_rounded),
+          ]),
+          AppSpace.gapSm,
+          if (p.unmatched) ...[
+            TeaBanner(icon: Icons.qr_code_2_rounded, text: t('لم يُقرأ رمز الورقة — حدد الطالب', 'The sheet code could not be read — choose the student')),
+            AppSpace.gapXs,
+            StudentPickView(roster: widget.page.roster, selected: _picked, idController: _student, onSelect: (id) => setState(() => _picked = id)),
+            AppSpace.gapXs,
+            AppField(controller: _question, label: t('رقم السؤال (اختياري)', 'Question id (optional)'), keyboard: TextInputType.number, ltr: true),
+            AppSpace.gapXs,
+            AppButton.primary(label: t('إسناد', 'Assign'), expand: true, onPressed: _busy ? null : _assign, busy: _busy, icon: Icons.person_add_alt_1_rounded),
+          ],
+          for (final reg in p.regions)
+            TeaBox(
+              margin: const EdgeInsets.only(top: AppSpace.xs),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(teaDigits(reg.questionId == null ? t('الصفحة', 'Page') : t('السؤال #${reg.questionId}', 'Question #${reg.questionId}')), style: AppType.bodyStrong(context)),
+                AppSpace.gapXs,
+                OcrWordsView(region: reg),
+                if (reg.questionId != null && !p.unmatched) ...[
+                  AppSpace.gapXs,
+                  AppField(controller: _text[reg.questionId]!, label: t('النص بعد التصحيح', 'Corrected text'), maxLines: 4),
+                  AppSpace.gapXs,
+                  Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: AppButton.primary(label: t('حفظ النص', 'Save text'), size: AppButtonSize.sm, onPressed: _busy ? null : () => _save(reg.questionId!))),
+                ],
+              ]),
+            ),
         ],
-        for (final reg in p.regions)
-          AppCard(
-            margin: const EdgeInsets.only(top: 10),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(reg.questionId == null ? t('الصفحة', 'Page') : t('السؤال #${reg.questionId}', 'Question #${reg.questionId}'),
-                  style: appText(13.5, w: FontWeight.w700, c: c.textDark)),
-              const SizedBox(height: 6),
-              OcrWordsView(region: reg),
-              if (reg.questionId != null && !p.unmatched) ...[
-                const SizedBox(height: 8),
-                AppField(controller: _text[reg.questionId]!, label: t('النص بعد التصحيح', 'Corrected text'), maxLines: 4),
-                const SizedBox(height: 8),
-                Align(alignment: AlignmentDirectional.centerEnd,
-                    child: FilledButton(onPressed: _busy ? null : () => _save(reg.questionId!), child: Text(t('حفظ النص', 'Save text')))),
-              ],
-            ]),
-          ),
+      ]),
+    );
+    return TeaPage(
+      pageKey: const ValueKey('exam.scan'),
+      bar: t('الورقة الممسوحة', 'Scanned page'),
+      kicker: t('الأوراق الممسوحة', 'Scanned pages'),
+      title: p?.fileName ?? t('الورقة الممسوحة', 'Scanned page'),
+      children: [
+        T2Columns(start: [AppCard(child: image)], end: [side], startFlex: 1, endFlex: 1),
       ],
-    ]);
-    return BasePage(
-      key: const ValueKey('exam.scan'),
-      appBar: AppHeader(title: t('الورقة الممسوحة', 'Scanned page')),
-      child: wide
-          ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: image)),
-              Expanded(child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: side)),
-            ])
-          : ListView(padding: const EdgeInsets.all(16), children: [image, const SizedBox(height: 12), side]),
     );
   }
 }
 
 /// The exam's scanned pages, unmatched first.
-class ExamScansScreen extends StatefulWidget {
+class ExamScansScreen extends StatelessWidget {
   const ExamScansScreen({super.key, required this.examId, required this.examTitle, this.openPageId});
   final int examId;
   final String examTitle;
   final int? openPageId;
 
   @override
-  State<ExamScansScreen> createState() => _ExamScansScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _ExamScansPage(this));
 }
 
-class _ExamScansScreenState extends State<ExamScansScreen> {
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ExamScansPage extends StatefulWidget {
+  const _ExamScansPage(this.page);
+  final ExamScansScreen page;
+
+  @override
+  State<_ExamScansPage> createState() => _ExamScansScreenState();
+}
+
+class _ExamScansScreenState extends State<_ExamScansPage> {
   final _api = ExamReviewApi();
   List<ScanPageInfo>? _pages;
   List<int> _roster = const [];
@@ -269,6 +288,7 @@ class _ExamScansScreenState extends State<ExamScansScreen> {
   String? _summary;
   List<PaperProblem> _problems = const [];
   int? _lastBatch;
+  bool _toolsOpen = false;
 
   /// The exam's paper format (D-151): bubble / both get the bubble-sheet tools (D-154 … D-159) first.
   ExamSetup? _setup;
@@ -285,13 +305,13 @@ class _ExamScansScreenState extends State<ExamScansScreen> {
     _load();
     _loadRoster();
     _loadSetup();
-    if (widget.openPageId != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _open(widget.openPageId!));
+    if (widget.page.openPageId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _open(widget.page.openPageId!));
     }
   }
 
   Future<void> _load() async {
-    final r = await _api.scans(widget.examId);
+    final r = await _api.scans(widget.page.examId);
     if (!mounted || !r.ok) return;
     final pages = [for (final p in asMapList(r.map['items'])) ScanPageInfo.fromJson(p)]..sort((a, b) => (b.unmatched ? 1 : 0) - (a.unmatched ? 1 : 0));
     setState(() {
@@ -301,12 +321,12 @@ class _ExamScansScreenState extends State<ExamScansScreen> {
   }
 
   Future<void> _loadSetup() async {
-    final r = await ExamSetupApi().setup(widget.examId);
+    final r = await ExamSetupApi().setup(widget.page.examId);
     if (mounted && r.ok) setState(() => _setup = ExamSetup.fromJson(r.map));
   }
 
   Future<void> _loadRoster() async {
-    final r = await _api.attempts(widget.examId);
+    final r = await _api.attempts(widget.page.examId);
     if (mounted && r.ok) setState(() => _roster = rosterFromAttempts(r.map));
   }
 
@@ -354,7 +374,7 @@ class _ExamScansScreenState extends State<ExamScansScreen> {
     final out = await Navigator.of(context).push<ScanUploadOutcome>(MaterialPageRoute(
         builder: (_) => ScanUploadPage(
               pick: pick,
-              send: (files, batchId) => _api.uploadScans(widget.examId, files, batchId: batchId),
+              send: (files, batchId) => _api.uploadScans(widget.page.examId, files, batchId: batchId),
               onChooseAgain: (ctx) => showScanSourceSheet(ctx),
             )));
     if (!mounted) return;
@@ -373,7 +393,7 @@ class _ExamScansScreenState extends State<ExamScansScreen> {
     final files = await _pick(const ['csv', 'xlsx']);
     if (files.isEmpty || !mounted) return;
     setState(() => _busy = 'mapping');
-    final r = await _api.scanMapping(widget.examId, files.first.$1, files.first.$2, batchId: batch);
+    final r = await _api.scanMapping(widget.page.examId, files.first.$1, files.first.$2, batchId: batch);
     if (!mounted) return;
     setState(() => _busy = null);
     if (!r.ok) return _fail(r);
@@ -386,7 +406,7 @@ class _ExamScansScreenState extends State<ExamScansScreen> {
     final files = await _pick(const ['csv', 'xlsx']);
     if (files.isEmpty || !mounted) return;
     setState(() => _busy = 'marks');
-    final r = await _api.importMarks(widget.examId, files.first.$1, files.first.$2);
+    final r = await _api.importMarks(widget.page.examId, files.first.$1, files.first.$2);
     if (!mounted) return;
     setState(() => _busy = null);
     if (!r.ok) return _fail(r);
@@ -395,7 +415,7 @@ class _ExamScansScreenState extends State<ExamScansScreen> {
   }
 
   Future<void> _sheets() async {
-    await showAppSheet<void>(context, (_) => _SheetsSheet(examId: widget.examId, api: _api));
+    await showAppSheet<void>(context, (_) => _SheetsSheet(examId: widget.page.examId, api: _api));
   }
 
   Future<void> _open(int id) async {
@@ -405,9 +425,9 @@ class _ExamScansScreenState extends State<ExamScansScreen> {
       final probe = await probeScanPage(id);
       if (!mounted) return;
       if (probe.omr) {
-        final itemId = await nav.push<int>(MaterialPageRoute(builder: (_) => OmrPaperPage(examId: widget.examId, pageId: id)));
+        final itemId = await nav.push<int>(MaterialPageRoute(builder: (_) => OmrPaperPage(examId: widget.page.examId, pageId: id)));
         if (itemId != null && mounted) {
-          await nav.push(MaterialPageRoute<void>(builder: (_) => OmrReviewPage(examId: widget.examId, initialItemId: itemId)));
+          await nav.push(MaterialPageRoute<void>(builder: (_) => OmrReviewPage(examId: widget.page.examId, initialItemId: itemId)));
         }
         if (mounted) _load();
         return;
@@ -424,72 +444,78 @@ class _ExamScansScreenState extends State<ExamScansScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final pages = _pages;
-    return BasePage(
-      key: const ValueKey('exam.scans'),
-      appBar: AppHeader(title: t('الأوراق الممسوحة', 'Scanned pages')),
-      child: AppRefresh(
-        onRefresh: _load,
-        child: ExamPageWidth(width: AppWidth.content, builder: (side) => ListView(padding: EdgeInsets.fromLTRB(side, 16, side, 16), children: [
-          if (_omr) ...[
-            ParentComponent(featureKey: kExamAutoCorrectKey, child: OmrScanSection(examId: widget.examId, examTitle: widget.examTitle, ownSheet: _setup?.template?.ownSheet ?? false, onChanged: _load)),
-            const SizedBox(height: 8),
-            // the written-answer tools stay reachable (QR answer sheets, mapping, marks import), folded away
-            Theme(
-              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
+    final tools = PaperToolsPanel(busy: _busy, onSheets: _sheets, onUpload: _upload, onMapping: _mapping, onMarks: _marks);
+    return TeaPage(
+      pageKey: const ValueKey('exam.scans'),
+      bar: t('الأوراق الممسوحة', 'Scanned pages'),
+      kicker: t('الأوراق الممسوحة', 'Scanned pages'),
+      title: widget.page.examTitle,
+      subtitle: t('ارفع أوراق الطلاب، وتابع ما قُرئ منها وما يحتاجك.', 'Upload the students\' papers; see what was read and what needs you.'),
+      width: AppWidth.content,
+      onRefresh: _load,
+      children: [
+        if (_omr) ...[
+          ParentComponent(featureKey: kExamAutoCorrectKey, child: OmrScanSection(examId: widget.page.examId, examTitle: widget.page.examTitle, ownSheet: _setup?.template?.ownSheet ?? false, onChanged: _load)),
+          // the written-answer tools stay reachable (QR answer sheets, mapping, marks import), folded away
+          AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              TeaRow(
                 key: const ValueKey('omr.other_tools'),
-                tilePadding: EdgeInsets.zero,
-                childrenPadding: EdgeInsets.zero,
-                title: Text(t('أدوات ورقية أخرى', 'Other paper tools'), style: appText(14, w: FontWeight.w700, c: c.textDark)),
-                subtitle: Text(t('أوراق الإجابة بالرمز، ملف الإسناد، استيراد الدرجات', 'QR answer sheets, mapping file, marks import'), style: appText(12, c: c.textMedium)),
-                children: [PaperToolsPanel(busy: _busy, onSheets: _sheets, onUpload: _upload, onMapping: _mapping, onMarks: _marks)],
+                icon: Icons.construction_rounded,
+                title: t('أدوات ورقية أخرى', 'Other paper tools'),
+                subtitle: t('أوراق الإجابة بالرمز، ملف الإسناد، استيراد الدرجات', 'QR answer sheets, mapping file, marks import'),
+                trailing: Icon(_toolsOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: c.textMedium),
+                last: true,
+                onTap: () => setState(() => _toolsOpen = !_toolsOpen),
               ),
-            ),
-          ] else ...[
-            PaperToolsPanel(busy: _busy, onSheets: _sheets, onUpload: _upload, onMapping: _mapping, onMarks: _marks),
-            if (_written) ...[
-              const SizedBox(height: 8),
-              ParentComponent(
-                  featureKey: kExamAutoCorrectKey,
-                  child: OmrScanSection(key: const ValueKey('omr.written'), examId: widget.examId, examTitle: widget.examTitle, bubble: false, onChanged: _load)),
+              if (_toolsOpen) tools,
+            ]),
+          ),
+        ] else ...[
+          AppCard(child: tools),
+          if (_written)
+            ParentComponent(
+                featureKey: kExamAutoCorrectKey,
+                child: OmrScanSection(key: const ValueKey('omr.written'), examId: widget.page.examId, examTitle: widget.page.examTitle, bubble: false, onChanged: _load)),
+        ],
+        if (_summary != null) PaperResultView(summary: _summary!, problems: _problems),
+        if (pages != null && pages.any((p) => p.retakeWarnings.isNotEmpty))
+          ScanFileList(
+            key: const ValueKey('scan.pages.retake'),
+            title: t('أعد تصوير هذه الصفحات', 'Retake these pages'),
+            rows: [
+              for (final p in pages)
+                if (p.retakeWarnings.isNotEmpty) (p.fileName ?? '#${p.id}', p.retakeWarnings.map(qualityWarningText).join(t('، ', '; '))),
             ],
-          ],
-          if (_summary != null) ...[const SizedBox(height: 4), PaperResultView(summary: _summary!, problems: _problems), const SizedBox(height: 8)],
-          const SizedBox(height: 8),
-          AppSectionTitle(t('الصفحات الممسوحة', 'Scanned pages')),
-          if (pages == null) const AppListSkeleton(items: 4),
-          if (pages != null && pages.isEmpty) AppEmpty(icon: Icons.document_scanner_outlined, title: t('لا توجد أوراق ممسوحة بعد', 'No scanned pages yet')),
-          if (pages != null && pages.any((p) => p.retakeWarnings.isNotEmpty)) ...[
-            ScanFileList(
-              key: const ValueKey('scan.pages.retake'),
-              title: t('أعد تصوير هذه الصفحات', 'Retake these pages'),
-              rows: [
-                for (final p in pages)
-                  if (p.retakeWarnings.isNotEmpty) (p.fileName ?? '#${p.id}', p.retakeWarnings.map(qualityWarningText).join(t('، ', '; '))),
-              ],
-              color: appInkOn(context, c.warning, c.cardBg),
-            ),
-            const SizedBox(height: 10),
-          ],
-          for (final p in pages ?? const <ScanPageInfo>[])
-            AppCard(
-              margin: const EdgeInsets.only(bottom: 10),
-              onTap: () => _open(p.id),
-              child: Row(children: [
-                Icon(p.unmatched ? Icons.help_outline_rounded : Icons.description_outlined, color: p.unmatched ? c.warning : c.primary),
-                const SizedBox(width: 12),
-                // two "scaled_1000237….jpg" told apart: the middle of a long name gives way, not its end
-                Expanded(
-                    child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: OmrFileName(p.fileName ?? '#${p.id}', style: appText(13.5, w: FontWeight.w700, c: c.textDark)))),
-                const SizedBox(width: 8),
-                AppBadgePill(scanPageStatusText(p.status),
-                    color: p.unmatched || p.status == 'review' ? c.warning : (p.status == 'rejected' ? c.danger : c.textMedium)),
-              ]),
-            ),
-        ])),
-      ),
+            color: appInkOn(context, c.warning, c.cardBg),
+          ),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            TeaHead(t('الصفحات الممسوحة', 'Scanned pages')),
+            if (pages == null) const AppListSkeleton(items: 4, padding: EdgeInsets.only(top: AppSpace.sm)),
+            if (pages != null && pages.isEmpty) AppEmpty(icon: Icons.document_scanner_outlined, title: t('لا توجد أوراق ممسوحة بعد', 'No scanned pages yet')),
+            for (final p in pages ?? const <ScanPageInfo>[])
+              InkWell(
+                onTap: () => _open(p.id),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+                  decoration: p == pages!.last ? null : BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+                  child: Row(children: [
+                    AppIconBox(icon: p.unmatched ? Icons.help_outline_rounded : Icons.description_outlined, tone: p.unmatched ? c.kit.warn : null, size: TeaRow.glyph),
+                    AppSpace.gapSm,
+                    // two "scaled_1000237….jpg" told apart: the middle of a long name gives way, not its end
+                    Expanded(
+                        child: Align(
+                            alignment: AlignmentDirectional.centerStart, child: OmrFileName(p.fileName ?? '#${p.id}', style: AppType.bodyStrong(context)))),
+                    AppSpace.gapXs,
+                    TeaBadge(scanPageStatusText(p.status),
+                        color: p.unmatched || p.status == 'review' ? c.warning : (p.status == 'rejected' ? c.danger : c.textMedium)),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+      ],
     );
   }
 }
@@ -515,18 +541,11 @@ class _BatchSheetState extends State<_BatchSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return AppSheetContent(title: t('ملف الإسناد', 'Mapping file'), children: [
-      AppBanner(icon: Icons.info_outline_rounded, text: t('الأعمدة: student_id, file_name وسؤال اختياري question_id', 'Columns: student_id, file_name and an optional question_id')),
-      const SizedBox(height: 10),
-      if (widget.batches.isNotEmpty)
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final b in widget.batches.take(12))
-            AppChoiceChip(label: '#$b', selected: _ctl.text.trim() == '$b', onTap: () => setState(() => _ctl.text = '$b')),
-        ]),
-      const SizedBox(height: 10),
-      AppField(controller: _ctl, label: t('رقم الدفعة', 'Batch id'), keyboard: TextInputType.number, ltr: true),
-      const SizedBox(height: 12),
-      AppPrimaryButton(
+    return AppSheetContent(
+      icon: Icons.assignment_ind_outlined,
+      title: t('ملف الإسناد', 'Mapping file'),
+      footer: AppButton.primary(
+        expand: true,
         label: t('اختيار الملف', 'Choose the file'),
         icon: Icons.attach_file_rounded,
         onPressed: () {
@@ -535,6 +554,16 @@ class _BatchSheetState extends State<_BatchSheet> {
           Navigator.pop(context, id);
         },
       ),
+      children: [
+      TeaBanner(icon: Icons.info_outline_rounded, text: t('الأعمدة: student_id, file_name وسؤال اختياري question_id', 'Columns: student_id, file_name and an optional question_id')),
+      const SizedBox(height: 10),
+      if (widget.batches.isNotEmpty)
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final b in widget.batches.take(12))
+            AppChoiceChip(label: '#$b', selected: _ctl.text.trim() == '$b', onTap: () => setState(() => _ctl.text = '$b')),
+        ]),
+      const SizedBox(height: 10),
+      AppField(controller: _ctl, label: t('رقم الدفعة', 'Batch id'), keyboard: TextInputType.number, ltr: true),
     ]);
   }
 }
@@ -606,7 +635,7 @@ class _SheetsSheetState extends State<_SheetsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return AppSheetContent(title: t('أوراق الإجابة', 'Answer sheets'), children: [
+    return AppSheetContent(icon: Icons.qr_code_2_rounded, title: t('أوراق الإجابة', 'Answer sheets'), children: [
       SheetsOptionsView(
         roster: const [], selected: _selected, idsController: _ids, blankController: _blank, busy: _busy,
         onToggle: (_) {},

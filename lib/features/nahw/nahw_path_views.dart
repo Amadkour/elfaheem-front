@@ -16,6 +16,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show AutoDirText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
@@ -25,7 +26,9 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/learn_kit/learn_kit.dart';
 
 import 'nahw_exercise_view.dart';
+import 'nahw_lesson_parts.dart' show NahwHideButton;
 import 'nahw_models.dart';
+import 'nahw_roles.dart';
 
 /// The rail between two stage dots sits on the dots' centre line.
 const double _railTop = AppTouch.min / 2 - AppBorder.strong / 2;
@@ -271,7 +274,7 @@ class _Why extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(t('لماذا؟', 'Why?'), style: AppType.label(context).copyWith(color: c.textDark)),
-            AutoDirText(text, style: AppType.body(context).copyWith(color: c.textDark, height: 1.8)),
+            AutoDirText(text, style: AppType.body(context).copyWith(color: c.textDark, height: 1.9, fontFamilyFallback: AppFonts.fallback)),
           ]),
         ),
       ]),
@@ -395,17 +398,40 @@ class NahwResultCard extends StatelessWidget {
     this.saveError,
     this.onRetrySave,
     this.note,
+    this.badge,
     this.onReplay,
     this.onNext,
     this.nextLabel,
     this.onDone,
+    this.points = 0,
+    this.tier,
+    this.head,
+    this.message,
+    this.againLabel,
+    this.more = const [],
   });
+
+  /// Points this round earned (0: none told, nothing is drawn).
+  final int points;
+
+  /// A level test's own verdict, stamp and line (null: the lesson's, from the score).
+  final NahwResultTier? tier;
+  final String? head, message;
+
+  /// The words of [onReplay] (null: the tier's).
+  final String? againLabel;
+
+  /// More quiet buttons, before the way back.
+  final List<Widget> more;
 
   final int score, max;
   final bool saving;
   final String? saveError;
   final VoidCallback? onRetrySave;
   final String? note;
+
+  /// The badge this round has just earned.
+  final Widget? badge;
   final VoidCallback? onReplay, onNext, onDone;
   final String? nextLabel;
 
@@ -413,19 +439,20 @@ class NahwResultCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final kit = c.kit;
-    final tier = nahwResultTier(score, max);
+    final tier = this.tier ?? nahwResultTier(score, max);
     final pct = max <= 0 ? 0 : (score * 100 / max).round();
     final tone = switch (tier) {
       NahwResultTier.high => kit.accent(AppAccent.mint),
       NahwResultTier.mid => kit.accent(AppAccent.sun),
       NahwResultTier.low => kit.hotTone,
     };
-    final ink = appInkOn(context, tone.ink, c.cardBg);
-    final (head, line) = switch (tier) {
+    final ink = tier == NahwResultTier.low ? appInk(context, c.danger) : appInkOn(context, tone.ink, c.cardBg);
+    final (tierHead, tierLine) = switch (tier) {
       NahwResultTier.high => ('s7q_res_high'.tr, 's7q_res_high_msg'.tr),
       NahwResultTier.mid => ('s7q_res_mid'.tr, 's7q_res_mid_msg'.tr),
       NahwResultTier.low => ('s7q_res_low'.tr, 's7q_res_low_msg'.tr),
     };
+    final head = this.head ?? tierHead, line = message ?? tierLine;
     final right = 's7q_res_right'.tr.replaceAll('{n}', appDigits('$score')).replaceAll('{t}', appDigits('$max'));
     // the forward button: all right → on (next / done); passed → practise again; not yet → try again
     final VoidCallback? primaryTap;
@@ -437,14 +464,15 @@ class NahwResultCard extends StatelessWidget {
       primaryKey = ValueKey(onNext != null ? 'nahw.result.next' : 'learn.result.done');
     } else {
       primaryTap = onReplay;
-      primaryLabel = tier == NahwResultTier.mid ? 's7q_res_again_mid'.tr : 's7q_res_low'.tr;
+      primaryLabel = againLabel ?? (tier == NahwResultTier.mid ? 's7q_res_again_mid'.tr : 's7q_res_low'.tr);
       primaryKey = const ValueKey('learn.result.replay');
     }
     final quiet = <Widget>[
       if (primaryTap != onNext && onNext != null)
         AppButton.ghost(key: const ValueKey('nahw.result.next'), label: nextLabel ?? t('التالي', 'Next'), onPressed: onNext),
       if (tier == NahwResultTier.high && onReplay != null)
-        AppButton.ghost(label: t('أعد المرحلة', 'Do this stage again'), icon: Icons.replay_rounded, onPressed: onReplay),
+        AppButton.ghost(label: againLabel ?? t('أعد المرحلة', 'Do this stage again'), icon: Icons.replay_rounded, onPressed: onReplay),
+      ...more,
       if (primaryTap != onDone && onDone != null)
         AppButton.ghost(key: const ValueKey('learn.result.done'), label: 's7q_res_back'.tr, onPressed: onDone),
     ];
@@ -473,18 +501,31 @@ class NahwResultCard extends StatelessWidget {
           Center(
             child: Semantics(
               header: true,
-              child: Container(
+              child: Transform.rotate(angle: -0.03, child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(AppRadius.tile),
                   border: Border.all(color: ink, width: AppBorder.line),
                 ),
                 child: Text(head, textAlign: TextAlign.center, style: AppType.headline(context).copyWith(color: ink)),
-              ),
+              )),
             ),
           ),
           const SizedBox(height: AppSpace.sm),
           Text('$right $line', textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium)),
+          // Stu2Nahw step=result: the points and the new badge as two tags
+          if (points > 0 || badge != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              if (points > 0)
+                AppStatusBadge(
+                  key: const ValueKey('nahw.result.points'),
+                  accent: AppAccent.sun,
+                  label: countText(points, ar1: '+نقطة واحدة', ar2: '+نقطتان', arFew: '+{n} نقاط', arMany: '+{n} نقطة', en1: '+1 point', en: '+{n} points'),
+                ),
+              ?badge,
+            ]),
+          ],
           if (note != null && note!.isNotEmpty) ...[
             const SizedBox(height: AppSpace.xs),
             Text(note!, textAlign: TextAlign.center, style: AppType.meta(context)),
@@ -505,7 +546,7 @@ class NahwResultCard extends StatelessWidget {
             Text(saveError!, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.danger)),
             if (onRetrySave != null)
               Center(
-                child: AppButton.secondary(
+                child: AppButton.ghost(
                   key: const ValueKey('learn.result.retry'),
                   label: t('أعد محاولة الحفظ', 'Try saving again'),
                   icon: Icons.refresh_rounded,
@@ -516,7 +557,7 @@ class NahwResultCard extends StatelessWidget {
           const SizedBox(height: AppSpace.md),
           if (primaryTap != null)
             AppButton.hot(key: primaryKey, label: primaryLabel, expand: true, onPressed: primaryTap),
-          for (final q in quiet) Center(child: q),
+          for (final q in quiet) Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: Center(child: q)),
         ]),
       ),
     );
@@ -537,11 +578,34 @@ class NahwStageResultView extends StatelessWidget {
     this.saveError,
     this.onRetrySave,
     this.note,
+    this.badge,
     this.onReplay,
     this.onNext,
     this.nextLabel,
     this.onDone,
+    this.hero,
+    this.card,
+    this.after = const [],
+    this.onHide,
+    this.points = 0,
+    this.onRuleOf,
   });
+
+  /// "Review this rule" under a wrong answer, by its exercise id (null, or null for that id: not offered).
+  final VoidCallback? Function(int exerciseId)? onRuleOf;
+
+  /// The result card (null: the lesson's own), and what follows it before the answers (a test's rules).
+  final NahwResultCard? card;
+  final List<Widget> after;
+
+  /// "Hide this question" under an answer, by its exercise id (null: not offered).
+  final Future<void> Function(int exerciseId)? onHide;
+
+  /// See [NahwResultCard.points].
+  final int points;
+
+  /// The lesson's hero the card rides up over (the page gives it).
+  final Widget? hero;
 
   /// `practice` | `test`.
   final String stage;
@@ -554,6 +618,9 @@ class NahwStageResultView extends StatelessWidget {
   final String? saveError;
   final VoidCallback? onRetrySave;
   final String? note;
+
+  /// The badge this round has just earned.
+  final Widget? badge;
   final VoidCallback? onReplay;
 
   /// The way forward (to the test, or the lesson finished); null = none yet.
@@ -564,22 +631,27 @@ class NahwStageResultView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final byId = {for (final e in exercises) e.id: e};
-    return ListView(padding: AppSpace.card, children: [
-      NahwResultCard(
+    final rows = <Widget>[
+      card ?? NahwResultCard(
         score: score,
         max: max,
         saving: saving,
         saveError: saveError,
         onRetrySave: onRetrySave,
         note: note,
+        badge: badge,
         onReplay: onReplay,
         onNext: onNext,
         nextLabel: nextLabel,
         onDone: onDone,
+        points: points,
       ),
-      AppSpace.gapLg,
-      Text(t('إجاباتك واحدة واحدة', 'Your answers, one by one'), style: AppType.section(context)),
-      AppSpace.gapSm,
+      for (final w in after) ...[AppSpace.gapMd, w],
+      if (results.isNotEmpty) ...[
+        AppSpace.gapLg,
+        Text(t('إجاباتك واحدة واحدة', 'Your answers, one by one'), style: AppType.section(context)),
+        AppSpace.gapSm,
+      ],
       for (var i = 0; i < results.length; i++)
         if (byId[results[i].exerciseId] != null) ...[
           NahwResultTile(
@@ -588,18 +660,36 @@ class NahwStageResultView extends StatelessWidget {
             exercise: byId[results[i].exerciseId]!,
             result: results[i],
             response: responses[results[i].exerciseId],
+            onHide: onHide == null || results[i].leftOut ? null : () => onHide!(results[i].exerciseId),
+            onRule: results[i].graded && !results[i].correct ? onRuleOf?.call(results[i].exerciseId) : null,
           ),
           AppSpace.gapSm,
         ],
+    ];
+    final h = hero;
+    if (h == null) return ListView(padding: AppSpace.card, children: rows);
+    return ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
+      AppHeroOverlap(
+        hero: h,
+        body: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+          child: AppWidthBox(
+              width: AppWidth.reading, gutters: false, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows)),
+        ),
+      ),
     ]);
   }
 }
 
 /// One exercise's verdict: wrong = open with the student's answer, the right one and the explanation; right =
-/// folded (tap to read why).
+/// folded (tap to read why). Left out (the student hid it) = a neutral, folded card. No verdict (the question was changed meanwhile) = a neutral card that says so.
 class NahwResultTile extends StatefulWidget {
-  const NahwResultTile({super.key, required this.number, required this.exercise, required this.result, this.response});
+  const NahwResultTile({super.key, required this.number, required this.exercise, required this.result, this.response, this.onHide, this.onRule});
 
+  final Future<void> Function()? onHide;
+
+  /// "Review this rule" (a wrong answer whose rule is known).
+  final VoidCallback? onRule;
   final int number;
   final NahwExercise exercise;
   final NahwResult result;
@@ -610,18 +700,32 @@ class NahwResultTile extends StatefulWidget {
 }
 
 class _NahwResultTileState extends State<NahwResultTile> {
-  late bool _open = !widget.result.correct;
+  late bool _open = !widget.result.correct && !widget.result.leftOut;
+
+  /// The server's verdict may replace the device's while the page is open.
+  @override
+  void didUpdateWidget(NahwResultTile old) {
+    super.didUpdateWidget(old);
+    if (old.result.correct != widget.result.correct) _open = !widget.result.correct && !widget.result.leftOut;
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final e = widget.exercise;
     final r = widget.result;
-    final tone = r.correct ? c.success : c.warning;
+    final tone = !r.graded ? c.primary : (r.correct ? c.success : c.warning);
+    final answer = r.graded && (r.expected != null || e.answer.isNotEmpty) ? nahwAnswerText(e, r.expected) : '';
+    final split = nahwSplitPrompt(e.title);
+    final verdict = !r.graded
+        ? (r.leftOut ? 'nh_left_out' : 'nh_no_verdict').tr
+        : r.correct
+            ? t('صحيح', 'Right')
+            : (r.answered ? t('راجعه', 'Look again') : t('لم تُجب', 'Not answered'));
     final tint = appTintOn(context, tone);
     final ink = appInkOn(context, tone, tint);
     final given = nahwGivenText(e, widget.response);
-    final why = r.explanation.trim().isNotEmpty ? r.explanation : e.explanation;
+    final why = r.leftOut ? '' : (r.explanation.trim().isNotEmpty ? r.explanation : e.explanation);
     final off = appMotionOff(context);
     return Container(
       decoration: BoxDecoration(
@@ -646,16 +750,20 @@ class _NahwResultTileState extends State<NahwResultTile> {
                     width: AppIconSize.xl,
                     height: AppIconSize.xl,
                     decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-                    child: Icon(r.correct ? Icons.check_rounded : Icons.lightbulb_outline_rounded, size: AppIconSize.sm, color: ink),
+                    child: Icon(!r.graded ? Icons.info_outline_rounded : (r.correct ? Icons.check_rounded : Icons.lightbulb_outline_rounded), size: AppIconSize.sm, color: ink),
                   ),
                   const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(
-                        '${t('التمرين ${widget.number}', 'Exercise ${widget.number}')} · ${_kindName(e.kind)} · ${r.correct ? t('صحيح', 'Right') : (r.answered ? t('راجعه', 'Look again') : t('لم تُجب', 'Not answered'))}',
+                        '${appDigits(t('التمرين ${widget.number}', 'Exercise ${widget.number}'))} · ${_kindName(e.kind)} · $verdict',
                         style: AppType.meta(context),
                       ),
-                      Text(e.title, maxLines: _open ? 4 : 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
+                      // a tall line: an ellipsis clips what stands outside the line box, harakat first
+                      AutoDirText(split == null || !_open ? e.title.replaceAll('\n', ' ') : split.question,
+                          maxLines: _open ? null : 1,
+                          overflow: _open ? null : TextOverflow.ellipsis,
+                          style: AppType.row(context).copyWith(height: 1.9, leadingDistribution: TextLeadingDistribution.even)),
                     ]),
                   ),
                   Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: c.textMedium),
@@ -672,8 +780,18 @@ class _NahwResultTileState extends State<NahwResultTile> {
               : Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, 0, AppSpace.md, AppSpace.md),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    if (!r.graded) ...[Text((r.leftOut ? 'nh_left_out_why' : 'nh_no_verdict_why').tr, style: AppType.body(context).copyWith(height: 1.7)), AppSpace.gapXs],
+                    if (split != null) ...[
+                      NahwWordBoard(
+                        words: split.words,
+                        plain: true,
+                        marks: [for (var i = 0; i < split.words.length; i++) i == split.target ? LearnMark.selected : LearnMark.idle],
+                        roles: r.graded ? nahwNoteRoles(split.words, why) : const {},
+                      ),
+                      AppSpace.gapSm,
+                    ],
                     if (!r.correct && given.isNotEmpty) _Line(label: t('إجابتك', 'Your answer'), text: given),
-                    if (!r.correct) _Line(key: ValueKey('nahw.result.${e.id}.expected'), label: t('الإجابة الصحيحة', 'The right answer'), text: nahwAnswerText(e, r.expected), strong: true),
+                    if (!r.correct && answer.isNotEmpty) _Line(key: ValueKey('nahw.result.${e.id}.expected'), label: t('الإجابة الصحيحة', 'The right answer'), text: answer, strong: true),
                     if (why.trim().isNotEmpty) ...[
                       AppSpace.gapXs,
                       Container(
@@ -682,10 +800,28 @@ class _NahwResultTileState extends State<NahwResultTile> {
                         decoration: BoxDecoration(color: c.primaryWash, borderRadius: AppRadius.cardAll),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           Text(t('الشرح', 'Explanation'), style: AppType.label(context).copyWith(color: c.textDark)),
-                          AutoDirText(why, style: AppType.body(context).copyWith(color: c.textDark, height: 1.8)),
+                          AutoDirText(why, style: AppType.body(context).copyWith(color: c.textDark, height: 1.9, fontFamilyFallback: AppFonts.fallback)),
                         ]),
                       ),
                     ],
+                    if (widget.onRule != null) ...[
+                      AppSpace.gapXs,
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AppButton.ghost(
+                          key: ValueKey('nahw.result.${e.id}.rule'),
+                          label: 'nahw_learn_review_rule'.tr,
+                          icon: Icons.menu_book_outlined,
+                          size: AppButtonSize.sm,
+                          onPressed: widget.onRule,
+                        ),
+                      ),
+                    ],
+                    if (widget.onHide != null)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: NahwHideButton(key: ValueKey('nahw.result.${e.id}.hide'), onPressed: widget.onHide),
+                      ),
                   ]),
                 ),
         ),

@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
 import '../../features/admin/admin_common.dart' show t;
@@ -272,7 +273,7 @@ class LayoutQuickFields extends StatelessWidget {
     return LayoutSection(
       title: t('الحقول', 'Fields'),
       subtitle: t('ما يظهر في الملف. الترتيب والعرض من «تخصيص التصميم».', 'What goes in the file. Order and widths are in "Customize design".'),
-      trailing: Text('${picked.length} / ${all.length}', style: appText(12.5, w: FontWeight.w600, c: c.textMedium)),
+      trailing: Text(appDigits('${picked.length} / ${all.length}'), style: appText(12.5, w: FontWeight.w600, c: c.textMedium)),
       children: [
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final x in all)

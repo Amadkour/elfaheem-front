@@ -1,6 +1,5 @@
 // AppButton in the redesign kit (KIT_SPEC §5.4, §7.2).
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -54,22 +53,16 @@ void main() {
   // the primary takes the area set's button stops
   testWidgets('primary takes the cta fill, else the area set\'s button stops', (tester) async {
     late KitSet set;
-    Color? cta;
     await tester.pumpWidget(kitHost(Builder(builder: (c) {
       set = AppAreaScope.of(c);
-      cta = c.colors.cta;
       return AppButton.primary(label: 'go', onPressed: () {});
     }), area: AppArea.learn));
     final decos = tester
         .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
         .map((a) => a.decoration)
         .whereType<BoxDecoration>();
-    if (cta != null) {
-      expect(decos.any((d) => d.color == cta), isTrue);
-      return;
-    }
     final d = decos.firstWhere((d) => d.gradient != null);
-    expect((d.gradient! as LinearGradient).colors, [set.btnA, set.btnA]); // D-1920: flat
+    expect((d.gradient! as LinearGradient).colors, [set.btnA, set.btnB, set.btnA]); // R2 K1: a, b, a
   });
 
   testWidgets('the sm hit area is at least 48', (tester) async {

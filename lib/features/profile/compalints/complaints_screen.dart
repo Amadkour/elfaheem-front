@@ -4,13 +4,18 @@
 // ─────────────────────────────────────────────────────────────────────────────
 library;
 
+import 'package:flutter_education_app/features/profile/components/photo_source_sheet.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show AppArea, AppAreaScope, AppCard, AppHeader;
+import 'package:flutter_education_app/features/profile/compalints/complaints_hub_widgets.dart' show hubKindLabel, hubStatusLabel;
+import 'package:flutter_education_app/features/profile/compalints/complaints_hub_model.dart';
+import 'package:flutter_education_app/features/profile/compalints/student_complaint_view.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'dart:async';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/profile/sd_area.dart' show SdHeroColumn;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry;
-import 'package:flutter_education_app/design/app_kit.dart' show AppEmpty, AppListSkeleton, AppRefresh, AppTime, AppTone, showAppNotice;
+import 'package:flutter_education_app/design/app_kit.dart' show AppAreaScope, AppEmpty, AppListSkeleton, AppRefresh, AppTime, AppTone, showAppNotice;
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
@@ -31,8 +36,9 @@ import 'package:flutter_education_app/utils/widget/paged_progress.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_mentions.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppSheetContent, AppBlock, AppBlockTone;
+import 'package:flutter_education_app/design/app_kit.dart' show AppSheetContent, appConfirm, AppBlock, AppBlockTone;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
+import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
@@ -234,9 +240,12 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
     final swipeable =
         p.complaints.where((cm) => _canSwipe(cm, staff, myId)).length;
 
-    return BasePage(key: const ValueKey('complaints'), useWebCard: true, width: AppWidth.content,
+    return AppAreaScope(area: AppArea.me, child: BasePage(key: const ValueKey('complaints'), useWebCard: true, width: AppWidth.content,
       appBar: ScreenAppBar(title: 'complaints_and_support'.tr),
-      child: SafeArea(
+      child: SdHeroColumn(
+        title: 'complaints_and_support'.tr,
+        subtitle: AppConfig.lang == 'ar' ? 'تابع شكاواك وطلبات الدعم وردود الفريق عليها' : 'Follow your complaints, support requests and the replies',
+        child: SafeArea(
         child: Column(
           children: [
             ParentComponent(
@@ -270,7 +279,8 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           ],
         ),
       ),
-    );
+      ),
+    ));
   }
 
   Widget _buildList(ComplaintProvider p, bool staff, int myId) {
@@ -1249,9 +1259,12 @@ class _EmptyState extends StatelessWidget {
 }
 
 class ComplaintDetailScreen extends StatefulWidget {
-  const ComplaintDetailScreen({super.key, required this.complaintId});
+  const ComplaintDetailScreen({super.key, required this.complaintId, this.embedded = false});
 
   final int complaintId;
+
+  /// Beside the list on a wide page: the thread alone, with no page bar of its own.
+  final bool embedded;
 
   @override
   State<ComplaintDetailScreen> createState() => _ComplaintDetailScreenState();
@@ -1303,7 +1316,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
     final c = context.colors;
     final auth = context.read<MyAuthProvider>();
     final complaint = p.selected;
-    return BasePage(appBar: ScreenAppBar(title: 'complaint_details_title'.tr), child: SafeArea(
+    final body = SafeArea(
       child: Column(
         children: [
           if (p.isLoadingDetail)
@@ -1365,7 +1378,64 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
             ],
         ],
       ),
-    ),
+    );
+    if (auth.isStudent) return _student(context, p, auth, complaint);
+    if (widget.embedded) return body;
+    return BasePage(appBar: ScreenAppBar(title: 'complaint_details_title'.tr), child: body);
+  }
+
+  /// The student reads it as a talk (Stu1Comm): in the card beside his list, or on a page of its own on a phone.
+  Widget _student(BuildContext context, ComplaintProvider p, MyAuthProvider auth, ComplaintModel? x) {
+    final Widget view;
+    if (p.isLoadingDetail) {
+      view = const AppListSkeleton(items: 3, withAvatar: false, padding: EdgeInsets.zero);
+    } else if (x == null) {
+      view = AppEmpty(
+          icon: Icons.search_off_rounded, title: 'complaint_not_found'.tr, actionLabel: 'retry'.tr, onAction: () => p.loadDetail(widget.complaintId));
+    } else {
+      view = StudentComplaintView(
+        complaint: x,
+        myId: auth.currentUser?.id ?? 0,
+        statusLabel: hubStatusLabel(HubStatus.parse(x.status.toJson()), mine: true),
+        categoryLabel: hubKindLabel(x.category.toJson()) ?? '',
+        onClose: !x.canClose
+            ? null
+            : () async {
+                final ok = await appConfirm(context, message: 'w3_cmp_close_msg'.tr, confirmLabel: 'w3_cmp_close'.tr);
+                if (!ok) return;
+                try {
+                  await p.closeMine(x.id);
+                  showAppNotice('w3_cmp_closed'.tr);
+                } catch (e) {
+                  showAppNotice(ApiException.from(e).message, error: true);
+                }
+              },
+        files: (all) => Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [for (final a in all) NetworkAttachmentTile(attachment: a, size: AppTouch.min * 1.5)]),
+        input: x.status == ComplaintStatus.closed || AppConfig.disableList.contains('complaint_detail.reply_input')
+            ? null
+            : _ReplyInput(
+                flat: true,
+                controller: _replyCtrl,
+                mentions: MentionApi.source('complaint', ref: widget.complaintId),
+                isSending: p.isSending,
+                pendingAttachments: p.pendingReplyAttachments,
+                onSend: _sendReply,
+                onPickGallery: () => p.pickReplyImage(),
+                onPickCamera: () => p.pickReplyImageFromCamera(),
+                onPickFile: () => p.pickReplyFile(),
+                onRemoveImage: (i) => p.removeReplyImage(i),
+              ),
+      );
+    }
+    if (widget.embedded) return view;
+    return AppAreaScope(
+      area: AppArea.chat,
+      child: BasePage(
+        useWebCard: false,
+        width: AppWidth.content,
+        appBar: AppHeader(title: 'complaint_details_title'.tr),
+        child: ListView(controller: _scrollCtrl, padding: const EdgeInsets.all(AppSpace.md), children: [AppCard(child: view)]),
+      ),
     );
   }
 }
@@ -1744,7 +1814,11 @@ class _ReplyInput extends StatelessWidget {
     required this.onPickFile,
     required this.onRemoveImage,
     this.mentions,
+    this.flat = false,
   });
+
+  /// Inside the student's card: no bar of its own, the line sits on the card.
+  final bool flat;
 
   final TextEditingController controller;
 
@@ -1768,10 +1842,12 @@ class _ReplyInput extends StatelessWidget {
     final c = context.colors;
     const tap = AppTouch.min;
     return Container(
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline)),
-      ),
+      decoration: flat
+          ? null
+          : BoxDecoration(
+              color: c.cardBg,
+              border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline)),
+            ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1784,7 +1860,7 @@ class _ReplyInput extends StatelessWidget {
 
           // ── Text input row ─────────────────────────────────────────────────
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.sm),
+            padding: flat ? EdgeInsets.zero : const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.sm),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end, // the @mention list grows above the field
               children: [
@@ -1803,8 +1879,9 @@ class _ReplyInput extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: tap),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: c.inputBg,
-                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      color: flat ? c.cardBg : c.inputBg,
+                      border: flat ? Border.all(color: c.kit.line, width: AppBorder.strong) : null,
+                      borderRadius: BorderRadius.circular(flat ? AppRadius.pill : AppRadius.control),
                     ),
                     child: TextField(
                       controller: controller,
@@ -1840,13 +1917,13 @@ class _ReplyInput extends StatelessWidget {
                       child: Container(
                         width: tap,
                         height: tap,
-                        decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle),
+                        decoration: BoxDecoration(gradient: AppAreaScope.of(context).button, shape: BoxShape.circle),
                         child: isSending
                             ? const Padding(
                           padding: EdgeInsets.all(AppSpace.sm),
                           child: AppLoadingIndicator(),
                         )
-                            : Icon(Icons.send_rounded, color: c.onHero, size: AppIconSize.md),
+                            : Icon(Icons.send_rounded, color: AppAreaScope.of(context).btnFg, size: AppIconSize.md),
                       ),
                     ),
                   ),
@@ -1859,96 +1936,12 @@ class _ReplyInput extends StatelessWidget {
     );
   }
 
-  void _showImagePicker(BuildContext context) {
-    final c = context.colors;
-    showAppModalSheet(
-      useSafeArea: true,
-      context: context,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Gallery doesn't make sense as a separate concept on web —
-              // the browser's file picker (below) already covers it.
-              if (!kIsWeb)
-                ListTile(
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: c.primaryTint,
-                      borderRadius: BorderRadius.circular(AppRadius.chip),
-                    ),
-                    child: Icon(Icons.photo_library_outlined, color: c.primary),
-                  ),
-                  title: Text(
-                    'pick_from_gallery'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontWeight: FontWeight.w600,
-                      color: c.textDark,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    onPickGallery();
-                  },
-                ),
-              if (!kIsWeb)
-                ListTile(
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: c.accentTint,
-                      borderRadius: BorderRadius.circular(AppRadius.chip),
-                    ),
-                    child: Icon(Icons.camera_alt_outlined, color: c.accent),
-                  ),
-                  title: Text(
-                    'take_photo'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontWeight: FontWeight.w600,
-                      color: c.textDark,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    onPickCamera();
-                  },
-                ),
-              ListTile(
-                leading: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: c.inputBg,
-                    borderRadius: BorderRadius.circular(AppRadius.chip),
-                  ),
-                  child: Icon(Icons.folder_open_outlined, color: c.textLight),
-                ),
-                title: Text(
-                  'browse_file_pdf_or_image'.tr,
-                  style: TextStyle(
-                    fontFamily: AppFonts.display,
-                    fontWeight: FontWeight.w600,
-                    color: c.textDark,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  onPickFile();
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  void _showImagePicker(BuildContext context) => showPhotoSourceSheet(
+        context,
+        onGallery: onPickGallery,
+        onCamera: onPickCamera,
+        onFile: onPickFile,
+      );
 }
 
 // ── Pending image strip inside reply bar ──────────────────────────────────────

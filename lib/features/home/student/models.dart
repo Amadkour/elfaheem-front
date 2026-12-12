@@ -12,6 +12,7 @@ import 'package:flutter_education_app/features/home/teacher/teacher_models.dart'
 import 'package:flutter_education_app/features/courses/course_scope.dart' show CourseOrg;
 import 'package:flutter_education_app/features/courses/course_setup.dart';
 import 'package:flutter_education_app/core/app_time.dart' show AppTime;
+import 'package:flutter_education_app/design/app_names.dart';
 
 export 'package:flutter_education_app/features/courses/discount_info.dart';
 
@@ -440,10 +441,7 @@ class TeacherProfileData {
 
   /// Two letters of the name without a title ("Dr. Omar Hassan" → "OH", not "DO" — M22).
   String get initials {
-    const titles = {'dr', 'dr.', 'mr', 'mr.', 'mrs', 'mrs.', 'ms', 'ms.', 'prof', 'prof.', 'eng', 'eng.', 'د', 'د.', 'أ', 'أ.', 'م', 'م.', 'أ.د', 'أ.د.'};
-    var parts = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    final named = parts.where((w) => !titles.contains(w.toLowerCase())).toList();
-    if (named.isNotEmpty) parts = named;
+    final parts = name.withoutTitle.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     if (parts.length >= 2) return '${parts[0].characters.first}${parts[1].characters.first}'.toUpperCase();
     return parts.isNotEmpty ? parts[0].characters.first.toUpperCase() : '?';
   }
@@ -591,7 +589,15 @@ class CourseModel with DiscountInfo {
   /// Who the course is for and where it is held (D-1314).
   final CourseSetup setup;
 
+  /// What the price pays for: month · term · year; null = free, or an older server.
+  final String? billingPeriod;
+
+  /// A class of the course is on today (course lists only).
+  final bool liveToday;
+
   CourseModel({
+    this.billingPeriod,
+    this.liveToday = false,
     this.org,
     this.setup = const CourseSetup(),
     this.isPrivate = false,                                 // constructor
@@ -734,6 +740,8 @@ class CourseModel with DiscountInfo {
     descriptionEn: j['description_en'] as String?,
     org: CourseOrg.fromJson(j['org']),
     setup: CourseSetup.fromJson(j),
+    billingPeriod: j['billing_period'] as String?,
+    liveToday: j['is_live_today'] == true,
   );
 
   /// Builds a minimal-but-valid CourseModel from a lightweight summary card

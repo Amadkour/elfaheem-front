@@ -24,12 +24,12 @@ import 'org_join_pages.dart' show OrgUnitJoinHub;
 import 'org_levels_pages.dart' show MyLevelCard, OrgLevelsTab, showEnrollBlock;
 import 'org_program_form.dart' show orgAllCourses, showProgramForm;
 import 'org_v3.dart';
-import 'org_page_kit.dart' show OrgPartPicker;
+import 'org_page_kit.dart' show OrgHeroPage, OrgPartPicker;
 import 'org_page_header.dart' show OrgPageRefresh, OrgPushedPage, orgUsesDashboardHeader;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'org_suggestions.dart' show OrgTermSuggestions;
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_screen.dart' show openCourseProfile;
-import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton, AppRefresh;
+import 'package:flutter_education_app/design/app_kit.dart' show AppCard, AppListSkeleton, AppRefresh;
 import 'package:flutter_education_app/design/context_switcher.dart' show ContextExitButton;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
@@ -234,7 +234,7 @@ Widget _courseChips(BuildContext ctx, List<Map<String, dynamic>> courses, Set<in
     Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
       for (final co in courses)
         FilterChip(
-          label: Text(_cname(co), style: AppType.label(ctx).copyWith(color: ctx.colors.textDark)),
+          label: Text(_cname(co)),
           selected: sel.contains(asInt(co['id'])),
           onSelected: disabled.contains(asInt(co['id'])) ? null : (on) => set(() => on ? sel.add(asInt(co['id'])) : sel.remove(asInt(co['id']))),
         ),
@@ -789,7 +789,7 @@ class _CourseArchiveScreenState extends State<CourseArchiveScreen> {
       useWebCard: true,
       maxWith: 820,
       appBar: ScreenAppBar(title: title, actions: const [ContextExitButton()]),
-      child: _content(context, d),
+      child: OrgHeroPage(title: t('أرشيف الدورة', 'Course archive'), subtitle: title, child: _content(context, d)),
     );
   }
 
@@ -810,7 +810,8 @@ class _CourseArchiveScreenState extends State<CourseArchiveScreen> {
               OrgSectionTitle(t('الأرشيف', 'Archive'), padding: const EdgeInsets.fromLTRB(AppSpace.xxs, AppSpace.sm, AppSpace.xxs, AppSpace.xs)),
               if (asMapList(d['years']).isEmpty) Text(t('لا نسخ سابقة بعد', 'No previous versions yet'), style: AppType.row(context).copyWith(color: c.textMedium)),
               for (final y in asMapList(d['years']))
-                Card(
+                AppCard(
+                  padding: EdgeInsets.zero,
                   child: ExpansionTile(
                     leading: Icon(Icons.folder_rounded, color: c.accent2),
                     title: Text('${t('العام', 'Year')} ${y['year_label']}', style: AppType.bodyStrong(context)),

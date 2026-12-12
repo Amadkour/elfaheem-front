@@ -11,12 +11,16 @@ library;
 
 import 'package:flutter/material.dart';
 
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp;
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/live/meeting_links.dart';
+import 'package:flutter_education_app/features/live/live_room.dart' show liveLinkUsesText;
 
 /// "Today" / "Tomorrow" / "Mon 10 Nov" for a UTC instant, against [now] (UTC).
 String meetingLinkDayLabel(DateTime utc, DateTime now) {
@@ -121,7 +125,7 @@ class MeetingLinkCard extends StatelessWidget {
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
           AppStatusBadge(label: statusLabel, tone: tone, dot: live, dense: true),
           AppStatusBadge(
-            label: i.isMeeting ? t('اجتماع', 'Meeting') : t('حصة كورس', 'Course session'),
+            label: i.isMeeting ? t('اجتماع', 'Meeting') : t('حصة دورة', 'Course session'),
             tone: AppTone.neutral,
             dense: true,
           ),
@@ -148,7 +152,7 @@ class MeetingLinkCard extends StatelessWidget {
                     )
                   : AppButton.secondary(
                       key: ValueKey('links.open.${i.key}'),
-                      label: i.isMeeting ? t('التفاصيل', 'Details') : t('فتح الكورس', 'Open course'),
+                      label: i.isMeeting ? t('التفاصيل', 'Details') : t('فتح الدورة', 'Open course'),
                       icon: i.isMeeting ? Icons.event_note_rounded : Icons.school_rounded,
                       size: AppButtonSize.sm,
                       onPressed: onOpen,
@@ -208,6 +212,8 @@ class _GuestLinkRow extends StatelessWidget {
               child: Text(link.url.replaceFirst(RegExp(r'^https?://'), ''), maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: AppType.meta(context)),
             ),
+            if (liveLinkUsesText(link.uses, link.lastUsedAt) case final String used)
+              Text(used, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
           ]),
         ),
         if (active) ...[
@@ -303,6 +309,138 @@ class MeetingLinksFilterBar extends StatelessWidget {
               onTap: () => onChanged(f),
             ),
             const SizedBox(width: AppSpace.xs),
+          ],
+        ]),
+      );
+}
+
+/// A student's link row (redesign Stu2Schedule?screen=links): a video well in the subject colour, the title, the
+/// link on its own line (always left to right), a quiet facts line, and the two round Share / Copy buttons.
+class StuLinkRow extends StatelessWidget {
+  const StuLinkRow({
+    super.key,
+    required this.item,
+    required this.url,
+    required this.now,
+    required this.onOpen,
+    required this.onCopy,
+    required this.onShare,
+  });
+
+  final MeetingLinkItem item;
+  final String url;
+  final DateTime now;
+  final VoidCallback onOpen, onCopy, onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final i = item;
+    final live = i.status == MeetingLinkStatus.live, ended = i.status == MeetingLinkStatus.ended;
+    final Color accent = live ? c.kit.live.color : (i.isMeeting ? c.kit.accent(AppAccent.pink).color : c.kit.accent(AppAccent.sky).color);
+    final when = [
+      if (i.startsAt != null) meetingLinkDayLabel(i.startsAt!, now),
+      meetingLinkTimeRange(i),
+    ].where((s) => s.isNotEmpty).join(AppConfig.lang == 'ar' ? '، ' : ', ');
+    final facts = [
+      if (live) t('مباشر الآن', 'Live now') else if (ended) t('انتهى', 'Ended') else ?meetingLinkStartsIn(i, now),
+      if (when.isNotEmpty) when,
+      ?i.subtitle,
+    ].join(AppConfig.lang == 'ar' ? '، ' : ', ');
+    Widget round(String key, String tip, String glyph, VoidCallback f) => Tooltip(
+          message: tip,
+          child: InkResponse(
+            key: ValueKey(key),
+            onTap: f,
+            radius: AppSpace.xl,
+            child: Container(
+              width: AppTouch.min,
+              height: AppTouch.min,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: c.surface, border: Border.all(color: c.kit.line)),
+              child: Center(child: KitLineIcon(glyph, size: AppIconSize.md, color: c.textDark)),
+            ),
+          ),
+        );
+    return Opacity(
+      opacity: ended ? .62 : 1,
+      child: Material(
+        color: c.kit.well,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: c.kit.line)),
+        child: InkWell(
+          borderRadius: AppRadius.cardAll,
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.md),
+            child: Row(children: [
+              Container(
+                width: AppSpace.xxl,
+                height: AppSpace.xxl,
+                decoration: BoxDecoration(color: accent, borderRadius: AppRadius.controlAll),
+                child: Center(child: KitLineIcon('video', size: AppIconSize.md, color: appInkOnFill(context, accent))),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(i.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(url.replaceFirst(RegExp(r'^https?://'), ''),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.meta(context).copyWith(color: appInk(context, c.primary), fontWeight: FontWeight.w700)),
+                  ),
+                  if (facts.isNotEmpty) Text(facts, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                ]),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              round('links.copy.${i.key}', t('نسخ الرابط', 'Copy link'), 'copy', onCopy),
+              const SizedBox(width: AppSpace.xs),
+              round('links.share.${i.key}', t('مشاركة · رمز QR', 'Share · QR code'), 'share', onShare),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Your minutes today" beside a student's links (Stu2Schedule links): the free minutes left as a ring, and the way to
+/// more.
+class StuMinutesCard extends StatelessWidget {
+  const StuMinutesCard({super.key, required this.left, required this.of, this.onMore});
+
+  final int left, of;
+  final VoidCallback? onMore;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        title: 'c1_lk_minutes'.tr,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            AppProgressRing(
+              value: of <= 0 ? 0 : (left / of).clamp(0, 1).toDouble(),
+              size: AppSpace.xxxl * 2,
+              stroke: AppSpace.sm - AppBorder.focus,
+              showPercent: false,
+              semanticLabel: '$left ${'c1_lk_left'.tr}',
+              label: appNumber(left),
+              tone: context.colors.kit.accent(AppAccent.sky),
+              labelStyle: AppType.figureLarge(context),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('c1_lk_left'.tr, style: AppType.meta(context)),
+                const SizedBox(height: AppSpace.xxs),
+                Text(appDigits('c1_lk_of'.tr.replaceAll('{n}', '$of')), style: AppType.bodyStrong(context)),
+                const SizedBox(height: AppSpace.xxs),
+                Text('c1_lk_renew'.tr, style: AppType.meta(context)),
+              ]),
+            ),
+          ]),
+          if (onMore != null) ...[
+            const SizedBox(height: AppSpace.md),
+            AppButton.ghost(label: 'c1_lk_more'.tr, size: AppButtonSize.sm, expand: true, onPressed: onMore),
           ],
         ]),
       );

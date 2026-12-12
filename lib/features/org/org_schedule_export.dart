@@ -22,6 +22,7 @@ import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/app_theme.dart' show AppTheme;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/widget/primary_button.dart';
 import 'package:pdf/pdf.dart';
@@ -34,6 +35,7 @@ import 'org_schedule_versions.dart';
 import 'org_ui.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_table_export.dart';
+import 'package:flutter_education_app/design/export/table_export_model.dart' show shadeHex, tintHex;
 import 'package:flutter_education_app/design/app_kit.dart' show AppDropdown;
 import 'package:flutter_education_app/design/app_tokens.dart';
 
@@ -290,7 +292,10 @@ const coursePalette = [
   ('EDE7F6', '311B92'),
   ('EFEBE9', '3E2723'),
 ];
-const brandHex = '0E5E6B', inkHex = '1F2933', mutedHex = '6B7280', lineHex = 'D0D7DE', dayFillHex = 'F3F6F8';
+const brandHex = AppTheme.primaryHex, inkHex = '1F2933', mutedHex = '6B7280', lineHex = 'D0D7DE', dayFillHex = 'F3F6F8';
+
+/// Head row and section band: shades of the brand.
+final _headHex = shadeHex(brandHex, .25), _sectionHex = tintHex(brandHex, .1);
 
 Map<int, (String, String)> courseColours(Iterable<Map<String, dynamic>> slots) {
   final ids = {for (final s in slots) asInt(s['course_id'])}.toList()..sort();
@@ -482,10 +487,10 @@ Uint8List timetableXlsx(ExportBook book) {
   final st = _XStyles();
   final title = st.style(const _XStyle(fill: brandHex, color: 'FFFFFF', bold: true, size: 16, border: false));
   final sub = st.style(const _XStyle(color: mutedHex, italic: true, size: 9, border: false, wrap: false));
-  final head = st.style(const _XStyle(fill: '134E4A', color: 'FFFFFF', bold: true, size: 9.5));
+  final head = st.style(_XStyle(fill: _headHex, color: 'FFFFFF', bold: true, size: 9.5));
   final dayCell = st.style(const _XStyle(fill: dayFillHex, bold: true, size: 10.5));
   final free = st.style(const _XStyle(color: 'B0B7BF', size: 9));
-  final section = st.style(const _XStyle(fill: 'E6F2EF', color: brandHex, bold: true, size: 11, center: false));
+  final section = st.style(_XStyle(fill: _sectionHex, color: brandHex, bold: true, size: 11, center: false));
   final kLabel = st.style(const _XStyle(fill: dayFillHex, color: mutedHex, bold: true, size: 9));
   final kValue = st.style(const _XStyle(bold: true, size: 12, color: brandHex));
   final plain = st.style(const _XStyle(size: 10));
@@ -674,7 +679,7 @@ Uint8List timetableDocx(ExportBook book) {
   String smallTable(List<String> header, List<List<String>> rows, {List<(String, String)>? tint}) {
     final cw = usable ~/ header.length;
     return w.table(List.filled(header.length, cw), [
-      w.row([for (final h in header) w.cell(w.para(w.run(h, bold: true, color: 'FFFFFF', halfPt: 17)), width: cw, fill: '134E4A')], header: true),
+      w.row([for (final h in header) w.cell(w.para(w.run(h, bold: true, color: 'FFFFFF', halfPt: 17)), width: cw, fill: _headHex)], header: true),
       for (var i = 0; i < rows.length; i++)
         w.row([
           for (var k = 0; k < rows[i].length; k++)
@@ -703,8 +708,8 @@ Uint8List timetableDocx(ExportBook book) {
     final pw0 = n == 0 ? usable - dayW : (usable - dayW) ~/ n;
     final rows = <String>[
       w.row([
-        w.cell(w.para(w.run(t('اليوم', 'Day'), bold: true, color: 'FFFFFF', halfPt: 17)), width: dayW, fill: '134E4A'),
-        for (final p in s.grid.periods) w.cell(w.para(w.run(periodHeader(p), bold: true, color: 'FFFFFF', halfPt: 16)), width: pw0, fill: '134E4A'),
+        w.cell(w.para(w.run(t('اليوم', 'Day'), bold: true, color: 'FFFFFF', halfPt: 17)), width: dayW, fill: _headHex),
+        for (final p in s.grid.periods) w.cell(w.para(w.run(periodHeader(p), bold: true, color: 'FFFFFF', halfPt: 16)), width: pw0, fill: _headHex),
       ], header: true),
       for (final d in s.grid.days)
         w.row([
@@ -812,7 +817,7 @@ Future<Uint8List> timetablePdf(ExportBook book, {required ByteData regular, requ
   pw.Widget table(List<String> head, List<List<String>> rows, {List<int>? flex, List<String?>? fills}) => pw.Column(children: [
         pw.Row(children: [
           for (var k = 0; k < head.length; k++)
-            box(pw.Text(head[k], style: pw.TextStyle(color: PdfColors.white, fontSize: 8, fontWeight: pw.FontWeight.bold)), fill: '134E4A', flex: flex?[k] ?? 1, height: 20),
+            box(pw.Text(head[k], style: pw.TextStyle(color: PdfColors.white, fontSize: 8, fontWeight: pw.FontWeight.bold)), fill: _headHex, flex: flex?[k] ?? 1, height: 20),
         ]),
         // a fixed row height keeps the bold first column in line with the rest
         for (var i = 0; i < rows.length; i++)
@@ -847,9 +852,9 @@ Future<Uint8List> timetablePdf(ExportBook book, {required ByteData regular, requ
         else ...[
           pw.Row(children: [
             pw.SizedBox(
-                width: 62, child: box(pw.Text(t('اليوم', 'Day'), style: pw.TextStyle(color: PdfColors.white, fontSize: 8, fontWeight: pw.FontWeight.bold)), fill: '134E4A', height: 28, expanded: false)),
+                width: 62, child: box(pw.Text(t('اليوم', 'Day'), style: pw.TextStyle(color: PdfColors.white, fontSize: 8, fontWeight: pw.FontWeight.bold)), fill: _headHex, height: 28, expanded: false)),
             for (final p in s.grid.periods)
-              box(pw.Text(periodHeader(p), textAlign: pw.TextAlign.center, style: pw.TextStyle(color: PdfColors.white, fontSize: 7.5, fontWeight: pw.FontWeight.bold)), fill: '134E4A', height: 28, flex: 1),
+              box(pw.Text(periodHeader(p), textAlign: pw.TextAlign.center, style: pw.TextStyle(color: PdfColors.white, fontSize: 7.5, fontWeight: pw.FontWeight.bold)), fill: _headHex, height: 28, flex: 1),
           ]),
           for (final d in s.grid.days)
             pw.Row(children: [

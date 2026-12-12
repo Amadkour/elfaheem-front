@@ -132,7 +132,7 @@ class _AdminDataLabPageState extends State<AdminDataLabPage> {
       final ok = await appConfirm(context,
           danger: true,
           confirmLabel: t('إيقاف', 'Switch off'),
-          message: t('إيقاف معمل البيانات لكل المعلمين والطلاب في كل الكورسات؟ لا تُحذف أي بيانات وتعود عند إعادة التفعيل.',
+          message: t('إيقاف معمل البيانات لكل المعلمين والطلاب في كل الدورات؟ لا تُحذف أي بيانات وتعود عند إعادة التفعيل.',
               'Switch the Data Lab off for every teacher and student in every course? No data is deleted and it comes back when you switch it on again.'));
       if (!ok || !mounted) return;
     }
@@ -270,7 +270,7 @@ class _AdminDataLabPageState extends State<AdminDataLabPage> {
               if (_coursesError != null && _courses.isEmpty)
                 AppCard(child: AppErrorState(compact: true, message: cfgErrorMessage(_coursesError), onRetry: () => _loadCourses(reset: true)))
               else if (_courses.isEmpty && !_loadingCourses)
-                AppEmpty(icon: Icons.search_off_rounded, title: t('لا توجد كورسات', 'No courses'))
+                AppEmpty(icon: Icons.search_off_rounded, title: t('لا توجد دورات', 'No courses'))
               else
                 AppCard(
                   child: Column(children: [

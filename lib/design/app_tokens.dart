@@ -24,7 +24,7 @@
 //               figure · figureLarge) mapped onto the theme's styles; display → section are EDITORIAL (Amiri /
 //               Playfair Display, AppFonts.editorial, D-611, D-631) unless the person chose "Headings: Same as text"
 //   AppWidth    the page-width roles (D-304): form 600 · reading 860 · content 1120 · wide 1440 · full, plus the
-//               responsive side gutter (AppSpace.gutter: 16 phone · 24 above); `AppWidthBox` / `BasePage(width:)` apply them
+//               responsive side gutter (AppSpace.gutter: 12 phone · 24 above); `AppWidthBox` / `BasePage(width:)` apply them
 // The whole system (gradient rules, components, examples) is described in lib/design/README.md.
 library;
 
@@ -56,8 +56,8 @@ abstract final class AppSpace {
   /// The widest step: between the big parts of a page on wide screens, above a hero on desktop.
   static const double xxxl = 64;
 
-  /// The page gutter: 16 on phones, 24 from tablet width.
-  static double gutter(double width) => width < 600 ? md : lg;
+  /// The page gutter: 12 on phones (`.k-body` in kit.css), 24 from tablet width.
+  static double gutter(double width) => width < 600 ? sm : lg;
 
   static const EdgeInsets card = EdgeInsets.all(md);
 
@@ -396,6 +396,11 @@ abstract final class AppBorder {
 
   /// A drawn line that carries meaning (the match game's connectors, D-1740).
   static const double line = 3;
+
+  /// A dashed outline (AppDashedPainter): one dash and the gap after it, drawn [strong] wide. A row's last
+  /// "More" item is a ghost of its siblings in this line.
+  static const double dash = 6;
+  static const double dashGap = 4;
 }
 
 /// Type roles over the theme's styles (fonts follow DisplaySettings, never a family name here). Weights stay at
@@ -530,7 +535,7 @@ enum AppWidth {
   /// A tab or segment strip on a wide row (a few short labels side by side).
   static const double strip = 440;
 
-  /// The side gutter of a body [available] wide: the page gutter, [AppSpace.gutter] (16 on phones, 24 above).
+  /// The side gutter of a body [available] wide: the page gutter, [AppSpace.gutter] (12 on phones, 24 above).
   static double gutter(double available) => AppSpace.gutter(available);
 
   /// The width of this role's body inside [available]: the role's max (or [max] when a page still names its own),

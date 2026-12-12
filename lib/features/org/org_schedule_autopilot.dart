@@ -18,6 +18,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppPrimaryButton;
 
 import '../admin/admin_common.dart';
@@ -398,7 +399,7 @@ class AutopilotSummaryCard extends StatelessWidget {
             alignment: AlignmentDirectional.centerEnd,
             child: OutlinedButton.icon(
               onPressed: onUndo,
-              icon: const Icon(Icons.undo_rounded, size: AppIconSize.md),
+              icon: const Icon(DirIcons.undo, size: AppIconSize.md),
               label: Text(r.beforeSlots == 0 ? t('تراجع (جدول فارغ)', 'Undo (back to an empty timetable)') : t('تراجع عن كل شيء', 'Undo everything')),
             ),
           ),

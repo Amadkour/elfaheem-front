@@ -20,6 +20,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/core/api_client.dart' show ApiErrorKind, ApiException;
 import 'package:flutter_education_app/core/notif_link.dart';
 import 'package:flutter_education_app/design/action_banner.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/context_switcher.dart' show ContextExitButton;
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
@@ -28,6 +29,7 @@ import 'package:provider/provider.dart';
 
 import '../../admin/admin_common.dart' show dirArrow, SheetHeader, asMap, t;
 import '../../admin/admin_list.dart' show AdminAvatar;
+import '../org_page_kit.dart' show OrgHeroPage;
 import '../org_page_header.dart' show OrgPageRefresh, OrgPushedPage, orgUsesDashboardHeader;
 import '../org_messages.dart' show msgSubmitterAction;
 import '../org_providers.dart' show OrgSession;
@@ -113,12 +115,12 @@ class GovItemBody extends StatelessWidget {
         AppPill(icon: Icons.trending_up_rounded, label: t('تصعيد لمجلس الكلية', 'Escalate to faculty council'), color: c.purple, onTap: busy ? null : onEscalate),
       // sent to a council by mistake: back to its sender while the agenda is not voting yet
       if (!member && can['route'] && onRecall != null && it.status == 'in_council')
-        AppPill(icon: Icons.undo_rounded, label: t('سحب من المجلس', 'Recall from council'), color: c.warning, onTap: busy ? null : onRecall),
+        AppPill(icon: DirIcons.undo, label: t('سحب من المجلس', 'Recall from council'), color: c.warning, onTap: busy ? null : onRecall),
       if (!member && can['route'] && onAssign != null && it.isOpen) AppPill(icon: Icons.person_add_alt_1_rounded, label: t('إسناد', 'Assign'), color: c.textMedium, onTap: busy ? null : onAssign),
       if (!member && (can['decide'] || can['route']) && onStatus != null) AppPill(icon: Icons.flag_rounded, label: t('الحالة', 'Status'), color: c.textMedium, onTap: busy ? null : onStatus),
       if (can['edit'] && onEdit != null) AppPill(icon: Icons.edit_rounded, label: t('تعديل', 'Edit'), color: c.textMedium, onTap: busy ? null : onEdit),
       if (can['resubmit'] && onResubmit != null) AppPill(icon: Icons.replay_rounded, label: t('تعديل وإعادة تقديم', 'Edit and resubmit'), color: c.primary, onTap: busy ? null : onResubmit),
-      if (can['withdraw'] && onWithdraw != null) AppPill(icon: Icons.undo_rounded, label: t('سحب المعاملة', 'Withdraw'), color: c.warning, onTap: busy ? null : onWithdraw),
+      if (can['withdraw'] && onWithdraw != null) AppPill(icon: DirIcons.undo, label: t('سحب المعاملة', 'Withdraw'), color: c.warning, onTap: busy ? null : onWithdraw),
       if (!member && can['export'] && onExport != null) AppPill(icon: Icons.file_download_rounded, label: t('تصدير', 'Export'), color: c.textMedium, onTap: busy ? null : onExport),
       if (can['delete'] && onDelete != null) AppPill(icon: Icons.delete_outline_rounded, label: t('حذف', 'Delete'), color: c.danger, onTap: busy ? null : onDelete),
     ];
@@ -737,19 +739,16 @@ class _GovItemScreenState extends State<GovItemScreen> {
     if (!r.ok) {
       if (r.code == 'already_decided') {
         final d = Decision.from(r.detail['decision']);
-        await showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.block)),
-            title: Text(t('صدر القرار بالفعل', 'Already decided'), style: AppType.section(ctx)),
-            content: Text(
-              d == null
-                  ? govCodeTexts()['already_decided']!
-                  : '${d.by?.name ?? t('شخص آخر', 'Someone else')} ${d.outcome == 'approved' ? t('اعتمد', 'approved') : t('رفض', 'rejected')} ${t('المعاملة', 'the item')}${d.at == null ? '' : ' · ${govWhen(d.at)}'}${(d.note ?? '').isEmpty ? '' : '\n${d.note}'}',
-              style: AppType.row(ctx).copyWith(height: 1.5),
-            ),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('حسناً', 'OK')))],
+        await showAppDialog<void>(
+          context,
+          title: t('صدر القرار بالفعل', 'Already decided'),
+          icon: Icons.gavel_rounded,
+          body: Text(
+            d == null
+                ? govCodeTexts()['already_decided']!
+                : '${d.by?.name ?? t('شخص آخر', 'Someone else')} ${d.outcome == 'approved' ? t('اعتمد', 'approved') : t('رفض', 'rejected')} ${t('المعاملة', 'the item')}${d.at == null ? '' : ' · ${govWhen(d.at)}'}${(d.note ?? '').isEmpty ? '' : '\n${d.note}'}',
           ),
+          actions: [AppButton.primary(label: t('حسناً', 'OK'), onPressed: () => Navigator.pop(context))],
         );
       } else if (r.code == 'stale_version') {
         appToast(govCodeTexts()['stale_version']!, error: true);
@@ -1071,7 +1070,7 @@ class _GovItemScreenState extends State<GovItemScreen> {
         if (it != null) IconButton(tooltip: t('تحديث', 'Refresh'), onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
         if (!widget.member) const ContextExitButton(),
       ]),
-      child: child,
+      child: OrgHeroPage(title: t('تفاصيل المعاملة', 'Request details'), subtitle: title, child: child),
     );
   }
 }

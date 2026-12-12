@@ -6,10 +6,12 @@
 // Errors are ApiException (`code`: `level_locked`, `template_off`, `no_items`, `reciter_unknown`, `age_fixed`, …).
 library;
 
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/games/core/duel.dart';
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
 import 'package:flutter_education_app/features/games/games_models.dart';
+import 'package:flutter_education_app/features/hubs/games_hub.dart' show GameHubSkill, GameUpgrade, gameUpgradeLevels;
 
 Map<String, dynamic> _m(Object? v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 List<Map<String, dynamic>> _l(Object? v) => [for (final e in (v is List ? v : const [])) if (e is Map) Map<String, dynamic>.from(e)];
@@ -54,7 +56,11 @@ class V4Draw {
   List<Map<String, dynamic>> get items => _l(raw['items']);
 }
 
-/// A level of `GET /games?v=4` (the v3 game object plus the v4 fields) — only the v4 fields are typed here.
+/// What this app can draw, sent as `v` on the games lists: 4 = the Games v4 templates, 5 = the hubs' five too
+/// (catch_basket, jump_runner, tf_swipe, quiz_rush, memory_match). The server leaves out levels an app cannot play.
+const int kGamesAppVersion = 5;
+
+/// A level of `GET /games?v=5` (the v3 game object plus the v4 fields) — only the v4 fields are typed here.
 class V4Level {
   const V4Level(this.raw);
   final Map<String, dynamic> raw;
@@ -88,6 +94,9 @@ class V4Profile {
   String? get reciterKey => _s(raw['reciter_key']);
   String? get reciterEffective => _s(raw['reciter_effective']);
   bool get canReview => raw['can_review'] == true;
+
+  /// "Show me on the leaderboards" (null: an older server, the settings draw no switch).
+  bool? get boardVisible => raw['leaderboard_visible'] is bool ? raw['leaderboard_visible'] as bool : null;
 }
 
 class V4Subject {
@@ -116,6 +125,9 @@ class V4Home {
   Map<String, int> get templates => {for (final t in _l(raw['templates'])) '${t['key']}': _i(t['levels'])};
   V4Level? get continueLevel => raw['continue'] is Map ? V4Level(_m(raw['continue'])) : null;
   int get reviewDue => _i(raw['review_due']);
+
+  /// Days played in a row (top level, beside `profile`).
+  int get streakDays => _i(raw['streak_days']);
   Map<int, int> get reviewLevels => {for (final r in _l(raw['review_levels'])) _i(r['game_id']): _i(r['due'])};
   Map<String, bool> get flags => {for (final e in _m(raw['flags']).entries) e.key: e.value == true};
   bool flag(String k) => flags[k] == true;
@@ -123,7 +135,19 @@ class V4Home {
 
 /// `POST /games/{id}/plays` with the v4 fields.
 class V4PlayResult {
-  const V4PlayResult({required this.play, this.coinsAwarded = 0, this.coins, this.unlocked = const [], this.srsDue = 0, this.rankedLeft, this.duel});
+  const V4PlayResult({
+    required this.play,
+    this.coinsAwarded = 0,
+    this.coins,
+    this.unlocked = const [],
+    this.srsDue = 0,
+    this.rankedLeft,
+    this.duel,
+    this.skill,
+    this.upgradesUnlocked = const [],
+    this.upgrades = const {},
+    this.excludedIds = const [],
+  });
   final GamePlayResult play;
   final int coinsAwarded;
 
@@ -138,6 +162,16 @@ class V4PlayResult {
   /// Ghost Duel: the SERVER's verdict (`{won, opponent: ghost|bot}`); null when the play has no duel result.
   final V4Duel? duel;
 
+  /// My skill in the round's hub after it, `was` / `levelWas` before it (null: no hub, or `games.adaptive` is off).
+  final GameHubSkill? skill;
+
+  /// The upgrades this round earned, and every one I have now (key → level).
+  final List<GameUpgrade> upgradesUnlocked;
+  final Map<String, int> upgrades;
+
+  /// The questions the server left out of the total (hidden in the round, not answered): never shown as missed.
+  final List<int> excludedIds;
+
   factory V4PlayResult.fromJson(Object? r) {
     final m = _m(r);
     return V4PlayResult(
@@ -148,6 +182,10 @@ class V4PlayResult {
       srsDue: _i(m['srs_due']),
       rankedLeft: m['ranked_left'] is num ? _i(m['ranked_left']) : null,
       duel: m['duel'] is Map ? V4Duel(won: _m(m['duel'])['won'] == true, opponent: '${_m(m['duel'])['opponent'] ?? 'bot'}') : null,
+      skill: GameHubSkill.from(m['skill']),
+      upgradesUnlocked: GameUpgrade.listFrom(m['upgrades_unlocked']),
+      upgrades: gameUpgradeLevels(m['upgrades']),
+      excludedIds: [for (final e in (m['excluded_ids'] is List ? m['excluded_ids'] as List : const [])) if (e is num) e.toInt()],
     );
   }
 }
@@ -233,7 +271,27 @@ class V4ClassBoard {
 
 /// `GET /parent/children/{id}/games` (the v4 summary shape).
 class V4ParentGames {
-  const V4ParentGames({required this.minutes7d, required this.finished7d, required this.minutes30d, required this.finished30d, required this.totals});
+  const V4ParentGames({
+    required this.minutes7d,
+    required this.finished7d,
+    required this.minutes30d,
+    required this.finished30d,
+    required this.totals,
+    this.prevMinutes7d,
+    this.prevMinutes30d,
+    this.days30d = const [],
+    this.bySubject = const [],
+  });
+
+  /// The window before this one (null = the server does not send it).
+  final int? prevMinutes7d, prevMinutes30d;
+
+  /// Minutes a day, oldest first; empty = not sent.
+  final List<({DateTime day, int minutes})> days30d;
+  List<({DateTime day, int minutes})> get days7d => days30d.length <= 7 ? days30d : days30d.sublist(days30d.length - 7);
+
+  /// Games finished in the last 7 days by school subject, most first; empty = not sent.
+  final List<({String name, int count})> bySubject;
   final int minutes7d, finished7d, minutes30d, finished30d;
   final Map<String, int> totals;
 }
@@ -246,13 +304,13 @@ class GamesV4Api {
 
   // ---- levels, home, profile ----
 
-  /// `GET /games?v=4` — the levels (optionally of one subject / template).
+  /// `GET /games?v=5` — the levels (optionally of one subject / template).
   Future<List<V4Level>> levels({int? subjectId, String? template}) async {
-    final r = await _api.get(_g, queryParams: {'v': 4, 'game_subject_id': ?subjectId, 'template': ?template});
+    final r = await _api.get(_g, queryParams: {'v': kGamesAppVersion, 'game_subject_id': ?subjectId, 'template': ?template});
     return [for (final g in _l(r is Map ? r['items'] : r)) V4Level(g)];
   }
 
-  Future<V4Home> home() async => V4Home(_m(await _api.get('$_g/v4/home')));
+  Future<V4Home> home() async => V4Home(_m(await _api.get('$_g/v4/home', queryParams: {'v': kGamesAppVersion})));
 
   Future<V4Profile> profile() async => V4Profile(_m(await _api.get('/api/v1/me/games/profile')));
 
@@ -268,16 +326,19 @@ class GamesV4Api {
 
   // ---- draw, pool, play, ghost ----
 
-  /// `POST /games/{id}/draw`. [mode]: play / review / preview (admins).
-  Future<V4Draw> draw(int gameId, {String? mode, String? reciter, String? challenge}) async {
-    final body = <String, dynamic>{'mode': ?mode, 'reciter': ?reciter, 'challenge': ?challenge};
+  /// `POST /games/{id}/draw`. [mode]: play / review / preview (admins). [ladder] true = the answer may
+  /// carry a GameLadder (play the items in the order the answers call for and send `picked`); [level] easy / medium /
+  /// hard / expert names its centre (null = the level my skill suggests).
+  Future<V4Draw> draw(int gameId, {String? mode, String? reciter, String? challenge, String? level, bool? ladder}) async {
+    final body = <String, dynamic>{'mode': ?mode, 'reciter': ?reciter, 'challenge': ?challenge, 'level': ?level, 'ladder': ?ladder};
     return V4Draw(_m(await _api.post('$_g/$gameId/draw', body: body)));
   }
 
   /// `GET /games/{id}/pool` — phones and desktop only (the web never calls it).
   Future<V4Draw> pool(int gameId) async => V4Draw(_m(await _api.get('$_g/$gameId/pool')));
 
-  /// `POST /games/{id}/plays` (a v3 body plus `draw_id`, `picked`, `calm`).
+  /// `POST /games/{id}/plays` (a v3 body plus `draw_id`, `picked`, `calm`). [shownIds]: every item id that was on
+  /// screen, answered or not (they are asked later next time).
   Future<V4PlayResult> play(
     int gameId, {
     required String clientId,
@@ -291,6 +352,7 @@ class GamesV4Api {
     List<int>? picked,
     bool? calm,
     int? ghostPlayId,
+    List<int>? shownIds,
   }) async {
     final body = <String, dynamic>{
       'client_id': clientId,
@@ -304,6 +366,7 @@ class GamesV4Api {
       'picked': ?picked,
       'calm': ?calm,
       'ghost_play_id': ?ghostPlayId,
+      'shown_ids': ?shownIds,
     };
     return V4PlayResult.fromJson(await _api.post('$_g/$gameId/plays', body: body));
   }
@@ -368,7 +431,7 @@ class GamesV4Api {
 
   /// A level to suggest for a course (null = none).
   Future<V4Level?> suggest({int? courseId, int? subjectId, String? topic}) async {
-    final m = _m(await _api.get('$_g/suggest', queryParams: {'course_id': ?courseId, 'subject_id': ?subjectId, 'topic': ?topic}));
+    final m = _m(await _api.get('$_g/suggest', queryParams: {'v': kGamesAppVersion, 'course_id': ?courseId, 'subject_id': ?subjectId, 'topic': ?topic}));
     return m['game'] is Map ? V4Level(_m(m['game'])) : null;
   }
 
@@ -383,6 +446,16 @@ class GamesV4Api {
       minutes30d: _i(s['minutes_30d']),
       finished30d: _i(s['finished_30d']),
       totals: {for (final e in _m(m['totals']).entries) e.key: _i(e.value)},
+      prevMinutes7d: s['prev_minutes_7d'] == null ? null : _i(s['prev_minutes_7d']),
+      prevMinutes30d: s['prev_minutes_30d'] == null ? null : _i(s['prev_minutes_30d']),
+      days30d: [
+        for (final d in _l(s['days']))
+          if (DateTime.tryParse('${d['date'] ?? ''}') case final DateTime day) (day: DateTime.utc(day.year, day.month, day.day, 12), minutes: _i(d['minutes'])),
+      ],
+      bySubject: [
+        for (final d in _l(s['by_subject']))
+          (name: '${(AppConfig.lang == 'ar' ? d['name_ar'] : d['name_en']) ?? d['name_ar'] ?? ''}', count: _i(d['finished'])),
+      ],
     );
   }
 }

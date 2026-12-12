@@ -15,7 +15,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 
@@ -24,9 +24,13 @@ import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/exam_all_screen.dart' show allExamTypeIcon;
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroScroll;
+import 'tea_sections.dart';
 
 /// From this width the page is a list beside the selected exam's details.
 const hubSplitFrom = 1040.0;
+
+/// The detail card's width beside the list.
+const _detailSide = 360.0;
 
 /// The AppReveal group of the hub's one entrance: played once per visit, never again on a tab switch.
 const _revealGroup = 'exam.hub';
@@ -45,20 +49,6 @@ IconData hubActionIcon(HubAction a) => switch (a) {
       HubAction.duplicate => Icons.content_copy_rounded,
     };
 
-AppTone hubMoodTone(HubMood m) => switch (m) {
-      HubMood.todo => AppTone.warning,
-      HubMood.live => AppTone.brand,
-      HubMood.waiting => AppTone.gold,
-      HubMood.done => AppTone.success,
-      HubMood.quiet => AppTone.neutral,
-    };
-
-/// A tone as an icon or small text on paper, readable in dark mode too.
-Color _toneFg(BuildContext context, AppTone tone) {
-  final c = context.colors;
-  return ensureContrast(appToneColor(context, tone), [c.cardBg, c.background]);
-}
-
 /// "Mathematics · Online": where the exam belongs and how it is sat, to tell two exams of the same name apart.
 String hubWhereText(AllExam e, {String? course, String? org}) => [
       if (course != null && course.isNotEmpty) course else if (e.courseId == null) t('بدون مقرر', 'No course'),
@@ -68,28 +58,34 @@ String hubWhereText(AllExam e, {String? course, String? org}) => [
 
 // ═══════════════════════════════════════ needs you now ═════════════════════════════════════════════════════════════
 
-AppTone _attentionTone(HubAttentionKind k) => switch (k) {
-      HubAttentionKind.toCorrect => AppTone.brand,
-      HubAttentionKind.inCorrection => AppTone.warning,
-      HubAttentionKind.unpublished => AppTone.danger,
-      HubAttentionKind.drafts => AppTone.info,
-    };
+KitTone _attentionTone(BuildContext context, HubAttentionKind k) {
+  final kit = context.colors.kit;
+  return switch (k) {
+    HubAttentionKind.toCorrect => AppAreaScope.of(context).tone,
+    HubAttentionKind.inCorrection => kit.warn,
+    HubAttentionKind.unpublished => kit.error,
+    HubAttentionKind.drafts => kit.primaryTone,
+  };
+}
 
 /// The card's short name (Tea2Exams "Needs you now").
 String _attentionTitle(HubAttentionKind k) => switch (k) {
       HubAttentionKind.toCorrect => t('تنتظر التصحيح', 'Waiting to be graded'),
-      HubAttentionKind.inCorrection => t('تصحيح ما كمل', 'Grading not finished'),
-      HubAttentionKind.unpublished => t('نتائج ما انتشرت', 'Results not out'),
-      HubAttentionKind.drafts => t('مسودات ما كملت', 'Unfinished drafts'),
+      HubAttentionKind.inCorrection => t('تصحيح لم يكتمل', 'Grading not finished'),
+      HubAttentionKind.unpublished => t('نتائج لم تُنشر', 'Results not out'),
+      HubAttentionKind.drafts => t('مسودات لم تكتمل', 'Unfinished drafts'),
     };
 
 /// "Needs you now" (Tea2Exams): a card per thing the teacher owes, most urgent first, two to a row on a phone and
 /// side by side on a wide page, each with its tone on the top edge, the count large, the short name and the sentence.
 /// Nothing owed: nothing drawn.
 class HubAttentionCards extends StatelessWidget {
-  const HubAttentionCards({super.key, required this.items, required this.onTap, this.active});
+  const HubAttentionCards({super.key, required this.items, required this.onTap, this.active, this.lineOf});
   final List<HubAttention> items;
   final ValueChanged<HubAttentionKind> onTap;
+
+  /// The second line of a card (the exam it stands for); null: the plain sentence.
+  final String Function(HubAttentionKind)? lineOf;
 
   /// The card whose exams the list shows now (outlined).
   final HubAttentionKind? active;
@@ -101,7 +97,7 @@ class HubAttentionCards extends StatelessWidget {
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 600;
       final cards = [
-        for (final a in items) _AttentionCard(key: ValueKey('exam.hub.attention.${a.kind.name}'), item: a, active: a.kind == active, onTap: () => onTap(a.kind)),
+        for (final a in items) _AttentionCard(key: ValueKey('exam.hub.attention.${a.kind.name}'), item: a, line: lineOf?.call(a.kind), active: a.kind == active, onTap: () => onTap(a.kind)),
       ];
       // two to a row on a phone; on a wide page side by side while each keeps room, rows balanced (4 → 2 + 2 when narrow)
       final room = wide ? (box.maxWidth / 220).floor().clamp(1, 4) : 2;
@@ -110,15 +106,15 @@ class HubAttentionCards extends StatelessWidget {
       return Column(key: const ValueKey('exam.hub.attention'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         // the label sits on the hero's bleed on a wide page; a phone shows the cards alone
         if (wide) ...[
-          Semantics(header: true, child: Text(t('يحتاج الحين', 'Needs you now'), style: AppType.tileTitle(context).copyWith(color: c.onHero))),
+          Semantics(header: true, child: Text(t('يحتاجك الآن', 'Needs you now'), style: AppType.tileTitle(context).copyWith(color: c.onHero, fontSize: AppSpace.md, fontWeight: FontWeight.w700))),
           AppSpace.gapSm,
         ],
         for (var r = 0; r < cards.length; r += perRow) ...[
-          if (r > 0) AppSpace.gapSm,
+          if (r > 0) SizedBox(height: teaGap(context)),
           IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (var k = 0; k < perRow; k++) ...[
-                if (k > 0) AppSpace.gapSm,
+                if (k > 0) SizedBox(width: teaGap(context)),
                 Expanded(child: r + k < cards.length ? cards[r + k] : const SizedBox.shrink()),
               ],
             ]),
@@ -132,45 +128,52 @@ class HubAttentionCards extends StatelessWidget {
 /// One thing the teacher owes: the tone on the top edge, the count large in the tone's ink, the short name and the
 /// plain sentence with its way in.
 class _AttentionCard extends StatelessWidget {
-  const _AttentionCard({super.key, required this.item, required this.onTap, this.active = false});
+  const _AttentionCard({super.key, required this.item, required this.onTap, this.active = false, this.line});
   final HubAttention item;
   final VoidCallback onTap;
   final bool active;
+  final String? line;
+
+  static const double _edge = 4, _figure = 26;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tone = appToneColor(context, _attentionTone(item.kind));
-    final ink = appInkOn(context, tone, c.cardBg);
+    final tone = _attentionTone(context, item.kind);
     final text = hubAttentionText(item);
     final action = hubAttentionAction(item.kind);
-    final radius = AppRadius.cardAll;
+    final radius = BorderRadius.circular(AppRadius.sheet);
     return Semantics(
       button: true,
       label: '${item.count} ${_attentionTitle(item.kind)}. $text. $action',
       selected: active,
       excludeSemantics: true,
-      child: Container(
-        foregroundDecoration: active ? BoxDecoration(border: Border.all(color: _toneFg(context, AppTone.brand), width: AppBorder.focus), borderRadius: radius) : null,
-        decoration: BoxDecoration(borderRadius: radius, boxShadow: AppShadow.card(context)),
-        child: ClipRRect(
-          borderRadius: radius,
+      child: AppPressScale(
+        child: Container(
+          foregroundDecoration: active ? BoxDecoration(border: Border.all(color: tone.color, width: AppBorder.focus), borderRadius: radius) : null,
+          // the tone shows past the card's curve as its top edge
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            boxShadow: AppShadow.card(context),
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [tone.color, tone.color, c.cardBg, c.cardBg], stops: const [0, .5, .5, 1]),
+          ),
+          padding: const EdgeInsets.only(top: _edge),
           child: Material(
             color: c.cardBg,
+            borderRadius: radius,
+            clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap,
-              child: DecoratedBox(
-                decoration: BoxDecoration(border: Border(top: BorderSide(color: tone, width: AppBorder.focus * 2))),
-                child: Padding(
-                  padding: AppSpace.card,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text('${item.count}', style: AppType.headline(context).copyWith(color: ink)),
-                    const SizedBox(height: AppSpace.xs),
-                    Text(_attentionTitle(item.kind), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
-                    const SizedBox(height: AppSpace.xxs),
-                    Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                  ]),
-                ),
+              child: Padding(
+                padding: AppSpace.card,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(appNumber(item.count),
+                      style: AppType.figure(context).copyWith(color: appInkOn(context, tone.color, c.cardBg), fontSize: _figure, fontWeight: FontWeight.w700, height: 1.4)),
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(_attentionTitle(item.kind), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(line ?? text, maxLines: line == null ? 2 : 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                ]),
               ),
             ),
           ),
@@ -213,18 +216,25 @@ class HubListToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final courses = data.coursesWithExams;
+    final picked = filter.courseId == null
+        ? null
+        : filter.courseId == AllExamsFilter.noCourse
+            ? t('بدون مقرر', 'Without a course')
+            : courses.where((x) => x.$1 == filter.courseId).firstOrNull?.$2;
     final course = courses.length < 2 && !data.anyWithoutCourse
         ? null
-        : AppDropdown<int?>(
+        : _ChipMenu<int>(
             key: const ValueKey('exam.hub.course'),
-            value: filter.courseId,
-            decoration: InputDecoration(labelText: t('المقرر', 'Course'), prefixIcon: const Icon(Icons.menu_book_rounded, size: AppIconSize.md)),
+            icon: Icons.menu_book_outlined,
+            label: picked ?? t('كل المقررات', 'All courses'),
+            selected: picked != null,
+            value: filter.courseId ?? 0,
             items: [
-              DropdownMenuItem<int?>(value: null, child: Text(t('كل المقررات', 'All courses'))),
-              for (final x in courses) DropdownMenuItem<int?>(value: x.$1, child: Text(x.$2, overflow: TextOverflow.ellipsis)),
-              if (data.anyWithoutCourse) DropdownMenuItem<int?>(value: AllExamsFilter.noCourse, child: Text(t('بدون مقرر', 'Without a course'))),
+              (0, t('كل المقررات', 'All courses')),
+              ...courses,
+              if (data.anyWithoutCourse) (AllExamsFilter.noCourse, t('بدون مقرر', 'Without a course')),
             ],
-            onChanged: (v) => onFilter(filter.copyWith(courseId: v)),
+            onPick: (v) => onFilter(filter.copyWith(courseId: v == 0 ? null : v)),
           );
     final search = AppSearchField(
       key: const ValueKey('exam.hub.search'),
@@ -232,18 +242,19 @@ class HubListToolbar extends StatelessWidget {
       hint: t('ابحث باسم الاختبار أو المقرر', 'Search by exam or course name'),
       onChanged: (v) => onFilter(filter.copyWith(query: v)),
     );
-    final filterButton = AppButton.secondary(
+    final how = AppChip(
       key: const ValueKey('exam.hub.filter'),
-      label: t('تصفية', 'Filter'),
-      icon: Icons.tune_rounded,
-      onPressed: () => showHubFilterSheet(context, filter: filter, onFilter: onFilter),
+      label: filter.type == null ? t('كيف يؤدونه', 'How they sit it') : hubTypeLabel(filter.type!),
+      icon: Icons.filter_alt_outlined,
+      selected: filter.type != null,
+      onTap: () => showHubFilterSheet(context, filter: filter, onFilter: onFilter),
     );
     // an attention card's list stands in for the tabs until "Show all"
     final head = focus == null
         ? AppTabs(
             key: const ValueKey('exam.hub.stages'),
-            hug: true,
-            items: [for (final s in HubStage.values) AppTabItem(hubStageLabel(s), count: (counts[s] ?? 0) > 0 ? counts[s] : null)],
+            expand: true,
+            items: [for (final s in HubStage.values) AppTabItem((counts[s] ?? 0) > 0 ? '${hubStageLabel(s)} ${appNumber(counts[s]!)}' : hubStageLabel(s))],
             index: stage.index,
             onChanged: (i) => onStage(HubStage.values[i]),
           )
@@ -251,7 +262,7 @@ class HubListToolbar extends StatelessWidget {
             Icon(Icons.filter_alt_outlined, size: AppIconSize.sm, color: c.textMedium),
             const SizedBox(width: AppSpace.xxs),
             Expanded(
-              child: Text('${t('المعروض', 'Showing')}: ${hubFocusLabel(focus!)}',
+              child: Text(teaDigits('${t('المعروض', 'Showing')}: ${hubFocusLabel(focus!)}'),
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
             ),
             AppButton.ghost(
@@ -270,29 +281,38 @@ class HubListToolbar extends StatelessWidget {
         if (narrow) ...[
           search,
           AppSpace.gapXs,
-          Row(children: [
-            if (course != null) ...[Expanded(child: course), AppSpace.gapXs] else const Spacer(),
-            filterButton,
-          ]),
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [?course, how]),
         ] else
           Row(children: [
-            Expanded(flex: 3, child: search),
-            if (course != null) ...[AppSpace.gapXs, Expanded(flex: 2, child: course)],
+            Expanded(child: search),
+            if (course != null) ...[AppSpace.gapXs, ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .3), child: course)],
             AppSpace.gapXs,
-            filterButton,
+            how,
           ]),
-        // the type the Filter chose, in words: a tap clears it
-        if (filter.type != null) ...[
-          AppSpace.gapXs,
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppChoiceChip(
-                key: const ValueKey('exam.hub.filter.type'), label: hubTypeLabel(filter.type!), icon: Icons.close_rounded, selected: true, onTap: () => onFilter(filter.copyWith(type: null))),
-          ),
-        ],
       ]);
     });
   }
+}
+
+/// A chip that opens its choices as a menu under it.
+class _ChipMenu<T> extends StatelessWidget {
+  const _ChipMenu({super.key, required this.icon, required this.label, required this.selected, required this.value, required this.items, required this.onPick});
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final T value;
+  final List<(T, String)> items;
+  final ValueChanged<T> onPick;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<T>(
+        tooltip: label,
+        initialValue: value,
+        position: PopupMenuPosition.under,
+        onSelected: onPick,
+        itemBuilder: (_) => [for (final x in items) PopupMenuItem<T>(value: x.$1, child: Text(x.$2, style: AppType.row(context)))],
+        child: IgnorePointer(child: AppChip(icon: icon, label: label, selected: selected, onTap: () {})),
+      );
 }
 
 /// The one Filter: how students sit the exam. Each choice applies at once.
@@ -342,47 +362,14 @@ class HubFilterBody extends StatelessWidget {
 
 // ═══════════════════════════════════════ one exam ══════════════════════════════════════════════════════════════════
 
-/// How the exam is sat, as a soft mark.
-class _TypeWell extends StatelessWidget {
-  const _TypeWell({required this.type});
-  final AllExamType type;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final well = appTintOn(context, c.primary, surface: c.cardBg);
-    return Container(
-      width: AppIconSize.hero,
-      height: AppIconSize.hero,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: well, borderRadius: AppRadius.chipAll),
-      child: Icon(allExamTypeIcon(type), color: appInkOn(context, c.primary, well), size: AppIconSize.md),
-    );
-  }
-}
-
-/// The plain sentence with its coloured dot.
-class HubStatusLine extends StatelessWidget {
-  const HubStatusLine({super.key, required this.exam, this.maxLines = 2, this.now});
-  final AllExam exam;
-  final int maxLines;
-  final DateTime? now;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final dot = appToneColor(context, hubMoodTone(hubMoodOf(exam, now: now)));
-    final style = AppType.row(context).copyWith(color: c.textDark);
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(
-        // the dot sits on the first line's middle
-        padding: EdgeInsets.only(top: ((style.fontSize ?? AppSpace.md) * (style.height ?? 1.4) - AppSpace.xs) / 2),
-        child: Container(width: AppSpace.xs, height: AppSpace.xs, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
-      ),
-      AppSpace.gapXs,
-      Expanded(child: Text(hubStatusText(exam, now: now), maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style)),
-    ]);
-  }
+/// The tone of how an exam is sat: online the area's, on paper the warm one, a file the yellow one.
+KitTone hubTypeTone(BuildContext context, AllExamType k) {
+  final kit = context.colors.kit;
+  return switch (k) {
+    AllExamType.online => AppAreaScope.of(context).tone,
+    AllExamType.paper => kit.warmTone,
+    AllExamType.file => kit.accent(AppAccent.sun),
+  };
 }
 
 class _ExamMenu extends StatelessWidget {
@@ -395,7 +382,8 @@ class _ExamMenu extends StatelessWidget {
     final c = context.colors;
     return PopupMenuButton<HubAction>(
       tooltip: t('إجراءات أخرى', 'More actions'),
-      icon: Icon(Icons.more_horiz_rounded, size: AppIconSize.md, color: c.textMedium),
+      padding: EdgeInsets.zero,
+      icon: TeaRound.face(context, Icons.more_horiz_rounded),
       onSelected: onAction,
       itemBuilder: (_) => [
         for (final a in actions)
@@ -431,61 +419,71 @@ class HubExamTile extends StatelessWidget {
     final e = exam;
     final next = hubNextStep(e, now: now);
     final more = hubMenuActions(e, now: now);
-    // Tea2Exams: the next step is a filled button; grading the teacher owes now is the danger fill
-    final urgent = hubStageOf(e) == HubStage.finished && hubMoodOf(e, now: now) == HubMood.todo;
-    Widget button({bool expand = false}) => urgent
-        ? AppButton.danger(
-            key: ValueKey('exam.hub.next.${e.id}'),
-            label: hubNextLabel(e, now: now),
-            size: AppButtonSize.sm,
-            busy: busy,
-            expand: expand,
-            onPressed: busy ? null : () => onAction(next),
-          )
-        : AppButton.primary(
-            key: ValueKey('exam.hub.next.${e.id}'),
-            label: hubNextLabel(e, now: now),
-            size: AppButtonSize.sm,
-            busy: busy,
-            expand: expand,
-            onPressed: busy ? null : () => onAction(next),
-          );
-    final menu = more.isEmpty ? const SizedBox(width: AppTouch.min) : _ExamMenu(actions: more, onAction: onAction);
+    final set = AppAreaScope.of(context);
+    // what the teacher owes stands out, a look at something settled stays quiet
+    final mood = hubMoodOf(e, now: now);
+    final owed = hubStageOf(e, now: now) == HubStage.finished && (mood == HubMood.todo || mood == HubMood.waiting);
+    final quiet = hubStageOf(e, now: now) == HubStage.finished && !owed;
+    Widget button({bool expand = false}) {
+      final key = ValueKey('exam.hub.next.${e.id}');
+      final label = hubNextLabel(e, now: now);
+      final tap = busy ? null : () => onAction(next);
+      if (owed) return AppButton.hot(key: key, label: label, size: AppButtonSize.sm, busy: busy, expand: expand, onPressed: tap);
+      if (quiet) return AppButton.secondary(key: key, label: label, size: AppButtonSize.sm, busy: busy, expand: expand, onPressed: tap);
+      return AppButton.primary(key: key, label: label, size: AppButtonSize.sm, busy: busy, expand: expand, onPressed: tap);
+    }
+
+    final where = [
+      if ((course ?? '').isNotEmpty) course! else if (e.courseId == null) t('بدون مقرر', 'No course'),
+      if ((org ?? '').isNotEmpty) org!,
+    ].join(' · ');
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(e.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+      Text(e.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: AppSpace.xxs),
-      Text(hubWhereText(e, course: course, org: org), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-      AppSpace.gapXs,
-      HubStatusLine(exam: e, now: now),
+      Row(children: [
+        TeaTag(hubTypeLabel(e.type), tone: hubTypeTone(context, e.type)),
+        if (where.isNotEmpty) ...[
+          const SizedBox(width: AppSpace.xs),
+          Expanded(child: Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+        ],
+      ]),
+      const SizedBox(height: AppSpace.xxs),
+      Text(hubStatusText(e, now: now), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
     ]);
+    final radius = BorderRadius.circular(AppRadius.tile);
     return LayoutBuilder(builder: (context, box) {
       final inline = box.maxWidth >= 560;
-      final set = AppAreaScope.of(context);
-      return Material(
+      return Container(
         key: ValueKey('exam.hub.card.${e.id}'),
-        color: selected ? set.tint : c.cardBg,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.cardAll,
-          side: BorderSide(color: selected ? set.a : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
+        decoration: BoxDecoration(
+          color: c.cardBg,
+          borderRadius: radius,
+          gradient: selected
+              ? LinearGradient(begin: AlignmentDirectional.topEnd, end: AlignmentDirectional.bottomStart, colors: [Color.lerp(c.cardBg, set.tint, .5)!, c.cardBg])
+              : null,
+          border: Border.all(color: selected ? set.a : c.kit.line, width: AppBorder.strong),
+          boxShadow: selected ? teaGlow(set.a) : null,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onOpen,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.md, AppSpace.xxs, AppSpace.md),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                _TypeWell(type: e.type),
-                AppSpace.gapSm,
-                Expanded(child: text),
-                if (inline) ...[AppSpace.gapSm, Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: button())],
-                menu,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onOpen,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.sm + AppSpace.hair),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
+                  AppIconBox(icon: allExamTypeIcon(e.type), tone: hubTypeTone(context, e.type)),
+                  AppSpace.gapSm,
+                  Expanded(child: text),
+                  if (inline) ...[AppSpace.gapSm, button(), if (more.isNotEmpty) _ExamMenu(actions: more, onAction: onAction)],
+                ]),
+                if (!inline) ...[
+                  AppSpace.gapSm,
+                  Row(children: [Expanded(child: button(expand: true)), if (more.isNotEmpty) _ExamMenu(actions: more, onAction: onAction)]),
+                ],
               ]),
-              if (!inline) ...[
-                AppSpace.gapSm,
-                Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.sm), child: button(expand: true)),
-              ],
-            ]),
+            ),
           ),
         ),
       );
@@ -509,27 +507,44 @@ class HubExamDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final e = exam;
+    final g = e.grading;
     final next = hubNextStep(e, now: now);
     final current = hubCurrentStep(e, now: now);
     final more = hubMenuActions(e, now: now);
+    final stage = hubStageOf(e, now: now);
+    final where = hubWhereText(e, course: course, org: org);
+    final came = e.type == AllExamType.online ? (g?.submitted ?? e.attempts) : (g?.papers ?? e.attempts);
+    final duration = e.durationMinutes ?? 0;
+    final figures = [
+      if (!e.draft)
+        TeaFigure(
+            value: g?.expected == null ? appNumber(came) : t('${appNumber(came)} من ${appNumber(g!.expected!)}', '${appNumber(came)} of ${appNumber(g.expected!)}'),
+            label: e.type == AllExamType.online ? t('سلّموا', 'Handed in') : t('ورقة مرفوعة', 'Papers in')),
+      TeaFigure(value: appNumber(e.questionCount), label: t('سؤال', 'Questions')),
+      if (duration > 0) TeaFigure(value: t('${appNumber(duration)} د', '${appNumber(duration)} min'), label: t('المدة', 'Duration')),
+    ];
     return AppCard(
       key: ValueKey('exam.hub.detail.${e.id}'),
-      padding: const EdgeInsets.all(AppSpace.lg),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          Icon(allExamTypeIcon(e.type), size: AppIconSize.sm, color: c.textMedium),
-          const SizedBox(width: AppSpace.xxs),
-          Expanded(child: Text(hubWhereText(e, course: course, org: org), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium))),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(showTitle ? t('الاختبار المحدد', 'Selected exam') : where, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              Text(showTitle ? e.displayTitle : hubStatusText(e, now: now),
+                  maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(fontWeight: FontWeight.w700)),
+            ]),
+          ),
+          if (stage == HubStage.running && !hubScheduled(e, now: now)) ...[AppSpace.gapXs, AppLiveTag(label: t('مفتوح', 'Open'))],
+          if (more.isNotEmpty) _ExamMenu(actions: more, onAction: onAction),
         ]),
-        if (showTitle) ...[
-          AppSpace.gapXs,
-          Text(e.displayTitle, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.headline(context)),
-        ],
         AppSpace.gapSm,
-        HubStatusLine(exam: e, maxLines: 3, now: now),
-        AppSpace.gapLg,
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < figures.length; i++) ...[if (i > 0) AppSpace.gapXs, Expanded(child: figures[i])],
+          ]),
+        ),
+        AppSpace.gapMd,
         for (final s in HubStep.values)
           _StepRow(
             key: ValueKey('exam.hub.step.${s.name}'),
@@ -542,23 +557,11 @@ class HubExamDetail extends StatelessWidget {
                 ? AppButton.primary(
                     key: const ValueKey('exam.hub.detail.main'),
                     label: hubNextLabel(e, now: now),
-                    icon: hubActionIcon(next),
-                    expand: true,
+                    size: AppButtonSize.sm,
                     busy: busy,
                     onPressed: busy ? null : () => onAction(next))
                 : null,
           ),
-        if (more.isNotEmpty) ...[
-          AppSpace.gapSm,
-          Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
-          AppSpace.gapSm,
-          Text(t('إجراءات أخرى', 'Other actions'), style: AppType.label(context).copyWith(color: c.textMedium)),
-          const SizedBox(height: AppSpace.xxs),
-          Wrap(spacing: AppSpace.xxs, runSpacing: 0, children: [
-            for (final a in more)
-              AppButton.ghost(key: ValueKey('exam.hub.more.${a.name}'), label: hubActionLabel(a), icon: hubActionIcon(a), size: AppButtonSize.sm, onPressed: () => onAction(a)),
-          ]),
-        ],
       ]),
     );
   }
@@ -575,18 +578,15 @@ class _StepRow extends StatelessWidget {
   final bool last;
   final Widget? action;
 
+  static const double _disc = 32;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final done = state == HubStepState.done;
-    final current = state == HubStepState.current || action != null;
-    final brand = _toneFg(context, AppTone.brand);
-    final success = _toneFg(context, AppTone.success);
-    final ring = done ? success : (current ? brand : c.divider);
-    const mark = AppSpace.lg + AppSpace.xxs; // 28: the step's mark on the rail
-    final markChild = done
-        ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: appInkOnFill(context, success))
-        : Text('$index', style: AppType.label(context).copyWith(color: current ? brand : c.textLight, fontWeight: FontWeight.w600));
+    final current = !done && (state == HubStepState.current || action != null);
+    final set = AppAreaScope.of(context);
+    final ok = c.kit.ok.color;
     return Semantics(
       label: '$index. $title. ${done ? t('تم', 'Done') : current ? t('الخطوة الحالية', 'Current step') : t('لاحقاً', 'Later')}${note == null ? '' : '. $note'}',
       excludeSemantics: action == null,
@@ -594,32 +594,28 @@ class _StepRow extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Column(children: [
             Container(
-              width: mark,
-              height: mark,
+              width: _disc,
+              height: _disc,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: done ? success : c.cardBg,
+                color: done ? ok : (current ? set.a : c.kit.line),
                 shape: BoxShape.circle,
-                border: done ? null : Border.all(color: ring, width: current ? AppBorder.focus : AppBorder.hairline),
+                boxShadow: current ? [BoxShadow(color: set.a.withValues(alpha: .18), spreadRadius: AppSpace.xxs)] : null,
               ),
-              child: markChild,
+              child: done
+                  ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero)
+                  : Text(appNumber(index), style: AppType.meta(context).copyWith(color: current ? c.onHero : c.textMedium, fontWeight: FontWeight.w700, height: 1.2)),
             ),
-            if (!last) Expanded(child: Container(width: AppBorder.focus, margin: const EdgeInsets.symmetric(vertical: AppSpace.xxs), color: done ? success.withValues(alpha: .5) : c.divider)),
+            if (!last) Expanded(child: Container(width: AppBorder.focus, color: done ? ok : c.kit.line)),
           ]),
           AppSpace.gapSm,
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: last ? 0 : AppSpace.md, top: AppSpace.xxs),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                Text(title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: (current ? AppType.bodyStrong(context) : AppType.body(context)).copyWith(color: state == HubStepState.upcoming && action == null ? c.textMedium : c.textDark)),
-                if (note != null) ...[
-                  const SizedBox(height: AppSpace.xxs),
-                  Text(note!, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-                ],
-                if (action != null) ...[AppSpace.gapSm, action!],
+              padding: EdgeInsets.only(bottom: last ? 0 : AppSpace.ml),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+                if (note != null) Text(note!, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                if (action != null) ...[AppSpace.gapXs, action!],
               ]),
             ),
           ),
@@ -640,18 +636,7 @@ class HubNotEndedBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      AppBlock(
-        tone: AppBlockTone.sky,
-        padding: const EdgeInsets.all(AppSpace.md),
-        child: Builder(builder: (context) {
-          final b = AppBlock.colorsOf(context);
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.schedule_rounded, size: AppIconSize.lg, color: b.ink),
-            AppSpace.gapSm,
-            Expanded(child: Text(text, style: AppType.body(context).copyWith(color: b.ink, height: 1.5))),
-          ]);
-        }),
-      ),
+      TeaBanner(icon: Icons.schedule_rounded, text: text),
       AppSpace.gapLg,
       AppButton.primary(key: const ValueKey('exam.hub.not_ended.wait'), label: t('حسناً، سأنتظر', 'OK, I will wait'), expand: true, onPressed: onWait),
       AppSpace.gapXs,
@@ -665,7 +650,7 @@ class HubNotEndedBody extends StatelessWidget {
   }
 }
 
-/// One way forward in a sheet: the suggested one on the emerald block, the other on paper.
+/// One way forward in a sheet: the suggested one wears the teacher's edge.
 class _ChoiceRow extends StatelessWidget {
   const _ChoiceRow({super.key, required this.icon, required this.title, required this.text, required this.onTap, this.recommended = false});
   final IconData icon;
@@ -675,40 +660,24 @@ class _ChoiceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final b = AppBlockColors.of(context, recommended ? AppBlockTone.emerald : AppBlockTone.paper);
-    final border = b.border;
-    return AppPressScale(
-      child: Material(
-        color: b.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.cardAll,
-          side: border == null ? BorderSide.none : BorderSide(color: border, width: AppBorder.hairline),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.md),
-            child: Row(children: [
-              Icon(icon, color: b.accentInk(c.primary), size: AppIconSize.lg),
-              AppSpace.gapSm,
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text(title, style: AppType.section(context).copyWith(color: b.ink)),
-                    if (recommended) AppStatusBadge(label: t('مقترح', 'Recommended'), tone: AppTone.brand, dense: true),
-                  ]),
-                  const SizedBox(height: AppSpace.xxs),
-                  Text(text, style: AppType.body(context).copyWith(color: b.muted)),
-                ]),
-              ),
-              AppSpace.gapXs,
-              Icon(Icons.chevron_right_rounded, size: AppIconSize.lg, color: b.faint),
+    return TeaBox(
+      selected: recommended,
+      onTap: onTap,
+      child: Row(children: [
+        AppIconBox(icon: icon, size: TeaRow.glyph),
+        AppSpace.gapSm,
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(title, style: AppType.bodyStrong(context)),
+              if (recommended) TeaBadge(t('مقترح', 'Recommended')),
             ]),
-          ),
+            Text(text, style: AppType.meta(context)),
+          ]),
         ),
-      ),
+        AppSpace.gapXs,
+        Icon(Icons.chevron_right_rounded, size: AppIconSize.lg, color: context.colors.textLight),
+      ]),
     );
   }
 }
@@ -746,7 +715,7 @@ class HubNoDegreesBody extends StatelessWidget {
       if (!canImport) correctRow,
       if (noCourse) ...[
         AppSpace.gapSm,
-        AppBanner(icon: Icons.info_outline_rounded, text: t('الاستيراد من Excel يحتاج اختباراً مرتبطاً بمقرر.', 'Importing from Excel needs an exam linked to a course.')),
+        TeaBanner(icon: Icons.info_outline_rounded, text: t('الاستيراد من Excel يحتاج اختباراً مرتبطاً بمقرر.', 'Importing from Excel needs an exam linked to a course.')),
       ],
     ]);
   }
@@ -871,7 +840,7 @@ class ExamHubBody extends StatelessWidget {
     };
   }
 
-  Widget _fallbackBanner() => AppBanner(
+  Widget _fallbackBanner() => TeaBanner(
       icon: Icons.info_outline_rounded,
       text: t('يعرض الخادم الحالي اختبارات حسابك والمؤسسات التي لديك فيها صلاحية الاختبارات فقط.',
           'This server lists your own exams and those of organizations where you hold exam rights only.'));
@@ -897,7 +866,7 @@ class ExamHubBody extends StatelessWidget {
       }
       final attention = hubAttention(d);
       // the one entrance: the cards lead, the first exams follow them
-      final cards = attention.isEmpty ? null : AppReveal(index: 0, group: _revealGroup, child: HubAttentionCards(items: attention, active: focus, onTap: onAttention));
+      final cards = attention.isEmpty ? null : AppReveal(index: 0, group: _revealGroup, child: HubAttentionCards(items: attention, active: focus, lineOf: (k) => hubAttentionLine(d, k), onTap: onAttention));
       final shown = hubStageList(d, stage, f: filter, focus: focus, now: now);
       final toolbar = d.exams.isEmpty
           ? null
@@ -1025,55 +994,41 @@ class ExamHubBody extends StatelessWidget {
     required List<AllExam> shown,
     required Widget Function(AllExam e, {bool selected, VoidCallback? open}) tile,
   }) {
-    final selected = wide ? (shown.where((e) => e.id == selectedId).firstOrNull ?? shown.firstOrNull) : null;
-    final list = <Widget>[
-      if (d.fallback) _fallbackBanner(),
-      if (shown.isEmpty)
-        AppCard(child: _empty(d))
-      else
-        AppCard(
-          padding: const EdgeInsets.all(AppSpace.sm),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (toolbar != null) ...[toolbar, const SizedBox(height: AppSpace.sm)],
-            for (var i = 0; i < shown.length; i++) ...[
-              if (i > 0) AppSpace.gapSm,
-              AppReveal(
-                index: i + 1,
-                group: _revealGroup,
-                cap: 6,
-                child: wide
-                    ? tile(shown[i], selected: shown[i].id == selected?.id, open: onSelect == null ? null : () => onSelect!(shown[i]))
-                    : tile(shown[i], open: onOpen == null ? null : () => onOpen!(shown[i])),
-              ),
-            ],
-          ]),
-        ),
-    ];
-    if (shown.isEmpty && toolbar != null) list.insert(0, toolbar);
+    final selected = shown.where((e) => e.id == selectedId).firstOrNull ?? shown.firstOrNull;
+    final list = AppCard(
+      padding: EdgeInsets.all(wide ? AppSpace.ml : AppSpace.md),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (toolbar != null) ...[toolbar, AppSpace.gapSm],
+        if (shown.isEmpty) _empty(d),
+        for (var i = 0; i < shown.length; i++) ...[
+          if (i > 0) AppSpace.gapSm,
+          AppReveal(
+            index: i + 1,
+            group: _revealGroup,
+            cap: 6,
+            child: tile(shown[i],
+                selected: shown[i].id == selected?.id,
+                open: wide ? (onSelect == null ? null : () => onSelect!(shown[i])) : (onOpen == null ? null : () => onOpen!(shown[i]))),
+          ),
+        ],
+      ]),
+    );
     final children = <Widget>[
       ?cards,
-      if (selected == null)
-        ...list
-      else
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (var i = 0; i < list.length; i++) ...[if (i > 0) AppSpace.gapMd, list[i]],
-          ])),
-          AppSpace.gapLg,
-          SizedBox(
-            width: (box.maxWidth * 0.3).clamp(360.0, 460.0),
-            child: AppCard(
-              child: HubExamDetail(
-                exam: selected,
-                course: d.courseName(selected),
-                org: d.orgName(selected),
-                busy: busy.contains(selected.id),
-                now: now,
-                onAction: (a) => onAction(selected, a),
-              ),
-            ),
+      if (d.fallback) _fallbackBanner(),
+      TeaSplit(side: _detailSide, from: wide ? 0 : double.infinity, main: [
+        list
+      ], aside: [
+        if (selected != null)
+          HubExamDetail(
+            exam: selected,
+            course: d.courseName(selected),
+            org: d.orgName(selected),
+            busy: busy.contains(selected.id),
+            now: now,
+            onAction: (a) => onAction(selected, a),
           ),
-        ]),
+      ]),
     ];
     return T2HeroScroll(hero: hero, children: children);
   }

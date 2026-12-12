@@ -123,7 +123,8 @@ abstract final class AppCanvas {
   static Widget page(BuildContext context, {Color? explicit, required Widget child}) {
     if (explicit != null) return child;
     final c = context.colors;
-    final lattice = !MediaQuery.highContrastOf(context);
+    // D-2032: the gradient kit's page is plain (the design draws no lattice); high contrast drops it too
+    final lattice = !c.kit.gradient && !MediaQuery.highContrastOf(context);
     return ColoredBox(
       color: c.background,
       child: Stack(fit: StackFit.passthrough, children: [

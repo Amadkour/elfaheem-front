@@ -1,0 +1,564 @@
+{
+  "sb_lessons_subject_page": {
+    "en": "Subject page",
+    "ar": "صفحة المادة"
+  },
+  "sb_lessons_ring": {
+    "en": "done",
+    "ar": "أنهيت"
+  },
+  "sb_lessons_ask": {
+    "en": "Ask {teacher}",
+    "ar": "اسأل {teacher}"
+  },
+  "sb_att_closes_in": {
+    "en": "closes in {n} min",
+    "ar": "يُغلق بعد {n} دقائق"
+  },
+  "vod_settings": {
+    "en": "Settings",
+    "ar": "الإعدادات"
+  },
+  "vod_fullscreen": {
+    "en": "Full screen",
+    "ar": "ملء الشاشة"
+  },
+  "s7e_bank_hint": {
+    "en": "Tap a value to place it in the blank",
+    "ar": "اضغط على قيمة لتنتقل إلى الفراغ"
+  },
+  "__edits__": {
+    "s7e_upload_done": {
+      "en": "Uploaded",
+      "ar": "رُفع"
+    },
+    "chat_block_confirm": {
+      "en": "Block",
+      "ar": "احظره"
+    },
+    "an_vs_all_above": {
+      "en": "Above the class average everywhere, wonderful work!",
+      "ar": "أعلى من متوسط الفصل في كل شيء، عمل رائع!"
+    },
+    "an_vs_all_level": {
+      "en": "Level with the class average, keep going.",
+      "ar": "مستواك مماثل لمتوسط الفصل، واصل."
+    },
+    "an_vs_all_below": {
+      "en": "Below the class average for now, a little extra effort will close the gap.",
+      "ar": "أقل من متوسط الفصل حاليًا، قليل من الجهد الإضافي سيقلّص الفارق."
+    },
+    "sa_ins_progress_done": {
+      "en": "You completed every lesson of the course",
+      "ar": "أنهيت كل دروس المقرر"
+    },
+    "free_course_banner_title": {
+      "en": "This course has no fees",
+      "ar": "هذه الدورة بدون رسوم"
+    },
+    "free_banner_subtitle": {
+      "en": "Join now and start right away.",
+      "ar": "سجّل الآن وابدأ مباشرةً."
+    },
+    "enroll_free_now": {
+      "en": "Join the course",
+      "ar": "سجّل في الدورة"
+    },
+    "payment_pending_title": {
+      "en": "The payment is being processed",
+      "ar": "الدفع قيد المعالجة"
+    },
+    "payment_pending_review_title": {
+      "en": "We are checking the transfer",
+      "ar": "نراجع التحويل"
+    },
+    "payment_pending_review_message": {
+      "en": "We will tell you as soon as the course opens.",
+      "ar": "سنبلغك فور تفعيل الدورة."
+    },
+    "payment_failed_title": {
+      "en": "The payment did not go through",
+      "ar": "لم يكتمل الدفع"
+    },
+    "payment_rejected_title": {
+      "en": "The receipt was not accepted",
+      "ar": "لم نقبل الإيصال"
+    },
+    "resend_transfer_request": {
+      "en": "Send another receipt",
+      "ar": "أرسل إيصالًا آخر"
+    },
+    "enroll_success_title": {
+      "en": "Done, the course is yours",
+      "ar": "تم، الدورة أصبحت لك"
+    },
+    "enroll_success_message": {
+      "en": "The course is open, you can start now.",
+      "ar": "تم تفعيل الدورة، ويمكنك البدء الآن."
+    },
+    "roadmap_success_title": {
+      "en": "Done, the path is yours",
+      "ar": "تم، المسار أصبح لك"
+    },
+    "verifying_payment_title": {
+      "en": "Checking the payment...",
+      "ar": "نتأكد من الدفع..."
+    },
+    "verifying_payment_subtitle": {
+      "en": "Keep this page open, it takes a few seconds.",
+      "ar": "لا تغلق الصفحة، يستغرق الأمر ثواني."
+    },
+    "sub_prev_rejected": {
+      "en": "Your last request was not accepted",
+      "ar": "لم نقبل طلبك السابق"
+    },
+    "sub_continue": {
+      "en": "Go to home",
+      "ar": "العودة إلى الرئيسية"
+    },
+    "sub_refresh_status": {
+      "en": "Refresh",
+      "ar": "حدّث"
+    }
+  },
+  "sc_review_sub": {
+    "en": "Five minutes of review make a difference in the exam",
+    "ar": "خمس دقائق من المراجعة تصنع فرقًا في الاختبار"
+  },
+  "sc_review_saved_at": {
+    "en": "Saved {t}",
+    "ar": "حفظته {t}"
+  },
+  "sc_review_wrong_at": {
+    "en": "Missed {t}",
+    "ar": "أخطأت فيه {t}"
+  },
+  "stu_res_mistake": {
+    "en": "Do you see a marking mistake?",
+    "ar": "هل ترى خطأ في التصحيح؟"
+  },
+  "stu_res_ask": {
+    "en": "Ask to review a question",
+    "ar": "اطلب مراجعة سؤال"
+  },
+  "stu_res_step_sent": {
+    "en": "You sent the request",
+    "ar": "أرسلت الطلب"
+  },
+  "stu_res_step_teacher": {
+    "en": "With the teacher now",
+    "ar": "لدى المعلم الآن"
+  },
+  "stu_res_step_teacher_sub": {
+    "en": "Usually answers within two days",
+    "ar": "يرد غالبًا خلال يومين"
+  },
+  "stu_res_step_seen": {
+    "en": "The teacher looked at it",
+    "ar": "راجعه المعلم"
+  },
+  "stu_res_step_reply": {
+    "en": "The reply",
+    "ar": "الرد"
+  },
+  "stu_res_step_reply_sub": {
+    "en": "We will tell you your new mark",
+    "ar": "سنُعلمك بدرجتك الجديدة"
+  },
+  "stu_res_with_teacher": {
+    "en": "With the teacher",
+    "ar": "لدى المعلم"
+  },
+  "stu_res_review_now": {
+    "en": "Go through them now",
+    "ar": "راجعها الآن"
+  },
+  "chat_file_kind": {
+    "en": "{ext} file",
+    "ar": "ملف {ext}"
+  },
+  "list_comma": {
+    "en": ", ",
+    "ar": "، "
+  },
+  "chat_nm_write": {
+    "en": "Message",
+    "ar": "راسل"
+  },
+  "chat_nm_to": {
+    "en": "Who do you want to write to?",
+    "ar": "إلى من تريد أن تكتب؟"
+  },
+  "chat_nm_to_hint": {
+    "en": "Type a name or the full username",
+    "ar": "اكتب الاسم أو اسم المستخدم كاملًا"
+  },
+  "chat_block_ask": {
+    "en": "Block {name}?",
+    "ar": "هل تحظر {name}؟"
+  },
+  "chat_block_stop": {
+    "en": "You will not get their messages.",
+    "ar": "لن تصلك رسائله."
+  },
+  "chat_block_quiet": {
+    "en": "We will not tell them.",
+    "ar": "ولن نخبره أنك حظرته."
+  },
+  "chat_block_why": {
+    "en": "Reason (optional)",
+    "ar": "السبب (اختياري)"
+  },
+  "chat_why_annoying": {
+    "en": "Annoying messages",
+    "ar": "رسائل مزعجة"
+  },
+  "chat_why_rude": {
+    "en": "Rude words",
+    "ar": "كلام غير لائق"
+  },
+  "chat_why_unknown": {
+    "en": "I do not know them",
+    "ar": "لا أعرفه"
+  },
+  "chat_why_other": {
+    "en": "Something else",
+    "ar": "سبب آخر"
+  },
+  "chat_block_report": {
+    "en": "Report them too",
+    "ar": "أبلغ عنه أيضًا"
+  },
+  "chat_block_report_sub": {
+    "en": "The platform team reviews the chat",
+    "ar": "يراجع فريق المنصة المحادثة"
+  },
+  "chat_block_back": {
+    "en": "No, go back",
+    "ar": "لا، رجوع"
+  },
+  "stu_cmp_no_new": {
+    "en": "We follow your complaints and answer here",
+    "ar": "نتابع شكاواك ونرد عليك هنا"
+  },
+  "stu_cmp_sent": {
+    "en": "You sent it",
+    "ar": "أرسلت الشكوى"
+  },
+  "stu_cmp_received": {
+    "en": "The support team has it",
+    "ar": "استلمها فريق الدعم"
+  },
+  "stu_cmp_answered": {
+    "en": "{name} answered",
+    "ar": "رد عليك {name}"
+  },
+  "stu_cmp_solved": {
+    "en": "Solved",
+    "ar": "تم حلها"
+  },
+  "stu_cmp_more": {
+    "en": "More details",
+    "ar": "تفاصيل الشكوى"
+  },
+  "stu_cmp_idea": {
+    "en": "The fix you suggested:",
+    "ar": "الحل الذي اقترحته:"
+  },
+  "stu_nc_files": {
+    "en": "Photos or files (optional)",
+    "ar": "صور أو ملفات (اختياري)"
+  },
+  "stu_nc_sub": {
+    "en": "It goes to the support team; we answer as soon as we can",
+    "ar": "تصل إلى فريق الدعم، ونرد عليك في أقرب وقت"
+  },
+  "stu_nc_faster": {
+    "en": "To solve it faster",
+    "ar": "لنحلّها أسرع"
+  },
+  "stu_nc_tip_words": {
+    "en": "Write exactly what happened",
+    "ar": "اكتب ما حدث بدقة"
+  },
+  "stu_nc_tip_photo": {
+    "en": "Attach a screenshot",
+    "ar": "أرفق صورة الشاشة"
+  },
+  "stu_nc_tip_device": {
+    "en": "Say which device you use",
+    "ar": "اذكر جهازك"
+  },
+  "stu_st_contents": {
+    "en": "Contents",
+    "ar": "المحتوى"
+  },
+  "stu_st_preview": {
+    "en": "Open the preview",
+    "ar": "افتح المعاينة"
+  },
+  "stu_st_in_preview": {
+    "en": "In the preview",
+    "ar": "في المعاينة"
+  },
+  "stu_st_more": {
+    "en": "More from the store",
+    "ar": "من المتجر أيضًا"
+  },
+  "stu_st_more_owner": {
+    "en": "From this teacher and others",
+    "ar": "من المعلم نفسه وغيره"
+  },
+  "stu_st_updated": {
+    "en": "Updated {when}",
+    "ar": "آخر تحديث {when}"
+  },
+  "stu_st_all": {
+    "en": "More",
+    "ar": "المزيد"
+  },
+  "stu_st_less": {
+    "en": "Less",
+    "ar": "أقل"
+  },
+  "c1_sch_live_class": {
+    "en": "{name} class is on now",
+    "ar": "حصة {name} جارية الآن"
+  },
+  "c1_sch_live_meeting": {
+    "en": "{name} is on now",
+    "ar": "اجتماع {name} جارٍ الآن"
+  },
+  "c1_sch_next": {
+    "en": "Next: {title}, {time}",
+    "ar": "التالي: {title}، {time}"
+  },
+  "c1_sch_free": {
+    "en": "Nothing coming up",
+    "ar": "لا مواعيد قادمة لديك"
+  },
+  "c1_sch_free_sub": {
+    "en": "Enjoy your time. Once you join a course, its classes show up here",
+    "ar": "استمتع بوقتك، وعند تسجيلك في دورة ستظهر حصصها هنا"
+  },
+  "c1_sch_offline": {
+    "en": "The connection seems to be down",
+    "ar": "يبدو أن الاتصال منقطع"
+  },
+  "c1_sch_offline_sub": {
+    "en": "Check your connection and try again",
+    "ar": "تأكد من الاتصال وحاول مرة أخرى"
+  },
+  "c1_mt_name": {
+    "en": "What is the meeting called?",
+    "ar": "ما اسم الاجتماع؟"
+  },
+  "c1_mt_hour": {
+    "en": "An hour",
+    "ar": "ساعة"
+  },
+  "c1_mt_save": {
+    "en": "Book the meeting",
+    "ar": "ثبّت الاجتماع"
+  },
+  "c1_mt_private": {
+    "en": "Private meeting",
+    "ar": "اجتماع خاص"
+  },
+  "c1_mt_from": {
+    "en": "Invited by",
+    "ar": "صاحب الدعوة"
+  },
+  "c1_mt_other": {
+    "en": "Would another time suit you?",
+    "ar": "هل يناسبك وقت آخر؟"
+  },
+  "c1_mt_accept": {
+    "en": "Accept",
+    "ar": "أقبل"
+  },
+  "c1_mt_propose": {
+    "en": "Propose the time",
+    "ar": "اقترح الوقت"
+  },
+  "c1_mt_decline": {
+    "en": "Decline",
+    "ar": "أعتذر"
+  },
+  "c1_lk_minutes": {
+    "en": "Your minutes today",
+    "ar": "دقائقك اليوم"
+  },
+  "c1_lk_left": {
+    "en": "minutes left",
+    "ar": "دقيقة باقية"
+  },
+  "c1_lk_of": {
+    "en": "Of {n} free minutes every day",
+    "ar": "من {n} دقيقة مجانية كل يوم"
+  },
+  "c1_lk_renew": {
+    "en": "They renew at midnight",
+    "ar": "تتجدد عند منتصف الليل"
+  },
+  "c1_lk_more": {
+    "en": "Get more minutes with points",
+    "ar": "زد دقائقك بالنقاط"
+  },
+  "c1_en_confirm_pay": {
+    "en": "Confirm and pay",
+    "ar": "أكّد وادفع"
+  },
+  "c1_en_send_receipt": {
+    "en": "Send the receipt",
+    "ar": "أرسل الإيصال"
+  },
+  "c1_en_free_head": {
+    "en": "Join the course",
+    "ar": "سجّل في الدورة"
+  },
+  "c1_en_no_fees": {
+    "en": "No fees",
+    "ar": "بدون رسوم"
+  },
+  "c1_en_got_receipt": {
+    "en": "We have your receipt",
+    "ar": "وصلنا إيصالك"
+  },
+  "c1_en_discount": {
+    "en": "Discount",
+    "ar": "الخصم"
+  },
+  "c1_en_yours": {
+    "en": "Yours now",
+    "ar": "أصبحت لك"
+  },
+  "c1_en_in_courses": {
+    "en": "The course is now in My courses",
+    "ar": "الدورة الآن في دوراتي"
+  },
+  "c1_en_in_courses_n": {
+    "en": "The courses are now in My courses",
+    "ar": "الدورات الآن في دوراتي"
+  },
+  "c1_en_in_schedule": {
+    "en": "The class times are in your schedule",
+    "ar": "مواعيد الحصص في جدولك"
+  },
+  "c1_sb_active_d": {
+    "en": "Everything is open to you",
+    "ar": "كل شيء مفتوح لك"
+  },
+  "c1_sb_step3": {
+    "en": "Your subscription starts",
+    "ar": "يتفعّل اشتراكك"
+  },
+  "c1_sb_review": {
+    "en": "We are checking your request",
+    "ar": "نراجع طلبك"
+  },
+  "c1_sb_review_d": {
+    "en": "Usually within a working day",
+    "ar": "عادةً خلال يوم عمل"
+  },
+  "c1_sb_paused_d": {
+    "en": "Check with your school, then refresh",
+    "ar": "راجع إدارتك ثم حدّث الصفحة"
+  },
+  "c1_sb_plan": {
+    "en": "Plan",
+    "ar": "الخطة"
+  },
+  "c1_sb_starts": {
+    "en": "Starts",
+    "ar": "يبدأ"
+  },
+  "c1_sb_again": {
+    "en": "Choose a plan and try again.",
+    "ar": "اختر خطة وأكمل من جديد."
+  },
+  "c1_rw_usable": {
+    "en": "coupons you can use",
+    "ar": "قسائم يمكنك استخدامها"
+  },
+  "c1_rw_friends": {
+    "en": "friends joined",
+    "ar": "أصدقاء سجّلوا"
+  },
+  "c1_rw_wins": {
+    "en": "wins",
+    "ar": "انتصارات"
+  },
+  "c1_hs_card": {
+    "en": "Card",
+    "ar": "بطاقة"
+  },
+  "c1_hs_bank": {
+    "en": "Bank transfer",
+    "ar": "تحويل بنكي"
+  },
+  "c1_hs_instapay": {
+    "en": "InstaPay",
+    "ar": "إنستاباي"
+  },
+  "c1_sb_book_open": {
+    "en": "Open the lesson book",
+    "ar": "افتح كتاب الدرس"
+  },
+  "c1_gm_reciter": {
+    "en": "Reciter in the Quran games",
+    "ar": "القارئ في ألعاب القرآن"
+  },
+  "c1_gm_sample": {
+    "en": "Hear a sample",
+    "ar": "استمع لعيّنة"
+  },
+  "c1_gm_sounds": {
+    "en": "Game sounds",
+    "ar": "أصوات الألعاب"
+  },
+  "c1_gm_quran_quiet": {
+    "en": "Quran games never have music or sound effects.",
+    "ar": "ألعاب القرآن بلا موسيقى ولا مؤثرات صوتية دائماً."
+  },
+  "c1_gm_age_sub": {
+    "en": "We pick the games and drawings that fit your age. We ask only once.",
+    "ar": "نختار لك الألعاب والرسومات التي تناسب عمرك. نسألك مرة واحدة فقط."
+  },
+  "c1_gm_age_6": {
+    "en": "Bigger drawings",
+    "ar": "رسومات أكبر"
+  },
+  "c1_gm_age_10": {
+    "en": "Challenges and levels",
+    "ar": "تحديات ومستويات"
+  },
+  "c1_gm_age_14": {
+    "en": "Speed and accuracy",
+    "ar": "سرعة ودقة"
+  },
+  "c1_gm_age_18": {
+    "en": "A simpler look",
+    "ar": "شكل أبسط"
+  },
+  "c1_gm_age_go": {
+    "en": "Let's play",
+    "ar": "هيا نلعب"
+  },
+  "c1_gm_no_champ": {
+    "en": "No champion",
+    "ar": "لا بطل"
+  },
+  "c1_gm_few": {
+    "en": "Not enough players",
+    "ar": "لم يكتمل العدد"
+  },
+  "c1_gm_need_players": {
+    "en": "We need at least {n} players. Play now and be the first.",
+    "ar": "نحتاج إلى {n} لاعبين على الأقل. العب الآن وكن أولهم."
+  },
+  "c1_gm_signin": {
+    "en": "Sign in",
+    "ar": "سجّل دخولك"
+  }
+}

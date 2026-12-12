@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_settings.dart';
 import 'package:flutter_education_app/features/org/org_dashboard_settings.dart' show OrgProfileCard;
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
@@ -61,8 +62,9 @@ void main() {
     await tester.pumpWidget(layoutHost(_page(), scale: 1));
     await tester.pumpAndSettle();
     final leave = find.byKey(const ValueKey('leave'));
-    expect(find.descendant(of: leave, matching: find.byIcon(Icons.chevron_right_rounded)), findsNothing);
-    expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
+    final chevron = find.byWidgetPredicate((w) => w is KitLineIcon && w.glyph == 'chevron', description: 'the row chevron');
+    expect(find.descendant(of: leave, matching: chevron), findsNothing);
+    expect(chevron, findsWidgets);
   });
 
   testWidgets('a switched-off shortcut leaves no hole', (tester) async {

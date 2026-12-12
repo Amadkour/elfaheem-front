@@ -30,6 +30,8 @@ import '../admin/admin_common.dart' show asInt, asMap, asMapList, t;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi;
 import 'package:flutter_education_app/features/exams/exam_quick.dart' show examForSlot;
 import 'package:flutter_education_app/features/exams/exam_quick_screen.dart' show showSlotExamSheet;
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf;
+import 'package:flutter_education_app/features/exams/legacy/student/sc_exam_widgets.dart' show ScExamCard, ScFootTone;
 import 'org_schedule_versions.dart' show calendarDate;
 import 'org_v3.dart';
 
@@ -366,6 +368,8 @@ Future<void> openTeacherSlotExam(BuildContext context, MyExam e) async {
       exam: scope.list.ok ? examForSlot(asMapList(scope.list.map['items']), e.id) : null);
 }
 
+/// One exam of the timetable, drawn as the student's exam list draws an exam ([ScExamCard]): the subject stripe, the
+/// facts as pills, the room line, and the tap for a teacher's slot.
 class _ExamCard extends StatelessWidget {
   const _ExamCard({required this.e});
   final MyExam e;
@@ -376,64 +380,35 @@ class _ExamCard extends StatelessWidget {
     final now = DateTime.now().toUtc();
     final over = (e.end ?? e.start!).isBefore(now);
     final running = !over && !e.start!.isAfter(now);
-    final accent = over ? c.textLight : (e.kind == 'midterm' ? c.primary : c.warning);
-    return AppCard(
+    final room = e.roomNames.isEmpty
+        ? null
+        : (e.invigilating && e.myRoomName != null
+            ? '${t('مكانك', 'Your room')}: ${e.myRoomName}${e.roomNames.length > 1 ? ' · ${t('كل الأماكن', 'all rooms')}: ${e.roomNames.join('، ')}' : ''}'
+            : e.roomNames.join('، '));
+    return ScExamCard(
+      title: e.courseName,
+      subject: courseSubjectKeyOf(e.courseName),
+      icon: running ? Icons.edit_note_rounded : (over ? Icons.task_alt_rounded : Icons.event_rounded),
+      subtitle: e.orgName.isEmpty ? null : Text(e.orgName, maxLines: 1, overflow: TextOverflow.ellipsis),
+      facts: [
+        myExamKindLabel(e.kind),
+        '${AppTime.time(e.start!)} – ${AppTime.time(e.end ?? e.start!)}',
+        if (running) t('جارٍ الآن', 'On now'),
+        if (over) t('انتهى', 'Over'),
+        if (e.invigilating) t('أنت مراقب', 'You invigilate'),
+        if (e.teaching) t('مقررك — اضغط لإنشاء الاختبار', 'Your course — tap to create the exam'),
+      ],
+      foot: room,
+      footTone: running ? ScFootTone.live : ScFootTone.muted,
+      hot: running,
       onTap: e.teaching ? () => openTeacherSlotExam(context, e) : null,
-      padding: const EdgeInsets.all(AppSpace.md),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 78,
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.xs),
-          decoration: BoxDecoration(color: accent.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(AppRadius.control)),
-          child: Column(children: [
-            Text(AppTime.time(e.start!), textAlign: TextAlign.center, style: AppType.bodyStrong(context).copyWith(color: accent)),
-            const SizedBox(height: AppSpace.xxs / 2),
-            Text(AppTime.time(e.end ?? e.start!), textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: c.textMedium)),
-          ]),
-        ),
-        const SizedBox(width: AppSpace.sm),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(
-                child: Text(e.courseName, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: AppType.section(context).copyWith(color: over ? c.textMedium : c.textDark)),
-              ),
+      below: e.invigilatorNames.isEmpty
+          ? null
+          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.badge_rounded, size: AppIconSize.xs, color: c.textLight),
               const SizedBox(width: AppSpace.xs),
-              AppTag(myExamKindLabel(e.kind), accent),
+              Expanded(child: Text('${t('المراقبون', 'Invigilators')}: ${e.invigilatorNames.join('، ')}', style: AppType.label(context).copyWith(color: c.textMedium))),
             ]),
-            const SizedBox(height: AppSpace.xs),
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              if (running) AppTag(t('جارٍ الآن', 'On now'), c.success, icon: Icons.circle),
-              if (e.invigilating) AppTag(t('أنت مراقب', 'You invigilate'), c.primaryDark, icon: Icons.visibility_rounded),
-              if (e.teaching) AppTag(t('مقررك — اضغط لإنشاء الاختبار', 'Your course — tap to create the exam'), c.primary, icon: Icons.edit_note_rounded),
-              if (over) AppTag(t('انتهى', 'Over'), c.textLight),
-            ]),
-            if (e.roomNames.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.xs),
-              _line(context, Icons.meeting_room_rounded,
-                  e.invigilating && e.myRoomName != null
-                      ? '${t('مكانك', 'Your room')}: ${e.myRoomName}${e.roomNames.length > 1 ? ' · ${t('كل الأماكن', 'all rooms')}: ${e.roomNames.join('، ')}' : ''}'
-                      : e.roomNames.join('، ')),
-            ],
-            if (e.invigilatorNames.isNotEmpty)
-              _line(context, Icons.badge_rounded, '${t('المراقبون', 'Invigilators')}: ${e.invigilatorNames.join('، ')}'),
-            if (e.orgName.isNotEmpty) _line(context, Icons.apartment_rounded, e.orgName),
-          ]),
-        ),
-      ]),
-    );
-  }
-
-  Widget _line(BuildContext context, IconData icon, String text) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.xxs),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: AppIconSize.xs, color: c.textLight),
-        const SizedBox(width: AppSpace.xs),
-        Expanded(child: Text(text, style: AppType.label(context).copyWith(color: c.textMedium))),
-      ]),
     );
   }
 }

@@ -16,8 +16,11 @@ import 'package:flutter_education_app/design/app_kit.dart';
 
 import '../../config/app_config.dart';
 import '../../core/api_client.dart';
+import '../../core/app_digits.dart' show appNumber;
 import 'admin_common.dart';
-import 'admin_finance_page.dart' show AdminFinancePage;
+import 'admin_finance_page.dart' show AdminFinancePage, financeMethodLabel;
+import 'sup/sup_home_body.dart' show supCurrency, supMoney;
+import 'sup/sup_parts_d.dart' show SupDashedLine;
 
 Future<void> showIncomeBreakdown(BuildContext context) => showAdminSheet(context, (_) => const _BreakdownSheet());
 
@@ -61,12 +64,6 @@ class _BreakdownSheetState extends State<_BreakdownSheet> {
         'six_months' => 'plan_six_months'.tr,
         'yearly' => 'plan_yearly'.tr,
         _ => 'admin_inc_before_plans'.tr,
-      };
-
-  static String _methodLabel(String m) => switch (m) {
-        'instapay' => 'transfer_instapay_title'.tr,
-        'bank_transfer' => 'transfer_bank_title'.tr,
-        _ => m,
       };
 
   void _export(List<Map<String, dynamic>> currencies) {
@@ -135,6 +132,9 @@ class IncomeBreakdownView extends StatelessWidget {
     final top = asMapList(data['top_courses']);
     final subs = asMapList(data['subscriptions']);
     final c = context.colors;
+    // one currency: its name is said once, above
+    final one = {for (final r in currencies) asStr(r['currency'])}.length < 2;
+    String cur(Map<String, dynamic> r) => one ? '' : '، ${supCurrency(asStr(r['currency']))}';
     final sub = AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600);
 
     Widget group(String title, List<Widget> rows) => Padding(
@@ -157,23 +157,23 @@ class IncomeBreakdownView extends StatelessWidget {
         for (final r in rows)
           _BarRow(
             label: label(r),
-            value: money(asDouble(r['collected']), asStr(r['currency'])),
+            value: supMoney(asDouble(r['collected']), one ? null : asStr(r['currency'])),
             share: (maxBy[asStr(r['currency'])] ?? 0) <= 0 ? 0 : asDouble(r['collected']) / maxBy[asStr(r['currency'])]!,
           ),
       ];
     }
 
     final footer = <Widget>[
-      if (onExport != null) AppButton.hot(label: 'a2h_inc_export'.tr, icon: Icons.download_rounded, onPressed: onExport),
+      if (onExport != null) AppButton.primary(label: 'a2h_inc_export'.tr, glyph: 'download', onPressed: onExport),
       if (onLedger != null) AppButton.secondary(label: 'a2h_inc_ledger'.tr, onPressed: onLedger),
     ];
 
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SheetHeader('a2h_inc_title'.tr, subtitle: 'a2h_inc_sub'.tr),
+      SheetHeader('a2h_inc_title'.tr, subtitle: one && currencies.isNotEmpty ? t('المدفوعات المكتملة فقط، بعملة ${supCurrency(asStr(currencies.first['currency']))}', 'Completed payments only, in ${asStr(currencies.first['currency'])}') : 'a2h_inc_sub'.tr),
       Flexible(
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, AppSpace.lg),
+          padding: const EdgeInsets.all(AppSpace.lg),
           children: [
             if (currencies.isEmpty) EmptyState('admin_inc_empty'.tr),
             for (var i = 0; i < currencies.length; i++) ...[
@@ -181,18 +181,18 @@ class IncomeBreakdownView extends StatelessWidget {
               _CurrencyBlock(row: currencies[i]),
             ],
             if (byPlan.isNotEmpty)
-              group('admin_inc_by_plan'.tr, bars(byPlan, (r) => '${_BreakdownSheetState._planLabel(asStr(r['plan']))} · ${asStr(r['currency'])}')),
+              group(t('حسب الخطة', 'By plan'), bars(byPlan, (r) => '${_BreakdownSheetState._planLabel(asStr(r['plan']))}${cur(r)}')),
             if (byMethod.isNotEmpty)
-              group('admin_inc_by_method'.tr, bars(byMethod, (r) => '${_BreakdownSheetState._methodLabel(asStr(r['method']))} · ${asStr(r['currency'])}')),
+              group('admin_inc_by_method'.tr, bars(byMethod, (r) => '${financeMethodLabel(asStr(r['method']))}${cur(r)}')),
             if (top.isNotEmpty)
               group('admin_inc_top_courses'.tr, [
                 for (final r in top)
-                  _Line(label: '${asStr(r['name'])} (${asInt(r['count'])})', value: money(asDouble(r['collected']), asStr(r['currency']))),
+                  _Line(label: '${asStr(r['name'])} (${appNumber(asInt(r['count']))})', value: supMoney(asDouble(r['collected']), asStr(r['currency']))),
               ]),
             if (subs.isNotEmpty)
               group('admin_subscription_income'.tr, [
                 for (final r in subs)
-                  _Line(label: '${_BreakdownSheetState._planLabel(asStr(r['plan']))} (${asInt(r['count'])})', value: money(asDouble(r['amount']), asStr(r['currency']))),
+                  _Line(label: '${_BreakdownSheetState._planLabel(asStr(r['plan']))} (${appNumber(asInt(r['count']))})', value: supMoney(asDouble(r['amount']), asStr(r['currency']))),
               ]),
             AppSpace.gapMd,
             Text('admin_inc_hint'.tr, style: AppType.meta(context).copyWith(color: c.textLight)),
@@ -220,7 +220,7 @@ class _CurrencyBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final cur = asStr(row['currency']);
-    String m(String k) => money(asDouble(row[k]), cur);
+    String m(String k) => supMoney(asDouble(row[k]), cur);
     final refunded = asDouble(row['refunded']);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppHeroSurface(
@@ -234,7 +234,10 @@ class _CurrencyBlock extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
-              child: Text(m('collected'), style: AppType.figureLarge(context).copyWith(color: c.onHero)),
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: supMoney(asDouble(row['collected'])), style: AppType.figureLarge(context).copyWith(color: c.onHero)),
+                TextSpan(text: ' ${supCurrency(cur)}', style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
+              ])),
             ),
             const SizedBox(height: AppSpace.xxs),
             Text('a2h_inc_count'.tr.replaceAll('{n}', money(asInt(row['count']))),
@@ -249,7 +252,7 @@ class _CurrencyBlock extends StatelessWidget {
       _Line(label: 'admin_inc_vat'.tr, value: m('vat')),
       _Line(label: 'admin_inc_gateway_fee'.tr, value: m('gateway_fee')),
       if (asDouble(row['other_fees']) > 0) _Line(label: 'admin_inc_other_fees'.tr, value: m('other_fees')),
-      if (refunded > 0) _Line(label: 'admin_refunded'.tr, value: money(-refunded, cur)),
+      if (refunded > 0) _Line(label: 'admin_refunded'.tr, value: supMoney(-refunded, cur)),
       _Line(label: 'admin_inc_teacher_net'.tr, value: m('teacher_net')),
       _Line(label: 'admin_collected_incl_fees'.tr, value: m('collected'), strong: true, last: true),
     ]);
@@ -266,10 +269,10 @@ class _Line extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final style = (strong ? AppType.bodyStrong(context) : AppType.body(context)).copyWith(color: c.textDark);
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-      decoration: last ? null : BoxDecoration(border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
-      child: Row(children: [
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm - AppSpace.hair),
+        child: Row(children: [
         Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: style)),
         AppSpace.gapSm,
         ConstrainedBox(
@@ -277,11 +280,13 @@ class _Line extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerEnd,
-            child: Text(value, textDirection: TextDirection.ltr, style: AppType.figure(context).copyWith(color: c.textDark)),
+            child: Text(value, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
           ),
         ),
       ]),
-    );
+      ),
+      if (!last) const SupDashedLine(),
+    ]);
   }
 }
 
@@ -305,7 +310,7 @@ class _BarRow extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.pill),
             child: SizedBox(
-              height: AppSpace.sm,
+              height: AppSpace.xs,
               child: Stack(fit: StackFit.expand, children: [
                 ColoredBox(color: c.kit.accent(AppAccent.sky).tint),
                 FractionallySizedBox(
@@ -328,7 +333,7 @@ class _BarRow extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerEnd,
-            child: Text(value, textDirection: TextDirection.ltr, style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+            child: Text(value, style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
           ),
         ),
       ]),

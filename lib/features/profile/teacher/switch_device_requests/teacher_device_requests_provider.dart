@@ -13,6 +13,9 @@ class DeviceSwitchItem {
   final String studentName;
   final String? studentPhone, courseName, newDeviceName, createdAt;
 
+  /// What the student leaves, what they wrote, their grade: each null until the server sends it.
+  final String? oldDeviceName, note, studentLevel;
+
   /// The student and course of the request (null from an older server): their chips open the connected detail.
   final int? studentId, courseId;
   DeviceSwitchItem.fromJson(Map<String, dynamic> j)
@@ -22,8 +25,24 @@ class DeviceSwitchItem {
         studentName = (j['student_name'] ?? '') as String,
         studentPhone = j['student_phone'] as String?,
         courseName = j['course_name'] as String?,
-        newDeviceName = j['new_device_name'] == null ? null : Uri.decodeComponent(j['new_device_name'] as String),
+        newDeviceName = _device(j['new_device_name']),
+        oldDeviceName = _device(j['old_device_name']),
+        note = _text(j['note']),
+        studentLevel = _text(j['student_level']),
         createdAt = j['created_at'] as String?;
+
+  static String? _text(dynamic v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
+
+  /// The app sends device names percent-encoded; one that is not (a stray "%") is shown as it is.
+  static String? _device(dynamic v) {
+    final s = _text(v);
+    if (s == null) return null;
+    try {
+      return Uri.decodeComponent(s);
+    } on ArgumentError {
+      return s;
+    }
+  }
 }
 
 class TeacherDeviceRequestsProvider extends BaseProvider {
@@ -31,6 +50,9 @@ class TeacherDeviceRequestsProvider extends BaseProvider {
   final ApiClient api;
 
   List<DeviceSwitchItem> items = [];
+
+  /// What I approved / rejected this month; null = the server sends no such count.
+  int? approvedMonth, rejectedMonth;
   final Set<int> _processing = {};
 
   /// Decided here, still on [items] while its card animates out.
@@ -61,6 +83,7 @@ class TeacherDeviceRequestsProvider extends BaseProvider {
   @override
   void reset() {
     items = [];
+    approvedMonth = rejectedMonth = null;
     _processing.clear();
     _decided.clear();
     hasLoaded = false;
@@ -74,6 +97,8 @@ class TeacherDeviceRequestsProvider extends BaseProvider {
       for (final raw in (json['items'] as List? ?? const []))
         DeviceSwitchItem.fromJson(Map<String, dynamic>.from(raw as Map)),
     ];
+    approvedMonth = (json['approved_month'] as num?)?.toInt();
+    rejectedMonth = (json['rejected_month'] as num?)?.toInt();
     _decided.clear();
     hasLoaded = true;
     notifyListeners();
@@ -95,7 +120,12 @@ class TeacherDeviceRequestsProvider extends BaseProvider {
     )) !=
         null;
     _processing.remove(id);
-    if (ok) _decided.add(id);
+    if (ok) {
+      _decided.add(id);
+      final approved = approvedMonth, rejected = rejectedMonth;
+      if (action == 'approve' && approved != null) approvedMonth = approved + 1;
+      if (action == 'reject' && rejected != null) rejectedMonth = rejected + 1;
+    }
     notifyListeners();
     return ok; // on failure `errorMessage` (e.g. "one switch per month") is shown by the screen
   }

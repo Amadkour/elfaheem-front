@@ -55,7 +55,8 @@ String? parseAttendanceQr(String? raw) {
   return q != null && RegExp(r'^\d{6}$').hasMatch(q.trim()) ? q.trim() : null;
 }
 
-/// The sheet (kit sheet: a bottom sheet on phones, a dialog on wide windows). Resolves when it closes.
+/// The sheet (kit sheet: a bottom sheet on phones; on wide windows the gradient kit's drawer, D-2040, else a dialog).
+/// Resolves when it closes.
 Future<void> showStudentAttendCheckIn(BuildContext context, {int? sessionId, int? courseId, String? title}) {
   RelayHostProvider? host;
   try {
@@ -104,9 +105,13 @@ class _CheckInHostState extends State<_CheckInHost> {
     super.dispose();
   }
 
+  /// The last code read from the teacher's QR: a typed code is another way in.
+  String? _scannedCode;
+
   void _submit({bool viaClassmate = false}) {
     setState(() => _started = true);
-    context.read<StudentCheckInProvider>().submit(_code.text, viaClassmate: viaClassmate);
+    context.read<StudentCheckInProvider>().submit(_code.text,
+        viaClassmate: viaClassmate, scanned: _scannedCode != null && _code.text.trim() == _scannedCode);
   }
 
   Future<void> _scan() async {
@@ -119,6 +124,7 @@ class _CheckInHostState extends State<_CheckInHost> {
     );
     if (code == null || !mounted) return;
     _code.text = code;
+    _scannedCode = code.trim();
     _submit();
   }
 
@@ -195,20 +201,53 @@ class StudentCheckInView extends StatelessWidget {
   /// The check-in's time ("٧:٣٢ م"), under the tick.
   final String? doneAt;
 
+  /// The design's web drawer (`.k-drawer`, D-2040): a full-height panel on wide windows under the gradient kit.
+  static bool drawerOn(BuildContext context) => appSheetPlacement(context, AppSheetMode.auto) == AppSheetMode.side;
+
   @override
-  Widget build(BuildContext context) => AppSheetContent(
+  Widget build(BuildContext context) {
+    final body = AnimatedSwitcher(
+      duration: AppMotion.of(context).base,
+      child: KeyedSubtree(key: ValueKey(phase), child: _body(context, drawer: false)),
+    );
+    if (!drawerOn(context)) {
+      return AppSheetContent(
         title: 'sb_att_sheet_title'.tr,
         icon: Icons.how_to_reg_rounded,
         tone: AppTone.success,
-        children: [
-          AnimatedSwitcher(
-            duration: AppMotion.of(context).base,
-            child: KeyedSubtree(key: ValueKey(phase), child: _body(context)),
-          ),
-        ],
+        children: [body],
       );
+    }
+    // the drawer: the head (title + close), the body from the top, the running phase's Cancel pinned in a footer
+    final footer = phase == StudentCheckInPhase.running;
+    final inner = AnimatedSwitcher(
+      duration: AppMotion.of(context).base,
+      child: KeyedSubtree(key: ValueKey(phase), child: _body(context, drawer: true)),
+    );
+    const pad = EdgeInsets.all(AppSheetHeader.kitPadH);
+    return LayoutBuilder(builder: (context, box) => Column(
+      mainAxisSize: box.maxHeight.isFinite ? MainAxisSize.max : MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+      AppSheetHeader('sb_att_sheet_title'.tr, tone: AppTone.success),
+      if (box.maxHeight.isFinite)
+        Expanded(child: SingleChildScrollView(padding: pad, child: inner))
+      else
+        Padding(padding: pad, child: inner),
+      if (footer)
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: context.colors.kit.line, width: AppBorder.hairline)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSheetHeader.kitPadH, vertical: AppSpace.md),
+            child: AppButton.secondary(label: 'cancel'.tr, expand: true, onPressed: onClose),
+          ),
+        ),
+    ]));
+  }
 
-  Widget _body(BuildContext context) {
+  Widget _body(BuildContext context, {required bool drawer}) {
     final c = context.colors;
     final ok = c.kit.ok;
     switch (phase) {
@@ -268,8 +307,10 @@ class StudentCheckInView extends StatelessWidget {
             Text('sb_att_running'.tr, textAlign: TextAlign.center, style: AppType.pageTitle(context)),
             const SizedBox(height: AppSpace.xs),
             Text('sb_att_stay'.tr, textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium)),
-            const SizedBox(height: AppSpace.lg),
-            AppButton.secondary(label: 'cancel'.tr, expand: true, onPressed: onClose),
+            if (!drawer) ...[
+              const SizedBox(height: AppSpace.lg),
+              AppButton.secondary(label: 'cancel'.tr, expand: true, onPressed: onClose),
+            ],
           ],
         );
       case StudentCheckInPhase.done:

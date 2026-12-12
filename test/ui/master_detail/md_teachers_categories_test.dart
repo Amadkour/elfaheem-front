@@ -23,7 +23,6 @@ import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
 import 'package:flutter_education_app/design/app_data_table.dart';
 import 'package:flutter_education_app/design/app_tabs.dart';
 import 'package:flutter_education_app/design/master_detail/entity_detail_page.dart';
-import 'package:flutter_education_app/design/master_detail/entity_detail_view.dart';
 import 'package:flutter_education_app/design/master_detail/entity_panel_controller.dart';
 import 'package:flutter_education_app/design/master_detail/master_detail_scaffold.dart';
 import 'package:flutter_education_app/features/admin/admin_categories_page.dart';
@@ -204,7 +203,7 @@ void main() {
       final before = api.calls.where((c) => c.path == '/api/v1/entities/teachers/101').length;
       final listBefore = api.calls.where((c) => c.path == '/api/v1/admin/users').length;
       await tapKey(tester, 'admin.user_verify');
-      await tester.tap(find.byType(FilledButton).last);
+      await tester.tap(find.byKey(const ValueKey('app.confirm.ok')));
       await frames(tester, 14);
       expect(api.calls.where((c) => c.method == 'PUT' || c.method == 'POST').isNotEmpty, isTrue);
       expect(api.calls.where((c) => c.path == '/api/v1/entities/teachers/101').length, greaterThan(before), reason: 'the detail reloaded');
@@ -218,7 +217,7 @@ void main() {
       await tapRow(tester, 'Omar Khaled 2');
       await tapKey(tester, 'md.manage');
       await tapKey(tester, 'admin.user_delete');
-      await tester.tap(find.byType(FilledButton).last);
+      await tester.tap(find.byKey(const ValueKey('app.confirm.ok')));
       await frames(tester, 14);
       expect(api.calls.map((c) => '${c.method} ${c.path}'), contains('DELETE /api/v1/admin/users/101'));
       expect(panelOf(tester).isOpen, isFalse);
@@ -246,7 +245,6 @@ void main() {
       await frames(tester);
       final c = panelOf(tester);
       expect(c.trail.map((r) => r.kind), [EntityKind.teacher, EntityKind.course, EntityKind.category]);
-      expect(find.byType(EntityConnectedTabs), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
   });
@@ -260,9 +258,10 @@ void main() {
       expect(find.text('240'), findsOneWidget, reason: 'the students column');
       await tapRow(tester, 'Computer Science 1');
       expect(find.byKey(const ValueKey('md.inline')), findsOneWidget);
+      await tapKey(tester, 'md.category_all');
       final tabs = tester.widget<AppUnderlineTabs>(find.byType(AppUnderlineTabs));
       expect([for (final t in tabs.items) t.count], [0, 4, 31]);
-      expect(find.text('Computer Science'), findsWidgets);
+      expect(find.text('Computer Science 1'), findsWidgets);
       expect(find.text(mdCourses[1].$2), findsWidgets, reason: 'the first tab loaded');
       // the other lists wait for their tab
       expect(api.calls.map((c) => c.path), isNot(contains('/api/v1/entities/categories/5/students')));
@@ -272,6 +271,7 @@ void main() {
     testWidgets('a tab with its filter; a student opened from it comes back to it', (tester) async {
       await categoriesPage(tester);
       await tapRow(tester, 'Computer Science 1');
+      await tapKey(tester, 'md.category_all');
       // the tab strip scrolls when the test's wide font does not fit the panel
       final tab = find.descendant(of: find.byType(AppUnderlineTabs), matching: find.text('md_sec_students'.tr));
       await tester.ensureVisible(tab);
@@ -299,22 +299,22 @@ void main() {
       await categoriesPage(tester);
       await tapRow(tester, 'Computer Science 1');
       final before = api.calls.where((c) => c.path == '/api/v1/admin/categories').length;
-      await tapKey(tester, 'md.category_edit');
-      await tester.tap(find.text('save'.tr).last);
+      await tapKey(tester, 'md.category_save');
       await frames(tester, 14);
       expect(api.calls.map((c) => '${c.method} ${c.path}'), contains('PUT /api/v1/admin/categories/5'));
       expect(api.calls.where((c) => c.path == '/api/v1/admin/categories').length, greaterThan(before));
-      expect(find.byType(EntityConnectedTabs), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('Delete in the detail closes the panel', (tester) async {
       await categoriesPage(tester);
-      await tapRow(tester, 'Computer Science 1');
+      final empty = find.text('Computer Science 13'); // a category with courses cannot be deleted
+      await tester.ensureVisible(empty);
+      await tapRow(tester, 'Computer Science 13');
       await tapKey(tester, 'md.category_delete');
       await tester.tap(find.byKey(const ValueKey('app.confirm.ok')));
       await frames(tester, 14);
-      expect(api.calls.map((c) => '${c.method} ${c.path}'), contains('DELETE /api/v1/admin/categories/5'));
+      expect(api.calls.map((c) => '${c.method} ${c.path}'), contains('DELETE /api/v1/admin/categories/17'));
       expect(panelOf(tester).isOpen, isFalse);
       await tester.pumpWidget(const SizedBox());
     });
@@ -331,7 +331,7 @@ void main() {
     testWidgets('a phone opens the sheet from a card', (tester) async {
       await categoriesPage(tester, size: const Size(390, 844));
       await tapRow(tester, 'Computer Science 1');
-      expect(find.byKey(const ValueKey('md.sheet')), findsOneWidget);
+      expect(find.byKey(const ValueKey('md.phone_page')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });

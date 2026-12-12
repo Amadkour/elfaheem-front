@@ -1,5 +1,5 @@
 // Redesign group T1, section Class (attendance, announcements, rules, team, archive, path, students, nudge): demo
-// data from docs/redesign/CAST.md (أ. ماجد الشهري, the course "الرياضيات ٣ ث، أ", a boys' group) on top of FakeApi, for
+// data from docs/redesign/CAST.md (أ. هشام فؤاد, the course "الرياضيات ٣ ث، أ", a boys' group) on top of FakeApi, for
 // the layout tests and the review renders.
 import 'package:flutter/foundation.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
@@ -15,14 +15,14 @@ const t1CourseEn = 'Maths 3 S, A';
 
 /// The eight boys of the group: id, Arabic name.
 const t1Boys = <(int, String)>[
-  (101, 'راكان الحربي'),
-  (102, 'فيصل العنزي'),
-  (103, 'ليث الدوسري'),
-  (104, 'سلمان القرني'),
-  (105, 'نايف الشمري'),
-  (106, 'عبدالله الغامدي'),
-  (107, 'تركي السبيعي'),
-  (108, 'ماجد العتيبي'),
+  (101, 'كريم سامي'),
+  (102, 'يوسف عادل'),
+  (103, 'عمر خالد'),
+  (104, 'آدم محمود'),
+  (105, 'مازن طارق'),
+  (106, 'عبد الله حسن'),
+  (107, 'زياد أشرف'),
+  (108, 'مروان علي'),
 ];
 
 String t1Iso(Duration ago) => DateTime.now().toUtc().subtract(ago).toIso8601String().replaceAll('Z', '');
@@ -70,7 +70,7 @@ List<Map<String, dynamic>> t1CourseAttendance() => [
       for (final (i, name) in ['المتتابعات الحسابية', 'المتتابعات الهندسية'].indexed)
         {
           'session': {
-            'id': 301 + i,
+            'id': 102 + 2 * i,
             'name': name,
             'scheduled_at': DateTime.now().toUtc().subtract(Duration(days: 1 - i)).toIso8601String().replaceAll('Z', ''),
             'type': 'live',
@@ -91,9 +91,12 @@ List<Map<String, dynamic>> t1CourseAttendance() => [
 
 Map<String, dynamic> t1Person(int id, String name) => {'id': id, 'name': name};
 
+/// The archive scene: the course is an organization's (only there can the teacher end the term).
+bool t1OrgCourse = false;
+
 /// The course-profile payload of the teacher (instructor view), enough for the Team, Archive and Announcements tabs.
 Map<String, dynamic> t1ProfilePayload() => {
-      'course': {'id': t1CourseId, 'name_ar': t1CourseAr, 'name_en': t1CourseEn, 'kind': 'personal', 'teacher': t1Person(7, 'أ. ماجد الشهري')},
+      'course': {'id': t1CourseId, 'name_ar': t1CourseAr, 'name_en': t1CourseEn, 'kind': t1OrgCourse ? 'org' : 'personal', if (t1OrgCourse) 'org': {'id': 3, 'name': 'مدرسة النور'}, 'teacher': t1Person(7, 'أ. هشام فؤاد')},
       'role': 'instructor',
       'caps': {
         'view_material': true,
@@ -104,50 +107,57 @@ Map<String, dynamic> t1ProfilePayload() => {
         'view_attendance': true,
         'view_all_attendance': true,
         'manage_staff': true,
+        'manage_assistants': true,
         'manage_certificates': true,
         'manage_archive': true,
         'approve_archive': true,
         'live': true,
         'announce': true,
         'view_versions': true,
-        'archive_course': false,
+        'archive_course': t1OrgCourse,
         'course_settings': true,
       },
       'version': {'run_id': 2, 'past': false},
       'versions': [
-        {'id': 2, 'status': 'open', 'current': true, 'students': 8, 'passed': 0, 'term': {'id': 2, 'year_label': '١٤٤٧', 'kind': 'term1'}},
-        {'id': 1, 'status': 'archived', 'current': false, 'students': 9, 'passed': 8, 'term': {'id': 1, 'year_label': '١٤٤٦', 'kind': 'term2'}},
+        {'id': 2, 'status': 'open', 'current': true, 'students': 8, 'passed': 0, 'term': {'id': 2, 'year_label': '2026/2027', 'kind': 'term1'}},
+        {'id': 1, 'status': 'archived', 'current': false, 'students': 9, 'passed': 8, 'term': {'id': 1, 'year_label': '2025/2026', 'kind': 'term2'}},
       ],
       'announcements': [
         {
           'id': 1,
           'track': 'all',
-          'title': 'اختبار الوحدة الثالثة الثلاثاء الجاي',
+          'title': 'اختبار الوحدة الثالثة يوم الثلاثاء القادم',
           'body': 'الاختبار إلكتروني ومدته ٤٠ دقيقة ويشمل الدوال الأسية واللوغاريتمات والمتتابعات. راجعوا ملخص الوحدة في الحصة ٢.',
           'pinned': true,
           'created_at': t1Iso(const Duration(days: 2)),
-          'author': t1Person(7, 'أ. ماجد الشهري'),
+          'author': t1Person(7, 'أ. هشام فؤاد'),
           'can_delete': true,
+          'seen_count': 7,
+          'audience_count': 8,
         },
         {
           'id': 2,
           'track': 'section',
           'title': 'تمارين إضافية قبل السكشن',
-          'body': 'حليت لكم ١٠ تمارين على المتتابعات ورفعتها في مواد الحصة ٥، حلوها قبل الخميس.',
+          'body': 'أضفت عشرة تمارين على المتتابعات إلى مواد الحصة ٥، حلّوها قبل الخميس.',
           'pinned': false,
           'created_at': t1Iso(const Duration(days: 4)),
-          'author': t1Person(7, 'أ. ماجد الشهري'),
+          'author': t1Person(7, 'أ. هشام فؤاد'),
           'can_delete': true,
+          'seen_count': 8,
+          'audience_count': 8,
         },
         {
           'id': 3,
           'track': 'all',
-          'title': 'تسجيلات الحصص صارت مع ترجمة نصية',
-          'body': 'تقدرون تقرؤون الشرح مع الفيديو من أي حصة مسجلة.',
+          'title': 'تسجيلات الحصص أصبحت مع ترجمة نصية',
+          'body': 'يمكنكم قراءة الشرح مع الفيديو في أي حصة مسجّلة.',
           'pinned': false,
           'created_at': t1Iso(const Duration(days: 7)),
-          'author': t1Person(7, 'أ. ماجد الشهري'),
+          'author': t1Person(7, 'أ. هشام فؤاد'),
           'can_delete': true,
+          'seen_count': 5,
+          'audience_count': 8,
         },
       ],
       'closed': false,
@@ -156,10 +166,10 @@ Map<String, dynamic> t1ProfilePayload() => {
       'archive_policy': {'mode': 'request', 'days': 180, 'code': 'AB12CD', 'open_access': true},
       'tracks': {'lecture': [], 'section': []},
       'staff': {
-        'instructor': t1Person(7, 'أ. ماجد الشهري'),
+        'instructor': t1Person(7, 'أ. هشام فؤاد'),
         'assistants': [
-          {'user': t1Person(12, 'أ. سعود العتيبي'), 'lecture_edit': true, 'lecture_attendance': false},
-          {'user': t1Person(13, 'أ. فهد القحطاني'), 'lecture_edit': false, 'lecture_attendance': true},
+          {'user': t1Person(12, 'أ. تامر نبيل'), 'lecture_edit': true, 'lecture_attendance': false, 'rights': {'grade': true, 'attendance': false, 'announce': false}, 'removable': true},
+          {'user': t1Person(13, 'أ. شريف رضا'), 'lecture_edit': false, 'lecture_attendance': true, 'rights': {'grade': false, 'attendance': true, 'announce': true}, 'removable': true},
         ],
       },
       'certificates': [],
@@ -192,8 +202,8 @@ Map<String, dynamic> t1Sections() => {
       'can_edit': true,
       'unassigned': 2,
       'groups': [
-        {'group_no': 1, 'label': 'السكشن أ', 'ta': t1Person(12, 'أ. سعود العتيبي'), 'students': 3},
-        {'group_no': 2, 'label': 'السكشن ب', 'ta': t1Person(13, 'أ. فهد القحطاني'), 'students': 3},
+        {'group_no': 1, 'label': 'السكشن أ', 'ta': t1Person(12, 'أ. تامر نبيل'), 'students': 3},
+        {'group_no': 2, 'label': 'السكشن ب', 'ta': t1Person(13, 'أ. شريف رضا'), 'students': 3},
         {'group_no': 3, 'label': 'المعمل', 'ta': null, 'students': 0},
       ],
       'students': [
@@ -216,7 +226,7 @@ Map<String, dynamic> _rm(int id, String ar, String en, {String? state, int stude
 Map<String, dynamic> t1Roadmap() => {
       'course': _rm(t1CourseId, t1CourseAr, t1CourseEn, students: 8),
       'previous': [_rm(31, 'الرياضيات ٢ ثانوي', 'Maths 2', students: 9), _rm(32, 'أساسيات الدوال', 'Function basics', students: 12)],
-      'next': [_rm(51, 'تحصيلي رياضيات: مراجعة نهائية', 'Tahsili maths: final review', students: 47), _rm(52, 'القدرات: الكمي المكثف', 'Qudurat: intensive quantitative', students: 10)],
+      'next': [_rm(51, 'الرياضيات: المراجعة النهائية', 'Maths: final review', students: 47), _rm(52, 'الإحصاء المكثف', 'Intensive statistics', students: 10)],
       'prerequisites': [
         {'id': 31, 'name_ar': 'الرياضيات ٢ ثانوي', 'name_en': 'Maths 2'},
         {'id': 32, 'name_ar': 'أساسيات الدوال', 'name_en': 'Function basics'},
@@ -224,15 +234,67 @@ Map<String, dynamic> t1Roadmap() => {
       'can_edit': true,
     };
 
+/// GET /course-profile/41/attendance: four classes (one nobody took) and each boy's share.
+Map<String, dynamic> t1AttendanceReport() => {
+      'sessions': [
+        for (final (id, name, days, present, held) in const [
+          (100, 'الدوال الأسية', 8, 7, true),
+          (101, 'اللوغاريتمات وخصائصها', 6, 7, true),
+          (102, 'المتتابعات الحسابية', 4, 0, false),
+        ])
+          {
+            'id': id,
+            'name': name,
+            'track': 'lecture',
+            'scheduled_at': t1Iso(Duration(days: days)),
+            'group_no': null,
+            'expected': 8,
+            'present': present,
+            'absent': held ? 8 - present : 0,
+            'held': held,
+            'missed_by_staff': !held,
+            'staff': null,
+          },
+      ],
+      'students': [
+        for (final (i, (id, name)) in t1Boys.indexed)
+          {
+            'user': t1Person(id, name),
+            'attended': [10, 4, 9, 6, 10, 9, 0, 10][i],
+            'expected': 10,
+            'absent': 10 - [10, 4, 9, 6, 10, 9, 0, 10][i],
+            'absence_pct': 100.0 - 10 * [10, 4, 9, 6, 10, 9, 0, 10][i],
+          },
+      ],
+      'missed_by_staff': 1,
+      'held': 2,
+      'tracks': ['lecture', 'section'],
+      'role': 'instructor',
+    };
+
+/// GET /course-profile/41/sessions/{id}/attendance, with the optional time and way of each check-in.
+Map<String, dynamic> t1SessionRoster() => {
+      'session': {'id': 104, 'name': 'المتتابعات الهندسية', 'track': 'lecture', 'scheduled_at': t1Iso(const Duration(minutes: 5))},
+      'students': [
+        for (final (i, (id, name)) in t1Boys.indexed)
+          {'user': t1Person(id, name), 'present': i < 6, 'manual': false, if (i < 6) 'checked_at': t1Iso(Duration(minutes: i)), if (i < 6) 'via': i == 2 ? 'relay' : 'qr'},
+      ],
+      'present': 6,
+    };
+
 Map<String, FakeHandler> t1Routes() => {
+      'GET /api/v1/course-profile/$t1CourseId/attendance': (_) => t1AttendanceReport(),
+      'GET /api/v1/course-profile/$t1CourseId/attendance-flag': (_) =>
+          {'enabled': true, 'sessions': 6, 'on': 6, 'off': 0, 'taken': 2, 'would_turn_off': 4, 'would_keep_taken': 2, 'would_turn_on': 0},
+      'GET /api/v1/course-profile/$t1CourseId/sessions/104/attendance': (_) => t1SessionRoster(),
       'GET /api/v1/courses/$t1CourseId/students': (_) => t1StudentsPage(),
       'POST /api/v1/courses/$t1CourseId/students/nudge': (_) => {'sent': 3, 'skipped': 0},
       'GET /api/v1/sessions/$t1CourseId/course_attendance': (_) => t1CourseAttendance(),
       'GET /api/v1/course-profile/$t1CourseId/announcements': (_) => {'items': t1ProfilePayload()['announcements']},
       'GET /api/v1/course-profile/$t1CourseId/archive/requests': (_) => {
             'items': [
-              {'id': 1, 'student': t1Person(105, 'نايف الشمري'), 'reason': 'يبي يراجع الوحدة الأولى قبل التحصيلي'},
-              {'id': 2, 'student': t1Person(106, 'عبدالله الغامدي'), 'reason': 'غاب عن الحصة ١٢'},
+              {'id': 1, 'student': t1Person(105, 'مازن طارق'), 'reason': 'يريد مراجعة الوحدة الأولى قبل الاختبار النهائي'},
+              {'id': 2, 'student': t1Person(106, 'عبد الله حسن'), 'reason': 'غاب عن الحصة ١٢'},
             ]
           },
       'GET /api/v1/course-profile/$t1CourseId/rules': (_) => t1Rules(),
@@ -249,7 +311,7 @@ Future<MyAuthProvider> t1SetUp(FakeApi api) async {
   SharedPreferences.setMockInitialValues({});
   mockRequestPlugins();
   final storage = await StorageService.getInstance();
-  await storage.saveUser({'id': 7, 'name': 'ماجد الشهري', 'gmail': 'teacher@example.test', 'role': 'teacher'});
+  await storage.saveUser({'id': 7, 'name': 'هشام فؤاد', 'gmail': 'teacher@example.test', 'role': 'teacher'});
   api.install();
   addTearDown(api.uninstall);
   return MyAuthProvider(storage: storage)..loadCachedUser();

@@ -132,9 +132,10 @@ void main() {
 
   testWidgets('winner sheet (issued, pending) and the home line', (tester) async {
     await expectNoLayoutErrors(tester, () => SingleChildScrollView(
-        child: WinnerSheetBody(win: _win, coupon: _coupon(1, 'active'), burst: false, onUse: () {}, onHall: () {})));
+        child: WinnerSheetBody(win: _win, coupon: _coupon(1, 'active'), burst: false)));
+    await expectNoLayoutErrors(tester, () => WinnerSheetActions(win: _win, onUse: () {}, onHall: () {}));
     await expectNoLayoutErrors(tester, () => SingleChildScrollView(
-        child: WinnerSheetBody(win: const HomeChampion(championId: 1, rank: 3, rewardStatus: 'pending'), burst: false, onHall: () {})));
+        child: WinnerSheetBody(win: const HomeChampion(championId: 1, rank: 3, rewardStatus: 'pending'), burst: false)));
     await expectNoLayoutErrors(tester, () => HomeChampionLine(win: _win, autoShow: false, onOpen: () {}));
   });
 

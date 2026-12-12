@@ -17,6 +17,7 @@ Map<String, dynamic> a2eRelPolicy() => {
           'store_url': 'https://play.google.com/store/apps/details?id=com.doubley.alfaheem',
           'link_ok': true,
           'history_count': 4,
+          'adoption': {'latest_pct': 74, 'blocked_pct': 4, 'devices': 3200},
           'release': {'version': '3.8.0', 'build_number': 412, 'notes_ar': 'دفتر أسرع', 'channel': 'store', 'source': 'google_play'},
         },
         {
@@ -28,6 +29,7 @@ Map<String, dynamic> a2eRelPolicy() => {
           'store_url': 'https://apps.apple.com/app/id1',
           'link_ok': true,
           'history_count': 2,
+          'adoption': {'latest_pct': 61, 'blocked_pct': 2, 'devices': 2100},
           'release': {'version': '3.8.1', 'build_number': 415, 'channel': 'store', 'source': 'app_store'},
           'suggestion': {'version': '3.8.1', 'min_supported': '3.5.0'},
         },
@@ -38,6 +40,7 @@ Map<String, dynamic> a2eRelPolicy() => {
           'latest_version': '3.8.0',
           'min_supported': '3.6.0',
           'link_ok': true,
+          'adoption': {'latest_pct': 69, 'blocked_pct': 8, 'devices': 640},
           'release': {'version': '3.8.0', 'build_number': 410, 'download_url': 'https://alfheemacademy.com/d/w'},
         },
         {
@@ -47,6 +50,7 @@ Map<String, dynamic> a2eRelPolicy() => {
           'latest_version': '3.8.0',
           'min_supported': '3.6.0',
           'link_ok': false,
+          'adoption': {'latest_pct': 83, 'blocked_pct': 5, 'devices': 210},
           'release': {'version': '3.8.0', 'build_number': 410},
         },
         {
@@ -55,6 +59,7 @@ Map<String, dynamic> a2eRelPolicy() => {
           'enabled': true,
           'latest_version': '3.6.0',
           'link_ok': true,
+          'adoption': {'latest_pct': 90, 'blocked_pct': 0, 'devices': 40},
           'release': {'version': '3.6.0', 'build_number': 380, 'download_url': 'https://alfheemacademy.com/d/l'},
         },
         {'platform': 'web', 'kind': 'versions', 'enabled': false},

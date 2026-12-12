@@ -40,7 +40,11 @@ IconData _deliveryIcon(String mode) => switch (mode) {
     };
 
 /// The bilingual text of the server's 422 `course_area_required`.
-String courseAreaRequiredText() => _t('اختر المحافظة أو المنطقة للكورس الحضوري', 'Pick the area for an in-person course');
+String courseAreaRequiredText() => _t('اختر المحافظة أو المنطقة للدورة الحضورية', 'Pick the area for an in-person course');
+
+/// The bilingual text of the server's 422 `subject_target_required`: a study subject serves at least one grade.
+String courseSubjectTargetRequiredText() =>
+    _t('اختر المرحلة والصف اللذين تخدمهما المادة الدراسية', 'Pick the stage and grade this study subject serves');
 
 /// A 48 px pill that is selected or not.
 class _Pick extends StatelessWidget {
@@ -59,29 +63,31 @@ class _Pick extends StatelessWidget {
       selected: selected,
       label: label,
       child: ExcludeSemantics(
-        child: Material(
-          color: selected ? set.a : c.cardBg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            side: BorderSide(color: selected ? set.a : c.kit.line, width: AppBorder.strong),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppTouch.min),
-              child: Padding(
+        // the pill is 38 high inside a full touch target
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+                decoration: BoxDecoration(
+                  color: selected ? set.a : c.cardBg,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(color: selected ? set.a : c.kit.line, width: AppBorder.strong),
+                ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: AppIconSize.sm, color: selected ? c.onHero : c.textMedium),
+                    const SizedBox(width: AppSpace.xs),
+                  ],
                   Flexible(
                     child: Text(label,
-                        style: AppType.label(context)
-                            .copyWith(color: selected ? c.onHero : c.textDark, fontWeight: FontWeight.w700)),
+                        style: AppType.label(context).copyWith(color: selected ? c.onHero : c.textDark, fontWeight: FontWeight.w700)),
                   ),
-                  if (icon != null) ...[
-                    const SizedBox(width: AppSpace.xs),
-                    Icon(icon, size: AppIconSize.sm, color: selected ? c.onHero : c.textMedium),
-                  ],
                 ]),
               ),
             ),
@@ -149,6 +155,7 @@ class CourseSetupSection extends StatefulWidget {
     this.area2,
     this.labels = const EduGeoLabels(),
     this.areaMissing = false,
+    this.subjectTargetMissing = false,
     this.part = CourseSetupPart.all,
   });
 
@@ -171,6 +178,9 @@ class CourseSetupSection extends StatefulWidget {
 
   /// The save was refused for want of an area: the tile says so.
   final bool areaMissing;
+
+  /// A study subject was saved with no grade: the stages say so (shown only while no grade is chosen).
+  final bool subjectTargetMissing;
 
   @override
   State<CourseSetupSection> createState() => _CourseSetupSectionState();
@@ -198,7 +208,7 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
       duration: AppMotion.of(context).fast,
       padding: AppSpace.card,
       decoration: BoxDecoration(
-        color: any ? set.tint : c.cardBg,
+        color: any ? Color.lerp(c.cardBg, set.tint, .5) : c.cardBg,
         borderRadius: BorderRadius.circular(AppRadius.tile),
         border: Border.all(color: any ? set.a.withValues(alpha: .35) : c.kit.line, width: AppBorder.strong),
       ),
@@ -209,7 +219,7 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
           spacing: AppSpace.sm,
           runSpacing: AppSpace.xs,
           children: [
-            Text(s.name, style: AppType.tileTitle(context)),
+            Text(s.name, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
             _Pick(
               label: _t('المرحلة كاملة', 'Whole stage'),
               icon: Icons.check_rounded,
@@ -219,8 +229,7 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
           ],
         ),
         if (s.hasGrades) ...[
-          const SizedBox(height: AppSpace.sm),
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          Wrap(spacing: AppSpace.xs, children: [
             for (final g in s.grades)
               _Pick(
                 label: g.name,
@@ -249,14 +258,28 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
               _TargetChip(label: t.label, onRemove: () => widget.onToggleTarget(t)),
           ]),
         ],
+        if (widget.subjectTargetMissing && !widget.targets.any((t) => t.gradeId != null))
+          Padding(
+            key: const ValueKey('course_setup.subject_target_missing'),
+            padding: const EdgeInsets.only(top: AppSpace.xs),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(courseSubjectTargetRequiredText(), style: AppType.meta(context).copyWith(color: context.colors.danger)),
+            ),
+          ),
         const SizedBox(height: AppSpace.lg),
-        AppFieldLabel(_t('المادة', 'Subject'), trailing: Text(_t('اختياري', 'optional'), style: AppType.meta(context))),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.xs),
+          child: Text.rich(
+            TextSpan(text: _t('المادة', 'Subject'), children: [TextSpan(text: '  ${_t('اختياري', 'optional')}', style: AppType.meta(context))]),
+            style: AppType.label(context).copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
         if (widget.subjects.isEmpty)
           Text(_t('المواد غير متاحة الآن', 'Subjects are not available right now'), style: AppType.meta(context))
         else
           AppDropdown<int?>(
             value: widget.subjects.any((s) => s.id == widget.subjectId) ? widget.subjectId : null,
-            decoration: InputDecoration(labelText: _t('المادة (اختياري)', 'Subject (optional)')),
             items: [
               DropdownMenuItem<int?>(value: null, child: Text(_t('بدون مادة', 'No subject'))),
               for (final s in widget.subjects) DropdownMenuItem<int?>(value: s.id, child: Text(s.name)),
@@ -295,6 +318,7 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
           labels: widget.labels,
           address: widget.address,
           required: true,
+          split: true,
           onChanged: widget.onArea,
         ),
         if (widget.areaMissing && widget.area1 == null)
@@ -326,7 +350,7 @@ class _Mode extends StatelessWidget {
 
   final String title, subtitle;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   /// The narrowest box that takes the three modes across.
   static const double across = 560;
@@ -341,10 +365,10 @@ class _Mode extends StatelessWidget {
       selected: selected,
       inMutuallyExclusiveGroup: true,
       child: Material(
-        color: selected ? set.tint : c.cardBg,
+        color: selected ? Color.lerp(c.cardBg, set.tint, .5) : c.cardBg,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: BorderSide(color: selected ? set.a : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
+          side: BorderSide(color: selected ? set.a : c.kit.line, width: AppBorder.strong),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -353,11 +377,11 @@ class _Mode extends StatelessWidget {
             padding: AppSpace.card,
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
-                  size: AppIconSize.lg, color: selected ? set.ink : c.textLight),
+                  size: AppIconSize.lg, color: selected ? set.a : c.kit.line),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(title, style: AppType.tileTitle(context)),
+                  Text(title, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: AppSpace.xxs),
                   Text(subtitle, style: AppType.meta(context)),
                 ]),
@@ -370,40 +394,68 @@ class _Mode extends StatelessWidget {
   }
 }
 
-/// The program type (D-1343): a course or a Quran program. [locked] = the course has students, so the server refuses a
-/// change (409 `program_kind_locked`): the field is disabled and says why. The form shows it only while the Quran tab
-/// is on.
+/// The program type (D-1343, home v2): a study subject (it serves a stage and grade, which the targets below then
+/// require), a learning course, or (while the Quran tab is on, [quran]) a Quran program. [locked] = the course has
+/// students: the server refuses a change to or from a Quran program then (409 `program_kind_locked`), so the Quran
+/// choice is closed and a Quran program keeps its type; course <-> subject stays free.
 class CourseProgramKindField extends StatelessWidget {
-  const CourseProgramKindField({super.key, required this.value, required this.onChanged, this.locked = false});
+  const CourseProgramKindField({super.key, required this.value, required this.onChanged, this.locked = false, this.quran = true});
 
-  /// course | quran.
+  /// course | subject | quran.
   final String value;
   final ValueChanged<String> onChanged;
   final bool locked;
 
+  /// The Quran tab is on: the Quran program is offered (a Quran program being edited always shows its own choice).
+  final bool quran;
+
   @override
   Widget build(BuildContext context) {
+    final v = courseProgramKind(value);
+    final quranShown = quran || v == 'quran';
+    bool closed(String k) => locked && (k == 'quran' || v == 'quran') && k != v;
+    Widget option(String k, String title, String sub) => _Mode(
+          key: ValueKey('course_setup.kind.$k'),
+          title: title,
+          subtitle: sub,
+          selected: v == k,
+          onTap: closed(k) ? null : () => onChanged(k),
+        );
+    final options = [
+      option('subject', _t('مادة دراسية', 'Study subject'),
+          _t('تخدم مرحلة وصفًّا دراسيًّا، وتظهر للطلاب في «المواد الدراسية»', 'Serves a stage and grade; students find it under "Study subjects"')),
+      option('course', _t('دورة تعليمية', 'Learning course'),
+          _t('مهارة أو موضوع لأي متعلّم، وتظهر في «الدورات»', 'A skill or topic for any learner; listed under "Courses"')),
+      if (quranShown)
+        option('quran', _t('برنامج تحفيظ قرآن', 'Quran program'),
+            _t('يظهر في قائمة معلمي القرآن، وتنطبق عليه قواعد الحجز', 'Listed under the Quran teachers, with its booking rules')),
+    ];
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppDropdown<String>(
-          value: value == 'quran' ? 'quran' : 'course',
-          enabled: !locked,
-          decoration: InputDecoration(labelText: _t('نوع البرنامج', 'Program type')),
-          items: [
-            DropdownMenuItem(value: 'course', child: Text(_t('كورس', 'Course'))),
-            DropdownMenuItem(value: 'quran', child: Text(_t('برنامج تحفيظ قرآن', 'Quran program'))),
-          ],
-          onChanged: locked ? null : (v) => onChanged(v ?? 'course'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.xs),
+          child: Text(_t('ماذا تضيف؟', 'What are you adding?'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w700)),
         ),
-        const SizedBox(height: AppSpace.xs),
-        Text(
-          locked
-              ? _t('لا يمكن تغيير النوع بعد تسجيل طلاب في الكورس', 'The type cannot change once the course has students')
-              : _t('برنامج القرآن يظهر في قائمة معلمي القرآن، وتنطبق عليه قواعد الحجز',
-                  'A Quran program is listed under the Quran teachers, and its booking rules apply'),
-          style: AppType.meta(context),
-        ),
+        LayoutBuilder(builder: (context, box) {
+          if (box.maxWidth < _Mode.across) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var i = 0; i < options.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.sm), options[i]],
+            ]);
+          }
+          return IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var i = 0; i < options.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: options[i])],
+            ]),
+          );
+        }),
+        if (locked) ...[
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            _t('للدورة طلاب مسجّلون: لا يمكن التحويل من برنامج القرآن أو إليه', 'The course has students: it cannot change to or from a Quran program'),
+            style: AppType.meta(context),
+          ),
+        ],
       ],
     );
   }
@@ -430,7 +482,7 @@ class CourseSetupLoadError extends StatelessWidget {
             Icon(Icons.error_outline_rounded, size: AppIconSize.sm, color: c.danger),
             const SizedBox(width: AppSpace.xs),
             Flexible(
-              child: Text(_t('تعذّر تحميل «لمن هذا الكورس وأين».', 'Could not load "Who it\'s for / Where".'),
+              child: Text(_t('تعذّر تحميل «لمن هذا الدورة وأين».', 'Could not load "Who it\'s for / Where".'),
                   style: AppType.meta(context).copyWith(color: c.danger)),
             ),
           ]),
@@ -454,7 +506,7 @@ class CourseWhoWhereBlock extends StatelessWidget {
     final area = setup.area;
     final where = area == null ? null : [area.name, if (area.parent != null) area.parent!.name].join(_t('، ', ', '));
     return CourseInfoSection(
-      title: _t("لمن هذا الكورس وأين", "Who it's for / Where"),
+      title: _t("لمن هذا الدورة وأين", "Who it's for / Where"),
       icon: Icons.groups_2_outlined,
       children: [
         if (setup.targets.isNotEmpty)

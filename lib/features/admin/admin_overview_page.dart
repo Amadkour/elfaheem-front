@@ -16,6 +16,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/attention/decision_refresh.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -38,7 +39,7 @@ import 'admin_providers.dart';
 import 'admin_subscriptions_page.dart';
 import 'admin_users_page.dart';
 import 'admin_analytics_page.dart';
-import 'admin_common.dart' show isSuperNow;
+import 'admin_common.dart' show isSuperNow, t;
 import 'admin_courses_page.dart';
 import 'approvals/admin_approvals_inbox.dart' show AdminApprovalsInboxPage;
 import 'admin_admins_page.dart' show AdminAdminsPage;
@@ -47,6 +48,8 @@ import 'admin_finance_page.dart' show AdminFinancePage;
 import 'admin_datacenter_page.dart';
 import 'admin_send_message_page.dart';
 import 'admin_view_as_page.dart';
+import 'package:flutter_education_app/features/ads/ads_pages.dart' show AdminAdsPage;
+import 'package:flutter_education_app/features/store/manage/store_manage_pages.dart' show StoreAdminHubPage;
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_screen.dart';
 
 class AdminOverviewPage extends StatelessWidget {
@@ -194,7 +197,7 @@ class _ViewState extends State<_View> with WidgetsBindingObserver {
   void _openAlert(AdminAlert a) {
     switch (a.key) {
       case 'jobs_failed_24h':
-        _showJobsSheet(a.byKind, a.count);
+        _showJobsSheet(a.byKind, a.count, a.jobs);
       case 'payouts_overdue':
         _openPayouts();
       case 'teacher_documents_pending':
@@ -203,6 +206,12 @@ class _ViewState extends State<_View> with WidgetsBindingObserver {
         _open(const TeacherTransfersScreen());
       case 'orgs_pending_approval':
         _open(const AdminOrganizationsPage());
+      case 'ads_pending' when isSuperNow(context):
+        _open(const AdminAdsPage());
+      case 'store_refunds_pending' when isSuperNow(context):
+        _open(const StoreAdminHubPage(superAdmin: true));
+      case 'release_ready' when isSuperNow(context):
+        _open(const AdminAppVersionsPage());
       case _ when a.isRag:
         _open(const RagAdminConsole(initialTab: RagAdminConsole.alertsTab));
       default:
@@ -225,10 +234,24 @@ class _ViewState extends State<_View> with WidgetsBindingObserver {
   }
 
   /// The failed jobs of the last 24 h per kind (there is no jobs page in the app yet).
-  void _showJobsSheet(Map<String, int> byKind, int total) {
+  void _showJobsSheet(Map<String, int> byKind, int total, List<Map<String, dynamic>> jobs) {
     showAppSheet<void>(
       context,
-      (sheet) => SupJobsSheetView(byKind: byKind, total: total, onClose: () => Navigator.of(sheet).maybePop()),
+      (sheet) => SupJobsSheetView(
+        byKind: byKind,
+        total: total,
+        jobs: jobs,
+        onRetry: (ids) async {
+          try {
+            await ApiClient().post('/api/v1/admin/ops/jobs/retry', body: {'ids': ids});
+            showAppNotice(t('أُعيدت المحاولة. تظهر النتيجة بعد قليل.', 'Trying again. The result shows in a moment.'));
+            if (sheet.mounted) Navigator.of(sheet).maybePop();
+          } catch (e) {
+            showAppNotice(ApiException.from(e).message, error: true);
+          }
+        },
+        onClose: () => Navigator.of(sheet).maybePop(),
+      ),
     );
   }
 
@@ -273,7 +296,7 @@ class _ViewState extends State<_View> with WidgetsBindingObserver {
           openAssistant: () => _open(const RagAdminConsole()),
           openFeatures: () => _open(const AdminFeaturesPage()),
           openIncome: () => showIncomeBreakdown(context),
-          openJobs: () => _showJobsSheet(home.jobsFailedByKind, home.jobsFailed24h),
+          openJobs: () => _showJobsSheet(home.jobsFailedByKind, home.jobsFailed24h, home.jobsFailedRows),
           openAlert: _openAlert,
           openViewAs: sup ? () => _open(const AdminViewAsPage()) : null,
           openAnalytics: () => _open(AdminAnalyticsPage(data: home, pendingPayouts: pendingPayouts)),

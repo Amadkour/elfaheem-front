@@ -13,6 +13,7 @@
 //  4. done        summary, the logins of the new accounts, lines that need a look.
 library;
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'dart:async';
 
@@ -21,6 +22,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show toast, confirm, showAdminSheet, SheetHeader;
 import 'package:share_plus/share_plus.dart';
 
@@ -36,7 +38,7 @@ import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton;
 String _tr(String key, String fallback) => dlTr(key, fallback);
 
 Future<void> showImportWizard(BuildContext context, DataLabProvider p) =>
-    showAdminSheet(context, (_) => _ImportWizard(p: p));
+    showAdminSheet(context, (_) => T2Scope(child: _ImportWizard(p: p)));
 
 const _identity = ['name', 'email', 'phone', 'identifier'];
 
@@ -312,19 +314,19 @@ class _ImportWizardState extends State<_ImportWizard> {
                       duration: const Duration(milliseconds: 250),
                       height: 5,
                       decoration: BoxDecoration(
-                        color: i <= _step ? c.primaryFill : (i <= _reached ? c.primary.withValues(alpha: 0.35) : c.divider),
+                        color: i <= _step ? dlTone(context) : (i <= _reached ? dlTone(context).withValues(alpha: 0.35) : c.divider),
                         borderRadius: BorderRadius.circular(AppRadius.chip),
                       ),
                     ),
                     const SizedBox(height: AppSpace.xxs),
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       if (i < _step || (i < _reached && i != _step))
-                        Padding(padding: const EdgeInsetsDirectional.only(end: 3), child: Icon(Icons.check_rounded, size: 12, color: c.primary)),
+                        Padding(padding: const EdgeInsetsDirectional.only(end: 3), child: Icon(Icons.check_rounded, size: 12, color: dlTone(context))),
                       Flexible(
                         child: Text(titles[i],
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppType.overline(context).copyWith(color: i == _step ? c.primary : c.textLight)),
+                            style: AppType.overline(context).copyWith(color: i == _step ? dlTone(context) : c.textLight)),
                       ),
                     ]),
                   ]),
@@ -418,8 +420,8 @@ class _ImportWizardState extends State<_ImportWizard> {
         Container(
           width: 74,
           height: 74,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: (_pv == null ? c.primaryFill : c.success).withValues(alpha: 0.10)),
-          child: Icon(_pv == null ? Icons.upload_file_rounded : Icons.task_rounded, size: 36, color: _pv == null ? c.primary : c.success),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: (_pv == null ? dlTone(context) : c.success).withValues(alpha: 0.10)),
+          child: Icon(_pv == null ? Icons.upload_file_rounded : Icons.task_rounded, size: 36, color: _pv == null ? dlTone(context) : c.success),
         ),
         const SizedBox(height: AppSpace.md),
         Text(_pv == null ? 'dl_imp_file_title'.tr : _pv!.filename,
@@ -467,11 +469,11 @@ class _ImportWizardState extends State<_ImportWizard> {
             dense: true,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
             selected: on,
-            selectedTileColor: c.primaryWash,
-            leading: Icon(icon, color: enabled ? (color ?? c.primary) : c.textLight, size: 20),
+            selectedTileColor: dlWash(context),
+            leading: Icon(icon, color: enabled ? (color ?? dlTone(context)) : c.textLight, size: 20),
             title: Text(label, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: enabled ? c.textDark : c.textLight)),
             subtitle: sub == null ? null : Text(sub, style: AppType.meta(context).copyWith(color: c.textLight)),
-            trailing: on ? Icon(Icons.check_circle_rounded, color: c.primary) : null,
+            trailing: on ? Icon(Icons.check_circle_rounded, color: dlTone(context)) : null,
             onTap: () => Navigator.pop(ctx, value),
           );
         }
@@ -510,7 +512,7 @@ class _ImportWizardState extends State<_ImportWizard> {
                         'col:${col.key}',
                         col.isCalculated ? Icons.functions_rounded : (col.isBuiltin ? Icons.auto_awesome_rounded : Icons.view_column_rounded),
                         col.label,
-                        color: col.isCalculated ? c.purple : (col.isBuiltin ? c.accent2 : c.primary),
+                        color: col.isCalculated ? c.purple : (col.isBuiltin ? c.accent2 : dlTone(context)),
                         enabled: !col.isLocked,
                         sub: [
                           if (!col.isCustom) _tr('dl_t_override', 'replaces the automatic value'),
@@ -560,9 +562,9 @@ class _ImportWizardState extends State<_ImportWizard> {
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsetsDirectional.fromSTEB(14, AppSpace.sm, AppSpace.xs, 10),
           decoration: BoxDecoration(
-            color: h.target == 'skip' ? c.inputBg : c.primaryWash,
+            color: h.target == 'skip' ? c.inputBg : dlWash(context),
             borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: h.target == 'skip' ? c.divider : c.primary.withValues(alpha: 0.35)),
+            border: Border.all(color: h.target == 'skip' ? c.divider : dlTone(context).withValues(alpha: 0.35)),
           ),
           child: Row(children: [
             Expanded(
@@ -584,7 +586,7 @@ class _ImportWizardState extends State<_ImportWizard> {
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 130),
                     child: Text(_targetLabel(h.target),
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: h.target == 'skip' ? c.textMedium : c.primary)),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: h.target == 'skip' ? c.textMedium : dlTone(context))),
                   ),
                   Icon(Icons.expand_more_rounded, size: 18, color: c.textMedium),
                 ]),
@@ -649,9 +651,9 @@ class _ImportWizardState extends State<_ImportWizard> {
         const AppListSkeleton(items: 3, withAvatar: false)
       else ...[
         Row(children: [
-          Expanded(child: _Count(Icons.check_circle_rounded, c.success, '${pl.matched}', 'dl_plan_matched'.tr)),
+          Expanded(child: _Count(Icons.check_circle_rounded, c.success, appNumber(pl.matched), 'dl_plan_matched'.tr)),
           const SizedBox(width: AppSpace.sm),
-          Expanded(child: _Count(Icons.person_search_rounded, c.warning, '${pl.unmatched}', 'dl_plan_unmatched'.tr)),
+          Expanded(child: _Count(Icons.person_search_rounded, c.warning, appNumber(pl.unmatched), 'dl_plan_unmatched'.tr)),
         ]),
         if (pl.newColumns.isNotEmpty)
           Padding(
@@ -690,7 +692,7 @@ class _ImportWizardState extends State<_ImportWizard> {
           padding: const EdgeInsets.all(AppSpace.sm),
           child: Column(children: [
             _PlanLine(Icons.how_to_reg_rounded, c.success, pl.willEnrollExisting, _tr('dl_plan_enroll', 'already on the platform — enrolled + notified')),
-            _PlanLine(Icons.forward_to_inbox_rounded, c.primary, pl.willInviteEmail, _tr('dl_plan_invite', 'new accounts — invitation e-mail with their login')),
+            _PlanLine(Icons.forward_to_inbox_rounded, dlTone(context), pl.willInviteEmail, _tr('dl_plan_invite', 'new accounts — invitation e-mail with their login')),
             _PlanLine(Icons.phone_iphone_rounded, c.accent2, pl.willPhoneOnly, _tr('dl_plan_phone', 'new accounts with a phone only — you hand over the login')),
             _PlanLine(Icons.contact_page_rounded, c.warning, pl.rowsMissingContact, _tr('dl_plan_no_contact', 'without e-mail or phone — decide below')),
             if (pl.willSheetOnly > 0) _PlanLine(Icons.table_rows_rounded, c.textMedium, pl.willSheetOnly, _tr('dl_plan_sheet_only', 'kept in the sheet only')),
@@ -782,9 +784,9 @@ class _ImportWizardState extends State<_ImportWizard> {
       Text('dl_done_title'.tr, textAlign: TextAlign.center, style: AppType.section(context).copyWith(color: c.textDark)),
       const SizedBox(height: AppSpace.md),
       Row(children: [
-        Expanded(child: _Count(Icons.check_circle_rounded, c.success, '${r.matched}', 'dl_plan_matched'.tr)),
+        Expanded(child: _Count(Icons.check_circle_rounded, c.success, appNumber(r.matched), 'dl_plan_matched'.tr)),
         const SizedBox(width: AppSpace.sm),
-        Expanded(child: _Count(Icons.task_alt_rounded, c.primary, '${r.cellsWritten}', _tr('dl_done_values', 'values written'))),
+        Expanded(child: _Count(Icons.task_alt_rounded, dlTone(context), appNumber(r.cellsWritten), _tr('dl_done_values', 'values written'))),
       ]),
       if (r.result.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),
@@ -792,7 +794,7 @@ class _ImportWizardState extends State<_ImportWizard> {
           padding: const EdgeInsets.all(AppSpace.sm),
           child: Column(children: [
             _PlanLine(Icons.how_to_reg_rounded, c.success, r.resultOf('enrolled_existing'), _tr('dl_res_enrolled', 'enrolled in the course and notified')),
-            _PlanLine(Icons.forward_to_inbox_rounded, c.primary, r.resultOf('invited'), _tr('dl_res_invited', 'invited by e-mail')),
+            _PlanLine(Icons.forward_to_inbox_rounded, dlTone(context), r.resultOf('invited'), _tr('dl_res_invited', 'invited by e-mail')),
             _PlanLine(Icons.phone_iphone_rounded, c.accent2, r.resultOf('phone_only'), _tr('dl_res_phone', 'accounts with a phone only — give them their login')),
             _PlanLine(Icons.table_rows_rounded, c.textMedium, r.resultOf('sheet_only'), _tr('dl_plan_sheet_only', 'kept in the sheet only')),
             _PlanLine(Icons.block_rounded, c.danger, r.resultOf('left_out'), _tr('dl_res_left_out', 'left out')),
@@ -826,11 +828,11 @@ class _ImportWizardState extends State<_ImportWizard> {
                   Text('${cr['login']}', style: AppType.meta(context).copyWith(color: c.textMedium), textDirection: TextDirection.ltr),
                 ]),
               ),
-              SelectableText('${cr['password']}', style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.primary), textDirection: TextDirection.ltr),
+              SelectableText('${cr['password']}', style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: dlTone(context)), textDirection: TextDirection.ltr),
               IconButton(
                 visualDensity: VisualDensity.compact,
                 tooltip: _tr('dl_file_share', 'Share'),
-                icon: Icon(Icons.share_rounded, size: 18, color: c.primary),
+                icon: Icon(Icons.share_rounded, size: 18, color: dlTone(context)),
                 // WhatsApp / SMS / … — mainly for students with a phone only (they get no e-mail)
                 onPressed: () => SharePlus.instance.share(ShareParams(
                   text: dlLoginMessage(
@@ -904,7 +906,7 @@ class _FixCard extends StatelessWidget {
           fillColor: c.cardBg,
           border: b(c.divider),
           enabledBorder: b(c.divider),
-          focusedBorder: b(c.primary),
+          focusedBorder: b(dlTone(context)),
         ),
       ),
     );
@@ -1066,12 +1068,12 @@ class _PolicyTile extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
-            color: selected ? c.primaryWash : c.inputBg,
+            color: selected ? dlWash(context) : c.inputBg,
             borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: selected ? c.primary : c.divider, width: selected ? 1.6 : 1),
+            border: Border.all(color: selected ? dlTone(context) : c.divider, width: selected ? 1.6 : 1),
           ),
           child: Row(children: [
-            Icon(icon, color: selected ? c.primary : c.textMedium),
+            Icon(icon, color: selected ? dlTone(context) : c.textMedium),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1079,7 +1081,7 @@ class _PolicyTile extends StatelessWidget {
                 Text(sub, style: AppType.meta(context).copyWith(color: c.textMedium)),
               ]),
             ),
-            if (selected) Icon(Icons.check_circle_rounded, color: c.primary),
+            if (selected) Icon(Icons.check_circle_rounded, color: dlTone(context)),
           ]),
         ),
       ),

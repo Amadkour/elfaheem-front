@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart';
 
@@ -17,11 +18,12 @@ import 'package:flutter_education_app/features/exams/marks/templates/mark_strip.
 import 'package:flutter_education_app/features/exams/marks/templates/mark_template_common.dart' show confColor, kindIcon, pct;
 import 'package:flutter_education_app/features/exams/hub/revision/revision_builtin.dart';
 import 'package:flutter_education_app/features/exams/hub/revision/revision_models.dart';
+import '../tea_sections.dart';
 
 // ── small shared pieces ───────────────────────────────────────────────────────────────────────────────────────────
 
-/// The brand colour that stays readable on the current surface (the one the text buttons use; in dark mode the raw primary is too dark).
-Color revisionAccent(BuildContext context) => Theme.of(context).textButtonTheme.style?.foregroundColor?.resolve(const {}) ?? context.colors.primary;
+/// The teacher's ink (readable on a card in both modes).
+Color revisionAccent(BuildContext context) => AppAreaScope.of(context).ink;
 
 class RevisionChoiceCard extends StatelessWidget {
   const RevisionChoiceCard({super.key, required this.icon, required this.title, required this.subtitle, required this.selected, required this.onTap, this.recommended = false});
@@ -33,22 +35,17 @@ class RevisionChoiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return AppCard(
+    return TeaBox(
       onTap: onTap,
-      padding: const EdgeInsets.all(AppSpace.sm),
+      selected: selected,
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(color: (selected ? c.primaryFill : c.textLight).withValues(alpha: .14), borderRadius: AppRadius.cardAll),
-          child: Icon(icon, color: selected ? revisionAccent(context) : c.textMedium),
-        ),
+        AppIconBox(icon: icon, tone: AppAreaScope.of(context).tone, size: AppTouch.min - AppSpace.xxs),
         AppSpace.gapSm,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text(title, style: AppType.section(context)),
-              if (recommended) AppBadgePill(t('موصى به', 'Recommended'), color: c.success),
+              if (recommended) TeaBadge(t('موصى به', 'Recommended'), color: c.success),
             ]),
             Text(subtitle, style: AppType.meta(context)),
           ]),
@@ -128,9 +125,9 @@ class RevisionSourceStep extends StatelessWidget {
       AppSpace.gapMd,
       if (source == RevisionSource.gradebook) ...[
         if (courseLocked && courseName != null)
-          Text('${t('المقرر', 'Course')}: $courseName', style: AppType.bodyStrong(context))
+          Text(teaDigits('${t('المقرر', 'Course')}: $courseName'), style: AppType.bodyStrong(context))
         else if (courses.isEmpty)
-          AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: t('لا نجد مقررات تدرّسها. جرّب ملف Excel بدلًا من ذلك.', 'No courses you teach were found. Try an Excel sheet instead.'))
+          TeaBanner(icon: Icons.info_outline_rounded, color: c.warning, text: t('لا نجد مقررات تدرّسها. جرّب ملف Excel بدلًا من ذلك.', 'No courses you teach were found. Try an Excel sheet instead.'))
         else
           AppPicker<int>(label: t('المقرر', 'Course'), value: setup.courseId, options: {for (final x in courses) x.id: x.name}, onChanged: (v) => v == null ? null : onCourse(v)),
         AppSpace.gapSm,
@@ -138,7 +135,7 @@ class RevisionSourceStep extends StatelessWidget {
           if (loadingColumns)
             const AppListSkeleton(items: 2)
           else if (columns.isEmpty)
-            AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: t('لا يوجد في Data Lab عمود رقمي قابل للتعديل. أضف عمودًا أولًا، أو استخدم ملف Excel.', 'The Data Lab has no editable number column. Add one first, or use an Excel sheet.'))
+            TeaBanner(icon: Icons.info_outline_rounded, color: c.warning, text: t('لا يوجد في Data Lab عمود رقمي قابل للتعديل. أضف عمودًا أولًا، أو استخدم ملف Excel.', 'The Data Lab has no editable number column. Add one first, or use an Excel sheet.'))
           else
             AppPicker<String>(
               key: const ValueKey('rv.column'),
@@ -159,7 +156,7 @@ class RevisionSourceStep extends StatelessWidget {
       ],
       if (onImportInstead != null) ...[
         AppSpace.gapMd,
-        Center(child: TextButton.icon(key: const ValueKey('rv.import'), onPressed: onImportInstead, icon: const Icon(Icons.document_scanner_outlined), label: Text(t('استيراد درجات من الورق بدلًا من المراجعة', 'Import marks from paper instead')))),
+        Center(child: AppButton.link(key: const ValueKey('rv.import'), label: t('استيراد درجات من الورق بدلًا من المراجعة', 'Import marks from paper instead'), icon: Icons.document_scanner_outlined, onPressed: onImportInstead)),
       ],
     ]);
   }
@@ -203,7 +200,7 @@ class _RevisionSheetMappingState extends State<RevisionSheetMapping> {
             Text(countText(s.rows, ar1: 'صف واحد', ar2: 'صفان', arFew: '${s.rows} صفوف', arMany: '${s.rows} صفًا', en1: '1 row', en: '${s.rows} rows'), style: AppType.meta(context)),
           ]),
         ),
-        TextButton(onPressed: widget.uploading ? null : widget.onReplace, child: Text(t('تغيير', 'Change'))),
+        AppButton.link(label: t('تغيير', 'Change'), onPressed: widget.uploading ? null : widget.onReplace),
       ]),
       AppSpace.gapSm,
       Text(t('حدّدنا الأعمدة التي بدت مناسبة. صحّحها إن لزم.', 'We picked the columns that looked right. Correct them if needed.'), style: AppType.meta(context)),
@@ -211,9 +208,8 @@ class _RevisionSheetMappingState extends State<RevisionSheetMapping> {
       for (final col in s.columns)
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.xs),
-          child: AppCard(
+          child: TeaBox(
             key: ValueKey('rv.sheet.col.${col.name}'),
-            padding: const EdgeInsets.all(AppSpace.sm),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(col.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
               if (col.samples.isNotEmpty) Text(col.samples.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
@@ -268,15 +264,15 @@ class RevisionTemplateStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     if (loading) return const AppListSkeleton(items: 3);
     if (templates.isEmpty) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (builtins.isNotEmpty) ...[_ready(context), AppSpace.gapSm],
-        AppCard(
+        TeaBox(
           key: const ValueKey('rv.template.first'),
+          padding: const EdgeInsets.all(AppSpace.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Icon(Icons.document_scanner_outlined, size: AppIconSize.hero, color: c.primary),
+            Center(child: AppIconBox(icon: Icons.document_scanner_outlined, tone: AppAreaScope.of(context).tone, size: AppTouch.primary + AppSpace.xs)),
             AppSpace.gapSm,
             Text(builtins.isEmpty ? t('لنعرّف ورقتك مرة واحدة', "Let's set up your paper once") : t('ورقتك مختلفة؟', 'Is your paper different?'), textAlign: TextAlign.center, style: AppType.section(context)),
             const SizedBox(height: AppSpace.xxs),
@@ -284,7 +280,7 @@ class RevisionTemplateStep extends StatelessWidget {
             AppSpace.gapMd,
             builtins.isEmpty
                 ? AppPrimaryButton(key: const ValueKey('rv.template.new'), label: t('إعداد الورقة', 'Set up my paper'), icon: Icons.add_a_photo_outlined, onPressed: onCreate)
-                : OutlinedButton.icon(key: const ValueKey('rv.template.new'), onPressed: onCreate, icon: const Icon(Icons.add_a_photo_outlined), label: Text(t('إعداد ورقتي', 'Set up my paper'))),
+                : AppButton.secondary(key: const ValueKey('rv.template.new'), label: t('إعداد ورقتي', 'Set up my paper'), icon: Icons.add_a_photo_outlined, onPressed: onCreate),
           ]),
         ),
       ]);
@@ -310,12 +306,12 @@ class RevisionTemplateStep extends StatelessWidget {
           ),
         ),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-        TextButton.icon(key: const ValueKey('rv.template.new'), onPressed: onCreate, icon: const Icon(Icons.add_rounded), label: Text(t('قالب جديد', 'New template'))),
-        if (current != null) TextButton.icon(key: const ValueKey('rv.template.edit'), onPressed: onEdit, icon: const Icon(Icons.edit_outlined), label: Text(t('تعديل القالب', 'Edit this template'))),
+        AppButton.link(key: const ValueKey('rv.template.new'), label: t('قالب جديد', 'New template'), icon: Icons.add_rounded, onPressed: onCreate),
+        if (current != null) AppButton.link(key: const ValueKey('rv.template.edit'), label: t('تعديل القالب', 'Edit this template'), icon: Icons.edit_outlined, onPressed: onEdit),
       ]),
       if (setup.converts) ...[
         AppSpace.gapSm,
-        AppBanner(key: const ValueKey('rv.convert'), icon: Icons.swap_horiz_rounded, text: gradeConversionText(setup.template!.totalMax, setup.targetMax!), color: c.primary),
+        TeaBanner(key: const ValueKey('rv.convert'), icon: Icons.swap_horiz_rounded, text: gradeConversionText(setup.template!.totalMax, setup.targetMax!), color: AppAreaScope.of(context).ink),
         AppSpace.gapXs,
         Text(t('تقريب الدرجة إلى أقرب', 'Round the mark to the nearest'), style: AppType.meta(context)),
         const SizedBox(height: AppSpace.xxs),
@@ -347,7 +343,6 @@ class RevisionMatchStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final tpl = setup.template;
     final strip = setup.usesStrip;
     final note = strip
@@ -370,7 +365,7 @@ class RevisionMatchStep extends StatelessWidget {
     }
     if (setup.source == RevisionSource.excel) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppBanner(icon: Icons.badge_outlined, color: c.primary, text: t('سنطابق كل ورقة بعمود «${setup.matchColumn ?? ''}» من ملفك.', 'Each paper is matched by your column "${setup.matchColumn ?? ''}".')),
+        TeaBanner(icon: Icons.badge_outlined, color: AppAreaScope.of(context).ink, text: teaDigits(t('سنطابق كل ورقة بعمود «${setup.matchColumn ?? ''}» من ملفك.', 'Each paper is matched by your column "${setup.matchColumn ?? ''}".'))),
         AppSpace.gapSm,
         Text(note, style: AppType.meta(context)),
       ]);
@@ -378,7 +373,7 @@ class RevisionMatchStep extends StatelessWidget {
     if (tpl == null) return const SizedBox.shrink();
     if (setup.matchIsFixed) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppBanner(icon: Icons.badge_outlined, color: c.primary, text: tpl.identifierSource == 'qr' ? t('الورقة تحمل رمز QR، فتُربط بصاحبها مباشرة.', 'The paper carries a QR code, so it links to its student directly.') : t('هذا القالب يقرأ الاسم المكتوب. ستؤكد صاحب كل ورقة.', 'This template reads a written name. You confirm whose paper each one is.')),
+        TeaBanner(icon: Icons.badge_outlined, color: AppAreaScope.of(context).ink, text: tpl.identifierSource == 'qr' ? t('الورقة تحمل رمز QR، فتُربط بصاحبها مباشرة.', 'The paper carries a QR code, so it links to its student directly.') : t('هذا القالب يقرأ الاسم المكتوب. ستؤكد صاحب كل ورقة.', 'This template reads a written name. You confirm whose paper each one is.')),
         AppSpace.gapSm,
         Text(note, style: AppType.meta(context)),
       ]);
@@ -386,7 +381,7 @@ class RevisionMatchStep extends StatelessWidget {
     final rowId = identifiers > 0 ? t('من Data Lab · ${countText(identifiers, ar1: 'طالب واحد له رقم', ar2: 'طالبان لهما رقم', arFew: '$identifiers طلاب لهم أرقام', arMany: '$identifiers طالبًا لهم أرقام', en1: '1 student has one', en: '$identifiers students have one')}', 'From Data Lab · ${countText(identifiers, ar1: 'طالب واحد له رقم', ar2: 'طالبان لهما رقم', arFew: '$identifiers طلاب لهم أرقام', arMany: '$identifiers طالبًا لهم أرقام', en1: '1 student has one', en: '$identifiers students have one')}') : t('من Data Lab · لا أرقام مسجّلة بعد', 'From Data Lab · no numbers saved yet');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (strip && recommended == null) ...[
-        AppBanner(key: const ValueKey('rv.match.steer'), icon: Icons.table_chart_outlined, color: c.primary, text: t('الرقم على هذا الغلاف رقم جلوس. اختر العمود الذي يحويه في Data Lab، أو أضفه هناك أولًا. الأرقام الأكاديمية كثيرًا ما تكون غير مسجّلة.', "The number on this cover is a seat number. Choose the Data Lab column that holds it, or add one there first. Academic numbers are often not saved.")),
+        TeaBanner(key: const ValueKey('rv.match.steer'), icon: Icons.table_chart_outlined, color: AppAreaScope.of(context).ink, text: t('الرقم على هذا الغلاف رقم جلوس. اختر العمود الذي يحويه في Data Lab، أو أضفه هناك أولًا. الأرقام الأكاديمية كثيرًا ما تكون غير مسجّلة.', "The number on this cover is a seat number. Choose the Data Lab column that holds it, or add one there first. Academic numbers are often not saved.")),
         AppSpace.gapSm,
       ],
       for (final e in options.entries)
@@ -451,7 +446,7 @@ class RevisionPagePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final idColor = sample.matched ? c.primary : c.warning;
+    final idColor = sample.matched ? AppAreaScope.of(context).ink : c.warning;
     final boxes = <(Rect, Color)>[
       if (identifierBox != null && strip == null) (identifierBox!, idColor),
       for (final f in sample.fields)
@@ -512,20 +507,19 @@ class _Results extends StatelessWidget {
     final empties = s.fields.length - read.length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       switch (verdict) {
-        SampleVerdict.good => AppBanner(key: const ValueKey('rv.verdict.good'), icon: Icons.check_circle_outline_rounded, color: c.success, text: t('قراءة جيدة: تعرّفنا على الطالب وكل الدرجات.', 'A good read: the student and every mark were recognised.')),
-        SampleVerdict.willAsk => AppBanner(key: const ValueKey('rv.verdict.ask'), icon: Icons.person_search_outlined, color: revisionAccent(context), text: t('قرأنا الدرجات. سنطلب منك اختيار الطالب، وهذا طبيعي مع الأرقام المكتوبة باليد ويأخذ لمسة واحدة لكل ورقة.', "The marks were read. We'll ask you to choose the student. That's normal for handwritten numbers and takes one tap per paper.")),
-        SampleVerdict.partial => AppBanner(key: const ValueKey('rv.verdict.partial'), icon: Icons.warning_amber_rounded, color: c.warning, text: _partialText(s)),
-        SampleVerdict.bad => AppBanner(key: const ValueKey('rv.verdict.bad'), icon: Icons.error_outline_rounded, color: c.danger, text: s.message.isNotEmpty ? s.message : qualityCodeText(s.code)),
+        SampleVerdict.good => TeaBanner(key: const ValueKey('rv.verdict.good'), icon: Icons.check_circle_outline_rounded, color: c.success, text: t('قراءة جيدة: تعرّفنا على الطالب وكل الدرجات.', 'A good read: the student and every mark were recognised.')),
+        SampleVerdict.willAsk => TeaBanner(key: const ValueKey('rv.verdict.ask'), icon: Icons.person_search_outlined, color: revisionAccent(context), text: t('قرأنا الدرجات. سنطلب منك اختيار الطالب، وهذا طبيعي مع الأرقام المكتوبة باليد ويأخذ لمسة واحدة لكل ورقة.', "The marks were read. We'll ask you to choose the student. That's normal for handwritten numbers and takes one tap per paper.")),
+        SampleVerdict.partial => TeaBanner(key: const ValueKey('rv.verdict.partial'), icon: Icons.warning_amber_rounded, color: c.warning, text: _partialText(s)),
+        SampleVerdict.bad => TeaBanner(key: const ValueKey('rv.verdict.bad'), icon: Icons.error_outline_rounded, color: c.danger, text: s.message.isNotEmpty ? s.message : qualityCodeText(s.code)),
       },
       if (s.ok) ...[
         AppSpace.gapSm,
         if (s.rosterEmpty && onChangeMatch != null) ...[
-          AppBanner(key: const ValueKey('rv.sample.steer'), icon: Icons.table_chart_outlined, color: c.primary, text: t('لا يوجد هذا النوع من الأرقام عند طلاب هذا المقرر، فلن نجد أحدًا لتطابقه.', "No student in this course has this kind of number saved, so nothing can match it.")),
-          Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(key: const ValueKey('rv.sample.change_match'), onPressed: onChangeMatch, icon: const Icon(Icons.table_chart_outlined), label: Text(t('المطابقة بعمود في Data Lab', 'Match on a Data Lab column')))),
+          TeaBanner(key: const ValueKey('rv.sample.steer'), icon: Icons.table_chart_outlined, color: AppAreaScope.of(context).ink, text: t('لا يوجد هذا النوع من الأرقام عند طلاب هذا المقرر، فلن نجد أحدًا لتطابقه.', "No student in this course has this kind of number saved, so nothing can match it.")),
+          Align(alignment: AlignmentDirectional.centerStart, child: AppButton.link(key: const ValueKey('rv.sample.change_match'), label: t('المطابقة بعمود في Data Lab', 'Match on a Data Lab column'), icon: Icons.table_chart_outlined, onPressed: onChangeMatch)),
           AppSpace.gapXs,
         ],
-        if (s.stripImage != null || s.candidates.isNotEmpty) RevisionStripRead(sample: s) else AppCard(
-          padding: const EdgeInsets.all(AppSpace.sm),
+        if (s.stripImage != null || s.candidates.isNotEmpty) RevisionStripRead(sample: s) else TeaBox(
           child: Row(children: [
             Icon(Icons.badge_outlined, color: s.matched ? revisionAccent(context) : c.warning),
             AppSpace.gapSm,
@@ -536,11 +530,11 @@ class _Results extends StatelessWidget {
                 Text(s.matched ? s.studentName ?? '' : t('لم يُطابَق بطالب', 'Not matched to a student'), key: const ValueKey('rv.sample.student'), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: s.matched ? c.success : c.warning)),
               ]),
             ),
-            if (s.identifierConf != null) AppBadgePill(pct(s.identifierConf!), color: confColor(context, s.identifierConf!, ok: s.matched)),
+            if (s.identifierConf != null) TeaBadge(pct(s.identifierConf!), color: confColor(context, s.identifierConf!, ok: s.matched)),
           ]),
         ),
         AppSpace.gapSm,
-        AppSectionTitle(t('الدرجات المقروءة', 'Degrees read')),
+        Text(t('الدرجات المقروءة', 'Degrees read'), style: AppType.section(context)),
         for (final f in read)
           Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: _FieldRow(field: f)),
         if (empties > 0)
@@ -576,9 +570,8 @@ class RevisionStripRead extends StatelessWidget {
     final c = context.colors;
     final s = sample;
     final accent = revisionAccent(context);
-    return AppCard(
+    return TeaBox(
       key: const ValueKey('rv.sample.strip'),
-      padding: const EdgeInsets.all(AppSpace.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(t('الرقم المكتوب على الورقة', 'The number written on the paper'), style: AppType.meta(context)),
         if (s.stripImage != null) ...[
@@ -614,7 +607,7 @@ class RevisionStripRead extends StatelessWidget {
             Text(t('الأقرب إلى ما كُتب', 'Closest to what was written'), style: AppType.meta(context)),
             const SizedBox(height: AppSpace.xxs),
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-              for (final x in s.candidates) AppTag(x.name, x.alreadyMatched ? c.textMedium : accent, icon: Icons.person_outline_rounded),
+              for (final x in s.candidates) TeaBadge(x.name, color: x.alreadyMatched ? c.textMedium : null, icon: Icons.person_outline_rounded),
             ]),
           ],
         ],
@@ -644,9 +637,9 @@ class _FieldRow extends StatelessWidget {
         AppSpace.gapSm,
       ],
       Expanded(child: Text(f.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
-      Text('${f.value ?? '—'}${f.max == null ? '' : ' / ${markNumberText(f.max)}'}', textDirection: TextDirection.ltr, style: AppType.bodyStrong(context).copyWith(color: f.ok ? null : c.danger)),
+      Text(teaDigits('${f.value ?? '—'}${f.max == null ? '' : ' / ${markNumberText(f.max)}'}'), textDirection: TextDirection.ltr, style: AppType.bodyStrong(context).copyWith(color: f.ok ? null : c.danger)),
       AppSpace.gapXs,
-      AppBadgePill(pct(f.conf), color: color),
+      TeaBadge(pct(f.conf), color: color),
     ]);
   }
 }
@@ -677,7 +670,7 @@ class RevisionStyleStep extends StatelessWidget {
       _StyleGroup(key: const ValueKey('rv.style.identifier'), title: identifierTitle ?? t('رقم الطالب', "The student's number"), style: styles.identifier, onChanged: (v) => onChanged(styles.copyWith(identifier: v))),
       if (styles.anyPrinted) ...[
         AppSpace.gapSm,
-        AppBanner(key: const ValueKey('rv.style.warn'), icon: Icons.info_outline_rounded, color: c.warning, text: t('«مطبوعة» للأرقام المكتوبة بالآلة فقط. اختيارها على خط اليد يزيد احتمال الأخطاء.', '"Printed" is for typed numbers only. Choosing it on handwriting makes mistakes more likely.')),
+        TeaBanner(key: const ValueKey('rv.style.warn'), icon: Icons.info_outline_rounded, color: c.warning, text: t('«مطبوعة» للأرقام المكتوبة بالآلة فقط. اختيارها على خط اليد يزيد احتمال الأخطاء.', '"Printed" is for typed numbers only. Choosing it on handwriting makes mistakes more likely.')),
       ],
     ]);
     final compare = !hasPhoto
@@ -755,15 +748,16 @@ class RevisionStyleCard extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
-      child: AppCard(
+      child: TeaBox(
         onTap: onTap,
+        selected: selected,
         padding: const EdgeInsets.all(AppSpace.xs),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Container(
             height: 56,
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-            decoration: BoxDecoration(color: selected ? fg.withValues(alpha: .14) : c.background, borderRadius: BorderRadius.circular(AppRadius.chip)),
+            decoration: BoxDecoration(color: selected ? AppAreaScope.of(context).tint : c.kit.well, borderRadius: BorderRadius.circular(AppRadius.chip)),
             child: FittedBox(fit: BoxFit.scaleDown, child: visual),
           ),
           const SizedBox(height: AppSpace.xxs),
@@ -862,13 +856,12 @@ class _Compare extends StatelessWidget {
     final c = context.colors;
     final b = before;
     final delta = b == null ? 0.0 : now.accuracy - b.accuracy;
-    return AppCard(
+    return TeaBox(
       key: const ValueKey('rv.compare'),
-      padding: const EdgeInsets.all(AppSpace.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: Text(t('القراءة بهذا الإعداد', 'The read with this setting'), style: AppType.section(context))),
-          AppBadgePill(pct(now.accuracy), color: confColor(context, now.accuracy, ok: now.ok && now.accuracy > 0)),
+          TeaBadge(pct(now.accuracy), color: confColor(context, now.accuracy, ok: now.ok && now.accuracy > 0)),
         ]),
         if (b != null) ...[
           const SizedBox(height: AppSpace.xxs),
@@ -890,7 +883,7 @@ class _Compare extends StatelessWidget {
                 ]),
               ]),
             ),
-          if (onRestore != null) TextButton.icon(key: const ValueKey('rv.restore'), onPressed: onRestore, icon: const Icon(Icons.undo_rounded), label: Text(t('الرجوع إلى الإعداد السابق', 'Go back to the previous setting'))),
+          if (onRestore != null) AppButton.link(key: const ValueKey('rv.restore'), label: t('الرجوع إلى الإعداد السابق', 'Go back to the previous setting'), icon: DirIcons.undo, onPressed: onRestore),
         ] else
           Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Text(t('غيّر اختيارًا وسنقرأ نفس الورقة مرة أخرى لتقارن.', 'Change a choice and we read the same paper again so you can compare.'), style: AppType.meta(context))),
       ]),

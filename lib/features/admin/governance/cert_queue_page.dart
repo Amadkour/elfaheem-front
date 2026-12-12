@@ -24,25 +24,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/certificates/certificate_requests_screen.dart' show CertificatePreview;
 import 'package:flutter_education_app/utils/live_events.dart';
 
-import '../adm_kit.dart' show admRole;
+import '../adm_kit.dart';
 import '../approvals/admin_approvals_inbox.dart' show admAgeText;
 import '../cfg_common.dart';
 import '../sup/sup_kit.dart';
-import '../sup/sup_parts_k.dart' show SupFact, showSupReason, supFactGrid;
+import '../sup/sup_parts_k.dart' show showSupReason, supFactGrid;
 import 'gov_api.dart';
 
 /// "The teacher hasn't answered for 4 days" (late) / "Waiting for the teacher".
 String certQueueBadgeText(CertQueueItem it) => it.late
     ? countText(it.waitingDays,
-        ar1: 'المعلم ما ردّش من يوم',
-        ar2: 'المعلم ما ردّش من يومين',
-        arFew: 'المعلم ما ردّش من {n} أيام',
-        arMany: 'المعلم ما ردّش من {n} يوم',
+        ar1: 'لم يرد المعلم منذ يوم',
+        ar2: 'لم يرد المعلم منذ يومين',
+        arFew: 'لم يرد المعلم منذ {n} أيام',
+        arMany: 'لم يرد المعلم منذ {n} يومًا',
         en1: 'No answer from the teacher for a day',
         en: 'No answer from the teacher for {n} days')
     : 'v8c_waiting_teacher'.tr;
@@ -51,11 +52,11 @@ String certQueueBadgeText(CertQueueItem it) => it.late
 String certAvgText(double? days) {
   if (days == null) return '–';
   final n = days < 1 ? 1 : days.round();
-  return countText(n, ar1: 'يوم', ar2: 'يومين', arFew: '{n} أيام', arMany: '{n} يوم', en1: '1 day', en: '{n} days');
+  return countText(n, ar1: 'يوم', ar2: 'يومان', arFew: '{n} أيام', arMany: '{n} يومًا', en1: '1 day', en: '{n} days');
 }
 
 /// The final grade: "94%", or a dash before the first graded exam.
-String certGradeText(double? grade) => grade == null ? '—' : '${grade.round()}%';
+String certGradeText(double? grade) => grade == null ? '—' : appPercent(grade.round());
 
 /// The certificate as the server draws it for the request (its real design), the names-only [fallback] while it
 /// loads or when it can't be drawn. One fetch per request and language for the app's life.
@@ -139,30 +140,22 @@ class CertQueueCard extends StatelessWidget {
     final reason = (item.rejectionReason ?? '').trim();
     final main = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       LayoutBuilder(builder: (context, box) {
-        final narrow = box.maxWidth < AppWidth.strip;
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AppAvatar(name: item.studentName, url: item.studentImageUrl, size: AppDashSize.avatarSm),
-          AppSpace.gapSm,
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(item.studentName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
-              Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-              if (narrow) ...[const SizedBox(height: AppSpace.xxs), badge],
-            ]),
-          ),
-          if (!narrow) ...[AppSpace.gapXs, badge],
-        ]);
+        final narrow = box.maxWidth < AppWidth.control;
+        final who = AdmPersonCell(name: item.studentName, line: sub, url: item.studentImageUrl, seed: item.studentId, size: AppDashSize.ringSm);
+        if (narrow) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [who, AppSpace.gapXs, badge]);
+        }
+        return Row(children: [Expanded(child: who), AppSpace.gapXs, badge]);
       }),
-      AppSpace.gapMd,
+      AppSpace.gapSm,
       supFactGrid([
-        SupFact(label: 'a2k_cert_progress'.tr, value: '${item.progress.round()}%', ltr: true),
-        SupFact(label: 'v9_cert_grade'.tr, value: certGradeText(item.finalGrade), ltr: true),
-        SupFact(label: 'a2k_cert_asked'.tr, value: admAgeText(item.requestedAt, now)),
+        AdmFact(label: 'a2k_cert_progress'.tr, value: appPercent(item.progress.round())),
+        AdmFact(label: 'v9_cert_grade'.tr, value: certGradeText(item.finalGrade)),
         if (pending)
-          SupFact(label: 'v8c_reminded'.tr, value: item.remindedAt == null ? 'v8c_not_reminded'.tr : admAgeText(item.remindedAt, now))
+          AdmFact(label: 'a2k_cert_asked'.tr, value: admAgeText(item.requestedAt, now))
         else
-          SupFact(label: 'v8c_decided'.tr, value: admAgeText(item.reviewedAt, now)),
-      ], perRow: 4),
+          AdmFact(label: 'v8c_decided'.tr, value: admAgeText(item.reviewedAt, now)),
+      ], perRow: 3),
       if ((item.note ?? '').trim().isNotEmpty) ...[
         AppSpace.gapSm,
         Text('“${item.note!.trim()}”', maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textDark)),
@@ -172,9 +165,9 @@ class CertQueueCard extends StatelessWidget {
         Text('${'ow_pq_reason_label'.tr}: $reason', maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
       ],
       if (pending && (onIssue != null || onRemind != null || onReject != null)) ...[
-        AppSpace.gapMd,
+        AppSpace.gapSm,
         LayoutBuilder(builder: (context, box) {
-          final stack = box.maxWidth < AppWidth.strip;
+          final stack = box.maxWidth < AppWidth.control;
           final buttons = [
             if (onIssue != null)
               AppButton.primary(
@@ -182,6 +175,7 @@ class CertQueueCard extends StatelessWidget {
                 label: 'v8c_issue'.tr,
                 icon: Icons.workspace_premium_rounded,
                 busy: busy,
+                size: AppButtonSize.sm,
                 expand: stack,
                 onPressed: busy ? null : onIssue,
               ),
@@ -190,6 +184,7 @@ class CertQueueCard extends StatelessWidget {
                 key: ValueKey('cert_queue.remind.${item.requestId}'),
                 label: item.canRemind ? 'v8c_remind'.tr : 'v8c_reminded_today'.tr,
                 icon: Icons.send_rounded,
+                size: AppButtonSize.sm,
                 expand: stack,
                 onPressed: busy || !item.canRemind ? null : onRemind,
               ),
@@ -198,6 +193,7 @@ class CertQueueCard extends StatelessWidget {
                 key: ValueKey('cert_queue.reject.${item.requestId}'),
                 dangerOutline: true,
                 label: 'reject'.tr,
+                size: AppButtonSize.sm,
                 expand: stack,
                 onPressed: busy ? null : onReject,
               ),
@@ -209,6 +205,10 @@ class CertQueueCard extends StatelessWidget {
           }
           return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: buttons);
         }),
+        if (item.remindedAt != null) ...[
+          AppSpace.gapXs,
+          Text('${'v8c_reminded'.tr}: ${admAgeText(item.remindedAt, now)}', style: AppType.meta(context)),
+        ],
       ],
     ]);
     final cert = preview ?? CertificatePreview(student: item.studentName, course: item.courseName, title: item.certificateTitle);
@@ -231,7 +231,7 @@ class CertQueueCard extends StatelessWidget {
           Expanded(child: main),
           AppSpace.gapMd,
           SizedBox(
-            width: AppWidth.chip * 1.6,
+            width: AppWidth.chip * 1.75,
             child: cert,
           ),
         ]);
@@ -321,19 +321,30 @@ class _AdminCertificateQueuePageState extends State<AdminCertificateQueuePage> {
     }
   }
 
+  List<String> get _labels => ['v8c_tab_waiting'.tr, 'v8c_tab_issued'.tr, 'v8c_tab_rejected'.tr];
+
+  void _pick(int i) {
+    if (i == _tab) return;
+    setState(() {
+      _tab = i;
+      _page = null;
+    });
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = _page;
     final st = p?.stats;
     final now = DateTime.now().toUtc();
     final children = <Widget>[
+      if (_tab != 0) AdmStatusTag(label: _labels[_tab], onClear: () => _pick(0)),
       if (p == null)
         const AppListSkeleton()
       else if (p.items.isEmpty)
-        AppEmpty(icon: Icons.workspace_premium_outlined, title: 'v8c_empty'.tr, message: 'v8c_empty_d'.tr)
+        AppCard(child: AppEmpty(icon: Icons.workspace_premium_outlined, title: 'v8c_empty'.tr, message: 'v8c_empty_d'.tr))
       else
-        for (var i = 0; i < p.items.length; i++) ...[
-          if (i > 0) AppSpace.gapMd,
+        for (var i = 0; i < p.items.length; i++)
           CertQueueCard(
             key: ValueKey('cert_queue.card.${p.items[i].requestId}'),
             item: p.items[i],
@@ -349,7 +360,6 @@ class _AdminCertificateQueuePageState extends State<AdminCertificateQueuePage> {
               fallback: CertificatePreview(student: p.items[i].studentName, course: p.items[i].courseName, title: p.items[i].certificateTitle),
             ),
           ),
-        ],
     ];
     final late = st?.late ?? 0;
     return SupPage(
@@ -362,17 +372,17 @@ class _AdminCertificateQueuePageState extends State<AdminCertificateQueuePage> {
           : late > 0
               ? countText(late,
                   ar1: 'شهادة واحدة متأخرة عند المعلم',
-                  ar2: 'شهادتين متأخرين عند المعلمين',
+                  ar2: 'شهادتان متأخرتان عند المعلمين',
                   arFew: '{n} شهادات متأخرة عند المعلمين',
                   arMany: '{n} شهادة متأخرة عند المعلمين',
                   en1: 'One certificate is late with its teacher',
                   en: '{n} certificates are late with their teachers')
               : st.pending > 0
                   ? countText(st.pending,
-                      ar1: 'طلب واحد مستني المعلم',
-                      ar2: 'طلبين مستنيين المعلمين',
-                      arFew: '{n} طلبات مستنية المعلمين',
-                      arMany: '{n} طلب مستني المعلمين',
+                      ar1: 'طلب واحد بانتظار المعلم',
+                      ar2: 'طلبان بانتظار المعلمين',
+                      arFew: '{n} طلبات بانتظار المعلمين',
+                      arMany: '{n} طلبًا بانتظار المعلمين',
                       en1: 'One request waits for its teacher',
                       en: '{n} requests wait for their teachers')
                   : 'v8c_head_clear'.tr,
@@ -380,31 +390,19 @@ class _AdminCertificateQueuePageState extends State<AdminCertificateQueuePage> {
       stats: st == null
           ? const []
           : [
-              AppHeroStat(value: '${st.late}', label: 'v8c_st_late'.tr),
-              AppHeroStat(value: '${st.waitingTeacher}', label: 'v8c_waiting_teacher'.tr),
-              AppHeroStat(value: '${st.issuedMonth}', label: 'v8c_st_month'.tr),
+              AppHeroStat(value: appNumber(st.late), label: 'v8c_st_late'.tr),
+              AppHeroStat(value: appNumber(st.waitingTeacher), label: 'v8c_waiting_teacher'.tr),
+              AppHeroStat(value: appNumber(st.issuedMonth), label: 'v8c_st_month'.tr),
               AppHeroStat(value: certAvgText(st.avgIssueDays), label: 'v8c_st_avg'.tr),
             ],
-      tabs: [
-        AppTabItem('v8c_tab_waiting'.tr, count: st?.pending),
-        AppTabItem('v8c_tab_issued'.tr),
-        AppTabItem('v8c_tab_rejected'.tr),
-      ],
-      tab: _tab,
-      onTab: (i) {
-        if (i == _tab) return;
-        setState(() {
-          _tab = i;
-          _page = null;
-        });
-        _load();
-      },
+      ride: true,
+      actions: [AdmStatusMenu(labels: _labels, index: _tab, onChanged: _pick)],
       onRefresh: _load,
       helpPageId: 'admin.users',
-      width: AppWidth.content,
+      width: AppWidth.full,
       body: _error != null && p == null
           ? cfgErrorState(_error, onRetry: _load)
-          : ListView(padding: SupPage.bodyPadding(context), children: children),
+          : AdmSplit(children: (_, _) => children),
     );
   }
 }

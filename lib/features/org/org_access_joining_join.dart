@@ -436,7 +436,11 @@ class OrgJoinLinkPage extends StatelessWidget {
       useWebCard: true,
       maxWith: 560,
       appBar: ScreenAppBar(title: t('انضمام', 'Join')),
-      child: JoinLinkSignedOut(code: norm, onSignIn: () => go('/login'), onRegister: () => go('/register')),
+      child: OrgHeroPage(
+        title: t('انضمام', 'Join'),
+        subtitle: t('دعتك مؤسسة إلى الانضمام بهذا الرابط', 'An organization invited you to join with this link'),
+        child: JoinLinkSignedOut(code: norm, onSignIn: () => go('/login'), onRegister: () => go('/register')),
+      ),
     );
   }
 }

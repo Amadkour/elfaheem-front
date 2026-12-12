@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_bidi.dart';
@@ -42,7 +43,7 @@ Color chatBrandOn(Color bg, Color tone, {double min = 4.5}) {
 /// [wanted] when it reads on [bg], else whichever of black and white reads best.
 Color chatReadableOn(Color bg, Color wanted, {double min = 4.5}) {
   if (chatContrast(wanted, bg) >= min) return wanted;
-  return chatContrast(Colors.white, bg) >= chatContrast(const Color(0xFF111418), bg) ? Colors.white : const Color(0xFF111418);
+  return chatContrast(Colors.white, bg) >= chatContrast(Colors.black, bg) ? Colors.white : Colors.black;
 }
 
 /// The background behind the messages: the warm canvas itself (D-610); paper bubbles stand off it by tone and a
@@ -50,8 +51,11 @@ Color chatReadableOn(Color bg, Color wanted, {double min = 4.5}) {
 Color chatThreadBg(ThemeConfigProvider c) => c.background;
 
 class ChatBubbleInk {
-  const ChatBubbleInk({required this.bg, required this.ink, required this.soft, required this.link, required this.read, required this.tint, this.edge});
+  const ChatBubbleInk({required this.bg, required this.ink, required this.soft, required this.link, required this.read, required this.tint, this.edge, this.gradient});
   final Color bg, ink, soft, link, read, tint;
+
+  /// Own messages under the area's button gradient (Stu1Comm: white words on the pink-to-coral block).
+  final Gradient? gradient;
 
   /// The warm hairline around a paper bubble (null: a tinted bubble needs none).
   final Color? edge;
@@ -60,8 +64,12 @@ class ChatBubbleInk {
 /// Own messages are the emerald block tint and the other side paper on a warm hairline (D-610): both carry long
 /// reading text in charcoal ink, so neither is a solid block of colour. The ink is checked against the result because
 /// the palette is server-driven.
-ChatBubbleInk chatBubbleInk(ThemeConfigProvider c, {required bool mine, bool failed = false}) {
+ChatBubbleInk chatBubbleInk(ThemeConfigProvider c, {required bool mine, bool failed = false, KitSet? set}) {
   final surface = c.cardBg;
+  if (mine && !failed && set != null) {
+    final on = set.btnFg;
+    return ChatBubbleInk(bg: set.btnA, ink: on, soft: on.withValues(alpha: 0.78), link: on, read: on, tint: on.withValues(alpha: 0.16), gradient: set.button);
+  }
   final bg = failed
       ? Color.alphaBlend(c.danger.withValues(alpha: c.isDark ? 0.28 : 0.11), surface)
       : mine
@@ -232,7 +240,10 @@ String chatReplyPreview(ChatReplyRef r) {
 
 /// The small block of what a reply answers. Inside a bubble, and above the composer.
 class ChatQuote extends StatelessWidget {
-  const ChatQuote({super.key, required this.reply, required this.bar, required this.ink, required this.soft, required this.fill, this.you = false, this.onTap});
+  const ChatQuote({super.key, required this.reply, required this.bar, required this.ink, required this.soft, required this.fill, this.you = false, this.named = true, this.onTap});
+
+  /// Whose words they are: needed in a group, one line too many in a chat of two.
+  final bool named;
   final ChatReplyRef reply;
   final Color bar, ink, soft, fill;
   final bool you;
@@ -255,7 +266,7 @@ class ChatQuote extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(AppSpace.xs, 5, AppSpace.sm, 6),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  if (who.isNotEmpty) Text(who, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(12, w: FontWeight.w600, c: bar)),
+                  if (named && who.isNotEmpty) Text(who, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(12, w: FontWeight.w600, c: bar)),
                   Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: contentDirection(preview), style: appText(12.5, w: FontWeight.w400, c: reply.deleted ? soft : ink.withValues(alpha: 0.78))),
                 ]),
               ),
@@ -365,12 +376,12 @@ class _ChatBubbleState extends State<ChatBubble> {
     final mine = widget.mine;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final failed = m.sendState == ChatSendState.failed;
-    final colors = chatBubbleInk(c, mine: mine, failed: failed);
+    final colors = chatBubbleInk(c, mine: mine, failed: failed, set: AppAreaScope.of(context));
     final text = m.deleted ? '' : (m.body ?? '').trim();
 
-    const big = Radius.circular(AppRadius.card - 1);
+    const big = Radius.circular(AppRadius.tile + 2);
     const tight = Radius.circular(5);
-    const tailCorner = Radius.circular(3);
+    const tailCorner = Radius.circular(6);
     final outerTop = widget.runStart ? big : tight;
     final outerBottom = widget.runEnd ? tailCorner : tight;
     final radius = BorderRadiusDirectional.only(
@@ -379,7 +390,7 @@ class _ChatBubbleState extends State<ChatBubble> {
       topEnd: mine ? outerTop : big,
       bottomEnd: mine ? outerBottom : big,
     ).resolve(Directionality.of(context));
-    final tailRight = widget.runEnd ? mine != rtl : null;
+    const bool? tailRight = null; // Stu1Comm: no drawn tail, one sharp corner (below)
 
     final images = m.deleted ? const <ChatAttachment>[] : m.attachments.where((x) => x.image).toList();
     final files = m.deleted ? const <ChatAttachment>[] : m.attachments.where((x) => !x.image).toList();
@@ -397,10 +408,11 @@ class _ChatBubbleState extends State<ChatBubble> {
       quote = ChatQuote(
         reply: m.replyTo!,
         you: widget.myId != null && m.replyTo!.senderId == widget.myId,
-        bar: chatSenderTone(c, m.replyTo!.senderId, colors.bg),
+        named: widget.showSender,
+        bar: mine ? colors.ink : AppAreaScope.of(context).btnA,
         ink: colors.ink,
         soft: colors.soft,
-        fill: colors.tint,
+        fill: mine ? colors.tint : AppAreaScope.of(context).tint,
         onTap: widget.onQuoteTap,
       );
     }
@@ -419,25 +431,26 @@ class _ChatBubbleState extends State<ChatBubble> {
       ]);
     }
 
-    final textStyle = appText(14.5, w: FontWeight.w400, c: colors.ink, h: 1.38);
+    final textStyle = appText(14.5, w: FontWeight.w400, c: colors.ink, h: 1.55);
     final dir = contentDirection(text) ?? Directionality.of(context);
-    Widget words(Widget? reserve) {
-      Widget w = ChatMessageText(text: text, style: textStyle, linkColor: colors.link, direction: dir, onLink: widget.onLink, reserve: reserve);
+    Widget words() {
+      Widget w = ChatMessageText(text: text, style: textStyle, linkColor: colors.link, direction: dir, onLink: widget.onLink);
       if (widget.pointerFirst) w = SelectionArea(child: w);
       return w;
     }
 
-    // Time on the side the text ends: a right-to-left message in an English screen ends on the left.
-    final textWithMeta = Stack(fit: StackFit.passthrough, children: [
-      words(meta),
-      Positioned(bottom: 1, left: dir == TextDirection.rtl ? 0 : null, right: dir == TextDirection.rtl ? null : 0, child: meta),
+    // Stu1Comm `.c1-bub`: the words, the time under them
+    final textWithMeta = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      words(),
+      const SizedBox(height: 2),
+      meta,
     ]);
 
-    final inset = const EdgeInsets.symmetric(horizontal: 10);
+    final inset = const EdgeInsets.symmetric(horizontal: AppSpace.sm + 2);
     final List<Widget> rows = [];
     final captionless = hasMedia && text.isEmpty && !hasFiles && quote == null && sender == null;
-    if (sender != null) rows.add(Padding(padding: const EdgeInsets.fromLTRB(10, 7, 10, 2), child: sender));
-    if (quote != null) rows.add(Padding(padding: EdgeInsets.fromLTRB(5, sender == null ? 5 : 2, 5, hasMedia || hasFiles ? 4 : 1), child: quote));
+    if (sender != null) rows.add(Padding(padding: const EdgeInsets.fromLTRB(AppSpace.sm + 2, AppSpace.xs, AppSpace.sm + 2, 0), child: sender));
+    if (quote != null) rows.add(Padding(padding: EdgeInsets.fromLTRB(AppSpace.sm, sender == null ? AppSpace.sm : AppSpace.xxs, AppSpace.sm, hasMedia || hasFiles ? AppSpace.xxs : 0), child: quote));
     if (hasMedia) {
       rows.add(Padding(
         padding: const EdgeInsets.all(3),
@@ -458,7 +471,7 @@ class _ChatBubbleState extends State<ChatBubble> {
     }
     if (hasFiles) {
       rows.add(Padding(
-        padding: EdgeInsets.fromLTRB(4, quote == null && !hasMedia && sender == null ? 4 : 0, 4, 0),
+        padding: EdgeInsets.fromLTRB(AppSpace.xs, quote == null && !hasMedia && sender == null ? AppSpace.xs : AppSpace.xxs, AppSpace.xs, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           for (final a in files) _FilePart(name: a.name, ext: a.ext, size: a.size, colors: colors, onTap: () => widget.onOpenAttachment?.call(a)),
           for (final f in localFiles) _FilePart(name: f.name, ext: f.name.contains('.') ? f.name.split('.').last : '', size: f.size, colors: colors),
@@ -477,9 +490,9 @@ class _ChatBubbleState extends State<ChatBubble> {
         ]),
       ));
     } else if (text.isNotEmpty) {
-      rows.add(Padding(padding: inset.copyWith(top: sender != null || quote != null || hasMedia || hasFiles ? 3 : 6, bottom: 5), child: textWithMeta));
+      rows.add(Padding(padding: inset.copyWith(top: sender != null || quote != null || hasMedia || hasFiles ? AppSpace.xxs : AppSpace.xs + 2, bottom: AppSpace.xs), child: textWithMeta));
     } else if (!captionless) {
-      rows.add(Padding(padding: const EdgeInsets.fromLTRB(10, 2, 10, 5), child: Align(alignment: AlignmentDirectional.centerEnd, widthFactor: 1, child: meta)));
+      rows.add(Padding(padding: const EdgeInsets.fromLTRB(AppSpace.sm + 2, AppSpace.xxs, AppSpace.sm + 2, AppSpace.xs), child: Align(alignment: AlignmentDirectional.centerStart, widthFactor: 1, child: meta)));
     }
 
     final hasWideBlock = quote != null || sender != null || hasFiles;
@@ -495,7 +508,8 @@ class _ChatBubbleState extends State<ChatBubble> {
       constraints: BoxConstraints(maxWidth: maxW),
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          color: colors.bg,
+          color: colors.gradient == null ? colors.bg : null,
+          gradient: colors.gradient,
           shape: ChatBubbleBorder(
             radius: radius,
             tailRight: tailRight,
@@ -841,15 +855,15 @@ class _FilePart extends StatelessWidget {
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: tone.withValues(alpha: c.isDark ? 0.28 : 0.14), borderRadius: BorderRadius.circular(AppRadius.chip)),
-                child: Icon(icon, size: AppIconSize.lg - 2, color: chatReadableOn(colors.bg, tone, min: 3)),
+                decoration: BoxDecoration(color: tone.withValues(alpha: c.isDark ? 0.28 : 0.14), borderRadius: BorderRadius.circular(AppRadius.glyph)),
+                child: Icon(icon, size: AppIconSize.md, color: chatReadableOn(colors.bg, tone, min: 3)),
               ),
               const SizedBox(width: AppSpace.xs),
               Flexible(
                 fit: FlexFit.tight,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w600, c: colors.ink)),
-                  Text(ltrIsolate([if (ext.isNotEmpty) ext.toUpperCase(), if (size > 0) fileSizeLabel(size)].join(' · ')), maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(11, w: FontWeight.w400, c: colors.soft)),
+                  Text(appDigits([if (ext.isNotEmpty) 'chat_file_kind'.tr.replaceAll('{ext}', ext.toUpperCase()), if (size > 0) ltrIsolate(fileSizeLabel(size))].join('list_comma'.tr)), maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(11, w: FontWeight.w400, c: colors.soft)),
                 ]),
               ),
               if (onTap != null) ...[

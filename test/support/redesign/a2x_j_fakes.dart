@@ -11,7 +11,7 @@ import 'a1_fakes.dart' show a1Routes;
 /// GET /api/v1/admin/me of the signed-in admin ([role]).
 Map<String, dynamic> a2jMe({String role = 'admin'}) => {
       'id': 1,
-      'name': 'سلمان الدوسري',
+      'name': 'سلمان فؤاد',
       'gmail': 'salman@alfheemacademy.com',
       'phone': '+201001234567',
       'country': 'EG',
@@ -25,6 +25,7 @@ Map<String, dynamic> a2jMe({String role = 'admin'}) => {
 
 /// GET /api/v1/auth/me/sessions: this browser, a phone with the app, a laptop.
 Map<String, dynamic> a2jSessions() => {
+      'can_end_others': true,
       'items': [
         {
           'family_id': 'f1',
@@ -33,6 +34,7 @@ Map<String, dynamic> a2jSessions() => {
           'ip': '41.33.10.2',
           'user_agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36',
           'device_id': 'golden-device',
+          'current': true,
         },
         {
           'family_id': 'f2',

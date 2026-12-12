@@ -31,7 +31,8 @@ import 'package:flutter_education_app/features/calendar/calendar_models.dart';
 import 'package:flutter_education_app/features/calendar/schedule_store.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_panel.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' show ChatThreadView, chatApi, chatErrorText, kChatFeatureKey;
-import 'package:flutter_education_app/features/rag/rag_chat.dart' show RagApi, RagAnswer;
+import 'package:flutter_education_app/features/rag/rag_chat.dart' show RagApi, RagAnswer, styledRuns;
+import 'package:flutter_education_app/features/rag/chat/bot_face.dart';
 
 /// The kill switches of the subject's assistant.
 const String kSubjectBotKey = 'rag.subject_bot';
@@ -336,8 +337,8 @@ class _BotHead extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.tile + AppSpace.xxs),
         gradient: LinearGradient(
-          begin: AlignmentDirectional.centerStart,
-          end: AlignmentDirectional.centerEnd,
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
           colors: [grape.tint, c.cardBg],
         ),
       ),
@@ -356,28 +357,12 @@ class _BotHead extends StatelessWidget {
   }
 }
 
-/// The assistant's face: a round gradient with two eyes and a smile (drawn, no image).
+/// The assistant's face (design Bot.dc.html), 60 px at the head's start.
 class _Mascot extends StatelessWidget {
   const _Mascot();
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final kit = c.kit;
-    return ExcludeSemantics(
-      child: Container(
-        width: AppDashSize.disc,
-        height: AppDashSize.disc,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: c.cardBg, width: AppBorder.focus + 1),
-          gradient: SweepGradient(colors: [kit.hotA, kit.accent(AppAccent.grape).color, kit.accent(AppAccent.sky).color, kit.hotA]),
-          boxShadow: AppElevation.of(context, 2),
-        ),
-        child: Icon(Icons.sentiment_satisfied_alt_rounded, size: AppIconSize.xl, color: c.onHero),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const BotFace(size: AppTouch.primary + AppSpace.xxs * 3);
 }
 
 class _LockedNote extends StatelessWidget {
@@ -410,13 +395,77 @@ class _LockedNote extends StatelessWidget {
   }
 }
 
-/// A chat bubble: the student's on the hot gradient (its tail at the end), the assistant's on the grape tint (M3,
-/// its tail at the start).
+/// A chat bubble: the student's on the hot gradient (its tail at the end), the assistant's on the grape tint (its tail
+/// at the start). The assistant's text keeps its **bold** terms, shows ²³-style powers raised, and a run of three or
+/// more "a = b" facts becomes a row of white pills (design pv-steps).
 class _Bubble extends StatelessWidget {
   const _Bubble({required this.text, required this.mine, this.failed = false});
 
   final String text;
   final bool mine, failed;
+
+  /// "٢³ = ٨، ٢² = ٤، ٢¹ = ٢" — three or more short equalities in a row.
+  static final _facts = RegExp(r'[^\s=،,.؛:]+\s?=\s?[^\s=،,.؛:]+(?:\s?[،,]\s?[^\s=،,.؛:]+\s?=\s?[^\s=،,.؛:]+){2,}');
+  static const _powers = {'⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9'};
+
+  /// [s] with its Unicode powers drawn as small raised digits (the fonts of some devices have no such glyphs).
+  static List<InlineSpan> _spans(String s, TextStyle style) {
+    final out = <InlineSpan>[];
+    final buf = StringBuffer();
+    void flush() {
+      if (buf.isEmpty) return;
+      out.add(TextSpan(text: buf.toString()));
+      buf.clear();
+    }
+
+    final small = style.copyWith(fontSize: (style.fontSize ?? 14) * .72, height: 1);
+    for (final ch in s.characters) {
+      final d = _powers[ch];
+      if (d == null) {
+        buf.write(ch);
+        continue;
+      }
+      flush();
+      out.add(WidgetSpan(
+        alignment: PlaceholderAlignment.aboveBaseline,
+        baseline: TextBaseline.alphabetic,
+        child: Transform.translate(offset: const Offset(0, -AppSpace.xs), child: Text(appDigits(d), style: small)),
+      ));
+    }
+    flush();
+    return out;
+  }
+
+  Widget _rich(BuildContext context, String s, TextStyle style) {
+    final spans = <InlineSpan>[];
+    for (final r in styledRuns(s)) {
+      final inner = _spans(r.text, style);
+      spans.add(TextSpan(style: r.bold ? const TextStyle(fontWeight: FontWeight.w700) : null, children: inner));
+    }
+    return Text.rich(TextSpan(children: spans), style: style);
+  }
+
+  Widget _content(BuildContext context, TextStyle style, Color ink) {
+    final m = _facts.firstMatch(text);
+    if (mine || failed || m == null) return _rich(context, text, style);
+    final before = text.substring(0, m.start).trim();
+    final after = text.substring(m.end).replaceFirst(RegExp(r'^[\s.،]+'), '').trim();
+    final facts = m.group(0)!.split(RegExp(r'\s?[،,]\s?'));
+    final c = context.colors;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      if (before.isNotEmpty) _rich(context, before, style),
+      const SizedBox(height: AppSpace.xs),
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        for (final f in facts)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + AppSpace.xxs, vertical: AppSpace.xxs),
+            decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.chip)),
+            child: Text.rich(TextSpan(children: _spans(f, style)), style: style.copyWith(color: ink, fontWeight: FontWeight.w700)),
+          ),
+      ]),
+      if (after.isNotEmpty) ...[const SizedBox(height: AppSpace.xs), _rich(context, after, style)],
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -425,10 +474,11 @@ class _Bubble extends StatelessWidget {
     final grape = kit.accent(AppAccent.grape);
     const r = Radius.circular(AppRadius.tile + AppSpace.xxs);
     const tail = Radius.circular(AppRadius.chip);
+    final style = AppType.body(context).copyWith(color: mine ? kit.hotFg : (failed ? kit.warmTone.ink : grape.ink), height: 1.75);
     final bubble = ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .78),
+      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.xxs, vertical: AppSpace.sm + AppSpace.hair),
         decoration: BoxDecoration(
           gradient: mine ? kit.hotButton : null,
           color: mine ? null : (failed ? kit.warmTone.tint : grape.tint),
@@ -439,7 +489,7 @@ class _Bubble extends StatelessWidget {
             bottomEnd: r,
           ),
         ),
-        child: Text(text, style: AppType.body(context).copyWith(color: mine ? kit.hotFg : c.textDark)),
+        child: _content(context, style, grape.ink),
       ),
     );
     return Align(
@@ -466,6 +516,7 @@ class _Typing extends StatelessWidget {
   }
 }
 
+/// A suggested question: a 40 px white pill with a violet edge and ink; locked, a dashed pale edge (design pv-sugg).
 class _SuggestChip extends StatelessWidget {
   const _SuggestChip({required this.label, required this.enabled, required this.onTap, required this.index});
 
@@ -478,15 +529,18 @@ class _SuggestChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final grape = c.kit.accent(AppAccent.grape);
-    final chip = Container(
-      constraints: const BoxConstraints(minHeight: AppTouch.min),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: enabled ? grape.tint : c.kit.line, width: AppBorder.strong),
+    final edge = enabled ? Color.lerp(grape.tint, grape.color, .35)! : c.kit.line;
+    final chip = CustomPaint(
+      foregroundPainter: enabled ? null : _DashedPillEdge(color: edge),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.xxs, vertical: AppSpace.xs),
+        decoration: BoxDecoration(
+          color: c.cardBg,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: enabled ? Border.all(color: edge, width: AppBorder.strong) : null,
+        ),
+        child: Text(label, style: AppType.bodyStrong(context).copyWith(color: enabled ? grape.ink : c.textLight)),
       ),
-      child: Text(label, style: AppType.bodyStrong(context).copyWith(color: enabled ? grape.ink : c.textLight)),
     );
     return Semantics(
       button: true,
@@ -501,6 +555,30 @@ class _SuggestChip extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DashedPillEdge extends CustomPainter {
+  const _DashedPillEdge({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(AppBorder.strong / 2);
+    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(AppRadius.pill)));
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.strong;
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += AppSpace.xs + AppSpace.xxs) {
+        canvas.drawPath(m.extractPath(d, d + AppSpace.xs), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedPillEdge old) => old.color != color;
 }
 
 class _SendButton extends StatelessWidget {
@@ -522,14 +600,14 @@ class _SendButton extends StatelessWidget {
           onTap: enabled ? onTap : null,
           customBorder: const CircleBorder(),
           child: Container(
-            width: AppTouch.primary,
-            height: AppTouch.primary,
+            width: AppTouch.min,
+            height: AppTouch.min,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: enabled ? kit.hotButton : null,
               color: enabled ? null : kit.lock,
             ),
-            child: Icon(Icons.send_rounded, size: AppIconSize.md, color: enabled ? kit.hotFg : context.colors.onHero),
+            child: Icon(Icons.send_outlined, size: AppIconSize.md, color: enabled ? kit.hotFg : context.colors.onHero),
           ),
         ),
       ),
@@ -570,8 +648,11 @@ class SubjectSchedulePanel extends StatefulWidget {
     this.items,
     this.month,
     this.api,
+    this.others = false,
   });
 
+  /// The other subjects' classes shown from the start.
+  final bool others;
   final int courseId;
   final String subjectTitle;
   final String? subjectKey;
@@ -588,7 +669,7 @@ class SubjectSchedulePanel extends StatefulWidget {
 class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
   late DateTime _month = widget.month ?? _thisMonth();
   late DateTime? _day = _defaultDay();
-  bool _all = false;
+  late bool _all = widget.others;
   List<BkCalItem>? _items;
   String? _error;
   bool _loading = false;
@@ -692,7 +773,8 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
     final dayList = selected == null ? const <BkCalItem>[] : ((byDay[selected] ?? [])..sort((a, b) => a.start.compareTo(b.start)));
     final monthTitle = appDigits(AppTime.wall(_month, pattern: 'MMMM y'));
 
-    Widget cell(DateTime d) {
+    // SubjW4: a wide cell names the subject inside its bar, a phone's keeps the bar
+    Widget cell(DateTime d, bool named) {
       final inMonth = d.month == _month.month;
       if (!inMonth) {
         return Container(
@@ -721,13 +803,30 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
                 width: on ? AppBorder.strong : AppBorder.hairline,
               ),
             ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               FittedBox(
+                alignment: AlignmentDirectional.centerStart,
                 fit: BoxFit.scaleDown,
                 child: Text(appDigits('${d.day}'), maxLines: 1,
                     style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
               ),
-              for (final x in list.take(2))
+              if (named && list.isNotEmpty)
+                Flexible(
+                  child: Container(
+                    margin: const EdgeInsetsDirectional.only(top: AppBorder.focus),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                    decoration: BoxDecoration(color: colorOf[list.first.courseId], borderRadius: BorderRadius.circular(AppSpace.xxs)),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text([names[list.first.courseId] ?? '', if (list.length > 1) appDigits('+${list.length - 1}')].join(' '),
+                          maxLines: 1,
+                          style: AppType.meta(context).copyWith(
+                              color: c.onHero, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                )
+              else for (final x in list.take(2))
                 Container(
                   height: AppSpace.xxs + 1,
                   margin: const EdgeInsetsDirectional.only(top: AppBorder.focus),
@@ -749,16 +848,16 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
       Align(
         alignment: AlignmentDirectional.centerStart,
         child: Container(
-          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.xxs, AppSpace.xs, AppSpace.xxs),
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs, 0, AppSpace.md, 0),
           decoration: BoxDecoration(
             color: c.cardBg,
             borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(color: kit.line, width: AppBorder.strong),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(child: Text('bk_cal_others'.tr, style: AppType.bodyStrong(context))),
-            const SizedBox(width: AppSpace.sm),
             AppSwitch(value: _all, semanticLabel: 'bk_cal_others'.tr, onChanged: (v) => setState(() => _all = v)),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(child: Text('bk_cal_others'.tr, style: AppType.bodyStrong(context))),
           ]),
         ),
       ),
@@ -784,10 +883,12 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
         for (var r = 0; r < 6; r++)
           if (days.sublist(r * 7, r * 7 + 7).any((d) => d.month == _month.month))
             SizedBox(
-              height: AppDashSize.disc,
-              child: Row(children: [
-                for (var k = 0; k < 7; k++) Expanded(child: cell(days[r * 7 + k])),
-              ]),
+              height: MediaQuery.textScalerOf(context).scale(AppTouch.primary),
+              child: LayoutBuilder(
+                builder: (context, box) => Row(children: [
+                  for (var k = 0; k < 7; k++) Expanded(child: cell(days[r * 7 + k], box.maxWidth >= AppWidth.form.max)),
+                ]),
+              ),
             ),
       const SizedBox(height: AppSpace.md),
       if (selected != null)
@@ -810,11 +911,7 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
                     child: Row(children: [
-                      Container(
-                        width: AppSpace.sm,
-                        height: AppSpace.sm,
-                        decoration: BoxDecoration(color: colorOf[x.courseId], borderRadius: BorderRadius.circular(AppRadius.chip)),
-                      ),
+                      _SubjectDot(colorOf[x.courseId]!),
                       const SizedBox(width: AppSpace.sm),
                       Expanded(child: Text(names[x.courseId] ?? x.title, style: AppType.body(context))),
                       Text(_range(x), style: AppType.body(context).copyWith(color: c.textMedium)),
@@ -828,11 +925,7 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
         for (final e in colorOf.entries)
           if (e.key == widget.courseId || _all)
             Row(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                width: AppSpace.sm,
-                height: AppSpace.sm,
-                decoration: BoxDecoration(color: e.value, borderRadius: BorderRadius.circular(AppRadius.chip)),
-              ),
+              _SubjectDot(e.value),
               const SizedBox(width: AppSpace.xs),
               Text(names[e.key] ?? '', style: AppType.body(context).copyWith(color: c.textMedium)),
             ]),
@@ -850,4 +943,18 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
     final from = pa.length == 2 && pb.length == 2 && pa[1] == pb[1] ? pa[0] : a;
     return appDigits(bkFillText('bk_time_range', {'from': from, 'to': b}));
   }
+}
+
+/// A subject's colour before its name: a small square (Subj `.cal i`).
+class _SubjectDot extends StatelessWidget {
+  const _SubjectDot(this.color);
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: AppSpace.sm,
+        height: AppSpace.sm,
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppSpace.xxs)),
+      );
 }

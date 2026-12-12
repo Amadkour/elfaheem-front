@@ -23,6 +23,7 @@ import 'package:flutter_education_app/features/live/meeting_recording.dart';
 import 'package:flutter_education_app/features/live/meeting_recording_sheets.dart' show cloudConnectPoll, cloudConnectPollLive, cloudConnectTimeout, openExternalUrl;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
 import 'package:flutter_education_app/features/exams/exam_quick.dart' show QuickExam, QuickMode, QuickResult, QuickSource, createQuickExam;
+import 'hub/tea_sections.dart';
 
 /// The kill switch (the server also adds it to the disable list while GOOGLE_PICKER_API_KEY is unset).
 const kGoogleFormsImportFeatureKey = 'exam.google_forms_import';
@@ -117,20 +118,20 @@ class ImportReportPanel extends StatelessWidget {
     final c = context.colors;
     final r = report;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      AppBanner(
+      TeaBanner(
           key: const ValueKey('exam.import.result'),
           icon: r.created > 0 ? Icons.task_alt_rounded : Icons.info_outline_rounded,
           color: r.created > 0 ? c.success : c.warning,
           text: r.created > 0 ? t('أُضيف: ${questionsText(r.created)}', 'Added: ${questionsText(r.created)}') : t('لم يُضف أي سؤال', 'No question was added')),
       if (r.errors.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),
-        Text(t('صفوف لم تُقبل (${r.errors.length})', 'Rows not accepted (${r.errors.length})'), style: appText(13, w: FontWeight.w700, c: c.danger)),
+        Text(teaDigits(t('صفوف لم تُقبل (${r.errors.length})', 'Rows not accepted (${r.errors.length})')), style: appText(13, w: FontWeight.w700, c: c.danger)),
         const SizedBox(height: AppSpace.xs),
         for (final e in r.errors)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.xs),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AppBadgePill(t('صف ${e.row}', 'Row ${e.row}'), color: c.danger),
+              TeaBadge(t('صف ${e.row}', 'Row ${e.row}'), color: c.danger),
               const SizedBox(width: AppSpace.sm),
               Expanded(child: Text(importRowText(e), style: appText(12.5, c: c.textDark))),
             ]),
@@ -196,39 +197,31 @@ class GoogleFormsImportBody extends StatelessWidget {
       if (loading)
         const AppListSkeleton(items: 1)
       else if (!connected)
-        OutlinedButton.icon(
-            key: const ValueKey('exam.forms.connect'),
-            onPressed: waiting ? null : onConnect,
-            icon: const Icon(Icons.add_to_drive_rounded, size: 18),
-            label: Text(t('ربط Google Drive', 'Connect Google Drive')))
+        AppButton.secondary(key: const ValueKey('exam.forms.connect'), label: t('ربط Google Drive', 'Connect Google Drive'), icon: Icons.add_to_drive_rounded, onPressed: waiting ? null : onConnect)
       else
-        OutlinedButton.icon(
-            key: const ValueKey('exam.forms.pick'),
-            onPressed: waiting || busy ? null : onPick,
-            icon: const Icon(Icons.quiz_outlined, size: 18),
-            label: Text(p == null ? t('اختيار نموذج', 'Choose a form') : t('اختيار نموذج آخر', 'Choose another form'))),
+        AppButton.secondary(key: const ValueKey('exam.forms.pick'), label: p == null ? t('اختيار نموذج', 'Choose a form') : t('اختيار نموذج آخر', 'Choose another form'), icon: Icons.quiz_outlined, onPressed: waiting || busy ? null : onPick),
       if (waiting) ...[
         gap,
-        AppBanner(icon: Icons.open_in_browser_rounded, color: c.primary, text: t('أكمل في المتصفح ثم عد إلى هنا.', 'Finish in the browser, then come back here.')),
+        TeaBanner(icon: Icons.open_in_browser_rounded, color: AppAreaScope.of(context).ink, text: t('أكمل في المتصفح ثم عد إلى هنا.', 'Finish in the browser, then come back here.')),
       ],
       if (p != null) ...[
         gap,
-        AppCard(
+        TeaBox(
           padding: const EdgeInsets.all(AppSpace.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Text(p.title.isEmpty ? t('نموذج بلا عنوان', 'Untitled form') : p.title,
                 maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(15, w: FontWeight.w700, c: c.textDark)),
             const SizedBox(height: AppSpace.sm),
             Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
-              AppBadgePill(t('جاهز: ${p.ready}', 'Ready: ${p.ready}'), icon: Icons.task_alt_rounded, color: c.success),
-              if (p.needsAnswer > 0) AppBadgePill(t('بلا إجابة: ${p.needsAnswer}', 'No answer: ${p.needsAnswer}'), icon: Icons.help_outline_rounded, color: c.warning),
-              if (p.skipped.isNotEmpty) AppBadgePill(t('لن يُستورد: ${p.skipped.length}', 'Left out: ${p.skipped.length}'), icon: Icons.remove_circle_outline_rounded, color: c.danger),
+              TeaBadge(t('جاهز: ${p.ready}', 'Ready: ${p.ready}'), icon: Icons.task_alt_rounded, color: c.success),
+              if (p.needsAnswer > 0) TeaBadge(t('بلا إجابة: ${p.needsAnswer}', 'No answer: ${p.needsAnswer}'), icon: Icons.help_outline_rounded, color: c.warning),
+              if (p.skipped.isNotEmpty) TeaBadge(t('لن يُستورد: ${p.skipped.length}', 'Left out: ${p.skipped.length}'), icon: Icons.remove_circle_outline_rounded, color: c.danger),
             ]),
           ]),
         ),
         if (p.needsAnswer > 0) ...[
           const SizedBox(height: AppSpace.sm),
-          AppBanner(
+          TeaBanner(
               key: const ValueKey('exam.forms.no_answers'),
               icon: Icons.help_outline_rounded,
               color: c.warning,
@@ -237,12 +230,12 @@ class GoogleFormsImportBody extends StatelessWidget {
         ],
         if (p.imagesDropped > 0) ...[
           const SizedBox(height: AppSpace.sm),
-          AppBanner(icon: Icons.image_not_supported_outlined, color: c.warning, text: t('الصور لا تُنقل: أضفها من محرر السؤال.', 'Images are not copied: add them in the question editor.')),
+          TeaBanner(icon: Icons.image_not_supported_outlined, color: c.warning, text: t('الصور لا تُنقل: أضفها من محرر السؤال.', 'Images are not copied: add them in the question editor.')),
         ],
         for (final s in p.skipped)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xs),
-            child: Text('${formSkipText(s.$2)}: ${s.$1}', maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(12.5, c: c.textMedium)),
+            child: Text(teaDigits('${formSkipText(s.$2)}: ${s.$1}'), maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(12.5, c: c.textMedium)),
           ),
         if (sections.length > 1) ...[
           gap,
@@ -254,11 +247,11 @@ class GoogleFormsImportBody extends StatelessWidget {
           ),
         ],
       ],
-      if (error != null) ...[gap, AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!)],
+      if (error != null) ...[gap, TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!)],
       if (report != null) ...[gap, ImportReportPanel(report: report!)],
       gap,
       Row(children: [
-        Expanded(child: TextButton(onPressed: busy ? null : onDone, child: Text(creating ? t('إلغاء', 'Cancel') : t('تم', 'Done')))),
+        Expanded(child: AppButton.secondary(label: creating ? t('إلغاء', 'Cancel') : t('تم', 'Done'), onPressed: busy ? null : onDone)),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           flex: 2,

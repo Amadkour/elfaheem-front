@@ -4,7 +4,7 @@
 // reference's SupPlatform screen=modules): Modules (below), Features (the AdminFeaturesPage list), Emergency (four
 // kill-switch keys of the same catalog, each stopped everywhere behind a typed confirm word) and AI controls.
 //
-//   AdminModulesPage     scope picker (platform · a country · an organization) → one card per module (store, games,
+//   AdminModulesPage     the scope on the hero (platform · a country · an organization) → one card per module (store, games,
 //                        quran, self_learning) built from the server's `fields`, each value with where it comes from (set here ·
 //                        from the platform · the default) and "use inherited"; on a country, the student tab
 //                        switches of that country. ONE Save writes every changed card.
@@ -18,10 +18,14 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
+import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/self_learning/admin/sl_admin_page.dart' show SlAdminPage;
 
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
+import '../content/hub_switches_section.dart';
 import '../../org/org_v3.dart' show orgCall;
 import '../admin_ai_controls.dart' show AiControlsSection;
 import '../admin_common.dart' show ErrorRetry, asMapList, t;
@@ -38,7 +42,7 @@ import '../sup/sup_kit.dart';
 (String, String) moduleTitle(String module) => switch (module) {
       'store' => (t('المتجر الرقمي', 'Digital store'),
           t('الكتب والملخصات: الدفع بالنقاط، بيع المعلمين، والتنزيلات', 'Books and summaries: points, teachers selling, downloads')),
-      'games' => (t('الألعاب التعليمية', 'Learning games'), t('نقاط مكافأة اللعب وحدّها اليومي', 'Points for playing and their daily cap')),
+      'games' => (t('الألعاب التعليمية', 'Learning games'), t('النقاط والعملات والأبطال والاستراحة', 'Points, coins, champions and breaks')),
       'quran' => (t('تحفيظ القرآن', 'Quran memorization'),
           t('قواعد المعلمين والحجز وتسجيل الحفظ', 'Rules for teachers, booking and logging memorization')),
       'self_learning' => (t('التعلّم الذاتي اليومي', 'Daily self-learning'),
@@ -70,6 +74,36 @@ IconData moduleIcon(String module) => switch (module) {
               'Students earn points for a game finished with at least one star (the games rewards switch must be on too).')),
       'games.points_daily_cap' => (t('حد النقاط اليومي', 'Daily points cap'),
           t('أقصى ما يكسبه الطالب الواحد من الألعاب في اليوم.', 'The most points one student can earn from games in a day.')),
+      'games.champions' => (t('أبطال المؤسسات', "Organizations' champions"),
+          t('تحصل كل مؤسسة على قائمة أبطال خاصة بطلابها.', 'Every organization gets a champions list of its own students.')),
+      'games.champions_daily' => (t('أبطال اليوم', 'Champions of the day'),
+          t('تُعلن أسماء الفائزين بعد نهاية كل يوم.', 'The winners are announced after each day ends.')),
+      'games.champions_weekly' => (t('أبطال الأسبوع', 'Champions of the week'),
+          t('تُعلن أسماء الفائزين بعد نهاية كل أسبوع.', 'The winners are announced after each week ends.')),
+      'games.champions_daily_scope' => (t('من يتنافس في أبطال اليوم', 'Who competes for the day'),
+          t('يتنافس الطالب مع من هم في عمره، أو مع جميع الطلاب.', 'A student competes with their own age, or with every student.')),
+      'games.champions_top_n' => (t('عدد الفائزين', 'Number of winners'), t('من ١ إلى ١٠ فائزين في كل مرة.', 'From 1 to 10 winners each time.')),
+      'games.champions_min_players' => (t('أقل عدد من اللاعبين', 'Fewest players'),
+          t('لا يُعلن فائزون إذا كان عدد المتنافسين أقل من هذا.', 'No winners are announced with fewer players than this.')),
+      'games.ranked_attempts_per_game' => (t('المحاولات المحسوبة لكل لعبة', 'Attempts that count, per game'),
+          t('بعدها يلعب الطالب للتدريب دون أن تُحسب النتيجة في المنافسة.', 'After them the student plays for practice and the result does not count in the competition.')),
+      'games.games_per_day_cap' => (t('الألعاب المحسوبة في اليوم', 'Games that count in a day'),
+          t('تُحسب للطالب أفضل نتائجه بهذا العدد فقط.', 'Only this many of the best results of a student count.')),
+      'games.week_start' => (t('أول أيام الأسبوع', 'First day of the week'), t('منه تبدأ منافسة الأسبوع.', 'The competition of the week starts on it.')),
+      'games.play_now' => (t('زر اللعب في صفحة الدورة', 'Play button on the course page'),
+          t('يفتح الطالب لعبة قصيرة من صفحة دورته.', 'Students open a short game from the page of their course.')),
+      'games.break_reminders' => (t('التذكير بالاستراحة', 'Break reminders'),
+          t('يُقترح على الطالب لعب قصير بعد مدة من المذاكرة.', 'A short game is suggested to the student after studying for a while.')),
+      'games.study_minutes' => (t('دقائق المذاكرة قبل الاستراحة', 'Study minutes before a break'), t('من ١٠ إلى ١٨٠ دقيقة.', 'From 10 to 180 minutes.')),
+      'games.break_max_minutes' => (t('أطول استراحة بالدقائق', 'Longest break, in minutes'), t('من ٣ إلى ٣٠ دقيقة.', 'From 3 to 30 minutes.')),
+      'games.parent_summary' => (t('ملخص اللعب لولي الأمر', 'Summary for parents'),
+          t('يرى ولي الأمر وقت اللعب وعدد الألعاب التي أنهاها ابنه.', 'Parents see how long their child played and how many games were finished.')),
+      'games.srs' => (t('إعادة الأسئلة التي أخطأ فيها', 'Bring missed questions back'),
+          t('يعود السؤال الذي أخطأ فيه الطالب بعد أيام حتى يتقنه.', 'A question the student missed comes back after some days until it is learned.')),
+      'games.coins_daily_cap' => (t('حد العملات اليومي', 'Daily coins cap'), t('أقصى ما يكسبه الطالب من العملات في اليوم.', 'The most coins one student can earn in a day.')),
+      'games.daily_game_id' => (t('رقم لعبة تحدي اليوم', 'Number of the daily challenge game'),
+          t('اكتب ٠ ليختار التطبيق لعبة مختلفة كل يوم.', 'Write 0 and the app picks another game every day.')),
+      'games.daily_coins' => (t('عملات تحدي اليوم', 'Coins of the daily challenge'), t('ما يكسبه الطالب عند إنهاء تحدي اليوم.', 'What a student earns for finishing it.')),
       'quran.teacher_verification_required' => (t('المعلمون الموثَّقون فقط', 'Verified teachers only'),
           t('لا يظهر في القائمة ولا يُحجز إلا المعلم الذي وثّقته.', 'Only teachers you have verified are listed and can be booked.')),
       'quran.content_review_required' => (t('مراجعة بطاقات المعلمين', 'Review teacher cards'),
@@ -102,12 +136,17 @@ IconData moduleIcon(String module) => switch (module) {
       _ => (key, ''),
     };
 
+/// "Stop payments on the whole platform?"; a name that already ends with "on the platform" doesn't repeat it.
+String supKillQuestion(String name) =>
+    'a2d_kill_q'.tr.replaceAll('{x}', name.replaceAll(' في المنصة', '').replaceAll(' on the platform', ''));
+
 /// The self-learning interval choices (minutes).
 const kSlIntervalChoices = [30, 60, 120, 180, 240, 360, 480, 720, 1440];
 
 String slIntervalText(int m) => m % 60 == 0
-    ? (m == 60 ? t('كل ساعة', 'Every hour') : t('كل ${m ~/ 60} ساعات', 'Every ${m ~/ 60} hours'))
-    : t('كل $m دقيقة', 'Every $m minutes');
+    ? (m == 60 ? t('كل ساعة', 'Every hour') : countText(m ~/ 60,
+            ar1: 'كل ساعة', ar2: 'كل ساعتين', arFew: 'كل {n} ساعات', arMany: 'كل {n} ساعة', en1: 'Every hour', en: 'Every {n} hours'))
+    : t('كل ${appNumber(m)} دقيقة', 'Every $m minutes');
 
 /// The self-learning fields drawn as a time of day: minutes after midnight in the student's zone (CONTRACT C7).
 const _slTimeKeys = {'active_from_min', 'active_to_min', 'quiet_from_min', 'quiet_to_min'};
@@ -119,11 +158,38 @@ TimeOfDay? _timeOfMinutes(dynamic v) {
 }
 
 String moduleChoiceText(String module, String key, String choice) => switch ('$module.$key.$choice') {
+      'games.week_start.sat' => t('السبت', 'Saturday'),
+      'games.week_start.sun' => t('الأحد', 'Sunday'),
+      'games.week_start.mon' => t('الاثنين', 'Monday'),
+      'games.champions_daily_scope.age' => t('من هم في عمره', 'Their own age'),
+      'games.champions_daily_scope.platform' => t('جميع الطلاب', 'Every student'),
       'quran.gender_matching.off' => t('بلا شرط', 'No rule'),
       'quran.gender_matching.same' => t('الجنس نفسه فقط (يُرفض الحجز غير ذلك)', 'Same gender only (other bookings are refused)'),
       'quran.gender_matching.prefer' => t('تفضيل الجنس نفسه (يظهر أولاً)', 'Prefer the same gender (listed first)'),
       _ => choice,
     };
+
+/// The short form of a choice, for the module card's line.
+String moduleChoiceShort(String module, String key, String choice) => switch ('$module.$key.$choice') {
+      'quran.gender_matching.same' => t('الجنس نفسه', 'Same gender'),
+      'quran.gender_matching.prefer' => t('يُفضَّل الجنس نفسه', 'Same preferred'),
+      _ => moduleChoiceText(module, key, choice),
+    };
+
+/// The module's own colours.
+KitTone moduleTone(BuildContext context, String module) {
+  final kit = context.colors.kit;
+  return switch (module) {
+    'store' => kit.accent(AppAccent.pink),
+    'games' => kit.accent(AppAccent.grape),
+    'quran' => kit.accent(AppAccent.mint),
+    'self_learning' => kit.accent(AppAccent.sky),
+    _ => supRoleTone(context),
+  };
+}
+
+/// The feature key that shows or hides a module for students (self-learning has its own `enabled` setting).
+const _moduleFeature = {'store': 'student_tab_store', 'games': 'student_tab_games', 'quran': 'student_tab_quran'};
 
 String countryTabText(String key) => switch (key) {
       'student_tab_store' => t('المتجر', 'Store'),
@@ -137,10 +203,12 @@ String countryTabText(String key) => switch (key) {
 /// Field order per module (unknown keys from the server follow). `review_required` sits right after `teacher_items`.
 const _fieldOrder = {
   'store': ['points_enabled', 'teacher_items', 'review_required', 'download_daily_limit'],
-  'games': ['points_rewards', 'points_daily_cap'],
+  'games': ['points_rewards', 'points_daily_cap', 'coins_daily_cap', 'daily_coins', 'daily_game_id', 'champions', 'champions_daily',
+    'champions_daily_scope', 'champions_weekly', 'week_start', 'champions_top_n', 'champions_min_players', 'ranked_attempts_per_game',
+    'games_per_day_cap', 'srs', 'play_now', 'break_reminders', 'study_minutes', 'break_max_minutes', 'parent_summary'],
   'quran': ['teacher_verification_required', 'content_review_required', 'gender_matching', 'self_log'],
-  'self_learning': ['enabled', 'subject_quran', 'subject_tajweed', 'subject_fiqh', 'subject_nahw', 'interval_minutes', 'daily_limit',
-    'active_from_min', 'active_to_min', 'quiet_from_min', 'quiet_to_min', 'student_can_toggle', 'notify'],
+  'self_learning': ['enabled', 'interval_minutes', 'daily_limit', 'student_can_toggle', 'notify', 'subject_quran', 'subject_tajweed',
+    'subject_fiqh', 'subject_nahw', 'active_from_min', 'active_to_min', 'quiet_from_min', 'quiet_to_min'],
 };
 
 List<ModuleField> orderedFields(ModuleView v) {
@@ -157,12 +225,12 @@ List<ModuleField> orderedFields(ModuleView v) {
 bool sameValues(Map<String, dynamic> a, Map<String, dynamic> b) =>
     a.length == b.length && a.entries.every((e) => b.containsKey(e.key) && b[e.key] == e.value);
 
-String _valueText(String module, ModuleField f, dynamic v) {
-  if (v is bool) return v ? t('مفعّل', 'On') : t('متوقف', 'Off');
+String moduleValueText(String module, ModuleField f, dynamic v) {
+  if (v is bool) return v ? t('يعمل', 'On') : t('متوقف', 'Off');
   if (module == 'self_learning' && _slTimeKeys.contains(f.key) && v is num) return AppTime.clockMinutes(v.toInt());
   if (module == 'self_learning' && f.key == 'interval_minutes' && v is num) return slIntervalText(v.toInt());
-  if (f.type == 'str') return moduleChoiceText(module, f.key, '$v');
-  return '$v';
+  if (f.type == 'str') return moduleChoiceShort(module, f.key, '$v');
+  return v is num ? appNumber(v) : '$v';
 }
 
 // ── the page ─────────────────────────────────────────────────────────────────
@@ -357,7 +425,8 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
         _ => t('كل المنصة', 'The whole platform'),
       };
 
-  Widget _scopeCard(BuildContext context) {
+  /// The country or the organization whose values are on screen (the scope itself is on the hero).
+  Widget? _scopeCard(BuildContext context) {
     final picker = switch (_scopeName) {
       'country' => _countries == null
           ? (_pickerError != null ? ErrorRetry(message: _pickerError!, onRetry: _loadPicker) : const AppListSkeleton(items: 1))
@@ -379,48 +448,58 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
             ),
       _ => null,
     };
-    return AppCard(
-      padding: AppSpace.card,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppTabs(
-          expand: true,
-          index: _scope,
-          onChanged: _pickScope,
-          items: [
-            AppTabItem(t('المنصة', 'Platform'), icon: Icons.public_rounded),
-            AppTabItem(t('دولة', 'Country'), icon: Icons.flag_rounded),
-            AppTabItem(t('مؤسسة', 'Organization'), icon: Icons.apartment_rounded),
-          ],
-        ),
-        AppSpace.gapSm,
-        Text(
-          t('قيم المنصة تسري على الجميع. الدولة أو المؤسسة تغيّر فقط ما تضبطه، وما تتركه تأخذه من المنصة. عند الطالب: المؤسسة أقوى من الدولة.',
-              'Platform values apply everywhere. A country or an organization changes only what it sets and takes the rest from the platform. For a student, the organization wins over the country.'),
-          style: AppType.meta(context),
-        ),
-        if (picker != null) ...[AppSpace.gapSm, picker],
-      ]),
-    );
+    if (picker == null) return null;
+    return SupPanel(children: [
+      picker,
+      Text(
+        t('قيم المنصة تسري على الجميع. الدولة أو المؤسسة تغيّر فقط ما تضبطه، وما تتركه تأخذه من المنصة. عند الطالب: المؤسسة أقوى من الدولة.',
+            'Platform values apply everywhere. A country or an organization changes only what it sets and takes the rest from the platform. For a student, the organization wins over the country.'),
+        style: AppType.meta(context),
+      ),
+    ]);
   }
 
-  /// Under the two Quran flags: the page that verifies and reviews the teachers (without it the flags would hide
-  /// every teacher for good).
-  Widget _quranAdminLink(BuildContext context) => AppActionCard(
-        key: const ValueKey('modules.quran_admin'),
-        icon: Icons.verified_user_rounded,
-        title: t('توثيق ومراجعة معلمي القرآن', 'Verify and review Quran teachers'),
-        subtitle: t('البطاقات بانتظار المراجعة والموثّقة', 'Cards waiting for review, and verified teachers'),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuranAdminPage())),
-      );
+  /// The page that verifies and reviews the Quran teachers (without it the two flags would hide every teacher for
+  /// good), and the one with the self-learning lessons and questions.
+  List<Widget> _links(BuildContext context, String module) {
+    Widget link(String key, String label, Widget Function() page) => AppButton.ghost(
+          key: ValueKey('modules.$key'),
+          size: AppButtonSize.sm,
+          label: label,
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page())),
+        );
+    return switch (module) {
+      'quran' => [link('quran_admin', t('توثيق المعلمين ومراجعتهم', 'Verify and review teachers'), () => const QuranAdminPage())],
+      'self_learning' => [link('sl_admin', t('الدروس والأسئلة', 'Lessons and questions'), () => const SlAdminPage())],
+      _ => const [],
+    };
+  }
 
-  /// Under the self-learning switch: the lessons and questions it delivers.
-  Widget _slAdminLink(BuildContext context) => AppActionCard(
-        key: const ValueKey('modules.sl_admin'),
-        icon: Icons.auto_stories_rounded,
-        title: t('محتوى التعلّم الذاتي', 'Self-learning content'),
-        subtitle: t('الدروس القصيرة وأسئلة المراجعة', 'The short lessons and review questions'),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SlAdminPage())),
-      );
+  /// Whether [module] is on at this scope: self-learning by its own setting, the others by their student tab (the
+  /// platform's feature list, or the country's). Null = no switch at this scope.
+  bool? _moduleOn(String module) {
+    final v = _views[module];
+    if (module == 'self_learning') return v == null ? null : v.shown('enabled', _drafts[module] ?? const {}) == true;
+    final key = _moduleFeature[module];
+    if (key == null) return null;
+    if (_scopeName == 'country') return _tabsDraft == null ? null : !_tabsDraft!.contains(key);
+    if (_scopeName == 'org') return null;
+    final f = _feature(key);
+    return f == null ? null : f['hidden_everywhere'] != true;
+  }
+
+  void _toggleModule(String module, bool on) {
+    if (module == 'self_learning') {
+      setState(() => _drafts[module] = {...?_drafts[module], 'enabled': on});
+      return;
+    }
+    final key = _moduleFeature[module]!;
+    if (_scopeName == 'country') {
+      setState(() => _tabsDraft = on ? [for (final d in _tabsDraft!) if (d != key) d] : [..._tabsDraft!, key]);
+      return;
+    }
+    _setFeature(key, moduleTitle(module).$1, stop: !on);
+  }
 
   // ── the page's tabs (the reference's SupPlatform screen=modules) ──────────
 
@@ -434,6 +513,9 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
 
   /// Bumped after an emergency switch so the Features tab reloads the same list.
   int _featGen = 0;
+
+  /// Bumped by a refresh and by the page's other switches: the hub switches are read again.
+  int _hubsGen = 0;
 
   List<Map<String, dynamic>> get _features => asMapList(_catalog?['items']);
 
@@ -462,23 +544,23 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
         _rev++;
       });
 
-  /// Stops [key] everywhere (typing the confirm word first), or brings it back.
-  Future<void> _kill(_Kill k, bool stop) async {
-    final f = _feature(k.key);
-    if (f == null || _killBusy.contains(k.key)) return;
-    final name = k.title();
+  Future<void> _kill(_Kill k, bool stop) => _setFeature(k.key, k.title(), stop: stop, message: k.desc(), emergency: true);
+
+  /// Hides [key] everywhere ([emergency]: typing the confirm word first), or brings it back.
+  Future<void> _setFeature(String key, String name, {required bool stop, String? message, bool emergency = false}) async {
+    if (_feature(key) == null || _killBusy.contains(key)) return;
     final ok = stop
         ? await showSupConfirm(
             context,
-            title: 'a2d_kill_q'.tr.replaceAll('{x}', name),
-            message: k.desc(),
-            icon: Icons.power_settings_new_rounded,
+            title: supKillQuestion(name),
+            message: message,
+            icon: emergency ? Icons.bolt_rounded : Icons.power_settings_new_rounded,
             danger: true,
-            typeWord: 'a2d_kill_word'.tr,
+            typeWord: emergency ? 'a2d_kill_word'.tr : null,
             confirmLabel: 'a2d_kill_now'.tr,
             consequences: [
               SupConsequence('a2d_kill_c1'.tr, warn: true),
-              SupConsequence('a2d_kill_c2'.tr),
+              SupConsequence('a2d_kill_c2'.tr, warn: true),
               SupConsequence('a2d_kill_c3'.tr),
             ],
           )
@@ -490,12 +572,13 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
             consequences: [SupConsequence('a2d_kill_back_c'.tr)],
           );
     if (!ok || !mounted) return;
-    setState(() => _killBusy.add(k.key));
-    final r = await orgCall(() => ApiClient().put('$_kFeatures/${Uri.encodeComponent(k.key)}', body: {'hidden': stop, 'platforms': null}));
+    setState(() => _killBusy.add(key));
+    final r = await orgCall(() => ApiClient().put('$_kFeatures/${Uri.encodeComponent(key)}', body: {'hidden': stop, 'platforms': null}));
     if (!mounted) return;
-    setState(() => _killBusy.remove(k.key));
+    setState(() => _killBusy.remove(key));
     if (r.ok) {
       _featGen++;
+      _hubsGen++;
       await _loadCatalog();
       showAppNotice(stop ? 'a2d_kill_done'.tr.replaceAll('{x}', name) : 'a2d_kill_back_done'.tr.replaceAll('{x}', name));
     }
@@ -506,29 +589,52 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
     final items = _features;
     final hidden = items.where((f) => f['hidden'] == true).length;
     final stopped = [for (final k in _kKills) if (_feature(k.key)?['hidden_everywhere'] == true) k].length;
+    final running = [for (final m in kModuleKeys) if (_moduleOn(m) ?? _views.containsKey(m)) m].length;
     return SupPage(
-      kicker: '${'a2_modules_kicker'.tr} · $_scopeLabel',
+      kicker: _scope == 0 || _scopeLabel.isEmpty ? 'a2_modules_kicker'.tr : '${'a2_modules_kicker'.tr} · $_scopeLabel',
       headline: 'a2_modules_head'.tr,
       line: 'a2_modules_line'.tr,
       width: AppWidth.content,
       title: t('مفاتيح الوحدات', 'Module switches'),
       onRefresh: _saving ? null : () async {
+        _hubsGen++;
         await Future.wait([_load(), _loadCatalog()]);
       },
       updatedAt: _loadedAt,
       dirty: _dirty,
       actions: [
-        SupHeroButton(
-          label: 'a2d_mod_guide'.tr,
-          icon: Icons.menu_book_rounded,
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeatureGuidePage())),
+        SupSegment<int>(
+          key: const ValueKey('modules.scope'),
+          onHero: true,
+          options: {
+            0: t('المنصة كلها', 'The whole platform'),
+            1: t('دولة', 'Country'),
+            2: t('مؤسسة', 'Organization'),
+          },
+          value: _scope,
+          onChanged: _pickScope,
         ),
+        SupMoreButton(items: [
+          SupMenuItem(
+            label: 'a2d_mod_guide'.tr,
+            icon: Icons.menu_book_rounded,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeatureGuidePage())),
+          ),
+        ]),
       ],
       stats: [
-        AppHeroStat(value: '${kModuleKeys.length}', label: 'a2d_mod_stat_modules'.tr),
-        AppHeroStat(value: _catalog == null ? '—' : '${items.length - hidden}', label: 'a2d_mod_stat_shown'.tr),
-        AppHeroStat(value: _catalog == null ? '—' : '$hidden', label: 'a2d_mod_stat_hidden'.tr),
-        AppHeroStat(value: _catalog == null ? '—' : '$stopped', label: 'a2d_mod_stat_kill'.tr),
+        AppHeroStat(
+            value: _views.isEmpty
+                ? '—'
+                : t('${appNumber(running)} من ${appNumber(kModuleKeys.length)}',
+                    '${appNumber(running)} of ${appNumber(kModuleKeys.length)}'),
+            label: t('وحدات تعمل', 'modules running')),
+        AppHeroStat(value: _catalog == null ? '—' : appNumber(items.length - hidden), label: 'a2d_mod_stat_shown'.tr),
+        AppHeroStat(value: _catalog == null ? '—' : appNumber(hidden), label: 'a2d_mod_stat_hidden'.tr),
+        AppHeroStat(
+            value: _catalog == null ? '—' : appNumber(stopped),
+            label: 'a2d_mod_stat_kill'.tr,
+            delta: _catalog != null && stopped == 0 ? t('كل شيء طبيعي', 'All is normal') : null),
       ],
       tabs: [
         supTab('a2d_mod_tab_modules'.tr, count: _changes),
@@ -552,7 +658,7 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
             : const SizedBox.shrink(),
         _seen.contains(2) ? _killTab(context) : const SizedBox.shrink(),
         _seen.contains(3)
-            ? ListView(padding: SupPage.bodyPadding(context), children: [
+            ? ListView(padding: SupPage.bodyPadding(context, edge: true), children: [
                 AiControlsSection(
                   generation: _featGen,
                   onChanged: _loadCatalog,
@@ -565,7 +671,7 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
   }
 
   Widget _modulesTab(BuildContext context) {
-    final children = <Widget>[_scopeCard(context)];
+    final children = <Widget>[?_scopeCard(context)];
     if (!_ready) {
       children.add(Padding(
         padding: const EdgeInsets.only(top: AppSpace.lg),
@@ -576,19 +682,9 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
         ),
       ));
     } else if (_loading && _views.isEmpty) {
-      children.addAll([AppSpace.gapMd, const AppListSkeleton(items: 3)]);
+      children.addAll([if (children.isNotEmpty) AppSpace.gapMd, const AppListSkeleton(items: 3)]);
     } else {
       final c = _countryRow;
-      if (_scopeName == 'country' && c != null && _tabsDraft != null) {
-        children.addAll([
-          AppSpace.gapMd,
-          CountryTabsCard(
-            countryName: c.name,
-            disabled: _tabsDraft!,
-            onChanged: (d) => setState(() => _tabsDraft = d),
-          ),
-        ]);
-      }
       final cards = <Widget>[];
       for (final m in kModuleKeys) {
         final v = _views[m];
@@ -604,15 +700,36 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
             draft: _drafts[m] ?? const {},
             revision: _rev,
             onChanged: (d) => setState(() => _drafts[m] = d),
-            after: switch (m) {
-              'quran' => {'content_review_required': _quranAdminLink(context)},
-              'self_learning' => {'enabled': _slAdminLink(context)},
-              _ => const <String, Widget>{},
-            },
+            on: _moduleOn(m),
+            onToggle: _saving || _killBusy.contains(_moduleFeature[m]) ? null : (v) => _toggleModule(m, v),
+            links: _links(context, m),
           ));
         }
       }
-      children.addAll([AppSpace.gapMd, SupGrid(stretch: false, min: AppWidth.reading.max, children: cards)]);
+      children.addAll([if (children.isNotEmpty) AppSpace.gapMd, SupGrid(min: AppWidth.reading.max, children: cards)]);
+      // the hub switches are the whole platform's: they have no country or organization layer
+      if (_scopeName == 'platform') {
+        children.addAll([
+          AppSpace.gapLg,
+          HubSwitchesSection(
+            key: ValueKey('modules.hubs.$_hubsGen'),
+            onChanged: () {
+              _featGen++;
+              _loadCatalog();
+            },
+          ),
+        ]);
+      }
+      if (_scopeName == 'country' && c != null && _tabsDraft != null) {
+        children.addAll([
+          AppSpace.gapMd,
+          CountryTabsCard(
+            countryName: c.name,
+            disabled: _tabsDraft!,
+            onChanged: (d) => setState(() => _tabsDraft = d),
+          ),
+        ]);
+      }
     }
     return SupSaveDock(
       bar: _dirty && _ready
@@ -621,7 +738,7 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
       // four cards at most, built at once (a lazy list would leave the country's tab switches unbuilt below a phone's
       // hero)
       child: SingleChildScrollView(
-        padding: SupPage.bodyPadding(context, fab: true),
+        padding: SupPage.bodyPadding(context, fab: true, edge: true),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
       ),
     );
@@ -632,8 +749,14 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
       for (final k in _kKills)
         if (_feature(k.key) case final f?) _killCard(context, k, f),
     ];
-    return ListView(padding: SupPage.bodyPadding(context), children: [
-      SupBanner(tone: SupBannerTone.bad, icon: Icons.warning_amber_rounded, text: 'a2d_kill_banner'.tr),
+    return ListView(padding: SupPage.bodyPadding(context, edge: true), children: [
+      SupBanner(
+        tone: SupBannerTone.bad,
+        icon: Icons.warning_amber_rounded,
+        lead: t('للطوارئ فقط.', 'For emergencies only.'),
+        text: t('يسري الإيقاف فورًا على كل المستخدمين، وتختفي الخدمة من كل التطبيقات حتى تعيدها.',
+            'A stop applies at once to every user, and the service disappears from every app until you bring it back.'),
+      ),
       AppSpace.gapMd,
       if (_catalog == null)
         const AppListSkeleton(items: 2)
@@ -649,50 +772,38 @@ class _AdminModulesPageState extends State<AdminModulesPage> {
     final off = f['hidden_everywhere'] == true;
     final partly = !off && f['hidden'] == true;
     final busy = _killBusy.contains(k.key);
-    final (label, tone) = off
-        ? ('a2d_kill_stopped'.tr, c.kit.error)
-        : partly
-            ? ('a2d_st_partial'.tr, c.kit.warn)
-            : ('a2d_kill_running'.tr, c.kit.ok);
-    return SupPanel(children: [
-      Row(children: [
-        SupGlyph(k.icon, off ? c.kit.error : supRoleTone(context)),
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md - AppSpace.hair),
+      decoration: BoxDecoration(
+        color: off ? c.kit.error.tint : c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.kit.error.color.withValues(alpha: off ? .5 : .28), width: AppBorder.strong),
+      ),
+      child: Row(children: [
+        SupGlyph(Icons.bolt_rounded, c.kit.error),
         AppSpace.gapSm,
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
             Text(k.title(), style: AppType.bodyStrong(context)),
-            const SizedBox(height: AppSpace.xxs / 2),
             Text(k.desc(), style: AppType.meta(context)),
+            if (off || partly) ...[
+              const SizedBox(height: AppSpace.xxs),
+              SupStatusDot(label: off ? 'a2d_kill_stopped'.tr : 'a2d_st_partial'.tr, tone: off ? c.kit.error : c.kit.warn),
+            ],
           ]),
         ),
+        AppSpace.gapSm,
+        // on = stopped: the switch itself is the alarm
+        AppSwitch(
+          key: ValueKey('modules.kill.${k.key}'),
+          value: off,
+          activeColor: c.kit.error.color,
+          inactiveColor: c.kit.error.color.withValues(alpha: .35),
+          semanticLabel: '${'a2d_kill_stop'.tr}: ${k.title()}',
+          onChanged: busy ? null : (v) => _kill(k, v),
+        ),
       ]),
-      Wrap(
-        spacing: AppSpace.sm,
-        runSpacing: AppSpace.xs,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          SupStatusDot(label: label, tone: tone),
-          off
-              ? AppButton.secondary(
-                  key: ValueKey('modules.kill.${k.key}'),
-                  label: 'a2d_kill_back'.tr,
-                  icon: Icons.play_arrow_rounded,
-                  size: AppButtonSize.sm,
-                  busy: busy,
-                  onPressed: busy ? null : () => _kill(k, false),
-                )
-              : AppButton.danger(
-                  key: ValueKey('modules.kill.${k.key}'),
-                  label: 'a2d_kill_stop'.tr,
-                  icon: Icons.power_settings_new_rounded,
-                  size: AppButtonSize.sm,
-                  busy: busy,
-                  onPressed: busy ? null : () => _kill(k, true),
-                ),
-        ],
-      ),
-    ]);
+    );
   }
 }
 
@@ -701,10 +812,9 @@ const _kFeatures = '/api/v1/admin/features';
 
 /// One emergency switch: a kill-switch key of the feature catalog with its name and what stopping it does.
 class _Kill {
-  const _Kill(this.key, this.icon, this._name, this._desc);
+  const _Kill(this.key, this._name, this._desc);
 
   final String key;
-  final IconData icon;
   final String _name, _desc;
 
   String title() => _name.tr;
@@ -712,29 +822,29 @@ class _Kill {
 }
 
 const _kKills = [
-  _Kill('register', Icons.person_add_alt_1_rounded, 'a2d_kill_register', 'a2d_kill_register_d'),
-  _Kill('payments', Icons.payments_rounded, 'a2d_kill_payments', 'a2d_kill_payments_d'),
-  _Kill('live_sessions', Icons.videocam_rounded, 'a2d_kill_live', 'a2d_kill_live_d'),
-  _Kill('chat', Icons.chat_bubble_outline_rounded, 'a2d_kill_chat', 'a2d_kill_chat_d'),
+  _Kill('register', 'a2d_kill_register', 'a2d_kill_register_d'),
+  _Kill('payments', 'a2d_kill_payments', 'a2d_kill_payments_d'),
+  _Kill('live_sessions', 'a2d_kill_live', 'a2d_kill_live_d'),
+  _Kill('chat', 'a2d_kill_chat', 'a2d_kill_chat_d'),
 ];
 
 // ── one module ───────────────────────────────────────────────────────────────
 
-class ModuleSettingsCard extends StatelessWidget {
+/// One module (`.pl-mod`): its tile, name and line, the switch of the whole module, then one line per setting (its
+/// value and where it comes from). A line opens its editor in a sheet. Over plain values; the page holds the draft.
+class ModuleSettingsCard extends StatefulWidget {
   const ModuleSettingsCard({
     super.key,
     required this.view,
     required this.draft,
     required this.onChanged,
     this.revision = 0,
-    this.after = const {},
+    this.on,
+    this.onToggle,
+    this.links = const [],
   });
 
   final ModuleView view;
-
-  /// A widget drawn right under a field's row (by key), e.g. the link to the Quran teachers page under the
-  /// verification / review flags.
-  final Map<String, Widget> after;
 
   /// This scope's edited values (a key missing = inherited).
   final Map<String, dynamic> draft;
@@ -743,50 +853,183 @@ class ModuleSettingsCard extends StatelessWidget {
   /// Bumped by the page on a load / save so the number fields take the new values.
   final int revision;
 
+  /// Whether the module itself is on at this scope; null = it has no switch here.
+  final bool? on;
+  final ValueChanged<bool>? onToggle;
+
+  /// Links to the pages that manage the module's content, at the card's foot.
+  final List<Widget> links;
+
+  /// The lines shown before "all settings".
+  static const int lines = 4;
+
+  @override
+  State<ModuleSettingsCard> createState() => _ModuleSettingsCardState();
+}
+
+class _ModuleSettingsCardState extends State<ModuleSettingsCard> {
+  bool _all = false;
+
+  void _edit(ModuleField f) {
+    var draft = widget.draft;
+    final (title, _) = moduleFieldText(widget.view.module, f.key);
+    showAppSheet<void>(
+      context,
+      (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SupSheet(
+          title: title,
+          subtitle: moduleTitle(widget.view.module).$1,
+          footer: [AppButton.primary(label: t('تم', 'Done'), icon: Icons.check_rounded, onPressed: () => Navigator.pop(ctx))],
+          children: [
+            ModuleFieldEditor(
+              view: widget.view,
+              draft: draft,
+              field: f,
+              revision: widget.revision,
+              onChanged: (d) {
+                set(() => draft = d);
+                widget.onChanged(d);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final view = widget.view;
+    final (title, desc) = moduleTitle(view.module);
+    final off = widget.on == false;
+    // the self-learning switch is the card's own
+    final fields = [for (final f in orderedFields(view)) if (!(view.module == 'self_learning' && f.key == 'enabled')) f];
+    final shown = _all ? fields : fields.take(ModuleSettingsCard.lines).toList();
+    final more = fields.length > ModuleSettingsCard.lines;
+    final overrides = view.scope == 'platform' ? view.overrideCount : 0;
+    return Container(
+      padding: const EdgeInsets.all(SupPanel.pad - AppSpace.xxs),
+      decoration: BoxDecoration(
+        color: off ? Color.alphaBlend(c.kit.well.withValues(alpha: .6), c.cardBg) : c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.cardWide),
+        border: Border.all(color: c.divider, width: AppBorder.strong),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          SupGlyph(moduleIcon(view.module), moduleTone(context, view.module)),
+          AppSpace.gapSm,
+          Expanded(
+            child: Opacity(
+              opacity: off ? .7 : 1,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(title, style: AppType.bodyStrong(context)),
+                if (desc.isNotEmpty) Text(desc, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              ]),
+            ),
+          ),
+          if (widget.on != null) ...[
+            AppSpace.gapSm,
+            AppSwitch(
+              key: ValueKey('modules.on.${view.module}'),
+              value: widget.on!,
+              semanticLabel: title,
+              onChanged: widget.onToggle,
+            ),
+          ],
+        ]),
+        AppSpace.gapSm,
+        Divider(height: AppBorder.hairline, color: c.divider),
+        const SizedBox(height: AppSpace.xxs),
+        for (final f in shown) _line(context, f, off),
+        if (more || widget.links.isNotEmpty || overrides > 0)
+          Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (more)
+              AppButton.ghost(
+                key: ValueKey('modules.all.${view.module}'),
+                size: AppButtonSize.sm,
+                label: _all
+                    ? t('عرض أقل', 'Show less')
+                    : t('كل الإعدادات (${appNumber(fields.length)})', 'All settings (${appNumber(fields.length)})'),
+                onPressed: () => setState(() => _all = !_all),
+              ),
+            ...widget.links,
+            if (overrides > 0) SupTag(t('${appNumber(overrides)} استثناء', '${appNumber(overrides)} overrides')),
+          ]),
+      ]),
+    );
+  }
+
+  Widget _line(BuildContext context, ModuleField f, bool off) {
+    final c = context.colors;
+    final view = widget.view;
+    final (title, _) = moduleFieldText(view.module, f.key);
+    final source = view.sourceOf(f.key, widget.draft);
+    final value = moduleValueText(view.module, f, view.shown(f.key, widget.draft));
+    final tag = switch (source) {
+      ModuleSource.here => t('مضبوط هنا', 'Set here'),
+      ModuleSource.platform => t('من المنصة', 'From the platform'),
+      ModuleSource.defaults => t('الافتراضي', 'Default'),
+    };
+    return Semantics(
+      button: true,
+      label: '$title: $value. $tag',
+      excludeSemantics: true,
+      child: InkWell(
+        key: ValueKey('modules.${view.module}.${f.key}'),
+        borderRadius: AppRadius.controlAll,
+        onTap: () => _edit(f),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.sm),
+          child: Opacity(
+            opacity: off ? .75 : 1,
+            child: Row(children: [
+              Expanded(flex: 3, child: Text(title, style: AppType.label(context).copyWith(color: c.textMedium))),
+              AppSpace.gapXs,
+              Flexible(
+                flex: 2,
+                child: Text(value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+              ),
+              AppSpace.gapXs,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AppWidth.chip - AppSpace.lg),
+                child: SupTag(tag, tone: source == ModuleSource.here ? supRoleTone(context) : null),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The editor of one setting: its input with the plain explanation, where the value comes from and "use inherited".
+class ModuleFieldEditor extends StatelessWidget {
+  const ModuleFieldEditor({
+    super.key,
+    required this.view,
+    required this.draft,
+    required this.field,
+    required this.onChanged,
+    this.revision = 0,
+  });
+
+  final ModuleView view;
+  final Map<String, dynamic> draft;
+  final ModuleField field;
+  final ValueChanged<Map<String, dynamic>> onChanged;
+  final int revision;
+
   void _set(String key, dynamic v) => onChanged({...draft, key: v});
 
   void _inherit(String key) => onChanged({...draft}..remove(key));
 
   @override
-  Widget build(BuildContext context) {
-    final (title, desc) = moduleTitle(view.module);
-    final fields = orderedFields(view);
-    final rows = <Widget>[];
-    for (final f in fields) {
-      if (rows.isNotEmpty) rows.add(Divider(height: AppSpace.md, color: context.colors.divider));
-      final indented = view.module == 'store' && f.key == 'review_required';
-      final row = _field(context, f);
-      rows.add(indented
-          ? Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.lg), child: row)
-          : row);
-      final extra = after[f.key];
-      if (extra != null) rows.addAll([AppSpace.gapSm, extra]);
-    }
-    return AppCard(
-      padding: AppSpace.card,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          SupGlyph(moduleIcon(view.module), supRoleTone(context)),
-          AppSpace.gapSm,
-          Expanded(child: Text(title, style: AppType.section(context))),
-          if (view.scope == 'platform' && view.overrideCount > 0)
-            Flexible(
-              child: AppStatusBadge(
-                label: t('${view.overrideCount} استثناء', '${view.overrideCount} overrides'),
-                tone: AppTone.info,
-                dense: true,
-              ),
-            ),
-        ]),
-        if (desc.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xxs),
-          Text(desc, style: AppType.meta(context)),
-        ],
-        AppSpace.gapSm,
-        ...rows,
-      ]),
-    );
-  }
+  Widget build(BuildContext context) => _field(context, field);
 
   Widget _field(BuildContext context, ModuleField f) {
     final (title, help) = moduleFieldText(view.module, f.key);
@@ -801,14 +1044,14 @@ class ModuleSettingsCard extends StatelessWidget {
       input = _intervalField(context, f, title, help, shown);
     } else if (f.type == 'bool') {
       input = AppSwitchTile(
-        key: ValueKey('modules.$id'),
+        key: ValueKey('modules.edit.$id'),
         title: title,
         subtitle: help.isEmpty ? null : help,
         value: shown == true,
         onChanged: (v) => _set(f.key, v),
       );
     } else if (f.type == 'int') {
-      input = AppNumberField(
+      input = AppNumberField.plain(
         key: ValueKey('modules.$id.${view.scope}.${view.scopeKey}.$revision'),
         initialValue: shown is num ? shown : null,
         label: title,
@@ -822,7 +1065,7 @@ class ModuleSettingsCard extends StatelessWidget {
       final choices = f.choices.isEmpty ? ['$shown'] : f.choices;
       input = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AppDropdown<String>(
-          key: ValueKey('modules.$id'),
+          key: ValueKey('modules.edit.$id'),
           value: choices.contains('$shown') ? '$shown' : null,
           decoration: InputDecoration(labelText: title),
           items: [
@@ -849,14 +1092,14 @@ class ModuleSettingsCard extends StatelessWidget {
         key: ValueKey('modules.$id.source'),
         source: source,
         scope: view.scope,
-        inheritedText: _valueText(view.module, f, view.inherited(f.key)),
+        inheritedText: moduleValueText(view.module, f, view.inherited(f.key)),
         onInherit: source == ModuleSource.here ? () => _inherit(f.key) : null,
       ),
     ]);
   }
 }
 
-extension on ModuleSettingsCard {
+extension on ModuleFieldEditor {
   Widget _help(BuildContext context, String help) =>
       help.isEmpty ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Text(help, style: AppType.meta(context)));
 
@@ -868,7 +1111,7 @@ extension on ModuleSettingsCard {
         Expanded(child: Text(title, style: AppType.bodyStrong(context))),
         const SizedBox(width: AppSpace.xs),
         AppButton.secondary(
-          key: ValueKey('modules.${view.module}.${f.key}'),
+          key: ValueKey('modules.edit.${view.module}.${f.key}'),
           label: v == null ? t('اختر الوقت', 'Pick a time') : AppTime.clockMinutes(v.hour * 60 + v.minute),
           icon: Icons.schedule_rounded,
           size: AppButtonSize.sm,
@@ -895,7 +1138,7 @@ extension on ModuleSettingsCard {
     final choices = [...kSlIntervalChoices, if (cur != null && !kSlIntervalChoices.contains(cur)) cur]..sort();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppDropdown<int>(
-        key: ValueKey('modules.${view.module}.${f.key}'),
+        key: ValueKey('modules.edit.${view.module}.${f.key}'),
         value: cur,
         decoration: InputDecoration(labelText: title),
         items: [for (final m in choices) DropdownMenuItem(value: m, child: Text(slIntervalText(m)))],
@@ -939,7 +1182,7 @@ class ModuleSourceLine extends StatelessWidget {
         if (onInherit != null)
           AppButton.ghost(
             label: t('استخدم $back ($inheritedText)', 'Use $back ($inheritedText)'),
-            icon: Icons.undo_rounded,
+            icon: DirIcons.undo,
             size: AppButtonSize.sm,
             onPressed: onInherit,
           ),

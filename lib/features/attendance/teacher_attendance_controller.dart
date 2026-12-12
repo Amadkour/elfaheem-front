@@ -16,6 +16,17 @@ import 'package:flutter_education_app/features/attendance/attendance_location.da
 import 'package:flutter_education_app/features/attendance/attendance_models.dart';
 import 'package:flutter_education_app/features/attendance/attendance_repository.dart';
 import 'package:flutter_education_app/features/attendance/relay_host_provider.dart';
+import 'package:flutter_education_app/features/home/student/models.dart' show sessionInstantUtc;
+
+/// One student who checked in. [at] and [via] ('code' | 'qr' | 'relay' | 'manual') only when the server sends them.
+class AttArrival {
+  const AttArrival({required this.id, required this.name, this.imageUrl, this.at, this.via});
+
+  final int id;
+  final String name;
+  final String? imageUrl, via;
+  final DateTime? at;
+}
 
 class TeacherAttendanceController extends ChangeNotifier {
   TeacherAttendanceController._();
@@ -64,6 +75,14 @@ class TeacherAttendanceController extends ChangeNotifier {
   static const radiusOptions = [50, 100, 200, 500];
   static const methods = ['code', 'witnesses', 'both'];
 
+  /// The course of the running lesson (its page opened it): the roster is read with it. Null: only the count.
+  int? courseId;
+
+  /// How many students the lesson expects, and who checked in, the latest first.
+  int? expected;
+  List<AttArrival> arrivals = const [];
+  int _rosterAt = -1;
+
   // ── running state ───────────────────────────────────────────────────────
   TeacherWindow? window;
   TeacherCode? code;
@@ -110,12 +129,16 @@ class TeacherAttendanceController extends ChangeNotifier {
   bool get usesWitnesses => method != 'code';
 
   /// Prepare a fresh setup for [id] (does nothing while another window is running).
-  void prepare(int id, RelayHostProvider? h, {String? title}) {
+  void prepare(int id, RelayHostProvider? h, {String? title, int? course}) {
     host = h ?? host;
     if (title != null && !(isOpen && sessionId != id)) lessonTitle = title;
     if (isOpen && sessionId != id) return;
     if (window == null || closed) {
       sessionId = id;
+      courseId = course;
+      expected = null;
+      arrivals = const [];
+      _rosterAt = -1;
       window = null;
       code = null;
       closed = false;
@@ -312,6 +335,7 @@ class TeacherAttendanceController extends ChangeNotifier {
       code = c;
       secondsLeft = c.secondsLeft;
       _sinceSync = 0;
+      if (_rosterAt != c.presentCount) unawaited(_syncRoster(c.presentCount));
       if (!c.isOpen && !closed) {
         closed = true;
         closingLeft = graceSeconds;
@@ -319,6 +343,38 @@ class TeacherAttendanceController extends ChangeNotifier {
       }
     } on ApiException catch (e) {
       error = e.message; // a short network blip must not blank the screen
+    }
+  }
+
+  /// Who checked in, read again only when the count moved. Never an error on the screen: the count stays.
+  Future<void> _syncRoster(int count) async {
+    final cid = courseId, sid = sessionId;
+    if (cid == null || sid == null) return;
+    _rosterAt = count;
+    try {
+      final r = await ApiClient().get('/api/v1/course-profile/$cid/sessions/$sid/attendance');
+      if (r is! Map || sid != sessionId) return;
+      final before = {for (final (i, a) in arrivals.indexed) a.id: i};
+      final rows = [
+        for (final s in (r['students'] as List? ?? const []).whereType<Map>())
+          if (s['present'] == true && s['user'] is Map)
+            AttArrival(
+              id: ((s['user'] as Map)['id'] as num?)?.toInt() ?? 0,
+              name: '${(s['user'] as Map)['name'] ?? ''}',
+              imageUrl: (s['user'] as Map)['image_url']?.toString(),
+              at: sessionInstantUtc(s['checked_at']),
+              via: s['via']?.toString() ?? (s['manual'] == true ? 'manual' : null),
+            ),
+      ];
+      // the newest on top: by the server's time, else the ones this screen had not seen yet
+      rows.sort((a, b) => a.at != null && b.at != null
+          ? b.at!.compareTo(a.at!)
+          : (before[a.id] ?? -1).compareTo(before[b.id] ?? -1));
+      arrivals = rows;
+      expected = (r['students'] as List? ?? const []).length;
+      notifyListeners();
+    } catch (_) {
+      _rosterAt = -1;
     }
   }
 

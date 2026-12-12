@@ -7,10 +7,12 @@
 // Students who already hold this certificate are skipped unless "send again" is switched on.
 library;
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show toast, showAdminSheet, SheetHeader;
 
 import 'package:flutter_education_app/design/app_switch.dart';
@@ -23,7 +25,7 @@ import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton;
 
 Future<void> showCertificatesSheet(BuildContext context, DataLabProvider p) =>
-    showAdminSheet(context, (_) => _CertSheet(p: p));
+    showAdminSheet(context, (_) => T2Scope(child: _CertSheet(p: p)));
 
 class _CertSheet extends StatefulWidget {
   const _CertSheet({required this.p});
@@ -174,7 +176,7 @@ class _CertSheetState extends State<_CertSheet> {
               ]),
               const SizedBox(height: AppSpace.sm),
               Row(children: [
-                Expanded(child: Text('${'dl_cert_pass_mark'.tr}: ${_mark.round()}%', style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark))),
+                Expanded(child: Text('${'dl_cert_pass_mark'.tr}: ${appPercent(_mark.round())}', style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark))),
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   tooltip: AppConfig.lang == 'ar' ? 'إنقاص' : 'Decrease',
@@ -193,8 +195,8 @@ class _CertSheetState extends State<_CertSheet> {
                 min: 0,
                 max: 100,
                 divisions: 100,
-                activeColor: c.primary,
-                label: '${_mark.round()}%',
+                activeColor: dlTone(context),
+                label: appPercent(_mark.round()),
                 onChanged: (v) => setState(() => _mark = v),
                 onChangeEnd: (_) => _check(),
               ),
@@ -207,7 +209,7 @@ class _CertSheetState extends State<_CertSheet> {
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(color: c.success.withValues(alpha: 0.12), shape: BoxShape.circle),
-                    child: Center(child: Text('$eligible', style: AppType.pageTitle(context).copyWith(color: c.success))),
+                    child: Center(child: Text(appNumber(eligible), style: AppType.pageTitle(context).copyWith(color: c.success))),
                   ),
                   const SizedBox(width: AppSpace.sm),
                   Expanded(

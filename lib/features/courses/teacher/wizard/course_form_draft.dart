@@ -72,6 +72,9 @@ class CourseFormDraft extends ChangeNotifier {
 
   /// Edit-mode publish/draft status, and the course's content status (in_progress / completed).
   late bool isPublished;
+
+  /// Create mode: publish with the last step's button (off: it is kept as a draft).
+  bool publishNew = true;
   bool statusLoading = false;
   late CourseStatus progressStatus;
   bool progressStatusLoading = false;
@@ -99,6 +102,9 @@ class CourseFormDraft extends ChangeNotifier {
     final oldDays = c.discountDays;
     return titleAr.text.trim() != (c.titleAr ?? '') ||
         titleEn.text.trim() != (c.titleEn ?? '') ||
+        descAr.text.trim() != (c.descriptionAr ?? '').trim() ||
+        descEn.text.trim() != (c.descriptionEn ?? '').trim() ||
+        isPrivate != c.isPrivate ||
         newPrice != oldYearly ||
         newMonthly != c.priceMonthly ||
         newSixMonths != c.priceSixMonths ||

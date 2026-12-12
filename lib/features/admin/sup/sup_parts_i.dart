@@ -16,17 +16,18 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:intl/intl.dart' show NumberFormat;
+
+import 'sup_parts_fin.dart' show FinSquare;
 
 /// An amount with two decimals and separators ("1,262.60").
-String supAmount(num v) => NumberFormat('#,##0.00', 'en').format(v);
+String supAmount(num v) => appNumber(v, decimals: 2, fixed: true);
 
 /// A rate: 15 → "15", 2.4 → "2.4".
 String supRate(num? v) {
   if (v == null) return '—';
-  final d = v.toDouble();
-  return d.truncateToDouble() == d ? d.toStringAsFixed(0) : NumberFormat('0.##', 'en').format(d);
+  return appNumber(v, decimals: 2);
 }
 
 /// One rate of the platform: the tinted glyph, the title and an edit button on one row, the big value, one line.
@@ -68,7 +69,7 @@ class SupRateCard extends StatelessWidget {
             child: Text(title,
                 maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
           ),
-          if (onEdit != null) AppIconButton(icon: Icons.edit_outlined, tooltip: '${'a2i_edit'.tr} $title', onPressed: onEdit),
+          if (onEdit != null) FinSquare(icon: Icons.edit_outlined, tooltip: '${'a2i_edit'.tr} $title', onTap: onEdit),
         ]),
         AppSpace.gapSm,
         Row(children: [
@@ -76,7 +77,6 @@ class SupRateCard extends StatelessWidget {
             child: Text(value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                textDirection: TextDirection.ltr,
                 style: AppType.figureLarge(context).copyWith(color: c.textDark)),
           ),
           if (badge != null) ...[AppSpace.gapXs, badge!],
@@ -106,8 +106,7 @@ class SupInkCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpace.lg - AppSpace.xxs),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.cardWide),
-        // the page hero's own gradient, so the card reads as a piece of the hero
-        gradient: c.heroGradient,
+        gradient: supInkGradient(context),
         boxShadow: AppElevation.of(context, 2),
       ),
       child: DefaultTextStyle.merge(
@@ -148,7 +147,6 @@ class SupCalcRow extends StatelessWidget {
         ),
         AppSpace.gapSm,
         Text(value,
-            textDirection: TextDirection.ltr,
             style: total
                 ? AppType.figure(context).copyWith(color: tone ?? c.onHero)
                 : AppType.bodyStrong(context).copyWith(color: c.onHero)),
@@ -194,7 +192,7 @@ class SupCountTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.kit.well,
         borderRadius: BorderRadius.circular(AppRadius.tile),
-        border: Border.all(color: c.divider, width: AppBorder.hairline),
+        border: Border.all(color: c.kit.line, width: AppBorder.hairline),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.figure(context).copyWith(color: tone ?? c.textDark)),
@@ -329,4 +327,16 @@ class FeeExample {
       gateway: _r(price * gatewayPercent / 100 + gatewayFixed),
     );
   }
+}
+
+/// The dark cards' gradient: the page hero's own colour with its warm corner light, so a card reads as a piece of it.
+LinearGradient supInkGradient(BuildContext context) {
+  final k = context.colors.kit;
+  final end = k.role(AppRoleAccent.superAdmin).heroEnd;
+  return LinearGradient(
+    begin: AlignmentDirectional.topStart,
+    end: AlignmentDirectional.bottomEnd,
+    colors: [Color.alphaBlend(k.warmOnDark.withValues(alpha: .34), end), end, end],
+    stops: const [0, .5, 1],
+  );
 }

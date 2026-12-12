@@ -25,7 +25,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp, AppReveal, AppTilt;
 
@@ -68,6 +70,24 @@ String _dayTitle(DateTime day, DateTime today) {
 
 String _dayDate(DateTime day, {String pattern = 'd MMMM'}) =>
     AppTime.date(AppTime.fromZone(DateTime(day.year, day.month, day.day, 12)), pattern: pattern);
+
+/// The teacher's schedule (Tea2Schedule) colours by kind: the role's own for classes, sky for meetings, sun for exams,
+/// green for weekly appointments. Null everywhere else (the platform's kind colours).
+KitTone? calTeacherTone(BuildContext context, CalEvent e) => switch (e.source) {
+      _ when AppAreaScope.roleOf(context) != AppRoleAccent.teacher => null,
+      'exam' => context.colors.kit.accent(AppAccent.sun),
+      'meeting' => context.colors.kit.accent(AppAccent.sky),
+      'course_weekly' => context.colors.kit.ok,
+      _ => AppAreaScope.of(context).tone,
+    };
+
+/// The selected day's fill: the teacher's accent on their schedule, the primary elsewhere.
+Color calPickFill(BuildContext context) =>
+    AppAreaScope.roleOf(context) == AppRoleAccent.teacher ? AppAreaScope.of(context).a : context.colors.primaryFill;
+
+/// The tint of the days on screen.
+Color calRangeTint(BuildContext context) =>
+    AppAreaScope.roleOf(context) == AppRoleAccent.teacher ? AppAreaScope.of(context).tone.tint : context.colors.blockSky;
 
 /// The tint of an event kind on cards: stronger in dark mode, where a light tint would vanish.
 Color calTint(ThemeConfigProvider c, Color base, [double light = 0.10]) => base.withValues(alpha: c.isDark ? light * 2.0 : light);
@@ -320,6 +340,7 @@ class CalFilterPanel extends StatelessWidget {
     required this.onCat,
     this.orgs = const [],
     this.onOrg,
+    this.cats = true,
   });
 
   final Map<CalCat, int> counts;
@@ -327,6 +348,9 @@ class CalFilterPanel extends StatelessWidget {
   final ValueChanged<CalCat> onCat;
   final List<CalOrgOption> orgs;
   final ValueChanged<int>? onOrg;
+
+  /// The kinds' rows (a student's page draws them as its own card of switches).
+  final bool cats;
 
   @override
   Widget build(BuildContext context) {
@@ -365,7 +389,8 @@ class CalFilterPanel extends StatelessWidget {
         );
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      _SideTitle(t('عرض', 'Show')),
+      if (cats) _SideTitle(t('عرض', 'Show')),
+      if (cats)
       for (final k in CalCat.values)
         row(
           key: ValueKey('cal.filter.${k.name}'),
@@ -466,7 +491,7 @@ class CalMonthPicker extends StatelessWidget {
               height: cell + (roomy ? AppSpace.xs - 2 : AppSpace.xxs),
               decoration: BoxDecoration(
                 // the main view's range: the schedule's sky band
-                color: inRange && !isSel ? c.blockSky : null,
+                color: inRange && !isSel ? calRangeTint(context) : null,
               ),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Container(
@@ -474,12 +499,12 @@ class CalMonthPicker extends StatelessWidget {
                   height: cell - (roomy ? AppSpace.sm : AppSpace.xs - 2),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: isSel ? c.primaryFill : (paused ? calTint(c, c.warning, 0.14) : null),
+                    color: isSel ? calPickFill(context) : (paused ? calTint(c, c.warning, 0.14) : null),
                     shape: BoxShape.circle,
-                    border: isToday && !isSel ? Border.all(color: c.primary, width: AppBorder.strong) : null,
+                    border: isToday && !isSel ? Border.all(color: calPickFill(context), width: AppBorder.strong) : null,
                   ),
                   child: Text(
-                    '${d.day}',
+                    appDigits('${d.day}'),
                     maxLines: 1,
                     style: (roomy ? AppType.row(context) : AppType.meta(context))
                         .copyWith(fontWeight: isToday || isSel ? FontWeight.w600 : FontWeight.w500, color: fg, fontFeatures: const [FontFeature.tabularFigures()]),
@@ -572,7 +597,7 @@ class CalWeekStrip extends StatelessWidget {
                   margin: const EdgeInsets.symmetric(horizontal: AppSpace.xxs / 2),
                   padding: const EdgeInsets.symmetric(vertical: AppSpace.xs - 2),
                   decoration: BoxDecoration(
-                    color: d == selected ? c.primaryFill : c.primaryFill.withValues(alpha: 0),
+                    color: d == selected ? calPickFill(context) : calPickFill(context).withValues(alpha: 0),
                     borderRadius: AppRadius.controlAll,
                   ),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -584,7 +609,7 @@ class CalWeekStrip extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpace.xxs / 2),
                     Text(
-                      '${d.day}',
+                      appDigits('${d.day}'),
                       style: AppType.figure(context).copyWith(color: d == selected ? c.onHero : (d == today ? appInk(context, c.primary) : c.textDark), fontFeatures: const [FontFeature.tabularFigures()]),
                     ),
                     const SizedBox(height: AppSpace.xxs - 1),
@@ -1486,7 +1511,7 @@ class CalEventSheet extends StatelessWidget {
                   ),
                 ],
                 if (ch.canEdit && onUndo != null)
-                  _MiniAction(label: t('إلغاء التغيير', 'Undo the change'), icon: Icons.undo_rounded, color: c.textMedium, outline: true, onTap: onUndo!),
+                  _MiniAction(label: t('إلغاء التغيير', 'Undo the change'), icon: DirIcons.undo, color: c.textMedium, outline: true, onTap: onUndo!),
               ]),
             ]),
           ),
@@ -1624,7 +1649,7 @@ class AppCountBadgePill extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: AppSpace.lg),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs - 1, vertical: AppSpace.xxs / 2),
       decoration: BoxDecoration(color: calTint(c, c.primaryFill, 0.12), borderRadius: BorderRadius.circular(AppRadius.pill)),
-      child: Text(count > 99 ? '99+' : '$count',
+      child: Text(appDigits(count > 99 ? '99+' : '$count'),
           textAlign: TextAlign.center,
           style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: appInk(context, c.primary), fontFeatures: const [FontFeature.tabularFigures()])),
     );

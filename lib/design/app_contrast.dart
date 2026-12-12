@@ -22,6 +22,9 @@ import 'package:flutter/painting.dart';
 /// WCAG AA for normal-size text.
 const double kWcagAaText = 4.5;
 
+/// WCAG 1.4.11: a drawn part that carries meaning (a ring, an icon) but no text.
+const double kWcagNonText = 3;
+
 double _channel(double v) =>
     v <= 0.04045 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
 

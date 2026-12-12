@@ -44,9 +44,9 @@ void main() {
         return const SizedBox();
       }),
     ));
-    expect(seen.kit.area(AppArea.learn).tint, kKitPaletteDefaults.areas['learn']!.tint);
+    expect(seen.kit.area(AppArea.learn).tint, kKitPaletteDefaults.areas['home']!.tint);
     theme.isDark = true;
-    expect(theme.kit.area(AppArea.learn).tint, kKitPaletteDefaults.areas['learn']!.tintDark);
+    expect(theme.kit.area(AppArea.learn).tint, kKitPaletteDefaults.areas['home']!.tintDark);
     expect(theme.kit.well, theme.inputBg);
     theme.isDark = false;
     expect(theme.kit.well, kKitPaletteDefaults.brand.well);

@@ -212,6 +212,37 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
     }
   }
 
+  /// A short list of choices reads as chips and takes the whole row (see [_fieldWidget]).
+  static bool _isChips(Map<String, dynamic> f) => f['type'] == 'select' && ((f['options'] as List?)?.length ?? 0) <= 4;
+
+  /// The form's fields: two inputs side by side on a wide screen (Pa2More `.ln-row`), chips on a row of their own.
+  List<Widget> _fieldRows(List<Map<String, dynamic>> fields) {
+    if (!paWide(context)) return [for (final f in fields) _fieldWidget(f)];
+    final out = <Widget>[];
+    final pending = <Map<String, dynamic>>[];
+    void flush() {
+      for (var i = 0; i < pending.length; i += 2) {
+        out.add(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: _fieldWidget(pending[i])),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(child: i + 1 < pending.length ? _fieldWidget(pending[i + 1]) : const SizedBox.shrink()),
+        ]));
+      }
+      pending.clear();
+    }
+
+    for (final f in fields) {
+      if (_isChips(f)) {
+        flush();
+        out.add(_fieldWidget(f));
+      } else {
+        pending.add(f);
+      }
+    }
+    flush();
+    return out;
+  }
+
   // known option values get a translation, anything else is shown as typed
   String _optionLabel(String o) {
     final k = 'pl_opt_$o';
@@ -252,9 +283,12 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
     );
     final form = AppCard(
       title: 'pa_link_child'.tr,
-      action: AppStatusBadge(
-        label: advanced ? 'pa_link_needs_review'.tr : (p.mode == 'external' ? 'pa_link_verified'.tr : 'pa_link_direct'.tr),
-        tone: advanced ? AppTone.warning : AppTone.success,
+      action: Flexible(
+        flex: 0,
+        child: AppStatusBadge(
+          label: advanced ? 'pa_link_needs_review'.tr : (p.mode == 'external' ? 'pa_link_verified'.tr : 'pa_link_direct'.tr),
+          tone: advanced ? AppTone.warning : AppTone.success,
+        ),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _title('pl_student_code'.tr, true),
@@ -289,7 +323,7 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
         const SizedBox(height: AppSpace.xxs),
         Text('pa_code_rules'.tr, style: AppType.meta(context)),
         const SizedBox(height: AppSpace.md),
-        for (final f in p.fields) _fieldWidget(f),
+        ..._fieldRows(p.fields),
         if (advanced && p.documents.isNotEmpty) ...[
           Text('pl_documents'.tr, style: AppType.tileTitle(context)),
           const SizedBox(height: AppSpace.xs),
@@ -299,7 +333,7 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
         AppButton.primary(
           key: const ValueKey('pa.link.submit'),
           label: advanced ? 'pl_submit_request'.tr : 'pa_link_now'.tr,
-          icon: Icons.link_rounded,
+          glyph: 'link',
           busy: p.isLoading,
           expand: true,
           onPressed: p.isLoading ? null : () => _submit(p),
@@ -355,7 +389,7 @@ class _ParentLinkPageState extends State<ParentLinkPage> {
     // status, the admin's note in red, "Cancel the request" as a red link
     final requests = AppCard(
       title: 'pl_my_requests'.tr,
-      action: p.requests.isEmpty ? null : AppStatusBadge(label: appDigits('${p.requests.length}')),
+      action: p.requests.isEmpty ? null : Flexible(flex: 0, child: AppStatusBadge(label: appDigits('${p.requests.length}'))),
       child: p.requests.isEmpty
           ? Text('pl_no_requests'.tr, style: AppType.body(context).copyWith(color: c.textMedium))
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

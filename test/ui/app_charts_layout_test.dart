@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_charts.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
@@ -63,6 +64,9 @@ void main() {
   setUp(() => AppConfig.lang = 'ar');
 
   test('appCompactNumber', () {
+    // Latin digits here; Arabic-Indic below (D-2020)
+    AppDigits.mode = 'latin';
+    addTearDown(() => AppDigits.mode = AppDigits.productDefault);
     expect(appCompactNumber(0), '0');
     expect(appCompactNumber(12), '12');
     expect(appCompactNumber(3.456), '3.5');
@@ -71,6 +75,8 @@ void main() {
     expect(appCompactNumber(4200000), '4.2M');
     expect(appCompactNumber(-2500), '-2.5K');
     expect(appCompactNumber(1e9), '1B');
+    AppDigits.mode = 'arabic_indic';
+    expect(appCompactNumber(1284), '١.٣K');
   });
 
   testWidgets('charts lay out at both sizes, both languages, light and dark', (tester) async {

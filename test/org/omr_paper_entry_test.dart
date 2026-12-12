@@ -225,6 +225,7 @@ void main() {
       expect(find.byKey(const ValueKey('omr.tool.camera')), findsNothing, reason: 'no bubble sheet');
       expect(find.text('Answer sheets'), findsOneWidget, reason: 'the written-answer tools stay');
       await tester.ensureVisible(find.byKey(const ValueKey('omr.tool.review')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('omr.tool.review')));
       await _frames(tester);
       expect(find.text('review page 1'), findsOneWidget);
@@ -236,6 +237,7 @@ void main() {
       final fake = FakeApi({
         'GET $_e/review': (_) => {'items': [_queueItem()], 'total': 1, 'counts': {'needs_review': 1}, 'policy': {}, 'accept_threshold': 0.95},
         'GET $_e/omr/students': (_) => _aud('aud_all'),
+        'GET $_e/appeals': (_) => {'items': []},
         // the answer's crop: the scan record (its region for question 12) and the page image (D-672, D-688)
         'GET /api/v1/exam/scans/31': (_) => _scanPage31,
         'GET /api/v1/exam/scans/31/image': (_) => _png,
@@ -248,7 +250,7 @@ void main() {
       expect(find.text('Mona Adel'), findsOneWidget, reason: 'student 21 in the recorded audience');
       expect(find.text('#21'), findsNothing);
       expect(find.text('No proposal'), findsNothing, reason: 'there is a proposal: 4 of 4');
-      expect(find.text('Proposed 4 of 4'), findsOneWidget);
+      expect(find.text('Suggested: 4 of 4'), findsOneWidget);
       expect(find.byKey(const ValueKey('review.sheetBanner')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('review.sheet.70')));
       await _frames(tester);
@@ -380,8 +382,8 @@ void main() {
       AppConfig.lang = 'ar';
       expect(omrItemsWaitText(1), startsWith('عنصر واحد ينتظر'));
       expect(omrItemsWaitText(2), startsWith('عنصران ينتظران'));
-      expect(omrItemsWaitText(5), startsWith('5 عناصر تنتظر'));
-      expect(omrItemsWaitText(12), startsWith('12 عنصرًا ينتظر'));
+      expect(omrItemsWaitText(5), startsWith('٥ عناصر تنتظر'));
+      expect(omrItemsWaitText(12), startsWith('١٢ عنصرًا ينتظر'));
       expect(omrPapersText(2), 'ورقتان');
       expect(omrItemsStillWaitText(1), startsWith('عنصر واحد ينتظر المراجعة'));
       AppConfig.lang = 'en';

@@ -177,7 +177,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('games.shell.pause')));
       await frames(tester);
       expect(s.pausedBy(GamePauseReason.user), isTrue);
-      expect(find.text('Paused'), findsOneWidget);
+      // the sheet's header and the design's pause mark both say it
+      expect(find.text('Paused'), findsNWidgets(2));
       expect(find.byKey(const ValueKey('games.pause.sound')), findsOneWidget);
       expect(find.byKey(const ValueKey('games.pause.haptics')), findsOneWidget);
       expect(find.byKey(const ValueKey('games.pause.restart')), findsNothing, reason: 'no restart without onRestart');

@@ -3,54 +3,88 @@
 //   BankPage   GET /api/v1/admin/games/v4/items with the filters below, 50 at a time; tap a row to edit it, tick
 //              rows for a bulk change (POST …/items/bulk: status, difficulty, topic, ages, or delete), "New" opens
 //              the editor of a chosen type
-//   BankBody   the list over plain values (test/games/v4_admin_test.dart)
+//   BankBody   the list over plain values (test/games/v4_admin_t65_test.dart), in the shape every bank shares
+//              (admin/content/bank_frame.dart)
 //
-// Filters: subject, topic, type, status, difficulty (all server side), age (client side: the server has no age
-// filter, so it narrows the page already loaded), and a search of the question text. Deleting asks first; a seeded
+// Filters: subject, topic, type, status, difficulty, school stage and a search of the question text, all server side. Deleting asks first; a seeded
 // item is remembered as deleted by the server so a re-seed never restores it.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/admin/adm_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
-import 'package:flutter_education_app/features/admin/admin_page.dart';
+import 'package:flutter_education_app/features/admin/content/bank_frame.dart';
+import 'package:flutter_education_app/features/admin/content/content_history_page.dart' show ContentHistoryPage;
+import 'package:flutter_education_app/features/admin/content/content_words.dart' show contentValueText, kContentBands;
+import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
 import 'package:flutter_education_app/features/games/admin/v4/editors/ed_kit.dart';
 import 'package:flutter_education_app/features/games/admin/v4/editors/item_editor.dart';
+import 'package:flutter_education_app/features/games/admin/v4/import_wizard.dart' show GamesImportPage;
 import 'package:flutter_education_app/features/games/admin/v4/items_api.dart';
+import 'package:flutter_education_app/features/games/admin/v4/topic_names.dart';
+import 'package:flutter_education_app/features/hubs/admin_content.dart' show contentManagerOff;
 
 /// The bank's filters; null = any.
 class BankFilters {
-  const BankFilters({this.subjectId, this.topic = '', this.type, this.status, this.difficulty, this.age, this.q = ''});
+  const BankFilters({this.subjectId, this.topic = '', this.type, this.status, this.difficulty, this.stage, this.q = ''});
   final int? subjectId;
   final String topic;
   final String? type;
   final String? status;
   final int? difficulty;
-  final int? age;
+  final String? stage;
   final String q;
 
-  BankFilters copy({Object? subjectId = _keep, String? topic, Object? type = _keep, Object? status = _keep, Object? difficulty = _keep, Object? age = _keep, String? q}) =>
+  BankFilters copy({Object? subjectId = _keep, String? topic, Object? type = _keep, Object? status = _keep, Object? difficulty = _keep, Object? stage = _keep, String? q}) =>
       BankFilters(
         subjectId: identical(subjectId, _keep) ? this.subjectId : subjectId as int?,
         topic: topic ?? this.topic,
         type: identical(type, _keep) ? this.type : type as String?,
         status: identical(status, _keep) ? this.status : status as String?,
         difficulty: identical(difficulty, _keep) ? this.difficulty : difficulty as int?,
-        age: identical(age, _keep) ? this.age : age as int?,
+        stage: identical(stage, _keep) ? this.stage : stage as String?,
         q: q ?? this.q,
       );
 
-  bool get any => subjectId != null || topic.isNotEmpty || type != null || status != null || difficulty != null || age != null || q.isNotEmpty;
+  /// How many are set, the search apart.
+  int get active => [subjectId, if (topic.isNotEmpty) topic, type, status, difficulty, stage].nonNulls.length;
 }
 
 const Object _keep = Object();
 
-String itemPromptText(Json item) {
+/// [lang]: the copy's own language, for a question kept once per language.
+String itemPromptText(Json item, [Object? lang]) {
   final p = jmap(item['prompt']);
-  final first = AppConfig.lang == 'ar' ? p['ar'] : p['en'];
+  final first = (lang ?? AppConfig.lang) == 'ar' ? p['ar'] : p['en'];
   final s = '${first ?? p['ar'] ?? p['en'] ?? ''}';
   return s.isEmpty ? t('(بلا نص)', '(no text)') : s;
+}
+
+/// What tells two questions with the same words apart: where a Quran question is from, else the right answer, else the
+/// topic when a person wrote it (a code such as "surah_55" says nothing).
+String itemAnswerLine(Json item) {
+  final body = jmap(item['body']), source = jmap(item['source']);
+  final ref = RegExp(r'^(\d+):(\d+)(?:-(\d+))?').firstMatch('${source['ref'] ?? ''}');
+  if (source['kind'] == 'quran' && ref != null) {
+    final (s, a, b) = (ref[1]!, ref[2]!, ref[3] ?? ref[2]!);
+    return a == b
+        ? t('السورة رقم ${appDigits(s)}، الآية ${appDigits(a)}', 'Surah $s, ayah $a')
+        : t('السورة رقم ${appDigits(s)}، الآيات من ${appDigits(a)} إلى ${appDigits(b)}', 'Surah $s, ayat $a to $b');
+  }
+  final opts = jlist(body['options']);
+  String opt(Object? i) => i is num && i >= 0 && i < opts.length ? '${opts[i.toInt()]['text'] ?? ''}'.trim() : '';
+  final answer = switch ('${item['type']}') {
+    'mcq' => opt(body['answer']),
+    'select_all' => [for (final a in body['answers'] is List ? body['answers'] as List : const []) opt(a)].where((x) => x.isNotEmpty).join(AppConfig.lang == 'ar' ? '، ' : ', '),
+    'true_false' => body['answer'] is bool ? (body['answer'] == true ? t('صح', 'True') : t('خطأ', 'False')) : '',
+    _ => '',
+  };
+  if (answer.isNotEmpty && !answer.startsWith('@')) return '${t('الإجابة', 'Answer')}: $answer';
+  final topic = '${item['topic'] ?? ''}';
+  return RegExp(r'^[a-z0-9_/.:-]*$').hasMatch(topic) ? '' : topic;
 }
 
 class BankPage extends StatefulWidget {
@@ -88,7 +122,7 @@ class _BankPageState extends State<BankPage> {
     if (!more) setState(() { _loading = true; _error = null; });
     try {
       final p = await _api.items(
-          subjectId: _f.subjectId, topic: _f.topic, type: _f.type, status: _f.status, difficulty: _f.difficulty, q: _f.q, skip: more ? _items.length : 0);
+          subjectId: _f.subjectId, topic: _f.topic, type: _f.type, status: _f.status, difficulty: _f.difficulty, stage: _f.stage, q: _f.q, skip: more ? _items.length : 0);
       if (!mounted || seq != _seq) return;
       setState(() {
         _items = more ? [..._items, ...p.items] : p.items;
@@ -139,12 +173,12 @@ class _BankPageState extends State<BankPage> {
   }
 
   Future<void> _bulk(Json? set, {bool delete = false}) async {
-    if (delete && !await appConfirm(context, message: t('حذف ${_sel.length} سؤالاً؟', 'Delete ${_sel.length} questions?'), danger: true, confirmLabel: t('حذف', 'Delete'))) return;
+    if (delete && !await appConfirm(context, message: t('حذف الأسئلة المحددة (${appNumber(_sel.length)})؟', 'Delete ${_sel.length} questions?'), danger: true, confirmLabel: t('حذف', 'Delete'))) return;
     setState(() => _busy = true);
     try {
       final r = await _api.bulk(_sel.toList(), set: set, delete: delete);
       final skipped = r['skipped'] is List ? (r['skipped'] as List).length : 0;
-      showAppNotice(skipped == 0 ? t('تم تعديل ${r['changed']}', '${r['changed']} changed') : t('تم تعديل ${r['changed']} وتخطّي $skipped', '${r['changed']} changed, $skipped skipped'), error: skipped > 0 && jint(r['changed']) == 0);
+      showAppNotice(skipped == 0 ? t('تم تعديل ${appDigits('${r['changed']}')}', '${r['changed']} changed') : t('تم تعديل ${appDigits('${r['changed']}')} وتخطّي ${appNumber(skipped)}', '${r['changed']} changed, $skipped skipped'), error: skipped > 0 && jint(r['changed']) == 0);
       await _load();
     } catch (e) {
       showAppNotice(itemErrorText(e), error: true);
@@ -160,16 +194,32 @@ class _BankPageState extends State<BankPage> {
 
   @override
   Widget build(BuildContext context) {
-    final shown = _f.age == null ? _items : [for (final x in _items) if (jint(x['age_min'], 4) <= _f.age! && _f.age! <= jint(x['age_max'], 99)) x];
-    return AdminPage(
+    return AdmPage(
       helpPageId: 'admin.games.bank',
       title: t('بنك الأسئلة', 'Question bank'),
-      subtitle: t('$_total سؤالاً', '$_total questions'),
-      icon: Icons.quiz_rounded,
+      kicker: t('بنك الأسئلة', 'Question bank'),
+      headline: t('أسئلة الألعاب والثقافة والتاريخ', 'The questions of games, culture and history'),
+      subtitle: t('ابحث عن سؤال أو عدّله أو أضف سؤالاً جديداً. كل تعديل محفوظ في سجل التغييرات.', 'Find a question, change it or add a new one. Every change is kept in the change history.'),
+      width: AppWidth.full,
+      ride: true,
       onRefresh: _load,
-      primaryAction: AppButton.primary(label: t('سؤال جديد', 'New question'), icon: Icons.add_rounded, onPressed: _openEditor),
+      stats: [AppHeroStat(value: _loading && _items.isEmpty ? '—' : appNumber(_total), label: t('سؤال بهذه المرشحات', 'questions with these filters'))],
+      actions: [
+        if (!contentManagerOff())
+          SupHeroButton(
+            label: 'cm_history'.tr,
+            icon: Icons.history_rounded,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ContentHistoryPage(table: 'game_items'))).then((_) => _load()),
+          ),
+        SupHeroButton(
+          label: 'cm_import'.tr,
+          icon: Icons.upload_file_rounded,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GamesImportPage())).then((_) => _load()),
+        ),
+      ],
+      primaryAction: SupHeroButton(hot: true, label: t('سؤال جديد', 'New question'), icon: Icons.add_rounded, onTap: _openEditor),
       body: BankBody(
-        items: shown,
+        items: _items,
         subjects: _subjects,
         filters: _f,
         selected: _sel,
@@ -179,7 +229,7 @@ class _BankPageState extends State<BankPage> {
         hasMore: _hasMore,
         onFilters: _filter,
         onToggle: (id) => setState(() => _sel.contains(id) ? _sel.remove(id) : _sel.add(id)),
-        onSelectAll: (all) => setState(() => all ? _sel.addAll(shown.map((x) => jint(x['id']))) : _sel.clear()),
+        onSelectAll: (all) => setState(() => all ? _sel.addAll(_items.map((x) => jint(x['id']))) : _sel.clear()),
         onOpen: _openEditor,
         onDelete: _delete,
         onBulkEdit: _bulkSheet,
@@ -231,88 +281,82 @@ class BankBody extends StatelessWidget {
   final VoidCallback? onMore;
   final VoidCallback? onRetry;
 
-  Widget _cell(BuildContext context, double w, Widget child) => SizedBox(width: w, child: child);
-
   @override
   Widget build(BuildContext context) {
     final ar = AppConfig.lang == 'ar';
-    return LayoutBuilder(builder: (context, box) {
-      final gap = AppSpace.sm;
-      final cols = box.maxWidth >= 900 ? 4 : (box.maxWidth >= 560 ? 3 : 2);
-      final w = (box.maxWidth - AdminPage.bodyPadding(context).horizontal - gap * (cols - 1)) / cols;
-      final f = filters;
-      return ListView(padding: AdminPage.bodyPadding(context), children: [
-        AppSearchField(hint: t('ابحث في نص السؤال', 'Search the question text'), onChanged: (v) => onFilters(f.copy(q: v))),
-        AppSpace.gapSm,
-        Wrap(spacing: gap, runSpacing: gap, children: [
-          _cell(context, w, EdSelect<int>(
+    final f = filters;
+    return ListView(padding: SupPage.bodyPadding(context), children: [
+      BankFrame(
+        searchHint: t('ابحث في نص السؤال', 'Search the question text'),
+        onSearch: (v) => onFilters(f.copy(q: v)),
+        searched: f.q.isNotEmpty,
+        active: f.active,
+        onClear: () => onFilters(const BankFilters()),
+        loading: loading,
+        error: error,
+        onRetry: onRetry,
+        hasMore: hasMore,
+        onMore: onMore,
+        emptyIcon: Icons.quiz_rounded,
+        emptyTitle: t('البنك فارغ', 'The bank is empty'),
+        emptyText: t('أضف سؤالاً، أو استورد الأسئلة من ملف.', 'Add a question, or import questions from a file.'),
+        filters: [
+          EdSelect<int>(
             label: t('المادة', 'Subject'),
             value: f.subjectId ?? -1,
             options: [(-1, t('الكل', 'All')), for (final s in subjects) (jint(s['id']), '${ar ? s['name_ar'] : s['name_en']}')],
             onChanged: (v) => onFilters(f.copy(subjectId: v < 0 ? null : v)),
-          )),
-          _cell(context, w, EdSelect<String>(
+          ),
+          EdSelect<String>(
             label: t('النوع', 'Type'),
             value: f.type ?? '',
             options: [('', t('الكل', 'All')), for (final k in kItemTypes) (k, itemTypeName(k))],
             onChanged: (v) => onFilters(f.copy(type: v.isEmpty ? null : v)),
-          )),
-          _cell(context, w, EdSelect<String>(
+          ),
+          EdSelect<String>(
             label: t('الحالة', 'Status'),
             value: f.status ?? '',
             options: [('', t('الكل', 'All')), for (final k in kItemStatuses) (k, itemStatusName(k))],
             onChanged: (v) => onFilters(f.copy(status: v.isEmpty ? null : v)),
-          )),
-          _cell(context, w, EdSelect<int>(
+          ),
+          EdSelect<int>(
             label: t('الصعوبة', 'Difficulty'),
             value: f.difficulty ?? 0,
             options: [(0, t('الكل', 'All')), for (var i = 1; i <= 5; i++) (i, itemDifficultyName(i))],
             onChanged: (v) => onFilters(f.copy(difficulty: v == 0 ? null : v)),
-          )),
-          _cell(context, w, EdSelect<int>(
-            label: t('العمر', 'Age'),
-            value: f.age ?? 0,
-            options: [(0, t('الكل', 'All')), for (final a in [4, 6, 8, 10, 12, 15, 18, 25]) (a, t('$a سنة', 'Age $a'))],
-            onChanged: (v) => onFilters(f.copy(age: v == 0 ? null : v)),
-          )),
-          _cell(context, w, _TopicField(value: f.topic, onChanged: (v) => onFilters(f.copy(topic: v)))),
-        ]),
-        AppSpace.gapSm,
-        if (selected.isNotEmpty)
-          AppCard(
-            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text(t('${selected.length} محدد', '${selected.length} selected'), style: AppType.bodyStrong(context)),
-              AppButton.tonal(label: t('تعديل المحدد', 'Edit selected'), size: AppButtonSize.sm, busy: busy, onPressed: onBulkEdit),
-              AppButton.danger(label: t('حذف المحدد', 'Delete selected'), size: AppButtonSize.sm, dangerOutline: true, onPressed: busy ? null : onBulkDelete),
-              AppButton.ghost(label: t('إلغاء التحديد', 'Clear'), size: AppButtonSize.sm, onPressed: () => onSelectAll(false)),
-            ]),
-          )
-        else if (items.isNotEmpty)
-          Align(alignment: AlignmentDirectional.centerStart, child: AppButton.ghost(label: t('تحديد الكل', 'Select all shown'), size: AppButtonSize.sm, onPressed: () => onSelectAll(true))),
-        AppSpace.gapSm,
-        if (error != null)
-          AppErrorState(message: error!, onRetry: onRetry)
-        else if (loading)
-          const AppListSkeleton(items: 5)
-        else if (items.isEmpty)
-          AppEmpty(
-            icon: Icons.quiz_rounded,
-            title: f.any ? t('لا أسئلة بهذه المرشحات', 'No questions match these filters') : t('البنك فارغ', 'The bank is empty'),
-            message: f.any ? t('غيّر المرشحات أو امسحها.', 'Change or clear the filters.') : t('أضف سؤالاً أو شغّل التعبئة من صفحة البذور.', 'Add a question or run the seed.'),
-            actionLabel: f.any ? t('مسح المرشحات', 'Clear filters') : null,
-            onAction: f.any ? () => onFilters(const BankFilters()) : null,
-          )
-        else ...[
-          for (final x in items)
-            Padding(
-              key: ValueKey('item${x['id']}'),
-              padding: const EdgeInsets.only(bottom: AppSpace.sm),
-              child: BankRow(item: x, selected: selected.contains(jint(x['id'])), subjects: subjects, onToggle: () => onToggle(jint(x['id'])), onOpen: () => onOpen(x), onDelete: () => onDelete(x)),
-            ),
-          if (hasMore) Center(child: AppButton.secondary(label: t('عرض المزيد', 'Show more'), onPressed: onMore)),
+          ),
+          EdSelect<String>(
+            label: t('المرحلة الدراسية', 'School stage'),
+            value: f.stage ?? '',
+            options: [('', t('الكل', 'All')), for (final b in kContentBands) (b, contentValueText('band', b))],
+            onChanged: (v) => onFilters(f.copy(stage: v.isEmpty ? null : v)),
+          ),
+          _TopicField(value: f.topic, onChanged: (v) => onFilters(f.copy(topic: v))),
         ],
-      ]);
-    });
+        bar: selected.isNotEmpty
+            ? Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text(t('المحدد: ${appNumber(selected.length)}', '${selected.length} selected'), style: AppType.bodyStrong(context)),
+                AppButton.tonal(label: t('تعديل المحدد', 'Edit selected'), size: AppButtonSize.sm, busy: busy, onPressed: onBulkEdit),
+                AppButton.danger(label: t('حذف المحدد', 'Delete selected'), size: AppButtonSize.sm, dangerOutline: true, onPressed: busy ? null : onBulkDelete),
+                AppButton.ghost(label: t('إلغاء التحديد', 'Clear'), size: AppButtonSize.sm, onPressed: () => onSelectAll(false)),
+              ])
+            : items.isEmpty
+                ? null
+                : Align(alignment: AlignmentDirectional.centerStart, child: AppButton.ghost(label: t('تحديد الكل', 'Select all shown'), size: AppButtonSize.sm, onPressed: () => onSelectAll(true))),
+        rows: [
+          for (final x in items)
+            BankRow(
+              key: ValueKey('item${x['id']}'),
+              item: x,
+              selected: selected.contains(jint(x['id'])),
+              subjects: subjects,
+              onToggle: () => onToggle(jint(x['id'])),
+              onOpen: () => onOpen(x),
+              onDelete: () => onDelete(x),
+            ),
+        ],
+      ),
+    ]);
   }
 }
 
@@ -322,7 +366,7 @@ class _TopicField extends StatelessWidget {
   final ValueChanged<String> onChanged;
 
   @override
-  Widget build(BuildContext context) => EdText(label: t('الموضوع', 'Topic'), value: value, onChanged: onChanged);
+  Widget build(BuildContext context) => EdText(label: t('الموضوع', 'Topic'), value: value, helper: topicHelper(value), onChanged: onChanged);
 }
 
 class BankRow extends StatelessWidget {
@@ -334,41 +378,26 @@ class BankRow extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback onDelete;
 
-  AppTone _tone(String s) => switch (s) {
-        'approved' => AppTone.success,
-        'rejected' => AppTone.danger,
-        'pending_review' => AppTone.warning,
-        _ => AppTone.neutral,
-      };
-
   @override
   Widget build(BuildContext context) {
     final ar = AppConfig.lang == 'ar';
     final status = '${item['status'] ?? 'draft'}';
     final subject = subjects.cast<Json?>().firstWhere((s) => s!['id'] == item['subject_id'], orElse: () => null);
-    final topic = '${item['topic'] ?? ''}';
-    return AppCard(
-      child: InkWell(
-        onTap: onOpen,
-        borderRadius: AppRadius.cardAll,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Checkbox(value: selected, onChanged: (_) => onToggle()),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(itemPromptText(item), style: AppType.row(context), maxLines: 2, overflow: TextOverflow.ellipsis),
-              AppSpace.gapXs,
-              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-                AppStatusBadge(label: itemTypeName('${item['type']}'), tone: AppTone.info, dense: true),
-                AppStatusBadge(label: itemStatusName(status), tone: _tone(status), dense: true),
-                AppStatusBadge(label: t('صعوبة ${item['difficulty']}', 'Difficulty ${item['difficulty']}'), dense: true),
-                if (subject != null) AppStatusBadge(label: '${ar ? subject['name_ar'] : subject['name_en']}', tone: AppTone.brand, dense: true),
-              ]),
-              if (topic.isNotEmpty) Text(topic, style: AppType.meta(context), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ]),
-          ),
-          AppIconButton(icon: Icons.delete_outline_rounded, tooltip: t('حذف', 'Delete'), onPressed: onDelete),
-        ]),
-      ),
+    return AdmPickRow(
+      leading: Checkbox(value: selected, onChanged: (_) => onToggle()),
+      title: itemPromptText(item, item['lang']),
+      tags: [
+        AppStatusBadge(label: itemTypeName('${item['type']}'), tone: AppTone.info, dense: true),
+        AppStatusBadge(label: itemStatusName(status), tone: bankStatusTone(status), dense: true),
+        AppStatusBadge(label: t('صعوبة ${appDigits('${item['difficulty']}')}', 'Difficulty ${item['difficulty']}'), dense: true),
+        if (itemLangName(item['lang']) case final l?) AppStatusBadge(label: l, dense: true),
+        if (subject != null) AppStatusBadge(label: '${ar ? subject['name_ar'] : subject['name_en']}', tone: AppTone.brand, dense: true),
+        if (topicName('${item['topic'] ?? ''}') case final n when n.isNotEmpty) AppStatusBadge(label: n, dense: true),
+      ],
+      line: itemAnswerLine(item),
+      end: AppIconButton(icon: Icons.delete_outline_rounded, tooltip: t('حذف', 'Delete'), onPressed: onDelete),
+      selected: selected,
+      onTap: onOpen,
     );
   }
 }

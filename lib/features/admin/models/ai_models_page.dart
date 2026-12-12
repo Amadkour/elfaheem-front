@@ -16,12 +16,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/app_digits.dart';
 import '../../../core/live/event_wait.dart';
 import '../../../core/models_hub/hub_activation.dart';
 import '../../../core/models_hub/model_downloads.dart';
 import '../../../core/models_hub/models_hub_api.dart';
 import '../../../design/app_kit.dart';
 import '../../../design/app_notice.dart';
+import '../../../design/app_side_sheet.dart' show AppSheetMode, appSheetIsSide;
 import '../../../design/app_tokens.dart';
 import '../../../config/app_config.dart';
 import '../../../utils/live_events.dart';
@@ -33,6 +35,7 @@ import 'ai_models_sheets.dart';
 import 'ai_models_view.dart';
 import 'models_hub_text.dart';
 import '../sup/sup_kit.dart';
+import '../sup/sup_parts_d.dart' show SupSheet, SupTag, supDialogWidth;
 import '../sup/sup_parts_e.dart' show SupSplit;
 
 /// The model's name with its variant when another model of the role shares the name (models_hub_text.hubModelLabel).
@@ -100,6 +103,16 @@ class AiModelsPageState extends State<AiModelsPage> {
   bool _judgeBusy = false;
   EventOrPoll? _benchWatch;
 
+  /// Rebuilds an open task sheet with the page (a download moves, a switch lands).
+  final _tick = ValueNotifier<int>(0);
+
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _tick.value++;
+  }
+
   ModelsHubApi get _api => widget.api;
   ModelDownloads get _dl => widget.downloads ?? ModelDownloads.instance;
 
@@ -108,7 +121,7 @@ class AiModelsPageState extends State<AiModelsPage> {
     super.initState();
     _dl.addListener(_onDownloads);
     _dl.watch();
-    _ended = _dl.ended.listen((_) => _load(silent: true));
+    _ended = _dl.ended.listen(_onEnded);
     _restartPoller(fast: false);
     _load();
   }
@@ -119,8 +132,12 @@ class AiModelsPageState extends State<AiModelsPage> {
     _ended?.cancel();
     _poller?.dispose();
     _benchWatch?.dispose();
+    _tick.dispose();
     super.dispose();
   }
+
+  /// A finished download; the health test asked for with it is the server's (`test_after_download`).
+  Future<void> _onEnded(HubDownload d) => _load(silent: true);
 
   void _onDownloads() {
     if (mounted) setState(() {});
@@ -480,7 +497,10 @@ class AiModelsPageState extends State<AiModelsPage> {
             current: _activeName(r),
             test: p.test,
             reindex: estimate,
+            smaller: m != null && r.activeModel != null && m.sizeBytes > 0 && m.sizeBytes < r.activeModel!.sizeBytes * .8,
           ),
+          mode: appSheetIsSide(context) ? AppSheetMode.dialog : AppSheetMode.bottom,
+          width: supDialogWidth,
         );
         if (choice == null || choice == ActivateChoice.cancel || !mounted) return;
         _requested.remove(p.modelId);
@@ -631,17 +651,50 @@ class AiModelsPageState extends State<AiModelsPage> {
   Future<void> _add({String? source, String? role}) async {
     final roles = _ov?.roles.map((r) => r.role).toList();
     final list = roles == null || roles.isEmpty ? kHubRoles : roles;
-    final body = await showAppSheet<Map<String, dynamic>>(
+    final ask = await showAppSheet<Map<String, dynamic>>(
         context,
         (_) => AddModelSheet(
-            roles: list, initialSource: source ?? 'registry', role: role != null && list.contains(role) ? role : (list.contains('generation') ? 'generation' : list.first)));
-    if (body == null) return;
+            roles: list,
+            initialSource: source ?? 'registry',
+            role: role != null && list.contains(role) ? role : (list.contains('generation') ? 'generation' : list.first),
+            system: _sys,
+            lookup: _api.lookup,
+            library: [for (final r in _ov?.roles ?? const <HubRole>[]) ...r.models]),
+        mode: AppSheetMode.side);
+    if (ask == null) return;
     await _guard(null, () async {
-      final m = await _api.add(body);
-      showAppNotice(t('أُضيف ${m.name} — نزّله أو فعّله من قسم ${hubRoleName(m.role)}', '${m.name} added — download or activate it from ${hubRoleName(m.role)}'));
+      final m = await _api.add(ask);
+      await _load(silent: true);
+
+      _dl.track(await _api.download(m.id));
+      showAppNotice(t('أُضيف ${m.name} وبدأ تنزيله', '${m.name} added, downloading now'));
       await _load(silent: true);
     });
   }
+
+  /// A task's sheet: its model source, its limits and every model it can use.
+  Future<void> _openRole(HubRole r, AiModelsActions actions) => showAppSheet<void>(
+        context,
+        (_) => ValueListenableBuilder<int>(
+          valueListenable: _tick,
+          builder: (_, _, _) => SupSheet(
+            fill: true,
+            title: hubRoleName(r.role),
+            subtitle: hubRoleHint(r.role),
+            children: [
+              HubRoleCard(
+                role: _ov?.role(r.role) ?? r,
+                wide: false,
+                inSheet: true,
+                downloads: {for (final d in _dl.live) d.modelId: d},
+                busy: _busy,
+                actions: actions,
+              ),
+            ],
+          ),
+        ),
+        mode: AppSheetMode.side,
+      );
 
   Future<void> _downloadAction(HubDownload d, String action) => _guard(d.modelId, () async {
         if (action == 'cancel') {
@@ -705,36 +758,42 @@ class AiModelsPageState extends State<AiModelsPage> {
       switch (tab) {
         case 0:
           return SupSplit(
-            main: [AiModelsView(overview: ov, downloads: downloads, alerts: _alerts, system: _sys, busy: _busy, actions: actions, showSystem: false)],
+            sideWidth: AppWidth.control - AppSpace.xl + AppSpace.hair,
+            main: [
+              HubTasksBoard(overview: ov, downloads: downloads, alerts: _alerts, actions: actions, onOpen: (r) => _openRole(r, actions)),
+            ],
             side: [HubServerCard(system: _sys, onApplyDefaults: _applyDefaults)],
           );
         case 1:
           return AiModelsFlatList(overview: ov, downloads: downloads, busy: _busy, actions: actions);
         case 2:
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.sm),
-              child: AppDropdown<String?>(
-                value: _historyRole,
-                decoration: InputDecoration(labelText: t('الدور', 'Role')),
-                items: [
-                  DropdownMenuItem(value: null, child: Text(t('كل الأدوار', 'All roles'))),
-                  for (final r in ov.roles) DropdownMenuItem(value: r.role, child: Text(hubRoleName(r.role))),
-                ],
-                onChanged: (v) {
-                  setState(() {
-                    _historyRole = v;
-                    _audit = null;
-                  });
-                  _loadAudit();
-                },
+          if (_audit == null) return const AppListSkeleton(items: 6, withAvatar: false, padding: EdgeInsets.zero);
+          return AiModelsHistory(
+            audit: _audit!,
+            overview: ov,
+            me: me,
+            trailing: PopupMenuButton<String>(
+              tooltip: t('المهمة', 'Task'),
+              onSelected: (v) {
+                setState(() {
+                  _historyRole = v.isEmpty ? null : v;
+                  _audit = null;
+                });
+                _loadAudit();
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: '', child: Text(t('كل المهام', 'All tasks'))),
+                for (final r in ov.roles) PopupMenuItem(value: r.role, child: Text(hubRoleName(r.role))),
+              ],
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppSpace.xl),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  SupTag(_historyRole == null ? t('كل المهام', 'All tasks') : hubRoleName(_historyRole!)),
+                  const Icon(Icons.keyboard_arrow_down_rounded, size: AppIconSize.sm),
+                ]),
               ),
             ),
-            if (_audit == null)
-              const AppListSkeleton(items: 6, withAvatar: false, padding: EdgeInsets.zero)
-            else
-              AiModelsHistory(audit: _audit!, overview: ov, me: me),
-          ]);
+          );
         default:
           return _bench == null
               ? (_benchError != null
@@ -765,13 +824,16 @@ class AiModelsPageState extends State<AiModelsPage> {
       final onServer = {for (final r in ov.roles) for (final m in r.models) if (m.onDisk) m.id}.length;
       final first = _dl.live.isEmpty ? null : _dl.live.first.fraction;
       stats.addAll([
-        AppHeroStat(value: '${ov.roles.length}', label: t('مهام', 'Tasks')),
-        AppHeroStat(value: '$onServer', label: t('نماذج على الخادم', 'Models on the server')),
-        AppHeroStat(value: '${ov.roles.where((r) => r.activeId != null).length}', label: t('مهام لها نموذج مُفعّل', 'Tasks with an active model')),
+        AppHeroStat(value: appNumber(ov.roles.length), label: t('مهام', 'Tasks')),
+        AppHeroStat(value: appNumber(onServer), label: t('نماذج على الخادم', 'Models on the server')),
+        if (ov.medianAnswerMs case final ms?)
+          AppHeroStat(value: '${appNumber(ms / 1000, decimals: 1)} ${t('ث', 's')}', label: t('وسيط زمن الإجابة', 'Median answer time'))
+        else
+          AppHeroStat(value: appNumber(ov.roles.where((r) => r.activeId != null).length), label: t('مهام لها نموذج مُفعّل', 'Tasks with an active model')),
         AppHeroStat(
-            value: '${_dl.live.length}',
-            label: t('تنزيل جاري', 'Downloading'),
-            delta: first == null ? null : '${(first * 100).round()}%'),
+            value: appNumber(_dl.live.length),
+            label: t('تنزيل جارٍ', 'Downloading'),
+            delta: first == null ? null : appPercent((first * 100).floor())),
       ]);
     }
 
@@ -792,7 +854,7 @@ class AiModelsPageState extends State<AiModelsPage> {
         actions: [
           SupHeroButton(key: const ValueKey('add_model'), label: 'a2e_sys_ai_add'.tr, icon: Icons.add_rounded, onTap: _addByName),
           if (_benchOn)
-            SupHeroButton(key: const ValueKey('ai_bench'), label: 'a2e_sys_ai_bench'.tr, icon: Icons.bolt_rounded, onTap: () => openTab(3)),
+            AppButton.primary(key: const ValueKey('ai_bench'), label: 'a2e_sys_ai_bench'.tr, icon: Icons.bolt_rounded, onPressed: () => openTab(3)),
         ],
         body: ListView(
           padding: SupPage.bodyPadding(context, fab: true),

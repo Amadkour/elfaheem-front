@@ -8,6 +8,8 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/records/records_api.dart';
 import 'package:flutter_education_app/features/sessions/material/components/lesson_material_view.dart';
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent;
+import 'package:flutter_education_app/features/sessions/video/vod_full_chrome.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_lesson_page.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
@@ -104,15 +106,8 @@ Widget sbLessonView({LessonQuizState quiz = LessonQuizState.start}) => Builder(b
 
 /// The lesson player page around a stand-in stage (no video controller in a test).
 Widget sbPlayerPage({required bool wide, Widget? stage}) => Builder(builder: (context) {
-      final c = context.colors;
       final w = MediaQuery.sizeOf(context).width;
-      final box = stage ??
-          ColoredBox(
-            color: c.kit.deep,
-            child: Center(
-              child: Text(_t('لو٢ ٨ = ٣', 'log2 8 = 3'), style: AppType.headline(context).copyWith(color: c.onHero)),
-            ),
-          );
+      final box = stage ?? sbStage();
       final isWide = wide && w >= 1000;
       return VodLessonLayout(
         wide: isWide,
@@ -124,7 +119,7 @@ Widget sbPlayerPage({required bool wide, Widget? stage}) => Builder(builder: (co
         ),
         player: isWide
             ? ClipRRect(borderRadius: BorderRadius.circular(AppRadius.cardWide), child: AspectRatio(aspectRatio: 16 / 9, child: box))
-            : SizedBox(height: (w * 0.78).clamp(300.0, 440.0).toDouble(), child: box),
+            : SizedBox(height: (w * 9 / 16).clamp(200.0, 440.0).toDouble(), child: box),
         actions: VodLessonActions(onDownload: () {}, onSummary: () {}),
         list: VodLessonList(position: 8, total: 24, entries: [
           VodLessonEntry(number: 6, title: _t('مراجعة الوحدة الأولى', 'Unit 1 review'), state: VodLessonState.done, badge: '42:00', onTap: () {}),
@@ -136,3 +131,136 @@ Widget sbPlayerPage({required bool wide, Widget? stage}) => Builder(builder: (co
         ]),
       );
     });
+
+/// [stage] under the lesson page's own controls.
+Widget sbWithBar(Widget stage) => Stack(fit: StackFit.expand, children: [
+      stage,
+      Builder(
+        builder: (context) => Align(
+          alignment: Alignment.bottomCenter,
+          child: VodPageBar(
+            playing: true,
+            time: '18:24 / 38:10',
+            speed: '1.25×',
+            onPlay: () {},
+            onBack: () {},
+            onForward: () {},
+            onSpeed: () {},
+            onListen: () {},
+            onSettings: () {},
+            onFullScreen: () {},
+            seek: VodSeekBar(
+              fraction: .48,
+              buffered: .62,
+              dragging: false,
+              accent: context.colors.kit.warmTone.color,
+              previewLabel: '',
+              line: VodPageBar.line,
+              onStart: (_) {},
+              onUpdate: (_) {},
+              onEnd: () {},
+            ),
+          ),
+        ),
+      ),
+    ]);
+
+/// A stand-in for the playing video (no controller in a test): the design's board on the learn glow.
+Widget sbStage() => sbWithBar(Builder(builder: (context) {
+      final c = context.colors;
+      return AppAreaScope(
+        area: AppArea.learn,
+        child: Builder(builder: (context) {
+          final set = AppAreaScope.of(context);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(0.6, -1),
+                radius: 1.4,
+                colors: [set.heroA, set.heroMid, set.heroEnd],
+              ),
+            ),
+            child: FractionallySizedBox(
+              widthFactor: 0.86,
+              heightFactor: 0.68,
+              alignment: const Alignment(0, -0.6),
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.nav)),
+                child: Center(
+                  child: Text(_t('لو٢ ٨ = ٣', 'log2 8 = 3'),
+                      style: AppType.headline(context).copyWith(color: c.kit.ink, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ),
+          );
+        }),
+      );
+    }));
+
+/// The player over the whole screen (SubjectProfile fs-video): [VodFullChrome] over the stand-in picture.
+Widget sbFullPlayer({bool playing = false}) => Stack(fit: StackFit.expand, children: [
+      const _FullBoard(),
+      Builder(
+        builder: (context) => VodFullChrome(
+          title: _t('شرح المحاضرة: تكملة المربع', 'Lecture: completing the square'),
+          elapsed: '08:12',
+          total: '23:00',
+          speed: '1.25×',
+          onExit: () {},
+          onSpeed: () {},
+          onMore: () {},
+          center: VodFullTransport(playing: playing, onPlay: () {}),
+          seek: VodSeekBar(
+            fraction: .36,
+            buffered: .5,
+            dragging: false,
+            accent: context.colors.kit.accent(AppAccent.sun).color,
+            previewLabel: '08:12',
+            line: kVodFullLine,
+            onStart: (_) {},
+            onUpdate: (_) {},
+            onEnd: () {},
+          ),
+        ),
+      ),
+    ]);
+
+/// A lecture's picture as the design draws it: a glass board on the area's glow.
+class _FullBoard extends StatelessWidget {
+  const _FullBoard();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final box = MediaQuery.sizeOf(context);
+    final phone = box.width < 700;
+    final line = AppType.headline(context).copyWith(color: c.onHero);
+    return Material(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(center: const Alignment(.6, -1), radius: 1.4, colors: [c.kit.primary, c.kit.deep]),
+        ),
+        child: Padding(
+          padding: phone
+              ? const EdgeInsets.fromLTRB(20, 106, 20, 280)
+              : EdgeInsets.fromLTRB(box.width * .06, 58, box.width * .06, 134),
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: phone ? 16 : 56, vertical: phone ? 20 : 52),
+            decoration: BoxDecoration(
+              color: c.heroGlass,
+              borderRadius: BorderRadius.circular(AppRadius.block),
+              border: Border.all(color: c.heroGlassBorder),
+            ),
+            child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_t('الدالة: كل مدخل له مخرج واحد', 'A function: one output for every input'), style: line),
+              const SizedBox(height: AppSpace.md),
+              Text(_t('د(س) = ٢س + ٣', 'f(x) = 2x + 3'), style: line),
+              const SizedBox(height: AppSpace.md),
+              Text(_t('د(٤) = ١١', 'f(4) = 11'), style: line.copyWith(color: c.onHeroMuted)),
+            ])),
+          ),
+        ),
+      ),
+    );
+  }
+}

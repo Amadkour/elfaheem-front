@@ -6,26 +6,26 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredBubbleHome, deferredExamsHome;
 import 'package:flutter_education_app/utils/helpers.dart';
-import 'package:flutter_education_app/features/exams/legacy/student/exam_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/exams/legacy/exam_model.dart';
 import 'package:flutter_education_app/features/exams/legacy/teacher/exam_files.dart';
 import 'package:flutter_education_app/features/exams/legacy/teacher/teacher_exam_provider.dart';
-import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/analytics/teacher/teacher_stat_band.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/number_pair.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show EngineReviewSection;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi;
 import 'package:flutter_education_app/features/exams/exam_quick_screen.dart' show openQuickExam;
-import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_chip.dart';
 import 'package:flutter_education_app/design/master_detail/entity_panel_controller.dart';
 import 'package:flutter_education_app/design/master_detail/master_detail_scaffold.dart';
+import '../../hub/tea_sections.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_overlays.dart' show showAppDialog;
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 class TeacherExamHubScreen extends StatelessWidget {
   final int courseId;
@@ -71,7 +71,7 @@ class TeacherExamHubScreen extends StatelessWidget {
 // Hub view
 // ══════════════════════════════════════════════════════════════════════════════
 
-class _HubView extends StatefulWidget {
+class _HubView extends StatelessWidget {
   final String courseTitle;
   final int? initialSessionId;
   final bool openCreateOnStart;
@@ -85,12 +85,19 @@ class _HubView extends StatefulWidget {
   });
 
   @override
-  State<_HubView> createState() => _HubViewState();
+  Widget build(BuildContext context) => T2Scope(child: _HubViewPage(this));
 }
 
-class _HubViewState extends State<_HubView>
-    with SingleTickerProviderStateMixin {
-  late TabController _tab;
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _HubViewPage extends StatefulWidget {
+  const _HubViewPage(this.page);
+  final _HubView page;
+
+  @override
+  State<_HubViewPage> createState() => _HubViewState();
+}
+
+class _HubViewState extends State<_HubViewPage> {
   List<Map<String, dynamic>> _engineExams = const [];      // the Exam Engine section's exams (counted in the header)
   bool? _engineOk;                                          // the engine answered for this course (null = not asked yet)
   // A result's student chip opens the student in the shared panel (D-290); the card itself still opens the answers.
@@ -99,13 +106,7 @@ class _HubViewState extends State<_HubView>
   @override
   void initState() {
     super.initState();
-    _tab = TabController(length: 2, vsync: this);
-    _tab.addListener(() {
-      if (!_tab.indexIsChanging) {
-        context.read<TeacherExamProvider>().setTab(_tab.index);
-      }
-    });
-    if (widget.openCreateOnStart) {
+    if (widget.page.openCreateOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _showCreateSheet(context);      // the classic sheet: the session menu's "Classic exam" link and its fallback
       });
@@ -114,7 +115,6 @@ class _HubViewState extends State<_HubView>
 
   @override
   void dispose() {
-    _tab.dispose();
     _panel.dispose();
     super.dispose();
   }
@@ -122,24 +122,22 @@ class _HubViewState extends State<_HubView>
   @override
   Widget build(BuildContext context) {
     final prov = context.watch<TeacherExamProvider>();
-    if (_tab.index != prov.tab) _tab.animateTo(prov.tab);
-
-    return BasePage(
-      key: const ValueKey('teacher_exams_hub'),
-      useWebCard: true,
-      width: AppWidth.wide,
-      appBar: AppHeader(
-        title: 'exam_hub_title'.tr,
-        subtitle: widget.courseTitle,
-        actions: [
+    // the Exam Engine's exams of the course count too (the section above the legacy list reports them)
+    final published = prov.exams.where((e) => e.isPublished).length + _engineExams.where((e) => e['status'] == 'published').length;
+    final third = examHubThirdStat(prov.exams, _engineExams);
+    final ar = AppConfig.lang == 'ar';
+    return T2Scope(
+      child: BasePage(
+        key: const ValueKey('teacher_exams_hub'),
+        appBar: AppHeader(title: 'exam_hub_title'.tr, actions: [
           // correct bubble sheets, any sheet, a whole class (D-340)
           ParentComponent(
             featureKey: 'exam.bubble',
             child: IconButton(
               key: const ValueKey('exam_hub.bubble'),
-              icon: Icon(Icons.grading_rounded, color: context.colors.primary),
-              tooltip: AppConfig.lang == 'ar' ? 'تصحيح أوراق التظليل' : 'Correct bubble sheets',
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => deferredBubbleHome(courseId: prov.courseId, courseTitle: widget.courseTitle, orgId: widget.orgId))),
+              icon: const Icon(Icons.grading_rounded),
+              tooltip: ar ? 'تصحيح أوراق التظليل' : 'Correct bubble sheets',
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => deferredBubbleHome(courseId: prov.courseId, courseTitle: widget.page.courseTitle, orgId: widget.page.orgId))),
             ),
           ),
           // every exam across the courses (D-300)
@@ -147,81 +145,42 @@ class _HubViewState extends State<_HubView>
             featureKey: 'exam.all_exams',
             child: IconButton(
               key: const ValueKey('exam_hub.all_exams'),
-              icon: Icon(Icons.fact_check_rounded, color: context.colors.primary),
-              tooltip: AppConfig.lang == 'ar' ? 'كل الاختبارات' : 'All exams',
+              icon: const Icon(Icons.fact_check_rounded),
+              tooltip: ar ? 'كل الاختبارات' : 'All exams',
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => deferredExamsHome())),
             ),
           ),
-        ],
-      ),
-      floatingActionButton: prov.tab == 0
-          ? FloatingActionButton.extended(
-              heroTag: "teacher_exam_float",
-              key: const ValueKey("teacher_exam_float"),
-              onPressed: _newExam,
-              backgroundColor: context.colors.primaryFill,
-              elevation: 4,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.card),
-              ),
-              icon: Icon(Icons.add_rounded, color: context.colors.onHero),
-              label: Text(
-                'new_exam'.tr,
-                style: examT(14, w: FontWeight.w800, c: context.colors.onHero),
-              ),
-            )
-          : null,
-      child: MasterDetailScaffold(
-      controller: _panel,
-      rootLabel: 'tab_student_results'.tr,
-      list: NestedScrollView(
-        headerSliverBuilder: (ctx, _) => [
-          SliverToBoxAdapter(child: _buildHero(prov)),
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: ExamTabsDelegate(
-              controller: _tab,
-              tabs: [
-                examTab(Icons.quiz_rounded, 'tab_exams'.tr),
-                examTab(Icons.bar_chart_rounded, 'tab_student_results'.tr),
+        ]),
+        child: MasterDetailScaffold(
+          controller: _panel,
+          rootLabel: 'tab_student_results'.tr,
+          list: T2HeroScroll(
+            key: const ValueKey('teacher_exams_tab_scroll'),
+            hero: TeaHero(
+              kicker: 'exam_hub_title'.tr,
+              title: widget.page.courseTitle,
+              primary: AppButton.onHero(key: const ValueKey('teacher_exam_float'), label: 'new_exam'.tr, icon: Icons.add_rounded, onPressed: _newExam),
+              stats: [
+                (value: appNumber(prov.exams.length + _engineExams.length), label: 'tab_exams'.tr),
+                (value: appNumber(published), label: 'exam_published_badge'.tr),
+                (value: teaDigits(third.value), label: third.label),
               ],
+              tail: AppTabs(
+                onHero: true,
+                narrow: true,
+                index: prov.tab,
+                onChanged: prov.setTab,
+                items: [
+                  AppTabItem('tab_exams'.tr, icon: Icons.quiz_rounded),
+                  AppTabItem('tab_student_results'.tr, icon: Icons.bar_chart_rounded),
+                ],
+              ),
             ),
+            children: prov.tab == 0 ? _examsTab(prov) : _resultsTab(prov),
           ),
-        ],
-        body: TabBarView(
-          controller: _tab,
-          children: [_buildExamsTab(prov), _buildResultsTab(prov)],
         ),
       ),
-      ),
     );
-  }
-
-  // ── Hero ────────────────────────────────────────────────────────────────────
-  Widget _buildHero(TeacherExamProvider prov) {
-    // the Exam Engine's exams of the course count too (the section above the legacy list reports them)
-    final published = prov.exams.where((e) => e.isPublished).length + _engineExams.where((e) => e['status'] == 'published').length;
-    final third = examHubThirdStat(prov.exams, _engineExams);
-    return TeacherStatBand(stats: [
-      HeroStat(
-        icon: Icons.quiz_rounded,
-        color: context.colors.heroTint(context.colors.primaryLight, 0.5),
-        value: '${prov.exams.length + _engineExams.length}',
-        label: 'tab_exams'.tr,
-      ),
-      HeroStat(
-        icon: Icons.public_rounded,
-        color: context.colors.success,
-        value: '$published',
-        label: 'exam_published_badge'.tr,
-      ),
-      HeroStat(
-        icon: third.icon,
-        color: context.colors.accent,
-        value: third.value,
-        label: third.label,
-      ),
-    ]);
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -229,77 +188,32 @@ class _HubViewState extends State<_HubView>
   // ══════════════════════════════════════════════════════════════════════════
 
   // Exam Engine exams (Phase 6 review) sit above the legacy list; the section hides itself when there are none.
-  // ONE scroll for the tab: the engine exams at their natural height, then the legacy ones (the engine list used to sit
-  // in a box of a quarter of the screen, cut after two and a half rows with the space under it empty).
-  Widget _buildExamsTab(TeacherExamProvider prov) => CustomScrollView(
-        key: const ValueKey('teacher_exams_tab_scroll'),
-        physics: const BouncingScrollPhysics(),
-        slivers: [
-          SliverToBoxAdapter(
-            child: EngineReviewSection(
-              courseId: prov.courseId,
-              showCreate: false,                                   // ONE entry: the "New exam" button (D-197)
-              onAvailable: (ok) {
-                if (ok) _engineOk = true;       // a failure is asked again on the tap (it may have been the network)
-              },
-              onItems: (items) {
-                if (mounted) setState(() => _engineExams = items);
-              },
-            ),
-          ),
-          _legacyExamsSliver(prov),
-          const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xxxl + AppSpace.xl)), // clear of the "New exam" button
-        ],
-      );
-
-  Widget _legacyExamsSliver(TeacherExamProvider prov) {
-    Widget box(Widget child, {double top = 0}) => SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(top: top), child: child));
-    if (prov.loadingExams) {
-      return box(const AppListSkeleton(withAvatar: false));
-    }
-    if (prov.examsError != null && prov.exams.isEmpty) {
-      return box(_ErrorView(message: prov.examsError, onRetry: prov.loadExams), top: 48);
-    }
-    if (prov.exams.isEmpty) {
-      if (_engineExams.isNotEmpty) return const SliverToBoxAdapter();     // the engine section above lists them
-      return box(
-        ExamEmpty(
-          icon: Icons.quiz_outlined,
-          text: '${'no_exams_yet'.tr}\n${'no_exams_empty_hint'.tr}',
-        ),
-        top: 48,
-      );
-    }
-    final isWide = MediaQuery.of(context).size.width > 720;
-    if (!isWide) {
-      return SliverPadding(
-        padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
-        sliver: SliverList.separated(
-          itemCount: prov.exams.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 14),
-          itemBuilder: (_, i) => _examCard(prov, prov.exams[i]),
-        ),
-      );
-    }
-    return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
-      sliver: SliverToBoxAdapter(
-        child: LayoutBuilder(
-          builder: (_, box) {
-            const gap = 14.0;
-            final w = (box.maxWidth - gap) / 2;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final e in prov.exams)
-                  SizedBox(width: w, child: _examCard(prov, e)),
-              ],
-            );
+  List<Widget> _examsTab(TeacherExamProvider prov) => [
+        EngineReviewSection(
+          courseId: prov.courseId,
+          showCreate: false, // ONE entry: the "New exam" button (D-197)
+          onAvailable: (ok) {
+            if (ok) _engineOk = true; // a failure is asked again on the tap (it may have been the network)
+          },
+          onItems: (items) {
+            if (mounted) setState(() => _engineExams = items);
           },
         ),
-      ),
-    );
+        ?_legacyExams(prov),
+      ];
+
+  Widget? _legacyExams(TeacherExamProvider prov) {
+    if (prov.loadingExams) return const AppCard(child: SizedBox(height: 260, child: AppListSkeleton(withAvatar: false, items: 3)));
+    if (prov.examsError != null && prov.exams.isEmpty) return AppCard(child: _ErrorView(message: prov.examsError, onRetry: prov.loadExams));
+    if (prov.exams.isEmpty) {
+      if (_engineExams.isNotEmpty) return null; // the engine section above lists them
+      return AppCard(child: AppEmpty(icon: Icons.quiz_outlined, title: 'no_exams_yet'.tr, message: 'no_exams_empty_hint'.tr));
+    }
+    return LayoutBuilder(builder: (_, box) {
+      final gap = teaGap(context);
+      final w = box.maxWidth > 720 ? (box.maxWidth - gap) / 2 : box.maxWidth;
+      return Wrap(spacing: gap, runSpacing: gap, children: [for (final e in prov.exams) SizedBox(width: w, child: _examCard(prov, e))]);
+    });
   }
 
   Widget _examCard(TeacherExamProvider prov, ExamModel exam) => _ExamCard(
@@ -319,133 +233,48 @@ class _HubViewState extends State<_HubView>
   // Tab 2 — Results
   // ══════════════════════════════════════════════════════════════════════════
 
-  Widget _buildResultsTab(TeacherExamProvider prov) {
-    final c = context.colors;
-    if (prov.selectedExam == null) {
-      return ExamEmpty(
-        icon: Icons.bar_chart_rounded,
-        text: 'select_exam_to_view_results'.tr,
-      );
-    }
-    if (prov.loadingResults) {
-      return const AppListSkeleton(withAvatar: false);
-    }
-    if (prov.resultsError != null) {
-      return _ErrorView(
-        message: prov.resultsError,
-        onRetry: () => prov.loadResults(prov.selectedExam!),
-      );
-    }
-
-    return Column(
-      children: [
-        // Summary header
-        Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
-          child: ExamCard(
-            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, 14, AppSpace.xs, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    IconTile(Icons.bar_chart_rounded, c.primary, size: 38),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        prov.selectedExam!.name,
-                        style: examT(15, w: FontWeight.w800, c: c.textDark),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    PopupMenuButton<String>(
-                      tooltip: 'menu_export'.tr,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.control),
-                      ),
-                      icon: Icon(
-                        Icons.file_download_outlined,
-                        color: c.primary,
-                      ),
-                      onSelected: (kind) =>
-                          _exportFlow(context, prov, prov.selectedExam!, kind),
-                      itemBuilder: (_) => [
-                        _menuItem(
-                          'marks',
-                          Icons.grading_rounded,
-                          'menu_export_marks'.tr,
-                        ),
-                        _menuItem(
-                          'answers',
-                          Icons.fact_check_outlined,
-                          'menu_export_answers'.tr,
-                        ),
-                        _menuItem(
-                          'all',
-                          Icons.table_view_rounded,
-                          'menu_export_all'.tr,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.sm),
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
-                  child: Row(
-                    children: [
-                      _MiniStat(
-                        '${prov.results.length}',
-                        'stat_enrolled'.tr,
-                        c.primary,
-                      ),
-                      _MiniStat(
-                        '${prov.attendedCount}',
-                        'stat_attended'.tr,
-                        c.success,
-                      ),
-                      _MiniStat(
-                        '${prov.attemptedCount}',
-                        'stat_answered'.tr,
-                        c.warning,
-                      ),
-                      _MiniStat(
-                        '${prov.passedCount}',
-                        'stat_passed'.tr,
-                        c.primaryLight,
-                      ),
-                      _MiniStat(
-                        '${prov.avgScore.toStringAsFixed(0)}%',
-                        'stat_average'.tr,
-                        c.purple,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+  List<Widget> _resultsTab(TeacherExamProvider prov) {
+    final exam = prov.selectedExam;
+    if (exam == null) return [AppCard(child: AppEmpty(icon: Icons.bar_chart_rounded, title: 'select_exam_to_view_results'.tr))];
+    if (prov.loadingResults) return const [AppCard(child: SizedBox(height: 320, child: AppListSkeleton(withAvatar: false)))];
+    if (prov.resultsError != null) return [AppCard(child: _ErrorView(message: prov.resultsError, onRetry: () => prov.loadResults(exam)))];
+    return [
+      AppCard(
+        title: exam.name,
+        action: PopupMenuButton<String>(
+          tooltip: 'menu_export'.tr,
+          icon: TeaRound.face(context, Icons.file_download_outlined),
+          onSelected: (kind) => _exportFlow(context, prov, exam, kind),
+          itemBuilder: (_) => [
+            _menuItem('marks', Icons.grading_rounded, 'menu_export_marks'.tr),
+            _menuItem('answers', Icons.fact_check_outlined, 'menu_export_answers'.tr),
+            _menuItem('all', Icons.table_view_rounded, 'menu_export_all'.tr),
+          ],
         ),
-        Expanded(
-          child: prov.results.isEmpty
-              ? ExamEmpty(
-                  icon: Icons.people_outline_rounded,
-                  text: 'no_results_yet'.tr,
-                )
-              : ListView.separated(
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(AppSpace.md, 14, AppSpace.md, AppSpace.xl),
-                  itemCount: prov.results.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (_, i) => _ResultTile(
-                    result: prov.results[i],
-                    onViewAnswers: () =>
-                        _showAnswers(prov.results[i], prov.selectedExam!),
-                  ),
-                ),
-        ),
-      ],
-    );
+        child: LayoutBuilder(builder: (context, box) {
+          final figures = [
+            (value: '${prov.results.length}', label: 'stat_enrolled'.tr),
+            (value: '${prov.attendedCount}', label: 'stat_attended'.tr),
+            (value: '${prov.attemptedCount}', label: 'stat_answered'.tr),
+            (value: '${prov.passedCount}', label: 'stat_passed'.tr),
+            (value: '${prov.avgScore.toStringAsFixed(0)}%', label: 'stat_average'.tr),
+          ];
+          final cols = box.maxWidth > 620 ? figures.length : 3;
+          final w = (box.maxWidth - AppSpace.xs * (cols - 1)) / cols;
+          return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (final x in figures) SizedBox(width: w, child: TeaFigure(value: teaDigits(x.value), label: x.label)),
+          ]);
+        }),
+      ),
+      AppCard(
+        title: 'tab_student_results'.tr,
+        child: prov.results.isEmpty
+            ? AppEmpty(icon: Icons.people_outline_rounded, title: 'no_results_yet'.tr)
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                for (final r in prov.results) _ResultTile(result: r, last: r == prov.results.last, onViewAnswers: () => _showAnswers(r, exam)),
+              ]),
+      ),
+    ];
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -467,52 +296,8 @@ class _HubViewState extends State<_HubView>
   }
 
   Future<void> _confirmDelete(TeacherExamProvider prov, int examId) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => Directionality(
-        textDirection: Helpers.pageDirection,
-        child: AlertDialog(
-          backgroundColor: context.colors.cardBg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.block),
-          ),
-          title: Text(
-            'delete_exam_title'.tr,
-            style: TextStyle(
-              fontFamily: AppFonts.display,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          content: Text(
-            'delete_exam_confirm_body'.tr,
-            style: TextStyle(fontFamily: AppFonts.display),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(
-                'cancel'.tr,
-                style: TextStyle(fontFamily: AppFonts.display),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: context.colors.dangerBase,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.chip),
-                ),
-              ),
-              child: Text(
-                'btn_delete'.tr,
-                style: TextStyle(fontFamily: AppFonts.display),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (ok == true && context.mounted) {
+    final ok = await appConfirm(context, danger: true, confirmLabel: 'btn_delete'.tr, message: 'delete_exam_confirm_body'.tr);
+    if (ok && context.mounted) {
       final deleted = await prov.deleteExam(examId);
       if (context.mounted) {
         _snack(
@@ -543,19 +328,16 @@ class _HubViewState extends State<_HubView>
     }
     await openQuickExam(context,
         courseId: courseId,
-        sessionId: widget.initialSessionId,
-        course: widget.courseTitle,
+        sessionId: widget.page.initialSessionId,
+        course: widget.page.courseTitle,
         onClassic: () {
           if (mounted) _showCreateSheet(context);
         });
   }
 
-  void _showCreateSheet(BuildContext ctx) => showAppSideSheet(
-      ctx,
-      withCloseBar: true,
-      builder: (_) => _CreateExamSheet(
+  void _showCreateSheet(BuildContext ctx) => showAppSheet(ctx, mode: AppSheetMode.side, (_) => _CreateExamSheet(
       provider: ctx.read<TeacherExamProvider>(),
-      initialSessionId: widget.initialSessionId,
+      initialSessionId: widget.page.initialSessionId,
     ),
   );
 
@@ -568,10 +350,7 @@ class _HubViewState extends State<_HubView>
     if (!prov.sessionsLoaded) await prov.loadSessions();
     if (!mounted) return;
     // -1 = "no session" (detach); null = dismissed
-    final picked = await showAppSideSheet<int>(
-      context,
-      withCloseBar: true,
-      builder: (_) => _SessionPickerSheet(
+    final picked = await showAppSheet<int>(context, mode: AppSheetMode.side, (_) => _SessionPickerSheet(
         sessions: prov.sessions,
         selectedId: exam.sessionId,
       ),
@@ -597,10 +376,7 @@ class _HubViewState extends State<_HubView>
   ) {
     // Load questions if not already loaded
     prov.loadQuestions(exam.id);
-    showAppSideSheet(
-      ctx,
-      withCloseBar: true,
-      builder: (_) => ChangeNotifierProvider.value(
+    showAppSheet(ctx, mode: AppSheetMode.side, (_) => ChangeNotifierProvider.value(
         value: prov,
         child: _ManageQuestionsSheet(exam: exam),
       ),
@@ -608,18 +384,12 @@ class _HubViewState extends State<_HubView>
   }
 
   void _showAnswers(StudentExamResult r, ExamModel exam) =>
-      showAppSideSheet(
-      context,
-      withCloseBar: true,
-      builder: (_) => _AnswersSheet(result: r, exam: exam),
+      showAppSheet(context, mode: AppSheetMode.side, (_) => _AnswersSheet(result: r, exam: exam),
       );
 
   /// Attempts + random-paper rules of an existing exam.
   void _showRulesSheet(TeacherExamProvider prov, ExamModel exam) =>
-      showAppSideSheet(
-      context,
-      withCloseBar: true,
-      builder: (_) => _ExamRulesSheet(provider: prov, exam: exam),
+      showAppSheet(context, mode: AppSheetMode.side, (_) => _ExamRulesSheet(provider: prov, exam: exam),
       );
 
   void _snack(String msg, Color color) =>
@@ -660,268 +430,69 @@ class _ExamCard extends StatelessWidget {
     final c = context.colors;
     final accent = exam.isPublished ? c.success : c.warning;
 
-    return ExamCard(
-      borderColor: accent.withValues(alpha: .22),
-      padding: const EdgeInsets.all(AppSpace.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Header ─────────────────────────────────────────────────────
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IconTile(Icons.quiz_rounded, accent, size: 50),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      exam.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: examT(
-                        16,
-                        w: FontWeight.w800,
-                        c: c.textDark,
-                        h: 1.35,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    ExamBadge(
-                      exam.isPublished
-                          ? 'exam_published_badge'.tr
-                          : 'exam_unpublished_badge'.tr,
-                      accent,
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                width: 34,
-                height: 34,
-                child: PopupMenuButton<String>(
-                  padding: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.control),
-                  ),
-                  icon: Icon(
-                    Icons.more_vert_rounded,
-                    size: 22,
-                    color: c.textMedium,
-                  ),
-                  onSelected: (v) => v == 'rules' ? onEditRules() : onExport(v),
-                  itemBuilder: (_) => [
-                    _menuItem(
-                      'rules',
-                      Icons.tune_rounded,
-                      'menu_exam_settings'.tr,
-                    ),
-                    const PopupMenuDivider(),
-                    _menuItem(
-                      'questions',
-                      Icons.quiz_outlined,
-                      'menu_export_questions'.tr,
-                    ),
-                    _menuItem(
-                      'marks',
-                      Icons.grading_rounded,
-                      'menu_export_marks'.tr,
-                    ),
-                    _menuItem(
-                      'answers',
-                      Icons.fact_check_outlined,
-                      'menu_export_answers'.tr,
-                    ),
-                    _menuItem(
-                      'all',
-                      Icons.table_view_rounded,
-                      'menu_export_all'.tr,
-                    ),
-                  ],
-                ),
-              ),
+    Widget fact(IconData icon, String label, {VoidCallback? onTap, Color? color}) {
+      final badge = TeaBadge(label, icon: icon, color: color ?? c.textMedium);
+      return onTap == null ? badge : InkWell(onTap: onTap, borderRadius: BorderRadius.circular(AppRadius.chip), child: badge);
+    }
+
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          AppIconBox(icon: Icons.quiz_rounded, tone: AppAreaScope.of(context).tone, size: AppTouch.min),
+          AppSpace.gapSm,
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(exam.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+              const SizedBox(height: AppSpace.xxs),
+              TeaBadge(exam.isPublished ? 'exam_published_badge'.tr : 'exam_unpublished_badge'.tr, color: accent),
+            ]),
+          ),
+          PopupMenuButton<String>(
+            padding: EdgeInsets.zero,
+            icon: TeaRound.face(context, Icons.more_vert_rounded),
+            onSelected: (v) => switch (v) { 'rules' => onEditRules(), 'delete' => onDelete(), _ => onExport(v) },
+            itemBuilder: (_) => [
+              _menuItem('rules', Icons.tune_rounded, 'menu_exam_settings'.tr),
+              const PopupMenuDivider(),
+              _menuItem('questions', Icons.quiz_outlined, 'menu_export_questions'.tr),
+              _menuItem('marks', Icons.grading_rounded, 'menu_export_marks'.tr),
+              _menuItem('answers', Icons.fact_check_outlined, 'menu_export_answers'.tr),
+              _menuItem('all', Icons.table_view_rounded, 'menu_export_all'.tr),
+              const PopupMenuDivider(),
+              _menuItem('delete', Icons.delete_outline_rounded, 'btn_delete'.tr, danger: true),
             ],
           ),
-          if (exam.description != null && exam.description!.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              exam.description!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: examT(12.5, c: c.textMedium, h: 1.6),
-            ),
-          ],
-
-          const SizedBox(height: 14),
-
-          // ── Info chips ─────────────────────────────────────────────────
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ExamChip(
-                Icons.help_outline_rounded,
-                '${exam.questionCount} ${'question_count_chip'.tr.split(' ').last}',
-                context.colors.primary,
-              ),
-              ExamChip(
-                Icons.timer_outlined,
-                '${exam.duration ?? 0} ${'duration_chip'.tr.split(' ').last}',
-                context.colors.success,
-              ),
-              // Which session this exam gates (tap to change / detach).
-              GestureDetector(
-                onTap: onPickSession,
-                child: ExamChip(
-                  Icons.play_lesson_rounded,
-                  exam.sessionId == null
-                      ? 'exam_no_session'.tr
-                      : _shorten(sessionName ?? 'session'.tr),
-                  exam.sessionId == null ? context.colors.textLight : c.primary,
-                ),
-              ),
-              // Attempts + random-paper rules (tap to edit).
-              GestureDetector(
-                onTap: onEditRules,
-                child: ExamChip(
-                  Icons.repeat_rounded,
-                  (exam.maxSubmissions ?? 0) > 0
-                      ? '${'chip_attempts_label'.tr}: ${exam.maxSubmissions}'
-                      : 'chip_attempts_unlimited'.tr,
-                  context.colors.primary,
-                ),
-              ),
-              if (exam.questionsPerStudent != null)
-                GestureDetector(
-                  onTap: onEditRules,
-                  child: ExamChip(
-                    Icons.filter_list_rounded,
-                    '${'chip_random_questions_label'.tr}: ${exam.questionsPerStudent} / ${exam.questionCount}',
-                    c.purple,
-                  ),
-                ),
-              if (exam.shuffleQuestions || exam.shuffleOptions)
-                GestureDetector(
-                  onTap: onEditRules,
-                  child: ExamChip(
-                    Icons.shuffle_rounded,
-                    'chip_shuffled_label'.tr,
-                    c.purple,
-                  ),
-                ),
-              if (exam.passcode != null)
-                ExamChip(
-                  Icons.lock_outline_rounded,
-                  exam.passcode!,
-                  context.colors.purple,
-                ),
-              if (exam.startDate != null)
-                ExamChip(
-                  Icons.schedule_rounded,
-                  _fmtDate(exam.startDate!),
-                  c.warning,
-                ),
-            ],
-          ),
-
-          const SizedBox(height: 14),
-          Divider(height: 1, color: c.divider.withValues(alpha: .7)),
-          const SizedBox(height: AppSpace.sm),
-
-          // ── Actions ────────────────────────────────────────────────────
-          Row(
-            children: [
-              Expanded(
-                child: _ModernActionBtn(
-                  title: exam.isPublished
-                      ? 'exam_toggle_hide'.tr
-                      : 'exam_toggle_publish'.tr,
-                  icon: exam.isPublished
-                      ? Icons.visibility_off_rounded
-                      : Icons.visibility_rounded,
-                  color: exam.isPublished ? context.colors.primary : c.success,
-                  onTap: onToggle,
-                ),
-              ),
-              const SizedBox(width: AppSpace.xs),
-              Expanded(
-                child: _ModernActionBtn(
-                  title: 'btn_questions'.tr,
-                  icon: Icons.edit_note_rounded,
-                  color: context.colors.danger,
-                  onTap: onManageQuestions,
-                ),
-              ),
-              const SizedBox(width: AppSpace.xs),
-              Expanded(
-                child: _ModernActionBtn(
-                  title: 'btn_results'.tr,
-                  icon: Icons.bar_chart_rounded,
-                  color: c.primary,
-                  onTap: onResults,
-                ),
-              ),
-              const SizedBox(width: AppSpace.xs),
-              Material(
-                color: c.danger.withValues(alpha: .10),
-                borderRadius: BorderRadius.circular(AppRadius.control),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppRadius.control),
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (dctx) => AlertDialog(
-                        backgroundColor: dctx.colors.cardBg,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.block),
-                        ),
-                        title: Text(
-                          'delete_confirm_title'.tr,
-                          style: examT(16, w: FontWeight.w800),
-                        ),
-                        content: Text(
-                          'delete_exam_inline_confirm'.tr,
-                          style: examT(13.5, h: 1.6),
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(dctx),
-                            child: Text('cancel'.tr, style: examT(13.5)),
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.pop(dctx);
-                              onDelete();
-                            },
-                            child: Text(
-                              'btn_delete'.tr,
-                              style: examT(
-                                13.5,
-                                w: FontWeight.w800,
-                                c: c.danger,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                  child: SizedBox(
-                    width: AppTouch.min,
-                    height: AppTouch.min,
-                    child: Icon(
-                      Icons.delete_outline_rounded,
-                      color: c.danger,
-                      size: 22,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+        ]),
+        if (exam.description != null && exam.description!.isNotEmpty) ...[
+          AppSpace.gapSm,
+          Text(exam.description!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
         ],
-      ),
+        AppSpace.gapSm,
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          fact(Icons.help_outline_rounded, '${exam.questionCount} ${'question_count_chip'.tr.split(' ').last}'),
+          fact(Icons.timer_outlined, '${exam.duration ?? 0} ${'duration_chip'.tr.split(' ').last}'),
+          // Which session this exam gates (tap to change / detach).
+          fact(Icons.play_lesson_rounded, exam.sessionId == null ? 'exam_no_session'.tr : _shorten(sessionName ?? 'session'.tr),
+              onTap: onPickSession, color: exam.sessionId == null ? null : AppAreaScope.of(context).ink),
+          // Attempts + random-paper rules (tap to edit).
+          fact(Icons.repeat_rounded, (exam.maxSubmissions ?? 0) > 0 ? '${'chip_attempts_label'.tr}: ${exam.maxSubmissions}' : 'chip_attempts_unlimited'.tr, onTap: onEditRules),
+          if (exam.questionsPerStudent != null)
+            fact(Icons.filter_list_rounded, '${'chip_random_questions_label'.tr}: ${exam.questionsPerStudent} / ${exam.questionCount}', onTap: onEditRules),
+          if (exam.shuffleQuestions || exam.shuffleOptions) fact(Icons.shuffle_rounded, 'chip_shuffled_label'.tr, onTap: onEditRules),
+          if (exam.passcode != null) fact(Icons.lock_outline_rounded, exam.passcode!),
+          if (exam.startDate != null) fact(Icons.schedule_rounded, _fmtDate(exam.startDate!), color: c.warning),
+        ]),
+        Divider(height: AppSpace.lg, thickness: AppBorder.hairline, color: c.kit.line),
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          AppButton.tonal(label: 'btn_results'.tr, icon: Icons.bar_chart_rounded, size: AppButtonSize.sm, onPressed: onResults),
+          AppButton.secondary(label: 'btn_questions'.tr, icon: Icons.edit_note_rounded, size: AppButtonSize.sm, onPressed: onManageQuestions),
+          AppButton.secondary(
+              label: exam.isPublished ? 'exam_toggle_hide'.tr : 'exam_toggle_publish'.tr,
+              icon: exam.isPublished ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+              size: AppButtonSize.sm,
+              onPressed: onToggle),
+        ]),
+      ]),
     );
   }
 
@@ -947,200 +518,36 @@ class _ManageQuestionsSheet extends StatelessWidget {
     final loading = prov.loadingQuestionsFor(exam.id);
     final error = prov.questionErrorFor(exam.id);
 
-    return Directionality(
-      textDirection: Helpers.pageDirection,
-      child: Column(
-          children: [
-
-
-            // Title row
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md + AppSpace.xxs, 14, AppSpace.sm, 0),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.edit_note_rounded,
-                    color: context.colors.danger,
-                    size: 22,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'manage_questions_title'.tr,
-                          style: TextStyle(
-                            fontFamily: AppFonts.display,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          exam.name,
-                          style: TextStyle(
-                            fontFamily: AppFonts.display,
-                            fontSize: 12,
-                            color: context.colors.textLight,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Import from Excel / CSV · sample file · export
-                  PopupMenuButton<String>(
-                    tooltip: 'menu_import_export'.tr,
-                    icon: Icon(
-                      Icons.upload_file_rounded,
-                      color: context.colors.primary,
-                    ),
-                    onSelected: (v) {
-                      switch (v) {
-                        case 'import':
-                          _importQuestionsFlow(context, prov, exam);
-                        case 'template':
-                          _downloadTemplateFlow(context, prov);
-                        case 'export':
-                          _exportFlow(context, prov, exam, 'questions');
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      _menuItem(
-                        'import',
-                        Icons.upload_file_rounded,
-                        'btn_import_questions'.tr,
-                      ),
-                      _menuItem(
-                        'template',
-                        Icons.description_outlined,
-                        'btn_download_template'.tr,
-                      ),
-                      _menuItem(
-                        'export',
-                        Icons.download_rounded,
-                        'btn_export_questions'.tr,
-                      ),
-                    ],
-                  ),
-                  // Add question button
-                  TextButton.icon(
-                    onPressed: () => _showQuestionForm(
-                      context,
-                      prov,
-                      examId: exam.id,
-                      existing: null,
-                    ),
-                    icon: Icon(
-                      Icons.add_rounded,
-                      size: 18,
-                      color: context.colors.primary,
-                    ),
-                    label: Text(
-                      'btn_add'.tr,
-                      style: TextStyle(
-                        fontFamily: AppFonts.display,
-                        fontWeight: FontWeight.w700,
-                        color: context.colors.primary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+    return AppSheetContent(
+      icon: Icons.edit_note_rounded,
+      title: 'manage_questions_title'.tr,
+      subtitle: exam.name,
+      footer: AppButton.primary(
+          label: 'btn_add'.tr, icon: Icons.add_rounded, expand: true, onPressed: () => _showQuestionForm(context, prov, examId: exam.id, existing: null)),
+      children: [
+        // Import from Excel / CSV · sample file · export
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          TeaPill(icon: Icons.upload_file_rounded, label: 'btn_import_questions'.tr, onTap: () => _importQuestionsFlow(context, prov, exam)),
+          TeaPill(icon: Icons.description_outlined, label: 'btn_download_template'.tr, onTap: () => _downloadTemplateFlow(context, prov)),
+          TeaPill(icon: Icons.download_rounded, label: 'btn_export_questions'.tr, onTap: () => _exportFlow(context, prov, exam, 'questions')),
+        ]),
+        AppSpace.gapMd,
+        if (loading || prov.saving)
+          const SizedBox(height: 320, child: AppListSkeleton(items: 4, withAvatar: false, padding: EdgeInsets.zero))
+        else if (error != null)
+          AppEmpty(icon: Icons.wifi_off_rounded, title: error, actionLabel: 'retry'.tr, onAction: () => prov.loadQuestions(exam.id))
+        else if (questions.isEmpty)
+          AppEmpty(icon: Icons.quiz_outlined, title: 'no_questions_yet'.tr, message: 'no_questions_hint'.tr)
+        else
+          for (final (i, q) in questions.indexed)
+            _QuestionTile(
+              key: ValueKey(q.id),
+              question: q,
+              index: i,
+              onEdit: () => _showQuestionForm(context, prov, examId: exam.id, existing: q),
+              onDelete: () => _confirmDeleteQuestion(context, prov, q, exam.id),
             ),
-            const Divider(height: 16),
-
-            // Body
-            Expanded(
-              child: loading || prov.saving
-                  ? const AppListSkeleton(items: 4, withAvatar: false)
-                  : error != null
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.wifi_off_rounded,
-                            size: 48,
-                            color: context.colors.divider,
-                          ),
-                          const SizedBox(height: AppSpace.xs),
-                          Text(
-                            error,
-                            style: TextStyle(
-                              fontFamily: AppFonts.display,
-                              color: context.colors.textLight,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpace.sm),
-                          ElevatedButton(
-                            onPressed: () => prov.loadQuestions(exam.id),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: context.colors.primaryFill,
-                            ),
-                            child: Text(
-                              'retry'.tr,
-                              style: TextStyle(fontFamily: AppFonts.display),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : questions.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.quiz_outlined,
-                            size: 56,
-                            color: context.colors.divider,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'no_questions_yet'.tr,
-                            style: TextStyle(
-                              fontFamily: AppFonts.display,
-                              fontSize: 15,
-                              color: context.colors.textLight,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'no_questions_hint'.tr,
-                            style: TextStyle(
-                              fontFamily: AppFonts.display,
-                              fontSize: 12,
-                              color: context.colors.textLight,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : ReorderableListView.builder(
-                      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xxs, AppSpace.md, AppSpace.xl),
-                      itemCount: questions.length,
-                      // drag-to-reorder hint (order save via API not implemented)
-                      itemBuilder: (_, i) {
-                        final q = questions[i];
-                        return _QuestionTile(
-                          key: ValueKey(q.id),
-                          question: q,
-                          index: i,
-                          onEdit: () => _showQuestionForm(
-                            context,
-                            prov,
-                            examId: exam.id,
-                            existing: q,
-                          ),
-                          onDelete: () =>
-                              _confirmDeleteQuestion(context, prov, q, exam.id),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
+      ],
     );
   }
 
@@ -1149,10 +556,7 @@ class _ManageQuestionsSheet extends StatelessWidget {
     TeacherExamProvider prov, {
     required int examId,
     required Question? existing,
-  }) => showAppSideSheet(
-      ctx,
-      withCloseBar: true,
-      builder: (_) => ChangeNotifierProvider.value(
+  }) => showAppSheet(ctx, mode: AppSheetMode.side, (_) => ChangeNotifierProvider.value(
       value: prov,
       child: _QuestionFormSheet(examId: examId, existing: existing),
     ),
@@ -1164,51 +568,8 @@ class _ManageQuestionsSheet extends StatelessWidget {
     Question q,
     int examId,
   ) async {
-    final ok = await showDialog<bool>(
-      context: ctx,
-      builder: (_) => Directionality(
-        textDirection: Helpers.pageDirection,
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.card),
-          ),
-          title: Text(
-            'delete_question_title'.tr,
-            style: TextStyle(
-              fontFamily: AppFonts.display,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          content: Text(
-            'delete_question_title'.tr,
-            style: TextStyle(fontFamily: AppFonts.display),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(
-                'cancel'.tr,
-                style: TextStyle(fontFamily: AppFonts.display),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: ctx.colors.dangerBase,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.chip),
-                ),
-              ),
-              child: Text(
-                'btn_delete'.tr,
-                style: TextStyle(fontFamily: AppFonts.display),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (ok == true) {
+    final ok = await appConfirm(ctx, danger: true, confirmLabel: 'btn_delete'.tr, message: 'delete_question_title'.tr);
+    if (ok) {
       await prov.deleteQuestion(questionId: q.id, examId: examId);
     }
   }
@@ -1229,183 +590,37 @@ class _QuestionTile extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 10),
-    decoration: BoxDecoration(
-      color: context.colors.cardBg,
-      borderRadius: BorderRadius.circular(AppRadius.control),
-      border: Border.all(color: context.colors.inputBg),
-      boxShadow: [
-        BoxShadow(
-          color: context.colors.heroShade.withValues(alpha: 0.04),
-          blurRadius: 6,
-          offset: const Offset(0, 2),
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return TeaBox(
+      margin: const EdgeInsets.only(bottom: AppSpace.xs),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TeaNumber(index + 1),
+        AppSpace.gapSm,
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(question.title, style: AppType.bodyStrong(context)),
+            const SizedBox(height: AppSpace.xxs),
+            // MCQ options (if any)
+            Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
+              if (question.isMcq)
+                for (final opt in question.options)
+                  TeaBadge(opt, color: opt == question.correctAnswer ? c.success : c.textMedium, icon: opt == question.correctAnswer ? Icons.check_circle_rounded : null),
+              TeaBadge('${question.marks.toStringAsFixed(question.marks % 1 == 0 ? 0 : 1)} ${'marks_label'.tr}'),
+            ]),
+          ]),
         ),
-      ],
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Question header
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(14, AppSpace.sm, AppSpace.xs, AppSpace.xs),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  color: context.colors.primaryFill.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(
-                    '${index + 1}',
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: context.colors.primary,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  question.title,
-                  style: TextStyle(
-                    fontFamily: AppFonts.display,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-              // Edit / Delete actions
-              PopupMenuButton<String>(
-                icon: Icon(
-                  Icons.more_vert_rounded,
-                  size: 18,
-                  color: context.colors.textLight,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.chip),
-                ),
-                onSelected: (v) {
-                  if (v == 'edit') onEdit();
-                  if (v == 'delete') onDelete();
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'edit',
-                    child: ListTile(
-                      dense: true,
-                      leading: Icon(
-                        Icons.edit_rounded,
-                        color: context.colors.primary,
-                      ),
-                      title: Text(
-                        'btn_edit'.tr,
-                        style: TextStyle(fontFamily: AppFonts.display),
-                      ),
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: ListTile(
-                      dense: true,
-                      leading: Icon(
-                        Icons.delete_outline,
-                        color: context.colors.danger,
-                      ),
-                      title: Text(
-                        'btn_delete'.tr,
-                        style: TextStyle(
-                          fontFamily: AppFonts.display,
-                          color: context.colors.danger,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+        PopupMenuButton<String>(
+          icon: Icon(Icons.more_vert_rounded, size: AppIconSize.md, color: c.textMedium),
+          onSelected: (v) => v == 'edit' ? onEdit() : onDelete(),
+          itemBuilder: (_) => [
+            _menuItem('edit', Icons.edit_rounded, 'btn_edit'.tr),
+            _menuItem('delete', Icons.delete_outline, 'btn_delete'.tr, danger: true),
+          ],
         ),
-
-        // MCQ options (if any)
-        if (question.isMcq)
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(50, 0, 14, AppSpace.xxs),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: question.options.map((opt) {
-                final isCorrect = opt == question.correctAnswer;
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: AppSpace.xxs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isCorrect
-                        ? context.colors.success.withValues(alpha: 0.1)
-                        : context.colors.inputBg,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: isCorrect
-                          ? context.colors.success.withValues(alpha: 0.4)
-                          : context.colors.divider,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (isCorrect) ...[
-                        Icon(
-                          Icons.check_circle_rounded,
-                          size: 12,
-                          color: context.colors.success,
-                        ),
-                        const SizedBox(width: AppSpace.xxs),
-                      ],
-                      Text(
-                        opt,
-                        style: TextStyle(
-                          fontFamily: AppFonts.display,
-                          fontSize: 12,
-                          color: isCorrect
-                              ? context.colors.success
-                              : context.colors.textMedium,
-                          fontWeight: isCorrect
-                              ? FontWeight.w700
-                              : FontWeight.w400,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-
-        // Marks row
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(50, 2, 14, 10),
-          child: Text(
-            '${question.marks.toStringAsFixed(question.marks % 1 == 0 ? 0 : 1)} ${'marks_label'.tr}',
-            style: TextStyle(
-              fontFamily: AppFonts.display,
-              fontSize: 11,
-              color: context.colors.textLight,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
+      ]),
+    );
+  }
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -1541,230 +756,60 @@ class _QuestionFormSheetState extends State<_QuestionFormSheet> {
     final prov = context.watch<TeacherExamProvider>();
     final isEditing = widget.existing != null;
 
-    return Directionality(
-      textDirection: Helpers.pageDirection,
-      child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-
-
-            // Title bar
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpace.md + AppSpace.xxs, 14, AppSpace.md + AppSpace.xxs, 0),
-              child: Row(
-                children: [
-                  Icon(
-                    isEditing
-                        ? Icons.edit_rounded
-                        : Icons.add_circle_outline_rounded,
-                    color: context.colors.primary,
-                  ),
-                  const SizedBox(width: AppSpace.xs),
-                  Text(
-                    isEditing
-                        ? 'edit_question_title'.tr
-                        : 'add_question_title'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
+    return Form(
+      key: _form,
+      child: AppSheetContent(
+        icon: isEditing ? Icons.edit_rounded : Icons.add_circle_outline_rounded,
+        title: isEditing ? 'edit_question_title'.tr : 'add_question_title'.tr,
+        footer: AppButton.primary(
+            label: isEditing ? 'btn_save_edits'.tr : 'btn_add_question'.tr, icon: Icons.save_rounded, expand: true, busy: prov.saving, onPressed: prov.saving ? null : _submit),
+        children: [
+          _Field(
+            ctrl: _titleCtrl,
+            label: 'field_question_text_label'.tr,
+            hint: 'field_question_text_hint'.tr,
+            maxLines: 3,
+            validator: (v) => v == null || v.trim().isEmpty ? 'field_required'.tr : null,
+          ),
+          AppSpace.gapSm,
+          AppNumberField(controller: _marksCtrl, label: 'field_marks_label'.tr, hint: '1', min: 0, step: 0.5, decimals: 2, required: true),
+          AppSpace.gapSm,
+          _Toggle(
+            icon: Icons.format_list_bulleted_rounded,
+            label: 'toggle_mcq'.tr,
+            value: _isMcq,
+            onChanged: (v) => setState(() {
+              _isMcq = v;
+              while (v && _optionCtrls.length < 2) {
+                _optionCtrls.add(TextEditingController());
+              }
+            }),
+          ),
+          if (_isMcq) ...[
+            AppSpace.gapSm,
+            AppFieldLabel('options_label'.tr),
+            for (var i = 0; i < _optionCtrls.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                child: Row(children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _optionCtrls[i],
+                      textDirection: Helpers.pageDirection,
+                      validator: (v) => v == null || v.trim().isEmpty ? 'field_required'.tr : null,
+                      decoration: InputDecoration(hintText: teaDigits('option_hint'.tr.replaceAll('{num}', '${i + 1}'))),
                     ),
                   ),
-                ],
+                  if (_optionCtrls.length > 2)
+                    IconButton(tooltip: 'remove'.tr, onPressed: () => _removeOption(i), icon: Icon(Icons.remove_circle_outline, color: context.colors.danger, size: AppIconSize.md)),
+                ]),
               ),
-            ),
-            const Divider(height: 20),
-
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(AppSpace.md + AppSpace.xxs, 0, AppSpace.md + AppSpace.xxs, AppSpace.lg),
-                child: Form(
-                  key: _form,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Question title
-                      _Field(
-                        ctrl: _titleCtrl,
-                        label: 'field_question_text_label'.tr,
-                        hint: 'field_question_text_hint'.tr,
-                        maxLines: 3,
-                        validator: (v) => v == null || v.trim().isEmpty
-                            ? 'field_required'.tr
-                            : null,
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Marks field
-                      SizedBox(
-                        width: 260,
-                        child: AppNumberField(
-                          controller: _marksCtrl,
-                          label: 'field_marks_label'.tr,
-                          hint: '1',
-                          min: 0,
-                          step: 0.5,
-                          decimals: 2,
-                          required: true,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // MCQ toggle
-                      _Toggle(
-                        icon: Icons.format_list_bulleted_rounded,
-                        label: 'toggle_mcq'.tr,
-                        value: _isMcq,
-                        onChanged: (v) {
-                          setState(() {
-                            _isMcq = v;
-                            if (v && _optionCtrls.length < 2) {
-                              while (_optionCtrls.length < 2) {
-                                _optionCtrls.add(TextEditingController());
-                              }
-                            }
-                          });
-                        },
-                      ),
-
-                      if (_isMcq) ...[
-                        const SizedBox(height: 14),
-                        Text(
-                          'options_label'.tr,
-                          style: TextStyle(
-                            fontFamily: AppFonts.display,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: context.colors.textLight,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpace.xs),
-
-                        // Option fields
-                        ...List.generate(
-                          _optionCtrls.length,
-                          (i) => Padding(
-                            padding: const EdgeInsets.only(bottom: AppSpace.xs),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _optionCtrls[i],
-                                    textDirection: Helpers.pageDirection,
-                                    validator: (v) =>
-                                        v == null || v.trim().isEmpty
-                                        ? 'field_required'.tr
-                                        : null,
-                                    decoration: InputDecoration(
-                                      hintText: 'option_hint'.tr.replaceAll(
-                                        '{num}',
-                                        '${i + 1}',
-                                      ),
-                                      hintStyle: TextStyle(
-                                        fontFamily: AppFonts.display,
-                                        color: context.colors.textLight,
-                                      ),
-                                      filled: true,
-                                      fillColor: context.colors.inputBg,
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(AppRadius.chip),
-                                        borderSide: BorderSide(
-                                          color: context.colors.inputBg,
-                                        ),
-                                      ),
-                                      enabledBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(AppRadius.chip),
-                                        borderSide: BorderSide(
-                                          color: context.colors.inputBg,
-                                        ),
-                                      ),
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                            horizontal: AppSpace.sm,
-                                            vertical: 10,
-                                          ),
-                                    ),
-                                  ),
-                                ),
-                                if (_optionCtrls.length > 2) ...[
-                                  const SizedBox(width: 6),
-                                  IconButton(
-                                    tooltip: 'remove'.tr,
-                                    onPressed: () => _removeOption(i),
-                                    icon: Icon(
-                                      Icons.remove_circle_outline,
-                                      color: context.colors.danger,
-                                      size: 20,
-                                    ),
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        // Add option button
-                        TextButton.icon(
-                          onPressed: _addOption,
-                          icon: const Icon(Icons.add_rounded, size: 16),
-                          label: Text(
-                            'btn_add_option'.tr,
-                            style: TextStyle(
-                              fontFamily: AppFonts.display,
-                              fontSize: 13,
-                            ),
-                          ),
-                          style: TextButton.styleFrom(
-                            foregroundColor: context.colors.primary,
-                          ),
-                        ),
-
-                        const SizedBox(height: AppSpace.sm),
-                      ],
-                      // Correct answer
-                      _Field(
-                        ctrl: _correctCtrl,
-                        label: 'correct_answer_label'.tr,
-                        hint: 'correct_answer_hint'.tr,
-                      ),
-                      const SizedBox(height: AppSpace.md + AppSpace.xxs),
-
-                      // Submit button
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: prov.saving ? null : _submit,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: context.colors.primaryFill,
-                            foregroundColor: context.colors.onHero,
-                            padding: const EdgeInsets.symmetric(vertical: 15),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.control),
-                            ),
-                          ),
-                          child: prov.saving
-                              ? AppLoadingIndicator()
-                              : Text(
-                                  isEditing
-                                      ? 'btn_save_edits'.tr
-                                      : 'btn_add_question'.tr,
-                                  style: TextStyle(
-                                    fontFamily: AppFonts.display,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            Align(alignment: AlignmentDirectional.centerStart, child: AppButton.link(label: 'btn_add_option'.tr, icon: Icons.add_rounded, onPressed: _addOption)),
+            AppSpace.gapSm,
           ],
-        ),
+          _Field(ctrl: _correctCtrl, label: 'correct_answer_label'.tr, hint: 'correct_answer_hint'.tr),
+        ],
+      ),
     );
   }
 }
@@ -1907,336 +952,89 @@ class _CreateExamSheetState extends State<_CreateExamSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: Helpers.pageDirection,
-    child: Column(
-        mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext context) {
+    final sessions = widget.provider.sessions;
+    String? when(DateTime? d) => d == null ? null : '${d.day}/${d.month}/${d.year}  ${AppTime.clockMinutes(d.hour * 60 + d.minute)}';
+    return Form(
+      key: _form,
+      child: AppSheetContent(
+        icon: Icons.add_circle_outline_rounded,
+        title: 'create_exam_sheet_title'.tr,
+        footer: AppButton.primary(
+            label: 'btn_create_exam'.tr, icon: Icons.check_rounded, expand: true, busy: widget.provider.saving, onPressed: widget.provider.saving ? null : _submit),
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(AppSpace.md + AppSpace.xxs, AppSpace.md, AppSpace.md + AppSpace.xxs, 0),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.add_circle_outline_rounded,
-                  color: context.colors.primary,
-                ),
-                SizedBox(width: AppSpace.xs),
-                Text(
-                  'create_exam_sheet_title'.tr,
-                  style: TextStyle(
-                    fontFamily: AppFonts.display,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+          _Field(ctrl: _nameCtrl, label: 'field_exam_name_label'.tr, hint: 'field_exam_name_hint'.tr, validator: (v) => v!.isEmpty ? 'field_required'.tr : null),
+          AppSpace.gapSm,
+          _Field(ctrl: _descCtrl, label: 'field_desc_optional_label'.tr, hint: 'field_desc_hint_short'.tr, maxLines: 2),
+          AppSpace.gapSm,
+          NumberPair(
+            first: AppNumberField(controller: _totalMarksCtrl, label: 'field_total_marks_label'.tr, hint: '100', min: 0, step: 5, decimals: 2),
+            second: AppNumberField(controller: _passingCtrl, label: 'field_passing_label'.tr, hint: '60', min: 0, step: 5, decimals: 2),
+          ),
+          AppSpace.gapSm,
+          AppNumberField(controller: _durationCtrl, label: 'field_duration_label'.tr, hint: '60', min: 1, step: 5),
+          AppSpace.gapSm,
+          // ── Attach to a session (optional) ─────────────────────
+          if (sessions.isNotEmpty) ...[
+            AppDropdown<int?>(
+              initialValue: _sessionId,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: 'field_exam_session_label'.tr),
+              items: [
+                DropdownMenuItem<int?>(value: null, child: Text('exam_no_session'.tr)),
+                for (final s in sessions) DropdownMenuItem<int?>(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis)),
               ],
+              onChanged: (v) {
+                if (mounted) setState(() => _sessionId = v);
+              },
+            ),
+            if (_sessionId != null) ...[AppSpace.gapXs, TeaNote(text: 'exam_session_gate_hint'.tr)],
+            AppSpace.gapSm,
+          ],
+          _Toggle(
+            icon: Icons.lock_outline_rounded,
+            label: 'toggle_passcode'.tr,
+            value: _hasPasscode,
+            onChanged: (v) {
+              if (mounted) setState(() => _hasPasscode = v);
+            },
+            child: _Field(
+              ctrl: _passcodeCtrl,
+              label: 'field_passcode_label'.tr,
+              hint: '123456',
+              maxLength: 6,
+              keyboardType: TextInputType.number,
+              validator: (v) => v!.isEmpty ? 'field_required'.tr : (!RegExp(r'^\d+$').hasMatch(v) ? 'passcode_digits_only'.tr : null),
             ),
           ),
-          const Divider(height: 20),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(AppSpace.md + AppSpace.xxs, 0, AppSpace.md + AppSpace.xxs, AppSpace.md + AppSpace.xxs),
-              child: Form(
-                key: _form,
-                child: Column(
-                  children: [
-                    _Field(
-                      ctrl: _nameCtrl,
-                      label: 'field_exam_name_label'.tr,
-                      hint: 'field_exam_name_hint'.tr,
-                      validator: (v) => v!.isEmpty ? 'field_required'.tr : null,
-                    ),
-                    const SizedBox(height: AppSpace.sm),
-                    _Field(
-                      ctrl: _descCtrl,
-                      label: 'field_desc_optional_label'.tr,
-                      hint: 'field_desc_hint_short'.tr,
-                      maxLines: 2,
-                    ),
-                    const SizedBox(height: AppSpace.sm),
-                    NumberPair(
-                      first: AppNumberField(
-                        controller: _totalMarksCtrl,
-                        label: 'field_total_marks_label'.tr,
-                        hint: '100',
-                        min: 0,
-                        step: 5,
-                        decimals: 2,
-                      ),
-                      second: AppNumberField(
-                        controller: _passingCtrl,
-                        label: 'field_passing_label'.tr,
-                        hint: '60',
-                        min: 0,
-                        step: 5,
-                        decimals: 2,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.sm),
-                    AppNumberField(
-                      controller: _durationCtrl,
-                      label: 'field_duration_label'.tr,
-                      hint: '60',
-                      min: 1,
-                      step: 5,
-                    ),
-                    const SizedBox(height: 14),
-                    // ── Attach to a session (optional) ─────────────────────
-                    if (widget.provider.sessions.isNotEmpty) ...[
-                      AppDropdown<int?>(
-                        initialValue: _sessionId,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: 'field_exam_session_label'.tr,
-                          labelStyle: TextStyle(
-                            fontFamily: AppFonts.display,
-                            fontSize: 13,
-                            color: context.colors.textLight,
-                          ),
-                          prefixIcon: Icon(
-                            Icons.play_lesson_rounded,
-                            size: 20,
-                            color: context.colors.primary,
-                          ),
-                          filled: true,
-                          fillColor: context.colors.inputBg,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.chip),
-                            borderSide: BorderSide(color: context.colors.divider),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.chip),
-                            borderSide: BorderSide(color: context.colors.inputBg),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppSpace.sm,
-                            vertical: 10,
-                          ),
-                        ),
-                        items: [
-                          DropdownMenuItem<int?>(
-                            value: null,
-                            child: Text(
-                              'exam_no_session'.tr,
-                              style: TextStyle(fontFamily: AppFonts.display),
-                            ),
-                          ),
-                          for (final s in widget.provider.sessions)
-                            DropdownMenuItem<int?>(
-                              value: s.id,
-                              child: Text(
-                                s.name,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontFamily: AppFonts.display),
-                              ),
-                            ),
-                        ],
-                        onChanged: (v) {
-                          if (mounted) setState(() => _sessionId = v);
-                        },
-                      ),
-                      if (_sessionId != null)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            top: 6,
-                            right: AppSpace.xxs,
-                            left: AppSpace.xxs,
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.info_outline_rounded,
-                                size: 15,
-                                color: context.colors.primary,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  'exam_session_gate_hint'.tr,
-                                  style: TextStyle(
-                                    fontFamily: AppFonts.display,
-                                    fontSize: 12,
-                                    color: context.colors.primary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      const SizedBox(height: 14),
-                    ],
-                    _Toggle(
-                      icon: Icons.lock_outline_rounded,
-                      label: 'toggle_passcode'.tr,
-                      value: _hasPasscode,
-                      onChanged: (v) {
-                        if (mounted)
-                          if (mounted) {
-                            setState(() => _hasPasscode = v);
-                          }
-                      },
-                      child: _hasPasscode
-                          ? _Field(
-                              ctrl: _passcodeCtrl,
-                              label: 'field_passcode_label'.tr,
-                              hint: '123456',
-                              maxLength: 6,
-                              keyboardType: TextInputType.number,
-                              validator: _hasPasscode
-                                  ? (v) => v!.isEmpty
-                                        ? 'field_required'.tr
-                                        : !RegExp(r'^\d+$').hasMatch(v)
-                                        ? 'passcode_digits_only'.tr
-                                        : null
-                                  : null,
-                            )
-                          : null,
-                    ),
-                    const SizedBox(height: 10),
-                    _Toggle(
-                      icon: Icons.schedule_rounded,
-                      label: 'toggle_schedule'.tr,
-                      value: _hasSchedule,
-                      onChanged: (v) {
-                        if (mounted)
-                          if (mounted) {
-                            setState(() => _hasSchedule = v);
-                          }
-                      },
-                      child: _hasSchedule
-                          ? GestureDetector(
-                              onTap: _pickDate,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: AppSpace.sm,
-                                ),
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: context.colors.divider,
-                                  ),
-                                  borderRadius: BorderRadius.circular(AppRadius.chip),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.calendar_today_outlined,
-                                      size: 18,
-                                      color: context.colors.textLight,
-                                    ),
-                                    const SizedBox(width: AppSpace.xs),
-                                    Text(
-                                      _scheduleDate != null
-                                          ? '${_scheduleDate!.day}/${_scheduleDate!.month}/${_scheduleDate!.year}  '
-                                                '${AppTime.clockMinutes(_scheduleDate!.hour * 60 + _scheduleDate!.minute)}'
-                                          : 'pick_start_datetime'.tr,
-                                      style: TextStyle(
-                                        fontFamily: AppFonts.display,
-                                        fontSize: 14,
-                                        color: _scheduleDate != null
-                                            ? context.colors.textDark
-                                            : context.colors.textLight,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )
-                          : null,
-                    ),
-                    const SizedBox(height: 10),
-                    // ── Deadline (end_date) ────────────────────────────────────
-                    _Toggle(
-                      icon: Icons.hourglass_bottom_rounded,
-                      label: 'toggle_deadline'.tr,
-                      value: _hasDeadline,
-                      onChanged: (v) {
-                        if (mounted)
-                          if (mounted) {
-                            setState(() => _hasDeadline = v);
-                          }
-                      },
-                      child: _hasDeadline
-                          ? GestureDetector(
-                              onTap: _pickDeadline,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: AppSpace.sm,
-                                ),
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: context.colors.warning,
-                                  ),
-                                  borderRadius: BorderRadius.circular(AppRadius.chip),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.event_busy_rounded,
-                                      size: 18,
-                                      color: context.colors.warning,
-                                    ),
-                                    const SizedBox(width: AppSpace.xs),
-                                    Text(
-                                      _deadlineDate != null
-                                          ? '${_deadlineDate!.day}/${_deadlineDate!.month}/${_deadlineDate!.year}  '
-                                                '${AppTime.clockMinutes(_deadlineDate!.hour * 60 + _deadlineDate!.minute)}'
-                                          : 'pick_deadline'.tr,
-                                      style: TextStyle(
-                                        fontFamily: AppFonts.display,
-                                        fontSize: 14,
-                                        color: _deadlineDate != null
-                                            ? context.colors.textDark
-                                            : context.colors.textLight,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )
-                          : null,
-                    ),
-                    const SizedBox(height: 10),
-                    // ── Attempts + per-student random papers ──────────────────
-                    _ExamRulesFields(
-                      initial: _rules,
-                      onChanged: (r) => _rules = r,
-                    ),
-                    const SizedBox(height: AppSpace.md + AppSpace.xxs),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: widget.provider.saving ? null : _submit,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: context.colors.primaryFill,
-                          foregroundColor: context.colors.onHero,
-                          padding: const EdgeInsets.symmetric(vertical: 15),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.control),
-                          ),
-                        ),
-                        child: widget.provider.saving
-                            ? const AppLoadingIndicator()
-                            : Text(
-                                'btn_create_exam'.tr,
-                                style: TextStyle(
-                                  fontFamily: AppFonts.display,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          AppSpace.gapXs,
+          _Toggle(
+            icon: Icons.schedule_rounded,
+            label: 'toggle_schedule'.tr,
+            value: _hasSchedule,
+            onChanged: (v) {
+              if (mounted) setState(() => _hasSchedule = v);
+            },
+            child: TeaPick(label: 'pick_start_datetime'.tr, icon: Icons.calendar_today_outlined, value: when(_scheduleDate), hint: 'pick_start_datetime'.tr, onTap: _pickDate),
           ),
+          AppSpace.gapXs,
+          // ── Deadline (end_date) ────────────────────────────────────
+          _Toggle(
+            icon: Icons.hourglass_bottom_rounded,
+            label: 'toggle_deadline'.tr,
+            value: _hasDeadline,
+            onChanged: (v) {
+              if (mounted) setState(() => _hasDeadline = v);
+            },
+            child: TeaPick(label: 'pick_deadline'.tr, icon: Icons.event_busy_rounded, value: when(_deadlineDate), hint: 'pick_deadline'.tr, onTap: _pickDeadline),
+          ),
+          AppSpace.gapXs,
+          // ── Attempts + per-student random papers ──────────────────
+          _ExamRulesFields(initial: _rules, onChanged: (r) => _rules = r),
         ],
       ),
-  );
+    );
+  }
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -2250,111 +1048,28 @@ class _SessionPickerSheet extends StatelessWidget {
   const _SessionPickerSheet({required this.sessions, required this.selectedId});
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: Helpers.pageDirection,
-    child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpace.md + AppSpace.xxs, AppSpace.md, AppSpace.md + AppSpace.xxs, AppSpace.xxs),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.play_lesson_rounded,
-                    color: context.colors.primary,
-                  ),
-                  const SizedBox(width: AppSpace.xs),
-                  Expanded(
-                    child: Text(
-                      'exam_pick_session_title'.tr,
-                      style: TextStyle(
-                        fontFamily: AppFonts.display,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpace.md + AppSpace.xxs, 0, AppSpace.md + AppSpace.xxs, AppSpace.xs),
-              child: Text(
-                'exam_session_gate_hint'.tr,
-                style: TextStyle(
-                  fontFamily: AppFonts.display,
-                  fontSize: 12,
-                  color: context.colors.textLight,
-                ),
-              ),
-            ),
-            const Divider(height: 12),
-            Flexible(
-              child: Material(
-                type: MaterialType.transparency,
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    _tile(
-                      context,
-                      -1,
-                      'exam_no_session'.tr,
-                      Icons.link_off_rounded,
-                      selectedId == null,
-                    ),
-                    for (final s in sessions)
-                      _tile(
-                        context,
-                        s.id,
-                        s.name,
-                        Icons.play_circle_outline_rounded,
-                        selectedId == s.id,
-                      ),
-                    if (sessions.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(AppSpace.lg),
-                        child: Center(
-                          child: Text(
-                            'no_sessions_yet'.tr,
-                            style: TextStyle(
-                              fontFamily: AppFonts.display,
-                              color: context.colors.textLight,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-  );
+  Widget build(BuildContext context) => AppSheetContent(
+        icon: Icons.play_lesson_rounded,
+        title: 'exam_pick_session_title'.tr,
+        subtitle: 'exam_session_gate_hint'.tr,
+        children: [
+          _tile(context, -1, 'exam_no_session'.tr, Icons.link_off_rounded, selectedId == null),
+          for (final s in sessions) _tile(context, s.id, s.name, Icons.play_circle_outline_rounded, selectedId == s.id),
+          if (sessions.isEmpty) AppEmpty(icon: Icons.play_lesson_outlined, title: 'no_sessions_yet'.tr),
+        ],
+      );
 
-  Widget _tile(
-    BuildContext context,
-    int value,
-    String label,
-    IconData icon,
-    bool selected,
-  ) => ListTile(
-    leading: Icon(icon, color: selected ? context.colors.primary : context.colors.textLight),
-    title: Text(
-      label,
-      style: TextStyle(
-        fontFamily: AppFonts.display,
-        fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-        color: selected ? context.colors.primary : null,
-      ),
-    ),
-    trailing: selected
-        ? Icon(Icons.check_circle_rounded, color: context.colors.primary)
-        : null,
-    onTap: () => Navigator.pop(context, value),
-  );
+  Widget _tile(BuildContext context, int value, String label, IconData icon, bool selected) => TeaBox(
+        margin: const EdgeInsets.only(bottom: AppSpace.xs),
+        selected: selected,
+        onTap: () => Navigator.pop(context, value),
+        child: Row(children: [
+          AppIconBox(icon: icon, tone: AppAreaScope.of(context).tone, size: TeaRow.glyph),
+          AppSpace.gapSm,
+          Expanded(child: Text(label, style: AppType.bodyStrong(context))),
+          if (selected) Icon(Icons.check_circle_rounded, color: AppAreaScope.of(context).ink),
+        ]),
+      );
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -2368,151 +1083,29 @@ class _AnswersSheet extends StatelessWidget {
   const _AnswersSheet({required this.result, required this.exam});
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: Helpers.pageDirection,
-    child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md + AppSpace.xxs, AppSpace.md, AppSpace.md + AppSpace.xxs, 0),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: context.colors.primaryFill.withValues(
-                    alpha: 0.1,
-                  ),
-                  backgroundImage: result.studentImage != null
-                      ? NetworkImage(result.studentImage!)
-                      : null,
-                  child: result.studentImage == null
-                      ? Text(
-                          result.studentName[0],
-                          style: TextStyle(
-                            color: context.colors.primary,
-                            fontWeight: FontWeight.w700,
-                            fontFamily: AppFonts.display,
-                          ),
-                        )
-                      : null,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        result.studentName,
-                        style: TextStyle(
-                          fontFamily: AppFonts.display,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        '${result.marksObtained?.toStringAsFixed(0) ?? 0} / '
-                        '${result.totalMarks?.toStringAsFixed(0) ?? 0} ${'marks_label'.tr}'
-                        '  •  ${result.percentage?.toStringAsFixed(1) ?? 0}%',
-                        style: TextStyle(
-                          fontFamily: AppFonts.display,
-                          fontSize: 13,
-                          color: context.colors.textLight,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                _StatusBadge(
-                  result.passed == true
-                      ? 'result_passed_badge'.tr
-                      : 'result_failed_badge'.tr,
-                  result.passed == true
-                      ? context.colors.success
-                      : context.colors.danger,
-                ),
-              ],
-            ),
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final passed = result.passed == true;
+    return AppSheetContent(
+      icon: Icons.person_outline_rounded,
+      title: result.studentName,
+      subtitle: teaDigits('${result.marksObtained?.toStringAsFixed(0) ?? 0} / ${result.totalMarks?.toStringAsFixed(0) ?? 0} ${'marks_label'.tr}'
+          '  •  ${result.percentage?.toStringAsFixed(1) ?? 0}%'),
+      headerTrailing: TeaBadge(passed ? 'result_passed_badge'.tr : 'result_failed_badge'.tr, color: passed ? c.success : c.danger),
+      children: [
+        if (result.answers.isEmpty) AppEmpty(icon: Icons.inbox_outlined, title: 'no_answers'.tr),
+        for (final a in result.answers)
+          TeaRow(
+            icon: a.isCorrect == true ? Icons.check_rounded : Icons.close_rounded,
+            tone: a.isCorrect == true ? c.kit.ok : c.kit.error,
+            title: a.answer ?? 'no_answer_given'.tr,
+            subtitle: '${'question_prefix'.tr} ${a.questionId}',
+            last: a == result.answers.last,
+            trailing: TeaBadge('${a.marksObtained?.toStringAsFixed(1) ?? 0} ${'marks_label'.tr}', color: a.isCorrect == true ? c.success : c.danger),
           ),
-          const Divider(height: 20),
-          Expanded(
-            child: result.answers.isEmpty
-                ? Center(
-                    child: Text(
-                      'no_answers'.tr,
-                      style: TextStyle(
-                        fontFamily: AppFonts.display,
-                        color: context.colors.textLight,
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(AppSpace.md + AppSpace.xxs, 0, AppSpace.md + AppSpace.xxs, AppSpace.xl),
-                    itemCount: result.answers.length,
-                    itemBuilder: (_, i) {
-                      final a = result.answers[i];
-                      final correct = a.isCorrect == true;
-                      final color = correct
-                          ? context.colors.success
-                          : context.colors.danger;
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(AppRadius.chip),
-                          border: Border.all(
-                            color: color.withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              correct
-                                  ? Icons.check_circle_rounded
-                                  : Icons.cancel_rounded,
-                              color: color,
-                              size: 22,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${'question_prefix'.tr} ${a.questionId}',
-                                    style: TextStyle(
-                                      fontFamily: AppFonts.display,
-                                      fontSize: 12,
-                                      color: context.colors.textLight,
-                                    ),
-                                  ),
-                                  Text(
-                                    a.answer ?? 'no_answer_given'.tr,
-                                    style: TextStyle(
-                                      fontFamily: AppFonts.display,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Text(
-                              '${a.marksObtained?.toStringAsFixed(1) ?? 0} ${'marks_label'.tr}',
-                              style: TextStyle(
-                                fontFamily: AppFonts.display,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: color,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-  );
+      ],
+    );
+  }
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -2523,117 +1116,45 @@ class _ResultTile extends StatelessWidget {
   final StudentExamResult result;
   final VoidCallback onViewAnswers;
 
-  const _ResultTile({required this.result, required this.onViewAnswers});
+  final bool last;
+
+  const _ResultTile({required this.result, required this.onViewAnswers, this.last = false});
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final pct = result.percentage;
     final passed = result.passed;
-    final color = passed == true
-        ? c.success
-        : passed == false
-        ? c.danger
-        : context.colors.primary;
-    final initial = result.studentName.isEmpty ? '?' : result.studentName[0];
-
-    return ExamCard(
-      padding: const EdgeInsets.all(14),
+    final color = passed == true ? c.success : (passed == false ? c.danger : AppAreaScope.of(context).ink);
+    return InkWell(
       onTap: result.attempted ? onViewAnswers : null,
-      child: Row(
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: color.withValues(alpha: .12),
-                backgroundImage: result.studentImage != null
-                    ? NetworkImage(result.studentImage!)
-                    : null,
-                child: result.studentImage == null
-                    ? Text(
-                        initial,
-                        style: examT(16, w: FontWeight.w800, c: color),
-                      )
-                    : null,
-              ),
-              if (result.isAttended)
-                PositionedDirectional(
-                  bottom: -1,
-                  end: -1,
-                  child: Container(
-                    width: 15,
-                    height: 15,
-                    decoration: BoxDecoration(
-                      color: c.success,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: c.cardBg, width: 2),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(width: AppSpace.sm),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        decoration: last ? null : BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+        child: Row(children: [
+          TeaFace(name: result.studentName, url: result.studentImage, size: AppTouch.min - AppSpace.xxs),
+          AppSpace.gapSm,
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // the student's name opens the student (a link once the server says so); the card opens the answers
-                EntityGuardedChip(
-                  key: ValueKey('md.exam_result.student.${result.studentId}'),
-                  EntityRef(EntityKind.student, result.studentId,
-                      label: result.studentName, imageUrl: result.studentImage),
-                  showIcon: false,
-                ),
-                const SizedBox(height: 2),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    _StatusBadge(
-                      result.isAttended
-                          ? 'attended_badge'.tr
-                          : 'absent_badge'.tr,
-                      result.isAttended ? c.success : c.danger,
-                    ),
-                    if (result.attempted)
-                      _StatusBadge(
-                        passed == true
-                            ? 'result_passed_badge'.tr
-                            : 'result_failed_badge'.tr,
-                        color,
-                      )
-                    else
-                      _StatusBadge('not_attempted_badge'.tr, context.colors.primary),
-                  ],
-                ),
-                if (pct != null) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  ExamBar(pct: pct, color: color, height: 5),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          if (pct != null)
-            ExamRing(
-              value: pct,
-              size: 50,
-              stroke: 4.5,
-              color: color,
-              track: color.withValues(alpha: .14),
-              center: Text(
-                '${pct.toStringAsFixed(0)}%',
-                style: examT(11.5, w: FontWeight.w900, c: color),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              // the student's name opens the student (a link once the server says so); the card opens the answers
+              EntityGuardedChip(
+                key: ValueKey('md.exam_result.student.${result.studentId}'),
+                EntityRef(EntityKind.student, result.studentId, label: result.studentName, imageUrl: result.studentImage),
+                showIcon: false,
               ),
-            )
-          else
-            Text(
-              '—',
-              style: examT(18, w: FontWeight.w800, c: color),
-            ),
-        ],
+              const SizedBox(height: AppSpace.hair),
+              Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
+                TeaBadge(result.isAttended ? 'attended_badge'.tr : 'absent_badge'.tr, color: result.isAttended ? c.success : c.danger),
+                if (result.attempted)
+                  TeaBadge(passed == true ? 'result_passed_badge'.tr : 'result_failed_badge'.tr, color: color)
+                else
+                  TeaBadge('not_attempted_badge'.tr, color: c.textMedium),
+              ]),
+            ]),
+          ),
+          AppSpace.gapSm,
+          Text(pct == null ? '—' : teaDigits('${pct.toStringAsFixed(0)}%'), style: AppType.figure(context).copyWith(color: teaTone(context, color).ink)),
+        ]),
       ),
     );
   }
@@ -2642,63 +1163,6 @@ class _ResultTile extends StatelessWidget {
 // ══════════════════════════════════════════════════════════════════════════════
 // Shared micro-widgets
 // ══════════════════════════════════════════════════════════════════════════════
-
-class _StatusBadge extends StatelessWidget {
-  final String label;
-  final Color color;
-
-  const _StatusBadge(this.label, this.color);
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpace.xxs),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Text(
-      label,
-      style: examT(11, w: FontWeight.w700, c: color),
-    ),
-  );
-}
-
-class _MiniStat extends StatelessWidget {
-  final String value, label;
-  final Color color;
-
-  const _MiniStat(this.value, this.label, this.color);
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: Container(
-      margin: const EdgeInsets.symmetric(horizontal: 3),
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .09),
-        borderRadius: BorderRadius.circular(AppRadius.control),
-      ),
-      child: Column(
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              style: examT(16, w: FontWeight.w800, c: color),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: examT(9.5, c: context.colors.textMedium),
-          ),
-        ],
-      ),
-    ),
-  );
-}
 
 class _Field extends StatelessWidget {
   final TextEditingController ctrl;
@@ -2719,35 +1183,19 @@ class _Field extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => TextFormField(
-    controller: ctrl,
-    maxLines: maxLines,
-    maxLength: maxLength,
-    keyboardType: keyboardType,
-    textDirection: Helpers.pageDirection,
-    validator: validator,
-    decoration: InputDecoration(
-      labelText: label,
-      hintText: hint,
-      labelStyle: TextStyle(
-        fontFamily: AppFonts.display,
-        fontSize: 13,
-        color: context.colors.textLight,
-      ),
-      hintStyle: TextStyle(fontFamily: AppFonts.display, color: context.colors.textLight),
-      filled: true,
-      fillColor: context.colors.inputBg,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.chip),
-        borderSide: BorderSide(color: context.colors.divider),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.chip),
-        borderSide: BorderSide(color: context.colors.inputBg),
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 10),
-    ),
-  );
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        AppFieldLabel(label),
+        TextFormField(
+          controller: ctrl,
+          maxLines: maxLines,
+          maxLength: maxLength,
+          buildCounter: appFieldCounter,
+          keyboardType: keyboardType,
+          textDirection: Helpers.pageDirection,
+          validator: validator,
+          decoration: InputDecoration(hintText: hint),
+        ),
+      ]);
 }
 
 class _Toggle extends StatelessWidget {
@@ -2766,39 +1214,13 @@ class _Toggle extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      border: Border.all(color: context.colors.inputBg),
-      borderRadius: BorderRadius.circular(AppRadius.chip),
-    ),
-    child: Column(
-      children: [
-        ListTile(
-          dense: true,
-          leading: Icon(icon, color: context.colors.primary, size: 20),
-          title: Text(
-            label,
-            style: TextStyle(
-              fontFamily: AppFonts.display,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          trailing: AppSwitch(
-            value: value,
-            onChanged: onChanged,
-            semanticLabel: label,
-          ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-        ),
-        if (value && child != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-            child: child!,
-          ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) => TeaBox(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          AppSwitchTile(icon: icon, title: label, value: value, onChanged: onChanged),
+          if (value && child != null) Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: child!),
+        ]),
+      );
 }
 
 /// The hero's third figure: the course's questions, legacy + engine (`GET /api/v1/exam/exams` items carry
@@ -2826,73 +1248,24 @@ class _ErrorView extends StatelessWidget {
   const _ErrorView({required this.message, required this.onRetry});
 
   @override
-  Widget build(BuildContext context) => ExamError(
-    message: message ?? 'error_occurred'.tr,
-    retryLabel: 'retry'.tr,
-    onRetry: onRetry,
-  );
-}
-
-class _ModernActionBtn extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _ModernActionBtn({
-    required this.title,
-    required this.icon,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: color.withValues(alpha: .10),
-    borderRadius: BorderRadius.circular(AppRadius.control),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.control),
-      onTap: onTap,
-      child: SizedBox(
-        height: AppTouch.min,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color, size: 19),
-            const SizedBox(height: 2),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: examT(10.5, w: FontWeight.w800, c: color),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      AppEmpty(icon: Icons.wifi_off_rounded, title: message ?? 'error_occurred'.tr, actionLabel: 'retry'.tr, onAction: onRetry);
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
 // Shared helpers — menu item, toast, import / export flows
 // ══════════════════════════════════════════════════════════════════════════════
 
-PopupMenuItem<String> _menuItem(String value, IconData icon, String label) =>
-    PopupMenuItem<String>(
+PopupMenuItem<String> _menuItem(String value, IconData icon, String label, {bool danger = false}) => PopupMenuItem<String>(
       value: value,
-      child: Builder(builder: (context) => Row(
-        children: [
-          Icon(icon, size: 18, color: context.colors.textLight),
-          const SizedBox(width: 10),
-          Text(
-            label,
-            style: TextStyle(fontFamily: AppFonts.display, fontSize: 13),
-          ),
-        ],
-      )),
+      child: Builder(builder: (context) {
+        final c = context.colors;
+        return Row(children: [
+          Icon(icon, size: AppIconSize.sm, color: danger ? c.danger : c.textMedium),
+          AppSpace.gapXs,
+          Flexible(child: Text(label, style: AppType.row(context).copyWith(color: danger ? c.danger : null))),
+        ]);
+      }),
     );
 
 void _toast(BuildContext context, String msg, Color color) {
@@ -2914,9 +1287,23 @@ Future<void> _importQuestionsFlow(
     _toast(context, out.error ?? 'import_failed_snack'.tr, context.colors.danger);
     return;
   }
-  await showDialog(
-    context: context,
-    builder: (_) => _ImportResultDialog(result: out.result!),
+  final r = out.result!;
+  await showAppDialog<void>(
+    context,
+    title: 'import_result_title'.tr,
+    icon: Icons.upload_file_rounded,
+    body: Builder(
+      builder: (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        TeaBanner(icon: Icons.check_circle_outline_rounded, color: ctx.colors.success, text: '${'import_added_label'.tr}: ${r.created}'),
+        if (r.skipped > 0) ...[
+          AppSpace.gapXs,
+          TeaBanner(icon: Icons.error_outline_rounded, color: ctx.colors.danger, text: '${'import_skipped_label'.tr}: ${r.skipped}'),
+          AppSpace.gapXs,
+          for (final e in r.errors) Text(teaDigits('${'import_row_label'.tr} ${e.row}: ${e.message}'), style: AppType.meta(ctx)),
+        ],
+      ]),
+    ),
+    actions: [Builder(builder: (ctx) => AppButton.primary(label: 'btn_ok'.tr, onPressed: () => Navigator.pop(ctx)))],
   );
 }
 
@@ -2944,82 +1331,6 @@ Future<void> _exportFlow(
     context,
     err ?? 'export_saved_snack'.tr,
     err == null ? context.colors.success : context.colors.danger,
-  );
-}
-
-class _ImportResultDialog extends StatelessWidget {
-  final ImportResult result;
-
-  const _ImportResultDialog({required this.result});
-
-  @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: Helpers.pageDirection,
-    child: AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card)),
-      title: Text(
-        'import_result_title'.tr,
-        style: TextStyle(
-          fontFamily: AppFonts.display,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${'import_added_label'.tr}: ${result.created}',
-              style: TextStyle(
-                fontFamily: AppFonts.display,
-                fontWeight: FontWeight.w700,
-                color: context.colors.success,
-              ),
-            ),
-            if (result.skipped > 0) ...[
-              const SizedBox(height: 6),
-              Text(
-                '${'import_skipped_label'.tr}: ${result.skipped}',
-                style: TextStyle(
-                  fontFamily: AppFonts.display,
-                  fontWeight: FontWeight.w700,
-                  color: context.colors.danger,
-                ),
-              ),
-              const SizedBox(height: AppSpace.xs),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 200),
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final e in result.errors)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-                        child: Text(
-                          '${'import_row_label'.tr} ${e.row}: ${e.message}',
-                          style: TextStyle(
-                            fontFamily: AppFonts.display,
-                            fontSize: 12,
-                            color: context.colors.textLight,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('btn_ok'.tr, style: TextStyle(fontFamily: AppFonts.display)),
-        ),
-      ],
-    ),
   );
 }
 
@@ -3112,11 +1423,7 @@ class _ExamRulesFieldsState extends State<_ExamRulesFields> {
     final pool = widget.poolSize;
     final tooMany =
         _limitQuestions && n != null && pool != null && pool > 0 && n > pool;
-    final hintStyle = TextStyle(
-      fontFamily: AppFonts.display,
-      fontSize: 12,
-      color: context.colors.textLight,
-    );
+    final hintStyle = AppType.meta(context);
 
     return Column(
       children: [
@@ -3240,85 +1547,14 @@ class _ExamRulesSheetState extends State<_ExamRulesSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: Helpers.pageDirection,
-    child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md + AppSpace.xxs, AppSpace.md, AppSpace.md + AppSpace.xxs, 0),
-            child: Row(
-              children: [
-                Icon(Icons.tune_rounded, color: context.colors.primary),
-                const SizedBox(width: AppSpace.xs),
-                Expanded(
-                  child: Text(
-                    'exam_rules_title'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 20),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(AppSpace.md + AppSpace.xxs, 0, AppSpace.md + AppSpace.xxs, AppSpace.md + AppSpace.xxs),
-              child: Form(
-                key: _form,
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                      child: Text(
-                        'exam_rules_apply_note'.tr,
-                        style: TextStyle(
-                          fontFamily: AppFonts.display,
-                          fontSize: 12,
-                          color: context.colors.textLight,
-                        ),
-                      ),
-                    ),
-                    _ExamRulesFields(
-                      initial: _rules,
-                      poolSize: widget.exam.questionCount,
-                      onChanged: (r) => _rules = r,
-                    ),
-                    const SizedBox(height: AppSpace.md + AppSpace.xxs),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _busy ? null : _save,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: context.colors.primaryFill,
-                          foregroundColor: context.colors.onHero,
-                          padding: const EdgeInsets.symmetric(vertical: 15),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.control),
-                          ),
-                        ),
-                        child: _busy
-                            ? const AppLoadingIndicator()
-                            : Text(
-                                'btn_save_changes'.tr,
-                                style: TextStyle(
-                                  fontFamily: AppFonts.display,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-  );
+  Widget build(BuildContext context) => Form(
+        key: _form,
+        child: AppSheetContent(
+          icon: Icons.tune_rounded,
+          title: 'exam_rules_title'.tr,
+          subtitle: 'exam_rules_apply_note'.tr,
+          footer: AppButton.primary(label: 'btn_save_changes'.tr, icon: Icons.save_rounded, expand: true, busy: _busy, onPressed: _busy ? null : _save),
+          children: [_ExamRulesFields(initial: _rules, poolSize: widget.exam.questionCount, onChanged: (r) => _rules = r)],
+        ),
+      );
 }

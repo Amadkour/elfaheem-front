@@ -14,6 +14,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -23,6 +24,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show appMotionOff;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/bases/question_stage.dart' show StageClosing;
+import 'package:flutter_education_app/features/games/bases/stage_keys.dart';
 import 'package:flutter_education_app/features/games/bases/stage_kit.dart';
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/game_character.dart';
@@ -166,6 +168,13 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
   FractionTask get task => FractionTask.of(item);
 
   @override
+  void initState() {
+    super.initState();
+    _i = math.max(0, s.next(-1));
+    s.onLeave = _leave;
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
     super.dispose();
@@ -251,18 +260,26 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
     _later(right ? widget.advanceMs : widget.advanceMs + 700, _advance);
   }
 
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || _done) return;
+    _timer?.cancel();
+    _advance();
+  }
+
   void _advance() {
     if (s.finished) {
       setState(() => _done = true);
       return;
     }
-    if (_i + 1 >= s.items.length) {
+    final next = s.next(_i);
+    if (next < 0) {
       setState(() => _done = true);
       s.finish('done');
       return;
     }
     setState(() {
-      _i++;
+      _i = next;
       _picked.clear();
       _reveal = {};
       _locked = false;
@@ -359,7 +376,7 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
         child: Row(children: [
           Expanded(child: CustomPaint(painter: FarmTrailPainter(results: _results, current: _i, colors: colors), size: const Size(double.infinity, 36))),
           AppSpace.gapSm,
-          Text('${math.min(_i + 1, total)} / $total', textDirection: TextDirection.ltr, style: appText(15, w: FontWeight.w700, c: sf.onSky)),
+          Text(appDigits('${math.min(_i + 1, total)} / $total'), textDirection: TextDirection.ltr, style: appText(15, w: FontWeight.w700, c: sf.onSky)),
         ]),
       ),
     );
@@ -426,7 +443,12 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
     final can = _canCheck;
     return SizedBox(
       height: AppTouch.primary,
-      child: FilledButton(
+      child: StageFocus(
+        onTap: can ? _check : null,
+        enter: true,
+        radius: sf.radius,
+        child: ExcludeFocus(
+          child: FilledButton(
         key: const ValueKey('ff-check'),
         style: FilledButton.styleFrom(
           backgroundColor: sf.accent,
@@ -436,6 +458,8 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
         ),
         onPressed: can ? _check : null,
         child: Text(task.isOp ? t('تحقّق', 'Check') : t('احصد', 'Harvest'), style: appText(17, w: FontWeight.w700, c: can ? sf.paper : sf.ink.withValues(alpha: 0.5))),
+          ),
+        ),
       ),
     );
   }
@@ -524,7 +548,7 @@ class _FractionsFarmGameState extends State<FractionsFarmGame> {
             bars([_n, _d], w: 200),
             if (reveal) ...[
               AppSpace.gapSm,
-              Text('${ans[0]}/${ans[1]}', textDirection: TextDirection.ltr, style: appText(22, w: FontWeight.w800, c: sf.gold)),
+              Text(appDigits('${ans[0]}/${ans[1]}'), textDirection: TextDirection.ltr, style: appText(22, w: FontWeight.w800, c: sf.gold)),
             ],
           ]),
             ),
@@ -717,6 +741,12 @@ class _FarmBoardState extends State<FarmBoard> with TickerProviderStateMixin {
           child: Stack(children: [
             RepaintBoundary(child: CustomPaint(size: size, painter: FarmGroundPainter(shape: sc.shape, geo: geo, colors: _colors))),
             RepaintBoundary(child: CustomPaint(size: size, painter: painter)),
+            // the keyboard's marks, one in the middle of each part
+            for (var k = 0; k < sc.d; k++)
+              Positioned.fromRect(
+                rect: Rect.fromCircle(center: geo.centreOf(k), radius: AppIconSize.sm),
+                child: StageFocus(onTap: () => widget.onSlice(k), digit: k + 1, radius: AppIconSize.sm, child: const SizedBox.expand()),
+              ),
           ]),
         ),
       );

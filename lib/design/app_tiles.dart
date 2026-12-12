@@ -21,12 +21,17 @@ import 'app_async.dart';
 import 'app_motion_kit.dart';
 import 'app_progress.dart';
 import 'app_tokens.dart';
+import 'kit_line_icons.dart' show KitLineIcon, kitLineGlyphForIcon;
 
 /// A glyph box: [tone]'s tint with its ink, or (solid) the colour with the on-hero ink.
 class AppIconBox extends StatelessWidget {
-  const AppIconBox({super.key, required this.icon, this.tone, this.size = AppDashSize.glyph, this.solid = false});
+  const AppIconBox({super.key, this.icon, this.glyph, this.tone, this.size = AppDashSize.glyph, this.solid = false})
+      : assert(icon != null || glyph != null);
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// A kit line glyph (KitLineIcon) instead of [icon].
+  final String? glyph;
 
   /// Default: the area set's tone.
   final KitTone? tone;
@@ -44,16 +49,22 @@ class AppIconBox extends StatelessWidget {
         color: solid ? t.color : t.tint,
         borderRadius: BorderRadius.circular(AppRadius.glyph),
       ),
-      child: Icon(icon, size: AppIconSize.md, color: solid ? context.colors.onHero : t.ink),
+      child: glyph != null
+          ? KitLineIcon(glyph!, size: AppIconSize.md, color: solid ? context.colors.onHero : t.ink)
+          : Icon(icon, size: AppIconSize.md, color: solid ? context.colors.onHero : t.ink),
     );
   }
 }
+
+/// `.k-tile`: the side padding of a tile row (12 above and below, AppSpace.sm).
+const double _tilePadX = 14;
 
 /// A row tile on the well.
 class AppTile extends StatefulWidget {
   const AppTile({
     super.key,
     this.icon,
+    this.glyph,
     this.leading,
     this.tone,
     required this.title,
@@ -67,6 +78,9 @@ class AppTile extends StatefulWidget {
   });
 
   final IconData? icon;
+
+  /// A kit line glyph (KitLineIcon) in the icon box instead of [icon].
+  final String? glyph;
 
   /// Replaces the icon box (an avatar, a cover).
   final Widget? leading;
@@ -124,7 +138,7 @@ class _AppTileState extends State<AppTile> with AppAsyncGuardMixin {
 
     final Widget? lead = w.locked
         ? AppIconBox(icon: Icons.lock_outline_rounded, tone: KitTone(kit.lock, kit.track, kit.lockInk))
-        : w.leading ?? (w.icon == null ? null : AppIconBox(icon: w.icon!, tone: tone));
+        : w.leading ?? (w.icon == null && w.glyph == null ? null : AppIconBox(icon: w.icon, glyph: w.glyph, tone: tone));
 
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,10 +147,10 @@ class _AppTileState extends State<AppTile> with AppAsyncGuardMixin {
         Text(w.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: AppType.tileTitle(context).copyWith(color: w.locked ? kit.lockInk : null)),
+            style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700, color: w.locked ? kit.lockInk : null)),
         if (w.subtitle != null && w.subtitle!.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xxs / 2),
-          Text(w.subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+          Text(w.subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontSize: 13)),
         ],
       ],
     );
@@ -201,7 +215,8 @@ class _AppTileState extends State<AppTile> with AppAsyncGuardMixin {
           onHover: tappable ? (v) => setState(() => _hover = v) : null,
           borderRadius: radius,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: w.dense ? AppSpace.xs : AppSpace.sm),
+            // `.k-tile`: padding 12 / 14
+            padding: EdgeInsets.symmetric(horizontal: _tilePadX, vertical: w.dense ? AppSpace.xs : AppSpace.sm),
             child: body,
           ),
         ),
@@ -276,7 +291,7 @@ class AppRules extends StatelessWidget {
             border: Border.all(color: kit.line, width: AppBorder.strong),
           ),
           child: Row(children: [
-            AppIconBox(icon: r.icon, tone: tone, size: AppTouch.min - AppSpace.sm),
+            AppIconBox(icon: r.icon, glyph: kitLineGlyphForIcon(r.icon), tone: tone, size: AppTouch.min - AppSpace.sm),
             AppSpace.gapSm,
             Expanded(child: Text(r.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
           ]),

@@ -23,7 +23,7 @@ Color get _emerald => LivePalette.success;   // resume / sharing
 // ─────────────────────────────────────────────────────────────────────────────
 // ControlsWidget — owns the device / share logic and describes the buttons as
 // LiveControlActions; LiveControlBar (live_control_bar.dart) lays them out
-// (mobile pill + "More" sheet, or the wide grouped bar). Recording (Record /
+// (mobile pill + "More" sheet, or the wide capsules). Recording (Record /
 // Pause / Resume / Stop, the REC time) is not on the bar: it lives in the room's
 // top row (live_top_row.dart, D-095).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -48,6 +48,13 @@ class ControlsWidget extends StatefulWidget {
   /// "teacher", and the server grants the host every publish source.
   final bool isHost;
   final Future<void> Function()? onToggleScreenShare;
+
+  /// The participants (the side card / the phone's sheet); null hides the button.
+  final VoidCallback? onPeople;
+  final bool peopleOpen;
+
+  /// A class's teacher: the course's exams ("Quiz"); null hides it.
+  final VoidCallback? onQuiz;
 
   // Live reactions: opens / closes the emoji picker (null hides the button).
   final VoidCallback? onToggleReactions;
@@ -116,6 +123,9 @@ class ControlsWidget extends StatefulWidget {
         this.confirmEnd,
         this.isHost = false,
         this.onToggleScreenShare,
+        this.onPeople,
+        this.peopleOpen = false,
+        this.onQuiz,
         this.onToggleReactions,
         this.reactionsOpen = false,
         this.onInteraction,
@@ -421,9 +431,8 @@ class ControlsWidgetState extends State<ControlsWidget> {
     // ── Devices ─────────────────────────────────────────────────────────────
     final mic = !widget.allowMic ? null : LiveControlAction(
       key: const ValueKey('live_room.mic'),
-      icon: isMicOn ? Icons.mic_rounded : Icons.mic_off_rounded,
+      icon: isMicOn ? Icons.mic_none_rounded : Icons.mic_off_outlined,
       label: '${isMicOn ? 'lr_mute'.tr : 'lr_unmute'.tr}${micPhone != null ? phoneMark : ''}',
-      active: isMicOn,
       off: !isMicOn,
       shortcut: 'M',
       onTap: toggleMic,
@@ -433,10 +442,9 @@ class ControlsWidgetState extends State<ControlsWidget> {
 
     final cam = !widget.allowCamera ? null : LiveControlAction(
       key: const ValueKey('live_room.camera'),
-      icon: isCamOn ? Icons.videocam_rounded : Icons.videocam_off_rounded,
+      icon: isCamOn ? Icons.videocam_outlined : Icons.videocam_off_outlined,
       label: '${isCamOn ? 'lr_camera'.tr : 'lr_cam_off'.tr}${camPhone != null ? phoneMark : ''}',
       compactLabel: 'lr_camera'.tr, // the slashed icon already says "off" (the long label is cut on phones)
-      active: isCamOn && (_hasAnyCamera || camPhone != null),
       off: !isCamOn && (_hasAnyCamera || camPhone != null),
       loading: _camActionBusy,
       shortcut: 'V',
@@ -468,10 +476,10 @@ class ControlsWidgetState extends State<ControlsWidget> {
     final output = !lkPlatformIsMobile()
         ? LiveControlAction(
             key: const ValueKey('live_room.audio_output'),
-            icon: Icons.volume_up_rounded,
+            icon: Icons.volume_up_outlined,
             label: 'lr_output'.tr,
-            menuTitle: 'lr_select_audio_output'.tr,
-            menu: _deviceOptions(_audioOutputs, widget.room.selectedAudioOutputDeviceId, _selectAudioOutput, 'lr_output'.tr),
+            compactLabel: t('الصوت', 'Sound'),
+            menu: _soundMenu(mic?.menu, cam?.menu),
           )
         : null;
 
@@ -487,7 +495,7 @@ class ControlsWidgetState extends State<ControlsWidget> {
         : _shareAllowed
             ? LiveControlAction(
                 key: const ValueKey('live_room.share'),
-                icon: isSharing ? Icons.stop_screen_share_rounded : Icons.screen_share_rounded,
+                icon: isSharing ? Icons.stop_screen_share_outlined : Icons.present_to_all_outlined,
                 label: isSharing ? 'lr_stop_share'.tr : 'lr_share'.tr,
                 compactLabel: isSharing ? 'lr_stop_short'.tr : null, // "Stop S…" was cut under the phone's button
                 active: isSharing,
@@ -504,7 +512,7 @@ class ControlsWidgetState extends State<ControlsWidget> {
     final react = widget.onToggleReactions != null
         ? LiveControlAction(
             key: const ValueKey('live_room.reactions'),
-            icon: Icons.add_reaction_outlined,
+            icon: Icons.sentiment_satisfied_alt_rounded,
             label: 'lr_react'.tr,
             active: widget.reactionsOpen,
             shortcut: 'R',
@@ -528,10 +536,9 @@ class ControlsWidgetState extends State<ControlsWidget> {
     final hands = widget.onOpenHands != null
         ? LiveControlAction(
             key: const ValueKey('live_room.hands'),
-            icon: widget.handsCount > 0 ? Icons.back_hand_rounded : Icons.back_hand_outlined,
+            icon: Icons.back_hand_outlined,
             label: 'lr_hands'.tr,
-            active: widget.handsOpen || widget.handsCount > 0,
-            color: LivePalette.warning,
+            active: widget.handsOpen,
             badge: widget.handsCount,
             attention: widget.handsAttention,
             shortcut: 'H',
@@ -543,7 +550,7 @@ class ControlsWidgetState extends State<ControlsWidget> {
     final chat = widget.onOpenChat != null
         ? LiveControlAction(
             key: const ValueKey('live_room.chat'),
-            icon: widget.chatOpen ? Icons.chat_bubble_rounded : Icons.chat_bubble_outline_rounded,
+            icon: Icons.chat_bubble_outline_rounded,
             label: 'lr_chat'.tr,
             active: widget.chatOpen,
             badge: widget.chatUnread,
@@ -553,6 +560,27 @@ class ControlsWidgetState extends State<ControlsWidget> {
             onTap: widget.onOpenChat,
           )
         : null;
+
+    final people = widget.onPeople == null
+        ? null
+        : LiveControlAction(
+            key: const ValueKey('live_room.people'),
+            icon: Icons.people_outline_rounded,
+            label: 'lr_participants_title'.tr,
+            compactLabel: t('الحضور', 'People'),
+            active: widget.peopleOpen,
+            onTap: widget.onPeople,
+          );
+
+    final quiz = widget.onQuiz == null
+        ? null
+        : LiveControlAction(
+            key: const ValueKey('live_room.quiz'),
+            icon: Icons.fact_check_outlined,
+            label: t('اختبار للحصة', 'Quiz for the class'),
+            compactLabel: t('اختبار', 'Quiz'),
+            onTap: widget.onQuiz,
+          );
 
     // The room has no header (D-059): the page's Info button lives in the "More" menu.
     final help = !helpAvailableForMenu(context, 'live.room')
@@ -578,11 +606,11 @@ class ControlsWidgetState extends State<ControlsWidget> {
       // Listen-only: no mic / camera / share — just Leave, reactions and audio output.
       return LiveControlBar(
         primary: [?react, ?hand, ?chat, ?speaker, ?output],
-        secondary: [?annotate, ?help],
+        secondary: [?people, ?annotate, ?help],
         groups: [
-          [?speaker, ?output],
           [?annotate],
-          [?react, ?hand, ?chat],
+          [?people, ?chat, ?hand, ?react],
+          [?speaker, ?output],
         ],
         end: end,
         onInteraction: widget.onInteraction,
@@ -594,12 +622,13 @@ class ControlsWidgetState extends State<ControlsWidget> {
 
     return LiveControlBar(
       // Phones: whatever does not fit the pill moves into the "More" sheet automatically.
-      primary: [?mic, ?cam, ?phone, ?share, ?annotate, ?react, ?hand, ?hands, ?chat],
+      primary: [?mic, ?cam, ?share, ?hand, ?hands, ?chat, ?annotate, ?people, ?react, ?quiz, ?phone],
       secondary: [?flip, ?speaker, ?output, ?help],
       groups: [
-        [?mic, ?cam, ?phone, ?flip, ?speaker, ?output],
-        [?share, ?annotate],
-        [?react, ?hand, ?hands, ?chat],
+        [?mic, ?cam, ?flip, ?phone],
+        [?share, ?annotate, ?quiz],
+        [?people, ?chat, ?hand, ?hands, ?react],
+        [?speaker, ?output],
       ],
       end: end,
       onInteraction: widget.onInteraction,
@@ -617,7 +646,7 @@ class ControlsWidgetState extends State<ControlsWidget> {
       LiveShareButton.hidden => null,
       LiveShareButton.share => LiveControlAction(
           key: const ValueKey('live_room.share'),
-          icon: Icons.screen_share_rounded,
+          icon: Icons.present_to_all_outlined,
           label: 'lr_share'.tr,
           loading: busy,
           shortcut: 'S',
@@ -625,7 +654,7 @@ class ControlsWidgetState extends State<ControlsWidget> {
         ),
       LiveShareButton.stop => LiveControlAction(
           key: const ValueKey('live_room.share'),
-          icon: Icons.stop_screen_share_rounded,
+          icon: Icons.stop_screen_share_outlined,
           label: 'lr_stop_share'.tr,
           compactLabel: 'lr_stop_short'.tr,
           active: true,
@@ -663,12 +692,24 @@ class ControlsWidgetState extends State<ControlsWidget> {
     if (onTap == null) return null;
     return LiveControlAction(
       key: const ValueKey('live_room.annotate'),
-      icon: open ? Icons.edit_off_rounded : Icons.draw_rounded,
+      icon: open ? Icons.edit_off_outlined : Icons.edit_outlined,
       label: open ? t('إنهاء الرسم', 'Stop drawing') : t('تعليق توضيحي', 'Annotate'),
+      compactLabel: open ? t('إنهاء', 'Stop') : t('تعليق', 'Annotate'),
       active: open,
       color: open ? LivePalette.accent : null,
       onTap: onTap,
     );
+  }
+
+  /// "Sound": every device of this computer in one list (speaker, microphone, camera).
+  List<LiveDeviceOption>? _soundMenu(List<LiveDeviceOption>? mics, List<LiveDeviceOption>? cams) {
+    final out = _deviceOptions(_audioOutputs, widget.room.selectedAudioOutputDeviceId, _selectAudioOutput, 'lr_output'.tr);
+    final all = [
+      if (out != null) ...[LiveDeviceOption.header('lr_select_audio_output'.tr), ...out],
+      if (mics != null) ...[LiveDeviceOption.header('lr_microphone'.tr), ...mics],
+      if (cams != null) ...[LiveDeviceOption.header('lr_camera'.tr), ...cams],
+    ];
+    return all.isEmpty ? null : all;
   }
 
   List<LiveDeviceOption>? _deviceOptions(

@@ -14,6 +14,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -94,6 +95,8 @@ class _VerseBuilderGameState extends State<VerseBuilderGame> {
   @override
   void initState() {
     super.initState();
+    _i = math.max(0, s.next(-1));
+    s.onLeave = _leave;
     s.addListener(_onSession);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !s.finished) _play();
@@ -134,18 +137,28 @@ class _VerseBuilderGameState extends State<VerseBuilderGame> {
     });
   }
 
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || _done) return;
+    _timer?.cancel();
+    _wrongTimer?.cancel();
+    unawaited(GameAudio.instance.stopRecitation());
+    _advance();
+  }
+
   void _advance() {
     if (s.finished) {
       setState(() => _done = true);
       return;
     }
-    if (_i + 1 >= s.items.length) {
+    final next = s.next(_i);
+    if (next < 0) {
       setState(() => _done = true);
       s.finish('done');
       return;
     }
     setState(() {
-      _i++;
+      _i = next;
       _placed.clear();
       _tried.clear();
       _wrongSlot = _wrongTok = -1;

@@ -25,6 +25,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/core/api_error_text.dart' show apiErrorDetail;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_image_cropper.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -32,9 +33,11 @@ import 'package:flutter_education_app/features/admin/admin_required_documents_pa
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/features/quran/quran_api.dart' show kQuranTabKey;
 import 'package:flutter_education_app/features/quran/quran_teacher_hub.dart' show QuranTeacherHubPage;
-import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart' show T2bHeroFigures;
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
+import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzDashedBox;
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
 import 'package:flutter_education_app/features/teachers/teacher_dashboard.dart' show TeacherDashboardPage;
+import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' show TeacherProfilePage;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart';
@@ -42,6 +45,8 @@ import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_booking_slots.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
+import 'package:flutter_education_app/features/teachers/teacher_in_person_fields.dart';
 
 // ── the hub ──────────────────────────────────────────────────────────────────
 
@@ -136,74 +141,43 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
     } else if (p == null) {
       body = [_loading ? const AppListSkeleton(items: 4) : AppCard(child: AppErrorState(message: _error, onRetry: _load))];
     } else {
+      final locked = !p.approved;
       body = [
         TeacherStatusCard(
           profile: p,
           onStart: () => _openWizard(),
           onFix: () => _openWizard(at: TeacherStep.profile),
         ),
-        if (!packagesOff())
-          AppCard(
-            title: t('باقاتي', 'My packages'),
-            child: p.approved
-                ? MyPackagesSection(
-                    api: _api,
-                    packages: pk,
-                    subjects: teacherPackageSubjects(p),
-                    recurrenceSlot: widget.recurrenceSlot,
-                    onChanged: _load,
-                    // "New package" sits in the hero while there are packages (Tea2Teach hub)
-                    newButton: pk.isEmpty,
-                  )
-                : AppBanner(
-                    key: ValueKey('teacher.hub.packages_locked.${p.status}'),
-                    icon: p.status == 'pending' ? Icons.hourglass_top_rounded : Icons.info_outline_rounded,
-                    text: teacherPackagesLockedText(p.status),
-                  ),
-          ),
-        // V5 T4: every package's review, students and earnings in one place
-        if (p.approved && !packagesOff())
-          AppActionCard(
-            key: const ValueKey('teacher.hub.dashboard'),
-            icon: Icons.insights_rounded,
-            title: t('لوحة باقاتي', 'My packages dashboard'),
-            subtitle: t('حالة المراجعة والطلاب والأرباح لكل باقة', "Each package's review, students and earnings"),
-            onTap: () async {
-              await Navigator.of(context).push(MaterialPageRoute<void>(
-                settings: const RouteSettings(name: '/teacher/dashboard'),
-                builder: (_) => TeacherDashboardPage(api: _api),
-              ));
-              if (mounted) unawaited(_load());
-            },
-          ),
-        // the weekly times students book one to one (booking.md, Teacher side); kill switch `booking`
-        if (p.approved)
-          ParentComponent(
-            featureKey: 'booking',
-            child: AppActionCard(
-              key: const ValueKey('teacher.hub.slots'),
-              icon: Icons.event_available_outlined,
-              title: 't2_slots_title'.tr,
-              subtitle: 't2_slots_entry_sub'.tr,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                settings: const RouteSettings(name: '/teacher/booking-slots'),
-                builder: (_) => const TeacherBookingSlotsPage(),
-              )),
-            ),
-          ),
-        // one way in (D-1665): the Quran record sheet and programs open from here, not from a second Profile entry
-        ParentComponent(
-          featureKey: kQuranTabKey,
-          child: AppActionCard(
-            key: const ValueKey('teacher.hub.quran'),
-            icon: Icons.menu_book_rounded,
-            title: t('القرآن: سجل التسميع والبرامج', 'Quran: record sheet and programs'),
-            subtitle: t('سجّل تسميع طلابك وتابع برامج القرآن', "Log your students' recitation and follow your Quran programs"),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              settings: const RouteSettings(name: '/teacher/quran'),
-              builder: (_) => const QuranTeacherHubPage(),
-            )),
-          ),
+        TeaSplit(
+          main: [
+            if (!packagesOff())
+              AppCard(
+                child: locked
+                    ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text(t('باقاتي', 'My packages'), style: AppType.section(context)),
+                        AppEmpty(
+                          key: ValueKey('teacher.hub.packages_locked.${p.status}'),
+                          icon: Icons.lock_outline_rounded,
+                          title: t('تُفتح الباقات بعد اعتماد ملفك', 'Packages open once your profile is approved'),
+                          message: teacherPackagesLockedText(p.status),
+                        ),
+                      ])
+                    : MyPackagesSection(
+                        api: _api,
+                        packages: pk,
+                        subjects: teacherPackageSubjects(p),
+                        recurrenceSlot: widget.recurrenceSlot,
+                        onChanged: _load,
+                        // "New package" sits in the hero while there are packages (Tea2Teach hub)
+                        newButton: false,
+                        heading: t('باقاتي', 'My packages'),
+                      ),
+              ),
+          ],
+          aside: [
+            if (p.exists) TeacherHubCard(profile: p),
+            AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _links(p))),
+          ],
         ),
       ];
     }
@@ -211,37 +185,212 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
     final waiting = pk.fold<int>(0, (n, x) => n + x.waitlistCount);
     return T2HeroPage(
       title: t('ملفي كمعلم وباقاتي', 'My teacher profile and packages'),
-      width: AppWidth.reading,
       onRefresh: _load,
-      hero: AppHero(
+      hero: TeaHero(
+        kicker: t('ملفي كمعلم وباقاتي', 'My teacher profile and packages'),
         title: t('ملفك يظهر في صفحة «المعلمين» للطلاب', 'Your profile shows on the Teachers page for students'),
+        subtitle: t('يجدك الطلاب بالمادة، ويحجزون باقاتك مباشرة.', 'Students find you by subject and book your packages directly.'),
         // the one filled button above the fold (Tea2Teach hub); an empty list keeps its own
-        actions: [
-          if (p != null && p.approved && !packagesOff() && pk.isNotEmpty)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppButton.primary(
+        primary: p != null && p.approved && !packagesOff() && pk.isNotEmpty
+            ? AppButton.hot(
                 key: const ValueKey('package.new'),
                 label: t('باقة جديدة', 'New package'),
                 icon: Icons.add_rounded,
                 onPressed: () async {
-                  final r = await openPackageWizard(context,
-                      api: _api, subjects: teacherPackageSubjects(p), recurrenceSlot: widget.recurrenceSlot);
+                  final r = await openPackageWizard(context, api: _api, subjects: teacherPackageSubjects(p), recurrenceSlot: widget.recurrenceSlot);
                   if (r != null && mounted) unawaited(_load());
                 },
-              ),
-            ),
-        ],
-        // the figures in one row on every width (Tea2Teach hub)
-        bottom: p != null && p.approved && !packagesOff()
-            ? T2bHeroFigures(stats: [
-                AppHeroStat(value: '${pk.length}', label: t('باقات', 'Packages')),
-                AppHeroStat(value: '$seats', label: t('طالب حجز', 'Students booked')),
-                AppHeroStat(value: '$waiting', label: t('في قائمة الانتظار', 'On the waiting list')),
-              ])
+              )
             : null,
+        phoneGhosts: true,
+        ghosts: [
+          if (p != null && p.exists && !p.pending)
+            TeaGlass(key: const ValueKey('teacher.hub.edit'), label: t('تعديل الملف', 'Edit the profile'), icon: Icons.edit_outlined, onTap: () => _openWizard()),
+        ],
+        stats: p == null || !p.exists || packagesOff()
+            ? const []
+            : p.approved
+                ? [
+                    (value: appNumber(pk.length), label: t('باقات', 'Packages')),
+                    (value: appNumber(seats), label: t('طالب حجز', 'Students booked')),
+                    if (p.rating != null && p.reviewsCount > 0) (value: appNumber(p.rating!, decimals: 1), label: t('تقييم الباقات', 'Rating')),
+                    (value: appNumber(waiting), label: t('في قائمة الانتظار', 'On the waiting list')),
+                  ]
+                : [
+                    (value: '–', label: t('باقات', 'Packages')),
+                    (value: '–', label: t('طالب حجز', 'Students booked')),
+                    (value: appNumber(p.subjects.length), label: t('مواد', 'Subjects')),
+                    (value: teacherStatusLabel(p.status), label: t('حالة الملف', 'Profile state')),
+                  ],
       ),
       children: body,
+    );
+  }
+
+  Future<void> _push(String name, Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(settings: RouteSettings(name: name), builder: (_) => page));
+
+  /// The ways on from here, in one card: each hidden by its own kill switch.
+  List<Widget> _links(TeacherProfile p) {
+    final c = context.colors;
+    final go = Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight);
+    return [
+      // one way in (D-1665): the Quran record sheet and programs open from here, not from a second Profile entry
+      ParentComponent(
+        featureKey: kQuranTabKey,
+        child: TeaRow(
+          key: const ValueKey('teacher.hub.quran'),
+          icon: Icons.menu_book_outlined,
+          tone: c.kit.ok,
+          title: t('تعليم القرآن', 'Teaching Quran'),
+          subtitle: t('سجل التسميع والبرامج', 'The record sheet and the programs'),
+          trailing: go,
+          last: !p.approved,
+          onTap: () => _push('/teacher/quran', const QuranTeacherHubPage()),
+        ),
+      ),
+      if (p.approved && !packagesOff())
+        // V5 T4: every package's review, students and earnings in one place
+        TeaRow(
+          key: const ValueKey('teacher.hub.dashboard'),
+          icon: Icons.insights_rounded,
+          tone: c.kit.primaryTone,
+          title: t('لوحة باقاتي', 'My packages dashboard'),
+          subtitle: t('المراجعة والطلاب والأرباح', 'Reviews, students and earnings'),
+          trailing: go,
+          onTap: () async {
+            await _push('/teacher/dashboard', TeacherDashboardPage(api: _api));
+            if (mounted) unawaited(_load());
+          },
+        ),
+      // the weekly times students book one to one (booking.md, Teacher side); kill switch `booking`
+      if (p.approved)
+        ParentComponent(
+          featureKey: 'booking',
+          child: TeaRow(
+            key: const ValueKey('teacher.hub.slots'),
+            icon: Icons.event_available_outlined,
+            tone: c.kit.warmTone,
+            title: 't2_slots_title'.tr,
+            subtitle: 't2_slots_entry_sub'.tr,
+            trailing: go,
+            onTap: () => _push('/teacher/booking-slots', const TeacherBookingSlotsPage()),
+          ),
+        ),
+      if (p.approved && p.userId > 0)
+        TeaRow(
+          key: const ValueKey('teacher.hub.preview'),
+          icon: Icons.visibility_outlined,
+          tone: AppAreaScope.of(context).tone,
+          title: t('شاهد ملفي كما يراه الطالب', 'See my profile as a student does'),
+          trailing: go,
+          last: true,
+          onTap: () => _push('/teachers/${p.userId}', TeacherProfilePage(teacherId: p.userId)),
+        ),
+    ];
+  }
+}
+
+/// Who I am on the platform (Tea2Teach hub, the side card): the photo, the facts, the subjects, the qualifications and
+/// documents with what the review said of each.
+class TeacherHubCard extends StatelessWidget {
+  const TeacherHubCard({super.key, required this.profile});
+  final TeacherProfile profile;
+
+  static const double _photo = 64;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final p = profile;
+    final facts = [
+      if (p.gender != null) teacherGenderLabel(p.gender),
+      if (p.yearsExperience > 0) t('خبرة ${yearsText(p.yearsExperience)}', '${yearsText(p.yearsExperience)} of experience'),
+      if (p.languages.isNotEmpty) p.languages.map(teacherLanguageLabel).join(t(' و', ' and ')),
+    ].join(t('، ', ', '));
+    final verified = {for (final b in p.verified) b.key};
+    final owed = {for (final m in p.documentsMissing) ?m.specialty};
+    final quals = [for (final l in p.qualifications.split('\n')) if (l.trim().isNotEmpty) l.trim()];
+    Widget head(String text) => Padding(
+          padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.xs),
+          child: Text(text, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+        );
+    return AppCard(
+      key: const ValueKey('teacher.hub.card'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          AppAvatar(name: teacherInitialName(p.name), url: p.avatarUrl, size: _photo),
+          AppSpace.gapSm,
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              UserText(block: false, p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+              if (facts.isNotEmpty) Text(facts, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ]),
+          ),
+        ]),
+        if (p.bio.trim().isNotEmpty) ...[
+          AppSpace.gapSm,
+          UserText(p.bio.trim(), maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w400, height: 1.7)),
+        ],
+        if (p.subjects.isNotEmpty) ...[
+          head(t('المواد', 'Subjects')),
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (final s in p.subjects)
+              _SubjectPill(
+                label: owed.contains(s) ? t('${teacherSubjectLabel(s)}، تحتاج مؤهلًا', '${teacherSubjectLabel(s)}, needs proof') : teacherSubjectLabel(s),
+                bad: owed.contains(s),
+                verified: verified.contains(s),
+              ),
+          ]),
+        ],
+        if (quals.isNotEmpty || p.documents.isNotEmpty) ...[
+          head(t('المؤهلات', 'Qualifications')),
+          for (final (i, q) in quals.indexed) ...[
+            if (i > 0) AppSpace.gapXs,
+            TeaLine(icon: Icons.school_outlined, title: q),
+          ],
+          for (final d in p.documents) ...[
+            AppSpace.gapXs,
+            TeaLine(
+              icon: Icons.workspace_premium_outlined,
+              title: d.fileName.isEmpty ? teacherDocTypeLabel(d.docType) : '${teacherDocTypeLabel(d.docType)}، ${d.fileName}',
+              error: d.status == 'rejected' ? d.rejectionReason : null,
+              trailing: switch (d.status) {
+                'approved' => TeaTag(t('موثّق', 'Verified'), tone: c.kit.ok),
+                'rejected' => TeaTag(t('يحتاج تعديلًا', 'Needs a change'), tone: c.kit.error),
+                _ => TeaTag(t('قيد المراجعة', 'In review'), tone: c.kit.warn),
+              },
+            ),
+          ],
+        ],
+      ]),
+    );
+  }
+}
+
+class _SubjectPill extends StatelessWidget {
+  const _SubjectPill({required this.label, this.bad = false, this.verified = false});
+  final String label;
+  final bool bad, verified;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = bad ? c.kit.error : AppAreaScope.of(context).tone;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs + AppSpace.hair),
+      decoration: BoxDecoration(
+        color: bad ? c.cardBg : tone.tint,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: Color.lerp(tone.tint, tone.color, .3)!, width: AppBorder.hairline),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: tone.ink, fontWeight: FontWeight.w700))),
+        if (verified) ...[
+          const SizedBox(width: AppSpace.xxs),
+          Icon(Icons.verified_rounded, size: AppIconSize.xs, color: tone.ink, semanticLabel: t('موثّق', 'Verified')),
+        ],
+      ]),
     );
   }
 }
@@ -297,101 +446,77 @@ class TeacherStatusCard extends StatelessWidget {
           null,
         ),
       'rejected' => (
-          t('ملفك يحتاج تعديلاً', 'Your profile needs changes'),
+          t('أُعيد ملفك للتعديل', 'Your profile needs changes'),
           t('عدّل ما طلبته المنصة ثم أعد الإرسال.', 'Change what the platform asked for, then send it again.'),
           t('عدّل وأعد الإرسال', 'Fix and resubmit'),
           onFix,
         ),
       _ => (
           t('ملفك معتمد', 'Your profile is approved'),
-          t('يراك الطلاب في قائمة المعلمين. تعديل الجنس أو المواد أو المؤهلات يعيده للمراجعة.',
-              'Students see you in the teachers list. Changing your gender, subjects or qualifications sends it back to review.'),
+          p.reviewedAt == null
+              ? t('يراك الطلاب في قائمة المعلمين. إن غيّرت الجنس أو المواد أو المؤهلات عاد إلى المراجعة.',
+                  'Students see you in the teachers list. Changing your gender, subjects or qualifications sends it back to review.')
+              : t('اعتمدته الإدارة في ${AppTime.date(p.reviewedAt!)}. إن غيّرت الجنس أو المواد أو المؤهلات عاد إلى المراجعة.',
+                  'Approved on ${AppTime.date(p.reviewedAt!)}. Changing your gender, subjects or qualifications sends it back to review.'),
           t('عدّل ملفي', 'Edit my profile'),
           onStart,
         ),
     };
     final kit = c.kit;
-    final tone = switch (p.status) {
-      'approved' => kit.ok,
-      'pending' => kit.warn,
-      'rejected' => kit.live,
-      _ => kit.primaryTone,
-    };
     final glyph = switch (p.status) {
-      'approved' => Icons.verified_user_outlined,
+      'approved' => Icons.shield_outlined,
       'pending' => Icons.hourglass_top_rounded,
-      'rejected' => Icons.feedback_outlined,
+      'rejected' => Icons.warning_amber_rounded,
       _ => Icons.badge_outlined,
     };
+    final reason = (p.rejectionReason ?? '').trim();
+    final green = p.approved;
+    final tone = p.rejected ? kit.error : (p.pending ? kit.warn : kit.primaryTone);
+    final ink = green ? c.onHero : (p.rejected ? tone.ink : c.textDark);
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: ink)),
+      const SizedBox(height: AppSpace.xxs),
+      Text(
+          key: p.rejected && reason.isNotEmpty ? const ValueKey('teacher.status.reason') : null,
+          p.rejected && reason.isNotEmpty ? t('السبب: $reason', 'Why: $reason') : line,
+          style: AppType.label(context).copyWith(color: green ? c.onHeroMuted : c.textMedium, fontWeight: FontWeight.w400, height: 1.7)),
+    ]);
+    final box = Container(
+      width: TeaGlyph.big,
+      height: TeaGlyph.big,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: green ? c.heroGlass : tone.tint, borderRadius: BorderRadius.circular(AppRadius.nav)),
+      child: Icon(glyph, size: AppIconSize.lg, color: green ? c.onHero : tone.ink),
+    );
+    final Widget? end = action != null && !green
+        ? AppButton.primary(key: const ValueKey('teacher.status.action'), label: action, onPressed: onTap)
+        : (p.exists ? _StatusPath(status: p.status, tone: green ? null : tone) : null);
+    final head = LayoutBuilder(builder: (context, size) {
+      final row = Row(children: [box, AppSpace.gapSm, Expanded(child: text), if (size.maxWidth >= _wide && end != null) ...[AppSpace.gapMd, end]]);
+      if (size.maxWidth >= _wide || end == null) return row;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        row,
+        AppSpace.gapSm,
+        Align(alignment: AlignmentDirectional.centerStart, child: end),
+      ]);
+    });
+    if (green) return TeaGreenCard(key: ValueKey('teacher.status.${p.status}'), children: [head]);
     return AppCard(
       key: ValueKey('teacher.status.${p.status}'),
       variant: AppCardVariant.tint,
       tone: tone,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AppIconBox(icon: glyph, tone: tone),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
-              const SizedBox(height: AppSpace.xxs),
-              Text(line, style: AppType.body(context).copyWith(color: c.textMedium)),
-            ]),
-          ),
-          if (p.exists) ...[
-            const SizedBox(width: AppSpace.xs),
-            AppAvatar(name: teacherInitialName(p.name), url: p.avatarUrl, size: AppTouch.min),
-          ],
-        ]),
-        if (p.exists) ...[
-          const SizedBox(height: AppSpace.sm),
-          _StatusPath(status: p.status, tone: tone),
-        ],
-        if (p.rejected && (p.rejectionReason ?? '').trim().isNotEmpty) ...[
-          const SizedBox(height: AppSpace.sm),
-          AppBanner(
-            key: const ValueKey('teacher.status.reason'),
-            icon: Icons.feedback_outlined,
-            color: c.danger,
-            text: '${t('سبب المنصة', 'The platform\'s reason')}: ${p.rejectionReason!.trim()}',
-          ),
-        ],
-        if (p.exists && p.subjects.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.sm),
-          TeacherSubjectBadges(subjects: p.subjects),
-        ],
-        // V5: the verified specialties' badges (approved), what the specialties still need (draft / rejected)
-        if (p.approved && p.verified.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.sm),
-          TeacherVerifiedBadges(badges: p.verified),
-        ],
-        if (!p.approved && !p.pending && p.documentsMissing.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.sm),
+        head,
+        // V5: what the specialties still need (draft / rejected)
+        if (!p.pending && p.documentsMissing.isNotEmpty) ...[
+          AppSpace.gapSm,
           TeacherMissingDocsBanner(key: const ValueKey('teacher.status.missing'), missing: p.documentsMissing),
-        ],
-        if (action != null) ...[
-          const SizedBox(height: AppSpace.md),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            // an approved profile's "Edit" is a quiet button: the hero's "New package" is the page's one filled button
-            child: p.approved
-                ? AppButton.secondary(
-                    key: const ValueKey('teacher.status.action'),
-                    label: action,
-                    icon: Icons.edit_outlined,
-                    onPressed: onTap,
-                  )
-                : AppButton.primary(
-                    key: const ValueKey('teacher.status.action'),
-                    label: action,
-                    icon: p.rejected ? Icons.edit_rounded : Icons.arrow_forward_rounded,
-                    onPressed: onTap,
-                  ),
-          ),
         ],
       ]),
     );
   }
+
+  static const double _wide = 620;
 }
 
 /// Draft → review → approved as three pills, the profile's own one filled (a rejected profile is back at review).
@@ -399,7 +524,9 @@ class _StatusPath extends StatelessWidget {
   const _StatusPath({required this.status, required this.tone});
 
   final String status;
-  final KitTone tone;
+
+  /// null: on the green card (glass pills, the current one light).
+  final KitTone? tone;
 
   @override
   Widget build(BuildContext context) {
@@ -416,13 +543,14 @@ class _StatusPath extends StatelessWidget {
         child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (var i = 0; i < labels.length; i++)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + AppSpace.hair, vertical: AppSpace.xxs),
               decoration: BoxDecoration(
-                color: i == at ? c.cardBg : tone.tint,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                border: Border.all(color: i == at ? tone.color : Color.lerp(tone.tint, tone.color, .25)!, width: AppBorder.strong),
+                color: tone == null ? (i == at ? c.onHero : c.heroGlass) : (i == at ? tone!.color : tone!.tint),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
               ),
-              child: Text(labels[i], style: AppType.label(context).copyWith(color: tone.ink, fontWeight: i == at ? FontWeight.w600 : FontWeight.w500)),
+              child: Text(labels[i],
+                  style: AppType.meta(context).copyWith(
+                      fontWeight: FontWeight.w700, color: i == at ? (tone == null ? c.kit.ok.color : c.onHero) : (tone == null ? c.onHero : tone!.ink))),
             ),
         ]),
       ),
@@ -434,7 +562,7 @@ class _StatusPath extends StatelessWidget {
 
 String teacherStepTitle(TeacherStep s) => switch (s) {
       TeacherStep.profile => t('الملف', 'Profile'),
-      TeacherStep.subjects => t('التخصصات', 'Specialties'),
+      TeacherStep.subjects => t('المواد والمؤهلات', 'Subjects and qualifications'),
       TeacherStep.documents => t('المستندات', 'Documents'),
       TeacherStep.review => t('المراجعة', 'Review'),
     };
@@ -466,6 +594,8 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
   late final _name = TextEditingController(text: _d.name);
   late final _bio = TextEditingController(text: _d.bio);
   late final _quals = TextEditingController(text: _d.qualifications);
+  late final _place = TextEditingController(text: _d.inpersonPlace);
+  late final _address = TextEditingController(text: _d.inpersonAddress);
   String _docType = 'ijazah';
   String? _error;
   bool _busy = false, _changed = false, _photoBusy = false;
@@ -511,6 +641,8 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
     _name.dispose();
     _bio.dispose();
     _quals.dispose();
+    _place.dispose();
+    _address.dispose();
     super.dispose();
   }
 
@@ -518,7 +650,9 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
     _d
       ..name = _name.text
       ..bio = _bio.text
-      ..qualifications = _quals.text;
+      ..qualifications = _quals.text
+      ..inpersonPlace = _place.text
+      ..inpersonAddress = _address.text;
   }
 
   bool get _locked => _saved.pending;
@@ -776,18 +910,20 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
 
   Widget _profileStep(BuildContext context) {
     final c = context.colors;
+    const photo = 84.0;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Row(children: [
-        AppAvatar(name: teacherInitialName(_name.text), url: _d.avatarUrl, size: AppTouch.primary + AppSpace.md),
-        const SizedBox(width: AppSpace.md),
+        _SquarePhoto(name: teacherInitialName(_name.text), url: _d.avatarUrl, size: photo),
+        AppSpace.gapMd,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(t('صورتك', 'Your photo'), style: AppType.label(context).copyWith(color: c.textDark)),
-            const SizedBox(height: AppSpace.xxs),
+            Text(t('صورتك', 'Your photo'), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+            Text(t('صورة واضحة للوجه بخلفية فاتحة', 'A clear photo of your face on a light background'), style: AppType.meta(context)),
+            AppSpace.gapXs,
             AppButton.secondary(
               key: const ValueKey('teacher.wizard.photo'),
-              label: _d.avatarUrl == null ? t('أضف صورة', 'Add a photo') : t('غيّر الصورة', 'Change the photo'),
-              icon: Icons.photo_camera_rounded,
+              label: _d.avatarUrl == null ? t('أضف صورة', 'Add a photo') : t('تغيير', 'Change'),
+              icon: Icons.photo_camera_outlined,
               size: AppButtonSize.sm,
               busy: _photoBusy,
               onPressed: _locked ? null : _pickPhoto,
@@ -795,58 +931,60 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
           ]),
         ),
       ]),
-      const SizedBox(height: AppSpace.md),
-      AppField(
-        key: const ValueKey('teacher.wizard.name'),
-        controller: _name,
-        label: t('الاسم كما يراه الطلاب', 'Your name as students see it'),
-        icon: Icons.person_rounded,
-        required: true,
-        maxLength: 120,
-        enabled: !_locked,
-      ),
-      const SizedBox(height: AppSpace.sm),
-      TeachersChoiceRow(
-        label: t('أنا', 'I am'),
-        required: true,
-        keyPrefix: 'teacher.wizard.gender',
-        values: kTeacherGenders,
-        selected: (v) => _d.gender == v,
-        labelOf: teacherGenderLabel,
-        enabled: !_locked,
-        onTap: (v) => setState(() => _d.gender = v),
-      ),
-      const SizedBox(height: AppSpace.md),
+      AppSpace.gapMd,
+      TeaGrid(min: 240, gap: AppSpace.md, level: false, children: [
+        AppField(
+          key: const ValueKey('teacher.wizard.name'),
+          controller: _name,
+          label: t('الاسم الظاهر', 'The name students see'),
+          required: true,
+          maxLength: 120,
+          enabled: !_locked,
+        ),
+        TeaLabeled(
+          t('الجنس', 'Gender'),
+          required: true,
+          AppTabs(
+            key: const ValueKey('teacher.wizard.gender'),
+            expand: true,
+            items: [for (final g in kTeacherGenders) AppTabItem(teacherGenderLabel(g))],
+            index: _d.gender == null ? -1 : kTeacherGenders.indexOf(_d.gender!),
+            onChanged: (i) => _locked ? null : setState(() => _d.gender = kTeacherGenders[i]),
+          ),
+        ),
+      ]),
+      AppSpace.gapSm,
       AppField(
         key: const ValueKey('teacher.wizard.bio'),
         controller: _bio,
-        label: t('نبذة عنك', 'About you'),
+        label: t('نبذة تعريفية', 'About you'),
         hint: t('خبرتك وطريقتك في التدريس ولمن تناسب', 'Your experience, how you teach and who it suits'),
-        maxLines: 5,
+        maxLines: 4,
         maxLength: 4000,
         required: true,
         enabled: !_locked,
       ),
-      const SizedBox(height: AppSpace.sm),
-      TeachersChoiceRow(
-        label: t('لغات التدريس', 'Teaching languages'),
-        keyPrefix: 'teacher.wizard.lang',
-        values: kTeacherLanguages,
-        selected: _d.languages.contains,
-        labelOf: teacherLanguageLabel,
-        enabled: !_locked,
-        onTap: (v) => setState(() => _d.languages = _d.languages.contains(v) ? [for (final x in _d.languages) if (x != v) x] : [..._d.languages, v]),
-      ),
-      const SizedBox(height: AppSpace.md),
-      AppNumberField(
-        key: const ValueKey('teacher.wizard.years'),
-        initialValue: _d.yearsExperience,
-        label: t('سنوات الخبرة', 'Years of experience'),
-        min: 0,
-        max: 70,
-        enabled: !_locked,
-        onChanged: (v) => _d.yearsExperience = (v ?? 0).toInt(),
-      ),
+      AppSpace.gapSm,
+      TeaGrid(min: 240, gap: AppSpace.md, level: false, children: [
+        TeachersChoiceRow(
+          label: t('اللغات', 'Languages'),
+          keyPrefix: 'teacher.wizard.lang',
+          values: kTeacherLanguages,
+          selected: _d.languages.contains,
+          labelOf: teacherLanguageLabel,
+          enabled: !_locked,
+          onTap: (v) => setState(() => _d.languages = _d.languages.contains(v) ? [for (final x in _d.languages) if (x != v) x] : [..._d.languages, v]),
+        ),
+        AppNumberField(
+          key: const ValueKey('teacher.wizard.years'),
+          initialValue: _d.yearsExperience,
+          label: t('سنوات الخبرة', 'Years of experience'),
+          min: 0,
+          max: 70,
+          enabled: !_locked,
+          onChanged: (v) => _d.yearsExperience = (v ?? 0).toInt(),
+        ),
+      ]),
     ]);
   }
 
@@ -855,7 +993,7 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
           const AppListSkeleton(items: 1, withAvatar: false, padding: EdgeInsets.zero)
         else
           TeachersChoiceRow(
-            label: t('ما التخصصات التي تدرّسها؟', 'Which specialties do you teach?'),
+            label: t('المواد التي تدرّسها', 'The subjects you teach'),
             required: true,
             keyPrefix: 'teacher.wizard.subject',
             // the enabled specialties, plus one the card already holds (switching a specialty off never drops it)
@@ -867,7 +1005,7 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
             labelOf: teacherSubjectLabel,
             enabled: !_locked,
             helper: _saved.approved
-                ? t('تغيير التخصصات يعيد ملفك للمراجعة', 'Changing the specialties sends your profile back to review')
+                ? null
                 : t('لكل تخصص مستندات تطلبها المنصة في الخطوة التالية، ويحصل كل تخصص معتمد على شارة «موثّق».',
                     'Each specialty asks for its own documents in the next step, and each approved one gets a "Verified" badge.'),
             onTap: (v) => setState(() {
@@ -875,6 +1013,14 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
               _serverMissing = null;
             }),
           ),
+        if (_saved.approved) ...[
+          AppSpace.gapSm,
+          TeaNote(
+              key: const ValueKey('teacher.wizard.rereview'),
+              icon: Icons.warning_amber_rounded,
+              tone: context.colors.kit.warn,
+              text: t('تغيير المواد يعيد ملفك للمراجعة، وتتوقف باقاتك الجديدة حتى يُعتمد.', 'Changing the subjects sends your profile back to review, and new packages wait until it is approved.')),
+        ],
         if (_catalogueFailed) ...[
           const SizedBox(height: AppSpace.xs),
           Text(t('تعذّر تحميل قائمة التخصصات، فعُرضت الأساسية.', 'The specialty list could not load, so the main ones are shown.'),
@@ -900,6 +1046,11 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
           enabled: !_locked,
           onTap: (v) => setState(() => _d.delivery = _d.delivery.contains(v) ? [for (final x in _d.delivery) if (x != v) x] : [..._d.delivery, v]),
         ),
+        // in person (server 0227): the place students see, and the address only accepted students get
+        if (_d.delivery.contains('offline') && !seatRequestsOff()) ...[
+          const SizedBox(height: AppSpace.md),
+          TeacherInPersonFields(place: _place, address: _address, enabled: !_locked),
+        ],
         const SizedBox(height: AppSpace.md),
         AppField(
           key: const ValueKey('teacher.wizard.quals'),
@@ -931,6 +1082,33 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
       );
 }
 
+/// The profile step's photo: a rounded square (the circle is the student's view).
+class _SquarePhoto extends StatelessWidget {
+  const _SquarePhoto({required this.name, required this.size, this.url});
+  final String name;
+  final String? url;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    final c = context.colors;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        gradient: LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [set.b, set.a]),
+      ),
+      child: (url ?? '').isNotEmpty
+          ? AppAvatar(name: name, url: url, size: size)
+          : Text(name.isEmpty ? '' : name.withoutTitle.characters.first, style: AppType.headline(context).copyWith(color: c.onHero)),
+    );
+  }
+}
+
 /// The wizard's frame: the step tabs, the body, the error and Back / Next (plain values; the layout test draws it).
 class TeacherWizardBody extends StatelessWidget {
   const TeacherWizardBody({
@@ -960,18 +1138,18 @@ class TeacherWizardBody extends StatelessWidget {
     final c = context.colors;
     final title = switch (step) {
       TeacherStep.profile => t('عرّف الطلاب بنفسك', 'Introduce yourself to students'),
-      TeacherStep.subjects => t('وش تدرّس؟', 'What do you teach?'),
-      TeacherStep.documents => t('أرفق ما يثبت مؤهلاتك', 'Attach proof of your qualifications'),
-      TeacherStep.review => t('راجع ملفك وأرسله', 'Check your profile and send it'),
+      TeacherStep.subjects => t('ماذا تدرّس، وما مؤهلاتك؟', 'What do you teach, and what are your qualifications?'),
+      TeacherStep.documents => t('ارفع المستندات', 'Upload the documents'),
+      TeacherStep.review => t('راجع وأرسل', 'Check and send'),
     };
     return T2HeroScroll(
-      width: AppWidth.form,
-      hero: AppHero(
+      hero: TeaHero(
+        kicker: t('ملفي كمعلم', 'My teacher profile'),
         title: title,
         subtitle: t('أربع خطوات، وبعدها تراجعه الإدارة.', 'Four steps, then the platform reviews it.'),
       ),
       children: [
-        T2Steps(
+        TeaStepsBar(
           key: const ValueKey('teacher.wizard.steps'),
           labels: [for (final s in TeacherStep.values) teacherStepTitle(s)],
           index: step.index,
@@ -983,25 +1161,55 @@ class TeacherWizardBody extends StatelessWidget {
             color: c.warning,
             text: t('ملفك قيد المراجعة: تراه هنا ولا يتغير حتى تنتهي.', 'Your profile is under review: you can see it here, and it cannot change until the review ends.'),
           ),
-        AppCard(child: child),
-        if (error != null) AppBanner(key: const ValueKey('teacher.wizard.error'), icon: Icons.error_outline_rounded, color: c.danger, text: error!),
-        AppButtonRow(
-          primary: AppButton.primary(
-            key: const ValueKey('teacher.wizard.next'),
-            label: nextLabel,
-            icon: step == TeacherStep.review ? Icons.send_rounded : Icons.arrow_forward_rounded,
-            busy: busy,
-            onPressed: busy || locked ? null : onNext,
-          ),
-          secondary: [
-            AppButton.ghost(
-              key: const ValueKey('teacher.wizard.back'),
-              label: step.index == 0 ? t('إغلاق', 'Close') : t('السابق', 'Back'),
-              onPressed: busy ? null : onBack,
+        TeaSplit(
+          main: [
+            AppCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                child,
+                if (error != null) ...[
+                  AppSpace.gapMd,
+                  AppBanner(key: const ValueKey('teacher.wizard.error'), icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+                ],
+                TeaFoot(
+                  back: TeaFoot.backButton(
+                      key: const ValueKey('teacher.wizard.back'), label: step.index == 0 ? t('إغلاق', 'Close') : t('رجوع', 'Back'), onTap: busy ? null : onBack),
+                  next: AppButton.primary(
+                    key: const ValueKey('teacher.wizard.next'),
+                    label: nextLabel,
+                    trailingIcon: Icons.chevron_right_rounded,
+                    busy: busy,
+                    onPressed: busy || locked ? null : onNext,
+                  ),
+                ),
+              ]),
             ),
           ],
+          aside: [const _WhatStudentsSee()],
         ),
       ],
+    );
+  }
+}
+
+/// The side card of every step: what of this the students see.
+class _WhatStudentsSee extends StatelessWidget {
+  const _WhatStudentsSee();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AppCard(
+      variant: AppCardVariant.dark,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TeaRound.face(context, Icons.visibility_outlined),
+        AppSpace.gapSm,
+        Text(t('ماذا يرى الطالب؟', 'What does the student see?'), style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
+        const SizedBox(height: AppSpace.xxs),
+        Text(
+            t('صورتك واسمك ونبذتك وموادك وتقييمك، وباقاتك المنشورة. المستندات لا يراها إلا الإدارة.',
+                'Your photo, name, introduction, subjects and rating, and your published packages. Only the platform sees the documents.'),
+            style: AppType.label(context).copyWith(color: c.onHeroMuted, fontWeight: FontWeight.w400, height: 1.7)),
+      ]),
     );
   }
 }
@@ -1022,29 +1230,19 @@ class TeacherDocRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final d = doc;
-    final meta = [label ?? teacherDocTypeLabel(d.docType), if ((d.size ?? 0) > 0) fileSizeLabel(d.size)].join(' · ');
+    final meta = [if (d.fileName.isNotEmpty) d.fileName, if ((d.size ?? 0) > 0) fileSizeLabel(d.size)].join(t('، ', ', '));
     return Semantics(
       container: true,
-      child: AppCard(
+      child: TeaLine(
         key: ValueKey('teacher.doc.${d.id}'),
         onTap: onOpen,
-        child: Row(children: [
-          Icon(d.isPdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded, color: c.primary, size: AppIconSize.lg),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(d.fileName.isEmpty ? teacherDocTypeLabel(d.docType) : d.fileName,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
-              const SizedBox(height: AppSpace.xxs),
-              Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-              if (d.status == 'rejected' && (d.rejectionReason ?? '').isNotEmpty) ...[
-                const SizedBox(height: AppSpace.xxs),
-                Text(d.rejectionReason!, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.danger)),
-              ],
-            ]),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          Flexible(child: AppStatusBadge(label: teacherStatusLabel(d.status), tone: teacherStatusTone(d.status), dense: true)),
+        icon: d.isPdf ? Icons.description_outlined : Icons.image_outlined,
+        title: label ?? teacherDocTypeLabel(d.docType),
+        subtitle: meta,
+        error: d.status == 'rejected' ? d.rejectionReason : null,
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          TeaTag(d.status == 'pending' ? t('مرفوع', 'Uploaded') : teacherStatusLabel(d.status),
+              tone: switch (d.status) { 'rejected' => c.kit.error, _ => c.kit.ok }),
           if (onRemove != null)
             busy
                 ? const SizedBox(width: AppTouch.min, height: AppTouch.min, child: Center(child: SizedBox.square(dimension: AppIconSize.md, child: CircularProgressIndicator(strokeWidth: 2))))
@@ -1084,57 +1282,55 @@ class TeacherReviewSummary extends StatelessWidget {
     final c = context.colors;
     final d = draft;
     final bad = teacherFirstBadStep(d, documents: documents.length, missing: missing);
-    Widget part(TeacherStep s, List<Widget> children) => Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.md),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Row(children: [
-              Expanded(child: Text(teacherStepTitle(s), style: AppType.section(context).copyWith(color: c.textDark))),
-              AppButton.ghost(
-                key: ValueKey('teacher.review.edit.${s.name}'),
-                label: t('تعديل', 'Edit'),
-                size: AppButtonSize.sm,
-                onPressed: () => onEdit(s),
-              ),
-            ]),
-            ...children,
-          ]),
-        );
-    String or(String v) => v.trim().isEmpty ? '—' : v.trim();
+    Widget row(TeacherStep s, String label, String value, {bool last = false}) =>
+        TeaKv(key: ValueKey('teacher.review.edit.$label'), label: label, value: value.trim().isEmpty ? '—' : value.trim(), last: last, onTap: () => onEdit(s));
+    final facts = [
+      teacherGenderLabel(d.gender),
+      if (d.yearsExperience > 0) yearsText(d.yearsExperience),
+      if (d.languages.isNotEmpty) d.languages.map(teacherLanguageLabel).join(t(' و', ' and ')),
+    ].join(t('، ', ', '));
+    final where = [...d.sessionTypes.map(teacherSessionTypeLabel), ...d.delivery.map(packageDeliveryLabel)];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      if (bad != null) ...[
+      Row(children: [
+        AppAvatar(name: teacherInitialName(d.name), url: d.avatarUrl, size: TeacherHubCard._photo),
+        AppSpace.gapSm,
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            UserText(block: false, d.name.trim().isEmpty ? '—' : d.name.trim(), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+            Text(facts, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+          ]),
+        ),
+        TeaLink(key: const ValueKey('teacher.review.edit.profile'), t('تعديل', 'Edit'), onTap: () => onEdit(TeacherStep.profile)),
+      ]),
+      if (d.bio.trim().isNotEmpty) ...[
+        AppSpace.gapSm,
+        UserText(d.bio.trim(), maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w400, height: 1.7)),
+      ],
+      AppSpace.gapSm,
+      row(TeacherStep.subjects, t('المواد', 'Subjects'), d.subjects.map(teacherSubjectLabel).join(t('، ', ', '))),
+      row(TeacherStep.subjects, t('المؤهلات', 'Qualifications'), d.qualifications.trim().split('\n').where((x) => x.trim().isNotEmpty).join(t('، ', ', '))),
+      if (where.isNotEmpty) row(TeacherStep.subjects, t('الجلسات', 'Sessions'), where.join(t('، ', ', '))),
+      row(
+          TeacherStep.documents,
+          t('المستندات', 'Documents'),
+          documents.isEmpty
+              ? t('لا مستندات', 'No documents')
+              : t('${appNumber(documents.length)} مرفوعة: ${documents.map((x) => teacherDocTitle(x, specialties)).join('، ')}',
+                  '${documents.length} uploaded: ${documents.map((x) => teacherDocTitle(x, specialties)).join(', ')}'),
+          last: true),
+      AppSpace.gapSm,
+      if (bad != null)
         AppBanner(
           icon: Icons.error_outline_rounded,
           color: c.warning,
           text: '${teacherStepTitle(bad)}: ${teacherStepError(bad, d, documents: documents.length, missing: missing)}',
           action: AppButton.tonal(label: t('أصلح', 'Fix'), size: AppButtonSize.sm, onPressed: () => onEdit(bad)),
-        ),
-        const SizedBox(height: AppSpace.md),
-      ],
-      part(TeacherStep.profile, [
-        AppInfoRow(Icons.person_rounded, '${or(d.name)} · ${teacherGenderLabel(d.gender)}'),
-        AppInfoRow(Icons.translate_rounded, d.languages.isEmpty ? '—' : teachersJoin(d.languages.map(teacherLanguageLabel))),
-        AppInfoRow(Icons.workspace_premium_rounded, yearsText(d.yearsExperience)),
-        const SizedBox(height: AppSpace.xxs),
-        Text(or(d.bio), maxLines: 6, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium)),
-      ]),
-      part(TeacherStep.subjects, [
-        if (d.subjects.isEmpty) Text('—', style: AppType.body(context).copyWith(color: c.textMedium)) else TeacherSubjectBadges(subjects: d.subjects),
-        const SizedBox(height: AppSpace.xs),
-        Text(or(d.qualifications), maxLines: 6, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium)),
-        // what step 2 also asked: how and where the sessions are held
-        if (d.sessionTypes.isNotEmpty || d.delivery.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xs),
-          AppInfoRow(Icons.groups_rounded,
-              [...d.sessionTypes.map(teacherSessionTypeLabel), ...d.delivery.map(packageDeliveryLabel)].join(' · ')),
-        ],
-      ]),
-      part(TeacherStep.documents, [
-        if (documents.isEmpty)
-          Text(t('لا مستندات', 'No documents'), style: AppType.body(context).copyWith(color: c.textMedium))
-        else
-          for (final doc in documents)
-            AppInfoRow(doc.isPdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded, '${teacherDocTitle(doc, specialties)} · ${doc.fileName}'),
-      ]),
+        )
+      else
+        TeaNote(
+            icon: Icons.check_rounded,
+            tone: c.kit.ok,
+            text: t('كل شيء جاهز. بعد الإرسال تصلك رسالة حين تعتمده الإدارة.', 'Everything is ready. After you send it, you get a message when the platform approves it.')),
     ]);
   }
 }
@@ -1281,12 +1477,11 @@ class TeacherDocumentsStep extends StatelessWidget {
           onChanged: (v) => onOtherType?.call(v ?? 'other'),
         ),
         const SizedBox(height: AppSpace.sm),
-        AppButton.secondary(
+        _DropBox(
           key: const ValueKey('teacher.wizard.adddoc'),
-          label: t('اختر ملفاً', 'Choose a file'),
-          icon: Icons.upload_file_rounded,
+          title: t('ارفع مستندًا إضافيًا', 'Upload an extra document'),
           busy: busy,
-          onPressed: busy || uploading != null ? null : onUploadOther,
+          onTap: busy || uploading != null ? null : onUploadOther,
         ),
         const SizedBox(height: AppSpace.sm),
       ],
@@ -1356,41 +1551,30 @@ class TeacherDocTypeRow extends StatelessWidget {
     final c = context.colors;
     final tp = type;
     final done = documents.any((d) => d.status != 'rejected');
-    return AppCard(
+    final rules = [
+      tp.rulesLabel,
+      if (tp.groupKey != null) t('يكفي واحد من هذه المجموعة', 'One of this group is enough'),
+    ].join(t('، ', ', '));
+    final tag = TeaTag(
+      done ? t('مرفوع', 'Uploaded') : (tp.isRequired ? t('مطلوب', 'Required') : t('اختياري', 'Optional')),
+      tone: done ? c.kit.ok : (tp.isRequired ? c.kit.warn : null),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.xs),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(docIcon(tp.iconName), color: missing ? c.warning : c.primary, size: AppIconSize.lg),
-          const SizedBox(width: AppSpace.sm),
+          Icon(docIcon(tp.iconName), color: missing ? c.kit.warn.ink : AppAreaScope.of(context).ink, size: AppIconSize.md),
+          AppSpace.gapXs,
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              TitleWithStatus(
-                title: Text(tp.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
-                status: AppStatusBadge(
-                  label: done
-                      ? t('مرفوع', 'Uploaded')
-                      : tp.isRequired
-                          ? t('مطلوب', 'Required')
-                          : t('اختياري', 'Optional'),
-                  tone: done ? AppTone.success : (tp.isRequired ? AppTone.warning : AppTone.neutral),
-                  dense: true,
-                ),
-              ),
-              if ((tp.description ?? '').trim().isNotEmpty) ...[
-                const SizedBox(height: AppSpace.xxs),
-                Text(tp.description!.trim(), maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-              ],
-              const SizedBox(height: AppSpace.xxs),
-              Text(tp.rulesLabel,
-                  key: ValueKey('teacher.doctype.rules.${tp.id}'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.meta(context).copyWith(color: c.textMedium)),
-              if (tp.groupKey != null) ...[
-                const SizedBox(height: AppSpace.xxs),
-                Text(t('يكفي واحد من هذه المجموعة', 'One of this group is enough'), style: AppType.meta(context).copyWith(color: c.textMedium)),
-              ],
+              Text(tp.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+              if ((tp.description ?? '').trim().isNotEmpty)
+                Text(tp.description!.trim(), maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              Text(rules, key: ValueKey('teacher.doctype.rules.${tp.id}'), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             ]),
           ),
+          AppSpace.gapXs,
+          tag,
         ]),
         for (final d in documents) ...[
           const SizedBox(height: AppSpace.xs),
@@ -1401,20 +1585,56 @@ class TeacherDocTypeRow extends StatelessWidget {
           ),
         ],
         if (onUpload != null || busy) ...[
-          const SizedBox(height: AppSpace.sm),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppButton.secondary(
-              key: ValueKey('teacher.doctype.upload.${tp.id}'),
-              label: done ? t('ارفع ملفاً آخر', 'Upload another file') : t('ارفع الملف', 'Upload the file'),
-              icon: Icons.upload_file_rounded,
-              size: AppButtonSize.sm,
-              busy: busy,
-              onPressed: onUpload,
-            ),
+          AppSpace.gapXs,
+          _DropBox(
+            key: ValueKey('teacher.doctype.upload.${tp.id}'),
+            title: done ? t('ارفع ملفًا آخر', 'Upload another file') : t('ارفع الملف', 'Upload the file'),
+            busy: busy,
+            tight: done,
+            onTap: onUpload,
           ),
         ],
       ]),
+    );
+  }
+}
+
+/// The dashed upload box.
+class _DropBox extends StatelessWidget {
+  const _DropBox({super.key, required this.title, this.busy = false, this.tight = false, this.onTap});
+  final String title;
+  final bool busy;
+
+  /// One line: a file is already there.
+  final bool tight;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final icon = busy ? const AppBusySpinner() : Icon(Icons.upload_rounded, size: AppIconSize.lg, color: c.textDark);
+    final name = Text(title, textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700));
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: busy ? null : onTap,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        child: WzDashedBox(
+          child: Container(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+            child: tight
+                ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [icon, AppSpace.gapXs, Flexible(child: name)])
+                : Column(mainAxisSize: MainAxisSize.min, children: [
+                    icon,
+                    AppSpace.gapXs,
+                    name,
+                    Text(t('الكاميرا أو الصور أو ملف', 'The camera, photos or a file'), textAlign: TextAlign.center, style: AppType.meta(context)),
+                  ]),
+          ),
+        ),
+      ),
     );
   }
 }

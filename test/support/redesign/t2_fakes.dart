@@ -197,6 +197,7 @@ Map<String, dynamic> t2DeviceRequests() => {
           'student_name': 'راكان الحربي',
           'course_id': 41,
           'course_name': 'الرياضيات ٣ ث',
+          'old_device_name': 'iPhone 12',
           'new_device_name': 'iPhone 15',
           'created_at': '2026-11-25T09:00:00Z',
         },
@@ -210,6 +211,7 @@ Map<String, dynamic> t2DeviceRequests() => {
           'created_at': '2026-11-24T09:00:00Z',
         },
       ],
+      'approved_month': 9,
     };
 
 Map<String, dynamic> t2Ads() => {
@@ -237,6 +239,27 @@ Map<String, dynamic> t2Ads() => {
           'clicks': 248,
           'ctr': 5.9,
         },
+        {
+          'id': 3,
+          'title': 'ملخص الدوال الأسية',
+          'body': 'يفتح المتجر',
+          'media_type': 'image',
+          'status': 'pending',
+          'is_active': true,
+          'impressions': 0,
+          'clicks': 0,
+        },
+        {
+          'id': 4,
+          'title': 'خصم ٥٠٪ لأول ١٠ طلاب',
+          'body': 'رابط خارجي',
+          'media_type': 'link',
+          'status': 'rejected',
+          'review_note': 'الروابط الخارجية للدفع غير مسموحة',
+          'is_active': true,
+          'impressions': 0,
+          'clicks': 0,
+        },
       ],
     };
 
@@ -247,9 +270,12 @@ Map<String, dynamic> t2Flags() => {
           'question_id': 1,
           'exam_id': 7,
           'exam_name': 'اختبار الدوال الأسية',
-          'title': 'وش حل المعادلة 2^(x+1) = 32 ؟',
+          'title': 'ما حل المعادلة 2^(x+1) = 32؟',
+          'options': ['x = 4', 'x = 5', 'x = 16', 'x = 6'],
           'correct_answer': 'x = 4',
           'students_failed': 12,
+          'students_total': 16,
+          'option_shares': [28, 51, 14, 7],
           'max_wrong_tries': 4,
           'avg_wrong_tries': 2.4,
           'total_wrong': 29,
@@ -259,11 +285,31 @@ Map<String, dynamic> t2Flags() => {
             {'student_id': 102, 'name': 'راكان الحربي', 'wrong_count': 2},
           ],
         },
+        {
+          'question_id': 2,
+          'exam_id': 8,
+          'exam_name': 'تجريبي ٣',
+          'title': 'إذا كان ميل المستقيم ٣ ويمر بالنقطة (١، ٢)، فما معادلته؟',
+          'options': ['y = 3x + 2', 'y = 3x − 1', 'y = x + 3', 'y = 2x + 3'],
+          'correct_answer': 'y = 3x − 1',
+          'students_failed': 12,
+          'max_wrong_tries': 3,
+          'avg_wrong_tries': 1.9,
+          'total_wrong': 23,
+          'score': 66,
+          'students': [
+            {'student_id': 103, 'name': 'سعد المطيري', 'wrong_count': 3},
+            {'student_id': 104, 'name': 'نواف القحطاني', 'wrong_count': 2},
+          ],
+        },
       ],
     };
 
 Map<String, dynamic> t2StoreItems() => {
       'total': 3,
+      'income': [
+        {'currency': 'EGP', 'amount': 5325, 'sales': 186},
+      ],
       'items': [
         {
           'id': 1,
@@ -272,7 +318,7 @@ Map<String, dynamic> t2StoreItems() => {
           'title_en': 'Exponential functions summary',
           'status': 'published',
           'base_price': 25,
-          'currency': 'SAR',
+          'currency': 'EGP',
           'has_file': true,
           'sales_count': 84,
         },
@@ -283,7 +329,7 @@ Map<String, dynamic> t2StoreItems() => {
           'title_en': 'Qudurat question bank',
           'status': 'published',
           'base_price': 45,
-          'currency': 'SAR',
+          'currency': 'EGP',
           'has_file': true,
           'sales_count': 102,
         },
@@ -294,7 +340,7 @@ Map<String, dynamic> t2StoreItems() => {
           'title_en': 'Tahsili summary',
           'status': 'draft',
           'base_price': 30,
-          'currency': 'SAR',
+          'currency': 'EGP',
         },
       ],
     };

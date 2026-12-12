@@ -10,6 +10,8 @@ import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/features/auth/auth_gate.dart' show GatePair;
+import 'package:flutter_education_app/features/auth/auth_widgets.dart' show AuthDashedBox;
 import 'pa_child_api.dart';
 
 class PaJoinChildFields extends StatefulWidget {
@@ -72,38 +74,41 @@ class _PaJoinChildFieldsState extends State<PaJoinChildFields> {
     if (!paCreateChildOn()) return const SizedBox.shrink();
     final c = context.colors;
     final set = AppAreaScope.of(context);
-    return Container(
+    // the same dashed box as the child's code above it
+    return AuthDashedBox(
       key: const ValueKey('pa.join.child'),
+      radius: AppRadius.card,
+      fill: c.cardBg,
+      edge: c.kit.fieldEdge,
+      stroke: AppBorder.hairline,
+      child: Padding(
       padding: const EdgeInsets.all(AppSpace.md),
-      decoration: BoxDecoration(
-        color: c.kit.well,
-        borderRadius: BorderRadius.circular(AppRadius.tile),
-        border: Border.all(color: Color.lerp(set.tint, set.a, .3)!, width: AppBorder.strong),
-      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          const AppIconBox(icon: Icons.person_add_alt_1_rounded),
+          AppIconBox(icon: Icons.person_add_alt_1_outlined, size: AppIconButton.heroSize, tone: set.tone),
           const SizedBox(width: AppSpace.sm),
-          Expanded(child: Text('pa_join_child_title'.tr, style: AppType.tileTitle(context))),
+          Flexible(child: Text('pa_join_child_title'.tr, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700))),
+          const SizedBox(width: AppSpace.xs),
           AppStatusBadge(label: 'pa_optional'.tr),
         ]),
         const SizedBox(height: AppSpace.xs),
         Text('pa_join_child_hint'.tr, style: AppType.meta(context)),
         const SizedBox(height: AppSpace.sm),
-        AppField(
-          key: const ValueKey('pa.join.child.first'),
-          controller: _first,
-          label: 'pa_child_first_name'.tr,
-          icon: Icons.person_outline_rounded,
-          onChanged: (_) => _save(),
-        ),
-        const SizedBox(height: AppSpace.sm),
-        AppField(
-          key: const ValueKey('pa.join.child.last'),
-          controller: _last,
-          label: 'pa_child_last_name'.tr,
-          icon: Icons.badge_outlined,
-          onChanged: (_) => _save(),
+        GatePair(
+          first: AppField(
+            key: const ValueKey('pa.join.child.first'),
+            controller: _first,
+            label: 'pa_child_first_name'.tr,
+            icon: Icons.person_outline_rounded,
+            onChanged: (_) => _save(),
+          ),
+          second: AppField(
+            key: const ValueKey('pa.join.child.last'),
+            controller: _last,
+            label: 'pa_child_last_name'.tr,
+            icon: Icons.badge_outlined,
+            onChanged: (_) => _save(),
+          ),
         ),
         const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -119,6 +124,7 @@ class _PaJoinChildFieldsState extends State<PaJoinChildFields> {
             ),
         ]),
       ]),
+      ),
     );
   }
 }

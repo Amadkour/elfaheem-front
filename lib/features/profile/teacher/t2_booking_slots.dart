@@ -195,7 +195,7 @@ class TeacherSlotsView extends StatelessWidget {
     final add = AppButton.primary(
       key: const ValueKey('t2.slots.add'),
       label: 't2_slot_add'.tr,
-      icon: Icons.add_rounded,
+      glyph: 'addline',
       expand: true,
       onPressed: onAdd,
     );
@@ -263,7 +263,7 @@ class _SlotRow extends StatelessWidget {
         else
           AppIconButton(
             key: ValueKey('t2.slot.${s.id}.remove'),
-            icon: Icons.delete_outline_rounded,
+            glyph: 'trash',
             tooltip: 't2_slot_remove'.tr,
             onPressed: onRemove,
           ),

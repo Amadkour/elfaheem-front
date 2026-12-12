@@ -23,10 +23,11 @@ import 'package:flutter_education_app/features/home/student/models.dart' show Di
 import 'package:flutter_education_app/features/home/teacher/teacher_home_provider.dart';
 import 'package:flutter_education_app/features/home/teacher/schedules/schedules_screen.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_refresh.dart';
 import 'package:flutter_education_app/design/app_infinite_scroll.dart';
+import 'package:flutter_education_app/design/app_badges.dart' show AppStatusBadge, AppTone;
 import 'package:flutter_education_app/design/app_kit.dart' show AppActionCard, AppBorder, AppButton, AppButtonSize, AppHeroOverlap, AppHeroStat, AppIconSize, AppRadius, AppSheetContent, AppSpace, AppTouch, AppType, AppWidth, showAppSheet;
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
@@ -45,6 +46,8 @@ import 'package:flutter_education_app/design/master_detail/entity_viewer_actions
 import 'package:flutter_education_app/design/master_detail/master_detail_scaffold.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/features/home/teacher/classroom/teacher_classroom.dart';
+import 'package:flutter_education_app/features/home/teacher/classroom/teacher_space_page.dart';
+import 'package:flutter_education_app/features/courses/teacher/course_panel.dart';
 import 'package:flutter_education_app/features/courses/teacher/courses_parts.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/utils/live_events.dart';
@@ -163,10 +166,7 @@ class _TeacherCoursesScreenState extends State<TeacherCoursesScreen> {
                   actions: (ref, s) => _actions(context, ref, s),
                   list: TeacherCoursesBody(controller: _searchCtrl, panel: _panel, onSpace: tabs ? _setSpace : null),
                 )
-              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  TeacherSpaceHero(space: _space, onSelect: _setSpace, overlap: false, teacherId: me),
-                  Expanded(child: TeacherSpaceList(space: _space, teacherId: me)),
-                ]),
+              : TeacherSpacePage(space: _space, teacherId: me, onSelect: _setSpace),
         ),
       ),
     );
@@ -205,12 +205,12 @@ class TeacherCoursesBody extends StatelessWidget {
     final stats = loaded.isEmpty
         ? const <AppHeroStat>[]
         : [
-            AppHeroStat(value: '$total', label: 't1_cs_stat_courses'.tr),
-            AppHeroStat(value: '$published', label: 't1_cs_stat_published'.tr),
-            AppHeroStat(value: '${loaded.fold<int>(0, (a, c) => a + c.studentsCount)}', label: 't1_cs_stat_students'.tr),
+            AppHeroStat(value: appNumber(total), label: 't1_cs_stat_courses'.tr),
+            AppHeroStat(value: appNumber(published), label: 't1_cs_stat_published'.tr),
+            AppHeroStat(value: appNumber(loaded.fold<int>(0, (a, c) => a + c.studentsCount)), label: 't1_cs_stat_students'.tr),
             if (rated.isNotEmpty)
               AppHeroStat(
-                value: (rated.reduce((a, b) => a + b) / rated.length).toStringAsFixed(1),
+                value: appNumber(rated.reduce((a, b) => a + b) / rated.length, decimals: 1, fixed: true),
                 label: 't1_cs_stat_rating'.tr,
               ),
           ];
@@ -228,9 +228,10 @@ class TeacherCoursesBody extends StatelessWidget {
                   selected: p.activeFilter,
                   onSelect: p.setFilter,
                   segments: [
-                    CourseSegment(TeacherCourseStatus.all, 'filter_all'.tr, count: loaded.isEmpty ? null : total),
-                    CourseSegment(TeacherCourseStatus.published, 'filter_published'.tr, count: loaded.isEmpty ? null : published),
-                    CourseSegment(TeacherCourseStatus.draft, 'filter_drafts'.tr, count: loaded.isEmpty ? null : loaded.length - published),
+                    // the design's segments carry the count in the label ("All 5"), in the digit system
+                    CourseSegment(TeacherCourseStatus.all, _segLabel('filter_all'.tr, loaded.isEmpty ? null : total)),
+                    CourseSegment(TeacherCourseStatus.published, _segLabel('filter_published'.tr, loaded.isEmpty ? null : published)),
+                    CourseSegment(TeacherCourseStatus.draft, _segLabel('filter_drafts'.tr, loaded.isEmpty ? null : loaded.length - published)),
                   ],
                 )
               : null,
@@ -260,6 +261,9 @@ class TeacherCoursesBody extends StatelessWidget {
     );
   }
 }
+
+/// "Published 4": a filter's label with its count, when the count is known.
+String _segLabel(String label, int? n) => n == null ? label : '$label ${appNumber(n)}';
 
 /// Centres [child] and caps it at the page's width.
 class _Centered extends StatelessWidget {
@@ -329,7 +333,7 @@ Future<void> openOrgCoursesOf(BuildContext context, List<CourseScopeCount> holdi
               icon: Icons.account_balance_rounded,
               color: h.org!.argb != null ? Color(h.org!.argb!) : c.primary,
               title: h.org!.name,
-              subtitle: countText(h.count, ar1: 'كورس واحد', ar2: 'كورسان', arFew: '{n} كورسات', arMany: '{n} كورسًا',
+              subtitle: countText(h.count, ar1: 'دورة واحدة', ar2: 'دورتان', arFew: '{n} دورات', arMany: '{n} دورةً',
                   en1: '1 course', en: '{n} courses'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -498,16 +502,26 @@ class _CourseListState extends State<_CourseList> {
       SliverLayoutBuilder(
         builder: (context, sc) {
           final side = math.max(0.0, (sc.crossAxisExtent - AppWidth.wide.max) / 2) + AppSpace.md;
+          final width = math.max(0.0, sc.crossAxisExtent - 2 * side);
+          // Tea1Courses: the last cell of a grid is the dashed "Add a new course" (a phone has the floating button)
+          final addTile = courseCardShapeFor(width) == CourseCardShape.tile &&
+              !p.scope.isOrg &&
+              p.query.trim().isEmpty &&
+              !courseFeatureOff('teacher_courses.add') &&
+              PersonalAccess.enabled;
           return SliverPadding(
             padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, 0),
             sliver: CourseCardSliver(
-              width: math.max(0.0, sc.crossAxisExtent - 2 * side),
-              count: courses.length,
-              itemBuilder: (_, i, shape) => _TeacherCourseCard(
-                key: ValueKey(courses[i].id),
-                course: courses[i],
-                shape: shape,
-              ),
+              width: width,
+              maxColumns: 3,
+              count: courses.length + (addTile ? 1 : 0),
+              itemBuilder: (_, i, shape) => i == courses.length
+                  ? ParentComponent(featureKey: 'teacher_courses.add', child: TeacherAddCourseTile(onTap: () => _openNewCourse(context)))
+                  : _TeacherCourseCard(
+                      key: ValueKey(courses[i].id),
+                      course: courses[i],
+                      shape: shape,
+                    ),
             ),
           );
         },
@@ -581,6 +595,30 @@ class _TeacherCourseCard extends StatelessWidget {
     if (ok && p.isUnderReview(course.id)) showAppNotice('ow_course_sent_review'.tr);
   }
 
+  /// The course's panel (Tea1Courses panel); what it was left for happens here, on the page under it.
+  Future<void> _openPanel(BuildContext context) async {
+    final all = context.read<TeacherCoursesProvider>().filteredCourses;
+    final i = all.indexWhere((x) => x.id == course.id);
+    final r = await showTeacherCoursePanel(
+      context,
+      courses: i < 0 ? [course] : all,
+      index: i < 0 ? 0 : i,
+      price: teacherPlanPrice,
+      canEdit: !courseFeatureOff('teacher_courses.edit'),
+    );
+    if (r == null || !context.mounted) return;
+    switch (r.exit) {
+      case TeacherCoursePanelExit.open:
+        openTeacherCoursePage(context, r.course);
+      case TeacherCoursePanelExit.edit:
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => deferredCourseForm(course: r.course)));
+      case TeacherCoursePanelExit.details:
+        EntityNavigator.open(context, courseRefOf(r.course));
+      case TeacherCoursePanelExit.student:
+        EntityNavigator.open(context, r.student!);
+    }
+  }
+
   void _act(BuildContext context, _CourseAction a) {
     switch (a) {
       case _CourseAction.edit:
@@ -624,19 +662,21 @@ class _TeacherCourseCard extends StatelessWidget {
         tooltip: 'course_list_more'.tr,
         padding: EdgeInsets.zero,
         iconSize: AppIconSize.md,
-        // the reference's round ⋮ on a soft disc
+        // the reference's round ⋮: glass on a tile's cover (.tc-kebab 34), a soft disc beside a row's title (32)
         icon: DecoratedBox(
-          decoration: BoxDecoration(color: c.kit.track, shape: BoxShape.circle),
+          decoration: BoxDecoration(color: shape == CourseCardShape.tile ? c.onHero.withValues(alpha: .22) : c.kit.track, shape: BoxShape.circle),
           child: SizedBox.square(
-            dimension: AppTouch.min - AppSpace.xs,
-            child: Icon(Icons.more_vert_rounded, size: AppIconSize.md, color: c.textMedium),
+            dimension: shape == CourseCardShape.tile ? AppTouch.min - AppSpace.md + AppSpace.xxs / 2 : AppTouch.min - AppSpace.md,
+            child: Icon(Icons.more_vert_rounded, size: AppIconSize.sm, color: shape == CourseCardShape.tile ? c.onHero : c.textMedium),
           ),
         ),
         color: c.cardBg,
         shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: c.divider, width: AppBorder.hairline)),
         onSelected: (a) => _act(context, a),
         itemBuilder: (_) => [
-          for (final (action, icon, label) in actions)
+          for (final (action, icon, label) in actions) ...[
+            // the reference rules Delete off from the rest
+            if (action == _CourseAction.delete && actions.length > 1) const PopupMenuDivider(),
             PopupMenuItem(
               value: action,
               child: Row(children: [
@@ -648,6 +688,7 @@ class _TeacherCourseCard extends StatelessWidget {
                 ),
               ]),
             ),
+          ],
         ],
       ),
     );
@@ -664,10 +705,15 @@ class _TeacherCourseCard extends StatelessWidget {
       imageUrl: c.imageUrl,
       heroTag: 'courses-screen-${c.id}',
       chip: c.underReview
-          ? CourseCoverChip(label: 'ow_course_under_review'.tr, icon: Icons.hourglass_top_rounded)
+          ? AppStatusBadge(label: 'ow_course_under_review'.tr, tone: AppTone.warning, icon: Icons.hourglass_top_rounded, dense: shape == CourseCardShape.row)
           : c.reviewRejected
-              ? CourseCoverChip(label: 'ow_course_rejected'.tr, dot: context.colors.danger)
-              : CourseCoverChip.status(context, published: c.isPublished),
+              ? AppStatusBadge(label: 'ow_course_rejected'.tr, tone: AppTone.danger, dense: shape == CourseCardShape.row)
+              : AppStatusBadge(
+                  label: c.isPublished ? 'status_published'.tr : 'status_draft'.tr,
+                  tone: c.isPublished ? AppTone.success : AppTone.neutral,
+                  dense: shape == CourseCardShape.row,
+                ),
+      coverMuted: !c.isPublished && !c.underReview,
       corner: _menu(context),
       meta: [
         c.type == 'live' ? 'course_list_live'.tr : 'course_list_recorded'.tr,
@@ -678,13 +724,14 @@ class _TeacherCourseCard extends StatelessWidget {
       isPrivate: c.isPrivate,
       footer: ParentComponent(
         featureKey: 'teacher_courses.card_stats',
-        child: CourseStatsFooter(
+        child: TeacherCourseFigures(
           students: c.studentsCount,
           sessions: c.sessionsCount,
+          recorded: c.type != 'live',
           rating: c.rateSummary?.average,
         ),
       ),
-      onTap: () => EntityNavigator.open(context, courseRefOf(c)),
+      onTap: () => _openPanel(context),
     );
   }
 }

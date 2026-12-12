@@ -42,6 +42,9 @@ class ExamGrading {
     this.resultsPublished = false,
     this.dataLabColumn,
     this.run,
+    this.expected,
+    this.graded,
+    this.passed,
   });
 
   factory ExamGrading.fromJson(Map<String, dynamic> m) => ExamGrading(
@@ -56,6 +59,9 @@ class ExamGrading {
         resultsPublished: m['results_published'] == true,
         dataLabColumn: m['data_lab_column']?.toString(),
         run: m['run']?.toString(),
+        expected: m['expected'] == null ? null : asInt(m['expected']),
+        graded: m['graded'] == null ? null : asInt(m['graded']),
+        passed: m['passed'] == null ? null : asInt(m['passed']),
       );
 
   final bool ended;
@@ -71,6 +77,10 @@ class ExamGrading {
 
   /// essay · bubble · null: made by Grade papers (D-662) or a bubble run (D-340), not by the wizard.
   final String? run;
+
+  /// How many students should sit it, how many have a final mark and how many of those passed; null on a server that
+  /// does not send them (the figures that need them are then not drawn).
+  final int? expected, graded, passed;
 }
 
 /// One exam of the list (an item of GET /exams/mine or GET /exams).

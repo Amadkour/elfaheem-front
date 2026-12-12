@@ -1,0 +1,114 @@
+{
+  "t7_tab_students": {
+    "en": "Students",
+    "ar": "الطلاب"
+  },
+  "t7_tab_issue": {
+    "en": "Issue",
+    "ar": "الإصدار"
+  },
+  "t7_stat_issued": {
+    "en": "Certificates issued",
+    "ar": "شهادة صادرة"
+  },
+  "t7_stat_month": {
+    "en": "This month",
+    "ar": "هذا الشهر"
+  },
+  "t7_designs_sub": {
+    "en": "Design once, then use it for all your courses or only for chosen ones.",
+    "ar": "صمّم مرة واحدة، واستخدمه لكل دوراتك أو لدورات محددة."
+  },
+  "t7_hist_sub": {
+    "en": "Every certificate you issued, with its verification link and the options to revoke or reissue.",
+    "ar": "كل شهادة أصدرتها، مع رابط التحقق وخيارات الإلغاء وإعادة الإصدار."
+  },
+  "t7_issue_sub": {
+    "en": "Steps: how, who, photos, preview, issue.",
+    "ar": "الخطوات: الطريقة، المستلمون، الصور، المعاينة، الإصدار."
+  },
+  "t7_lang_all": {
+    "en": "All",
+    "ar": "الكل"
+  },
+  "t7_new_design_sub": {
+    "en": "Start from the app's colours or a template",
+    "ar": "ابدأ من ألوان التطبيق أو من قالب"
+  },
+  "t7_asked_now": {
+    "en": "Asked just now",
+    "ar": "طلبها الآن"
+  },
+  "t7_asked_ago": {
+    "en": "Asked {t} ago",
+    "ar": "طلبها قبل {t}"
+  },
+  "t7_reject_confirm": {
+    "en": "Confirm rejection",
+    "ar": "تأكيد الرفض"
+  },
+  "t7_reject_back": {
+    "en": "Back",
+    "ar": "تراجع"
+  },
+  "t7_choices": {
+    "en": "Your choices",
+    "ar": "اختياراتك"
+  },
+  "t7_choice_how": {
+    "en": "Method",
+    "ar": "الطريقة"
+  },
+  "t7_choice_course": {
+    "en": "Course",
+    "ar": "الدورة"
+  },
+  "t7_choice_design": {
+    "en": "Design",
+    "ar": "التصميم"
+  },
+  "t7_choice_who": {
+    "en": "Recipients",
+    "ar": "المستلمون"
+  },
+  "t7_choice_langs": {
+    "en": "Languages",
+    "ar": "اللغات"
+  },
+  "t7_choice_course_mode": {
+    "en": "Linked to a course",
+    "ar": "مرتبطة بدورة"
+  },
+  "t7_choice_standalone": {
+    "en": "Standalone",
+    "ar": "مستقلة"
+  },
+  "t7_email_note": {
+    "en": "Each student gets an email with the certificate, the verification link, and it also appears in their app file.",
+    "ar": "يصل كل طالب بريد إلكتروني فيه الشهادة ورابط التحقق، وتظهر كذلك في ملفه داخل التطبيق."
+  },
+  "t7_rcp_1": {
+    "en": "1 recipient",
+    "ar": "مستلم واحد"
+  },
+  "t7_rcp_2": {
+    "en": "2 recipients",
+    "ar": "مستلمان"
+  },
+  "t7_rcp_few": {
+    "en": "{n} recipients",
+    "ar": "{n} مستلمين"
+  },
+  "t7_rcp_many": {
+    "en": "{n} recipients",
+    "ar": "{n} مستلمًا"
+  },
+  "t7_rcp_en1": {
+    "en": "1 recipient",
+    "ar": "مستلم واحد"
+  },
+  "t7_rcp_en": {
+    "en": "{n} recipients",
+    "ar": "{n} مستلمين"
+  }
+}

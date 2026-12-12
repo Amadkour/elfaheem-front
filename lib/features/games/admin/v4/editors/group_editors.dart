@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/admin/v4/editors/ed_kit.dart';
@@ -46,7 +47,7 @@ class ClassifyEditor extends StatelessWidget {
               : null,
           child: Column(children: [
             EdText(
-              label: t('اسم المجموعة ${i + 1} · عربي', 'Group ${i + 1} name · Arabic'),
+              label: t('اسم المجموعة ${appNumber(i + 1)} · عربي', 'Group ${i + 1} name · Arabic'),
               value: jmap(buckets[i]['label'])['ar']?.toString() ?? '',
               onChanged: (v) {
                 final next = [...buckets];
@@ -56,7 +57,7 @@ class ClassifyEditor extends StatelessWidget {
             ),
             AppSpace.gapSm,
             EdText(
-              label: t('اسم المجموعة ${i + 1} · إنجليزي', 'Group ${i + 1} name · English'),
+              label: t('اسم المجموعة ${appNumber(i + 1)} · إنجليزي', 'Group ${i + 1} name · English'),
               value: jmap(buckets[i]['label'])['en']?.toString() ?? '',
               ltr: true,
               onChanged: (v) {
@@ -79,7 +80,7 @@ class ClassifyEditor extends StatelessWidget {
           onRemove: tokens.length > 2 ? () => emit(buckets, [...tokens]..removeAt(i)) : null,
           child: Column(children: [
             EdText(
-              label: t('العنصر ${i + 1}', 'Thing ${i + 1}'),
+              label: t('العنصر ${appNumber(i + 1)}', 'Thing ${i + 1}'),
               value: '${tokens[i]['text'] ?? ''}',
               onChanged: (v) {
                 final next = [...tokens];
@@ -93,7 +94,7 @@ class ClassifyEditor extends StatelessWidget {
               value: buckets.any((b) => b['key'] == tokens[i]['bucket']) ? '${tokens[i]['bucket']}' : null,
               options: [
                 for (var j = 0; j < buckets.length; j++)
-                  ('${buckets[j]['key']}', _label(buckets[j]).isEmpty ? t('المجموعة ${j + 1}', 'Group ${j + 1}') : _label(buckets[j])),
+                  ('${buckets[j]['key']}', _label(buckets[j]).isEmpty ? t('المجموعة ${appNumber(j + 1)}', 'Group ${j + 1}') : _label(buckets[j])),
               ],
               onChanged: (v) {
                 final next = [...tokens];
@@ -129,7 +130,7 @@ class PairEditor extends StatelessWidget {
           onRemove: pairs.length > 2 ? () => emit([...pairs]..removeAt(i)) : null,
           child: Column(children: [
             EdText(
-              label: t('الطرف الأول ${i + 1}', 'First side ${i + 1}'),
+              label: t('الطرف الأول ${appNumber(i + 1)}', 'First side ${i + 1}'),
               value: '${pairs[i]['a'] ?? ''}',
               onChanged: (v) {
                 final next = [...pairs];
@@ -139,7 +140,7 @@ class PairEditor extends StatelessWidget {
             ),
             AppSpace.gapSm,
             EdText(
-              label: t('الطرف الثاني ${i + 1}', 'Second side ${i + 1}'),
+              label: t('الطرف الثاني ${appNumber(i + 1)}', 'Second side ${i + 1}'),
               value: '${pairs[i]['b'] ?? ''}',
               onChanged: (v) {
                 final next = [...pairs];

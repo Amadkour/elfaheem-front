@@ -21,10 +21,25 @@ Map<String, dynamic> _review(int id, String name, String course, String text, {S
 Map<String, dynamic> a2eLanding({int reviews = 3}) => {
       'rate_limit': {'enabled': true, 'per_minute': 60},
       'limits': {'min': 10, 'max': 600},
+      'traffic': {'visits_30d': 48210, 'signup_pct': 6.4},
+      'content': {
+        'hero': {
+          'title_ar': 'تعلّم بذكاء، مع أفضل المعلمين',
+          'title_en': 'Learn smart, with the best teachers',
+          'line_ar': 'دورات مباشرة ومسجّلة لكل المراحل، واختبارات تقيس مستواك.',
+          'line_en': 'Live and recorded courses for every stage, and exams that measure your level.',
+          'button_ar': 'ابدأ الآن',
+          'button_en': 'Start now',
+          'target': 'signup',
+        },
+        'sections': [
+          for (final k in ['hero', 'numbers', 'subjects', 'teachers', 'reviews', 'app', 'faq', 'footer']) {'key': k, 'visible': k != 'faq'},
+        ],
+      },
       'testimonials': [
-        _review(1, 'ريم ح.', 'الفيزياء مع أ. ماجد', 'أول مرة أفهم قوانين نيوتن بدون حفظ. الحصص المسجّلة أنقذتني قبل الاختبار.'),
-        _review(2, 'فيصل ع.', 'الرياضيات مع أ. نورة', 'الشرح مرتب والواجبات تصحح بسرعة، ودرجتي طلعت من ٧٠ لـ ٩٤.'),
-        _review(3, 'سلمى ز.', 'القدرات الكمي', 'بنك الأسئلة والاختبارات التجريبية كانت نفس مستوى الاختبار الحقيقي.'),
+        _review(1, 'ريم ح.', 'الفيزياء مع أ. ماجد', 'لأول مرة أفهم قوانين نيوتن دون حفظ. الحصص المسجّلة أنقذتني قبل الاختبار.'),
+        _review(2, 'فيصل ع.', 'الرياضيات مع أ. نورة', 'الشرح مرتب والواجبات تُصحح بسرعة، وارتفعت درجتي من ٧٠ إلى ٩٤.'),
+        _review(3, 'سلمى ز.', 'الكيمياء مع أ. هند', 'بنك الأسئلة والاختبارات التجريبية كانت في مستوى الاختبار الحقيقي.'),
       ].take(reviews).toList(),
     };
 
@@ -66,7 +81,7 @@ Map<String, dynamic> a2eAbout() => {
         'name_en': 'Alfaheem',
         'tagline_ar': 'تعلّم بذكاء، مع أفضل المعلمين',
         'tagline_en': 'Learn smart, with the best teachers',
-        'mission_ar': 'نخلي التعليم المتميز في متناول كل طالب، من أي مكان وبأي وقت',
+        'mission_ar': 'نجعل التعليم المتميز في متناول كل طالب، من أي مكان وفي أي وقت',
         'mission_en': 'Great teaching within reach of every student, anywhere, any time',
         'splash_footer_ar': 'من دبل واي',
         'splash_footer_en': 'by Double Y',
@@ -76,10 +91,10 @@ Map<String, dynamic> a2eAbout() => {
         _row(2, {'value_ar': '٦١٢', 'value_en': '612', 'label_ar': 'معلم', 'label_en': 'Teachers'}),
       ],
       'team': [
-        _row(1, {'name_ar': 'م. سلطان الدوسري', 'name_en': 'Eng. Sultan', 'role_ar': 'المؤسس والرئيس التنفيذي', 'role_en': 'Founder & CEO'}),
-        _row(2, {'name_ar': 'د. أمل الشمري', 'name_en': 'Dr. Amal', 'role_ar': 'المديرة الأكاديمية', 'role_en': 'Academic director'}),
-        _row(3, {'name_ar': 'هند العتيبي', 'name_en': 'Hind', 'role_ar': 'العمليات', 'role_en': 'Operations'}),
-        _row(4, {'name_ar': 'عبدالرحمن الغامدي', 'name_en': 'Abdulrahman', 'role_ar': 'التقنية', 'role_en': 'Technology'}),
+        _row(1, {'name_ar': 'م. سامي الحسيني', 'name_en': 'Eng. Sami', 'role_ar': 'المؤسس والرئيس التنفيذي', 'role_en': 'Founder & CEO'}),
+        _row(2, {'name_ar': 'د. أمل فؤاد', 'name_en': 'Dr. Amal', 'role_ar': 'المديرة الأكاديمية', 'role_en': 'Academic director'}),
+        _row(3, {'name_ar': 'هند سالم', 'name_en': 'Hind', 'role_ar': 'العمليات', 'role_en': 'Operations'}),
+        _row(4, {'name_ar': 'عبدالرحمن علي', 'name_en': 'Abdulrahman', 'role_ar': 'التقنية', 'role_en': 'Technology'}),
       ],
       'contacts': [
         _row(1, {'type': 'email', 'label_ar': 'البريد', 'label_en': 'Email', 'value': 'hello@alfheemacademy.com'}),
@@ -111,20 +126,38 @@ Map<String, dynamic> _doc(String version, String date, Map<String, String> title
       ],
     };
 
-/// GET /api/v1/admin/legal/{privacy|terms}.
+Map<String, dynamic> _old(String version, String from, String until, Map<String, String> title) => {
+      'version': version,
+      'effective_date': from,
+      'until': until,
+      'title': title,
+      'sections': [
+        {'title': _p('قبول الشروط', 'Acceptance'), 'body': _p('باستخدامك التطبيق توافق على هذه الشروط.', 'Using the app means you accept these terms.')},
+      ],
+    };
+
+/// GET /api/v1/admin/legal/{privacy|terms}, with the draft and the history the server does not keep yet.
 Map<String, dynamic> a2eLegal(String doc) => doc == 'privacy'
     ? {
         'customized': true,
+        'affected_users': 20581,
+        'draft': _doc('4', '2026-12-01', _p('سياسة الخصوصية', 'Privacy policy'), const []),
+        'history': [_old('2', '2026-02-01', '2026-08-31', _p('سياسة الخصوصية', 'Privacy policy'))],
         'current': _doc('3', '2026-09-01', _p('سياسة الخصوصية', 'Privacy policy'), [
-          _p('نجمع اللي نحتاجه لتشغيل الدورات فقط', 'We collect only what running the courses needs'),
-          _p('ما نبيع بياناتك لأي جهة', 'We never sell your data'),
-          _p('تقدر تطلب حذف حسابك بأي وقت', 'You can ask to delete your account at any time'),
+          _p('نجمع ما نحتاجه لتشغيل الدورات فقط', 'We collect only what running the courses needs'),
+          _p('لا نبيع بياناتك لأي جهة', 'We never sell your data'),
+          _p('يمكنك طلب حذف حسابك في أي وقت', 'You can ask to delete your account at any time'),
         ]),
       }
     : {
         'customized': false,
+        'draft': null,
+        'history': [
+          _old('4', '2026-01-01', '2026-07-31', _p('الشروط والأحكام', 'Terms of service')),
+          _old('3', '2025-06-01', '2025-12-31', _p('الشروط والأحكام', 'Terms of service')),
+        ],
         'current': _doc('5', '2026-08-01', _p('الشروط والأحكام', 'Terms of service'), [
-          _p('الاشتراك شخصي وما يتشارك', 'A subscription is personal'),
+          _p('الاشتراك شخصي ولا يُشارك', 'A subscription is personal'),
           _p('الاسترداد خلال ٤٨ ساعة من الدفع', 'Refunds within 48 hours of payment'),
           _p('المحتوى ملك المعلّم والمنصة', 'The content belongs to the teacher and the platform'),
         ]),
@@ -133,6 +166,7 @@ Map<String, dynamic> a2eLegal(String doc) => doc == 'privacy'
 /// Every route the site pages read.
 Map<String, FakeHandler> a2eSiteRoutes({int reviews = 3}) => {
       'GET /api/v1/admin/landing': (_) => a2eLanding(reviews: reviews),
+      'GET /api/v1/public/landing/stats': (_) => {'students': 20581, 'teachers': 612, 'courses': 1840, 'rating': 4.8},
       'GET /api/v1/admin/themes': (_) => a2eThemes(),
       'GET /api/v1/admin/content/about': (_) => a2eAbout(),
       'GET /api/v1/admin/content/terms': (_) => a2eOldTerms(),

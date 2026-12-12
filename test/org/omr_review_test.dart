@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/exams/hub/tea_sections.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/paper/review/omr_results_page.dart';
 import 'package:flutter_education_app/features/exams/paper/review/omr_results_parts.dart';
@@ -240,7 +241,7 @@ void main() {
       expect(find.text('Answers · 3'), findsOneWidget);
 
       // the other unclear mark, from the keyboard: "1" = A
-      expect(tester.widget<IconButton>(find.byKey(const ValueKey('omr.next'))).onPressed, isNotNull);
+      expect(tester.widget<TeaRound>(find.byKey(const ValueKey('omr.next'))).onTap, isNotNull);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await _frames(tester);
       expect(find.byKey(const ValueKey('omr.item.4')), findsOneWidget);

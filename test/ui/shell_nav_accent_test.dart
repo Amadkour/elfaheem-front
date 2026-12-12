@@ -15,6 +15,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_contrast.dart';
 import 'package:flutter_education_app/design/app_shell.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -89,8 +90,10 @@ void main() {
     expect(labelInk(tester, 'home'), t.onHero);
     expect(labelInk(tester, 'my_courses')!.a, inInclusiveRange(0.78, 1.0),
         reason: 'an idle row is the on-hero ink at 78 %, raised only as far as AA needs');
-    final home = tester.widget<Icon>(find.descendant(
-        of: find.byKey(const ValueKey('app.shell.side')), matching: find.byIcon(Icons.home_rounded)).first);
+    // the gradient kit draws every tab's icon as the kit line glyph (K5–K8 shell icons)
+    final home = tester.widget<KitLineIcon>(find.descendant(
+        of: find.byKey(const ValueKey('app.shell.side')),
+        matching: find.byWidgetPredicate((w) => w is KitLineIcon && w.glyph == 'home')).first);
     expect(home.color, t.kit.navIconOn, reason: 'the open tab icon is the light accent');
     for (final s in shellSideSurfaces(tester.element(find.byKey(const ValueKey('app.shell.side'))))) {
       expect(contrastRatio(t.onHero, Color.alphaBlend(t.heroGlass, s)), greaterThanOrEqualTo(4.0)); // Alfaheem A-009: the design glass tile on #1979C1
@@ -139,8 +142,9 @@ void main() {
     expect(fillOf(tester, 'app.shell.rail_tile', 1), t.heroGlass);
 
     Color? pill(WidgetTester tester) {
-      final icon = tester.widget<Icon>(find.byIcon(Icons.home_rounded).first);
-      return icon.color;
+      final line = find.byWidgetPredicate((w) => w is KitLineIcon && w.glyph == 'home');
+      if (line.evaluate().isNotEmpty) return tester.widget<KitLineIcon>(line.first).color;
+      return tester.widget<Icon>(find.byIcon(Icons.home_rounded).first).color;
     }
 
     final m = await pump(tester, MobileShell(currentIndex: 0, onTap: (_) {}, dashboardItems: items()),

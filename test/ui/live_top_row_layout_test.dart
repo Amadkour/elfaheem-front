@@ -10,6 +10,7 @@ import 'package:flutter_education_app/features/live/live_time_limit.dart' show L
 import 'package:flutter_education_app/features/live/room/widgets/live_top_row.dart';
 import 'package:flutter_education_app/features/live/room/widgets/record/recorder_types.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 
 import 'layout_harness.dart';
 
@@ -356,12 +357,12 @@ void main() {
     await expectNoLayoutErrors(tester, _states['teacher recording']!, act: (t) async {
       final wide = t.view.physicalSize.width >= kLiveTopRowCompactWidth;
       final en = AppConfig.lang == 'en';
-      expect(find.text('03:21').hitTestable(), findsOneWidget);
-      expect(find.text('1:02:03').hitTestable(), findsOneWidget);
+      expect(find.text(appDigits('03:21')).hitTestable(), findsOneWidget);
+      expect(find.text(appDigits('1:02:03')).hitTestable(), findsOneWidget);
       if (en) {
         expect(find.text('Minimize').hitTestable(), wide ? findsOneWidget : findsNothing);
         expect(find.text('Full view').hitTestable(), wide ? findsOneWidget : findsNothing);
-        expect(find.text('Locked').hitTestable(), wide ? findsOneWidget : findsNothing);
+        expect(find.text('Room locked').hitTestable(), wide ? findsOneWidget : findsNothing);
       }
     });
   });

@@ -5,6 +5,8 @@
 //
 //   AppAreaScope(area: AppArea.learn, child: ...)        a student area (the playful motion is allowed under it)
 //   AppAreaScope.role(role: AppRoleAccent.teacher, ...)  a role accent (teacher, parent, admin, super admin)
+//   AppAreaScope.keeper(opener)(child)                   the opener's scope around a sheet / dialog (a route stands outside the
+//                                                       page's tree); the kit's own overlays do it themselves
 //   AppAreaScope.of(context)                              the nearest scope's KitSet; no scope -> the home area
 library;
 
@@ -32,6 +34,17 @@ class AppAreaScope extends StatelessWidget {
   final bool budget;
 
   static _AreaData? _data(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_AreaData>();
+
+  /// Wraps a widget in [opener]'s area or role: what a sheet, a dialog or a drawer opened from a page wears, because its
+  /// route stands outside the page's tree. Read once, before the route opens (the opener may be gone when it rebuilds).
+  /// No scope at [opener] -> the widget as it is.
+  static Widget Function(Widget child) keeper(BuildContext opener) {
+    final d = opener.getInheritedWidgetOfExactType<_AreaData>();
+    final role = d?.role, area = d?.area;
+    if (role != null) return (child) => AppAreaScope.role(role: role, child: child);
+    if (area != null) return (child) => AppAreaScope(area: area, child: child);
+    return (child) => child;
+  }
 
   /// The nearest scope's set; no scope -> `kit.area(AppArea.home)`.
   static KitSet of(BuildContext context) {

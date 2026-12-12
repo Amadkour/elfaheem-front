@@ -3,6 +3,7 @@
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/export_layout/layout_canvas.dart';
 import 'package:flutter_education_app/design/export_layout/layout_model.dart';
 import 'package:flutter_education_app/design/studio/studio.dart';
@@ -52,6 +53,7 @@ Widget _shell(StudioController<LayoutElement> ctl, ValueNotifier<CertSaveState> 
       lang: 'ar',
       onLang: (_) {},
       onManageLanguages: () {},
+      onMirror: () {},
       more: const Icon(Icons.more_horiz_rounded),
       canvas: const ColoredBox(color: Colors.white, child: SizedBox.expand()),
       inspector: _inspector(ctl),
@@ -100,7 +102,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('cert-issue')));
     expect(issued, 1);
     await show(CertSaveState.saved, canIssue: false);
-    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('cert-save'))).onPressed, isNull);
+    expect(tester.widget<AppButton>(find.byKey(const ValueKey('cert-save'))).onPressed, isNull);
     await show(CertSaveState.conflict);
     expect(find.byKey(const ValueKey('cert-save')), findsOneWidget, reason: 'a conflict still has something to save');
   });
@@ -148,7 +150,7 @@ void main() {
     expect(find.byKey(const ValueKey('cert-font')), findsOneWidget, reason: 'the font applies to the text among the selection');
   });
 
-  testWidgets('on a phone a selection opens the inspector sheet and clearing it closes the sheet', (tester) async {
+  testWidgets('on a phone a selection opens the inspector and clearing it brings the open tool back', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
@@ -157,7 +159,7 @@ void main() {
     addTearDown(ctl.dispose);
     await tester.pumpWidget(layoutHost(_shell(ctl, state), scaffold: false, scale: 1));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(tester.getSize(find.byKey(const ValueKey('cert-sheet'))).height, 0);
+    expect(find.text('tool fields'), findsOneWidget, reason: 'a tall phone opens on the variables');
     ctl.select('a');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -166,7 +168,11 @@ void main() {
     ctl.clearSelection();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(tester.getSize(find.byKey(const ValueKey('cert-sheet'))).height, 0);
+    expect(find.text('tool fields'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('cert-rail-fields')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.getSize(find.byKey(const ValueKey('cert-sheet'))).height, 0, reason: 'the open tab closes its sheet');
   });
 
   testWidgets('no overflow: the shell, each tool, the sheet, the empty page', (tester) async {
@@ -177,6 +183,8 @@ void main() {
       return _shell(ctl, state, onIssue: () {});
     }, scaffold: false, frames: 8, act: (t) async {
       for (final tool in ['cert-rail-layers', 'cert-rail-fields', 'cert-rail-templates']) {
+        await t.ensureVisible(find.byKey(ValueKey(tool)));
+        await t.pump();
         await t.tap(find.byKey(ValueKey(tool)));
         await t.pump(const Duration(milliseconds: 300));
       }

@@ -33,6 +33,7 @@ class AppTheme {
 
   // ── Brand palette (DEFAULT theme: kit_default) ─────────────────────────
   static const Color primary         = Color(0xFF135F9A);   // petrol (D-1910): the primary action
+  static const String primaryHex     = '0E5E6B';            // [primary] for files and swatches that store a hex (test/ui/no_brand_hex_test.dart checks the pair)
   static const Color primaryDark     = Color(0xFF00205E);
   static const Color primaryLight    = Color(0xFF07B8EE);   // light petrol (kit primary_ink_dark): the dark-mode ink, gradient lifts
   static const Color lightPrimary    = Color(0x0F135F9A);   // primary @ 6 % (D-728: was 12 %)
@@ -85,6 +86,12 @@ class AppTheme {
   static const Color darkTextPrimary  = Color(0xFFEAF3F4);
   static const Color darkTextMuted    = Color(0xFFB9CBCE);
   static const Color darkTextLight    = Color(0xFF93AAAE);   // 4.5:1+ on every dark surface (WCAG AA)
+
+  // ── Boot splash (drawn before the live theme loads; its night is [darkBackground], its petrol [primary]) ─
+  static const Color splashPage   = Color(0xFFF4FBFF);   // = pubspec flutter_native_splash `color` (the OS splash)
+  static const Color splashGold   = Color(0xFFC8923A);   // the ambient lights (D-622: one warm family)
+  static const Color splashPeach  = Color(0xFFF2C4A6);
+  static const Color splashMint   = Color(0xFF8FD1B4);
 
   // ── Radii (D-612: by hierarchy) ───────────────────────────────────────────
   static const double radiusSmall   = 10;   // chip

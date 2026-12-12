@@ -212,6 +212,10 @@ def build() -> dict:
     brand_keys = list(U.build()['brand'].keys())   # upstream's key order
     U.FIXED.clear()
     brand = {k: br[k] for k in brand_keys}
+    # NextBrain's areas carry their own hero end (v11 review 2); Alfaheem's heroes end on its deep navy, as the
+    # backend's sync/kit_identity.py does, so the key exists and nothing looks different.
+    areas = {n: {**{k: v for k, v in a.items() if k in ('a', 'b', 'hero_a', 'hero_mid')}, 'hero_end': brand['deep'],
+                 **{k: v for k, v in a.items() if k not in ('a', 'b', 'hero_a', 'hero_mid')}} for n, a in areas.items()}
     return {'v': 1, 'brand': brand, 'accents': accents, 'status': status, 'areas': areas, 'roles': roles,
             'subjects': subjects, 'hero_inks': {k: v.upper() for k, v in ref['hero_inks'].items()}}
 

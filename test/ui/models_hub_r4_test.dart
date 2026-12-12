@@ -86,8 +86,8 @@ void main() {
       expect(hubSpan(19), '20 s');
       expect(hubSpan(145), '2 min');
       AppConfig.lang = 'ar';
-      expect(hubDuration(128), 'نحو 2 د');
-      expect(hubSpan(43), '45 ث');
+      expect(hubDuration(128), 'نحو ٢ د');
+      expect(hubSpan(43), '٤٥ ث');
     });
 
     test('the estimate texts: a range from one measured model, every vector cached', () {

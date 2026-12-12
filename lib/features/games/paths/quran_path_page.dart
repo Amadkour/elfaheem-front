@@ -146,7 +146,10 @@ class _LearningPathsPageState extends State<LearningPathsPage> {
       child: BasePage(
         width: AppWidth.wide,
         appBar: ScreenAppBar(title: translate('v5_path_title')),
-        child: SafeArea(
+        child: SdHeroColumn(
+         title: translate('v5_path_title'),
+         subtitle: translate(_kind == 'nahw' ? 'v5_path_card_nahw_hint' : 'v5_path_card_quran_hint'),
+         child: SafeArea(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (_nahwOn && !_off)
               Padding(
@@ -163,6 +166,7 @@ class _LearningPathsPageState extends State<LearningPathsPage> {
               ),
             Expanded(child: body),
           ]),
+         ),
         ),
       ),
     );

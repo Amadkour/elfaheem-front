@@ -35,8 +35,8 @@ void main() {
   test('compact figures', () {
     expect(earningsCompact(7600), '7.6K');
     AppConfig.lang = 'ar';
-    expect(earningsCompact(7600), '7.6 ألف');
-    expect(earningsCompact(608), '608');
+    expect(earningsCompact(7600), '٧٫٦ ألف');
+    expect(earningsCompact(608), '٦٠٨');
   });
 
   testWidgets('the card lays out on every size', (t) async {

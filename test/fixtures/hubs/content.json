@@ -1,0 +1,103 @@
+[
+ {
+  "section": "Today's reminder",
+  "body": {
+   "state": "ready",
+   "date": "2026-12-08",
+   "next_date": "2026-12-10",
+   "reminder": {
+    "id": 12,
+    "kind": "ayah",
+    "note": null,
+    "source_ref": "Quran 94:5-6",
+    "seen": false,
+    "hadith": null,
+    "ayah": {
+     "surah": 94,
+     "surah_name_ar": "…",
+     "surah_name_en": "…",
+     "ayah_from": 5,
+     "ayah_to": 6,
+     "ref": "94:5-6",
+     "ayat": [
+      {
+       "ayah": 5,
+       "text": "…"
+      },
+      {
+       "ayah": 6,
+       "text": "…"
+      }
+     ],
+     "attribution": {
+      "text": "Tanzil.net",
+      "url": "https://tanzil.net",
+      "version": "…",
+      "licence": "…",
+      "credit": "…"
+     }
+    }
+   }
+  }
+ },
+ {
+  "section": "2. Admin content (`learning.manage`)",
+  "body": {
+   "rows": 6,
+   "ok": 2,
+   "created": 0,
+   "pending": 1,
+   "errors": [
+    {
+     "row": 4,
+     "field": "surah",
+     "why": "duplicate"
+    }
+   ],
+   "preview": [
+    {
+     "…": "the first 20 good rows as they would be stored, texts resolved"
+    }
+   ]
+  }
+ },
+ {
+  "section": "4. Change history",
+  "body": {
+   "items": [
+    {
+     "id": 91,
+     "table": "reminders",
+     "row_id": "12",
+     "rev": 3,
+     "action": "update",
+     "at": "2026-12-08T09:10:11",
+     "note": null,
+     "actor": {
+      "id": 2,
+      "name": "…"
+     },
+     "revertible": true,
+     "changes": {
+      "note": {
+       "before": null,
+       "after": "…"
+      }
+     }
+    }
+   ],
+   "total": 1,
+   "has_more": false,
+   "tables": [
+    "reminders",
+    "quran_notes",
+    "game_items",
+    "nahw_rules",
+    "nahw_levels",
+    "nahw_lessons",
+    "nahw_exercises",
+    "hub_switches"
+   ]
+  }
+ }
+]

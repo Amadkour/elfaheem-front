@@ -13,6 +13,11 @@
 // Sounds reuse the games' set (no new audio): a shot is `tap`, a hit `correct` / `combo` and a wrong hit `wrong`
 // (the shell plays those from the session), a weak point of a boss `correct`, a beaten boss `champion`, a capsule
 // that got away `wrong`. Vibration goes through GameFeedback, so the device's switches hold.
+//
+// Hubs U1: the round starts on the gun the learner keeps (`session.upgrades`, from the
+// draw). The panel shows the gun (three marks), the run towards the next one, a held shield
+// and the seconds of slow time left; the end card names the gun the round reached. The twin and the triple gun, the
+// bubbles and a new gun have their own sounds (rocket_shooter_sfx.dart).
 library;
 
 import 'package:flutter/material.dart';
@@ -26,6 +31,7 @@ import 'package:flutter_education_app/features/games/bases/lane_runner.dart' sho
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/flame_host.dart';
 import 'package:flutter_education_app/features/games/core/game_input.dart';
+import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart' show MechanicKind;
 import 'package:flutter_education_app/features/games/shell/game_shell.dart';
@@ -33,6 +39,7 @@ import 'package:flutter_education_app/features/games/shell/game_shell.dart';
 import 'rocket_shooter_art.dart';
 import 'rocket_shooter_game.dart';
 import 'rocket_shooter_round.dart';
+import 'rocket_shooter_sfx.dart';
 
 /// A short (landscape phone) screen keeps the question panel clear of the bar's two corner buttons.
 const double _sideClear = GameSessionShell.barHeight * 2;
@@ -41,9 +48,15 @@ const double _sideClear = GameSessionShell.barHeight * 2;
 const double _kShortScene = 480;
 
 class RocketShooterView extends StatefulWidget {
-  const RocketShooterView({super.key, required this.session, this.silent = false, this.touch});
+  const RocketShooterView({super.key, required this.session, this.silent = false, this.touch, this.gun, this.sounds});
   final GameSession session;
   final bool silent;
+
+  /// The gun the round starts on: null = the one the learner keeps (`session.upgrades`).
+  final int? gun;
+
+  /// The shooter's own sounds (a test passes its own).
+  final ShooterSounds? sounds;
 
   /// The on-screen fire button: null = where a finger plays ([gameTouchLikely]).
   final bool? touch;
@@ -56,6 +69,7 @@ class RocketShooterViewState extends State<RocketShooterView> {
   late final GameInput _input = GameInput(calm: s.calm);
   RocketShooterGame? _game;
   ShooterLook? _look;
+  late final ShooterSounds _sfx = widget.sounds ?? ShooterSounds();
   double _panelH = 0;
 
   GameSession get s => widget.session;
@@ -79,22 +93,31 @@ class RocketShooterViewState extends State<RocketShooterView> {
     final wave = translate('v5_game_shooter_wave');
     // the game keeps and draws the hearts: the session mirrors them (loseLife) and the shell draws no second row
     s.ownLives = true;
+    s.onLeave = () => _game?.leave();
+    List<ShooterWave> plan(List<GameItem> items, int from) => planShooterWaves(items,
+        lang: AppConfig.lang,
+        yes: translate('v5_game_shooter_true'),
+        no: translate('v5_game_shooter_false'),
+        bossEvery: s.settings.bossEvery,
+        from: from);
     _game = RocketShooterGame(
       input: _input,
       session: s,
       look: look,
       quiet: s.calm,
       lives: s.settings.lives,
+      gun: widget.gun ?? shooterGun(s.upgrades[kShooterGunKey]),
       textScale: MediaQuery.textScalerOf(context).scale(1),
-      waves: planShooterWaves(s.items,
-          lang: AppConfig.lang,
-          yes: translate('v5_game_shooter_true'),
-          no: translate('v5_game_shooter_false'),
-          bossEvery: s.settings.bossEvery),
+      waves: plan(s.items, 0),
+      plan: plan,
       labels: ShooterLabels(
         wave: (n) => '$wave ${appDigits('$n')}',
         boss: translate('v5_game_shooter_boss'),
         combo: translate('v5_game_shooter_combo'),
+        gun: (n) => translate(n >= 3 ? 'hub_shooter_gun_3' : 'hub_shooter_gun_2'),
+        shield: translate('hub_shooter_shield'),
+        slow: translate('hub_shooter_slow'),
+        saved: translate('hub_shooter_saved'),
       ),
     )..onCue = _cue;
   }
@@ -102,6 +125,7 @@ class RocketShooterViewState extends State<RocketShooterView> {
   @override
   void dispose() {
     _game?.onCue = null;
+    if (widget.sounds == null) _sfx.dispose();
     _input.dispose();
     super.dispose();
   }
@@ -112,7 +136,26 @@ class RocketShooterViewState extends State<RocketShooterView> {
     final multi = _game?.wave?.multi ?? false;
     switch (cue) {
       case ShooterCue.shot:
-        f.play(GameSound.tap, silent: silent);
+        // gun 1 keeps the games' tap; the bigger guns have their own voice
+        if ((_game?.gun ?? 1) >= 2) {
+          _sfx.play(ShooterSfx.shot, silent: silent);
+        } else {
+          f.play(GameSound.tap, silent: silent);
+        }
+      case ShooterCue.gunUp:
+        _sfx.play(ShooterSfx.gunUp, silent: silent);
+        if (!silent) f.vibrate(GameHaptic.medium, calm: s.calm);
+      case ShooterCue.power:
+        _sfx.play(ShooterSfx.power, silent: silent);
+      case ShooterCue.shield:
+        _sfx.play(ShooterSfx.shield, silent: silent);
+        if (!silent) f.vibrate(GameHaptic.select, calm: s.calm);
+      case ShooterCue.slow:
+        _sfx.play(ShooterSfx.slow, silent: silent);
+        if (!silent) f.vibrate(GameHaptic.select, calm: s.calm);
+      case ShooterCue.saved:
+        _sfx.play(ShooterSfx.saved, silent: silent);
+        if (!silent) f.vibrate(GameHaptic.light, calm: s.calm);
       case ShooterCue.bossWave:
         f.play(GameSound.flip, silent: silent);
       case ShooterCue.bossHit:
@@ -249,6 +292,13 @@ class RocketShooterViewState extends State<RocketShooterView> {
   }
 }
 
+/// A text of the app with its `{name}` places filled.
+String _fill(String key, Map<String, Object> vars) {
+  var out = translate(key);
+  vars.forEach((k, v) => out = out.replaceAll('{$k}', appDigits('$v')));
+  return out;
+}
+
 /// The glass of the panels on the scene.
 BoxDecoration _glass(ShooterLook look, {Color? edge}) => BoxDecoration(
       color: Color.lerp(look.deep, look.glass, 0.14)!.withValues(alpha: 0.96),
@@ -338,22 +388,80 @@ class RocketShooterPanel extends StatelessWidget {
                       textAlign: TextAlign.center, style: appText(12, w: FontWeight.w600, c: look.gold)),
                 ),
               const SizedBox(height: AppSpace.xs),
-              // the round so far: one mark a wave
-              ExcludeSemantics(
-                child: Row(children: [
-                  for (var i = 0; i < hud.waves.clamp(1, 24); i++)
-                    Expanded(
-                      child: Container(
-                        height: AppSpace.xxs,
-                        margin: const EdgeInsets.symmetric(horizontal: AppBorder.hairline),
-                        decoration: BoxDecoration(
-                          color: i < hud.wave - 1 ? look.gold : (i == hud.wave - 1 ? look.text : look.text.withValues(alpha: 0.2)),
-                          borderRadius: BorderRadius.circular(AppRadius.chip),
+              Row(children: [
+                // the gun: three marks, and the run of right answers towards the next one
+                Semantics(
+                  key: const ValueKey('shooter.gun'),
+                  label: [
+                    _fill('hub_shooter_guns_sem', {'a': hud.gun, 'b': kShooterGunMax}),
+                    if (hud.nextRun != null) _fill('hub_shooter_run_sem', {'a': hud.run.clamp(0, hud.nextRun!), 'b': hud.nextRun!}),
+                  ].join(' · '),
+                  child: ExcludeSemantics(
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.rocket_launch_rounded, size: AppIconSize.xs, color: look.gold),
+                      const SizedBox(width: AppSpace.xxs),
+                      for (var i = 1; i <= kShooterGunMax; i++)
+                        Container(
+                          width: AppSpace.xs,
+                          height: AppSpace.xs,
+                          margin: const EdgeInsetsDirectional.only(end: AppSpace.hair),
+                          decoration: BoxDecoration(
+                            color: i <= hud.gun ? look.gold : look.text.withValues(alpha: 0.22),
+                            borderRadius: BorderRadius.circular(AppSpace.hair),
+                          ),
                         ),
-                      ),
+                      if (hud.nextRun != null) ...[
+                        const SizedBox(width: AppSpace.hair),
+                        Text(appDigits('${hud.run.clamp(0, hud.nextRun!)}/${hud.nextRun}'),
+                            textDirection: TextDirection.ltr,
+                            style: appText(11, w: FontWeight.w700, c: quiet).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                      ],
+                    ]),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.xs),
+                // the round so far: one mark a wave
+                Expanded(
+                  child: ExcludeSemantics(
+                    child: Row(children: [
+                      for (var i = 0; i < hud.waves.clamp(1, 24); i++)
+                        Expanded(
+                          child: Container(
+                            height: AppSpace.xxs,
+                            margin: const EdgeInsets.symmetric(horizontal: AppBorder.hairline),
+                            decoration: BoxDecoration(
+                              color: i < hud.wave - 1 ? look.gold : (i == hud.wave - 1 ? look.text : look.text.withValues(alpha: 0.2)),
+                              borderRadius: BorderRadius.circular(AppRadius.chip),
+                            ),
+                          ),
+                        ),
+                    ]),
+                  ),
+                ),
+                if (hud.shield) ...[
+                  const SizedBox(width: AppSpace.xs),
+                  Semantics(
+                    key: const ValueKey('shooter.shield'),
+                    label: translate('hub_shooter_shield_on'),
+                    child: Icon(Icons.shield_rounded, size: AppIconSize.sm, color: look.tints[0]),
+                  ),
+                ],
+                if (hud.slowS > 0) ...[
+                  const SizedBox(width: AppSpace.xs),
+                  Semantics(
+                    key: const ValueKey('shooter.slow'),
+                    label: _fill('hub_shooter_slow_on', {'n': hud.slowS}),
+                    child: ExcludeSemantics(
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.hourglass_bottom_rounded, size: AppIconSize.sm, color: look.tints[1]),
+                        Text(appDigits('${hud.slowS}'),
+                            textDirection: TextDirection.ltr,
+                            style: appText(11, w: FontWeight.w800, c: look.text).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                      ]),
                     ),
-                ]),
-              ),
+                  ),
+                ],
+              ]),
             ]),
           ),
         ),
@@ -408,6 +516,22 @@ class RocketShooterOutro extends StatelessWidget {
               stat(Icons.gps_fixed_rounded, appDigits('${hud.accuracy}%'), translate('v5_game_shooter_accuracy')),
               stat(Icons.local_fire_department_rounded, appDigits('×${hud.bestCombo}'), translate('v5_game_shooter_best_combo')),
             ]),
+            if (hud.gun >= 2) ...[
+              const SizedBox(height: AppSpace.sm),
+              // the gun the round reached (what is kept is the server's word, on the result page)
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(Icons.rocket_launch_rounded, size: AppIconSize.sm, color: look.gold),
+                const SizedBox(width: AppSpace.xxs),
+                Flexible(
+                  child: Text(translate(hud.gun >= 3 ? 'hub_shooter_gun_name_3' : 'hub_shooter_gun_name_2'),
+                      key: const ValueKey('shooter.outro.gun'),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: appText(13, w: FontWeight.w800, c: look.gold)),
+                ),
+              ]),
+            ],
           ]),
         ),
       ),

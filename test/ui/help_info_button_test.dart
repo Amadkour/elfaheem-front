@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/chrome_button.dart';
 import 'package:flutter_education_app/features/help/help_info_button.dart';
@@ -135,7 +136,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 100));
         final ar = AppConfig.lang == 'ar';
         expect(find.text(ar ? 'تخطي' : 'Skip'), findsOneWidget);
-        expect(find.text('1 / 2'), findsOneWidget); // only the two wired targets are on screen
+        expect(find.text(appDigits('1 / 2')), findsOneWidget); // only the two wired targets are on screen
         await t.tap(find.text(ar ? 'التالي' : 'Next'));
         await t.pump(const Duration(milliseconds: 100));
         expect(find.text(ar ? 'تم' : 'Done'), findsOneWidget);

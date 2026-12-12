@@ -19,9 +19,15 @@
 // most TWO actions at the end — a third and later fold into one "more" menu, which then counts as the second. The
 // actions sit on a [ChromeBar], so the chrome buttons draw as glass and plain icon / text buttons take the on-hero
 // ink. Tabs and a page's accent strip sit under the bar on the canvas. The API is unchanged.
+//
+// The gradient kit (K8, the v11 design: AdmStudents 006, Tea1Home): a page pushed inside a tab has NO coloured title
+// band of its own. From 700 px it wears [AppKitPageBar], the shell's own light top bar (68 high, the page colour at
+// 88 % over a 12 px blur, a hairline under it): the back button, the crumb (the subtitle, else the tab's label) in
+// 12 / 600 over the title in 20 / 700, the page's actions and the app-wide tools as ghosts at the end. The page's
+// hero starts right under it, as it does under the shell's bar on a tab's first page.
 library;
 
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show ImageFilter, lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -31,11 +37,13 @@ import 'package:flutter_education_app/core/display/app_fonts.dart';
 
 import 'app_back_button.dart';
 import 'app_gradients.dart' show AppGradients;
-import 'chrome_button.dart' show ChromeBar, ChromeCard, ChromeIconButton;
+import 'chrome_button.dart' show ChromeBar, ChromeCard, ChromeGhost, ChromeIconButton;
+import 'stu_home_tokens.dart' show StuHome, StuHomeType;
 import 'app_fold_head.dart' show AppFieldPaint, AppCarveClipper, AppCarveAccent, appBarDepth, appBarJoin;
 import 'app_focus_mode.dart';
 import 'app_responsive.dart';
 import 'app_shell_nav.dart' show ShellChrome, ShellScope;
+import 'app_hero.dart' show AppHeroBarFill, AppHeroBarInfo, appHeroBarOf;
 import 'shell_pins.dart' show ShellPinButton, shellPageBuilderOf;
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'sync_status_chip.dart' show SyncStatusChip;
@@ -257,6 +265,20 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
     final c = context.colors;
     if (!compact && ShellChrome.ownsHeaderOf(context)) return _foldedIntoShell(context);
     if (MediaQuery.sizeOf(context).width < Breakpoints.mobile) return _phoneBar(context);
+    if (c.kit.gradient) {
+      // K8: the shell's light bar, no coloured band (see the file header)
+      final sub = subtitle;
+      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (color != null) AppHeaderStrip(color: color),
+        AppKitPageBar(
+          title: title,
+          kicker: sub != null && sub.isNotEmpty ? sub : appShellTabCrumb(context),
+          leading: leading ?? (showBack ? AppBackButton(onPressed: onBack) : null),
+          trailing: _Tools(actions: actions, title: title),
+        ),
+        if (bottom != null) ColoredBox(color: c.background, child: _HeaderTabs(child: bottom!)),
+      ]);
+    }
     final top = MediaQuery.paddingOf(context).top;
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     final sub = subtitle;
@@ -394,7 +416,16 @@ class _HeadCarve extends StatelessWidget {
 /// The phone's flush top bar (KIT_SPEC §6.2): at most [AppHeader.maxPhoneActions] actions, the rest in "more".
 extension on AppHeader {
   Widget _phoneBar(BuildContext context) {
+    // v11 P5: over a page that opens on a full-bleed hero the bar wears the hero's colour, as on a wide screen
+    final route = context.colors.kit.gradient && color == null && bottom == null ? ModalRoute.of(context) : null;
+    if (route == null) return _phoneBarOver(context, null);
+    return ValueListenableBuilder<AppHeroBarInfo?>(
+        valueListenable: appHeroBarOf(route), builder: (context, hero, _) => _phoneBarOver(context, hero));
+  }
+
+  Widget _phoneBarOver(BuildContext context, AppHeroBarInfo? hero) {
     final c = context.colors;
+    Widget fill(Widget child) => hero == null ? AppFieldPaint(child: child) : AppHeroBarFill(hero: hero, child: child);
     final top = MediaQuery.paddingOf(context).top;
     final sub = subtitle;
     final hasSub = sub != null && sub.isNotEmpty;
@@ -413,8 +444,8 @@ extension on AppHeader {
     );
     final bar = AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: AppFieldPaint(
-        child: Material(
+      child: fill(
+        Material(
         key: const ValueKey('app.header.phone'),
         type: MaterialType.transparency,
         child: Padding(
@@ -475,8 +506,9 @@ extension on AppHeader {
       child: Material(
         color: c.background,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (color == null && tabs == null)
-            // the owner's sketch (D-1900 v3): the bar's waves hang under it, over the page's top
+          if (color == null && tabs == null && hero == null && !c.kit.gradient)
+            // the owner's sketch (D-1900 v3): the bar's waves hang under it, over the page's top. A gradient kit's
+            // heads end straight (v11): a wave would be a second gradient, a seam under the bar
             Stack(clipBehavior: Clip.none, children: [
               bar,
               const Positioned(left: 0, right: 0, bottom: 0, child: _PhoneWave()),
@@ -692,6 +724,117 @@ class _TitleBlock extends StatelessWidget {
             ),
         ]),
       ),
+    );
+  }
+}
+
+/// The label of the shell tab a pushed page lives in (the crumb over its title on the kit bar); null outside a shell.
+String? appShellTabCrumb(BuildContext context) {
+  final label = ShellScope.maybeOf(context)?.active?.label;
+  return label == null || label.isEmpty ? null : label.tr;
+}
+
+/// The kit's page bar (K8): the shell's light top bar for a page pushed inside a tab — [leading] (the back button),
+/// [kicker] in 12 / 600 muted over [title] in 20 / 700, [trailing] (actions, tools) at the end, drawn as ghosts.
+/// 68 high (a large text scale grows it), padding 28 at the ends, the page colour at 88 % over a 12 px blur and a
+/// hairline under it.
+class AppKitPageBar extends StatelessWidget {
+  const AppKitPageBar({super.key, required this.title, this.kicker, this.leading, this.trailing});
+
+  final String title;
+  final String? kicker;
+  final Widget? leading;
+  final Widget? trailing;
+
+  /// The design's bar blur.
+  static const double blur = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    // a page that opens on a full-bleed hero: the bar wears the hero's colour, one block (the owner, v11 P5)
+    final route = ModalRoute.of(context);
+    if (route == null) return _bar(context, null);
+    return ValueListenableBuilder<AppHeroBarInfo?>(valueListenable: appHeroBarOf(route), builder: (context, hero, _) => _bar(context, hero));
+  }
+
+  /// The bar; [hero] non-null = over that hero, in its colour with the on-hero inks and glass controls.
+  Widget _bar(BuildContext context, AppHeroBarInfo? hero) {
+    final c = context.colors;
+    final onHero = hero != null;
+    final top = MediaQuery.paddingOf(context).top;
+    final k = kicker;
+    // over a hero the back button is the same glass plate as the bar's tools
+    final l = leading;
+    final lead = onHero && l is AppBackButton ? AppBackButton(onPressed: l.onPressed, onHero: true) : l;
+    Widget fill(Widget child) {
+      if (hero == null) {
+        return ChromeGhost(
+            child: ClipRect(child: BackdropFilter(filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur), child: child)));
+      }
+      // a page's own icon / text buttons take the on-hero ink (chrome buttons draw as glass on a ChromeBar)
+      final theme = Theme.of(context);
+      return ChromeBar(
+        child: AppHeroBarFill(
+          hero: hero,
+          child: Theme(
+            data: theme.copyWith(
+              iconTheme: theme.iconTheme.copyWith(color: c.onHero),
+              iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: c.onHero)),
+              textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: c.onHero)),
+            ),
+            child: IconTheme.merge(data: IconThemeData(color: c.onHero), child: child),
+          ),
+        ),
+      );
+    }
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: fill(Container(
+              key: const ValueKey('app.header.kit_bar'),
+              constraints: BoxConstraints(minHeight: StuHome.topBarWide + top),
+              padding: EdgeInsetsDirectional.only(
+                  // a back button's 48 target overhangs the 28 inset by its plate's own margin
+                  start: lead != null ? StuHome.topBarPadWide - AppSpace.sm : StuHome.topBarPadWide,
+                  end: StuHome.topBarPadWide - AppSpace.xxs,
+                  top: top),
+              // over a hero the fill is the hero's own (no rule: the bar and the hero are one block)
+              decoration: onHero
+                  ? null
+                  : BoxDecoration(
+                      color: c.background.withValues(alpha: 0.88),
+                      border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
+                    ),
+              child: Row(children: [
+                if (lead != null) ...[lead, const SizedBox(width: AppSpace.xs)],
+                Expanded(
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (k != null && k.isNotEmpty)
+                      Text(k,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: StuHomeType.topSmall(context).copyWith(
+                              color: onHero ? c.onHeroMuted : c.textMedium, fontWeight: FontWeight.w600, fontFamilyFallback: AppFonts.fallback)),
+                    Semantics(
+                      header: true,
+                      child: Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: StuHomeType.topTitleWide(context).copyWith(
+                              color: onHero ? c.onHero : c.textDark, height: 1.3, fontFamilyFallback: AppFonts.fallback)),
+                    ),
+                  ]),
+                ),
+                if (trailing != null)
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: trailing,
+                    ),
+                  ),
+              ]),
+            )),
     );
   }
 }

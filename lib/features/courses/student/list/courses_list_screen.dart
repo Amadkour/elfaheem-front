@@ -8,6 +8,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart'
     show CourseListSkeleton, CourseListToolbar, CourseSearchField;
@@ -31,7 +32,15 @@ import 'package:flutter_education_app/features/courses/student/list/stu_hero_sea
 import 'package:flutter_education_app/features/guest/guest_state.dart' show GuestState;
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart';
 import 'package:flutter_education_app/features/courses/category/categories_screen.dart';
+import 'package:flutter_education_app/features/courses/category/explore_sections.dart';
+import 'package:flutter_education_app/features/courses/course_filters.dart';
+import 'package:flutter_education_app/core/app_mode.dart' show AppModeController;
+import 'package:flutter_education_app/features/profile/study_profile/study_profile_pages.dart' show StudyProfilePage;
 import 'package:flutter_education_app/features/courses/category/subject_tiles.dart';
+
+/// Explore: the catalogue with its filter and what fits this student.
+void openExplore(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => const CoursesListScreen(homeCourses: [], forMyCourses: false)));
 
 class CoursesListScreen extends StatefulWidget {
   const CoursesListScreen({
@@ -39,7 +48,12 @@ class CoursesListScreen extends StatefulWidget {
     this.openSearch = false,
     required this.homeCourses,
     required this.forMyCourses,
+    this.filters,
   });
+
+  /// Explore opens on these filters instead of the remembered ones (the home's "my grade's subjects"); they are
+  /// remembered only once the person changes them here.
+  final CourseFilters? filters;
 
   final List<CourseModel> homeCourses;
   final bool forMyCourses;
@@ -62,9 +76,86 @@ class _CoursesListScreenState extends State<CoursesListScreen> {
       if (widget.forMyCourses) {
         context.read<MyCoursesProvider>().init(widget.homeCourses);
       } else {
-        context.read<CoursesProvider>().fetchCourses();
+        _startExplore();
       }
     });
+  }
+
+  // ── Explore (v11 P5): the course filter and what fits this student (GET /me/explore, D-2090) ──
+  CourseFilters _filters = CourseFilters.empty;
+  CourseFilterEdu? _edu;
+  String _user = 'guest';
+  ExploreData? _fit;
+
+  Future<void> _startExplore() async {
+    final p = context.read<CoursesProvider>();
+    final u = await CourseFilterStore.user();
+    final f = courseFiltersOff() ? CourseFilters.empty : (widget.filters ?? await CourseFilterStore.remembered(u.id));
+    if (!mounted) return;
+    setState(() {
+      _user = u.id;
+      _filters = f;
+    });
+    p.setFilters(f.toQuery());
+    p.fetchCourses(search: _search);
+    if (!courseFiltersOff()) _loadEdu();
+    _loadFit();
+  }
+
+  Future<CourseFilterEdu?> _loadEdu() async {
+    final edu = await CourseFilterEdu.load(_filters.country);
+    if (mounted && edu != null) setState(() => _edu = edu);
+    return edu;
+  }
+
+  Future<void> _loadFit() async {
+    if (_user == 'guest' || GuestState.active || AppModeController.instance.isOrg) return;
+    final r = await ExploreApi().load();
+    if (mounted) setState(() => _fit = r);
+  }
+
+  void _onFilters(CourseFilters f) {
+    setState(() => _filters = f);
+    CourseFilterStore.save(_user, f);
+    context.read<CoursesProvider>()
+      ..setFilters(f.toQuery())
+      ..fetchCourses(search: _search);
+  }
+
+  void _openFilters() => CourseFilterBar(value: _filters, edu: _edu, loadEdu: _loadEdu, onChanged: _onFilters).openSheet(context);
+
+  Future<void> _openStudyProfile() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StudyProfilePage()));
+    if (mounted) _loadFit();
+  }
+
+  /// The picked filters as removable chips, then (nothing picked or searched) the recommended sections.
+  List<Widget> _fitted() {
+    if (!_filters.isEmpty && !courseFiltersOff()) {
+      return [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, 0),
+          child: CourseFilterChips(value: _filters, edu: _edu, onChanged: _onFilters),
+        ),
+      ];
+    }
+    final e = _fit;
+    if (e == null || _query.isNotEmpty) return const [];
+    return [
+      if (!e.complete)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, 0),
+          child: ParentComponent(featureKey: 'profile.study', child: ExploreProfilePrompt(onOpen: _openStudyProfile)),
+        ),
+      if (e.sections.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.md),
+          child: ExploreSectionsView(
+            sections: e.sections,
+            onCourse: (c) => Navigator.pushNamed(context, '/course-detail', arguments: c),
+          ),
+        ),
+    ];
   }
 
   @override
@@ -253,6 +344,7 @@ class _CoursesListScreenState extends State<CoursesListScreen> {
     final searching = _query.isNotEmpty;
     final head = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       _exploreHead(context),
+      ..._fitted(),
       if (!searching && !loading && !error && courses.isNotEmpty) _coursesHeading(context),
       ?count,
     ]);
@@ -355,18 +447,35 @@ class _CoursesListScreenState extends State<CoursesListScreen> {
           alignment: AlignmentDirectional.centerStart,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: AppWidth.form.max),
-            child: StuHeroSearch(controller: _searchCtrl, hint: 'sa_explore_search_hint'.tr, onChanged: _onQuery),
+            child: Row(children: [
+              Expanded(child: StuHeroSearch(controller: _searchCtrl, hint: 'sa_explore_search_hint'.tr, onChanged: _onQuery)),
+              ParentComponent(
+                featureKey: kCourseFiltersKey,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: AppSpace.xs),
+                  child: AppButton(
+                    key: const ValueKey('explore.filters'),
+                    label: _filters.activeCount == 0 ? 'sa_cat_filter'.tr : '${'sa_cat_filter'.tr} · ${_filters.activeCount}',
+                    icon: Icons.tune_rounded,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: _openFilters,
+                  ),
+                ),
+              ),
+            ]),
           ),
         ),
       ),
     );
-    if (categories.isEmpty || _query.isNotEmpty) return hero;
+    if (categories.isEmpty || _query.isNotEmpty || !_filters.isEmpty) return hero;
     return AppHeroOverlap(
       hero: hero,
       body: Padding(
         padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.sm),
         child: SubjectsCard(
           categories: categories,
+          // a phone shows two rows, so what fits the student comes in view sooner
+          max: MediaQuery.sizeOf(context).width < Breakpoints.mobile ? 4 : 8,
           onOpen: (cat) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoriesScreen(selectedId: cat.id))),
           onAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
         ),

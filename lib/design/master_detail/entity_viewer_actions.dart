@@ -133,6 +133,7 @@ class _MessageSheetState extends State<_MessageSheet> {
             minLines: 3,
             maxLines: 6,
             maxLength: _max,
+            buildCounter: appFieldCounter,
             decoration: InputDecoration(hintText: 'md_p7_message_hint'.tr),
           ),
           const SizedBox(height: AppSpace.xs),

@@ -41,12 +41,18 @@ import 'package:flutter_education_app/features/live/room/annotation/annotation_t
 import 'package:flutter_education_app/features/live/room/widgets/live_call_service.dart';
 import 'package:flutter_education_app/features/live/room/widgets/live_focus_chrome.dart';
 import 'package:flutter_education_app/features/live/room/widgets/live_stage_overlay.dart';
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredTeacherExamHub;
+import 'package:flutter_education_app/main.dart' show navigatorKey;
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/features/live/room/widgets/live_camera_ask.dart';
+import 'package:flutter_education_app/features/live/room/widgets/live_room_frame.dart';
+import 'package:flutter_education_app/features/live/room/widgets/live_side_card.dart';
 import 'package:flutter_education_app/features/live/room/widgets/live_top_row.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart';
 import 'package:flutter_education_app/features/sessions/teacher/components/exts.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show appConfirm, AppBorder, AppIconSize, AppRadius;
+import 'package:flutter_education_app/design/app_kit.dart' show appConfirm, AppIconSize, AppRadius;
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/features/live/room/widgets/controls.dart';
 import 'package:flutter_education_app/features/live/room/widgets/live_chat.dart';
@@ -64,10 +70,9 @@ import 'package:flutter_education_app/features/live/live_lobby_sheets.dart';
 import 'package:flutter_education_app/features/live/live_room_host.dart';
 // Host controls (live hardening L2): docs/live/teacher_controls_wiring.md, the "Host controls" region below
 import 'package:flutter_education_app/features/live/live_controls_api.dart'
-    show kLiveRoomLockFeatureKey, LiveControlsApi, kLiveTeacherControlsFeatureKey, liveControlTargetFrom, liveIdentityIsStudent,
-        liveIsGuestIdentity, liveControlsError, LiveControlTarget, LivePublishSource;
+    show kLiveRoomLockFeatureKey, LiveControlsApi, kLiveTeacherControlsFeatureKey, liveControlTargetFrom, liveIdentityIsStudent, liveIsGuestIdentity, liveControlsError, LiveControlTarget, LivePublishSource, LiveHostAction, liveHostActionIsDestructive, liveHostActionConfirm, liveHostActionLabel, liveHostActionsFor;
 import 'package:flutter_education_app/features/live/live_participant_controls.dart'
-    show LiveHostControlsController, LiveHostControlsHeader, LiveParticipantControlsButton, showLiveParticipantControls;
+    show LiveHostControlsController, LiveHostControlsHeader, LiveHostControlsBar, liveHostActionIcon;
 import 'package:flutter_education_app/features/live/live_end_signal.dart';
 import 'package:flutter_education_app/features/live/live_room_people.dart';
 import 'package:flutter_education_app/features/live/room/widgets/live_teacher_ended.dart' show LiveEndHandoff, LiveEndSummary;
@@ -96,7 +101,7 @@ import 'package:flutter_education_app/features/live/meeting_recording_sheets.dar
 import 'package:flutter_education_app/features/live/live_time_limit.dart';
 import 'package:flutter_education_app/features/live/live_config.dart';
 import 'package:flutter_education_app/features/live/live_media_plan.dart'
-    show isBoardVideoName, liveVideoBudget, wantBoardVideo;
+    show isBoardVideoName, liveVideoBudget, micCaptureFor, wantBoardVideo;
 import 'package:flutter_education_app/features/live/live_media_controller.dart';
 import 'package:flutter_education_app/features/live/live_net_pill.dart';
 import 'package:flutter_education_app/features/live/live_quality_governor.dart' show LiveVideoTier;
@@ -125,9 +130,9 @@ import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/features/live/room/widgets/recorder_web_stub.dart'
 if (dart.library.html) 'package:flutter_education_app/features/live/room/widgets/recorder_web_impl.dart' as web_rec;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/features/live/room/student/student_live_api.dart';
-import 'package:flutter_education_app/features/live/room/student/student_room_view.dart' show StudentRoomView, showStudentAskSheet;
+import 'package:flutter_education_app/features/live/room/student/student_room_view.dart' show StudentRoomView, StudentTeacherTile, showStudentAskSheet;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Design System
@@ -143,7 +148,6 @@ const _textHigh = LivePalette.textHigh;
 const _textMid = LivePalette.textMid;
 const _textLow = LivePalette.textLow;
 const _glass10 = LivePalette.glass;
-const _glass15 = LivePalette.glassBorder;
 const _glassBdr = LivePalette.glassBorder;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -269,39 +273,16 @@ class QuizQuestion {
 // ─────────────────────────────────────────────────────────────────────────────
 // HD audio helpers  (unchanged from original)
 // ─────────────────────────────────────────────────────────────────────────────
-const _hdAudioCaptureOptions = AudioCaptureOptions(
-  noiseSuppression: true,
-  echoCancellation: true,
-  autoGainControl: true,
-  highPassFilter: true,
-  typingNoiseDetection: true,
-);
-
-Future<void> _enableHdAudio(LocalParticipant local) async {
+Future<void> _enableHdAudio(LocalParticipant local, LiveConfig config) async {
   try {
-    // await local.setMicrophoneEnabled(
-    //   true,
-    //   audioCaptureOptions: _hdAudioCaptureOptions,
-    // );
-    // for (final pub in local.audioTrackPublications) {
-    //   if (pub.track is LocalAudioTrack) {
-    //     await local.publishAudioTrack(
-    //       pub.track as LocalAudioTrack,
-    //       publishOptions: _hdAudioPublishOptions,
-    //     );
-    //   }
-    // }
-    await local.setMicrophoneEnabled(
-      true,
-      audioCaptureOptions: _hdAudioCaptureOptions,
-    );
+    await local.setMicrophoneEnabled(true, audioCaptureOptions: micCaptureFor(config));
   } catch (_) {}
 }
 
 // RecState + ClientRecorder → room_recorder.dart
 
 /// Which panel sits in the side column (wide) / bottom sheet (phones).
-enum _SidePanel { hands, chat }
+enum _SidePanel { people, chat, hands }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // RoomPage
@@ -686,11 +667,13 @@ class _RoomPageState extends State<RoomPage>
         ?.publishData(bytes, reliable: true, topic: kLiveChatTopic),
   );
 
-  // Hands / chat live in a side column on wide screens and a dark bottom sheet on phones.
+  // The participants, the chat and the hands (Tea1Live): tabs of one card beside the stage on wide screens and of one
+  // dark bottom sheet on phones (live_side_card.dart).
   _SidePanel? _side;
-  static const double _sidePanelBreakpoint = 900;
-  static const double _sidePanelWidth = 320;
-  bool get _wideForSidePanel => mounted && MediaQuery.sizeOf(context).width >= _sidePanelBreakpoint;
+  bool get _wideForSidePanel => mounted && MediaQuery.sizeOf(context).width >= kLiveSideBreakpoint;
+
+  /// The sheet is its own route: a rebuild of the room rebuilds it through this.
+  final ValueNotifier<int> _sheetTick = ValueNotifier<int>(0);
 
   /// The panel open as a phone sheet (null: none) — the attention counts treat it as "looked at".
   _SidePanel? _sheetPanel;
@@ -700,21 +683,34 @@ class _RoomPageState extends State<RoomPage>
       if (_focusOn) _setFocus(false); // full view has no side column (D-108): the panel brings the room back
       if (!mounted) return;
       setState(() => _side = _side == which ? null : which);
-      _syncWatching();
+      _onPanelShown(_side);
       return;
     }
-    _sheetPanel = which;
-    _syncWatching();
-    _showLiveSheet(_buildSidePanel(which, inSheet: true)).whenComplete(() {
-      _sheetPanel = null;
+    setState(() => _sheetPanel = which);
+    _onPanelShown(which);
+    _showLiveSheet(ValueListenableBuilder<int>(
+      valueListenable: _sheetTick,
+      builder: (_, _, _) => _buildSideCard(_sheetPanel ?? which, inSheet: true),
+    )).whenComplete(() {
+      if (mounted) setState(() => _sheetPanel = null);
       _syncWatching();
     });
   }
 
-  void _closeSidePanel() {
-    setState(() => _side = null);
-    _syncWatching();
+  /// A tab of the open card.
+  void _pickPanel(_SidePanel which, {required bool inSheet}) {
+    setState(() => inSheet ? _sheetPanel = which : _side = which);
+    _onPanelShown(which);
   }
+
+  void _onPanelShown(_SidePanel? which) {
+    _syncWatching();
+    if (which != _SidePanel.people) return;
+    unawaited(_roster?.refresh());
+    unawaited(_fetchEnrolledStudents());
+  }
+
+  bool get _peopleShown => _side == _SidePanel.people || _sheetPanel == _SidePanel.people;
 
   /// The hands queue on screen (side column or sheet): new hands are seen as they come.
   void _syncWatching() {
@@ -766,38 +762,56 @@ class _RoomPageState extends State<RoomPage>
     );
   }
 
-  Widget _buildSidePanel(_SidePanel which, {bool inSheet = false}) {
-    final VoidCallback close = inSheet
-        ? () => Navigator.of(context, rootNavigator: false).maybePop()
-        : _closeSidePanel;
-    switch (which) {
-      case _SidePanel.hands:
-        return ValueListenableBuilder<String?>(
-          valueListenable: _guestBusy,
-          builder: (_, busy, _) => LiveHandsPanel(
-            key: const ValueKey('live_room.hands_panel'),
-            controller: _hands,
-            isTeacher: widget.isTeacher,
-            onClose: close,
-            busyIdentity: busy,
-            onLower: widget.isTeacher ? _hands.lower : null,
-            onAllowSpeak: widget.isTeacher && !widget.isGuest
-                ? (id) => _guestAllowSpeak(id, true)
-                : null,
-            // WP1: a hidden student's hand comes with "bring on stage" (the guests keep their allow-speak).
-            onStage: _roster != null ? (id) => unawaited(_setStage(id, true)) : null,
-          ),
-        );
-      case _SidePanel.chat:
-        return LiveChatPanel(
-          key: const ValueKey('live_room.chat_panel'),
-          controller: _chat,
-          senderName: _myReactionName,
-          canClear: widget.isTeacher,
-          onClose: close,
-        );
-    }
-  }
+  Widget _buildSideCard(_SidePanel which, {bool inSheet = false}) => ListenableBuilder(
+        listenable: Listenable.merge([_chat, _hands, _guestBusy, ?_controls, ?_roster]),
+        builder: (_, _) => LiveSideCard(
+          inSheet: inSheet,
+          selected: which.name,
+          tabs: [
+            LiveSideTab(
+              id: _SidePanel.people.name,
+              label: t('المشاركون', 'People'),
+              count: _headCount,
+              onTap: () => _pickPanel(_SidePanel.people, inSheet: inSheet),
+            ),
+            LiveSideTab(
+              id: _SidePanel.chat.name,
+              label: 'lr_chat'.tr,
+              count: _chat.unread,
+              onTap: () => _pickPanel(_SidePanel.chat, inSheet: inSheet),
+            ),
+            if (widget.isTeacher)
+              LiveSideTab(
+                id: _SidePanel.hands.name,
+                label: 'lr_hands'.tr,
+                count: _hands.count,
+                onTap: () => _pickPanel(_SidePanel.hands, inSheet: inSheet),
+              ),
+          ],
+          footer: which == _SidePanel.people ? _buildPeopleFooter() : null,
+          child: switch (which) {
+            _SidePanel.people => _buildPeople(),
+            _SidePanel.hands => LiveHandsPanel(
+                key: const ValueKey('live_room.hands_panel'),
+                controller: _hands,
+                isTeacher: widget.isTeacher,
+                inCard: true,
+                busyIdentity: _guestBusy.value,
+                onLower: widget.isTeacher ? _hands.lower : null,
+                onAllowSpeak: widget.isTeacher && !widget.isGuest ? (id) => _guestAllowSpeak(id, true) : null,
+                // WP1: a hidden student's hand comes with "bring on stage" (the guests keep their allow-speak).
+                onStage: _roster != null ? (id) => unawaited(_setStage(id, true)) : null,
+              ),
+            _SidePanel.chat => LiveChatPanel(
+                key: const ValueKey('live_room.chat_panel'),
+                controller: _chat,
+                senderName: _myReactionName,
+                canClear: widget.isTeacher,
+                inCard: true,
+              ),
+          },
+        ),
+      );
 
   // ── Guest moderation (teacher only; never from a guest's own device) ─────
   /// Identity whose call is in flight ('*' = mute all). A notifier so the hands panel inside a bottom sheet
@@ -1367,8 +1381,6 @@ class _RoomPageState extends State<RoomPage>
     return KeyEventResult.handled;
   }
 
-  // Participant panel
-  bool _showParticipants = false;
   List<EnrolledStudent> _enrolledStudents = [];
   bool _loadingStudents = false;
 
@@ -1428,16 +1440,12 @@ class _RoomPageState extends State<RoomPage>
       );
 
   // Animations
-  late AnimationController _thumbBarAnim;
-  late Animation<double> _thumbBarFade;
   late AnimationController _recDotAnim;
   late Animation<double> _recDotOpacity;
   late AnimationController _auroraAnim;
   late AnimationController _entryAnim;
   late Animation<double> _entryFade;
   late Animation<double> _entrySlide;
-  late AnimationController _panelAnim;
-  late Animation<double> _panelSlide;
   late AnimationController _quizAnim;
   late Animation<double> _quizSlide;
 
@@ -1509,15 +1517,6 @@ class _RoomPageState extends State<RoomPage>
     WakelockPlus.enable().catchError((_) {});
 
     // ── Animations ────────────────────────────────────────────────────────────
-    _thumbBarAnim = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 350),
-    );
-    _thumbBarFade = CurvedAnimation(
-      parent: _thumbBarAnim,
-      curve: Curves.easeOut,
-    );
-
     _recDotAnim = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
@@ -1541,16 +1540,13 @@ class _RoomPageState extends State<RoomPage>
       curve: const Interval(0.15, 1.0, curve: Curves.easeOutCubic),
     );
     _entryAnim.forward();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _pokeControls());
-
-    _panelAnim = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-    );
-    _panelSlide = CurvedAnimation(
-      parent: _panelAnim,
-      curve: Curves.easeOutCubic,
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pokeControls();
+      // Tea1Live: a class opens with its participants beside the stage where there is room for them.
+      if (mounted && _canModerate && !_isMeeting && _side == null && MediaQuery.sizeOf(context).width >= kLiveSideOpenWidth) {
+        _togglePanel(_SidePanel.people);
+      }
+    });
 
     _quizAnim = AnimationController(
       vsync: this,
@@ -1613,7 +1609,7 @@ class _RoomPageState extends State<RoomPage>
       final local = widget.room.localParticipant;
       // Listen-only guests never publish: skipping this keeps their mic off (the server token would refuse anyway).
       // A person who switched the mic off on the pre-join page stays muted until they unmute themselves.
-      if (local != null && _allowed.mic && widget.enableAudio) await _enableHdAudio(local);
+      if (local != null && _allowed.mic && widget.enableAudio) await _enableHdAudio(local, widget.liveConfig);
 
       // ── Step 3: start recorder if room is already connected ────────────────
       // Handles the race where the room connected before initState() ran.
@@ -1765,11 +1761,10 @@ class _RoomPageState extends State<RoomPage>
           .then((_) {}, onError: (_) {});
     }
     unawaited(_disposeRoomAsync());
-    _thumbBarAnim.dispose();
     _recDotAnim.dispose();
     _auroraAnim.dispose();
     _entryAnim.dispose();
-    _panelAnim.dispose();
+    _sheetTick.dispose();
     _quizAnim.dispose();
     _controlsHideTimer?.cancel();
     _focusBarsTimer?.cancel();
@@ -1948,6 +1943,7 @@ class _RoomPageState extends State<RoomPage>
       attended: math.max(present, math.max(studentsNow, _roster?.studentsPresent ?? 0)),
       guests: math.max(guestsNow, _roster?.guestsPresent ?? 0),
       recorded: recorded,
+      sessionId: widget.sessionId,
     ));
   }
 
@@ -2412,7 +2408,7 @@ class _RoomPageState extends State<RoomPage>
                   child: LiveRoomEndedCard(
                     kind: kind,
                     roomKind: widget.ref.kind,
-                    onRejoin: kind == LiveEndedKind.lost && rejoin != null ? () => Navigator.of(ctx).pop(true) : null,
+                    onRejoin: kind != LiveEndedKind.removed && rejoin != null ? () => Navigator.of(ctx).pop(true) : null,
                     onClose: () => Navigator.of(ctx).pop(false),
                   ),
                 ),
@@ -2531,6 +2527,10 @@ class _RoomPageState extends State<RoomPage>
       // D-310: the leaving host named a new host (a hint, confirmed with the server) / someone's recording state.
       if (event.topic == kLiveHostTopic) {
         _onHostPacket(event.data);
+        return;
+      }
+      if (event.topic == kLiveCameraAskTopic) {
+        unawaited(_onCameraAsk(p));
         return;
       }
       if (event.topic == kLiveRecTopic) {
@@ -3171,13 +3171,6 @@ class _RoomPageState extends State<RoomPage>
     }
     _syncAurora();
     _syncAnnotRoles();
-    // The strip shows the stage tracks after the first (the local camera is in the self-view box, not the strip).
-    if ((localCamera == null ? ordered.length : ordered.length - 1) > 1) {
-    _thumbBarAnim.forward();
-    } else {
-    _thumbBarAnim.reverse();
-    }
-
     // Keep the (web) recording placeholder's participant count in sync —
     // this runs on every join/leave/track event, same as the on-screen UI.
     if (kIsWeb) {
@@ -3220,18 +3213,7 @@ class _RoomPageState extends State<RoomPage>
   // pushed as a plain route it lands in the app's root overlay as usual.
   void _showSnack(String msg, {bool error = false}) => showAppNotice(msg, error: error);
 
-  Future<void> _toggleParticipantPanel() async {
-    if (_showParticipants) {
-      _panelAnim.reverse().then((_) {
-        if (mounted) setState(() => _showParticipants = false);
-      });
-    } else {
-      setState(() => _showParticipants = true);
-      _panelAnim.forward();
-      unawaited(_roster?.refresh());
-      await _fetchEnrolledStudents();
-    }
-  }
+  void _toggleParticipantPanel() => _togglePanel(_SidePanel.people);
 
   // ─────────────────────────────────────────────────────────────────────────
   // Build
@@ -3246,6 +3228,11 @@ class _RoomPageState extends State<RoomPage>
     // event fires before this State object's listeners are fully wired up.
     _startSessionClock();
     LiveRoomScope.maybeOf(context)?.bindLeave(_leaveFromMiniBox);
+    if (_sheetPanel != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _sheetTick.value++;
+      });
+    }
     final minimized = _minimized;
     final page = _studentPrivate ? _buildStudentRoom() : _buildRoomPage();
     if (minimized == null) return page;
@@ -3317,7 +3304,9 @@ class _RoomPageState extends State<RoomPage>
       },
       child: Scaffold(
         key: const ValueKey('live_room.student'),
-        backgroundColor: _bg,
+        // The class is a panel over the app, which stays painted under the room (D-059); pushed as a plain route it
+        // draws its own surface.
+        backgroundColor: scope == null || _studentFull ? _bg : Colors.transparent,
         body: ValueListenableBuilder<int>(
           valueListenable: _clockTick,
           builder: (_, _, _) {
@@ -3331,7 +3320,12 @@ class _RoomPageState extends State<RoomPage>
               teacherName: widget.hostName,
               liveFor: live == null ? null : appDigits(liveClock(live)),
               stage: _buildMainVideo(),
-              stageOverlays: [_buildPresenterCam()],
+              stageOverlays: [
+                _buildPresenterCam(),
+                // a share or a board without the teacher's camera: the initial and the name in its place
+                if (_stagePresenter != null && !_camPlan.any && !_videoParked) StudentTeacherTile(name: widget.hostName),
+              ],
+              overPage: scope != null,
               micOn: widget.room.localParticipant?.isMicrophoneEnabled() ?? false,
               micAllowed: _allowed.mic,
               handUp: _studentHandUp,
@@ -3384,36 +3378,26 @@ class _RoomPageState extends State<RoomPage>
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Aurora background (its own layer: its repaints never repaint the stage)
-              RepaintBoundary(
-                child: AnimatedBuilder(
-                  animation: _auroraAnim,
-                  builder: (_, _) => CustomPaint(
-                    painter: _AuroraPainter(_auroraAnim.value),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-              ),
+              const LiveRoomBackdrop(),
 
-              // Main content (+ the hands / chat side column on wide screens)
+              // The top row, the stage with the people under it, the side card, the bar (live_room_frame.dart).
               SafeArea(
-                child: Row(
-                  children: [
-                    Expanded(
                 child: FadeTransition(
                   opacity: _entryFade,
-                  child: Column(
-                    children: [
-                      // The top row (D-095): one line above the stage — info, live time, countdown, network, lock,
-                      // recording, full view, minimize. Hidden in full view; the clocks rebuild only it (D-092).
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        alignment: Alignment.topCenter,
-                        child: _contentOnly ? const SizedBox(width: double.infinity, height: 0) : _buildTopRow(),
-                      ),
-                      Expanded(
-                        child: LayoutBuilder(
+                  child: LiveRoomFrame(
+                    contentOnly: _contentOnly,
+                    // D-095: one line above the stage; the clocks rebuild only it (D-092). Gone in full view.
+                    top: _contentOnly ? null : _buildTopRow(),
+                    strip: _buildStrip(),
+                    side: _side != null && _wideForSidePanel && !_focusOn ? _buildSideCard(_side!) : null,
+                    // Collapses on phones after 4 s idle; a tap on the video brings it back.
+                    bar: widget.room.localParticipant == null || !_controlsVisible || _contentOnly
+                        ? null
+                        : SlideTransition(
+                            position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero).animate(_entrySlide),
+                            child: _buildControlsBar(),
+                          ),
+                    stage: LayoutBuilder(
                           builder: (ctx, constraints) => Stack(
                             key: _stageKey,
                             fit: StackFit.expand,
@@ -3426,45 +3410,10 @@ class _RoomPageState extends State<RoomPage>
                                 onTapUp: (d) => _onStageTap(d.localPosition, constraints.biggest),
                                 child: ClipRRect(
                                   // D-306: full view is edge to edge (no rounded frame around the content).
-                                  borderRadius: BorderRadius.all(Radius.circular(_contentOnly ? 0 : 20)),
+                                  borderRadius: BorderRadius.all(Radius.circular(_contentOnly ? 0 : AppRadius.block)),
                                   child: _buildMainVideo(),
                                 ),
                               ),
-
-                              // Thumbnail strip
-                              if (_stageTracks.length > 1 &&
-                                  !_isScreenShareMain && !_isBoardMain && !_videoParked && !_focusOn)
-                                FadeTransition(
-                                  opacity: _thumbBarFade,
-                                  child: Positioned(
-                                    top: 12,
-                                    left: 0,
-                                    right: 0,
-                                    child: SizedBox(
-                                      height: 108,
-                                      child: ListView.builder(
-                                        // D-090: no tile is built off-screen (a built tile counts as watched and
-                                        // keeps its video coming), and past the device's video budget a tile
-                                        // shows the avatar (the stage is one of the budget).
-                                        scrollCacheExtent: const ScrollCacheExtent.pixels(0),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpace.sm,
-                                        ),
-                                        scrollDirection: Axis.horizontal,
-                                        itemCount: _stageTracks.length - 1,
-                                        itemBuilder: (_, i) {
-                                          final track = _stageTracks[i + 1];
-                                          return _ThumbnailCard(
-                                            track: track,
-                                            resolveScreenTrack: _resolveScreenTrack,
-                                            handUp: _hands.isUp(track.participant.identity),
-                                            renderVideo: i + 1 < liveVideoBudget(MediaQuery.sizeOf(context).width),
-                                          );
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                                ),
 
                               // D-090: audio only (weak_network audio_first) — why, and Show video
                               if (_media.audioOnly)
@@ -3491,27 +3440,10 @@ class _RoomPageState extends State<RoomPage>
                               // Annotation toolbar (while drawing on the shared screen)
                               if (_annotOpen && _isScreenShareMain) _buildAnnotToolbar(),
 
-                              // Participant count badge (not in full view: only the content there, D-108; nor in a
-                              // meeting's overlay, D-313: the bar has the people button)
-                              if (!_contentOnly)
-                              Positioned(
-                                bottom: 14 + _boardDockClearance,
-                                right: 14, // the self-view keeps clear of the bottom row (D-092)
-                                child: Semantics(
-                                  button: true,
-                                  label: '${'lr_participants_title'.tr} · $_peopleCount',
-                                  excludeSemantics: true,
-                                  child: GestureDetector(
-                                  onTap: _toggleParticipantPanel,
-                                  child: _GlassBadge(
-                                    icon: Icons.people_rounded,
-                                    label:
-                                    '$_peopleCount',
-                                    color: _showParticipants ? _cyan : null,
-                                  ),
-                                ),
-                                ),
-                              ),
+                              // The board's page (Tea1Live): over the page's top end corner; a meeting's overlay and
+                              // full view keep it on their top row.
+                              if (_isBoardMain && !_contentOnly)
+                                PositionedDirectional(top: AppSpace.sm, end: AppSpace.md, child: _buildBoardPager()),
 
                               // D-094: the presenter's camera (and a few others) over a share or a board, for
                               // every viewer; under my self-view, never on it.
@@ -3521,6 +3453,7 @@ class _RoomPageState extends State<RoomPage>
                               // shared screen, the annotation layer — that takes only its own touches. Not in full
                               // view: only the shared content there (D-108).
                               if (!_contentAlone) _buildSelfView(),
+                              if (!_contentOnly) _buildSelfCard(),
 
                               // Live reactions (bubbles + picker)
                               LiveReactionsOverlay(
@@ -3533,7 +3466,7 @@ class _RoomPageState extends State<RoomPage>
                               PositionedDirectional(
                                 start: 12,
                                 end: 12,
-                                bottom: 60, // above the participant count badge
+                                bottom: AppSpace.sm,
                                 child: Align(
                                   alignment: AlignmentDirectional.bottomStart,
                                   child: LiveChatToastSlot(
@@ -3553,38 +3486,7 @@ class _RoomPageState extends State<RoomPage>
                             ],
                           ),
                         ),
-                      ),
-
-                      // Controls bar (collapses on phones after 4 s idle; tap the video to bring it back)
-                      if(widget.room.localParticipant!=null)
-                        SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0, 1),
-                            end: Offset.zero,
-                          ).animate(_entrySlide),
-                          child: AnimatedSize(
-                            duration: const Duration(milliseconds: 260),
-                            curve: Curves.easeOutCubic,
-                            alignment: Alignment.topCenter,
-                            child: _controlsVisible && !_contentOnly
-                                ? _buildControlsBar()
-                                : const SizedBox(width: double.infinity, height: 0),
-                          ),
-                        ),
-                    ],
                   ),
-                ),
-                    ),
-                    if (_side != null && _wideForSidePanel && !_focusOn)
-                      Container(
-                        key: const ValueKey('live_room.side_panel'),
-                        width: _sidePanelWidth,
-                        decoration: BoxDecoration(
-                          border: BorderDirectional(start: BorderSide(color: _glassBdr)),
-                        ),
-                        child: _buildSidePanel(_side!),
-                      ),
-                  ],
                 ),
               ),
 
@@ -3627,7 +3529,7 @@ class _RoomPageState extends State<RoomPage>
                   start: 0,
                   top: 0,
                   bottom: 0,
-                  end: _side != null && _wideForSidePanel ? _sidePanelWidth : 0,
+                  end: _side != null && _wideForSidePanel ? kLiveSideWidth : 0,
                   child: ListenableBuilder(
                     listenable: _board,
                     builder: (_, _) {
@@ -3652,9 +3554,6 @@ class _RoomPageState extends State<RoomPage>
                     },
                   ),
                 ),
-
-              // Participant panel
-              if (_showParticipants) _buildParticipantPanel(),
 
               // Lobby: "X wants to join" (host only; see the "Lobby" region)
               if (_lobby != null) _buildLobbyBanner(),
@@ -3842,15 +3741,14 @@ class _RoomPageState extends State<RoomPage>
   // the annotation layer. Tap → swap with the stage's video (when there is one); long-press or ⋮ → options (shape,
   // size, fill the screen while alone, hide). Never on the stage AND in the box: the "camera twice" fix holds.
 
-  /// What the box keeps clear of: the thumbnail strip, the annotation toolbar, the board's bar and dock, the
-  /// share's bottom bar and the bottom badge row (the top badges left the stage for the top row, D-095).
+  /// What the box keeps clear of: the board's page switcher, the annotation toolbar, the board's bar and dock, the
+  /// share's bottom bar (the badges left the stage for the top row, D-095; the people are under the stage).
   SelfViewKeepOut get _selfKeepOut {
-    final strip = _stageTracks.length > 1 && !_isScreenShareMain && !_isBoardMain && !_videoParked;
-    var top = 12.0;
-    if (strip) top = 132;
+    var top = AppSpace.sm;
+    if (_isBoardMain && !_contentOnly) top = AppSpace.xxxl; // the page switcher
     if (_annotOpen && _isScreenShareMain) top = math.max(top, 76);
     // The board's own bar is gone (its title and page are on the top row, D-108).
-    var bottom = 58.0 + _boardDockClearance;
+    var bottom = AppSpace.md + _boardDockClearance;
     if (_isScreenShareMain) bottom = math.max(bottom, 84);
     // D-313: the overlay's bars float over the stage — the boxes keep clear of the top row + toggle and the bar + dock.
     if (_stageOverlay && _overlayShown) {
@@ -3891,6 +3789,109 @@ class _RoomPageState extends State<RoomPage>
   void _selfMoved(SelfViewSide side, double y) {
     unawaited(SelfViewStore.instance.update(_selfPrefs.copyWith(side: side, y: y)));
   }
+
+  /// Tea1Live: while I present with my camera off, my name sits on the stage ("أنت، تشارك السبورة").
+  Widget _buildSelfCard() {
+    if (_selfCamTrack != null || !_localPresenting || _videoParked) return const SizedBox.shrink();
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
+    return PositionedDirectional(
+      start: phone ? AppSpace.xs : AppSpace.md,
+      bottom: (phone ? AppSpace.xs : AppSpace.md) + (_isScreenShareMain ? AppSpace.xxxl : _boardDockClearance),
+      width: phone ? 112 : 206,
+      height: phone ? 88 : 156,
+      child: IgnorePointer(
+        child: LiveSelfCard(
+          key: const ValueKey('live_room.self_card'),
+          name: _myReactionName,
+          note: _isBoardMain ? t('أنت، تشارك السبورة', 'You, sharing the board') : t('أنت، تشارك الشاشة', 'You, sharing the screen'),
+        ),
+      ),
+    );
+  }
+
+  // ── The people under the stage (Tea1Live) ──────────────────────────────────
+  //
+  // The cameras that are not on the stage, in the stage's order; a host also sees everyone without a camera and the
+  // hidden students (the roster, WP1) as initials. Past the device's video budget (D-090) a camera is initials too.
+  Widget? _buildStrip() {
+    if (_contentOnly || _videoParked) return null;
+    final onStage = _stageTracks;
+    final plan = _camPlan;
+    final tracks = [
+      for (final (i, tr) in onStage.indexed)
+        if ((i > 0 || _isBoardMain) && (tr.type == ParticipantTrackType.kScreenShare || tr.participant.identity != plan.main)) tr,
+    ];
+    final people = <RemoteParticipant>[];
+    final hidden = <LiveRoomPerson>[];
+    if (_canModerate) {
+      final seen = {for (final tr in onStage) tr.participant.identity, ?plan.main};
+      people.addAll(_people.where((p) => !seen.contains(p.identity)));
+      final live = widget.room.remoteParticipants.keys.toSet();
+      hidden.addAll([
+        for (final p in _roster?.items ?? const <LiveRoomPerson>[])
+          if (!p.host && !p.companion && !live.contains(p.identity)) p,
+      ]);
+    }
+    final total = tracks.length + people.length + hidden.length;
+    if (total == 0) return null;
+    final budget = liveVideoBudget(MediaQuery.sizeOf(context).width) - (_isBoardMain ? 0 : 1) - (plan.main == null ? 0 : 1);
+    return LiveStrip(
+      count: total,
+      itemBuilder: (_, i) {
+        if (i < tracks.length) {
+          final tr = tracks[i];
+          final p = tr.participant;
+          final screen = tr.type == ParticipantTrackType.kScreenShare;
+          final video = i >= budget ? null : (screen ? _resolveScreenTrack(p) : _cameraTrackOf(p));
+          return LiveStripTile(
+            key: ValueKey('live_room.strip.${p.identity}/${tr.type.name}'),
+            name: _nameOf(p.identity),
+            imageUrl: participantPhotoFromMetadata(p.metadata),
+            video: video == null
+                ? null
+                : LiveVideoView(video, key: ValueKey(video.sid), fit: screen ? VideoViewFit.contain : VideoViewFit.cover),
+            micOn: _micOnFor(p),
+            speaking: p.isSpeaking,
+            handUp: _hands.isUp(p.identity),
+            sharing: screen,
+          );
+        }
+        if (i < tracks.length + people.length) {
+          final p = people[i - tracks.length];
+          return LiveStripTile(
+            key: ValueKey('live_room.strip.${p.identity}'),
+            name: _nameOf(p.identity),
+            imageUrl: participantPhotoFromMetadata(p.metadata),
+            micOn: _micOnFor(p),
+            speaking: p.isSpeaking,
+            handUp: _hands.isUp(p.identity),
+          );
+        }
+        final h = hidden[i - tracks.length - people.length];
+        return LiveStripTile(
+          key: ValueKey('live_room.strip.${h.identity}'),
+          name: h.name,
+          imageUrl: h.imageUrl,
+          handUp: h.handRaised || _hands.isUp(h.identity),
+        );
+      },
+    );
+  }
+
+  Widget _buildBoardPager() => ListenableBuilder(
+        listenable: _board,
+        builder: (_, _) {
+          final b = _topBoard();
+          return LiveBoardPager(
+            page: b.pageIndex + 1,
+            pages: b.pages,
+            controls: b.presenting,
+            onPrevious: b.hasPrevious ? b.onPrevious : null,
+            onNext: b.hasNext ? b.onNext : null,
+            onAdd: b.onAddPage,
+          );
+        },
+      );
 
   Widget _buildSelfView() {
     final spot = _selfSpot;
@@ -4230,15 +4231,19 @@ class _RoomPageState extends State<RoomPage>
     return Positioned.fill(
       child: PresenterCamLayer(
         key: const ValueKey('live_room.presenter_cam'),
-        prefs: _camPrefs,
+        // the student's panel: the teacher's tile starts in the top end corner, off the full screen button
+        prefs: _studentPrivate && _camPrefs.side == null
+            ? _camPrefs.copyWith(side: dir == TextDirection.rtl ? SelfViewSide.left : SelfViewSide.right, y: 0)
+            : _camPrefs,
         keepOut: keep,
         content: _presenterContent, // D-105: on the shared picture's / page's corner, not in the bars beside it
         rail: _boardRail, // D-109: beside the board's scrollbar, never on it
         selfSide: selfPrefs.side,
         main: plan.main == null ? null : item(plan.main!),
         // Full view: the presenter's camera only (it is part of what is presented), no other cameras (D-108).
-        bubbles: _contentAlone ? const [] : [for (final id in plan.bubbles) ?item(id)],
-        more: _contentAlone ? 0 : plan.more,
+        // In a class the others are in the strip under the stage; a meeting's overlay has no strip.
+        bubbles: _stageOverlay && !_contentAlone ? [for (final id in plan.bubbles) ?item(id)] : const [],
+        more: _stageOverlay && !_contentAlone ? plan.more : 0,
         avoid: _contentAlone ? null : avoid, // my own box is not drawn in full view (nor with the overlay hidden)
         collapsed: _camCollapsed,
         showChrome: _focusOn ? _focusBars : (_stageOverlay ? _overlayShown : _controlsVisible),
@@ -4255,7 +4260,7 @@ class _RoomPageState extends State<RoomPage>
           _camPinned = id;
           _camPinnedFor = presenter;
         }),
-        onMore: () => unawaited(_toggleParticipantPanel()),
+        onMore: _toggleParticipantPanel,
         onMoved: (side, y) => unawaited(PresenterCamStore.instance.update(_camPrefs.copyWith(side: side, y: y))),
       ),
     );
@@ -4429,7 +4434,7 @@ class _RoomPageState extends State<RoomPage>
   // countdown · the weak-network pill · Room locked · the recording control (Record / REC time → Pause · Resume ·
   // Stop) · Full view · Minimize. The clocks and the recorder rebuild only this (D-092).
   Widget _buildTopRow() => Padding(
-        padding: const EdgeInsets.fromLTRB(10, AppSpace.xxs, 10, AppSpace.xxs),
+        padding: _contentOnly ? const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xxs, AppSpace.sm, AppSpace.xxs) : EdgeInsets.zero,
         child: ListenableBuilder(
           // The board's page / presenter / permission join the row while a board fills the stage (D-108).
           listenable: Listenable.merge([_clockTick, ?_recorder, _board]),
@@ -4485,7 +4490,7 @@ class _RoomPageState extends State<RoomPage>
       netRecovering: _media.tier == LiveVideoTier.medium,
       // Room locked (hosts; live.room_lock) — the participants panel holds the switch.
       locked: _controls?.locked == true && !AppConfig.disableList.contains(kLiveRoomLockFeatureKey),
-      onLocked: _showParticipants ? null : _toggleParticipantPanel,
+      onLocked: _peopleShown ? null : _toggleParticipantPanel,
       recording: LiveTopRecording(
         phase: phase,
         elapsed: remote?.elapsedAt(now) ?? Duration(seconds: _recElapsedSeconds),
@@ -4509,14 +4514,18 @@ class _RoomPageState extends State<RoomPage>
       onMinimize: scope == null || _endingSession ? null : scope.minimize,
       pulse: _recDotOpacity,
       // The host's head count and the amber "N waiting" pill (Tea1Live); a student or a guest never sees either.
-      peopleCount: _canModerate && !_endingSession
-          ? math.max(_peopleCount, _roster?.items.where((p) => !p.companion).length ?? 0)
-          : null,
+      peopleCount: _canModerate && !_endingSession ? _headCount : null,
+      // Tea1Live: the class's own order (live, recording, lock | name, people, waiting); what it does not draw is in ⋮.
+      classroom: !_contentOnly,
+      title: widget.sessionName,
       onPeople: _canModerate && !_endingSession ? _toggleParticipantPanel : null,
       waitingCount: _lobby?.waitingCount ?? 0,
       onWaiting: _lobby == null || _endingSession ? null : _openLobby,
     );
   }
+
+  /// Everyone in the room, with the hidden students only the host's roster knows.
+  int get _headCount => math.max(_peopleCount, _roster?.items.where((p) => !p.companion).length ?? 0);
 
   /// The whiteboard's header on the top row (D-108): the board draws no bar of its own in the room.
   LiveTopBoard _topBoard() {
@@ -4673,6 +4682,20 @@ class _RoomPageState extends State<RoomPage>
     }
   }
 
+  /// A class's teacher: the course's exams, with the room in its floating box (publishing one tells every student,
+  /// LiveQuizBroadcast). Null without a course or without a box to shrink into.
+  VoidCallback? get _openQuiz {
+    final scope = LiveRoomScope.maybeOf(context);
+    if (!widget.isTeacher || _isMeeting || widget.isGuest || widget.courseId <= 0 || scope == null || _endingSession) return null;
+    return () {
+      scope.minimize();
+      navigatorKey.currentState?.push(MaterialPageRoute<void>(
+        builder: (_) => deferredTeacherExamHub(
+            courseId: widget.courseId, courseTitle: widget.sessionName ?? '', initialSessionId: widget.sessionId),
+      ));
+    };
+  }
+
   // ── Controls bar ──────────────────────────────────────────────────────────
   Widget _buildControlsBar() {
     // The bar paints its own glass shell (mobile pill / wide grouped bar) — see LiveControlBar.
@@ -4704,6 +4727,9 @@ class _RoomPageState extends State<RoomPage>
         companionMic: _companion?.phoneIsMic ?? false ? CompanionDeviceOverride(on: _companion!.phoneMicOn, toggle: () => _companion!.setPhoneMic(!_companion!.phoneMicOn)) : null,
         companionCam: _companion?.phoneIsCamera ?? false ? CompanionDeviceOverride(on: _companion!.phoneCamOn, toggle: () => _companion!.setPhoneCam(!_companion!.phoneCamOn)) : null,
         phoneAction: _phoneAction,
+        onPeople: _toggleParticipantPanel,
+        peopleOpen: _peopleShown,
+        onQuiz: _openQuiz,
         onToggleScreenShare: _onShareTap,
         onToggleReactions: _reactions.togglePicker,
         reactionsOpen: _reactions.pickerOpen,
@@ -4712,7 +4738,7 @@ class _RoomPageState extends State<RoomPage>
         handUp: _hands.localUp,
         onOpenHands: widget.isTeacher ? _openHands : null,
         handsCount: _hands.count,
-        handsOpen: _side == _SidePanel.hands,
+        handsOpen: _side == _SidePanel.hands || _sheetPanel == _SidePanel.hands,
         // Chat: everyone (data only, so guests too).
         onOpenChat: _openChat,
         chatUnread: _chat.unread,
@@ -5433,32 +5459,33 @@ class _RoomPageState extends State<RoomPage>
     }
   }
 
-  /// The stage toggle of a roster row (null when the person cannot be brought on stage).
-  Widget? _stageButton(LiveRoomPerson? person) {
-    final roster = _roster;
-    if (roster == null || person == null || !person.canStage) return null;
-    final busy = roster.staging.contains(person.identity);
-    final on = person.onStage;
-    return IconButton(
-      key: ValueKey('live_room.stage.${person.identity}'),
-      tooltip: (on ? 't1_lv_stage_off' : 't1_lv_stage_on').tr,
-      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-      onPressed: busy ? null : () => unawaited(_setStage(person.identity, !on)),
-      icon: Icon(
-        on ? Icons.videocam_off_outlined : Icons.present_to_all_rounded,
-        size: AppIconSize.md,
-        color: on ? LivePalette.warning : LivePalette.accent,
-      ),
-    );
-  }
+  /// "Bring on stage" / "take off" in a roster person's ⋮ (none when the person cannot be brought on stage).
+  List<LivePersonAction> _stageActions(LiveRoomPerson? person) => _roster == null || person == null || !person.canStage
+      ? const []
+      : [
+          LivePersonAction(
+            id: 'stage',
+            label: (person.onStage ? 't1_lv_stage_off' : 't1_lv_stage_on').tr,
+            icon: person.onStage ? Icons.videocam_off_outlined : Icons.present_to_all_rounded,
+            onTap: () => unawaited(_setStage(person.identity, !person.onStage)),
+          ),
+        ];
 
-  /// A row's trailing: the stage toggle, then the host controls' ⋮ (either may be missing).
-  Widget? _rowTrailing(LiveRoomPerson? person, Widget? controls) {
-    final stage = _stageButton(person);
-    if (stage == null) return controls;
-    if (controls == null) return stage;
-    return Row(mainAxisSize: MainAxisSize.min, children: [stage, controls]);
-  }
+  /// Remove, for a hidden person only the roster knows.
+  List<LivePersonAction> _hiddenActions(LiveRoomPerson p) => [
+        ..._stageActions(p),
+        if (_controls != null && _teacherControlsOn)
+          LivePersonAction(
+            id: LiveHostAction.remove.name,
+            label: t('إزالة من الغرفة', 'Remove from the room'),
+            icon: liveHostActionIcon(LiveHostAction.remove),
+            danger: true,
+            onTap: () => unawaited(_runHostAction(
+                liveControlTargetFrom(
+                    identity: p.identity, name: p.name, kind: widget.ref.kind, localIdentity: _myIdentity, imageUrl: p.imageUrl),
+                LiveHostAction.remove)),
+          ),
+      ];
 
   /// Roster people the LiveKit list cannot show (hidden): not a host or a phone, not a signed-in student already
   /// drawn from the enrolment list, not a guest already in the participant list.
@@ -5507,28 +5534,80 @@ class _RoomPageState extends State<RoomPage>
     );
   }
 
-  Future<void> _openParticipantControls(RemoteParticipant p) async {
+  Future<void> _runHostAction(LiveControlTarget target, LiveHostAction a) async {
     final c = _controls;
     if (c == null) return;
     _pokeControls();
-    await showLiveParticipantControls(context,
-        controller: c, target: _controlTarget(p), drawingAvailable: _annotEnabled && c.onDrawingChanged != null);
+    if (liveHostActionIsDestructive(a)) {
+      final ok = await appConfirm(context,
+          message: liveHostActionConfirm(a, target.displayName), danger: true, confirmLabel: liveHostActionLabel(a));
+      if (!ok) return;
+    }
+    await c.run(target, a);
   }
 
-  /// The ⋮ of a participant's row in the panel (null when the controls are off or the person is a host).
-  Widget? _controlsButton(RemoteParticipant? rp, String name) {
+  /// ⋮ of someone in the room (empty when the controls are off or the person is a host): drawing and sharing are
+  /// switches; muting and stopping the camera are the row's own buttons.
+  List<LivePersonAction> _hostActions(RemoteParticipant p) {
     final c = _controls;
-    if (c == null || rp == null || !_teacherControlsOn) return null;
-    final target = _controlTarget(rp);
-    if (target.isHost || target.isSelf) return null;
-    return AnimatedBuilder(
-      animation: c,
-      builder: (_, _) => LiveParticipantControlsButton(
-        name: name,
-        busy: c.busyFor(rp.identity) != null,
-        onPressed: () => unawaited(_openParticipantControls(rp)),
-      ),
-    );
+    if (c == null || !_teacherControlsOn) return const [];
+    final target = _controlTarget(p);
+    final all = liveHostActionsFor(target, viewerIsHost: true, drawingAvailable: _annotEnabled && c.onDrawingChanged != null);
+    if (all.isEmpty) return const [];
+    LivePersonAction one(LiveHostAction a, {String? label, bool? on}) => LivePersonAction(
+          id: a.name,
+          label: label ?? liveHostActionLabel(a),
+          icon: liveHostActionIcon(a),
+          on: on,
+          danger: liveHostActionIsDestructive(a),
+          onTap: () => unawaited(_runHostAction(target, a)),
+        );
+    final draw = all.where((a) => a == LiveHostAction.allowDrawing || a == LiveHostAction.revokeDrawing).firstOrNull;
+    final share = all.where((a) => a == LiveHostAction.allowScreenShare || a == LiveHostAction.revokeScreenShare).firstOrNull;
+    return [
+      if (draw != null) one(draw, label: t('مسموح بالرسم', 'May draw'), on: draw == LiveHostAction.revokeDrawing),
+      if (share != null) one(share, label: t('مسموح بالمشاركة', 'May share'), on: share == LiveHostAction.revokeScreenShare),
+      if (all.contains(LiveHostAction.stopScreenShare)) one(LiveHostAction.stopScreenShare),
+      if (!target.cameraOn && target.permissions.allows(LivePublishSource.camera))
+        LivePersonAction(
+          id: 'askCamera',
+          label: t('اطلب منه فتح الكاميرا', 'Ask to open the camera'),
+          icon: Icons.videocam_outlined,
+          onTap: () => unawaited(_askCamera(p.identity)),
+        ),
+      if (all.contains(LiveHostAction.remove)) one(LiveHostAction.remove, label: t('إزالة من الغرفة', 'Remove from the room')),
+    ];
+  }
+
+  // "اطلب منه فتح الكاميرا": one packet to that person (live_camera_ask.dart); their app asks them, nothing opens by
+  // itself. It counts only from a host the server set up.
+  Future<void> _askCamera(String identity) async {
+    try {
+      await widget.room.localParticipant?.publishData(liveCameraAskPacket(),
+          reliable: true, topic: kLiveCameraAskTopic, destinationIdentities: [identity]);
+      _showSnack(t('أُرسل الطلب', 'Request sent'));
+    } catch (e) {
+      _showSnack(liveControlsError(e), error: true);
+    }
+  }
+
+  bool _cameraAsked = false;
+
+  Future<void> _onCameraAsk(Participant? from) async {
+    if (from == null || !_isServerHost(from) || _cameraAsked || !_allowed.camera) return;
+    if (widget.room.localParticipant?.isCameraEnabled() ?? false) return;
+    _cameraAsked = true;
+    try {
+      final ok = await appConfirm(context,
+          message: t('يطلب منك المضيف فتح الكاميرا. هل تفتحها الآن؟', 'The host asks you to open your camera. Open it now?'),
+          confirmLabel: t('افتح الكاميرا', 'Open camera'));
+      if (ok && mounted && !(widget.room.localParticipant?.isCameraEnabled() ?? false)) {
+        _pokeControls();
+        _controlsKey.currentState?.toggleCamera();
+      }
+    } finally {
+      _cameraAsked = false;
+    }
   }
   // ═══════════════════════════════════════════════════════════════════════════
 
@@ -6057,354 +6136,163 @@ class _RoomPageState extends State<RoomPage>
   // ═══════════════════════════════════════════════════════════════════════════
 
   // ── Participant panel ──────────────────────────────────────────────────────
-  Widget _buildParticipantPanel() {
-    final liveIdentities = _people
-        .map((p) => p.identity)
-        .toSet();
-    final guests = widget.room.remoteParticipants.values
-        .where((p) => isGuestIdentity(p.identity))
-        .toList();
-    // Host controls: everyone else in the room who is not on the roster (meeting members, staff, a co-host),
-    // so the host can reach them too. Only for a host: other viewers keep the roster as it was.
-    final others = _controls == null
-        ? const <RemoteParticipant>[]
-        : _people
-            .where((p) =>
-                !liveIsGuestIdentity(p.identity) &&
-                !_enrolledStudents.any(
-                    (s) => liveIdentityIsStudent(p.identity, p.name, studentId: s.id, studentName: s.name)))
-            .toList();
+  // ── The participants' tab (live_side_card.dart) ───────────────────────────
+  //
+  // Who is in the room first: the others (co-hosts, staff, meeting members), the guests of a public link, the hidden
+  // people of the roster (WP1), the enrolled students who are in, then me; under them the enrolled who are not here.
 
-    // WP1: hidden students / guests the LiveKit list cannot show, from the host's roster.
-    final hiddenRoster = _hiddenRosterRows();
-    final hiddenGuests = [for (final p in hiddenRoster) if (p.guest) p];
-    final hiddenOthers = [for (final p in hiddenRoster) if (!p.guest) p];
+  String _personNote({bool hand = false, bool speaking = false, bool host = false, bool guest = false}) => hand
+      ? t('رفع يده', 'Hand up')
+      : speaking
+          ? t('يتحدث الآن', 'Speaking now')
+          : guest
+              ? 'lr_guest'.tr
+              : host && !_isMeeting
+                  ? t('معلم مشارك', 'Co-teacher')
+                  : liveRoleLabel(host: host);
 
-    // the panel lives on the END side: right in English, left in Arabic (it was pinned right in both)
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Positioned.fill(
-      child: Semantics(
-        button: true,
-        label: 'lr_close'.tr,
-        child: GestureDetector(
-          onTap: _toggleParticipantPanel,
-          child: Container(color: LivePalette.shade(0.45)),
-        ),
-      ),
-    ).withChild(
-      PositionedDirectional(
-        top: 0,
-        bottom: 0,
-        end: 0,
-        width: 300,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: Offset(rtl ? -1 : 1, 0),
-            end: Offset.zero,
-          ).animate(_panelSlide),
-          child: Container(
-            decoration: BoxDecoration(
-              color: _surfaceHi,
-              border: BorderDirectional(start: BorderSide(color: _glassBdr, width: AppBorder.hairline)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Header
-                Container(
-                  padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.md, AppSpace.xs, AppSpace.sm),
-                  decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: _glassBdr)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.people_rounded, color: _cyan, size: 18),
-                      const SizedBox(width: AppSpace.xs),
-                      Text(
-                        'lr_participants_title'.tr,
-                        style: TextStyle(
-                          fontFamily: AppFonts.family,
-                          color: _textHigh,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const Spacer(),
-                      if (_loadingStudents)
-                        SizedBox(
-                          width: AppIconSize.sm,
-                          height: AppIconSize.sm,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: _cyan,
-                          ),
-                        ),
-                      // Teacher: one tap mutes every guest (guests never see moderation). The host controls' Mute
-                      // all (everyone but the hosts) replaces it while they are on.
-                      if (widget.isTeacher && !widget.isGuest && guests.isNotEmpty && !_teacherControlsOn)
-                        _guestBusy.value == '*'
-                            ? const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: AppSpace.xs),
-                                child: SizedBox(
-                                    width: AppIconSize.sm,
-                                    height: AppIconSize.sm,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: _textMid)),
-                              )
-                            : IconButton(
-                                key: const ValueKey('live_room.mute_all_guests'),
-                                tooltip: 'lr_mute_all_guests'.tr,
-                                onPressed: _guestBusy.value == null ? _guestsMuteAll : null,
-                                icon: Icon(Icons.mic_off_rounded, size: 18, color: LivePalette.warning),
-                              ),
-                      const SizedBox(width: AppSpace.xxs),
-                      IconButton(
-                        key: const ValueKey('live_room.people_close'),
-                        tooltip: 'lr_close'.tr,
-                        onPressed: _toggleParticipantPanel,
-                        style: IconButton.styleFrom(
-                          backgroundColor: _glass10,
-                          shape: RoundedRectangleBorder(borderRadius: AppRadius.chipAll),
-                        ),
-                        icon: const Icon(Icons.close_rounded, size: AppIconSize.sm, color: _textMid),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Host controls: Mute all · Lock room · End for everyone (each behind its own kill switch).
-                if (_controls != null)
-                  LiveHostControlsHeader(controller: _controls!, onEnded: _onEndedForAll),
-
-                // Teacher row
-                _ParticipantRow(
-                  name: widget.room.localParticipant?.name ?? 'lr_you'.tr,
-                  isOnline: true,
-                  isTeacher: true,
-                  isAttended: true,
-                  micOn: LiveMicGate.instance.micOn(widget.room.localParticipant),
-                  camOn:
-                  widget.room.localParticipant?.isCameraEnabled() ?? false,
-                  joinDate: widget.room.localParticipant?.joinedAt,
-                ),
-
-                Divider(color: _glassBdr, height: 1),
-
-                // Section label
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSpace.md, 10, AppSpace.md, 6),
-                  child: Row(
-                    children: [
-                      Text(
-                        trp('lr_students_count', {'n': '${_enrolledStudents.length}'}),
-                        style: TextStyle(
-                          fontFamily: AppFonts.family,
-                          color: _textLow,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpace.xs,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _emerald.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: _emerald.withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Text(
-                          trp('lr_n_attended', {'n': '${_enrolledStudents.where((s) => s.isAttended).length}'}),
-                          style: TextStyle(
-                            fontFamily: AppFonts.family,
-                            color: _emerald,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Guests (public link): not enrolled, known only from the room itself.
-                if (guests.isNotEmpty)
-                  for (final g in guests)
-                    _ParticipantRow(
-                      name: g.name.isNotEmpty ? g.name : g.identity.substring(6),
-                      isOnline: true,
-                      isTeacher: false,
-                      isGuest: true,
-                      isAttended: false,
-                      micOn: _micOnFor(g),
-                      camOn: _camOnFor(g),
-                      joinDate: g.joinedAt,
-                      handUp: _hands.isUp(g.identity),
-                      trailing: widget.isTeacher && !widget.isGuest ? _guestMenu(g) : null,
-                    ),
-                for (final g in hiddenGuests)
-                  _ParticipantRow(
-                    name: g.name,
-                    isOnline: true,
-                    isTeacher: false,
-                    isGuest: true,
-                    isAttended: false,
-                    micOn: g.onStage,
-                    camOn: g.onStage,
-                    handUp: g.handRaised || _hands.isUp(g.identity),
-                    trailing: _rowTrailing(g, null),
-                  ),
-
-                // Student list
-                Expanded(
-                  child: _enrolledStudents.isEmpty && others.isEmpty && hiddenOthers.isEmpty && hiddenGuests.isEmpty
-                      ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.school_outlined,
-                          color: _textLow,
-                          size: 32,
-                        ),
-                        const SizedBox(height: AppSpace.xs),
-                        Text(
-                          'lr_no_students'.tr,
-                          style: TextStyle(
-                            fontFamily: AppFonts.family,
-                            color: _textLow,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                      : ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-                    itemCount: others.length + hiddenOthers.length + _enrolledStudents.length,
-                    itemBuilder: (ctx, i) {
-                      if (i >= others.length && i < others.length + hiddenOthers.length) {
-                        final h = hiddenOthers[i - others.length];
-                        return _ParticipantRow(
-                          name: h.name,
-                          isOnline: true,
-                          isTeacher: false,
-                          isAttended: false,
-                          micOn: h.onStage,
-                          camOn: h.onStage,
-                          handUp: h.handRaised || _hands.isUp(h.identity),
-                          trailing: _rowTrailing(h, null),
-                        );
-                      }
-                      if (i < others.length) {
-                        final o = others[i];
-                        final name = o.name.isNotEmpty ? o.name : o.identity;
-                        return _ParticipantRow(
-                          name: name,
-                          isOnline: true,
-                          isTeacher: false,
-                          isAttended: false,
-                          joinDate: o.joinedAt,
-                          micOn: _micOnFor(o),
-                          camOn: _camOnFor(o),
-                          handUp: _hands.isUp(o.identity),
-                          trailing: _controlsButton(o, name),
-                        );
-                      }
-                      final s = _enrolledStudents[i - others.length - hiddenOthers.length];
-                      final person = _roster?.byUserId(s.id);
-                      final rp = widget.room.remoteParticipants.values
-                          .firstWhereOrNull(
-                            (p) => liveIdentityIsStudent(p.identity, p.name, studentId: s.id, studentName: s.name),
-                      );
-                      final online = rp != null ||
-                          person != null ||
-                          liveIdentities.contains(s.id.toString()) ||
-                          liveIdentities.contains(s.name);
-                      return _ParticipantRow(
-                        name: s.name,
-                        isOnline: online,
-                        isTeacher: false,
-                        isAttended: s.isAttended,
-                        joinDate: s.joinDate,
-                        leaveDate: s.leaveDate,
-                        micOn: rp != null && _micOnFor(rp),
-                        camOn: rp != null && _camOnFor(rp),
-                        handUp: (rp != null && _hands.isUp(rp.identity)) ||
-                            (person != null && (person.handRaised || _hands.isUp(person.identity))),
-                        trailing: _rowTrailing(person, _controlsButton(rp, s.name)),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  String _stayed(DateTime? from, DateTime? to) {
+    final mins = liveMinutesBetween(from, to);
+    if (mins == null) return '';
+    return mins < 60 ? trp('lr_duration_m', {'m': '$mins'}) : trp('lr_duration_hm', {'h': '${mins ~/ 60}', 'm': '${mins % 60}'});
   }
 
-  /// ⋮ menu of a guest row: Mute · Allow / Block speaking · Remove (teacher only).
-  Widget _guestMenu(RemoteParticipant g) {
-    final id = g.identity;
-    final name = g.name.isNotEmpty ? g.name : id.substring(kGuestIdentityPrefix.length);
-    if (_guestBusy.value == id) {
-      return const SizedBox(
-          width: AppIconSize.xl, height: AppIconSize.xl, child: Center(child: SizedBox(width: AppIconSize.xs, height: AppIconSize.xs, child: CircularProgressIndicator(strokeWidth: 2, color: _textMid))));
-    }
-    final canSpeak = g.permissions.canPublish;
-    return PopupMenuButton<String>(
-      key: ValueKey('live_room.guest_menu.$id'),
-      tooltip: 'more'.tr,
-      enabled: _guestBusy.value == null,
-      color: _surfaceHi,
-      padding: EdgeInsets.zero,
-      iconSize: 18,
-      icon: const Icon(Icons.more_vert_rounded, color: _textMid),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control), side: const BorderSide(color: _glassBdr)),
-      onSelected: (v) {
-        switch (v) {
-          case 'mute':
-            unawaited(_guestMute(id));
-          case 'speak':
-            unawaited(_guestAllowSpeak(id, !canSpeak));
-          case 'kick':
-            unawaited(_guestKick(id, name));
-        }
-      },
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          value: 'mute',
-          enabled: g.isMicrophoneEnabled(),
-          child: _menuRow(Icons.mic_off_rounded, 'lr_mute_guest'.tr),
-        ),
-        PopupMenuItem(
-          value: 'speak',
-          child: _menuRow(canSpeak ? Icons.voice_over_off_rounded : Icons.record_voice_over_rounded,
-              (canSpeak ? 'lr_block_speak' : 'lr_allow_speak').tr),
-        ),
-        PopupMenuItem(
-          value: 'kick',
-          child: _menuRow(Icons.person_remove_rounded, liveTr('lr_remove_guest'), color: _rose),
-        ),
+  /// Someone LiveKit lists. [studentName] is the enrolment's name for them.
+  LivePerson _personOf(RemoteParticipant p, {String? studentName, LiveRoomPerson? roster}) {
+    final id = p.identity;
+    final guest = isGuestIdentity(id);
+    final name = studentName ?? (p.name.isNotEmpty ? p.name : (guest ? id.substring(kGuestIdentityPrefix.length) : id));
+    final hand = _hands.isUp(id) || (roster?.handRaised ?? false);
+    final host = _isServerHost(p);
+    final micOn = _micOnFor(p);
+    final camOn = _camOnFor(p);
+    // A public link's guest keeps the guest routes; everyone else the host controls.
+    final guestRules = guest && widget.isTeacher && !widget.isGuest;
+    final c = _teacherControlsOn && !host ? _controls : null;
+    final target = c == null ? null : _controlTarget(p);
+    final joined = _stayed(p.joinedAt, null);
+    return LivePerson(
+      id: id,
+      name: name,
+      imageUrl: participantPhotoFromMetadata(p.metadata),
+      note: _personNote(hand: hand, speaking: p.isSpeaking, host: host, guest: guest),
+      tip: joined.isEmpty ? null : trp('lr_joined_ago', {'t': joined}),
+      handUp: hand,
+      micOn: micOn,
+      camOn: camOn,
+      busy: _guestBusy.value == id || c?.busyFor(id) != null || (_roster?.staging.contains(id) ?? false),
+      onHand: hand && widget.isTeacher ? () => _hands.lower(id) : null,
+      onMic: guestRules
+          ? (micOn ? () => unawaited(_guestMute(id)) : null)
+          : target == null
+              ? null
+              : micOn
+                  ? () => unawaited(_runHostAction(target, LiveHostAction.muteMic))
+                  : (target.permissions.mayUseMic ? null : () => unawaited(_runHostAction(target, LiveHostAction.allowMic))),
+      onCam: target != null && camOn ? () => unawaited(_runHostAction(target, LiveHostAction.stopCamera)) : null,
+      actions: [
+        ..._stageActions(roster),
+        if (guestRules) ...[
+          LivePersonAction(
+            id: 'speak',
+            label: t('مسموح بالتحدث', 'May speak'),
+            on: p.permissions.canPublish,
+            onTap: () => unawaited(_guestAllowSpeak(id, !p.permissions.canPublish)),
+          ),
+          LivePersonAction(
+            id: 'kick',
+            label: liveTr('lr_remove_guest'),
+            icon: Icons.person_remove_rounded,
+            danger: true,
+            onTap: () => unawaited(_guestKick(id, name)),
+          ),
+        ] else
+          ..._hostActions(p),
       ],
     );
   }
 
-  static Widget _menuRow(IconData icon, String label, {Color? color}) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 18, color: color ?? _textMid),
-        const SizedBox(width: 10),
-        Flexible(
-          child: Text(label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: AppFonts.family, fontSize: 13, fontWeight: FontWeight.w600, color: color ?? _textHigh)),
-        ),
-      ]);
+  LivePerson _hiddenPerson(LiveRoomPerson p, {String? studentName}) {
+    final hand = p.handRaised || _hands.isUp(p.identity);
+    return LivePerson(
+      id: p.identity,
+      name: studentName ?? p.name,
+      imageUrl: p.imageUrl,
+      note: _personNote(hand: hand, guest: p.guest),
+      handUp: hand,
+      micOn: p.onStage,
+      camOn: p.onStage,
+      busy: _roster?.staging.contains(p.identity) ?? false,
+      // The hand's answer is the stage: their microphone is off until then.
+      onHand: hand && p.canStage && !p.onStage ? () => unawaited(_setStage(p.identity, true)) : null,
+      actions: _hiddenActions(p),
+    );
+  }
+
+  Widget _buildPeople() {
+    final people = <LivePerson>[];
+    final used = <String>{};
+    for (final p in _people) {
+      final student = _enrolledStudents
+          .firstWhereOrNull((s) => liveIdentityIsStudent(p.identity, p.name, studentId: s.id, studentName: s.name));
+      used.add(p.identity);
+      people.add(_personOf(p, studentName: student?.name, roster: student == null ? null : _roster?.byUserId(student.id)));
+    }
+    for (final p in _hiddenRosterRows()) {
+      people.add(_hiddenPerson(p));
+    }
+    final away = <LivePerson>[];
+    for (final s in _enrolledStudents) {
+      if (widget.room.remoteParticipants.values
+          .any((p) => liveIdentityIsStudent(p.identity, p.name, studentId: s.id, studentName: s.name))) {
+        continue;
+      }
+      final person = _roster?.byUserId(s.id);
+      if (person != null) {
+        if (!used.contains(person.identity)) people.add(_hiddenPerson(person, studentName: s.name));
+        continue;
+      }
+      final stayed = _stayed(s.joinDate, s.leaveDate);
+      away.add(LivePerson(
+        id: 'student-${s.id}',
+        name: s.name,
+        here: false,
+        note: !s.isAttended
+            ? 'lr_absent'.tr
+            : (s.leaveDate != null && stayed.isNotEmpty ? trp('lr_stayed', {'t': stayed}) : 'lr_attended'.tr),
+      ));
+    }
+    final me = widget.room.localParticipant;
+    people.add(LivePerson(
+      id: 'me',
+      name: (me?.name ?? '').isNotEmpty ? me!.name : 'lr_you'.tr,
+      note: '${'lr_you'.tr}، ${liveRoleLabel(host: _host)}',
+      imageUrl: participantPhotoFromMetadata(me?.metadata),
+      handUp: _hands.localUp,
+      micOn: LiveMicGate.instance.micOn(me),
+      camOn: me?.isCameraEnabled() ?? false,
+    ));
+    final attended = _enrolledStudents.where((s) => s.isAttended).length;
+    return LivePeopleList(
+      people: [...people, ...away],
+      loading: _loadingStudents,
+      awayTitle: t('ليسوا في الغرفة الآن، حضر ${appNumber(attended)} من ${appNumber(_enrolledStudents.length)}',
+          'Not in the room now, ${appNumber(attended)} of ${appNumber(_enrolledStudents.length)} attended'),
+    );
+  }
+
+  /// Mute all · lock · end for everyone; without the host controls, mute every guest (teacher).
+  Widget? _buildPeopleFooter() {
+    if (_controls != null) return LiveHostControlsHeader(controller: _controls!, onEnded: _onEndedForAll);
+    if (!widget.isTeacher || widget.isGuest || !_people.any((p) => isGuestIdentity(p.identity))) return null;
+    return LiveHostControlsBar(
+      muteAllLabel: 'lr_mute_all_guests'.tr,
+      muteAllBusy: _guestBusy.value == '*',
+      enabled: _guestBusy.value == null,
+      gated: false,
+      onMuteAll: () => unawaited(_guestsMuteAll()),
+    );
+  }
 
   // ── Quiz overlay ──────────────────────────────────────────────────────────
   Widget _buildQuizOverlay() {
@@ -6815,351 +6703,6 @@ class _RoomPageState extends State<RoomPage>
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Extension helper
-// ─────────────────────────────────────────────────────────────────────────────
-extension _WidgetEx on Widget {
-  Widget withChild(Widget child) => Stack(children: [this, child]);
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _ParticipantRow  — cleaned up (removed debug prints, fixed join/leave display)
-// ─────────────────────────────────────────────────────────────────────────────
-class _ParticipantRow extends StatelessWidget {
-  const _ParticipantRow({
-    required this.name,
-    required this.isOnline,
-    required this.isTeacher,
-    required this.isAttended,
-    required this.micOn,
-    required this.camOn,
-    this.joinDate,
-    this.leaveDate,
-    this.isGuest = false,
-    this.handUp = false,
-    this.trailing,
-  });
-
-  final String name;
-  final bool isOnline;
-  final bool isTeacher;
-
-  /// Joined through a public guest link (no enrolment, no attendance).
-  final bool isGuest;
-  final bool isAttended;
-  final bool micOn;
-  final bool camOn;
-  final DateTime? joinDate;
-  final DateTime? leaveDate;
-  /// ✋ in the queue right now.
-  final bool handUp;
-  /// The host's ⋮: the guest menu for guests, the host controls' button for everyone else in the room.
-  final Widget? trailing;
-
-  String _fmtDuration(DateTime? from, DateTime? to) {
-    final mins = liveMinutesBetween(from, to);
-    if (mins == null) return '';
-    if (mins < 60) return trp('lr_duration_m', {'m': '$mins'});
-    return trp('lr_duration_hm', {'h': '${mins ~/ 60}', 'm': '${mins % 60}'});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: isTeacher ? _cyan.withValues(alpha: 0.05) : Colors.transparent,
-        border: Border(
-          bottom: BorderSide(color: _glassBdr.withValues(alpha: 0.4)),
-        ),
-      ),
-      child: Row(
-        children: [
-          // Avatar + online dot
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: isTeacher
-                        ? [
-                      _cyan.withValues(alpha: 0.8),
-                      _indigo.withValues(alpha: 0.8),
-                    ]
-                        : [_glass15, _glass10],
-                  ),
-                  border: Border.all(
-                    color: isTeacher ? _cyan.withValues(alpha: 0.5) : _glassBdr,
-                    width: 1.2,
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    name.isNotEmpty ? name[0].toUpperCase() : '?',
-                    style: TextStyle(
-                      fontFamily: AppFonts.family,
-                      color: isTeacher ? _bg : _textMid,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: Container(
-                  width: 11,
-                  height: 11,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isOnline ? _emerald : _textLow,
-                    border: Border.all(color: _surfaceHi, width: 1.5),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(width: 10),
-
-          // Name + tags + duration
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    color: _textHigh,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    if (isTeacher)
-                      _MiniTag(label: liveRoleLabel(host: true), color: _cyan)
-                    else if (isGuest) ...[
-                      _MiniTag(label: 'lr_guest'.tr, color: LivePalette.warning),
-                      if (isOnline) ...[
-                        const SizedBox(width: AppSpace.xxs),
-                        _MiniTag(label: 'lr_online'.tr, color: _emerald),
-                      ],
-                    ] else ...[
-                      _MiniTag(
-                        label: isAttended ? 'lr_attended'.tr : 'lr_absent'.tr,
-                        color: isAttended ? _emerald : _rose,
-                      ),
-                      if (isOnline) ...[
-                        const SizedBox(width: AppSpace.xxs),
-                        _MiniTag(label: 'lr_online'.tr, color: _emerald),
-                      ],
-                    ],
-                  ],
-                ),
-                // Join → leave duration (clean, no debug prints)
-                if (joinDate != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    isOnline
-                        ? trp('lr_joined_ago', {'t': _fmtDuration(joinDate, null)})
-                        : leaveDate != null
-                        ? trp('lr_stayed', {'t': _fmtDuration(joinDate, leaveDate)})
-                        : '',
-                    style: TextStyle(
-                      fontFamily: AppFonts.family,
-                      color: _textLow,
-                      fontSize: 10,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-
-          // Hand · mic / cam · menu
-          if (handUp) ...[
-            const LiveHandBadge(compact: true),
-            const SizedBox(width: 6),
-          ],
-          if (isOnline && !isTeacher) ...[
-            Icon(
-              micOn ? Icons.mic_rounded : Icons.mic_off_rounded,
-              size: 14,
-              color: micOn ? LivePalette.textSoft : _rose.withValues(alpha: 0.7),
-            ),
-            const SizedBox(width: 6),
-            Icon(
-              camOn ? Icons.videocam_rounded : Icons.videocam_off_rounded,
-              size: 14,
-              color: camOn ? LivePalette.textSoft : _rose.withValues(alpha: 0.7),
-            ),
-          ],
-          if (trailing != null) ...[
-            const SizedBox(width: 2),
-            trailing!,
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _MiniTag extends StatelessWidget {
-  const _MiniTag({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(4),
-      border: Border.all(color: color.withValues(alpha: 0.3)),
-    ),
-    child: Text(
-      label,
-      style: TextStyle(
-        fontFamily: AppFonts.family,
-        color: color,
-        fontSize: 9,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _ThumbnailCard, _PremiumScreenShareView, and all other widgets below are
-// unchanged from the original room.dart — copied verbatim.
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _ThumbnailCard extends StatelessWidget {
-  const _ThumbnailCard({required this.track, required this.resolveScreenTrack, this.handUp = false, this.renderVideo = true});
-
-  final ParticipantTrack track;
-  final VideoTrack? Function(Participant) resolveScreenTrack;
-  final bool handUp;
-
-  /// False past the device's video budget (D-090): the avatar instead of a renderer.
-  final bool renderVideo;
-
-  @override
-  Widget build(BuildContext context) {
-    final isScreen = track.type == ParticipantTrackType.kScreenShare;
-    final screenTrack = isScreen ? resolveScreenTrack(track.participant) : null;
-    final isSpeaking = track.participant.isSpeaking;
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      width: 152,
-      height: 108,
-      margin: const EdgeInsetsDirectional.only(end: AppSpace.xs),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        border: Border.all(
-          color: isSpeaking
-              ? _cyan.withValues(alpha: 0.8)
-              : isScreen
-              ? _cyan.withValues(alpha: 0.55)
-              : _glassBdr,
-          width: isSpeaking ? 2 : 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: LivePalette.shade(0.45),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-          if (isScreen || isSpeaking)
-            BoxShadow(
-              color: _cyan.withValues(alpha: isSpeaking ? 0.25 : 0.15),
-              blurRadius: 16,
-            ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (isScreen && screenTrack != null && renderVideo)
-              LiveVideoView(screenTrack, key: ValueKey(screenTrack.sid), fit: VideoViewFit.contain)
-            else
-              ParticipantWidget.widgetFor(track, showStatsLayer: false, renderVideo: renderVideo),
-            if (handUp)
-              const PositionedDirectional(top: 5, start: 5, child: LiveHandBadge(compact: true)),
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 5),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [
-                      LivePalette.shade(0.8),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    if (isScreen)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: AppSpace.xxs),
-                        child: Icon(
-                          Icons.screen_share_rounded,
-                          size: 10,
-                          color: _cyan,
-                        ),
-                      ),
-                    Expanded(
-                      child: Text(
-                        track.participant.name.isNotEmpty
-                            ? track.participant.name
-                            : track.participant.identity,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          color: _textMid,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (isSpeaking)
-                      Container(
-                        width: 7,
-                        height: 7,
-                        margin: const EdgeInsetsDirectional.only(start: AppSpace.xxs),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _cyan,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -8296,49 +7839,6 @@ class _ProfileInfoRow extends StatelessWidget {
   }
 }
 
-
-class _GlassBadge extends StatelessWidget {
-  const _GlassBadge({required this.icon, required this.label, this.color});
-
-  final IconData icon;
-  final String label;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: color != null
-          ? color!.withValues(alpha: 0.2)
-          : LivePalette.shade(0.5),
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(
-        color: color != null ? color!.withValues(alpha: 0.45) : _glassBdr,
-        width: 1,
-      ),
-      boxShadow: color != null
-          ? [BoxShadow(color: color!.withValues(alpha: 0.18), blurRadius: 14)]
-          : [],
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 13, color: color ?? _textMid),
-        const SizedBox(width: 5),
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: AppFonts.family,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: color ?? _textMid,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
 class _SessionEndedDialog extends StatelessWidget {
   const _SessionEndedDialog({this.kind = LiveRoomKind.session});
 
@@ -8433,67 +7933,6 @@ class _SessionEndedDialog extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _AuroraPainter extends CustomPainter {
-  const _AuroraPainter(this.t);
-
-  final double t;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final a = t * 2 * math.pi;
-    _blob(
-      canvas,
-      Offset(
-        size.width * (0.12 + 0.07 * math.sin(a)),
-        size.height * (0.13 + 0.06 * math.cos(a * 0.7)),
-      ),
-      size.width * 0.58,
-      LivePalette.accent.withValues(alpha: 0.07),
-    );
-    _blob(
-      canvas,
-      Offset(
-        size.width * (0.84 + 0.06 * math.cos(a * 1.3)),
-        size.height * (0.24 + 0.08 * math.sin(a * 0.9)),
-      ),
-      size.width * 0.52,
-      LivePalette.accent2.withValues(alpha: 0.06),
-    );
-    _blob(
-      canvas,
-      Offset(
-        size.width * (0.16 + 0.05 * math.sin(a * 0.6)),
-        size.height * (0.77 + 0.05 * math.cos(a * 0.5)),
-      ),
-      size.width * 0.48,
-      LivePalette.success.withValues(alpha: 0.04),
-    );
-    _blob(
-      canvas,
-      Offset(
-        size.width * (0.87 + 0.04 * math.cos(a * 1.1)),
-        size.height * (0.83 + 0.04 * math.sin(a * 0.8)),
-      ),
-      size.width * 0.44,
-      LivePalette.danger.withValues(alpha: 0.04),
-    );
-  }
-
-  void _blob(Canvas canvas, Offset center, double r, Color color) {
-    canvas.drawCircle(
-      center,
-      r,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [color, Colors.transparent],
-        ).createShader(Rect.fromCircle(center: center, radius: r)),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_AuroraPainter old) => old.t != t;
 }
 
 class NotificationChannelHelper {

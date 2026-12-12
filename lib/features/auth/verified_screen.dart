@@ -17,6 +17,7 @@
 // Forgot / change password offers the ways a reset CODE can reach (E-mail, WhatsApp
 // code, SMS); links cannot carry a code, so they never appear there.
 // ─────────────────────────────────────────────────────────────────────────────
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -24,7 +25,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter/services.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -36,9 +36,9 @@ import 'package:flutter_education_app/features/profile/change_password_widget.da
 import 'additional_register_screen.dart';
 import 'auth_shell.dart';
 import 'auth_widgets.dart';
-import '../../design/app_charts.dart' show appInk;
 import '../../design/app_tokens.dart';
 import 'username.dart' show IdentifierKind, identifierKindOf;
+import 'auth_step_progress.dart';
 import 'verify_way.dart';
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 
@@ -617,23 +617,19 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
       kicker: 'sa_verify_kicker'.tr,
       heroTitle: 'sa_verify_hero'.tr,
       squiggle: 'sa_verify_squiggle'.tr,
+      heroSubtitle: 'su_verify_hero_sub'.tr,
       title: 'verification'.tr,
       subtitle: _isReg ? 'auth_verify_sub'.tr : 'auth_reset_code_sub'.tr,
       header: false, // the body draws the step bar above its own heading (Stu1Auth verify)
-      maxWidth: 480,
       builder: (context, isWide) => FadeTransition(
         opacity: _fadeAnimation,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_isReg) ...[
-              // the sign-up's last step: every segment filled, "Last step" on the end
-              Row(children: [
-                const Expanded(child: ProgressBar(currentStep: 2, totalSteps: 3)),
-                const SizedBox(width: AppSpace.sm),
-                Text('s7l_verify_last'.tr, style: AppType.label(context).copyWith(color: context.colors.textMedium)),
-              ]),
-              const SizedBox(height: AppSpace.lg),
+              // the sign-up's last step: every segment filled, "Last step" on the end (3 with the study step, else 2)
+              AuthStepProgress(step: _signupSteps, of: _signupSteps, last: true),
+              SizedBox(height: authGap(context)),
             ],
             _content(),
           ],
@@ -641,6 +637,10 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
       ),
     );
   }
+
+  /// The sign-up's step count: the form, the student's study step when it is on, this verification.
+  int get _signupSteps =>
+      widget.role == 'student' && _auth.studySettings.signupStep && !AppConfig.disableList.contains('profile.study') ? 3 : 2;
 
   /// Where the code goes / was sent to, for the selected way.
   String get _destination {
@@ -689,7 +689,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
             pending: _pending,
             current: _channel,
           ),
-          const SizedBox(height: AppSpace.lg),
+          SizedBox(height: authGap(context)),
         ],
         // the heading at the start: "Confirm your phone", then where the code went in one sentence
         AnimatedSwitcher(
@@ -710,24 +710,24 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
                           : way.isPhone
                               ? 's7l_verify_phone_title'.tr
                               : 's7l_verify_email_title'.tr,
-                  style: AppType.pageTitle(context),
+                  style: authTitle(context),
                 ),
               ),
-              const SizedBox(height: AppSpace.xs),
+              const SizedBox(height: AppSpace.xxs),
               Text(
                 link
-                    ? 'phone_link_hint'.tr
+                    ? 'su_verify_link_sub'.tr
                     : _destinationHidden
                         ? _hiddenDestinationText
                         : 's7l_verify_sent'.tr
-                            .replaceAll('{n}', '$otpLength')
+                            .replaceAll('{n}', appDigits('$otpLength'))
                             .replaceAll('{to}', '${String.fromCharCode(0x2068)}$_destination${String.fromCharCode(0x2069)}'),
-                style: AppType.body(context).copyWith(color: context.colors.textMedium, height: 1.5),
+                style: authSubtitle(context),
               ),
             ],
           ),
         ),
-        const SizedBox(height: AppSpace.lg),
+        SizedBox(height: authGap(context)),
         if (ways.length > 1) ...[
           VerifyWaySwitcher(
             ways: ways,
@@ -738,7 +738,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
             },
             onChanged: _selectWay,
           ),
-          const SizedBox(height: AppSpace.lg),
+          SizedBox(height: authGap(context)),
         ],
         AuthAnimatedSize(
           duration: AppMotion.of(context).slow,
@@ -763,16 +763,6 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
             ),
           ),
         ),
-
-        // "try another way above" only when there is another way to try
-        if (ways.length > 1) ...[
-          const SizedBox(height: AppSpace.lg),
-          Text(
-            'verify_try_another_way'.tr,
-            textAlign: TextAlign.center,
-            style: AppType.meta(context),
-          ),
-        ],
       ],
     );
   }
@@ -793,15 +783,13 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
           : const SizedBox(width: double.infinity),
     ),
     _buildOtpFields(),
-    const SizedBox(height: AppSpace.md),
+    const SizedBox(height: AppSpace.xs),
     _buildResendRow(),
-    const SizedBox(height: AppSpace.lg),
+    const SizedBox(height: AppSpace.xs),
     AuthButton(
       loading: _isLoading,
       label: 'confirm'.tr,
       enabled: _isOtpComplete && !_isLoading,
-      icon: Icons.verified_rounded,
-      iconBefore: true,
       onPressed: _onConfirm,
     ),
   ];
@@ -818,86 +806,89 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
         label: 'enter_verification_code'.tr,
         child: Directionality(
           textDirection: TextDirection.ltr,
-          // On a phone the row reaches 4 px into the page gutter and the gaps shrink before the boxes do, so
-          // every field keeps a 48 px tap target inside its border (Android guideline; test/ui/a11y_guidelines_test.dart).
-          child: LayoutBuilder(
-            builder: (context, outer) {
-              final width = math.min(380.0, outer.maxWidth + AppSpace.xs);
-              final slot = width / otpLength;
-              final gap = ((slot - 52) / 2).clamp(1.0, 4.0);
-              return SizedBox(
-                height: 58,                                // = the boxes' height (AuthOtpBox height: 58 below)
-                child: OverflowBox(
-                  minWidth: width,
-                  maxWidth: width,
-                  child: Row(
-                    children: List.generate(otpLength, (i) => _buildSingleBox(i, gap)),
-                  ),
-                ),
-              );
-            },
+          // every field is a slot wide (box + gap, 50 on a phone), so it keeps a 48 px target round the narrower box
+          // (Android guideline; test/ui/a11y_guidelines_test.dart)
+          child: Center(
+            child: LayoutBuilder(
+              builder: (context, outer) {
+                final box = AuthOtpBox.sizeOf(context);
+                final slot = math.min(box.width + AuthOtpBox.gapOf(context), outer.maxWidth / otpLength);
+                return SizedBox(
+                  height: box.height,
+                  width: slot * otpLength,
+                  child: Row(children: List.generate(otpLength, (i) => _buildSingleBox(i, slot, math.min(box.width, slot - AppSpace.xxs)))),
+                );
+              },
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildSingleBox(int index, double gap) {
+  Widget _buildSingleBox(int index, double slot, double box) {
     final c = context.colors;
     final digit = AuthOtpBox.digitStyle(context);
-    return Expanded(
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: gap),
-        child: ListenableBuilder(
-          listenable: Listenable.merge([
-            _focusNodes[index],
-            _controllers[index],
-          ]),
-          builder: (context, _) => AuthOtpBox(
-            focused: _focusNodes[index].hasFocus,
-            filled: _controllers[index].text.isNotEmpty,
-            error: _hasError,
-            height: 58,
-            child: Focus(
-              onKeyEvent: (_, e) => _onKeyEvent(index, e),
-              child: TextField(
-                controller: _controllers[index],
-                focusNode: _focusNodes[index],
-                textAlign: TextAlign.center,
-                textAlignVertical: TextAlignVertical.center,
-                // the field fills the box: text + cursor vertically centered
-                expands: true,
-                maxLines: null,
-                minLines: null,
-                keyboardType: TextInputType.number,
-                textInputAction: index == otpLength - 1 ? TextInputAction.done : TextInputAction.next,
-                autofillHints: index == 0
-                    ? const [AutofillHints.oneTimeCode]
-                    : null,
-                style: digit,
-                // same line box for every font / digit
-                strutStyle: const StrutStyle(fontSize: 28, height: 1.0, forceStrutHeight: true),
-                cursorColor: c.primary,
-                cursorHeight: 32,
-                cursorWidth: 2,
-                decoration: const InputDecoration(
-                  isDense: true,
-                  counterText: '',
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  disabledBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
-                  filled: false,
-                ),
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                onChanged: (value) {
-                  if (value.isNotEmpty) HapticFeedback.selectionClick();
-                  _onOtpChanged(index, value);
-                },
+    return SizedBox(
+      width: slot,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([_focusNodes[index], _controllers[index]]),
+        builder: (context, _) => Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox(
+              width: box,
+              child: AuthOtpBox(
+                focused: _focusNodes[index].hasFocus,
+                filled: _controllers[index].text.isNotEmpty,
+                error: _hasError,
+                child: const SizedBox.expand(),
               ),
             ),
-          ),
+            // the typed digit in the app's own digits; the field under it keeps the Latin one it sends
+            if (_controllers[index].text.isNotEmpty)
+              ExcludeSemantics(child: IgnorePointer(child: Text(appDigits(_controllers[index].text), style: digit))),
+            Positioned.fill(
+              child: Focus(
+                onKeyEvent: (_, e) => _onKeyEvent(index, e),
+                child: TextField(
+                  controller: _controllers[index],
+                  focusNode: _focusNodes[index],
+                  textAlign: TextAlign.center,
+                  textAlignVertical: TextAlignVertical.center,
+                  // the field fills the slot: text + cursor vertically centered
+                  expands: true,
+                  maxLines: null,
+                  minLines: null,
+                  keyboardType: TextInputType.number,
+                  textInputAction: index == otpLength - 1 ? TextInputAction.done : TextInputAction.next,
+                  autofillHints: index == 0 ? const [AutofillHints.oneTimeCode] : null,
+                  style: digit.copyWith(color: digit.color?.withValues(alpha: 0) ?? c.cardBg.withValues(alpha: 0)),
+                  // same line box for every font / digit
+                  strutStyle: StrutStyle(fontSize: digit.fontSize, height: 1.0, forceStrutHeight: true),
+                  cursorColor: c.primary,
+                  cursorHeight: AppIconSize.lg,
+                  cursorWidth: 2,
+                  showCursor: _controllers[index].text.isEmpty,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    counterText: '',
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                    filled: false,
+                  ),
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (value) {
+                    if (value.isNotEmpty) HapticFeedback.selectionClick();
+                    _onOtpChanged(index, value);
+                  },
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -908,34 +899,21 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
     final w = _way;
     final left = _cooldown[w] ?? 0;
     final canResend = left == 0;
-    final ink = appInk(context, c.primary);
     return Center(
       child: AnimatedSwitcher(
         duration: AppMotion.of(context).base,
         child: canResend
-            ? TextButton.icon(
-                key: const ValueKey('resend'),
-                onPressed: _onResend,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(AppTouch.min, AppTouch.min),
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-                  backgroundColor: c.primaryTint,
-                  foregroundColor: ink,
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.controlAll),
-                ),
-                icon: Icon(Icons.refresh_rounded, size: AppIconSize.md, color: ink),
-                label: Text('resend'.tr, style: AppType.bodyStrong(context).copyWith(color: ink)),
-              )
+            ? AuthLink(key: const ValueKey('resend'), label: 'resend'.tr, onTap: _onResend)
             : ConstrainedBox(
                 key: const ValueKey('timer'),
                 constraints: const BoxConstraints(minHeight: AppTouch.min),
                 child: Center(
                   widthFactor: 1,
                   child: Text(
-                    's7l_verify_resend_in'.tr.replaceAll('{t}', _timerText),
+                    's7l_verify_resend_in'.tr.replaceAll('{t}', appDigits(_timerText)),
                     textAlign: TextAlign.center,
                     style: AppType.label(context).copyWith(
-                        color: c.textMedium, fontFeatures: const [FontFeature.tabularFigures()]),
+                        fontSize: 13.5, fontWeight: FontWeight.w700, color: c.textMedium, fontFeatures: const [FontFeature.tabularFigures()]),
                   ),
                 ),
               ),
@@ -954,23 +932,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
     final s = _link;
     if (s == null) {
       return [
-        if (_linkError != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Text(
-              _linkError!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: context.colors.danger,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        OutlinedButton.icon(
-          onPressed: _startLink,
-          icon: const Icon(Icons.refresh_rounded),
-          label: Text('phone_link_new'.tr),
-        ),
+        if (_linkError != null) ...[
+          AuthAlert(text: _linkError!),
+          SizedBox(height: authGap(context)),
+        ],
+        AuthGhostButton(onPressed: _startLink, icon: Icons.refresh_rounded, label: 'phone_link_new'.tr),
       ];
     }
 
@@ -978,103 +944,21 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
     if (!s.methods.contains(method)) {
       if (s.methods.isEmpty) {
         return [
-          Text(
-            'generic_error'.tr,
-            textAlign: TextAlign.center,
-            style: context.colors.body,
-          ),
+          AuthAlert(text: 'generic_error'.tr),
         ];
       }
       method = s.methods.first;
     }
     final way = method == 'telegram' ? VerifyWay.telegram : VerifyWay.whatsapp;
-    return [
-      VerifyWayButton(
-        way: way,
-        label:
-            (way == VerifyWay.telegram
-                    ? 'phone_link_telegram'
-                    : 'phone_link_whatsapp')
-                .tr,
-        onPressed: () =>
-            way == VerifyWay.telegram ? _openTelegram(s) : _openWhatsapp(s),
-      ),
-      if (kIsWeb) ..._buildQrSection(s, way),
-      const SizedBox(height: 20),
-      Text(
-        (way == VerifyWay.telegram
-                ? 'phone_link_tg_steps'
-                : 'phone_link_wa_steps')
-            .tr,
-        textAlign: TextAlign.center,
-        style: context.colors.body,
-      ),
-      const SizedBox(height: 4),
-      Text(
-        'phone_link_same_number'.tr,
-        textAlign: TextAlign.center,
-        style: context.colors.body,
-      ),
-      const SizedBox(height: 20),
-      VerifyWayStatusPill(way: way, label: 'phone_link_waiting'.tr),
-    ];
-  }
-
-  /// Flutter web only: a laptop usually has no Telegram / WhatsApp, so let the student
-  /// continue on their phone by scanning a QR code (or copying the link). The page keeps
-  /// polling, so it moves on by itself once the phone has confirmed the number.
-  List<Widget> _buildQrSection(PhoneLinkSession s, VerifyWay way) {
     final url = _urlFor(s, way.name);
-    if (url == null) return const [];
-    final c = context.colors;
+    // a laptop usually has no Telegram / WhatsApp: the panel shows a QR there, and the page keeps polling, so it moves
+    // on by itself once the phone has confirmed the number
     return [
-      const SizedBox(height: 24),
-      Row(
-        children: [
-          const Expanded(child: Divider()),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text('phone_link_open_on_phone'.tr, style: c.body),
-          ),
-          const Expanded(child: Divider()),
-        ],
-      ),
-      const SizedBox(height: 16),
-      Center(
-        child: Container(
-          decoration: BoxDecoration(
-            color: context.colors.onHero,
-            // QR codes need a light background, also in dark mode
-            borderRadius: BorderRadius.circular(c.radiusMedium),
-            border: Border.all(
-              color: way.brand.withValues(alpha: 0.45),
-              width: 2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: way.brand.withValues(alpha: 0.18),
-                blurRadius: 22,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: QrImageView(
-            data: url,
-            size: 190,
-            padding: const EdgeInsets.all(12),
-            backgroundColor: context.colors.onHero,
-          ),
-        ),
-      ),
-      const SizedBox(height: 12),
-      Text('phone_link_scan'.tr, textAlign: TextAlign.center, style: c.body),
-      const SizedBox(height: 4),
-      Center(
-        child: TextButton.icon(
-          onPressed: () => _copyLink(url),
-          icon: const Icon(Icons.copy_rounded, size: 18),
-          label: Text('phone_link_copy'.tr),
-        ),
+      VerifyLinkPanel(
+        way: way,
+        url: url,
+        onOpen: () => way == VerifyWay.telegram ? _openTelegram(s) : _openWhatsapp(s),
+        onCopy: url == null ? null : () => _copyLink(url),
       ),
     ];
   }

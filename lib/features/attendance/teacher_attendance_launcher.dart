@@ -19,13 +19,22 @@ import 'package:flutter_education_app/design/app_kit.dart';
 
 /// Plain data so this file does not depend on the teacher model classes.
 class LauncherSession {
-  const LauncherSession({required this.id, required this.number, required this.name, this.date});
+  const LauncherSession({required this.id, required this.number, required this.name, this.date, this.section = false, this.rate, this.missed = false});
   final int id;
   final int number; // 1-based position in the course
   final String name;
 
   /// When the lesson is scheduled (UTC), when known: shown under the name, and today's lesson goes first (L9).
   final DateTime? date;
+
+  /// A section / lab class.
+  final bool section;
+
+  /// The share of its students who came (0..100), once attendance was taken.
+  final double? rate;
+
+  /// It is over and nobody took its attendance.
+  final bool missed;
 }
 
 /// The picker's order (N13 / L9): today's lessons first, then the upcoming ones soonest first, then the past ones

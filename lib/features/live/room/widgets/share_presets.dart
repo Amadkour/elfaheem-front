@@ -90,14 +90,17 @@ class SharePreset {
       };
 
   /// The super admin's ceilings: the frame rate at most `screen_fps_max`; Detail at `screen_bitrate_kbps`, Motion
-  /// at 1.2 × that (at most 6 Mbps); the room's codec ([codec], from `video_codec` for this device).
+  /// at 1.2 × that (at most 6 Mbps); the room's codec ([codec], from `video_codec` for this device). `screen_max` is
+  /// Detail's short side; Motion never goes above its own 720.
   SharePreset tuned(LiveConfig c, {String? codec}) {
     final kbps = quality == ShareQuality.detail ? c.screenBitrateKbps : math.min(6000, (c.screenBitrateKbps * 1.2).round());
+    final side = quality == ShareQuality.detail ? c.screenMax : math.min(shortSide, c.screenMax);
+    final same = side == shortSide;
     return SharePreset(
       quality: quality,
-      shortSide: shortSide,
-      maxPixels: maxPixels,
-      maxLongSide: maxLongSide,
+      shortSide: side,
+      maxPixels: same ? maxPixels : (side * side * 16 / 9 * 1.25).round(),
+      maxLongSide: same ? maxLongSide : (maxLongSide * side / shortSide).round(),
       maxFps: math.min(maxFps, c.screenFpsMax),
       maxBitrate: kbps * 1000,
       degradation: degradation,

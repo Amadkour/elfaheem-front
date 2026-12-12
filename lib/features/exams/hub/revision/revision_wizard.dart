@@ -9,12 +9,9 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, asMapList, t;
 import 'package:flutter_education_app/features/data_lab/data_lab_api.dart';
@@ -33,6 +30,9 @@ import 'package:flutter_education_app/features/exams/hub/revision/revision_built
 import 'package:flutter_education_app/features/exams/hub/revision/revision_models.dart';
 import 'package:flutter_education_app/features/exams/hub/revision/revision_run_screen.dart';
 import 'package:flutter_education_app/features/exams/hub/revision/revision_wizard_steps.dart';
+import '../tea_sections.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// The degree columns and the columns that can identify a student, of one course's Data Lab.
 /// [identifiers]: how many of the first rows hold a student number of the Data Lab's own (an imported seat number lands there).
@@ -49,7 +49,7 @@ Future<RevisionColumns> loadRevisionColumns(int courseId) async {
 
 enum _Step { source, template, match, sample, style }
 
-class RevisionWizardScreen extends StatefulWidget {
+class RevisionWizardScreen extends StatelessWidget {
   const RevisionWizardScreen({super.key, this.examId, this.courseId, this.orgId, this.title, this.api, this.templatesApi, this.picker, this.camera, this.columnsLoader, this.onOlderServer});
 
   final int? examId, courseId, orgId;
@@ -64,12 +64,21 @@ class RevisionWizardScreen extends StatefulWidget {
   final VoidCallback? onOlderServer;
 
   @override
-  State<RevisionWizardScreen> createState() => _RevisionWizardScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _RevisionWizardPage(this));
 }
 
-class _RevisionWizardScreenState extends State<RevisionWizardScreen> {
-  late final RevisionApi _api = widget.api ?? RevisionApi();
-  late final MarkTemplatesApi _templates = widget.templatesApi ?? MarkTemplatesApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _RevisionWizardPage extends StatefulWidget {
+  const _RevisionWizardPage(this.page);
+  final RevisionWizardScreen page;
+
+  @override
+  State<_RevisionWizardPage> createState() => _RevisionWizardScreenState();
+}
+
+class _RevisionWizardScreenState extends State<_RevisionWizardPage> {
+  late final RevisionApi _api = widget.page.api ?? RevisionApi();
+  late final MarkTemplatesApi _templates = widget.page.templatesApi ?? MarkTemplatesApi();
   final _s = RevisionSetup();
 
   _Step _step = _Step.source;
@@ -108,13 +117,13 @@ class _RevisionWizardScreenState extends State<RevisionWizardScreen> {
     if (!await _api.supported()) {
       if (!mounted) return;
       Navigator.of(context).pop();
-      widget.onOlderServer?.call();
+      widget.page.onOlderServer?.call();
       return;
     }
-    var cid = widget.courseId;
-    var oid = widget.orgId ?? AppModeController.instance.currentOrgId;
-    if (widget.examId != null && cid == null) {
-      final r = await ExamAuthoringApi().exam(widget.examId!);
+    var cid = widget.page.courseId;
+    var oid = widget.page.orgId ?? (AppModeController.instance.isOrg ? AppModeController.instance.currentOrgId : null);
+    if (widget.page.examId != null && cid == null) {
+      final r = await ExamAuthoringApi().exam(widget.page.examId!);
       final exam = asMap(r.map['exam']).isNotEmpty ? asMap(r.map['exam']) : r.map;
       if (r.ok) {
         final c = asInt(exam['course_id']);
@@ -133,7 +142,7 @@ class _RevisionWizardScreenState extends State<RevisionWizardScreen> {
       _courses = courses;
       _earlier = earlier.take(3).toList();
       _courseLocked = cid != null;
-      _courseName = widget.title;
+      _courseName = widget.page.title;
       if (cid != null) {
         _s.source = RevisionSource.gradebook;
         _s.courseId = cid;
@@ -148,7 +157,7 @@ class _RevisionWizardScreenState extends State<RevisionWizardScreen> {
     setState(() => _loadingColumns = true);
     RevisionColumns? got;
     try {
-      got = await (widget.columnsLoader ?? loadRevisionColumns)(courseId);
+      got = await (widget.page.columnsLoader ?? loadRevisionColumns)(courseId);
     } catch (_) {
       showAppNotice(t('تعذّر فتح دفتر درجات المقرر', 'The course gradebook could not be opened'), error: true);
     }
@@ -273,7 +282,7 @@ class _RevisionWizardScreenState extends State<RevisionWizardScreen> {
 
   Future<void> _newTemplate() async {
     final before = _tpls.isEmpty ? 0 : _tpls.map((e) => e.id).reduce((a, b) => a > b ? a : b);
-    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => MarkTemplateNewPage(orgId: _orgId, api: _templates, picker: widget.picker)));
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => MarkTemplateNewPage(orgId: _orgId, api: _templates, picker: widget.page.picker)));
     if (mounted) await _loadTemplates(selectNewerThan: before);
   }
 
@@ -281,7 +290,7 @@ class _RevisionWizardScreenState extends State<RevisionWizardScreen> {
     final id = _s.template?.id;
     final x = _tpls.where((e) => e.id == id).firstOrNull;
     if (x == null) return;
-    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => MarkTemplateEditorPage(api: _templates, picker: widget.picker, orgId: _orgId, template: x)));
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => MarkTemplateEditorPage(api: _templates, picker: widget.page.picker, orgId: _orgId, template: x)));
     if (mounted) {
       // an edit saves a new version: the newest of this family becomes the choice
       final before = _tpls.isEmpty ? 0 : _tpls.map((e) => e.id).reduce((a, b) => a > b ? a : b);
@@ -298,7 +307,7 @@ class _RevisionWizardScreenState extends State<RevisionWizardScreen> {
   }
 
   Future<void> _takeSample({required bool camera}) async {
-    final img = await (widget.picker ?? defaultMarkImagePicker)(camera: camera);
+    final img = await (widget.page.picker ?? defaultMarkImagePicker)(camera: camera);
     if (img == null || !mounted) return;
     setState(() {
       _photoName = img.$1;
@@ -360,7 +369,7 @@ class _RevisionWizardScreenState extends State<RevisionWizardScreen> {
   Future<void> _start() async {
     if (_starting) return;
     setState(() => _starting = true);
-    final r = await _api.create(_s.createBody(examId: widget.examId));
+    final r = await _api.create(_s.createBody(examId: widget.page.examId));
     if (!mounted) return;
     setState(() => _starting = false);
     if (!r.ok) {
@@ -368,11 +377,11 @@ class _RevisionWizardScreenState extends State<RevisionWizardScreen> {
       return;
     }
     final info = RevisionSession.fromJson(r.map);
-    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => RevisionRunScreen(info: info, api: _api, camera: widget.camera)));
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => RevisionRunScreen(info: info, api: _api, camera: widget.page.camera)));
   }
 
   void _continueEarlier(RevisionSession s) {
-    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => GradeReviewScreen(sessionId: s.id, camera: widget.camera)));
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => GradeReviewScreen(sessionId: s.id, camera: widget.page.camera)));
   }
 
   void _importInstead() {
@@ -425,7 +434,7 @@ class _RevisionWizardScreenState extends State<RevisionWizardScreen> {
           for (final e in _earlier)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpace.xs),
-              child: RevisionChoiceCard(key: ValueKey('rv.earlier.${e.id}'), icon: Icons.play_circle_outline_rounded, title: t('متابعة جلسة مفتوحة', 'Continue an open session'), subtitle: '${e.columnLabel} · ${countText(e.counts.pages, ar1: 'ورقة واحدة', ar2: 'ورقتان', arFew: '${e.counts.pages} أوراق', arMany: '${e.counts.pages} ورقة', en1: '1 paper', en: '${e.counts.pages} papers', ar0: 'لا أوراق', en0: 'no papers')}', selected: false, onTap: () => _continueEarlier(e)),
+              child: RevisionChoiceCard(key: ValueKey('rv.earlier.${e.id}'), icon: Icons.play_circle_outline_rounded, title: t('متابعة جلسة مفتوحة', 'Continue an open session'), subtitle: teaDigits('${e.columnLabel} · ${countText(e.counts.pages, ar1: 'ورقة واحدة', ar2: 'ورقتان', arFew: '${e.counts.pages} أوراق', arMany: '${e.counts.pages} ورقة', en1: '1 paper', en: '${e.counts.pages} papers', ar0: 'لا أوراق', en0: 'no papers')}'), selected: false, onTap: () => _continueEarlier(e)),
             ),
           if (_earlier.isNotEmpty) const SizedBox(height: AppSpace.sm),
           RevisionSourceStep(
@@ -518,7 +527,7 @@ class _RevisionWizardScreenState extends State<RevisionWizardScreen> {
     if (_sampling) return const AppListSkeleton(items: 4);
     if (s == null || tpl == null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Icon(Icons.document_scanner_outlined, size: AppIconSize.hero, color: context.colors.primary),
+        Center(child: AppIconBox(icon: Icons.document_scanner_outlined, tone: AppAreaScope.of(context).tone, size: AppTouch.primary + AppSpace.xs)),
         AppSpace.gapSm,
         Text(t('اختر ورقة معبأة تمثل بقية الأوراق.', 'Pick one filled paper that looks like the rest.'), textAlign: TextAlign.center, style: AppType.section(context)),
         AppSpace.gapMd,
@@ -527,14 +536,14 @@ class _RevisionWizardScreenState extends State<RevisionWizardScreen> {
           AppSpace.gapSm,
         ],
         canUseCamera
-            ? OutlinedButton.icon(key: const ValueKey('rv.sample.file'), onPressed: () => _takeSample(camera: false), icon: const Icon(Icons.upload_file_rounded), label: Text(t('رفع صورة', 'Upload a picture')))
+            ? AppButton.secondary(key: const ValueKey('rv.sample.file'), label: t('رفع صورة', 'Upload a picture'), icon: Icons.upload_file_rounded, onPressed: () => _takeSample(camera: false))
             : AppPrimaryButton(key: const ValueKey('rv.sample.file'), label: t('رفع صورة الورقة', 'Upload the paper'), icon: Icons.upload_file_rounded, onPressed: () => _takeSample(camera: false)),
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       RevisionSampleView(key: const ValueKey('rv.step.sample'), sample: s, aspect: tpl.aspect, identifierBox: tpl.identifierBox, nameOnly: tpl.nameOnly, strip: tpl.strip, onChangeMatch: _s.source == RevisionSource.gradebook && _s.match == null ? () => _go(_Step.match) : null),
       AppSpace.gapSm,
-      Center(child: TextButton.icon(key: const ValueKey('rv.sample.again'), onPressed: () => _takeSample(camera: canUseCamera), icon: const Icon(Icons.replay_rounded), label: Text(t('تجربة ورقة أخرى', 'Try another paper')))),
+      Center(child: AppButton.link(key: const ValueKey('rv.sample.again'), label: t('تجربة ورقة أخرى', 'Try another paper'), icon: Icons.replay_rounded, onPressed: () => _takeSample(camera: canUseCamera))),
     ]);
   }
 
@@ -548,42 +557,21 @@ class _RevisionWizardScreenState extends State<RevisionWizardScreen> {
     };
     final badSample = _step == _Step.sample && _sample != null && !_sample!.ok;
     final canForce = (_step == _Step.style && !_sampleGood && !_force && !_sampling) || badSample;
-    return Container(
-      decoration: BoxDecoration(color: context.colors.surface, border: Border(top: BorderSide(color: context.colors.divider))),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.sm),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: AppWidth.form.max),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (canForce)
-                  TextButton(
-                    key: const ValueKey('rv.force'),
-                    onPressed: () async {
-                      setState(() => _force = true);
-                      if (_step == _Step.sample) await _go(_Step.style);
-                    },
-                    child: Text(t('المتابعة رغم ذلك (ستُراجع الأوراق غير المقروءة بنفسك)', 'Continue anyway (you will correct what cannot be read)')),
-                  ),
-                Row(children: [
-                  if (_step != _Step.source) ...[
-                    OutlinedButton(
-                      key: const ValueKey('rv.back'),
-                      style: const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(AppTouch.min, AppTouch.primary))),
-                      onPressed: () => setState(() => _step = _Step.values[_step.index - 1]),
-                      child: Text(t('رجوع', 'Back')),
-                    ),
-                    AppSpace.gapSm,
-                  ],
-                  Expanded(child: AppPrimaryButton(key: const ValueKey('rv.primary'), label: label, icon: icon, busy: _starting, onPressed: on)),
-                ]),
-              ]),
-            ),
-          ),
-        ),
-      ),
+    return TeaFootBar(
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (canForce)
+          AppButton.link(key: const ValueKey('rv.force'), label: t('المتابعة رغم ذلك (ستُراجع الأوراق غير المقروءة بنفسك)', 'Continue anyway (you will correct what cannot be read)'), onPressed: () async {
+              setState(() => _force = true);
+              if (_step == _Step.sample) await _go(_Step.style);
+            }),
+        Row(children: [
+          if (_step != _Step.source) ...[
+            AppButton.secondary(key: const ValueKey('rv.back'), label: t('رجوع', 'Back'), onPressed: () => setState(() => _step = _Step.values[_step.index - 1])),
+            AppSpace.gapSm,
+          ],
+          Expanded(child: AppPrimaryButton(key: const ValueKey('rv.primary'), label: label, icon: icon, busy: _starting, onPressed: on)),
+        ]),
+      ]),
     );
   }
 
@@ -591,56 +579,27 @@ class _RevisionWizardScreenState extends State<RevisionWizardScreen> {
   Widget build(BuildContext context) {
     final (head, sub) = _head();
     final wideStep = _step == _Step.sample || _step == _Step.style;
-    return BasePage(
-      appBar: ScreenAppBar(title: t('مراجعة الدرجات', 'Grade revision')),
-      child: _booting
-          ? const AppListSkeleton(items: 4)
-          : Column(children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, 0),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: wideStep ? AppWidth.content.max : AppWidth.form.max),
-                        child: RevisionStepHeader(index: _step.index, total: _Step.values.length, title: head, subtitle: sub),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(AppSpace.md),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: wideStep ? AppWidth.content.max : AppWidth.form.max),
-                          child: AnimatedSwitcher(duration: AppMotion.of(context).base, child: KeyedSubtree(key: ValueKey(_step), child: _body())),
-                        ),
-                      ),
-                    ),
-                  ),
-                  _footer(),
-                ]),
+    return TeaPage(
+      bar: t('مراجعة الدرجات', 'Grade revision'),
+      kicker: t('الخطوة ${appNumber(_step.index + 1)} من ${appNumber(_Step.values.length)}', 'Step ${_step.index + 1} of ${_Step.values.length}'),
+      title: head,
+      subtitle: sub,
+      width: wideStep ? AppWidth.content : AppWidth.form,
+      steps: TeaSteps(names: true, steps: teaSteps([
+        t('المصدر', 'Source'),
+        t('القالب', 'Template'),
+        t('الربط', 'Matching'),
+        t('التجربة', 'Try it'),
+        t('الكتابة', 'Writing'),
+      ], _step.index)),
+      foot: _booting ? null : _footer(),
+      children: [
+        AppCard(
+          child: _booting
+              ? const AppListSkeleton(items: 4)
+              : AnimatedSwitcher(duration: AppMotion.of(context).base, child: KeyedSubtree(key: ValueKey(_step), child: _body())),
+        ),
+      ],
     );
-  }
-}
-
-class RevisionStepHeader extends StatelessWidget {
-  const RevisionStepHeader({super.key, required this.index, required this.total, required this.title, required this.subtitle});
-  final int index, total;
-  final String title, subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        for (var i = 0; i < total; i++) ...[
-          if (i > 0) const SizedBox(width: AppSpace.xxs),
-          Expanded(child: AnimatedContainer(duration: AppMotion.of(context).base, curve: AppMotion.curve, height: AppSpace.xxs, decoration: BoxDecoration(color: i <= index ? c.primaryFill : c.divider, borderRadius: BorderRadius.circular(AppRadius.pill)))),
-        ],
-      ]),
-      AppSpace.gapSm,
-      Text(t('الخطوة ${index + 1} من $total', 'Step ${index + 1} of $total'), style: AppType.meta(context)),
-      Text(title, style: AppType.pageTitle(context)),
-      Text(subtitle, style: AppType.meta(context)),
-    ]);
   }
 }

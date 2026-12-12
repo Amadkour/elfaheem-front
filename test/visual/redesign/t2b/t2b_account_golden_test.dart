@@ -15,9 +15,7 @@ import 'package:flutter_education_app/features/courses/teacher/component/teacher
 import 'package:flutter_education_app/features/home/student/models.dart' show TeacherProfileData, TeacherProfileDetail;
 import 'package:flutter_education_app/features/home/teacher/teacher_home_provider.dart';
 import 'package:flutter_education_app/features/profile/profile_provider.dart';
-import 'package:flutter_education_app/features/profile/compalints/complaint_provider.dart';
 import 'package:flutter_education_app/features/profile/compalints/complaints_hub_page.dart';
-import 'package:flutter_education_app/features/profile/compalints/new_complaint_screen.dart';
 import 'package:flutter_education_app/features/profile/profile_screen.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart' show MyProfileScreen;
 import 'package:flutter_education_app/features/profile/update_account_widget.dart';
@@ -61,7 +59,7 @@ void main() {
   late StorageService storage;
   setUpAll(() async => storage = await kitGoldenSetUp());
 
-  Future<void> render(WidgetTester tester, String name, Widget Function() build, {List<String> langs = const ['ar', 'en']}) async {
+  Future<void> render(WidgetTester tester, String name, Widget Function() build, {List<String> langs = const ['ar', 'en'], Future<void> Function(WidgetTester)? act}) async {
     await t2bSetUp();
     final auth = MyAuthProvider(storage: storage)..loadCachedUser();
     await kitRender(
@@ -71,6 +69,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<MyAuthProvider>.value(value: auth),
           ChangeNotifierProvider<ProfileProvider>(create: (_) => ProfileProvider(storage: storage)),
+          ChangeNotifierProvider<TeacherDocumentProvider>(create: (_) => TeacherDocumentProvider()),
           ChangeNotifierProvider<TeacherHomeProvider>(create: (_) => _Home()),
           ChangeNotifierProvider<TeacherDeviceRequestsProvider>(create: (_) => TeacherDeviceRequestsProvider()),
         ],
@@ -80,13 +79,22 @@ void main() {
       modes: const [false],
       langs: langs,
       scaffold: false,
+      act: act,
+      root: act != null,
+      grow: act == null,
     );
   }
 
   testWidgets('account', (t) => render(t, 't2b_account', () => const ProfileScreen()));
   testWidgets('public', (t) => render(t, 't2b_public', () => const MyProfileScreen()));
   testWidgets('complaints', (t) => render(t, 't2b_complaints', () => const ComplaintsHubPage()));
-  testWidgets('new complaint', (t) => render(t, 't2b_new_complaint', () => ChangeNotifierProvider<ComplaintProvider>(create: (_) => ComplaintProvider(), child: const NewComplaintScreen(formOnly: true)), langs: const ['ar']));
+  testWidgets('new complaint', (t) => render(t, 't2b_new_complaint', () => const ComplaintsHubPage(),
+      langs: const ['ar'], act: (t) async {
+        await t.tap(find.byKey(const ValueKey('chub.new')).first, warnIfMissed: false);
+        for (var i = 0; i < 10; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+      }));
   testWidgets('edit', (t) => render(t, 't2b_edit', () => const EditAccountScreen(isTeacher: true)));
   testWidgets('edit docs', (t) async {
     await t2bSetUp();

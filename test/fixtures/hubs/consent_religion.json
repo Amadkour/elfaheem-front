@@ -1,0 +1,80 @@
+{
+ "kind": "religion",
+ "country": "EG",
+ "version": "EG-2026-12-draft1",
+ "status": "draft",
+ "values": [
+  "muslim",
+  "christian",
+  "other",
+  "prefer_not"
+ ],
+ "value_labels": {
+  "muslim": {
+   "ar": "مسلم",
+   "en": "Muslim"
+  },
+  "christian": {
+   "ar": "مسيحي",
+   "en": "Christian"
+  },
+  "other": {
+   "ar": "ديانة أخرى",
+   "en": "Other"
+  },
+  "prefer_not": {
+   "ar": "أفضّل عدم الإجابة",
+   "en": "Prefer not to say"
+  }
+ },
+ "law": {
+  "ar": "الديانة من البيانات الشخصية الحساسة وفق قانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020، ولذلك لا نحفظها إلا بموافقتك الصريحة.",
+  "en": "Religion is sensitive personal data under Egypt's Personal Data Protection Law No. 151 of 2020, so we save it only with your explicit consent."
+ },
+ "title": {
+  "ar": "الموافقة على حفظ خانة الديانة",
+  "en": "Consent to save the religion field"
+ },
+ "intro": {
+  "ar": "هذه الخانة اختيارية تمامًا. يمكنك تركها فارغة واستخدام المنصة كاملة دون أي نقص.",
+  "en": "This field is entirely optional. You can leave it empty and use the whole platform with nothing missing."
+ },
+ "points": [
+  {
+   "ar": "لماذا نسأل: لغرض واحد فقط. إذا اخترت «مسلم» شغّلنا لك ركن القرآن تلقائيًا مرة واحدة. لا نستخدم اختيارك في الإعلانات ولا في الدرجات ولا في أي قرار يخصك.",
+   "en": "Why we ask: for one purpose only. If you choose \"Muslim\" we switch the Quran hub on for you automatically, once. We do not use your choice for advertising, for grades or for any decision about you."
+  },
+  {
+   "ar": "من يراه: أنت وحدك. لا تعرضه المنصة لأي شخص آخر: لا للمعلمين، ولا لوليّ الأمر، ولا لمؤسستك التعليمية، ولا لمشرفي المنصة. لا يظهر في أي قائمة أو تقرير أو إحصائية أو ملف مُصدَّر، ولا نرسله إلى أي جهة خارجية.",
+   "en": "Who sees it: only you. The platform shows it to nobody else: not teachers, not your parent or guardian, not your school or organization, not the platform's administrators. It appears in no list, report, statistic or exported file, and we send it to no third party."
+  },
+  {
+   "ar": "كيف نحفظه: مشفّرًا في قاعدة البيانات، ولا يُحفظ على جهازك.",
+   "en": "How we keep it: encrypted in the database, and never stored on your device."
+  },
+  {
+   "ar": "كيف تغيّره أو تحذفه: من ملفك الشخصي في أي وقت. عند الحذف يُمحى اختيارك نهائيًا في الحال وتُعدّ موافقتك مسحوبة، ونحتفظ فقط بتاريخ موافقتك وتاريخ سحبها دون الاختيار نفسه. وقد تبقى نسخة مشفّرة منه في النسخ الاحتياطية للمنصة مدة محدودة إلى أن تُستبدل تلقائيًا.",
+   "en": "How to change or delete it: from your profile, at any time. Deleting erases your choice for good at once and counts as withdrawing your consent; we keep only the date you agreed and the date you withdrew, without the choice itself. An encrypted copy may remain in the platform's backups for a limited time until they are replaced automatically."
+  },
+  {
+   "ar": "ركن القرآن مستقل عن هذه الخانة: يمكنك تشغيله أو إيقافه من الملف الشخصي أيًّا كان اختيارك، وحذف اختيارك لا يوقفه.",
+   "en": "The Quran hub is independent of this field: you can switch it on or off from your profile whatever you choose, and deleting your choice does not switch it off."
+  },
+  {
+   "ar": "إذا طلبت نسخة من بياناتك وجدت اختيارك فيها، وهي لك وحدك. وإذا حُذف حسابك حُذف اختيارك معه.",
+   "en": "If you ask for a copy of your data, your choice is in it, and that copy is yours alone. If your account is deleted, your choice is deleted with it."
+  }
+ ],
+ "accept": {
+  "ar": "أوافق على حفظ اختياري لهذا الغرض",
+  "en": "I agree to my choice being saved for this purpose"
+ },
+ "decline": {
+  "ar": "لا، شكرًا",
+  "en": "No, thank you"
+ },
+ "withdraw": {
+  "ar": "حذف اختياري وسحب موافقتي",
+  "en": "Delete my choice and withdraw my consent"
+ }
+}

@@ -161,7 +161,8 @@ def build_aab(ver: str, build: int) -> Path:
     env = signing_env()
     say("flutter build appbundle")
     symbols = FRONT / "build" / "debug-info" / f"{ver}+{build}"
-    cmd = [flutter(), "build", "appbundle", "--release", "--obfuscate", f"--split-debug-info={symbols}"]
+    cmd = [flutter(), "build", "appbundle", "--release", "--obfuscate", f"--split-debug-info={symbols}",
+           f"--dart-define=GOOGLE_MAPS_KEY_ANDROID={os.environ.get('GOOGLE_MAPS_KEY_ANDROID', '')}"]
     if subprocess.run(cmd, cwd=FRONT, env=env).returncode != 0:
         raise SystemExit("appbundle build failed")
     return FRONT / "build" / "app" / "outputs" / "bundle" / "release" / "app-release.aab"
@@ -188,6 +189,7 @@ def build_android(ver: str, build: int, out_dir: Path) -> None:
         say(f"flutter build apk ({arch})")
         symbols = FRONT / "build" / "debug-info" / f"{ver}+{build}" / f"android-{arch}"
         cmd = [exe, "build", "apk", "--release", "--obfuscate", f"--split-debug-info={symbols}",
+               f"--dart-define=GOOGLE_MAPS_KEY_ANDROID={os.environ.get('GOOGLE_MAPS_KEY_ANDROID', '')}",
                f"--target-platform={target}", "-P", "disable-abi-filtering=true"]  # plugin libs follow (build.gradle.kts)
         if subprocess.run(cmd, cwd=FRONT, env=env).returncode != 0:
             raise SystemExit(f"build failed for {arch}")

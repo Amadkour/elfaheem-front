@@ -6,7 +6,6 @@
 // wrapper needed since it's always opened from within the provider scope.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'dart:io' show File;
 
 import 'package:file_picker/file_picker.dart';
@@ -17,18 +16,21 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/utils/helpers.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
-import 'package:flutter_education_app/design/app_buttons.dart';
-import 'package:flutter_education_app/design/app_inputs.dart' show appFieldDecoration, appFieldTextStyle, AppFieldLabel;
-import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
-import 'package:flutter_education_app/design/app_tabs.dart' show AppTabs, AppTabItem;
-import 'package:flutter_education_app/design/app_tokens.dart';
+import 'package:flutter_education_app/utils/helpers.dart';
 
-// Screens at/above this width get the centered "card" treatment instead of a
-// full-width bottom sheet — covers desktop web and tablets in landscape.
-const double _kWideBreakpoint = 720;
+/// The dialog's width on a wide window.
+const double _kDialogW = 560;
+
+/// What a picked file is.
+enum _Pick { image, video, document, other }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Public entry — small button that opens the sheet/dialog
@@ -57,41 +59,19 @@ Future<void> showAddMaterialSheet(
     BuildContext context, {
       required int sessionId,
       int initialMode = 0,
-      int initialFileType = 0,
+      int? initialFileType,
+      ({String name, int size})? preview,
     }) async {
   final provider = context.read<TeacherCourseScreenProvider>();
-  final isWide = MediaQuery.sizeOf(context).width >= _kWideBreakpoint;
-
-  if (isWide) {
-    await showDialog(
-      context: context,
-      barrierColor: appScrimColor(context),
-      builder: (_) => ChangeNotifierProvider.value(
-        value: provider,
-        child: Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.all(AppSpace.lg),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: AddMaterialSheet(sessionId: sessionId, isWide: true, initialMode: initialMode, initialFileType: initialFileType),
-            ),
-          ),
-        ),
-      ),
-    );
-  } else {
-    await showAppModalSheet(
-      useSafeArea: true,
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => ChangeNotifierProvider.value(
-        value: provider,
-        child: AddMaterialSheet(sessionId: sessionId, isWide: false, initialMode: initialMode, initialFileType: initialFileType),
-      ),
-    );
-  }
+  await showAppSheet<void>(
+    context,
+    mode: appSheetIsSide(context) ? AppSheetMode.dialog : AppSheetMode.auto,
+    width: _kDialogW,
+    (_) => ChangeNotifierProvider.value(
+      value: provider,
+      child: AddMaterialSheet(sessionId: sessionId, initialMode: initialMode, initialFileType: initialFileType, preview: preview),
+    ),
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -100,18 +80,22 @@ Future<void> showAddMaterialSheet(
 
 class AddMaterialSheet extends StatefulWidget {
   final int sessionId;
-  final bool isWide;
+  /// 0 = file, 1 = link; the Add materials page opens a link on the link tab.
+  final int initialMode;
 
-  /// 0 = file, 1 = link; [initialFileType] indexes image · video · pdf · other (the Add materials page opens a
-  /// recording as video, a link on the link tab).
-  final int initialMode, initialFileType;
+  /// What the zone picks straight away: 0 image · 1 video · 2 document · 3 any other file. Null: any file on the web,
+  /// a question on a phone (the photo library and the files are two pickers there).
+  final int? initialFileType;
+
+  /// A file already chosen (a render).
+  final ({String name, int size})? preview;
 
   const AddMaterialSheet({
     super.key,
     required this.sessionId,
-    this.isWide = false,
     this.initialMode = 0,
-    this.initialFileType = 0,
+    this.initialFileType,
+    this.preview,
   });
 
   @override
@@ -120,7 +104,6 @@ class AddMaterialSheet extends StatefulWidget {
 
 class _AddMaterialSheetState extends State<AddMaterialSheet> {
   late int _mode = widget.initialMode; // 0 = file, 1 = link
-  late int _fileTypeIdx = widget.initialFileType;
   PlatformFile? _pickedFile;
   int _pickedSize = 0; // PlatformFile.size was removed in file_picker v12
   bool _saving = false;
@@ -133,39 +116,6 @@ class _AddMaterialSheetState extends State<AddMaterialSheet> {
   final _nameCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   final _urlCtrl = TextEditingController();
-
-  // The colours follow the live theme, so the list is built on read (it is tiny).
-  List<_FileTypeOption> get _fileTypeOptions {
-    final c = context.colors;
-    return [
-    _FileTypeOption(
-      labelKey: 'material_type_image',
-      icon: Icons.image_rounded,
-      fileType: FileType.image,
-      color: c.success,
-    ),
-    _FileTypeOption(
-      labelKey: 'material_type_video',
-      icon: Icons.play_circle_rounded,
-      fileType: FileType.video,
-      color: c.primary,
-    ),
-    _FileTypeOption(
-      labelKey: 'pdf_document',
-      icon: Icons.description_rounded,
-      fileType: FileType.custom,
-      color: c.danger,
-    ),
-    // ANY other file: .py .java .txt .zip .csv ... (no extension filter).
-    // Add the translation key 'other_file' (e.g. "ملف آخر" / "Other file").
-    _FileTypeOption(
-      labelKey: 'other_file',
-      icon: Icons.insert_drive_file_rounded,
-      fileType: FileType.any,
-      color: c.textMedium,
-    ),
-  ];
-  }
 
   static const _documentExtensions = [
     'pdf',
@@ -191,31 +141,55 @@ class _AddMaterialSheetState extends State<AddMaterialSheet> {
   // ── File picker ────────────────────────────────────────────────────────────
 
   Future<void> _pickFile() async {
-    final opt = _fileTypeOptions[_fileTypeIdx];
+    final asked = widget.initialFileType;
+    final kind = asked != null ? _Pick.values[asked] : (kIsWeb ? _Pick.other : await _askKind());
+    if (kind == null || !mounted) return;
     // file_picker v12+: pickFile() returns PlatformFile? (null if cancelled).
     // Nothing is buffered here — mobile streams from disk via the background
     // upload queue (see _submit); on web the bytes are read in _submit.
     final f = await FilePicker.pickFile(
-      type: opt.fileType,
-      allowedExtensions: opt.fileType == FileType.custom
-          ? _documentExtensions
-          : null,
+      type: switch (kind) {
+        _Pick.image => FileType.image,
+        _Pick.video => FileType.video,
+        _Pick.document => FileType.custom,
+        _Pick.other => FileType.any,
+      },
+      allowedExtensions: kind == _Pick.document ? _documentExtensions : null,
     );
     if (f == null) return;
     final size = f.lengthSync() ?? await f.length() ?? 0;
-
-    if (mounted) {
-      setState(() {
-        _pickedFile = f;
-        _pickedSize = size;
-        final title = _prettifyFileName(f.name);
-        _nameCtrl.text=title;
-        _descCtrl.text = '${opt.fileType.name} about $title';
-        _fileError = null;
-      });
-      HapticFeedback.selectionClick();
-    }
+    if (!mounted) return;
+    setState(() {
+      _pickedFile = f;
+      _pickedSize = size;
+      _nameCtrl.text = _prettifyFileName(f.name);
+      _fileError = null;
+    });
+    HapticFeedback.selectionClick();
   }
+
+  /// Photos, videos and files live in different pickers on a phone.
+  Future<_Pick?> _askKind() => showAppSheet<_Pick>(
+        context,
+        (ctx) => T2Scope(
+          child: ClSheet(
+            title: t('ماذا تريد أن ترفع؟', 'What do you want to upload?'),
+            footer: const [],
+            children: [
+              for (final (i, (k, icon, label)) in [
+                (_Pick.document, Icons.description_outlined, t('مستند (PDF أو عرض تقديمي)', 'A document (PDF, slides)')),
+                (_Pick.video, Icons.videocam_outlined, t('فيديو', 'A video')),
+                (_Pick.image, Icons.image_outlined, t('صورة', 'An image')),
+                (_Pick.other, Icons.insert_drive_file_outlined, t('ملف آخر', 'Another file')),
+              ].indexed) ...[
+                if (i > 0) AppSpace.gapXs,
+                ClOptionCard(title: label, icon: icon, selected: false, onTap: () => Navigator.of(ctx).pop(k)),
+              ],
+            ],
+          ),
+        ),
+      );
+
   /// Turns a raw file name into a clean, human-friendly title.
   /// "lecture_03-intro_to_AI.final.pdf" -> "Lecture 03 Intro To AI Final"
   String _prettifyFileName(String fileName) {
@@ -300,7 +274,7 @@ class _AddMaterialSheetState extends State<AddMaterialSheet> {
     final prov = context.read<TeacherCourseScreenProvider>();
 
     if (_mode == 0) {
-      final isVideo = _fileTypeOptions[_fileTypeIdx].fileType == FileType.video;
+      final isVideo = _kindOf(_pickedFile!.name) == _Pick.video;
       // `path` is only valid on mobile / desktop; on web read the bytes.
       final path = kIsWeb ? null : _pickedFile!.path;
       Uint8List? bytes;
@@ -364,637 +338,202 @@ class _AddMaterialSheetState extends State<AddMaterialSheet> {
 
   bool get _isValid {
     if (_nameCtrl.text.trim().isEmpty) return false;
-    if (_mode == 0) return _pickedFile != null;
+    if (_mode == 0) return _pickedFile != null || widget.preview != null;
     return _urlCtrl.text.trim().isNotEmpty;
   }
 
-  // ── Build ──────────────────────────────────────────────────────────────────
-
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-
-    return PopScope(
-      canPop: !_saving,
-      child: Container(
-        constraints: widget.isWide
-            ? const BoxConstraints(maxHeight: 640)
-            : null,
-        decoration: widget.isWide
-            ? BoxDecoration(
-                color: context.colors.cardBg,
-                borderRadius: BorderRadius.circular(AppRadius.sheet),
-                boxShadow: AppElevation.of(context, 4),
-              )
-            : BoxDecoration(color: context.colors.cardBg, borderRadius: AppRadius.sheetTop),
-        child: Directionality(
-          textDirection: Helpers.pageDirection,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpace.lg,
-              widget.isWide ? AppSpace.lg : AppSpace.md,
-              AppSpace.lg,
-              AppSpace.lg + (widget.isWide ? 0 : bottomInset),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _Header(isWide: widget.isWide, saving: _saving),
-                  const SizedBox(height: AppSpace.lg),
-
-                  // Mode toggle (file / link)
-                  _ModeToggle(
-                    selected: _mode,
-                    onChanged: (v) {
-                      HapticFeedback.selectionClick();
-                      setState(() {
-                        _mode = v;
-                        _fileError = null;
-                        _urlError = null;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: AppSpace.md),
-
-                  if (_mode == 0) ...[
-                    _FileTypeSelector(
-                      options: _fileTypeOptions,
-                      selectedIndex: _fileTypeIdx,
-                      onChanged: (i) => setState(() {
-                        _fileTypeIdx = i;
-                        _pickedFile = null;
-                      }),
-                    ),
-                    const SizedBox(height: AppSpace.sm),
-                    _FilePickerZone(
-                      pickedFile: _pickedFile,
-                      pickedSize: _pickedSize,
-                      color: _fileTypeOptions[_fileTypeIdx].color,
-                      icon: _fileTypeOptions[_fileTypeIdx].icon,
-                      errorText: _fileError,
-                      onTap: _pickFile,
-                      onClear: _clearFile,
-                    ),
-                  ] else
-                    _PremiumField(
-                      controller: _urlCtrl,
-                      label: 'url_label'.tr,
-                      hint: 'link_url_hint'.tr,
-                      icon: Icons.link_rounded,
-                      errorText: _urlError,
-                      keyboardType: TextInputType.url,
-                      onChanged: (_) {
-                        if (_urlError != null) setState(() => _urlError = null);
-                      },
-                      trailing: TextButton(
-                        onPressed: _pasteUrl,
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-                          minimumSize: const Size(AppTouch.min, AppTouch.min),
-                          shape: RoundedRectangleBorder(borderRadius: AppRadius.chipAll),
-                        ),
-                        child: Text(
-                          'paste_url'.tr,
-                          style: AppType.label(context).copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: context.colors.blockAccentInk(context.colors.primary, context.colors.inputBg),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                  const SizedBox(height: AppSpace.md),
-                  _PremiumField(
-                    controller: _nameCtrl,
-                    label: 'name_label'.tr,
-                    hint: 'material_name_hint'.tr,
-                    icon: Icons.badge_outlined,
-                    errorText: _nameError,
-                    onChanged: (_) {
-                      if (_nameError != null) setState(() => _nameError = null);
-                    },
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                  _PremiumField(
-                    controller: _descCtrl,
-                    label: 'description_optional'.tr,
-                    hint: 'material_description_hint'.tr,
-                    icon: Icons.notes_rounded,
-                    maxLines: 3,
-                  ),
-
-                  if (_submitError != null) ...[
-                    const SizedBox(height: AppSpace.sm),
-                    _ErrorBanner(message: _submitError!),
-                  ],
-
-                  const SizedBox(height: AppSpace.sm),
-                  Row(children: [
-                    Icon(Icons.info_outline_rounded, size: AppIconSize.md, color: context.colors.textMedium),
-                    const SizedBox(width: AppSpace.xs),
-                    Expanded(child: Text('t1_cp_mat_bg'.tr, style: AppType.meta(context))),
-                  ]),
-                  const SizedBox(height: AppSpace.lg),
-
-                  _SubmitButton(
-                    saving: _saving,
-                    enabled: _isValid,
-                    onPressed: _submit,
-                  ),
+    final sessions = Provider.of<TeacherCourseScreenProvider?>(context, listen: false)?.sessions ?? const [];
+    final session = sessions.where((s) => s.id == widget.sessionId).map((s) => s.name).firstOrNull;
+    final picked = _pickedFile == null ? widget.preview : (name: _pickedFile!.name, size: _pickedSize);
+    return Directionality(
+      textDirection: Helpers.pageDirection,
+      child: T2Scope(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([_nameCtrl, _urlCtrl]),
+          builder: (context, _) => ClSheet(
+            title: 't1_cp_mat_title'.tr,
+            subtitle: session == null ? 't1_cp_mat_sub'.tr : '${'t1_cp_mat_sub'.tr}${t('، ', ', ')}$session',
+            fill: false,
+            busy: _saving,
+            footer: [
+              // faded while the form is incomplete; a tap still runs the checks, which say what is missing
+              AnimatedOpacity(
+                opacity: _isValid || _saving ? 1 : 0.5,
+                duration: AppMotion.of(context).fast,
+                child: AppButton.primary(
+                  key: const ValueKey('material.add'),
+                  label: 't1_cp_mat_add'.tr,
+                  icon: Icons.upload_rounded,
+                  size: AppButtonSize.lg,
+                  expand: true,
+                  busy: _saving,
+                  onPressed: _saving ? null : _submit,
+                ),
+              ),
+              AppButton.secondary(label: 't1_cp_cancel'.tr, size: AppButtonSize.lg, onPressed: _saving ? null : () => Navigator.pop(context)),
+            ],
+            children: [
+              AppTabs(
+                expand: true,
+                index: _mode,
+                onChanged: (v) {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    _mode = v;
+                    _fileError = null;
+                    _urlError = null;
+                  });
+                },
+                items: [
+                  AppTabItem('file_mode'.tr, icon: Icons.description_outlined),
+                  AppTabItem('link_mode'.tr, icon: Icons.link_rounded),
                 ],
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Header — title in the editorial face, subtitle, close button
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _Header extends StatelessWidget {
-  final bool isWide;
-  final bool saving;
-
-  const _Header({required this.isWide, required this.saving});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(header: true, child: Text('t1_cp_mat_title'.tr, style: AppType.pageTitle(context))),
-              const SizedBox(height: 2),
-              Text(
-                't1_cp_mat_sub'.tr,
-                style: AppType.meta(context),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+              AppSpace.gapMd,
+              if (_mode == 0)
+                _DropZone(picked: picked, errorText: _fileError, onTap: _pickFile, onClear: _clearFile)
+              else
+                ClField(
+                  controller: _urlCtrl,
+                  label: 'url_label'.tr,
+                  hint: 'link_url_hint'.tr,
+                  ltr: true,
+                  errorText: _urlError,
+                  keyboard: TextInputType.url,
+                  onChanged: (_) {
+                    if (_urlError != null) setState(() => _urlError = null);
+                  },
+                  suffix: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                    child: ClLink(label: 'paste_url'.tr, onPressed: _pasteUrl),
+                  ),
+                ),
+              AppSpace.gapMd,
+              ClField(
+                controller: _nameCtrl,
+                label: 'name_label'.tr,
+                hint: 'material_name_hint'.tr,
+                errorText: _nameError,
+                onChanged: (_) {
+                  if (_nameError != null) setState(() => _nameError = null);
+                },
               ),
+              AppSpace.gapMd,
+              ClField(
+                controller: _descCtrl,
+                label: t('الوصف', 'Description'),
+                note: 't1_cp_optional'.tr,
+                hint: t('مثال: راجعها قبل حصة الخميس', 'For example: read it before Thursday'),
+                minLines: 1,
+                maxLines: 3,
+              ),
+              if (_submitError != null) ...[
+                AppSpace.gapSm,
+                AppBanner(icon: Icons.error_outline_rounded, text: _submitError!, color: context.colors.danger),
+              ],
+              if (_mode == 0) ...[
+                AppSpace.gapSm,
+                Row(children: [
+                  Icon(Icons.info_outline_rounded, size: AppIconSize.sm, color: context.colors.textMedium),
+                  AppSpace.gapXs,
+                  Expanded(child: Text('t1_cp_mat_bg'.tr, style: AppType.meta(context))),
+                ]),
+              ],
             ],
           ),
         ),
-        IconButton(
-          onPressed: saving ? null : () => Navigator.pop(context),
-          constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-          style: IconButton.styleFrom(backgroundColor: c.inputBg),
-          icon: Icon(
-            Icons.close_rounded,
-            size: AppIconSize.md,
-            color: saving ? c.textLight.withValues(alpha: 0.4) : c.textMedium,
-          ),
-          tooltip: 'close'.tr,
-        ),
-      ],
+      ),
     );
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// File / Link mode toggle — the kit's pill track
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _ModeToggle extends StatelessWidget {
-  final int selected;
-  final ValueChanged<int> onChanged;
-
-  const _ModeToggle({required this.selected, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return AppTabs(
-      expand: true,
-      index: selected,
-      onChanged: onChanged,
-      items: [
-        AppTabItem('file_mode'.tr, icon: Icons.upload_file_rounded),
-        AppTabItem('link_mode'.tr, icon: Icons.link_rounded),
-      ],
-    );
-  }
+_Pick _kindOf(String name) {
+  final dot = name.lastIndexOf('.');
+  return switch (dot < 0 ? '' : name.substring(dot + 1).toLowerCase()) {
+    'mp4' || 'mov' || 'm4v' || 'mkv' || 'webm' || 'avi' || '3gp' || 'ts' || 'mpg' || 'mpeg' || 'wmv' || 'flv' => _Pick.video,
+    'png' || 'jpg' || 'jpeg' || 'gif' || 'webp' || 'heic' || 'heif' || 'bmp' || 'svg' => _Pick.image,
+    'pdf' || 'doc' || 'docx' || 'ppt' || 'pptx' || 'xls' || 'xlsx' || 'csv' || 'txt' => _Pick.document,
+    _ => _Pick.other,
+  };
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// File type selector (image / video / document): wells on the paper, the chosen one tinted with its type
-// ─────────────────────────────────────────────────────────────────────────────
+/// The dashed zone (`.co-drop`): a tap picks a file, the chosen one sits in it with a remove button.
+class _DropZone extends StatelessWidget {
+  const _DropZone({required this.picked, required this.onTap, required this.onClear, this.errorText});
 
-class _FileTypeSelector extends StatelessWidget {
-  final List<_FileTypeOption> options;
-  final int selectedIndex;
-  final ValueChanged<int> onChanged;
-
-  const _FileTypeSelector({
-    required this.options,
-    required this.selectedIndex,
-    required this.onChanged,
-  });
+  final ({String name, int size})? picked;
+  final String? errorText;
+  final VoidCallback onTap, onClear;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final motion = AppMotion.of(context);
-    return Row(
-      children: List.generate(options.length, (i) {
-        final opt = options[i];
-        final selected = i == selectedIndex;
-        final surface = selected ? Color.alphaBlend(opt.color.withValues(alpha: 0.14), c.cardBg) : c.inputBg;
-        final ink = selected ? c.blockAccentInk(opt.color, surface) : c.textMedium;
-        return Expanded(
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(end: i < options.length - 1 ? AppSpace.xs : 0),
-            child: Semantics(
-              button: true,
-              selected: selected,
-              child: AppPressScale(
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: AppRadius.cardAll,
-                    onTap: () => onChanged(i),
-                    child: AnimatedContainer(
-                      duration: motion.fast,
-                      curve: AppMotion.curve,
-                      constraints: const BoxConstraints(minHeight: AppTouch.primary + AppSpace.md),
-                      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.xxs),
-                      decoration: BoxDecoration(
-                        color: surface,
-                        borderRadius: AppRadius.cardAll,
-                        border: Border.all(
-                          color: selected ? opt.color : c.divider,
-                          width: selected ? AppBorder.strong : AppBorder.hairline,
-                        ),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(opt.icon, color: ink, size: AppIconSize.lg - 2),
-                          const SizedBox(height: AppSpace.xxs + 1),
-                          Text(
-                            opt.labelKey.tr,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: ink),
-                          ),
-                        ],
-                      ),
+    final kit = c.kit;
+    final set = AppAreaScope.of(context);
+    final p = picked;
+    final radius = BorderRadius.circular(AppRadius.tile);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      CustomPaint(
+        foregroundPainter: ClDashedEdge(color: errorText != null ? c.danger : Color.lerp(set.tint, set.mark, .35)!, radius: AppRadius.tile),
+        child: Material(
+          color: Color.lerp(c.cardBg, set.tint, .3),
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const ValueKey('material.pick'),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.lg - 2),
+              child: Column(children: [
+                Icon(Icons.file_upload_outlined, size: AppIconSize.xl, color: set.ink),
+                AppSpace.gapXs,
+                Text(p == null ? t('اضغط لاختيار الملف', 'Press to choose the file') : t('اضغط لاختيار ملف آخر', 'Press to choose another file'),
+                    textAlign: TextAlign.center, style: AppType.bodyStrong(context).copyWith(color: set.ink)),
+                const SizedBox(height: AppSpace.xxs),
+                Text(t('PDF، صور، فيديو، عروض تقديمية', 'PDF, images, video, slides'), textAlign: TextAlign.center, style: AppType.meta(context)),
+                if (p != null) ...[
+                  AppSpace.gapSm,
+                  Material(
+                    color: c.cardBg,
+                    borderRadius: AppRadius.controlAll,
+                    child: ClBoxRow(
+                      lead: switch (_kindOf(p.name)) {
+                        _Pick.video => ClLead(icon: Icons.videocam_outlined, tone: set.tone),
+                        _Pick.image => ClLead(icon: Icons.image_outlined, tone: kit.accent(AppAccent.mint)),
+                        _Pick.document => ClLead(icon: Icons.description_outlined, tone: kit.error),
+                        _Pick.other => ClLead(icon: Icons.insert_drive_file_outlined, tone: kit.accent(AppAccent.sky)),
+                      },
+                      title: p.name,
+                      subtitle: _humanFileSize(p.size),
+                      trailing: [
+                        ClBoxButton(key: const ValueKey('material.clear'), icon: Icons.close_rounded, tooltip: t('إزالة الملف', 'Remove the file'), onTap: onClear),
+                      ],
                     ),
                   ),
-                ),
-              ),
-            ),
-          ),
-        );
-      }),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Drop-zone / picked-file card
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _FilePickerZone extends StatelessWidget {
-  final PlatformFile? pickedFile;
-  final int pickedSize;
-  final Color color;
-  final IconData icon;
-  final String? errorText;
-  final VoidCallback onTap;
-  final VoidCallback onClear;
-
-  const _FilePickerZone({
-    required this.pickedFile,
-    required this.pickedSize,
-    required this.color,
-    required this.icon,
-    required this.onTap,
-    required this.onClear,
-    this.errorText,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final picked = pickedFile != null;
-    final borderColor = errorText != null
-        ? c.danger
-        : (picked ? color : Color.lerp(c.divider, c.textLight, 0.5)!);
-    final well = Color.alphaBlend(color.withValues(alpha: 0.12), c.cardBg);
-
-    Widget content;
-    if (picked) {
-      content = Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.xxs, AppSpace.sm),
-        child: Row(
-          children: [
-            Container(
-              width: AppSpace.xl + AppSpace.xs,
-              height: AppSpace.xl + AppSpace.xs,
-              decoration: BoxDecoration(color: well, borderRadius: AppRadius.chipAll),
-              child: Icon(icon, color: c.blockAccentInk(color, well), size: AppIconSize.md),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    pickedFile!.name,
-                    style: AppType.row(context).copyWith(fontWeight: FontWeight.w600),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _humanFileSize(pickedSize),
-                    textDirection: TextDirection.ltr,
-                    style: AppType.meta(context).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-                  ),
                 ],
-              ),
-            ),
-            IconButton(
-              onPressed: onTap,
-              tooltip: 'tap_to_pick_file'.tr,
-              constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-              icon: Icon(Icons.autorenew_rounded, size: AppIconSize.md - 2, color: c.blockAccentInk(c.primary, c.cardBg)),
-            ),
-            IconButton(
-              onPressed: onClear,
-              tooltip: 'close'.tr,
-              constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-              icon: Icon(Icons.close_rounded, size: AppIconSize.md - 2, color: c.textMedium),
-            ),
-          ],
-        ),
-      );
-    } else {
-      content = Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
-        child: Column(
-          children: [
-            Container(
-              width: AppSpace.xxl - AppSpace.xxs,
-              height: AppSpace.xxl - AppSpace.xxs,
-              decoration: BoxDecoration(color: c.cardBg, shape: BoxShape.circle),
-              child: Icon(Icons.cloud_upload_outlined, size: AppIconSize.lg - 2, color: c.blockAccentInk(c.primary, c.cardBg)),
-            ),
-            const SizedBox(height: AppSpace.xs),
-            Text('tap_to_pick_file'.tr, style: AppType.bodyStrong(context).copyWith(color: c.textMedium)),
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          button: !picked,
-          child: GestureDetector(
-            onTap: picked ? null : onTap,
-            child: CustomPaint(
-              painter: picked
-                  ? null
-                  : _DashedRRectPainter(
-                color: borderColor,
-                radius: AppRadius.card,
-              ),
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: picked ? Color.alphaBlend(color.withValues(alpha: 0.05), c.cardBg) : c.inputBg,
-                  borderRadius: AppRadius.cardAll,
-                  border: picked ? Border.all(color: borderColor, width: AppBorder.hairline) : null,
-                ),
-                child: content,
-              ),
+              ]),
             ),
           ),
         ),
-        if (errorText != null) ...[
-          const SizedBox(height: AppSpace.xs - 2),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs),
-            child: Text(errorText!, style: AppType.meta(context).copyWith(color: c.danger)),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Lightweight dashed rounded-rect border, drawn without any extra package.
-class _DashedRRectPainter extends CustomPainter {
-  final Color color;
-  final double radius;
-  final double strokeWidth = AppBorder.strong;
-  final double dashLength = 6;
-  final double gapLength = 5;
-
-  _DashedRRectPainter({
-    required this.color,
-    required this.radius,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = strokeWidth
-      ..style = PaintingStyle.stroke;
-
-    final rrect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(
-        strokeWidth / 2,
-        strokeWidth / 2,
-        size.width - strokeWidth,
-        size.height - strokeWidth,
       ),
-      Radius.circular(radius),
-    );
-    final basePath = Path()..addRRect(rrect);
-    final dashedPath = Path();
-
-    for (final metric in basePath.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final next = (distance + dashLength).clamp(0.0, metric.length);
-        dashedPath.addPath(metric.extractPath(distance, next), Offset.zero);
-        distance = next + gapLength;
-      }
-    }
-    canvas.drawPath(dashedPath, paint);
+      if (errorText != null)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs, top: AppSpace.xxs),
+          child: Text(errorText!, style: AppType.meta(context).copyWith(color: c.danger)),
+        ),
+    ]);
   }
-
-  @override
-  bool shouldRepaint(covariant _DashedRRectPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.radius != radius;
 }
 
 String _humanFileSize(int bytes) {
-  if (bytes <= 0) return '0 KB';
-  const units = ['B', 'KB', 'MB', 'GB'];
+  final units = t('بايت|ك.ب|م.ب|ج.ب', 'B|KB|MB|GB').split('|');
   var i = 0;
-  double size = bytes.toDouble();
+  var size = bytes < 0 ? 0.0 : bytes.toDouble();
   while (size >= 1024 && i < units.length - 1) {
     size /= 1024;
     i++;
   }
-  final decimals = (i == 0 || size >= 10) ? 0 : 1;
-  return '${size.toStringAsFixed(decimals)} ${units[i]}';
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Text field: the kit's label above a warm well
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _PremiumField extends StatelessWidget {
-  final TextEditingController controller;
-  final String label;
-  final String? hint;
-  final IconData icon;
-  final String? errorText;
-  final int maxLines;
-  final TextInputType? keyboardType;
-  final ValueChanged<String>? onChanged;
-  final Widget? trailing;
-
-  const _PremiumField({
-    required this.controller,
-    required this.label,
-    required this.icon,
-    this.hint,
-    this.errorText,
-    this.maxLines = 1,
-    this.keyboardType,
-    this.onChanged,
-    this.trailing,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppFieldLabel(label),
-        TextField(
-          controller: controller,
-          maxLines: maxLines,
-          keyboardType: keyboardType,
-          onChanged: onChanged,
-          style: appFieldTextStyle(context),
-          decoration: appFieldDecoration(context, hint: hint, icon: icon, suffix: trailing, errorText: errorText),
-        ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Submit button — the sheet's one primary action
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _SubmitButton extends StatelessWidget {
-  final bool saving;
-  final bool enabled;
-  final VoidCallback onPressed;
-
-  /// Below this width Cancel and Add stack (the two large buttons need about 300 px side by side at 1.3× text).
-  static const double _stackBelow = 340;
-
-  const _SubmitButton({
-    required this.saving,
-    required this.enabled,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // a faded look while the form is incomplete; a tap still runs [onPressed] so its checks explain what is missing
-    return AnimatedOpacity(
-      opacity: enabled || saving ? 1 : 0.5,
-      duration: AppMotion.of(context).fast,
-      child: LayoutBuilder(builder: (context, box) {
-        Widget cancel({bool expand = false}) => AppButton.secondary(
-              label: 't1_cp_cancel'.tr,
-              size: AppButtonSize.lg,
-              expand: expand,
-              onPressed: saving ? null : () => Navigator.pop(context),
-            );
-        final add = AppButton.primary(
-          label: 't1_cp_mat_add'.tr,
-          icon: Icons.upload_rounded,
-          size: AppButtonSize.lg,
-          expand: true,
-          busy: saving,
-          onPressed: saving ? null : onPressed,
-        );
-        // a narrow phone (or large text) stacks them: the primary on top, Cancel under it
-        if (box.maxWidth < _stackBelow) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [add, AppSpace.gapXs, cancel(expand: true)]);
-        }
-        return Row(children: [cancel(), const SizedBox(width: AppSpace.sm), Expanded(child: add)]);
-      }),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Inline error banner (submit failures)
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _ErrorBanner extends StatelessWidget {
-  final String message;
-
-  const _ErrorBanner({required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final tint = Color.alphaBlend(c.dangerTint, c.cardBg);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm - 2),
-      decoration: BoxDecoration(
-        color: tint,
-        borderRadius: AppRadius.controlAll,
-        border: Border.all(color: c.danger.withValues(alpha: 0.3), width: AppBorder.hairline),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.error_outline_rounded, size: AppIconSize.sm, color: c.blockAccentInk(c.danger, tint)),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(child: Text(message, style: AppType.label(context).copyWith(color: c.blockAccentInk(c.danger, tint)))),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Data class
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _FileTypeOption {
-  final String labelKey;
-  final IconData icon;
-  final FileType fileType;
-  final Color color;
-
-  const _FileTypeOption({
-    required this.labelKey,
-    required this.icon,
-    required this.fileType,
-    required this.color,
-  });
+  return '${appNumber(size, decimals: i == 0 || size >= 10 ? 0 : 1)} ${units[i]}';
 }

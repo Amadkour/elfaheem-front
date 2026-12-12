@@ -812,10 +812,19 @@ class TeacherCourseScreenProvider extends BaseProvider {
       bool liveNow,
       ) async {
     final MyAuthProvider provider = context.read<MyAuthProvider>();
+    final s = _sessions.where((x) => x.id == sessionId).firstOrNull;
+    final starts = s?.scheduledAt;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => deferredPreJoin(
           args: JoinArgs(
+            sessionName: s?.name,
+            startsAt: starts,
+            endsAt: starts == null || s!.durationMinutes <= 0 ? null : starts.add(Duration(minutes: s.durationMinutes)),
+            classLine: switch ((AppConfig.lang == 'ar' ? course.titleAr : course.titleEn) ?? course.titleAr ?? '') {
+              final String name when name.isNotEmpty && course.id == courseId => name,
+              _ => null,
+            },
             isTeacher: provider.isTeacher,
             userId: provider.currentUser?.id ?? -1,
             userName: provider.currentUser?.name ?? '--',

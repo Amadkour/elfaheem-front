@@ -4,16 +4,20 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/courses/teacher/component/number_pair.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_rules.dart' show clParseInt;
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/utils/helpers.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
-import 'package:flutter_education_app/features/sessions/session_track_tabs.dart';
 
 /// Opens the Add/Edit Lesson UI: the app's sheet (a bottom sheet on phones, the side panel on wide windows).
 Future<void> showSessionFormSheet(
     BuildContext context, {
       TeacherSessionItem? existing,
+      TeacherSessionItem? draft,
       bool? openLive,
     }) async {
   final provider = context.read<TeacherCourseScreenProvider>();
@@ -21,19 +25,23 @@ Future<void> showSessionFormSheet(
     context, mode: AppSheetMode.side,
     builder: (_) => ChangeNotifierProvider.value(
       value: provider,
-      child: SessionFormSheet(existing: existing, provider: provider, openLive: openLive),
+      child: SessionFormSheet(existing: existing, draft: draft, provider: provider, openLive: openLive),
     ),
   );
 }
 
 class SessionFormSheet extends StatefulWidget {
   final TeacherSessionItem? existing;
+
+  /// A new session that starts from these values.
+  final TeacherSessionItem? draft;
   final TeacherCourseScreenProvider provider;
   final bool? openLive;
 
   const SessionFormSheet({
     super.key,
     this.existing,
+    this.draft,
     required this.provider,
     this.openLive,
   });
@@ -45,8 +53,8 @@ class SessionFormSheet extends StatefulWidget {
 class _SessionFormSheetState extends State<SessionFormSheet> {
   final _nameCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
-  final _durCtrl = TextEditingController(text: '60');
-  final _orderCtrl = TextEditingController(text: '0');
+  final _durCtrl = TextEditingController(text: appDigits('60'));
+  late int _order; // 1-based, the server's is 0-based
   String _type = 'pre-recorded';
   String _track = 'lecture';   // lecture (teacher) · section (assistant)
   bool _recordEnabled = false; // live sessions: "Record this session" (off until the host turns it on, D-1503)
@@ -60,8 +68,11 @@ class _SessionFormSheetState extends State<SessionFormSheet> {
   @override
   void initState() {
     super.initState();
-    final s = widget.existing;
+    final s = widget.existing ?? widget.draft;
+    // a new session goes to the end of the list
+    _order = (s?.order ?? widget.provider.sessions.length) + 1;
     if (s != null) {
+      if (s.durationMinutes > 0) _durCtrl.text = appNumber(s.durationMinutes);
       _nameCtrl.text = s.name;
       _descCtrl.text = s.description ?? '';
       _type = s.type ?? 'pre-recorded';
@@ -76,7 +87,6 @@ class _SessionFormSheetState extends State<SessionFormSheet> {
     _nameCtrl.dispose();
     _descCtrl.dispose();
     _durCtrl.dispose();
-    _orderCtrl.dispose();
     super.dispose();
   }
 
@@ -131,13 +141,6 @@ class _SessionFormSheetState extends State<SessionFormSheet> {
 
     if (nameError != null || dateError != null) {
       HapticFeedback.selectionClick();
-      // The date field lives inside the collapsible "session details"
-      // section. If that's what's blocking submission, open the section so
-      // the error is actually visible instead of silently failing.
-      final detailsProvider = context.read<TeacherCourseScreenProvider>();
-      if (dateError != null && !detailsProvider.openCourseDetails) {
-        detailsProvider.onToggleOpenDetails();
-      }
       return;
     }
 
@@ -152,8 +155,8 @@ class _SessionFormSheetState extends State<SessionFormSheet> {
             : _descCtrl.text.trim(),
         type: _type,
         scheduledAt: _scheduled?.toUtc().toIso8601String(),
-        durationMinutes: int.tryParse(_durCtrl.text),
-        order: int.tryParse(_orderCtrl.text),
+        durationMinutes: clParseInt(_durCtrl.text),
+        order: _order - 1,
         track: _track,
         recordEnabled: _type == 'live' ? _recordEnabled : null,
       );
@@ -166,8 +169,8 @@ class _SessionFormSheetState extends State<SessionFormSheet> {
             ? null
             : _descCtrl.text.trim(),
         scheduledAt: _scheduled?.toUtc().toIso8601String(),
-        durationMinutes: int.tryParse(_durCtrl.text) ?? 60,
-        order: int.tryParse(_orderCtrl.text) ?? 0,
+        durationMinutes: clParseInt(_durCtrl.text) ?? 60,
+        order: _order - 1,
         track: _track,
         recordEnabled: _type == 'live' ? _recordEnabled : null,
       );
@@ -194,327 +197,141 @@ class _SessionFormSheetState extends State<SessionFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    // watch (not widget.provider) — this is what makes the sheet rebuild
-    // when onToggleOpenDetails()/notifyListeners() fires. Reading the plain
-    // field off widget.provider never triggers a rebuild on its own, which
-    // is why the details section previously appeared stuck closed.
-    final liveProvider = context.watch<TeacherCourseScreenProvider>();
-    final loading = liveProvider.submitLoading;
-
-    final c = context.colors;
-    // every field is open (Tea1Course "new session"): name · description · type · when · length · record, a footer
-    // with Cancel and the one filled button pinned under the scroll
-    return PopScope(
-      canPop: !loading,
-      child: Directionality(
-        textDirection: Helpers.pageDirection,
-        child: LayoutBuilder(builder: (context, box) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.lg, AppSpace.md),
-              child: _Header(isEdit: _isEdit, loading: loading),
+    final loading = context.watch<TeacherCourseScreenProvider>().submitLoading;
+    final live = _type == 'live';
+    return Directionality(
+      textDirection: Helpers.pageDirection,
+      child: T2Scope(
+        child: ClSheet(
+          title: _isEdit ? 't1_cp_sf_edit'.tr : 't1_cp_sf_title'.tr,
+          subtitle: _isEdit ? 'edit_session_subtitle'.tr : 't1_cp_sf_sub'.tr,
+          busy: loading,
+          footer: [
+            AppButton.primary(
+              label: _isEdit ? 'save_changes'.tr : 't1_cp_sf_add'.tr,
+              icon: _isEdit ? Icons.check_rounded : Icons.add_rounded,
+              size: AppButtonSize.lg,
+              expand: true,
+              busy: loading,
+              onPressed: _submit,
             ),
-            Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
-            // the sheet's own height bounds the scroll; with none (a bare page) the fields just lay out
-            _MaybeFlexible(
-              bounded: box.hasBoundedHeight,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.lg, AppSpace.md),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppField(
-                      controller: _nameCtrl,
-                      label: 't1_cp_sf_name'.tr,
-                      required: true,
-                      errorText: _nameError,
-                      onChanged: (_) {
-                        if (_nameError != null) setState(() => _nameError = null);
-                      },
-                    ),
-                    const SizedBox(height: AppSpace.md),
-                    AppField(
-                      controller: _descCtrl,
-                      label: '${'t1_cp_sf_desc'.tr} · ${'t1_cp_optional'.tr}',
-                      maxLines: 3,
-                    ),
-                    const SizedBox(height: AppSpace.md),
-                    SessionTrackTabs(
-                      value: _track,
-                      showAll: false,
-                      onChanged: (v) => setState(() => _track = v),
-                    ),
-                    const SizedBox(height: AppSpace.md),
-                    _TypeSelector(
-                      selected: _type,
-                      onChanged: (t) {
-                        HapticFeedback.selectionClick();
-                        setState(() {
-                          _type = t;
-                          if (t != 'live') _dateError = null;
-                        });
-                      },
-                    ),
-                    if (_type == 'live') ...[
-                      const SizedBox(height: AppSpace.md),
-                      AppFieldLabel('t1_cp_sf_when'.tr),
-                      _LiveDateTimePicker(
-                        scheduled: _scheduled,
-                        errorText: _dateError,
-                        onTap: _pickDateTime,
-                      ),
-                    ],
-                    const SizedBox(height: AppSpace.md),
-                    NumberPair(
-                      first: AppNumberField(
-                        controller: _durCtrl,
-                        label: 't1_cp_sf_duration'.tr,
-                        min: 1,
-                        step: 5,
-                      ),
-                      second: AppNumberField(
-                        controller: _orderCtrl,
-                        label: 'order_label'.tr,
-                        min: 0,
-                      ),
-                    ),
-                    if (_type == 'live') ...[
-                      const SizedBox(height: AppSpace.md),
-                      AppCard(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-                        child: AppSwitchTile(
-                          title: 't1_cp_sf_rec_title'.tr,
-                          subtitle: 't1_cp_sf_rec_sub'.tr,
-                          value: _recordEnabled,
-                          dense: true,
-                          padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-                          onChanged: (v) {
-                            HapticFeedback.selectionClick();
-                            setState(() => _recordEnabled = v);
-                          },
-                        ),
-                      ),
-                    ],
-                  ],
+            AppButton.secondary(label: 't1_cp_cancel'.tr, size: AppButtonSize.lg, onPressed: loading ? null : () => Navigator.of(context).pop()),
+          ],
+          children: [
+            ClField(
+              controller: _nameCtrl,
+              label: 't1_cp_sf_name'.tr,
+              errorText: _nameError,
+              onChanged: (_) {
+                if (_nameError != null) setState(() => _nameError = null);
+              },
+            ),
+            AppSpace.gapMd,
+            ClField(controller: _descCtrl, label: 't1_cp_sf_desc'.tr, note: 't1_cp_optional'.tr, minLines: 2, maxLines: 5),
+            AppSpace.gapMd,
+            ClLabel('t1_cp_sf_type'.tr),
+            AppTabs(
+              expand: true,
+              index: live ? 0 : 1,
+              items: [AppTabItem('live_type'.tr, icon: Icons.sensors_rounded), AppTabItem('t1_cp_sf_prerec'.tr)],
+              onChanged: (i) {
+                HapticFeedback.selectionClick();
+                setState(() {
+                  _type = i == 0 ? 'live' : 'pre-recorded';
+                  if (i != 0) _dateError = null;
+                });
+              },
+            ),
+            AppSpace.gapMd,
+            LayoutBuilder(builder: (context, box) {
+              final length = ClField(
+                controller: _durCtrl,
+                label: 't1_cp_sf_duration'.tr,
+                keyboard: TextInputType.number,
+              );
+              if (!live) return length;
+              final when = _WhenField(scheduled: _scheduled, errorText: _dateError, onTap: _pickDateTime);
+              if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 380) {
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [when, AppSpace.gapMd, length]);
+              }
+              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: when), AppSpace.gapSm, Expanded(child: length)]);
+            }),
+            if (live) ...[
+              AppSpace.gapMd,
+              ClSettingsBox(children: [
+                ClToggleRow(
+                  key: const ValueKey('session_form.record'),
+                  title: 't1_cp_sf_rec_title'.tr,
+                  subtitle: 't1_cp_sf_rec_sub'.tr,
+                  value: _recordEnabled,
+                  onChanged: (v) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _recordEnabled = v);
+                  },
                 ),
+              ]),
+            ],
+            AppSpace.gapXs,
+            ClSettingRow(
+              title: 'order_label'.tr,
+              subtitle: t('مكانها في قائمة الحصص', 'Its place in the list of sessions'),
+              trailing: ClStepper(
+                key: const ValueKey('session_form.order'),
+                value: _order,
+                min: 1,
+                text: appNumber(_order),
+                label: 'order_label'.tr,
+                onChanged: (v) => setState(() => _order = v),
               ),
             ),
-            Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.md),
-              child: LayoutBuilder(builder: (context, fb) {
-                final cancel = AppButton.secondary(
-                  label: 't1_cp_cancel'.tr,
-                  size: AppButtonSize.lg,
-                  expand: fb.maxWidth < _kFooterStackW,
-                  onPressed: loading ? null : () => Navigator.of(context).pop(),
-                );
-                final save = AppButton.primary(
-                  label: _isEdit ? 'save_changes'.tr : 't1_cp_sf_add'.tr,
-                  icon: _isEdit ? Icons.check_rounded : Icons.add_rounded,
-                  size: AppButtonSize.lg,
-                  expand: true,
-                  busy: loading,
-                  onPressed: _submit,
-                );
-                // a narrow sheet (or a large text size) stacks them: the one filled button first
-                if (fb.maxWidth < _kFooterStackW) {
-                  return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    save,
-                    const SizedBox(height: AppSpace.xs),
-                    cancel,
-                  ]);
-                }
-                return Row(children: [cancel, const SizedBox(width: AppSpace.sm), Expanded(child: save)]);
-              }),
+            ClLabel(t('تظهر ضمن', 'Listed under')),
+            AppTabs(
+              expand: true,
+              index: _track == 'section' ? 1 : 0,
+              items: [AppTabItem(t('المحاضرات', 'Lectures')), AppTabItem(t('السكاشن', 'Sections'))],
+              onChanged: (i) => setState(() => _track = i == 1 ? 'section' : 'lecture'),
             ),
           ],
-        )),
+        ),
       ),
     );
   }
 }
 
-/// Below this width the footer's two buttons stack.
-const double _kFooterStackW = 330;
+/// When a live session starts: drawn as the fields beside it, a tap opens the date then the time.
+class _WhenField extends StatelessWidget {
+  const _WhenField({required this.scheduled, required this.onTap, this.errorText});
 
-/// [Flexible] when the parent column has a bounded height, the child as it is otherwise.
-class _MaybeFlexible extends StatelessWidget {
-  const _MaybeFlexible({required this.bounded, required this.child});
-
-  final bool bounded;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => bounded ? Flexible(child: child) : child;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Header — the editorial title, one line of direction, the close button
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _Header extends StatelessWidget {
-  final bool isEdit;
-  final bool loading;
-
-  const _Header({required this.isEdit, required this.loading});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  isEdit ? 't1_cp_sf_edit'.tr : 't1_cp_sf_title'.tr,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.pageTitle(context),
-                ),
-              ),
-              const SizedBox(height: AppSpace.xxs),
-              Text(
-                isEdit ? 'edit_session_subtitle'.tr : 't1_cp_sf_sub'.tr,
-                style: AppType.meta(context),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: AppSpace.xs),
-        IconButton(
-          onPressed: loading ? null : () => Navigator.of(context).pop(),
-          tooltip: 'close'.tr,
-          constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-          style: IconButton.styleFrom(backgroundColor: c.inputBg, disabledBackgroundColor: c.inputBg),
-          icon: Icon(
-            Icons.close_rounded,
-            size: AppIconSize.md,
-            color: loading ? c.textLight : c.textMedium,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Live date/time picker — a well like the fields around it
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _LiveDateTimePicker extends StatelessWidget {
   final DateTime? scheduled;
   final String? errorText;
   final VoidCallback onTap;
 
-  const _LiveDateTimePicker({
-    required this.scheduled,
-    required this.onTap,
-    this.errorText,
-  });
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final picked = scheduled != null;
-    final hasError = errorText != null;
-    final radius = AppRadius.controlAll;
-    final border = hasError ? c.danger : c.divider;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Material(
-          color: c.inputBg,
-          shape: RoundedRectangleBorder(
-            borderRadius: radius,
-            side: BorderSide(color: border, width: hasError ? AppBorder.strong : AppBorder.hairline),
-          ),
-          child: InkWell(
-            borderRadius: radius,
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppTouch.min),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-                child: Row(children: [
-                  Expanded(
-                    child: Text(
-                      picked
-                          ? '${scheduled!.day.toString().padLeft(2, '0')}/${scheduled!.month.toString().padLeft(2, '0')}/${scheduled!.year}  ${AppTime.clockMinutes(scheduled!.hour * 60 + scheduled!.minute)}'
-                          : 'pick_live_datetime'.tr,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: appFieldTextStyle(context).copyWith(
-                        color: picked ? c.textDark : c.textLight,
-                        fontWeight: picked ? FontWeight.w500 : FontWeight.w400,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpace.xs),
-                  Icon(
-                    picked ? Icons.check_circle_rounded : Icons.event_rounded,
-                    color: picked ? c.success : c.textLight,
-                    size: AppIconSize.md,
-                  ),
-                ]),
-              ),
-            ),
+    final s = scheduled;
+    final text = s == null
+        ? 'pick_live_datetime'.tr
+        : '${AppTime.wall(s, pattern: 'EEEE d MMMM')}${t('، ', ', ')}${AppTime.clockMinutes(s.hour * 60 + s.minute)}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ClLabel('t1_cp_sf_when'.tr),
+      Semantics(
+        button: true,
+        label: 't1_cp_sf_when'.tr,
+        child: InkWell(
+          key: const ValueKey('session_form.when'),
+          borderRadius: AppRadius.controlAll,
+          onTap: onTap,
+          child: InputDecorator(
+            decoration: appFieldDecoration(context,
+                errorText: errorText, suffix: Icon(Icons.calendar_today_rounded, size: AppIconSize.sm + 2, color: c.textDark)),
+            child: Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: appFieldTextStyle(context).copyWith(color: s == null ? c.textLight : c.textDark)),
           ),
         ),
-        if (hasError)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: AppSpace.md, top: AppSpace.xs),
-            child: Text(
-              errorText!,
-              style: AppType.meta(context).copyWith(color: c.danger, fontWeight: FontWeight.w500),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Type selector (Live / Pre-recorded) — the kit's pill track
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _TypeSelector extends StatelessWidget {
-  final String selected;
-  final ValueChanged<String> onChanged;
-
-  const _TypeSelector({required this.selected, required this.onChanged});
-
-  static const _values = ['live', 'pre-recorded'];
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppFieldLabel('t1_cp_sf_type'.tr),
-        AppTabs(
-          expand: true,
-          index: selected == 'live' ? 0 : 1,
-          items: [
-            AppTabItem('live_type'.tr, icon: Icons.live_tv_rounded),
-            AppTabItem('t1_cp_sf_prerec'.tr, icon: Icons.play_circle_outline_rounded),
-          ],
-          onChanged: (i) {
-            onChanged(_values[i]);
-          },
-        ),
-      ],
-    );
+      ),
+    ]);
   }
 }

@@ -48,6 +48,8 @@ bool packagesReviewOff() => AppConfig.disableList.contains(kPackagesReviewFeatur
 /// What to show for a failed teacher / package call (every code is in apiErrorText).
 String teachersErrorText(Object e) {
   if (e is TimeoutException) return ApiMessages.timeout;
+  // a seat held again and again without paying (B8): the page shows it with the time left (PackageView.holdUntil)
+  if (teachersErrorCode(e) == 'seat_hold_limit') return 'u6_limit_body'.tr;
   return apiErrorText(ApiException.from(e));
 }
 
@@ -124,6 +126,13 @@ class TeachersApi {
       TeacherListPage.fromJson(await _api.get('/api/v1/teachers', queryParams: f.toQuery(page: page, size: size)));
 
   Future<TeacherProfile> teacher(int userId) async => TeacherProfile.fromJson(await _api.get('/api/v1/teachers/$userId'));
+
+  /// PUT / DELETE /teachers/{id}/favorite (students only).
+  Future<bool> setFavorite(int userId, bool on) async {
+    final path = '/api/v1/teachers/$userId/favorite';
+    final r = on ? await _api.put(path) : await _api.delete(path);
+    return r is Map ? r['is_favorite'] == true : on;
+  }
 
   Future<List<MyTeacher>> myTeachers() async => myTeachersFromJson(await _api.get('/api/v1/me/teachers'));
 

@@ -3,13 +3,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show authoringError;
 import 'package:flutter_education_app/features/exams/exam_grading.dart';
 import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart';
-import 'package:flutter_education_app/features/exams/exam_page_width.dart';
+import 'hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// The list body (plain values for the layout harness): rows, an empty state, "load more".
 class GradeLogBody extends StatelessWidget {
@@ -38,14 +38,14 @@ class GradeLogBody extends StatelessWidget {
           child: Center(
             child: loadingMore
                 ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
-                : OutlinedButton(key: const ValueKey('gradeLog.more'), onPressed: onMore, child: Text(t('عرض الأقدم', 'Show older'))),
+                : AppButton.secondary(key: const ValueKey('gradeLog.more'), label: t('عرض الأقدم', 'Show older'), onPressed: onMore),
           ),
         ),
     ]);
   }
 }
 
-class ExamGradeLogScreen extends StatefulWidget {
+class ExamGradeLogScreen extends StatelessWidget {
   const ExamGradeLogScreen({super.key, required this.examId, required this.examTitle, this.attemptId, this.questionId, this.attemptNames = const {}});
   final int examId;
   final String examTitle;
@@ -58,13 +58,22 @@ class ExamGradeLogScreen extends StatefulWidget {
   final Map<int, String> attemptNames;
 
   @override
-  State<ExamGradeLogScreen> createState() => _ExamGradeLogScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _ExamGradeLogPage(this));
 }
 
-class _ExamGradeLogScreenState extends State<ExamGradeLogScreen> {
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ExamGradeLogPage extends StatefulWidget {
+  const _ExamGradeLogPage(this.page);
+  final ExamGradeLogScreen page;
+
+  @override
+  State<_ExamGradeLogPage> createState() => _ExamGradeLogScreenState();
+}
+
+class _ExamGradeLogScreenState extends State<_ExamGradeLogPage> {
   final _api = ExamGradingApi();
   final _question = TextEditingController();
-  late int? _attempt = widget.attemptId;
+  late int? _attempt = widget.page.attemptId;
   int? _questionId;
   final List<GradeLogEntry> _items = [];
   int? _next;
@@ -75,7 +84,7 @@ class _ExamGradeLogScreenState extends State<ExamGradeLogScreen> {
   @override
   void initState() {
     super.initState();
-    _questionId = widget.questionId;
+    _questionId = widget.page.questionId;
     if (_questionId != null) _question.text = '$_questionId';
     _load();
   }
@@ -88,7 +97,7 @@ class _ExamGradeLogScreenState extends State<ExamGradeLogScreen> {
 
   Future<void> _load({bool more = false}) async {
     if (more) setState(() => _more = true);
-    final r = await _api.gradeLog(widget.examId, attemptId: _attempt, questionId: _questionId, beforeId: more ? _next : null);
+    final r = await _api.gradeLog(widget.page.examId, attemptId: _attempt, questionId: _questionId, beforeId: more ? _next : null);
     if (!mounted) return;
     setState(() {
       _more = false;
@@ -115,42 +124,49 @@ class _ExamGradeLogScreenState extends State<ExamGradeLogScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final names = widget.attemptNames;
+    final names = widget.page.attemptNames;
     final choices = names.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
-    return BasePage(
-      key: const ValueKey('exam.gradeLog'),
-      appBar: AppHeader(title: t('سجل الدرجات', 'Grade log')),
-      child: AppRefresh(
-        onRefresh: _load,
-        child: ExamPageWidth(width: AppWidth.content, builder: (side) => ListView(padding: EdgeInsets.fromLTRB(side, 8, side, 32), children: [
-          AppHero(title: widget.examTitle, subtitle: t('كل تغيير في درجة مسجَّل: من، ومتى، ولماذا', 'Every change to a mark is recorded: who, when and why'), icon: Icons.history_rounded),
-          const SizedBox(height: 4),
-          if (choices.isNotEmpty)
-            AppDropdown<int?>(
-              key: const ValueKey('gradeLog.student'),
-              value: _attempt,
-              decoration: InputDecoration(labelText: t('الطالب', 'Student')),
-              items: [
-                DropdownMenuItem<int?>(value: null, child: Text(t('كل الطلاب', 'All students'))),
-                for (final e in choices) DropdownMenuItem<int?>(value: e.key, child: Text(e.value, maxLines: 1, overflow: TextOverflow.ellipsis)),
-              ],
-              onChanged: (v) { _attempt = v; _load(); },
-            ),
-          const SizedBox(height: 10),
-          AppField(
-              key: const ValueKey('gradeLog.question'),
-              controller: _question,
-              label: t('رقم السؤال (اختياري)', 'Question number (optional)'),
-              keyboard: TextInputType.number,
-              ltr: true,
-              onSubmitted: _setQuestion,
-              onChanged: (v) { if (v.trim().isEmpty && _questionId != null) _setQuestion(''); }),
-          const SizedBox(height: 12),
-          if (_error != null) AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
-          if (!_loaded) const AppListSkeleton(items: 4),
-          if (_loaded) GradeLogBody(items: _items, names: names, hasMore: _next != null, loadingMore: _more, onMore: () => _load(more: true)),
-        ])),
-      ),
+    return TeaPage(
+      pageKey: const ValueKey('exam.gradeLog'),
+      bar: t('سجل الدرجات', 'Grade log'),
+      kicker: t('سجل الدرجات', 'Grade log'),
+      title: widget.page.examTitle,
+      subtitle: t('كل تغيير في درجة مسجَّل: من، ومتى، ولماذا', 'Every change to a mark is recorded: who, when and why'),
+      width: AppWidth.content,
+      onRefresh: _load,
+      children: [
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            if (choices.isNotEmpty) ...[
+              AppDropdown<int?>(
+                key: const ValueKey('gradeLog.student'),
+                value: _attempt,
+                decoration: InputDecoration(labelText: t('الطالب', 'Student')),
+                items: [
+                  DropdownMenuItem<int?>(value: null, child: Text(t('كل الطلاب', 'All students'))),
+                  for (final e in choices) DropdownMenuItem<int?>(value: e.key, child: Text(e.value, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) { _attempt = v; _load(); },
+              ),
+              AppSpace.gapSm,
+            ],
+            AppField(
+                key: const ValueKey('gradeLog.question'),
+                controller: _question,
+                label: t('رقم السؤال (اختياري)', 'Question number (optional)'),
+                keyboard: TextInputType.number,
+                ltr: true,
+                onSubmitted: _setQuestion,
+                onChanged: (v) { if (v.trim().isEmpty && _questionId != null) _setQuestion(''); }),
+          ]),
+        ),
+        if (_error != null) TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
+        AppCard(
+          child: _loaded
+              ? GradeLogBody(items: _items, names: names, hasMore: _next != null, loadingMore: _more, onMore: () => _load(more: true))
+              : const AppListSkeleton(items: 4, padding: EdgeInsets.zero),
+        ),
+      ],
     );
   }
 }

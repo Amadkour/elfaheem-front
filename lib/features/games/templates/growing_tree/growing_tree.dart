@@ -14,6 +14,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show appMotionOff;
@@ -233,7 +234,7 @@ class _GrowingTreeCardState extends State<GrowingTreeCard> with SingleTickerProv
               child: Row(textDirection: TextDirection.rtl, mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.circle, size: 12, color: sf.gold),
                 AppSpace.gapXs,
-                Text('$grown / $total', textDirection: TextDirection.ltr, style: appText(14, w: FontWeight.w700, c: pill)),
+                Text(appDigits('$grown / $total'), textDirection: TextDirection.ltr, style: appText(14, w: FontWeight.w700, c: pill)),
               ]),
             ),
           ),

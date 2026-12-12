@@ -20,6 +20,9 @@ import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+
+import 'sup_parts_fin.dart';
 
 /// A fact in a light box: the label over its value.
 class SupFact extends StatelessWidget {
@@ -38,15 +41,15 @@ class SupFact extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      padding: const EdgeInsets.all(AppSpace.md),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs + AppSpace.hair),
       decoration: BoxDecoration(
         color: c.kit.well,
-        borderRadius: BorderRadius.circular(AppRadius.tile),
+        borderRadius: BorderRadius.circular(AppRadius.control),
         border: Border.all(color: c.divider, width: AppBorder.hairline),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-        const SizedBox(height: AppSpace.xxs),
+        const SizedBox(height: AppSpace.hair),
         child ??
             Text(value.isEmpty ? '—' : value,
                 maxLines: 2,
@@ -60,7 +63,7 @@ class SupFact extends StatelessWidget {
 
 /// Fact boxes two to a row (one on a column narrower than two chips; up to [perRow] when every box still gets a
 /// chip's width), each row as tall as its tallest box.
-Widget supFactGrid(List<Widget> facts, {double gap = AppSpace.sm, int perRow = 2}) => LayoutBuilder(builder: (context, box) {
+Widget supFactGrid(List<Widget> facts, {double gap = AppSpace.xs + AppSpace.hair, int perRow = 2}) => LayoutBuilder(builder: (context, box) {
       final fit = (box.maxWidth / AppWidth.chip).floor();
       final step = fit < 2 ? 1 : (fit < perRow ? 2 : perRow);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -201,10 +204,13 @@ class _Stripes extends CustomPainter {
 
 /// The receipt sheet: the title and one line with Close, the zoomable receipt, then Open in browser and Rotate.
 class SupReceiptView extends StatefulWidget {
-  const SupReceiptView({super.key, required this.url, this.title, this.subtitle});
+  const SupReceiptView({super.key, required this.url, this.title, this.subtitle, this.head, this.amount});
 
   final String url;
   final String? title, subtitle;
+
+  /// What the paper says when there is no picture: the bank or the method, and the amount.
+  final String? head, amount;
 
   @override
   State<SupReceiptView> createState() => _SupReceiptViewState();
@@ -215,61 +221,47 @@ class _SupReceiptViewState extends State<SupReceiptView> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final line = BorderSide(color: c.divider, width: AppBorder.hairline);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.lg, AppSpace.md, AppSpace.sm, AppSpace.md),
-        decoration: BoxDecoration(border: Border(bottom: line)),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Semantics(header: true, child: Text(widget.title ?? 'a2k_receipt_title'.tr, style: AppType.section(context))),
-              if ((widget.subtitle ?? '').isNotEmpty) Text(widget.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-            ]),
-          ),
-          AppIconButton(icon: Icons.close_rounded, tooltip: 'close'.tr, onPressed: () => Navigator.of(context).maybePop()),
-        ]),
-      ),
-      Flexible(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpace.lg),
-          child: SupReceiptCanvas(url: widget.url, turns: _turns, height: AppWidth.control + AppSpace.xxl),
+    final has = widget.url.isNotEmpty;
+    return FinSheet(
+      title: widget.title ?? 'a2k_receipt_title'.tr,
+      subtitle: widget.subtitle,
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        if (has)
+          SupReceiptCanvas(url: widget.url, turns: _turns, height: AppWidth.strip, hint: false)
+        else
+          FinReceipt(title: widget.head ?? 'a2k_no_receipt'.tr, amount: widget.amount, height: AppWidth.strip, bars: 5),
+        AppSpace.gapSm,
+        Text(has ? 'a2k_zoom_hint'.tr : 'a2k_no_receipt'.tr, textAlign: TextAlign.center, style: AppType.meta(context)),
+      ]),
+      actions: [
+        AppButton.secondary(
+          label: 'a2k_open_browser'.tr,
+          icon: Icons.link_rounded,
+          onPressed: has ? () => openExternalLink(widget.url, webOnlyWindowName: '_blank') : null,
         ),
-      ),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
-        decoration: BoxDecoration(border: Border(top: line)),
-        child: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
-          AppButton.secondary(
-            label: 'a2k_open_browser'.tr,
-            icon: Icons.link_rounded,
-            onPressed: widget.url.isEmpty ? null : () => openExternalLink(widget.url, webOnlyWindowName: '_blank'),
-          ),
-          AppButton.secondary(
-            label: 'a2k_copy_link'.tr,
-            icon: Icons.copy_rounded,
-            onPressed: widget.url.isEmpty
-                ? null
-                : () {
-                    Clipboard.setData(ClipboardData(text: widget.url));
-                    showAppNotice('a2k_copied'.tr);
-                  },
-          ),
-          AppButton.secondary(
-            label: 'a2k_rotate'.tr,
-            icon: Icons.rotate_right_rounded,
-            onPressed: widget.url.isEmpty ? null : () => setState(() => _turns = (_turns + 1) % 4),
-          ),
-        ]),
-      ),
-    ]);
+        AppButton.secondary(
+          label: 'a2k_rotate'.tr,
+          icon: Icons.sync_rounded,
+          onPressed: has ? () => setState(() => _turns = (_turns + 1) % 4) : null,
+        ),
+        AppIconButton(
+          icon: Icons.copy_rounded,
+          tooltip: 'a2k_copy_link'.tr,
+          onPressed: has
+              ? () {
+                  Clipboard.setData(ClipboardData(text: widget.url));
+                  showAppNotice('a2k_copied'.tr);
+                }
+              : null,
+        ),
+      ],
+    );
   }
 }
 
-/// Opens [SupReceiptView] (a dialog on wide windows, a bottom sheet on phones).
-Future<void> showSupReceipt(BuildContext context, {required String url, String? title, String? subtitle}) =>
-    showAppSheet<void>(context, (_) => SupReceiptView(url: url, title: title, subtitle: subtitle), width: AppWidth.strip + AppSpace.xxl);
+/// Opens [SupReceiptView]: a drawer on wide windows, a bottom sheet on phones.
+Future<void> showSupReceipt(BuildContext context, {required String url, String? title, String? subtitle, String? head, String? amount}) =>
+    showFinSheet<void>(context, (_) => SupReceiptView(url: url, title: title, subtitle: subtitle, head: head, amount: amount));
 
 /// The reject sheet from plain values: a red mark, the question, one line, the ready reasons (chips, or radio cards
 /// with [radio]), the reason field, then Cancel and the red confirm. [framed] puts the mark and the title in a head
@@ -308,8 +300,8 @@ class SupReasonView extends StatefulWidget {
 class _SupReasonViewState extends State<SupReasonView> {
   late final _ctl = TextEditingController(text: widget.initial ?? '');
 
-  /// Radio cards start on the first reason (the reference); chips start with none.
-  late String? _picked = widget.radio && widget.reasons.isNotEmpty ? widget.reasons.first : null;
+  /// The first ready reason starts chosen (the reference).
+  late String? _picked = widget.reasons.isNotEmpty ? widget.reasons.first : null;
 
   @override
   void dispose() {
@@ -371,7 +363,7 @@ class _SupReasonViewState extends State<SupReasonView> {
       TextField(
         key: const ValueKey('sup_reason.field'),
         controller: _ctl,
-        minLines: 2,
+        minLines: widget.reasons.isEmpty ? 3 : 1,
         maxLines: 4,
         onChanged: (_) => setState(() {}),
         style: appFieldTextStyle(context),
@@ -389,7 +381,9 @@ class _SupReasonViewState extends State<SupReasonView> {
           AppSpace.gapXs,
           body,
           AppSpace.gapLg,
-          Row(children: [Expanded(child: cancel), AppSpace.gapSm, Expanded(child: confirm)]),
+          if (MediaQuery.sizeOf(context).width >= Breakpoints.mobile)
+            Row(children: [Expanded(child: cancel), AppSpace.gapSm, Expanded(child: confirm)])
+          else ...[confirm, AppSpace.gapSm, cancel],
         ]),
       );
     }
@@ -487,5 +481,6 @@ Future<String?> showSupReason(
         onConfirm: (r) => Navigator.of(ctx).pop(r),
         onCancel: () => Navigator.of(ctx).pop(),
       ),
+      mode: appSheetIsSide(context) ? AppSheetMode.dialog : AppSheetMode.bottom,
       width: AppWidth.strip + AppSpace.xxl,
     );

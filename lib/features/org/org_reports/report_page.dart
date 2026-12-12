@@ -12,6 +12,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData, rootBundle
 import 'package:flutter_education_app/core/display/lazy_fonts.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/primary_button.dart';
@@ -25,6 +26,7 @@ import '../../admin/admin_common.dart';
 import '../../admin/admin_list.dart' show AdminAvatar;
 import 'package:flutter_education_app/features/data_lab/data_lab_saver_io.dart' if (dart.library.html) 'package:flutter_education_app/features/data_lab/data_lab_saver_web.dart' as saver;
 import '../org_common.dart' show openFileUrl;
+import '../org_page_kit.dart' show OrgHeroPage;
 import '../org_page_header.dart' show OrgPageRefresh, OrgPushedPage, orgUsesDashboardHeader;
 import '../org_providers.dart';
 import '../org_ui.dart';
@@ -469,16 +471,15 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
 
   Future<String?> _askName() {
     final ctrl = TextEditingController(text: _title.text);
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t('اسم القالب', 'Template name')),
-        content: TextField(controller: ctrl, autofocus: true, maxLength: 120),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('إلغاء', 'Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(t('حفظ', 'Save'))),
-        ],
-      ),
+    return showAppDialog<String>(
+      context,
+      title: t('اسم القالب', 'Template name'),
+      icon: Icons.bookmark_add_outlined,
+      body: TextField(controller: ctrl, autofocus: true, maxLength: 120, buildCounter: appFieldCounter),
+      actions: [
+        AppButton.ghost(label: t('إلغاء', 'Cancel'), onPressed: () => Navigator.pop(context)),
+        AppButton.primary(label: t('حفظ', 'Save'), onPressed: () => Navigator.pop(context, ctrl.text.trim())),
+      ],
     ).whenComplete(ctrl.dispose);
   }
 
@@ -1179,7 +1180,7 @@ class ReportItemTile extends StatelessWidget {
           ),
           IconButton(
             tooltip: removed ? t('إرجاع', 'Restore') : t('استبعاد', 'Remove'),
-            icon: Icon(removed ? Icons.undo_rounded : Icons.close_rounded, color: removed ? c.primary : c.textLight),
+            icon: Icon(removed ? DirIcons.undo : Icons.close_rounded, color: removed ? c.primary : c.textLight),
             onPressed: onToggle,
           ),
         ]),
@@ -1426,7 +1427,10 @@ class _OrgReceivedReportsPageState extends State<OrgReceivedReportsPage> {
     final items = _items;
     return BasePage(
       appBar: ScreenAppBar(title: t('تقارير وصلتني', 'Received reports'), actions: const [ContextExitButton()]),
-      child: _error != null && items == null
+      child: OrgHeroPage(
+        title: t('تقارير لك', 'Reports for you'),
+        subtitle: t('تقارير أرسلتها إليك مؤسستك', 'Reports your organization sent you'),
+        child: _error != null && items == null
           ? AppEmpty(icon: Icons.cloud_off_rounded, title: t('تعذّر التحميل', 'Could not load'), message: _error, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load)
           : items == null
               ? const AppListSkeleton(items: 5, padding: EdgeInsets.all(AppSpace.md))
@@ -1473,6 +1477,7 @@ class _OrgReceivedReportsPageState extends State<OrgReceivedReportsPage> {
                           ),
                       ]),
                     ),
+      ),
     );
   }
 }

@@ -9,6 +9,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_identity.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/core/share/app_links.dart' show AppLink;
@@ -20,9 +21,10 @@ import '../admin_providers.dart' show AdminThemesProvider;
 import '../admin_theme_page.dart' show AdminThemesPanel;
 import 'landing_admin_api.dart';
 import 'landing_admin_widgets.dart';
+import 'landing_content.dart';
 import '../sup/sup_kit.dart';
 import '../sup/sup_parts_e.dart';
-import '../sup/sup_parts_e_site.dart';
+import '../sup/sup_parts_e_site.dart' show SupSitePreviewCard, SupSiteSectionsCard, SupSiteSource, kSupSiteSections;
 
 String landingTitle() => t('الصفحة الرئيسية للموقع', 'Landing page');
 
@@ -44,6 +46,12 @@ class _AdminLandingPageState extends State<AdminLandingPage> {
   String? _error;
   bool _savingRate = false;
   bool _savingList = false;
+  bool _savingContent = false;
+
+  /// The hero and sections being edited (null: the server does not send them yet) and the language shown.
+  LandingContent? _content;
+  String _lang = 'ar';
+  LandingStats? _stats;
 
   LandingRateLimit _rate = const LandingRateLimit();
   List<LandingReview> _list = [];
@@ -54,7 +62,13 @@ class _AdminLandingPageState extends State<AdminLandingPage> {
   void initState() {
     super.initState();
     _load();
+    LandingAdminApi.stats().then((v) {
+      if (mounted && v != null) setState(() => _stats = v);
+    });
   }
+
+  bool get _heroDirty => _content != null && _saved?.content != null && !_content!.hero.same(_saved!.content!.hero);
+  bool get _sectionsDirty => _content != null && _saved?.content != null && !_content!.sameSections(_saved!.content!);
 
   bool get _rateDirty => _saved != null && _rate != _saved!.rateLimit;
 
@@ -79,6 +93,7 @@ class _AdminLandingPageState extends State<AdminLandingPage> {
         _saved = o;
         _rate = o.rateLimit;
         _list = List.of(o.testimonials);
+        _content = o.content;
       });
     } catch (e) {
       if (mounted) setState(() => _error = landingErrorText(e));
@@ -91,11 +106,7 @@ class _AdminLandingPageState extends State<AdminLandingPage> {
       final o = await LandingAdminApi.saveRateLimit(_rate);
       if (!mounted) return;
       setState(() {
-        _saved = LandingOverview(
-            rateLimit: o.rateLimit,
-            minPerMinute: o.minPerMinute,
-            maxPerMinute: o.maxPerMinute,
-            testimonials: _saved?.testimonials ?? o.testimonials);
+        _saved = (_saved ?? o).copyWith(rateLimit: o.rateLimit, minPerMinute: o.minPerMinute, maxPerMinute: o.maxPerMinute);
         _rate = o.rateLimit;
       });
       showAppNotice(t('تم حفظ حد الطلبات', 'Request limit saved'));
@@ -106,18 +117,32 @@ class _AdminLandingPageState extends State<AdminLandingPage> {
     }
   }
 
+  Future<void> _saveContent() async {
+    final v = _content;
+    if (v == null) return;
+    setState(() => _savingContent = true);
+    try {
+      final o = await LandingAdminApi.saveContent(v);
+      if (!mounted) return;
+      setState(() {
+        _saved = (_saved ?? o).copyWith(content: o.content ?? v);
+        _content = o.content ?? v;
+      });
+      showAppNotice(t('نُشرت التعديلات', 'Changes published'));
+    } catch (e) {
+      showAppNotice(landingErrorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _savingContent = false);
+    }
+  }
+
   Future<void> _saveList() async {
     setState(() => _savingList = true);
     try {
       final o = await LandingAdminApi.saveTestimonials([for (final r in _list) r.id]);
       if (!mounted) return;
       setState(() {
-        final s = _saved;
-        _saved = LandingOverview(
-            rateLimit: s?.rateLimit ?? o.rateLimit,
-            minPerMinute: o.minPerMinute,
-            maxPerMinute: o.maxPerMinute,
-            testimonials: o.testimonials);
+        _saved = (_saved ?? o).copyWith(testimonials: o.testimonials, minPerMinute: o.minPerMinute, maxPerMinute: o.maxPerMinute);
         _list = List.of(o.testimonials);
       });
       showAppNotice(t('تم حفظ الآراء المعروضة', 'Testimonials saved'));
@@ -144,19 +169,22 @@ class _AdminLandingPageState extends State<AdminLandingPage> {
   Future<void> _publish() async {
     final s = _saved;
     if (s == null) return;
-    if (!_rateDirty && !_listDirty) {
+    if (!_rateDirty && !_listDirty && !_heroDirty && !_sectionsDirty) {
       showAppNotice('a2e_site_nothing_to_publish'.tr);
       return;
     }
     final ok = await showSupConfirm(
       context,
-      icon: Icons.rocket_launch_outlined,
+      icon: Icons.public_rounded,
       title: 'a2e_site_publish_title'.tr,
       message: 'a2e_site_publish_line'.tr,
       confirmLabel: 'a2e_site_publish_now'.tr,
-      consequences: landingPublishConsequences(saved: s, rate: _rate, reviews: _list, rateDirty: _rateDirty, listDirty: _listDirty),
+      consequences: landingPublishConsequences(saved: s, rate: _rate, reviews: _list, rateDirty: _rateDirty, listDirty: _listDirty,
+          heroDirty: _heroDirty, content: _sectionsDirty ? _content : null),
     );
     if (ok == null || !mounted) return;
+    if (_heroDirty || _sectionsDirty) await _saveContent();
+    if (!mounted) return;
     if (_rateDirty) await _saveRate();
     if (_listDirty && mounted) await _saveList();
   }
@@ -166,13 +194,17 @@ class _AdminLandingPageState extends State<AdminLandingPage> {
   @override
   Widget build(BuildContext context) {
     final s = _saved;
-    final dirty = (_rateDirty ? 1 : 0) + (_listDirty ? 1 : 0);
+    final dirty = [_rateDirty, _listDirty, _heroDirty, _sectionsDirty].where((x) => x).length;
+    final content = _content;
     return SupPage(
       title: landingTitle(),
       kicker: 'a2_site_kicker'.tr,
       headline: 'a2_landing_head'.tr,
-      line: 'a2e_site_landing_line'.tr,
+      line: content == null
+          ? 'a2e_site_landing_line'.tr
+          : t('يظهر التعديل في المعاينة فورًا، ولا يُنشر للزوار إلا بعد أن تضغط نشر.', 'An edit shows in the preview at once, and reaches visitors only when you press Publish.'),
       width: AppWidth.wide,
+      ride: true,
       dirty: dirty > 0,
       onRefresh: _load,
       actions: [
@@ -181,23 +213,29 @@ class _AdminLandingPageState extends State<AdminLandingPage> {
           key: const ValueKey('landing.publish'),
           label: 'a2e_site_publish'.tr,
           icon: Icons.rocket_launch_outlined,
-          busy: _savingRate || _savingList,
+          busy: _savingRate || _savingList || _savingContent,
           onPressed: s == null ? null : _publish,
         ),
       ],
       stats: s == null
           ? const []
           : [
-              AppHeroStat(value: '${_list.length} ${'a2e_site_of'.tr} $kLandingMaxTestimonials', label: 'a2e_site_stat_reviews'.tr),
-              AppHeroStat(
-                value: _rate.enabled ? '${_rate.perMinute}' : 'a2e_site_off'.tr,
-                label: 'a2e_site_stat_rate'.tr,
-              ),
-              AppHeroStat(value: '${kSupSiteSections.length}', label: 'a2e_site_stat_sections'.tr),
+              if (s.visits30d != null)
+                AppHeroStat(value: appNumber(s.visits30d!), label: t('زيارة في ٣٠ يومًا', 'Visits in 30 days'))
+              else
+                AppHeroStat(value: '${_list.length} ${'a2e_site_of'.tr} $kLandingMaxTestimonials', label: 'a2e_site_stat_reviews'.tr),
+              if (s.signupPct != null)
+                AppHeroStat(value: appPercent(s.signupPct!, decimals: 1), label: t('سجّلوا بعد الزيارة', 'Signed up after a visit'))
+              else
+                AppHeroStat(value: _rate.enabled ? '${_rate.perMinute}' : 'a2e_site_off'.tr, label: 'a2e_site_stat_rate'.tr),
+              if (content != null)
+                AppHeroStat(value: '${content.shown} ${'a2e_site_of'.tr} ${content.sections.length}', label: t('أقسام ظاهرة', 'Sections shown'))
+              else
+                AppHeroStat(value: '${kSupSiteSections.length}', label: 'a2e_site_stat_sections'.tr),
               AppHeroStat(
                 value: dirty > 0 ? 'a2e_site_draft'.tr : 'a2e_site_live'.tr,
                 label: dirty > 0
-                    ? countText(dirty, ar1: 'فيه تعديل ما انتشر', ar2: 'فيه تعديلين ما انتشروا', arFew: 'فيه {n} تعديلات ما انتشرت', arMany: 'فيه {n} تعديل ما انتشر', en1: '1 change not published', en: '{n} changes not published')
+                    ? countText(dirty, ar1: 'تعديل لم يُنشر', ar2: 'تعديلان لم يُنشرا', arFew: '{n} تعديلات لم تُنشر', arMany: '{n} تعديلًا لم يُنشر', en1: '1 change not published', en: '{n} changes not published')
                     : 'a2e_site_all_published'.tr,
               ),
             ],
@@ -226,17 +264,44 @@ class _AdminLandingPageState extends State<AdminLandingPage> {
           : SupTabStack(index: _tab, children: [
               ListView(padding: SupPage.bodyPadding(context), children: [
                 SupSplit(
-                  sideWidth: AppWidth.strip,
-                  main: [
-                    SupSiteSectionsCard(
-                      reviews: _list.length,
-                      onOpen: (src) => setState(() => _tab = src == SupSiteSource.reviews ? 1 : 2),
-                    ),
-                  ],
+                  sideWidth: AppWidth.strip - AppSpace.lg,
+                  main: content == null
+                      ? [
+                          SupSiteSectionsCard(
+                            reviews: _list.length,
+                            onOpen: (src) => setState(() => _tab = src == SupSiteSource.reviews ? 1 : 2),
+                          ),
+                        ]
+                      : [
+                          LandingHeroCard(
+                            hero: content.hero,
+                            lang: _lang,
+                            enabled: !_savingContent,
+                            onLang: (v) => setState(() => _lang = v),
+                            onChanged: (h) => setState(() => _content = content.withHero(h)),
+                          ),
+                          LandingSectionsCard(
+                            sections: content.sections,
+                            enabled: !_savingContent,
+                            onMove: (a, b) => setState(() => _content = content.moved(a, b)),
+                            onToggle: (k) => setState(() => _content = content.toggled(k)),
+                            onOpen: (src) => setState(() => _tab = src == SupSiteSource.reviews ? 1 : 2),
+                          ),
+                        ],
                   side: [
                     SupSitePreviewCard(
                       name: AppIdentity.instance.name.isEmpty ? 'Alfaheem' : AppIdentity.instance.name,
                       tagline: AppIdentity.instance.tagline,
+                      title: content?.hero.text('title', _lang),
+                      line: content?.hero.text('line', _lang),
+                      button: content?.hero.text('button', _lang),
+                      marked: content != null,
+                      figures: [
+                        if (_stats?.students != null) (appCompact(_stats!.students!), t('طالب', 'Students')),
+                        if (_stats?.teachers != null) (appCompact(_stats!.teachers!), t('معلم', 'Teachers')),
+                        if (_stats?.rating != null) (appNumber(_stats!.rating!, decimals: 1), t('تقييم', 'Rating')),
+                        if (_stats?.courses != null) (appCompact(_stats!.courses!), t('دورة', 'Courses')),
+                      ],
                       host: Uri.parse(AppLink.site).host,
                       onOpen: _openSite,
                     ),
@@ -289,8 +354,23 @@ List<SupConseq> landingPublishConsequences({
   required List<LandingReview> reviews,
   required bool rateDirty,
   required bool listDirty,
+  bool heroDirty = false,
+  LandingContent? content,
 }) =>
     [
+      if (heroDirty) SupConseq(t('كلمات الواجهة الرئيسية الجديدة', 'The main hero’s new words'), tone: AppTone.success),
+      // a section shown or hidden by name; only the order changed otherwise
+      if (content != null) ...[
+        for (final x in content.sections)
+          if (saved.content?.sections.where((o) => o.key == x.key).firstOrNull?.visible != x.visible)
+            SupConseq(
+                x.visible
+                    ? t('إظهار قسم ${landingSectionText(x.key).$1}', 'Show the section ${landingSectionText(x.key).$1}')
+                    : t('إخفاء قسم ${landingSectionText(x.key).$1}', 'Hide the section ${landingSectionText(x.key).$1}'),
+                tone: AppTone.success),
+        if (saved.content != null && saved.content!.sections.map((o) => o.key).join(',') != content.sections.map((o) => o.key).join(','))
+          SupConseq(t('ترتيب جديد للأقسام', 'A new order of the sections'), tone: AppTone.success),
+      ],
       if (rateDirty)
         SupConseq(
           rate.enabled ? trp('a2e_site_pub_rate_on', {'n': rate.perMinute}) : 'a2e_site_pub_rate_off'.tr,

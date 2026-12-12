@@ -353,13 +353,16 @@ class EntitySummary {
 
 /// One page of a sub-list (`{items, total, page, size, pages}`).
 class EntityPage<T> {
-  const EntityPage({this.items = const [], this.total = 0, this.page = 1, this.size = 20, this.pages = 1});
+  const EntityPage({this.items = const [], this.total = 0, this.page = 1, this.size = 20, this.pages = 1, this.summary = const {}});
 
   final List<T> items;
   final int total;
   final int page;
   final int size;
   final int pages;
+
+  /// The list's own figures when the route sends them (a teacher's submissions: `late`).
+  final Map<String, dynamic> summary;
 
   bool get hasMore => page < pages;
 
@@ -372,6 +375,7 @@ class EntityPage<T> {
       items: items,
       total: total,
       page: entityInt(j['page'], 1),
+      summary: entityMap(j['summary']) ?? const {},
       size: size,
       pages: entityInt(j['pages'], size > 0 ? ((total + size - 1) ~/ size).clamp(1, 1 << 30) : 1),
     );

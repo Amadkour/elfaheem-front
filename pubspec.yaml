@@ -103,6 +103,7 @@ dependencies:
   flutter_animate: ^4.5.2
   sensors_plus: ^7.1.1
   record: ^7.2.0
+  google_maps_flutter: ^2.20.1 # the address map picker (D-2230); lib/design/map_picker only, hidden without a key
 dependency_overrides:
   # The fork rebased on upstream v1.6.2+hotfix.4 (the exact version livekit_client 2.13.1 pins, WebRTC-SDK
   # 150.7871.01 on Android and iOS), branch nextbrain/1.6.2-hotfix.4: the single-projection screen-share capturer,
@@ -183,6 +184,11 @@ flutter:
       fonts:
         - asset: assets/fonts/cert/ArefRuqaa-Regular.ttf
         - asset: assets/fonts/cert/ArefRuqaa-Bold.ttf
+          weight: 700
+    # the bookcase's spine titles (home v2): El Messiri Bold (OFL), the certificate studio's file
+    - family: uiSpine
+      fonts:
+        - asset: assets/fonts/cert/ElMessiri-Bold.ttf
           weight: 700
     - family: uiPlexArabic
       fonts:

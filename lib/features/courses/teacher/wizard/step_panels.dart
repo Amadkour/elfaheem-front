@@ -6,6 +6,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceDayName, recurrenceWeekOrder;
@@ -23,6 +24,7 @@ import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX, CourseStatus;
 import 'package:flutter_education_app/features/home/teacher/schedules/schedules_provider.dart' show kDayOrder;
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart' show TeaTag;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:provider/provider.dart';
 
@@ -190,16 +192,23 @@ class WizardStepBody extends StatelessWidget {
             title: 't1_wz_discount'.tr,
             note: 't1_wz_optional_word'.tr,
             trailing: hasDiscount
-                ? AppButton.ghost(
+                ? InkWell(
                     key: const ValueKey('wizard.discount.remove'),
-                    label: 'remove_discount_btn'.tr,
-                    size: AppButtonSize.sm,
-                    onPressed: () {
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    onTap: () {
                       draft.discountPercent.clear();
                       draft.discountDays.clear();
                       draft.removeDiscount = true;
                       draft.touch();
                     },
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: AppTouch.min),
+                      child: Center(
+                        widthFactor: 1,
+                        child: Text('remove_discount_btn'.tr,
+                            style: AppType.label(context).copyWith(color: context.colors.kit.error.ink, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
                   )
                 : null,
           ),
@@ -245,10 +254,7 @@ class WizardStepBody extends StatelessWidget {
               runSpacing: AppSpace.sm,
               children: [
                 Text('t1_wz_hours_q'.tr, style: AppType.meta(context)),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: AppWidth.control * 0.5),
-                  child: CfHoursField(draft: draft, compact: true),
-                ),
+                CfHoursField(draft: draft, compact: true),
               ],
             ),
           ]),
@@ -306,7 +312,7 @@ class WizardStepBody extends StatelessWidget {
               Row(children: [
                 Icon(Icons.format_list_bulleted_rounded, size: AppIconSize.md, color: AppAreaScope.of(context).ink),
                 const SizedBox(width: AppSpace.xs),
-                Flexible(child: Text('${'t1_wz_slots'.tr} (${slots.length})', style: AppType.section(context))),
+                Flexible(child: Text('${'t1_wz_slots'.tr} (${appNumber(slots.length)})', style: AppType.section(context))),
               ]),
               const SizedBox(height: AppSpace.sm),
               if (slots.isEmpty)
@@ -385,7 +391,7 @@ class WizardStepBody extends StatelessWidget {
               WzHead(
                 icon: Icons.workspace_premium_outlined,
                 title: 't1_wz_cert'.tr,
-                trailing: Text('t1_wz_optional'.tr, textAlign: TextAlign.end, style: AppType.meta(context)),
+                note: 't1_wz_optional_word'.tr,
               ),
               [
                 ParentComponent(
@@ -466,7 +472,7 @@ class WizardStepBody extends StatelessWidget {
             const SizedBox(width: AppSpace.xs),
             AppStatusBadge(
               key: const ValueKey('wizard.ready'),
-              label: '${'t1_wz_ready'.tr} $n ${'t1_wz_of'.tr} ${ready.length}',
+              label: appDigits('${'t1_wz_ready'.tr} $n ${'t1_wz_of'.tr} ${ready.length}'),
               tone: n == ready.length ? AppTone.success : AppTone.warning,
             ),
           ]),
@@ -485,6 +491,19 @@ class WizardStepBody extends StatelessWidget {
             ),
           ],
       ]),
+      // a new course: whether the last button publishes it or keeps it as a draft
+      if (!draft.isEdit)
+        ParentComponent(
+          featureKey: 'course_form.publish_status',
+          child: CfStatusCard(
+            isPublished: draft.publishNew,
+            isLoading: false,
+            onToggle: () {
+              draft.publishNew = !draft.publishNew;
+              draft.touch();
+            },
+          ),
+        ),
       // edit mode: publish / progress status stay visible
       if (draft.isEdit) ...[
         ParentComponent(
@@ -508,11 +527,11 @@ class DlBannerNote extends StatelessWidget {
     final set = AppAreaScope.of(context);
     return Container(
       padding: AppSpace.card,
-      decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      decoration: BoxDecoration(color: wzSoft(context), borderRadius: BorderRadius.circular(AppRadius.tile)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(Icons.sync_rounded, size: AppIconSize.md, color: set.ink),
         const SizedBox(width: AppSpace.sm),
-        Expanded(child: Text(text, style: AppType.body(context).copyWith(color: set.ink))),
+        Expanded(child: Text(text, style: AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w500))),
       ]),
     );
   }
@@ -545,7 +564,7 @@ class WzPriceSeen extends StatelessWidget {
         Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
           Text(now ?? 't1_wz_no_price'.tr, style: AppType.headline(context)),
           if (hasDiscount) Text(before, style: AppType.body(context).copyWith(color: c.textMedium, decoration: TextDecoration.lineThrough)),
-          if (hasDiscount) AppStatusBadge(label: '${'t1_wz_discount'.tr} ${wizardNum(dp)}%', tone: AppTone.danger, dense: true),
+          if (hasDiscount) TeaTag('${'t1_wz_discount'.tr} ${appPercent(dp, decimals: 2)}', tone: c.kit.error),
         ]),
         if (now != null) ...[
           const SizedBox(height: AppSpace.xxs),

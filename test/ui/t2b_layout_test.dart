@@ -13,6 +13,8 @@ import 'package:flutter_education_app/features/profile/compalints/complaints_hub
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/features/profile/teacher/t2b_account.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart';
+import 'package:flutter_education_app/features/parent/pa_kit.dart' show PaKidTag;
+import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_screen.dart' show DeviceChangePath;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
@@ -64,6 +66,17 @@ void main() {
         )));
   });
 
+  testWidgets('device change path and the child tag', (t) async {
+    await expectNoLayoutErrors(
+      t,
+      () => const Column(children: [
+        DeviceChangePath(from: 'Samsung Galaxy S23 Ultra 5G (SM-S918B/DS)', to: 'Xiaomi Redmi Note 13 Pro Plus 5G Global'),
+        DeviceChangePath(to: 'iPhone 15'),
+        PaKidTag(id: 7, name: 'عبد الرحمن محمد عبد العزيز السيد إبراهيم'),
+      ]),
+    );
+  });
+
   testWidgets('proposal card', (t) async {
     await expectNoLayoutErrors(
         t, () => _scroll(T2bProposalCard(name: _long, when: 'الأربعاء ٢٥ نوفمبر ٩:٠٠ م – ١٠:٠٠ م', onAccept: () {})));
@@ -89,9 +102,9 @@ void main() {
           for (final (i, a) in AppAccent.values.take(4).indexed)
             T2bShortcut(id: '$i', accent: a, icon: Icons.fact_check_outlined, title: _long, meta: _long, badge: i == 0 ? '3 طلبات' : null, onTap: () {}),
         ],
-        sections: [
+        categories: [
           for (var i = 0; i < 3; i++)
-            (2, AppSettingsGroup(title: _long, children: [AppSettingsTile(icon: Icons.person_outline, label: _long, onTap: () {})])),
+            AppSettingsGroup(id: 'c$i', title: _long, subtitle: _long, children: [AppSettingsTile(icon: Icons.person_outline, label: _long, onTap: () {})]),
         ],
         exits: T2bAccountExits(onLogout: () {}, onDelete: () {}),
       ),
@@ -129,5 +142,23 @@ void main() {
 
   testWidgets('messages hero', (t) async {
     await expectNoLayoutErrors(t, () => _scroll(T2bChatHero(hub: ChatHub.instance, onNewChat: () {})));
+  });
+
+  testWidgets('hero pills: the selected one is scrolled into view', (t) async {
+    t.view.physicalSize = const Size(390, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    Future<void> pump(int index) async {
+      await t.pumpWidget(layoutHost(_scroll(T2bHeroPills(index: index, onChanged: (_) {}, items: [
+        for (var i = 0; i < 6; i++) T2bPill('سجل الشهادات $i', icon: Icons.groups_outlined),
+      ])), scale: 1));
+      await t.pumpAndSettle();
+    }
+
+    for (final index in [5, 0, 3]) {
+      await pump(index);
+      final r = t.getRect(find.text('سجل الشهادات $index'));
+      expect(r.left >= 0 && r.right <= 390, isTrue, reason: '$index at $r');
+    }
   });
 }

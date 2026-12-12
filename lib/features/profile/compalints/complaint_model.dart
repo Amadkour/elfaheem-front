@@ -160,6 +160,11 @@ class ComplaintModel {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? resolvedAt;
+
+  /// When support first opened it; I may close it myself; the start of the last answer (null: not told).
+  final DateTime? receivedAt;
+  final bool canClose;
+  final String? lastReply;
   final int repliesCount;
   final List<ComplaintReply> replies;
   final List<ComplaintAttachment> attachments;
@@ -184,6 +189,9 @@ class ComplaintModel {
     required this.createdAt,
     required this.updatedAt,
     this.resolvedAt,
+    this.receivedAt,
+    this.canClose = false,
+    this.lastReply,
     this.repliesCount = 0,
     this.replies = const [],
     this.attachments = const [],
@@ -209,6 +217,9 @@ class ComplaintModel {
     createdAt: complaintUtc(j['created_at']),
     updatedAt: complaintUtc(j['updated_at']),
     resolvedAt: j['resolved_at'] == null ? null : complaintUtc(j['resolved_at']),
+    receivedAt: j['received_at'] == null ? null : complaintUtc(j['received_at']),
+    canClose: j['can_close'] == true,
+    lastReply: '${j['last_reply'] ?? ''}'.trim().isEmpty ? null : '${j['last_reply']}'.trim(),
     repliesCount: j['replies_count'] ?? 0,
     replies: (j['replies'] as List? ?? [])
         .map((r) => ComplaintReply.fromJson(r))

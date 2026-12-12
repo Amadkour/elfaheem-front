@@ -6,3 +6,4 @@
 ^test/auth/cert_pin_test\.dart$	.	the fixture certificates ARE nextbrain.site's; the test checks the pin mechanism (A-002)
 ^test/fixtures/	.	real server payloads captured from NextBrain (contract fixtures)
 ^tool/redesign/ref_diff\.py$	NextBrain has its own palette	the diff tool's note that its colour probes are Alfaheem's (v11 I1)
+^tool/redesign/kit_palette\.py$	NextBrain.s coral	the upstream palette script's comment on its own live colour; Alfaheem's palette is sync/kit_palette_alfaheem.py (A-008)

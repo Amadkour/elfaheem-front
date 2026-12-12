@@ -30,6 +30,7 @@ import '../admin/admin_common.dart' show asInt, asMap, t;
 import 'governance/gov_api.dart' show GovApi;
 import 'governance/gov_item_screen.dart' show GovItemScreen;
 import 'org_department_dashboard.dart' show OrgDepartmentDashboard, departmentTabsOf;
+import 'org_page_kit.dart' show OrgHeroPage;
 import 'org_page_header.dart' show OrgPushedPage, orgUsesDashboardHeader;
 import 'org_providers.dart' show OrgSession;
 import 'org_ui.dart' show orgNameOf;
@@ -273,7 +274,16 @@ class _OrgNotifyPrefsPageState extends State<OrgNotifyPrefsPage> {
     if (orgUsesDashboardHeader(context, widget.orgId)) {
       return OrgPushedPage(title: OrgNotifyPrefsPage.title(), width: AppWidth.form, child: content);
     }
-    return BasePage(useWebCard: true, width: AppWidth.form, appBar: ScreenAppBar(title: OrgNotifyPrefsPage.title()), child: content);
+    return BasePage(
+      useWebCard: true,
+      width: AppWidth.form,
+      appBar: ScreenAppBar(title: OrgNotifyPrefsPage.title()),
+      child: OrgHeroPage(
+        title: t('ما يصلك من مؤسستك', 'What reaches you'),
+        subtitle: t('اختر ما يصلك من مؤسستك وكيف يصلك', 'Choose what your organization sends you and how'),
+        child: content,
+      ),
+    );
   }
 }
 

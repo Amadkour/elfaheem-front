@@ -80,7 +80,7 @@ void main() {
 
     test('the PUT body sends every field; city only with other; the sign-up leaves dob out', () {
       final j = full.copyWith(city: 'Riyadh').toJson();
-      expect(j.keys.toSet(), {'stage', 'grade', 'track', 'school_name', 'governorate', 'city', 'parent_phone', 'dob'});
+      expect(j.keys.toSet(), {'stage', 'grade', 'track', 'school_name', 'governorate', 'city', 'parent_phone', 'dob', 'address', 'lat', 'lng'});
       expect(j['city'], isNull);
       expect(full.copyWith(governorate: 'other', city: 'Riyadh').toJson()['city'], 'Riyadh');
       expect(full.toJson(withDob: false).containsKey('dob'), isFalse);
@@ -156,36 +156,13 @@ void main() {
     );
   });
 
-  testWidgets('the student home draws the card only with study_prompt and both callbacks', (tester) async {
-    MeHome home(bool prompt) => MeHome.fromJson({
-          'now': '2026-11-13T09:00:00',
-          'today_date': '2026-11-13',
-          'timezone': 'Africa/Cairo',
-          'role': 'student',
-          'today': const [],
-          'upcoming': const [],
-          'courses_progress': const [],
-          'study_prompt': prompt,
-        });
-    Widget body(bool prompt, {bool callbacks = true}) => SingleChildScrollView(
-          child: StudentHomeBody(
-            data: StudentHomeData(home: home(prompt), now: DateTime.utc(2026, 11, 13, 9)),
-            onTab: (_) {},
-            onCompleteStudy: callbacks ? () {} : null,
-            onDismissStudy: callbacks ? () {} : null,
-          ),
-        );
-    await expectNoLayoutErrors(tester, () => body(true));
-    await tester.pumpWidget(layoutHost(body(true)));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(StudyPromptCard), findsOneWidget);
-    await tester.pumpWidget(layoutHost(body(false)));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(StudyPromptCard), findsNothing);
-    await tester.pumpWidget(layoutHost(body(true, callbacks: false)));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(StudyPromptCard), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 1));
+  test('the student home shows the study reminder as a chip of "Needs your attention" (home v2)', () {
+    MeHome home(bool prompt) => MeHome.fromJson({'role': 'student', 'study_prompt': prompt});
+    expect([for (final n in studentNudgesOf(home(true), onStudy: () {})) n.id], ['study']);
+    expect(studentNudgesOf(home(false), onStudy: () {}), isEmpty);
+    expect(studentNudgesOf(home(true)), isEmpty);
+    AppConfig.disableList = [kStudyProfileFeatureKey];
+    expect(studentNudgesOf(home(true), onStudy: () {}), isEmpty);
+    AppConfig.disableList = [];
   });
 }

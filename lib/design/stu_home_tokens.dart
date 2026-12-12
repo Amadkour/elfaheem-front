@@ -4,6 +4,8 @@
 // `context.colors`.
 import 'package:flutter/widgets.dart';
 
+import 'package:flutter_education_app/core/display/app_fonts.dart';
+
 import 'app_tokens.dart';
 
 abstract final class StuHome {
@@ -86,11 +88,14 @@ abstract final class StuHome {
 
   // Library shelf
   static const shelfHWide = 140.0, shelfHPhone = 116.0;
-  static const shelfPadWide = 16.0, shelfPadPhone = 10.0, shelfGapWide = 10.0, shelfGapPhone = 5.0;
+  static const shelfPadWide = 16.0, shelfPadPhone = 10.0, shelfGapWide = 10.0, shelfGapPhone = 8.0;
   static const shelfEdge = 12.0;
   static const shelfRadius = BorderRadius.only(
       topLeft: Radius.circular(14), topRight: Radius.circular(14), bottomLeft: Radius.circular(4), bottomRight: Radius.circular(4));
-  static const spineW = 44.0, spineWPhone = 28.0;
+  static const spineW = 44.0;
+
+  /// With [shelfGapPhone] before it a phone spine is one 48 px touch target (D-2251; the design draws 28 + 5).
+  static const spineWPhone = 40.0;
   static const spineRadius = BorderRadius.only(
       topLeft: Radius.circular(4), topRight: Radius.circular(4), bottomLeft: Radius.circular(2), bottomRight: Radius.circular(2));
   static const spinePad = EdgeInsets.fromLTRB(0, 8, 0, 6);
@@ -100,6 +105,70 @@ abstract final class StuHome {
   /// A spine's height on the phone: the wide height scaled 116 / 140.
   static double spineHeightPhone(int i) => spineHeights[i % spineHeights.length] * shelfHPhone / shelfHWide;
   static const spineBarH = 4.0, spineBarRadius = 2.0, spineBarSide = 5.0, spineBarBottom = 6.0;
+
+  // Bookcase (home v2): the shelf row, the base board with "Show all", the spine's dress, the wave and the lift
+  static const caseRowWide = 150.0, caseRowPhone = 124.0;
+  static const caseHeadroomWide = 14.0, caseHeadroomPhone = 12.0;
+  static const caseBaseWide = 56.0, caseBasePhone = 52.0;
+  static const caseButtonH = 36.0;
+  static const spineBand = 7.0, spineBandLine = 1.5;
+  static const spineTitlePad = 4.0;
+  static const spineTitleMin = 7.0, spineTitleMax = 15.0, spineTitleMaxPhone = 13.0;
+  static const spineFootGap = 2.0;
+  static const waveRise = 7.0, hoverRise = 9.0;
+  static const waveLag = .15;
+  static const wavePeriod = Duration(milliseconds: 2800);
+  // the cabinet behind "Show all": its doors swing open over the page
+  static const cabinetOpen = Duration(milliseconds: 620), cabinetClose = Duration(milliseconds: 260);
+  static const dayTagMax = 96.0; // a line's "Start" / "Done" tag never takes the title's room
+  static const cabinetPerspective = .0012, cabinetDoorEdge = 3.0, cabinetKnob = 14.0;
+  static const gameSlotH = 66.0, gameSlotRadius = 8.0;
+
+  /// Home v2, round 4: the game is an ornament on the shelf (a pad on a small stand), the case opens by a round
+  /// knob on its base board, and a spine wears a band across its head that names its kind.
+  static const gameOrnamentW = 48.0, gameOrnamentH = 58.0, caseKnob = 30.0, spineTypeBand = 13.0;
+  static const addDot = 20.0;
+  static const ribbonW = 66.0, ribbonTop = -10.0, ribbonStart = -12.0, ribbonTurn = -.14;
+
+  // Today's plan (home v2)
+  static const dayRing = 76.0, dayRingStroke = 8.0;
+  static const dayBox = 24.0, dayLineEdge = 1.5;
+  static const dayDotPeriod = Duration(milliseconds: 800);
+
+  // Roadmap (home v2)
+  static const roadHWide = 190.0, roadHPhone = 150.0;
+  static const roadStrokeWide = 20.0, roadStrokePhone = 15.0;
+
+  // Teachers, explore, subjects (home v2)
+  static const figureH = 62.0, figureHead = 44.0, figureShoulders = 58.0, figureNameH = 18.0;
+
+  /// The teacher card (home v2, round 3): an upright rectangle never wider than [teacherCardMax]; the portrait
+  /// stands out of its top edge.
+  static const teacherCardMax = 148.0, teacherFace = 72.0, teacherPhoto = 68.0;
+
+  /// The portrait's box is [teacherFace] wide and this much taller (the drawn head rises over its disc), and this
+  /// much of the box stands above the card's top edge.
+  static const teacherPopH = 76.0, teacherLift = 40.0;
+  static const handW = 14.0, handH = 10.0;
+  static const posterMinH = 132.0, posterDot = 110.0, posterArrow = 28.0;
+
+  /// Home v2, round 5: a course to explore is a paper card under a colour band; the books row holds leaning covers.
+  static const ticketBand = 52.0, ticketSign = 36.0;
+  static const bookCoverW = 132.0, bookCoverH = 184.0, bookLean = 14.0, bookFold = 12.0, bookMedal = 36.0;
+
+  /// Home v2, round 6: every cover leans the same way; the writer's line is smaller than the kind's.
+  static const bookTilt = -.055, bookByScale = .84;
+
+  /// Rows that scroll sideways hold cards of a set width, and the row's last card is "More".
+  static const teacherCardW = 112.0, ticketW = 164.0, ticketTop = 60.0, ticketSeal = 42.0, moreCardW = 96.0, moreKnob = 40.0;
+
+  /// A grade's subject (a small tinted card) and a category (a row tile): the icon seals.
+  static const levelCardW = 104.0, levelSeal = 44.0, catSeal = 40.0;
+
+  /// Home v2, round 7: a study subject is a course; its card is wider (subject, course name, teacher, progress) and
+  /// a saved spine wears a bookmark hanging from its head.
+  static const subjectCardW = 156.0, subjectBar = 4.0, savedMarkW = 12.0, savedMarkH = 20.0, savedMarkEnd = 5.0;
+  static const badge = 64.0, badgeNameH = 30.0;
 
   // Phone bottom bar
   static const bottomBarH = 70.0, bottomBarPad = EdgeInsets.fromLTRB(8, 8, 8, 12), bottomBarGap = 4.0;
@@ -147,4 +216,11 @@ abstract final class StuHomeType {
   static TextStyle spine(BuildContext c) => _t(c, 13, _b, 1.2);
   static TextStyle spinePhone(BuildContext c) => _t(c, 10, _b);
   static TextStyle bottomLabel(BuildContext c) => _t(c, 11, _b);
+
+  /// A spine's title in the bookcase's display face (the size is fitted to the spine by AppFitText).
+  static TextStyle spineTitle(BuildContext c) => _t(c, 13, _b, 1.12)
+      .copyWith(fontFamily: AppFonts.spineFamily, fontFamilyFallback: [?AppType.body(c).fontFamily, ...?AppType.body(c).fontFamilyFallback]);
+  static TextStyle spinePercent(BuildContext c) => _t(c, 8.5, _b, 1.0);
+  static TextStyle slotLabel(BuildContext c) => _t(c, 10, _b, 1.1);
+  static TextStyle ribbon(BuildContext c) => _t(c, 8, _b, 1.2);
 }

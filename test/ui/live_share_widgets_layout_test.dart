@@ -3,6 +3,7 @@
 // at 320×640 and 1400×900, ar / en, text scale 1.3.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/live/live_mini_box.dart';
 import 'package:flutter_education_app/features/live/live_share_arbiter.dart';
 import 'package:flutter_education_app/features/live/live_share_widgets.dart';
@@ -167,8 +168,8 @@ void main() {
         if (t.view.physicalSize.width < kLiveControlsMobileBreakpoint) {
           final more = find.byKey(const ValueKey('live_room.more'));
           expect(more, findsOneWidget);
-          // At 320 the lobby sits in the pill (its own badge); at 390 too. Inside More: the 2 new hands.
-          expect(find.descendant(of: more, matching: find.text('2')), findsOneWidget, reason: 'the 2 new hands, not all 4');
+          // Both sit in More: the 2 new hands and the 1 lobby request not seen yet.
+          expect(find.descendant(of: more, matching: find.text(appNumber(3))), findsOneWidget, reason: '2 new hands + 1 new request, not all 4 + 3');
         }
       });
     });

@@ -18,9 +18,11 @@ import 'package:flutter_education_app/features/store/store_models.dart';
 import 'package:flutter_education_app/features/store/store_tab.dart';
 import 'package:flutter_education_app/features/store/store_checkout.dart';
 import 'package:flutter_education_app/features/rewards/coupon_field.dart';
-import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponTarget;
+import 'package:flutter_education_app/features/rewards/rewards_api.dart';
+import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponTarget, MyRewards;
 import 'package:flutter_education_app/features/store/store_item_page.dart';
 import 'package:flutter_education_app/features/store/store_library.dart';
+import 'package:flutter_education_app/features/store/store_reader.dart' show StoreReaderBar;
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_widgets.dart';
 import 'package:flutter_education_app/features/payments/enrollment/roadmap_enrollment_screen.dart';
@@ -49,11 +51,14 @@ StoreItem stuStoreItem(int id, String kind, String ar, String en, num gross, int
       'kind': kind,
       'title_ar': ar,
       'title_en': en,
-      'price': {'net': gross, 'vat': 0, 'gross': gross, 'currency': 'SAR'},
+      'price': {'net': gross, 'vat': 0, 'gross': gross, 'currency': 'EGP'},
       'points_price': gross == 0 ? null : gross * 10,
       'pages': pages,
       'owned': owned,
+      'owner_name': _owners[id % _owners.length],
     });
+
+const _owners = ['أ. ماجد الشهري', 'أ. ماجد الشهري', 'أ. فهد المطيري', 'أ. سلطان المطيري', 'أ. خالد العتيبي', 'أ. عبدالله الغامدي'];
 
 List<StoreItem> stuStoreItems() => [
       stuStoreItem(1, 'summary', 'ملخص الرياضيات ٢ ث، الفصل الأول', 'Maths 2 summary, first term', 45, 86),
@@ -94,6 +99,14 @@ PointsWallet stuWallet({int balance = 1240}) => PointsWallet.fromJson({
 
 LivePlan stuPlan() => LivePlan.fromJson({'active': false, 'needed': true, 'price_points': 300, 'days': 30, 'free_minutes': 15, 'balance': 1240});
 
+void _noop() {}
+
+/// No request in a render: the coupon box opens with an empty "my coupons" list.
+class _NoCoupons extends RewardsApi {
+  @override
+  Future<MyRewards> mine() async => MyRewards.fromJson(const {});
+}
+
 void main() {
   late StorageService storage;
   setUpAll(() async => storage = await kitGoldenSetUp());
@@ -130,7 +143,7 @@ void main() {
   List<StoreLibraryItem> libItems() {
     final now = DateTime.now().toUtc();
     StoreLibraryItem it(int id, String ar, String en, int pages, {DateTime? read, DateTime? got}) => StoreLibraryItem(
-        itemId: id, kind: 'summary', titleAr: ar, titleEn: en, pages: pages, fileName: 'f.pdf', fileSize: 2400000,
+        itemId: id, kind: 'summary', titleAr: ar, titleEn: en, pages: pages, fileName: 'f.pdf', fileSize: 2400000, ownerName: _owners[id],
         grantedAt: got ?? now.subtract(const Duration(days: 20)), lastDownloadAt: read);
     return [
       it(1, 'كتاب القدرات الكمي ١٤٤٨', 'Quantitative aptitude book 1448', 180, read: now.subtract(const Duration(days: 1))),
@@ -141,15 +154,15 @@ void main() {
   }
 
   List<StoreOrder> libOrders() => [
-        StoreOrder.fromJson({'id': 21, 'status': 'paid', 'method': 'card', 'currency': 'SAR', 'total': 90, 'created_at': '2026-11-24T10:00:00',
+        StoreOrder.fromJson({'id': 21, 'status': 'paid', 'method': 'card', 'currency': 'EGP', 'total': 90, 'created_at': '2026-11-24T10:00:00',
           'items': [{'item_id': 3, 'title': 'ملخص الرياضيات', 'unit_gross': 60}, {'item_id': 9, 'title': 'Grammar 30', 'unit_gross': 30}]}),
         StoreOrder.fromJson({'id': 20, 'status': 'paid', 'method': 'points', 'points_spent': 890, 'created_at': '2026-11-10T10:00:00',
           'items': [{'item_id': 1, 'title': 'القدرات الكمي', 'unit_gross': 0}]}),
-        StoreOrder.fromJson({'id': 19, 'status': 'failed', 'method': 'card', 'currency': 'SAR', 'total': 25, 'created_at': '2026-11-09T10:00:00',
+        StoreOrder.fromJson({'id': 19, 'status': 'failed', 'method': 'card', 'currency': 'EGP', 'total': 25, 'created_at': '2026-11-09T10:00:00',
           'items': [{'item_id': 7, 'title': 'أوراق الكيمياء', 'unit_gross': 25}]}),
-        StoreOrder.fromJson({'id': 18, 'status': 'pending', 'method': 'card', 'currency': 'SAR', 'total': 60, 'created_at': '2026-10-20T10:00:00',
+        StoreOrder.fromJson({'id': 18, 'status': 'pending', 'method': 'card', 'currency': 'EGP', 'total': 60, 'created_at': '2026-10-20T10:00:00',
           'items': [{'item_id': 8, 'title': 'مذكرة الفيزياء', 'unit_gross': 60}]}),
-        StoreOrder.fromJson({'id': 17, 'status': 'refunded', 'method': 'card', 'currency': 'SAR', 'total': 49, 'created_at': '2026-10-03T10:00:00',
+        StoreOrder.fromJson({'id': 17, 'status': 'refunded', 'method': 'card', 'currency': 'EGP', 'total': 49, 'created_at': '2026-10-03T10:00:00',
           'items': [{'item_id': 2, 'title': 'تحصيلي أحياء', 'unit_gross': 49}]}),
       ];
 
@@ -161,9 +174,18 @@ void main() {
           () => stuFrame(SdArea(
                 area: AppArea.store,
                 child: StoreLibraryView(
-                  hero: AppHero(title: AppConfig.lang == 'ar' ? 'مكتبتي' : 'My Library', subtitle: 'sc_lib_sub'.tr, wipe: false),
+                  hero: Builder(
+                    builder: (context) => AppHero(
+                        title: AppConfig.lang == 'ar' ? 'مكتبتي' : 'My Library',
+                        subtitle: 'sc_lib_sub'.tr,
+                        wipe: false,
+                        stats: MediaQuery.sizeOf(context).width >= 760 ? storeLibraryStats(libItems(), const {1, 2, 4}, libOrders().length, courses: 2) : const [])),
                   tab: tab,
                   items: libItems(),
+                  courses: [
+                    StoreLibraryCourse(id: '1', title: _t('الرياضيات ٢ ث', 'Maths 2 secondary'), teacher: _t('أ. ماجد الشهري', 'Mr Majed Alshehri'), toneKey: 'math', progress: 62),
+                    StoreLibraryCourse(id: '2', title: _t('الفيزياء: الحركة والقوى', 'Physics: motion and forces'), teacher: _t('أ. فهد المطيري', 'Mr Fahad Almutairi'), toneKey: 'physics', progress: 18),
+                  ],
                   orders: libOrders(),
                   kept: const {1, 2, 4},
                   onOpen: (_) {},
@@ -232,13 +254,22 @@ void main() {
         'kind': 'summary',
         'title_ar': 'ملخص الرياضيات ٢ ث، الفصل الأول',
         'title_en': 'Maths 2 summary, first term',
-        'price': {'net': 39.13, 'vat': 5.87, 'gross': 45, 'currency': 'SAR', 'vat_percent': 15, 'includes_vat': true},
+        'price': {'net': 39.13, 'vat': 5.87, 'gross': 45, 'currency': 'EGP', 'vat_percent': 15, 'includes_vat': true},
         'points_price': 450,
         'pages': 86,
         'file_size': 4404019,
         'description_ar': 'ملخص مركّز للفصل الأول: الدوال الأسية واللوغاريتمية والمتتابعات. كل درس في صفحتين: القاعدة، ومثال محلول، وتمارين بحلولها.',
         'description_en': 'A focused summary of the first term: exponential and logarithmic functions and sequences. Every lesson in two pages: the rule, a worked example and exercises with their answers.',
         'preview_url': 'https://example.com/p.pdf',
+        'preview_pages': 12,
+        'owner_name': 'أ. ماجد الشهري',
+        'subject_name': 'الرياضيات',
+        'grade_name': 'ثاني ثانوي',
+        'updated_at': '2026-10-02T10:00:00',
+        'contents': [
+          for (final (i, x) in const [('الدالة الأسية وتمثيلها', 3), ('خصائص الدالة الأسية', 11), ('المعادلات الأسية', 22), ('اللوغاريتمات', 34), ('المتتابعات', 53), ('تمارين شاملة بحلولها', 70)].indexed)
+            {'title': x.$1, 'page': x.$2, 'in_preview': i < 2},
+        ],
       });
 
   testWidgets('store item', (tester) async {
@@ -247,7 +278,7 @@ void main() {
       'stu_store_item',
       () => stuFrame(SdArea(
             area: AppArea.store,
-            child: StoreItemView(item: detail(), inCart: true, onBuy: () {}, onToggleCart: () {}, onPreview: () {}),
+            child: StoreItemView(item: detail(), more: stuStoreItems().skip(4).take(4).toList(), inCart: true, onBuy: () {}, onToggleCart: () {}, onPreview: () {}),
           )),
       storage: storage,
       modes: const [false],
@@ -294,7 +325,7 @@ void main() {
         'vat_amount': 10.45,
         'vat_percent': 15,
         'total': 90,
-        'currency': 'SAR',
+        'currency': 'EGP',
         'points_total': 900,
       });
 
@@ -311,7 +342,7 @@ void main() {
                 quote: quote(),
                 items: [stuStoreItems()[0], stuStoreItems()[3]],
                 pointsAllowed: true,
-                coupon: const CouponField(target: CouponTarget.store, itemIds: [1, 4]),
+                coupon: CouponField(target: CouponTarget.store, itemIds: [1, 4], startOpen: true, api: _NoCoupons()),
                 onMethod: (_) {},
                 onPay: () {},
                 onRetry: () {},
@@ -325,6 +356,42 @@ void main() {
       );
     });
   }
+
+  // the reader: the book page on the slate surface and the foot bar (the PDF itself needs the platform)
+  testWidgets('reader', (tester) async {
+    await kitRender(
+      tester,
+      'stu_reader',
+      () => SdArea(
+        area: AppArea.store,
+        child: Builder(
+          builder: (context) => Column(children: [
+            Expanded(
+              child: ColoredBox(
+                color: Color.alphaBlend(context.colors.onHero.withValues(alpha: .07), context.colors.kit.deep),
+                child: Center(
+                  child: AspectRatio(
+                    aspectRatio: 3 / 4,
+                    child: Container(
+                      margin: const EdgeInsets.all(AppSpace.md),
+                      padding: const EdgeInsets.all(AppSpace.lg),
+                      decoration: BoxDecoration(color: context.colors.cardBg, borderRadius: BorderRadius.circular(AppRadius.chip)),
+                      child: Text(_t('خصائص الدالة الأسية', 'Properties of the exponential function'), style: AppType.section(context)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const StoreReaderBar(page: 12, pages: 86, onPrevious: _noop, onNext: _noop),
+          ]),
+        ),
+      ),
+      storage: storage,
+      modes: const [false],
+      grow: false,
+      langs: const ['ar'],
+    );
+  });
 
   testWidgets('transfer', (tester) async {
     final form = GlobalKey<FormState>();

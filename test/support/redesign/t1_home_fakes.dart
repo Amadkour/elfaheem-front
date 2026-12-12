@@ -104,6 +104,7 @@ TeacherHomeExtra t1HomeExtra({TodoList? todo, bool payout = true}) => TeacherHom
       'pending': {'attendance_missing': 1, 'grading': 6, 'materials_missing': 0, 'enrollment_requests': 3},
       'teaching_courses': 4,
       'earnings': {'month': 12450.0, if (payout) 'pending_payout': 3200},
+      'pending_transfers': {'count': 3, 'sum': 980.7, 'currency': 'EGP', 'names': ['راكان الحربي', 'فيصل العنزي', 'ليث الدوسري']},
       'inbox_preview': [
         {'key': 'f1', 'kind': 'form', 'segment': 'todo', 'title': 'استمارة اعتماد الدرجات', 'subtitle': 'قسم الرياضيات', 'urgency': 'due_soon'},
       ],
@@ -178,6 +179,11 @@ TodoList t1TodoPage() => TodoList(
         t1Todo('students:1', 'at_risk', 'medium', 'تابع طلاب معرّضين للتعثر', 'Check on students at risk', 'غابوا عن أغلب الدروس.', 'They missed most lessons.', days: 2),
         t1Todo('content:1', 'materials_missing', 'low', 'أضف ملف حصة الأسبوع', "Add the week's lesson file", 'ما فيه مواد للحصة القادمة.', 'No materials for the next class.', days: 1),
       ],
+      hidden: [
+        t1Todo('h:1', 'enrollment_requests', 'low', 'راجع طلبات الالتحاق', 'Review the join requests', '', '').withState('done'),
+        t1Todo('h:2', 'attendance_missing', 'low', 'حضور حصة الأحد', "Sunday's attendance", '', '').withState('snooze'),
+        t1Todo('h:3', 'materials_missing', 'low', 'دورة الكيمياء هادئة', 'The chemistry course is quiet', '', '').withState('dismiss'),
+      ],
     );
 
 /// The meeting links of the demo day: one live, two coming, one ended.
@@ -193,7 +199,7 @@ MeetingLinksData t1Links() {
         endsAt: now.add(at + const Duration(minutes: 50)),
         isHost: host,
         myStatus: host ? 'owner' : 'accepted',
-        guest: guest ? MeetingGuestLink(url: 'https://alfheemacademy.com/live/abcdefghijklmnop', hasPin: id.isEven, direct: !id.isEven, guestsJoined: 0, active: true) : null,
+        guest: guest ? MeetingGuestLink(url: 'https://alfheemacademy.com/live/abcdefghijklmnop', hasPin: id.isEven, direct: !id.isEven, guestsJoined: 0, active: true, uses: id == 1 ? 8 : 0, lastUsedAt: id == 1 ? DateTime.utc(2026, 11, 23, 18) : null) : null,
       );
   return MeetingLinksData([
     item(MeetingLinkStatus.live, 1, 'الفيزياء ٢ ثانوي: مراجعة الفصل الثالث', session: true),
@@ -212,6 +218,7 @@ class T1FakeLinksApi extends MeetingLinksApi {
 /// Pending bank transfers of the demo day (the page's own endpoint).
 Map<String, dynamic> t1Transfers() => {
       'total': 3,
+      'avg_review_minutes': 240,
       'items': [
         for (final (i, s) in const [('راكان الحربي', 440.7), ('فيصل العنزي', 390.0), ('ليث الدوسري', 150.0)].indexed)
           {
@@ -222,15 +229,16 @@ Map<String, dynamic> t1Transfers() => {
             'student_name': s.$1,
             'method': 'bank_transfer',
             'amount': s.$2,
-            'currency': 'SAR',
+            'currency': 'EGP',
             'sender_name': 'خالد الحربي',
-            'sender_phone': '+966552314487',
+            'sender_phone': '+201005523144',
             'transfer_reference': 'FT2611240037$i',
             'proof_image_url': '',
             'submitted_at': DateTime.now().toUtc().subtract(const Duration(hours: 2)).toIso8601String(),
             'status': 'pending',
             'plan': 'yearly',
             'course_price': s.$2 - 50.7,
+            'fees': {'platform_fee': 39, 'vat_on_platform': 5.85, 'gateway_fee': 5.85},
           },
       ],
     };

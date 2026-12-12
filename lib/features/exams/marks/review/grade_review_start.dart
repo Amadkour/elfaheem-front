@@ -10,6 +10,7 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/marks/mark_sessions_api.dart';
+import '../../hub/tea_sections.dart';
 
 /// Opens the template list in picking mode (agent FB1's `openMarkTemplates(context, orgId:, pick: true)`), answering
 /// the chosen template or null. Injected, so this folder does not import the templates screens.
@@ -153,12 +154,11 @@ class _GradeStartFormState extends State<GradeStartForm> {
         ),
       ],
       const SizedBox(height: AppSpace.sm),
-      AppCard(
+      TeaBox(
         key: const ValueKey('gr.template'),
         onTap: _pickTemplate,
-        padding: const EdgeInsets.all(AppSpace.sm),
         child: Row(children: [
-          Icon(Icons.grid_on_rounded, color: c.primary),
+          const AppIconBox(icon: Icons.grid_on_rounded, size: 36),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -172,7 +172,7 @@ class _GradeStartFormState extends State<GradeStartForm> {
       ),
       const SizedBox(height: AppSpace.sm),
       if (widget.columns.isEmpty)
-        AppBanner(icon: Icons.info_outline_rounded, text: t('لا يوجد عمود رقمي في الدفتر لاستقبال الدرجات. أضف عمودًا أولًا.', 'The gradebook has no numeric column to receive marks. Add one first.'), color: c.warning)
+        TeaBanner(icon: Icons.info_outline_rounded, text: t('لا يوجد عمود رقمي في الدفتر لاستقبال الدرجات. أضف عمودًا أولًا.', 'The gradebook has no numeric column to receive marks. Add one first.'), color: c.warning)
       else
         AppPicker<String>(
           label: t('عمود الدفتر', 'Gradebook column'),
@@ -182,7 +182,7 @@ class _GradeStartFormState extends State<GradeStartForm> {
         ),
       if (_converts) ...[
         const SizedBox(height: AppSpace.sm),
-        AppBanner(key: const ValueKey('gr.convert'), icon: Icons.swap_horiz_rounded, text: gradeConversionText(_tpl!.totalMax, _column!.max), color: c.primary),
+        TeaBanner(key: const ValueKey('gr.convert'), icon: Icons.swap_horiz_rounded, text: gradeConversionText(_tpl!.totalMax, _column!.max), color: AppAreaScope.of(context).ink),
         const SizedBox(height: AppSpace.xs),
         Text(t('تقريب الدرجة إلى أقرب', 'Round the mark to the nearest'), style: body),
         const SizedBox(height: AppSpace.xxs),
@@ -192,7 +192,8 @@ class _GradeStartFormState extends State<GradeStartForm> {
         ]),
       ],
       const SizedBox(height: AppSpace.md),
-      AppPrimaryButton(
+      AppButton.primary(
+        expand: true,
         label: t('ابدأ التصوير', 'Start scanning'),
         icon: Icons.photo_camera_outlined,
         busy: _busy,
@@ -204,15 +205,14 @@ class _GradeStartFormState extends State<GradeStartForm> {
         for (final s in widget.earlier)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xs),
-            child: AppCard(
+            child: TeaBox(
               onTap: widget.onOpenEarlier == null ? null : () => widget.onOpenEarlier!(s),
-              padding: const EdgeInsets.all(AppSpace.sm),
               child: Row(children: [
-                Icon(s.mode == MarkMode.review ? Icons.fact_check_outlined : Icons.document_scanner_outlined, color: c.primary),
+                AppIconBox(icon: s.mode == MarkMode.review ? Icons.fact_check_outlined : Icons.document_scanner_outlined, size: 36),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Text(
-                    '${s.mode == MarkMode.review ? t('مراجعة', 'Review') : t('استيراد', 'Import')} · ${s.columnKey} · ${s.counts.read}',
+                    teaDigits('${s.mode == MarkMode.review ? t('مراجعة', 'Review') : t('استيراد', 'Import')} · ${s.columnKey} · ${s.counts.read}'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppType.bodyStrong(context),

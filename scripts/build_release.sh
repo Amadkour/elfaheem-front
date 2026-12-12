@@ -15,6 +15,8 @@
 # ~/.alfaheem-keys/key.properties) is read into those variables (never printed, never copied). Without any of them
 # this script refuses the apk / appbundle (S13: a release is never signed with the debug key), and so does gradle
 # (android/app/build.gradle.kts).
+#
+# The address map (D-2230): GOOGLE_MAPS_KEY_ANDROID / GOOGLE_MAPS_KEY_IOS in the environment; unset = no map button.
 set -euo pipefail
 target="${1:-appbundle}"
 version="$(grep -E '^version:' pubspec.yaml | awk '{print $2}')"
@@ -61,16 +63,19 @@ case "$target" in
         abi="${variant%%:*}"; platforms="${variant#*:}"
         echo "==> apk $abi"
         flutter build apk --release --obfuscate --split-debug-info="$symbols/android-$abi" \
+          --dart-define=GOOGLE_MAPS_KEY_ANDROID="${GOOGLE_MAPS_KEY_ANDROID:-}" \
           --target-platform="$platforms" -P disable-abi-filtering=true
         cp build/app/outputs/flutter-apk/app-release.apk "$out/Alfaheem-${name}-${build}-${abi}.apk"
       done
       ls -l "$out"
     else
-      flutter build "$target" --release --obfuscate --split-debug-info="$symbols"
+      flutter build "$target" --release --obfuscate --split-debug-info="$symbols" \
+        --dart-define=GOOGLE_MAPS_KEY_ANDROID="${GOOGLE_MAPS_KEY_ANDROID:-}"
     fi
     ;;
   ipa)
-    flutter build "$target" --release --obfuscate --split-debug-info="$symbols"
+    flutter build "$target" --release --obfuscate --split-debug-info="$symbols" \
+      --dart-define=GOOGLE_MAPS_KEY_IOS="${GOOGLE_MAPS_KEY_IOS:-}"
     ;;
   web)
     # web code is minified by dart2js; --obfuscate does not apply to web builds

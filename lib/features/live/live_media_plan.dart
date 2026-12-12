@@ -182,12 +182,22 @@ VideoPublishOptions videoPublishFor(LiveConfig c, {required bool host, required 
 // Audio
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Opus mono. The host gets music-grade 48 kbps (an Android share mixes device audio into the mic, D-080); everyone
-/// else speech-grade 24 kbps. DTX (no packets in silence) and RED (redundant audio against loss) from the config.
+/// Opus mono. The host gets `audio_kbps` (48 by default: an Android share mixes device audio into the mic, D-080);
+/// everyone else speech-grade 24 kbps. DTX (no packets in silence) and RED (redundant audio against loss) from the config.
 AudioPublishOptions audioPublishFor(LiveConfig c, {required bool host}) => AudioPublishOptions(
-      encoding: host ? AudioEncoding.presetMusic : AudioEncoding.presetSpeech,
+      encoding: host ? AudioEncoding(maxBitrate: c.audioKbps * 1000) : AudioEncoding.presetSpeech,
       dtx: c.audioDtx,
       red: c.audioRed,
+    );
+
+/// A microphone's capture: the noise filter follows `noise_suppression`, echo cancellation and gain control stay on.
+AudioCaptureOptions micCaptureFor(LiveConfig c, {String? deviceId}) => AudioCaptureOptions(
+      deviceId: deviceId,
+      noiseSuppression: c.noiseSuppression,
+      echoCancellation: true,
+      autoGainControl: true,
+      highPassFilter: true,
+      typingNoiseDetection: c.noiseSuppression,
     );
 
 // ─────────────────────────────────────────────────────────────────────────────

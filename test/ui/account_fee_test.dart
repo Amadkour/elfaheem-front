@@ -1,5 +1,7 @@
 // The account fee (D-1120): the pay page's content, the super admin's per-role row and the admin's
 // paid / waived / pays-later choice — no overflow at 320 and 1400 wide, Arabic and English, text at 130 %.
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/admin/admin_account_fee_widgets.dart';
 import 'package:flutter_education_app/features/auth/account_fee_page.dart';
@@ -23,8 +25,9 @@ Map<String, dynamic> _status({String role = 'teacher', Map<String, dynamic>? pay
       'payment': payment,
     };
 
-Widget _view(Map<String, dynamic> s, {String? method = 'paymob', void Function(String)? onMethod}) => SingleChildScrollView(
+Widget _view(Map<String, dynamic> s, {String? method = 'paymob', void Function(String)? onMethod, bool gate = false}) => SingleChildScrollView(
       child: AccountFeeView(
+        gate: gate,
         status: s,
         method: method,
         busy: false,
@@ -42,17 +45,32 @@ void main() {
       _status(),
       _status(role: 'parent', methods: false),
       _status(payment: {'status': 'review'}),
+      {
+        ..._status(payment: {'status': 'review', 'method': 'bank_transfer', 'created_at': '2026-11-24T09:00:00', 'can_change_receipt': true}),
+        'tax_note_ar': 'المبلغ نهائي، ولا تُضاف إليه ضريبة عند الدفع',
+        'tax_note_en': 'This is the final amount. No tax is added when you pay.',
+      },
+      {
+        ..._status(payment: {'status': 'review', 'method': 'bank_transfer', 'created_at': '2026-11-24T09:00:00'}),
+        'transfer_details': {
+          'account_name': 'A rather long account holder name for the platform',
+          'bank_name': 'National Bank of Egypt',
+          'iban': 'EG00 0000 0000 0000 0000 0000 0000 0',
+          'bank_instructions': 'اكتب اسمك في خانة الملاحظات عند التحويل حتى نراجع الإيصال أسرع',
+        },
+      },
       _status(payment: {'status': 'rejected', 'review_note': 'الصورة غير واضحة، أعد الإرسال بصورة أوضح للإيصال كاملاً'}),
       _status(payment: {'status': 'failed'}),
     ]) {
       await expectNoLayoutErrors(tester, () => _view(s));
+      await expectNoLayoutErrors(tester, () => _view(s, gate: true)); // the parent's page
     }
   });
 
   testWidgets('pay page: card → Pay <price>, transfer → receipt; a method chip reports its id', (tester) async {
     String? picked;
     await tester.pumpWidget(layoutHost(_view(_status(), onMethod: (m) => picked = m), scale: 1));
-    expect(find.textContaining('12500.50 EGP'), findsWidgets);
+    expect(find.textContaining(appDigits('12500.50 ${AppConfig.lang == 'ar' ? 'جنيه' : 'EGP'}')), findsWidgets);
     await tester.tap(find.byKey(const ValueKey('account_fee.method.instapay')));
     expect(picked, 'instapay');
     await tester.pumpWidget(layoutHost(_view(_status(), method: 'instapay'), scale: 1));

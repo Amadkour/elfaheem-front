@@ -19,6 +19,7 @@ import 'app_buttons.dart' show appFocusRing, appKeyboardFocus;
 import 'app_contrast.dart' show ensureContrast;
 import 'app_motion_kit.dart' show AppEase;
 import 'app_tokens.dart';
+import 'kit_line_icons.dart' show KitLineIcon;
 
 class AppSwitch extends StatefulWidget {
   const AppSwitch({
@@ -45,7 +46,7 @@ class AppSwitch extends StatefulWidget {
   /// False inside a row that is itself the focus target ([AppSwitchTile]), so Tab stops once per row.
   final bool focusable;
 
-  static const double width = 46, height = 28, _knob = 22;
+  static const double width = 44, height = 26, _knob = 22;
 
   @override
   State<AppSwitch> createState() => _AppSwitchState();
@@ -71,8 +72,6 @@ class _AppSwitchState extends State<AppSwitch> {
     final end = rtl ? Alignment.centerLeft : Alignment.centerRight;
     final start = rtl ? Alignment.centerRight : Alignment.centerLeft;
     final offTrack = widget.inactiveColor?.withValues(alpha: 0.55) ?? c.kit.fieldEdge;
-    // the off track needs an edge of its own on a paper card (the field edge is close to the card tone)
-    final offEdge = widget.inactiveColor ?? c.controlEdge;
     final knob = c.onHero;
     final track = AnimatedContainer(
       duration: motion.base,
@@ -83,7 +82,7 @@ class _AppSwitchState extends State<AppSwitch> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.pill),
         color: widget.value ? on : offTrack,
-        border: Border.all(color: widget.value ? on : offEdge, width: AppBorder.hairline),
+        // `.k-tog` has no border (44 x 26, a 20 px knob at a 3 px inset); the off track keeps its own field-edge fill
         boxShadow: _focus && enabled && appKeyboardFocus()
             ? appFocusRing(context, ring: ensureContrast(on, [c.background, c.cardBg], min: 3))
             : null,
@@ -164,7 +163,11 @@ class AppSwitchTile extends StatefulWidget {
     this.subtitleWidget,
     this.inactiveColor,
     this.iconColor,
+    this.glyph,
   });
+
+  /// A plain kit line glyph before the title instead of the boxed [icon] (`.gm-set`).
+  final String? glyph;
 
   final String title;
   final String? subtitle;
@@ -224,7 +227,10 @@ class _AppSwitchTileState extends State<AppSwitchTile> {
               child: Padding(
                 padding: widget.padding,
                 child: Row(children: [
-                  if (widget.icon != null) ...[
+                  if (widget.glyph != null) ...[
+                    KitLineIcon(widget.glyph!, size: AppIconSize.md, color: c.textDark),
+                    const SizedBox(width: AppSpace.sm),
+                  ] else if (widget.icon != null) ...[
                     Container(
                       width: tile,
                       height: tile,
@@ -241,7 +247,7 @@ class _AppSwitchTileState extends State<AppSwitchTile> {
                       Text(widget.title,
                           style: widget.dense
                               ? AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)
-                              : AppType.row(context)),
+                              : AppType.row(context).copyWith(fontWeight: widget.glyph != null ? FontWeight.w700 : null)),
                       if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(widget.subtitle!, style: AppType.meta(context).copyWith(height: 1.35)),

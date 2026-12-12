@@ -435,7 +435,7 @@ class _NameMark extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(shape: BoxShape.circle, color: c.cardBg),
         child: Text(
-          n.isEmpty ? '?' : n.characters.first.toUpperCase(),
+          n.isEmpty ? '?' : n.withoutTitle.characters.first.toUpperCase(),
           style: AppType.section(context).copyWith(color: ink, height: 1),
         ),
       ),
@@ -807,7 +807,7 @@ class _CameraOff extends StatelessWidget {
   }
 
   static String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = name.withoutTitle.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.isEmpty) return '?';
     if (parts.length == 1) return parts.first.characters.first.toUpperCase();
     return (parts.first.characters.first + parts[1].characters.first).toUpperCase();

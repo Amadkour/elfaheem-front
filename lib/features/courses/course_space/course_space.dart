@@ -29,6 +29,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -235,6 +236,7 @@ class CourseSpaceTab {
     required this.builder,
     this.count,
     this.live = false,
+    this.alert = false,
     this.featureKey,
   });
 
@@ -243,6 +245,9 @@ class CourseSpaceTab {
   final IconData icon;
   final WidgetBuilder builder;
   final int? count;
+
+  /// The [count] is something waiting for the person (unread): a red round badge on the pill row (Tea1Course).
+  final bool alert;
 
   /// A pulsing dot (a live session is running).
   final bool live;
@@ -327,8 +332,9 @@ class CourseSpace extends StatelessWidget {
     return false;
   }
 
-  Widget _scroll(BuildContext context, List<Widget> slivers) {
+  Widget _scroll(BuildContext context, List<Widget> slivers, {SliverPaintOrder paintOrder = SliverPaintOrder.firstIsTop}) {
     Widget view = CustomScrollView(
+      paintOrder: paintOrder,
       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
       slivers: slivers,
     );
@@ -336,7 +342,37 @@ class CourseSpace extends StatelessWidget {
     return onRefresh == null ? view : AppRefresh(onRefresh: onRefresh!, child: view);
   }
 
-  List<Widget> _tabSlivers(BuildContext context, double width) {
+  /// The teacher's page (Tea1Course): the hero runs on under the floating tab bar, the cards start at its foot. The
+  /// hero paints below the group (lastIsTop); inside the group the pinned bar stays over the content.
+  Widget _teacher(BuildContext context, double w) => Column(children: [
+    Expanded(
+      child: _scroll(
+        context,
+        [
+          if (_visibleTabs > 1)
+            _SliverUnder(overlap: CourseSpaceTabBar.pillTail(context), child: heroOverride!)
+          else
+            SliverToBoxAdapter(child: heroOverride),
+          SliverMainAxisGroup(
+            slivers: _tabSlivers(
+              context,
+              w,
+              lead: spotlight.isEmpty
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: kCourseGutter),
+                      child: CourseSpotlightStack(children: _revealed(spotlight)),
+                    ),
+            ),
+          ),
+        ],
+        paintOrder: SliverPaintOrder.lastIsTop,
+      ),
+    ),
+    ?bottomBar,
+  ]);
+
+  List<Widget> _tabSlivers(BuildContext context, double width, {Widget? lead}) {
     final active = _active;
     return [
       if (_visibleTabs > 1)
@@ -347,10 +383,11 @@ class CourseSpace extends StatelessWidget {
             pill: pillTabs,
             active: active?.id ?? '',
             onTab: onTab,
-            extent: CourseSpaceTabBar.heightFor(context, width: width, tabs: tabs),
+            extent: pillTabs ? CourseSpaceTabBar.pillHeight(context) : CourseSpaceTabBar.heightFor(context, width: width, tabs: tabs),
             background: context.colors.pinnedBackground,
           ),
         ),
+      if (lead != null) SliverToBoxAdapter(child: lead),
       if (active != null)
         SliverToBoxAdapter(
           // a tab is opened many times a day: a quick crossfade, no travel
@@ -407,6 +444,7 @@ class CourseSpace extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.sizeOf(context).width;
+      if (heroOverride != null && pillTabs) return _teacher(context, w);
       if (w < wideAt) return _narrow(context, w);
       return _wide(context, w);
     },
@@ -487,6 +525,50 @@ class CourseSpace extends StatelessWidget {
   }
 }
 
+/// A box that takes [overlap] less room than it paints: the next sliver lies over its foot.
+class _SliverUnder extends SingleChildRenderObjectWidget {
+  const _SliverUnder({required this.overlap, required Widget super.child});
+
+  final double overlap;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderSliverUnder(overlap);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSliverUnder renderObject) => renderObject.overlap = overlap;
+}
+
+class _RenderSliverUnder extends RenderSliverToBoxAdapter {
+  _RenderSliverUnder(this._overlap);
+
+  double _overlap;
+  set overlap(double v) {
+    if (v == _overlap) return;
+    _overlap = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    final box = child!;
+    box.layout(constraints.asBoxConstraints(), parentUsesSize: true);
+    final full = box.size.height;
+    final extent = full > _overlap ? full - _overlap : 0.0;
+    final painted = calculatePaintOffset(constraints, from: 0, to: extent);
+    geometry = SliverGeometry(
+      scrollExtent: extent,
+      paintExtent: painted,
+      maxPaintExtent: extent,
+      cacheExtent: calculateCacheOffset(constraints, from: 0, to: extent),
+      hitTestExtent: painted,
+      hasVisualOverflow: true,
+      // its foot is still under the pinned bar while the rest is gone
+      visible: constraints.scrollOffset < full,
+    );
+    setChildParentData(box, constraints, geometry!);
+  }
+}
+
 class _TabBarDelegate extends SliverPersistentHeaderDelegate {
   _TabBarDelegate({
     required this.tabs,
@@ -517,7 +599,11 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
       duration: AppMotion.of(context).fast,
       curve: AppEase.out,
       // pinned over the list it floats: the faint level-1 lift, none at rest
-      decoration: BoxDecoration(color: background, boxShadow: lifted ? AppShadow.card(context) : null),
+      // (the pill row at rest floats over the hero's foot: no strip behind it)
+      decoration: BoxDecoration(
+        color: pill && !lifted ? background.withValues(alpha: 0) : background,
+        boxShadow: lifted ? AppShadow.card(context) : null,
+      ),
       // fills the whole extent: a pinned header whose child is shorter fails its geometry check
       child: SizedBox(height: extent, child: Center(child: CourseSpaceTabBar(tabs: tabs, active: active, onTab: onTab, pill: pill))),
     );

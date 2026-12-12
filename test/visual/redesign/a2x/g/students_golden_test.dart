@@ -6,12 +6,16 @@
 @Tags(['visual'])
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/attention/attention_service.dart';
+import 'package:flutter_education_app/design/master_detail/master_detail_scaffold.dart';
 import 'package:flutter_education_app/features/admin/admin_filters.dart';
 import 'package:flutter_education_app/features/admin/admin_providers.dart';
 import 'package:flutter_education_app/features/admin/admin_users_page.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 import '../../../../support/fake_api.dart';
 import '../../../../support/redesign/a1_fakes.dart' show a1SignIn;
@@ -46,6 +50,13 @@ Widget _sheet(Widget child) => Builder(
 
 /// Ticks the 3rd, 5th and 6th rows (the reference's selection).
 Future<void> _pick(WidgetTester t) async {
+  // the reference's two active filters: subscribed, last sign-in within 30 days
+  final host = Provider.of<AdminUsersProvider>(t.element(find.byType(MasterDetailScaffold)), listen: false);
+  unawaited(host.setAdv('subscription_status', 'active'));
+  unawaited(host.setAdv('last_login', '30d'));
+  for (var i = 0; i < 6; i++) {
+    await t.pump(const Duration(milliseconds: 50));
+  }
   final boxes = find.byType(Checkbox);
   for (final i in [3, 5, 6]) {
     if (boxes.evaluate().length > i) await t.tap(boxes.at(i), warnIfMissed: false);

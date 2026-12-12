@@ -62,7 +62,7 @@
 		<key>NSBluetoothPeripheralUsageDescription</key>
 		<string>Bluetooth lets nearby classmates without internet send their attendance through your phone.</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
-		<string>Your location can be checked to confirm you are in the classroom when the teacher requires it.</string>
+		<string>Your location can be checked to confirm you are in the classroom when the teacher requires it, and to open the map at your address when you choose it.</string>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>$(PRODUCT_NAME) uses your microphone</string>
 		<key>NSPhotoLibraryUsageDescription</key>

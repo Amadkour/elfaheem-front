@@ -23,20 +23,26 @@
 // (one GET /me/inbox[?org_id=]) is asked for on open, since the To do tab's count is on the bar.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
+import 'package:flutter_education_app/features/parent/pa_chat_frame.dart' show PaInboxFrame;
+import 'package:flutter_education_app/features/parent/pa_kit.dart' show paRole;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:provider/provider.dart';
 
-import 'package:flutter_education_app/features/messaging/notification/notifications_provider.dart' show NotificationsProvider;
+import 'package:flutter_education_app/features/messaging/notification/notifications_provider.dart' show NotificationModel, NotificationsProvider;
 import 'package:flutter_education_app/features/messaging/notification/notifications_screen.dart' show NotificationsTab;
 import 'package:flutter_education_app/features/messaging/inbox/unified_inbox.dart';
 
@@ -258,13 +264,14 @@ class _InboxTabBarState extends State<InboxTabBar> {
             constraints: const BoxConstraints(minWidth: AppSpace.lg - 2),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
             decoration: BoxDecoration(
-              color: selected ? c.onHero.withValues(alpha: 0.22) : tone.withValues(alpha: 0.12),
+              // Stu1Comm: the count is the coral badge on every tab
+              color: tone == c.danger ? c.danger : c.live,
               borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
             child: Text(
               n > 99 ? '99+' : '$n',
               textAlign: TextAlign.center,
-              style: appText(12, w: FontWeight.w600, c: selected ? c.onHero : appInk(context, tone))
+              style: appText(12, w: FontWeight.w700, c: (tone == c.danger ? c.danger : c.live).computeLuminance() > 0.55 ? c.textDark : c.onHero)
                   .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
             ),
           );
@@ -412,7 +419,10 @@ class _InboxPageState extends State<InboxPage> {
   }
 
   Widget _body(InboxTab t) => switch (t) {
-        InboxTab.notifications => NotificationsTab(boxed: _role() == 'student' && !_orgScoped),
+        InboxTab.notifications => NotificationsTab(
+            framed: _role() == 'parent' && !_orgScoped,
+            boxed: _role() == 'student' && !_orgScoped,
+            side: _inbox == null ? null : InboxDoneLately(controller: _inbox!, onAll: () => setState(() => _tab = InboxTab.done))),
         _ => InboxSegmentList(
             controller: _inbox!,
             boxed: _role() == 'student' && !_orgScoped,
@@ -451,14 +461,44 @@ class _InboxPageState extends State<InboxPage> {
         final student = _role() == 'student' && !_orgScoped;
         // a teacher's inbox (redesign T1, Tea1Home?screen=inbox): the teacher hero with one line, the tabs under it
         final teacher = _role() == 'teacher' && !_orgScoped;
+        // a parent's inbox (Pa2Shared?screen=inbox|notifs): the parent's hero, the tabs and the list in one card over it
+        final parent = _role() == 'parent' && !_orgScoped;
+        Widget framed(Widget child) => teacher
+            ? T1InboxFrame(
+                title: widget.title ?? 'inbox_title'.tr,
+                side: [
+                  if (tabs.contains(InboxTab.notifications)) T1LatestNotifications(onAll: () => setState(() => _tab = InboxTab.notifications)),
+                  if (inbox != null && tabs.contains(InboxTab.announcements))
+                    ListenableBuilder(
+                      listenable: inbox,
+                      builder: (context, _) {
+                        final x = inbox.of(InboxSegment.offers).firstOrNull;
+                        return x == null ? const SizedBox.shrink() : T1OfferCard(title: x.title, onTap: () => setState(() => _tab = InboxTab.announcements));
+                      },
+                    ),
+                ],
+                child: child,
+              )
+            : !parent
+            ? child
+            : ListenableBuilder(
+                listenable: inbox ?? Listenable.merge(const []),
+                child: child,
+                builder: (context, child) => PaInboxFrame(
+                  notifications: tab == InboxTab.notifications,
+                  waiting: inbox?.countOf(InboxSegment.todo) ?? 0,
+                  unread: unread,
+                  child: child!,
+                ),
+              );
         final page = BasePage(
-          useWebCard: !student && !teacher,
+          useWebCard: !student && !teacher && !parent,
           width: AppWidth.wide,
           appBar: ScreenAppBar(helpPageId: 'inbox', 
             title: widget.title ?? 'inbox_title'.tr,
             actions: [AppRefreshAction(onRefresh: () => _refresh(tab))],
           ),
-          child: Column(
+          child: framed(Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (student)
@@ -471,14 +511,15 @@ class _InboxPageState extends State<InboxPage> {
                         ? AppTabs(
                             expand: true,
                             narrow: true,
+                            coralCount: true,
                             index: tabs.indexOf(tab),
                             onChanged: (i) => setState(() => _tab = tabs[i]),
                             items: [
                               for (final t in tabs)
                                 AppTabItem(inboxTabLabel(t),
                                     count: switch (t) {
-                                      InboxTab.todo => inbox?.countOf(InboxSegment.todo),
-                                      InboxTab.notifications => unread,
+                                      InboxTab.todo => (inbox?.countOf(InboxSegment.todo) ?? 0) == 0 ? null : inbox!.countOf(InboxSegment.todo),
+                                      InboxTab.notifications => unread == 0 ? null : unread,
                                       _ => null,
                                     }),
                             ],
@@ -486,8 +527,7 @@ class _InboxPageState extends State<InboxPage> {
                         : null,
                   ),
                 )
-              else if (teacher) ...[
-                T1InboxHero(title: widget.title ?? 'inbox_title'.tr),
+              else if (teacher || parent) ...[
                 if (tabs.length > 1)
                   ListenableBuilder(
                     listenable: inbox ?? Listenable.merge(const []),
@@ -495,6 +535,7 @@ class _InboxPageState extends State<InboxPage> {
                       padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xs),
                       child: AppTabs(
                         expand: true,
+                        coralCount: parent,
                         index: tabs.indexOf(tab),
                         onChanged: (i) => setState(() => _tab = tabs[i]),
                         items: [
@@ -502,7 +543,7 @@ class _InboxPageState extends State<InboxPage> {
                             AppTabItem(inboxTabLabel(t),
                                 count: switch (t) {
                                   InboxTab.todo => inbox?.countOf(InboxSegment.todo),
-                                  InboxTab.notifications => unread,
+                                  InboxTab.notifications => unread == 0 ? null : unread,
                                   _ => null,
                                 }),
                         ],
@@ -539,11 +580,151 @@ class _InboxPageState extends State<InboxPage> {
                 ),
               ),
             ],
-          ),
+          )),
         );
+        if (parent) return paRole(page);
         if (teacher) return T2Scope(child: page);
         return student ? AppAreaScope(area: AppArea.chat, child: page) : page;
       },
+    );
+  }
+}
+
+/// A teacher's inbox (Tea1Home?screen=inbox): the hero, the tabs and the list in one card riding up over it, and from
+/// [_wide] px the latest notifications and the offer beside it.
+class T1InboxFrame extends StatelessWidget {
+  const T1InboxFrame({super.key, required this.title, required this.child, this.side = const []});
+  final String title;
+  final Widget child;
+  final List<Widget> side;
+
+  static const double _wide = 1000;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final c = context.colors;
+        final overlap = AppHeroOverlap.defaultOverlap(context);
+        final gutter = AppSpace.gutter(box.maxWidth);
+        final inner = AppWidth.wide.inside(box.maxWidth);
+        final pad = math.max(gutter, (box.maxWidth - inner) / 2);
+        final card = Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.cardWide), boxShadow: AppShadow.card(context)),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.cardWide),
+            border: Border.all(color: c.kit.line, width: AppBorder.hairline),
+          ),
+          child: Material(type: MaterialType.transparency, child: child),
+        );
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          T1InboxHero(title: title),
+          Expanded(
+            child: Transform.translate(
+              offset: Offset(0, -overlap),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(pad, 0, pad, 0),
+                child: box.maxWidth < _wide || side.isEmpty
+                    ? card
+                    : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(flex: 2, child: SizedBox(height: double.infinity, child: card)),
+                        const SizedBox(width: AppSpace.md),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              for (final w in side) Padding(padding: const EdgeInsets.only(bottom: AppSpace.md), child: w),
+                            ]),
+                          ),
+                        ),
+                      ]),
+              ),
+            ),
+          ),
+        ]);
+      });
+}
+
+/// "Latest notifications" beside the inbox: the last four, one line each with when it came; "All" opens the tab.
+class T1LatestNotifications extends StatefulWidget {
+  const T1LatestNotifications({super.key, required this.onAll});
+  final VoidCallback onAll;
+
+  @override
+  State<T1LatestNotifications> createState() => _T1LatestNotificationsState();
+}
+
+class _T1LatestNotificationsState extends State<T1LatestNotifications> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final p = Provider.of<NotificationsProvider?>(context, listen: false);
+      if (p != null && p.allNotifs.isEmpty) p.fetchNotifications();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Provider.of<NotificationsProvider?>(context);
+    final rows = p == null ? const <NotificationModel>[] : p.allNotifs.take(4).toList();
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    return AppCard(
+      title: AppConfig.lang == 'ar' ? 'آخر الإشعارات' : 'Latest notifications',
+      action: TextButton(
+        onPressed: widget.onAll,
+        child: Text(AppConfig.lang == 'ar' ? 'الكل' : 'All', style: AppType.label(context).copyWith(color: set.ink, fontWeight: FontWeight.w600)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < rows.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpace.sm),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.xs),
+              child: SizedBox.square(
+                dimension: AppSpace.xs,
+                child: DecoratedBox(decoration: BoxDecoration(color: rows[i].isRead ? c.kit.line : set.mark, shape: BoxShape.circle)),
+              ),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(rows[i].title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
+                if (rows[i].createdAt != null) Text(AppTime.friendly(rows[i].createdAt!), style: AppType.meta(context)),
+              ]),
+            ),
+          ]),
+        ],
+      ]),
+    );
+  }
+}
+
+/// "Announcements and offers" beside the inbox: the running offer on the role's deep plate.
+class T1OfferCard extends StatelessWidget {
+  const T1OfferCard({super.key, required this.title, required this.onTap});
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    return AppCard(
+      title: AppConfig.lang == 'ar' ? 'الإعلانات والعروض' : 'Announcements and offers',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        child: Ink(
+          padding: const EdgeInsets.all(AppSpace.md),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: [c.kit.deep, set.btnA]),
+            borderRadius: BorderRadius.circular(AppRadius.tile),
+          ),
+          child: Text(title, style: AppType.tileTitle(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+        ),
+      ),
     );
   }
 }
@@ -554,7 +735,12 @@ class T1InboxHero extends StatelessWidget {
   final String title;
 
   @override
-  Widget build(BuildContext context) => AppHero(overlap: false, wipe: false, title: title, subtitle: 't1_hm_inbox_sub'.tr);
+  Widget build(BuildContext context) => AppHero(
+        title: title,
+        subtitle: 't1_hm_inbox_sub'.tr,
+        // the room the card rides up into
+        bottom: SizedBox(height: AppHeroOverlap.defaultOverlap(context)),
+      );
 }
 
 /// A student's inbox head (plain values): "4 things wait for you, one is late", the tabs on the hero.
@@ -569,15 +755,23 @@ class ScInboxHero extends StatelessWidget {
     final title = waiting == 0
         ? 'sc_inbox_all_done'.tr
         : countText(waiting,
-                ar1: 'شي واحد ينتظرك',
-                ar2: 'شيئين ينتظرونك',
-                arFew: '{n} أشياء تنتظرك',
-                arMany: '{n} شي ينتظرك',
+                ar1: 'أمر واحد ينتظرك',
+                ar2: 'أمران ينتظرانك',
+                arFew: '{n} أمور تنتظرك',
+                arMany: '{n} أمرًا ينتظرك',
                 en1: '1 thing waits for you',
                 en: '{n} things wait for you') +
             (late == 0
                 ? ''
-                : '${(AppConfig.lang == 'ar' ? '، ' : ', ')}${countText(late, ar1: 'وحدة متأخرة', ar2: 'ثنتين متأخرة', arFew: '{n} متأخرة', en1: 'one is late', en: '{n} are late')}');
-    return AppHero(overlap: false, wipe: false, title: appDigits(title), bottom: tabs);
+                : '${(AppConfig.lang == 'ar' ? '، ' : ', ')}${countText(late, ar1: 'أحدها متأخر', ar2: 'اثنان متأخران', arFew: '{n} متأخرة', en1: 'one is late', en: '{n} are late')}');
+    // a phone keeps to the count and the tabs (Stu1Comm phone)
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    return AppHero(
+        overlap: false,
+        wipe: false,
+        kicker: wide ? 'inbox_title'.tr : null,
+        title: appDigits(title),
+        subtitle: waiting == 0 || !wide ? null : 'sc_inbox_sub'.tr,
+        bottom: tabs);
   }
 }

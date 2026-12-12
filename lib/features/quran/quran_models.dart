@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
@@ -168,6 +169,8 @@ class QuranCourse {
     this.imageUrl,
     this.deliveryMode,
     this.countryCode,
+    this.startDate,
+    this.endDate,
   });
 
   factory QuranCourse.fromJson(Map<String, dynamic> j) => QuranCourse(
@@ -179,7 +182,12 @@ class QuranCourse {
         imageUrl: _strOrNull(j['image_url']),
         deliveryMode: _strOrNull(j['delivery_mode']),
         countryCode: _strOrNull(j['country_code']),
+        startDate: DateTime.tryParse(_str(j['start_date'])),
+        endDate: DateTime.tryParse(_str(j['end_date'])),
       );
+
+  /// The program's days (detail only), null = not set.
+  final DateTime? startDate, endDate;
 
   final int id;
   final String nameAr, nameEn;
@@ -187,6 +195,30 @@ class QuranCourse {
   final String? currency, imageUrl, deliveryMode, countryCode;
 
   String get name => AppConfig.lang == 'ar' ? (nameAr.isNotEmpty ? nameAr : nameEn) : (nameEn.isNotEmpty ? nameEn : nameAr);
+}
+
+/// One student on the teacher's own page: where he stands (optional, see need_exams.md).
+class QuranStudentStanding {
+  const QuranStudentStanding({required this.id, this.name = '', this.imageUrl, this.courseId, this.fromSurah, this.toSurah, this.percent, this.grade, this.lastAt});
+
+  factory QuranStudentStanding.fromJson(Map<String, dynamic> j) => QuranStudentStanding(
+        id: _int(j['student_id']) ?? 0,
+        name: _str(j['name']),
+        imageUrl: _strOrNull(j['image_url']),
+        courseId: _int(j['course_id']),
+        fromSurah: _int(j['from_surah']),
+        toSurah: _int(j['to_surah']),
+        percent: j['percent'] == null ? null : _dbl(j['percent']).clamp(0.0, 100.0),
+        grade: _int(j['last_grade']),
+        lastAt: DateTime.tryParse('${j['last_at'] ?? ''}'),
+      );
+
+  final int id;
+  final String name;
+  final String? imageUrl;
+  final int? courseId, fromSurah, toSurah, grade;
+  final double? percent;
+  final DateTime? lastAt;
 }
 
 class QuranTeacher {
@@ -207,6 +239,14 @@ class QuranTeacher {
     this.packagesCount = 0,
     this.riwaya,
     this.yearsExperience,
+    this.students = const [],
+    this.recitationsWeek,
+    this.juzDone,
+    this.rating,
+    this.reviewsCount = 0,
+    this.studentsCount,
+    this.nextFree,
+    this.nextFreeIsDay = false,
   });
 
   factory QuranTeacher.fromJson(Object? body) {
@@ -228,11 +268,32 @@ class QuranTeacher {
       packagesCount: _int(j['packages_count']) ?? 0,
       riwaya: _strOrNull(j['riwaya']),
       yearsExperience: _int(j['years_experience']),
+      students: [for (final e in _maps(j['students'])) QuranStudentStanding.fromJson(e)],
+      recitationsWeek: _int(j['recitations_7d']),
+      juzDone: _int(j['juz_done']),
+      rating: j['rating'] is num ? (j['rating'] as num).toDouble() : null,
+      reviewsCount: _int(j['reviews_count']) ?? 0,
+      studentsCount: _int(j['students_count']),
+      nextFree: parseUtc(j['next_free']),
+      nextFreeIsDay: _str(j['next_free_kind']) == 'day',
     );
   }
 
+  /// What students gave (null = none yet), and how many students were taught (null below the server's minimum).
+  final double? rating;
+  final int reviewsCount;
+  final int? studentsCount;
+
+  /// The next free time (detail only); [nextFreeIsDay] = only a start day, no time of day.
+  final DateTime? nextFree;
+  final bool nextFreeIsDay;
+
   final int userId;
   final String name;
+
+  /// The teacher's own page only, when the server sends them.
+  final List<QuranStudentStanding> students;
+  final int? recitationsWeek, juzDone;
   final String? avatarUrl, gender;
   final String bio;
   final String? ijazah;
@@ -367,6 +428,7 @@ class QuranProgress {
     this.recent = const [],
     this.memorizedTotal = 0,
     this.totalAyahs = 6236,
+    this.recitationDays,
   });
 
   factory QuranProgress.fromJson(Object? body) {
@@ -388,8 +450,12 @@ class QuranProgress {
       recent: [for (final e in _maps(j['recent'])) QuranEntry.fromJson(e)],
       memorizedTotal: _int(j['memorized_total']) ?? 0,
       totalAyahs: _int(j['total_ayahs']) ?? 6236,
+      recitationDays: _int(j['recitation_days']),
     );
   }
+
+  /// The days with a recitation recorded; null when not sent.
+  final int? recitationDays;
 
   /// Surahs with any memorized ayah.
   final Map<int, QuranSurahProgress> surahs;

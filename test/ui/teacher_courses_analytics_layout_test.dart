@@ -1,10 +1,9 @@
-// The Warm Editorial pieces of the analytics tabs and the course form (analytics_editorial.dart, the course report,
+// The small pieces of the student's analysis tabs and the course form (analytics_editorial.dart, the course report,
 // the form's progress / currency / list cards) at 320x640 and 1400x900, ar / en, text x 1.3: no overflow, no layout
 // exception, long texts included.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/features/analytics/analytics_summary.dart';
-import 'package:flutter_education_app/features/analytics/analytics_summary_ui.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/features/analytics/student/analytics_editorial.dart';
 import 'package:flutter_education_app/features/analytics/student/student_course_analytics_screen.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency, CourseStatus;
@@ -18,28 +17,13 @@ import 'layout_harness.dart';
 
 const _long = 'A very long sentence that keeps going to see how the block wraps a headline over several lines';
 
-Widget _hero({bool lone = false}) => SingleChildScrollView(
+Widget _pieces() => SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(children: [
-        AnalyticsMasthead(
-          title: 'Analytics with a long title that wraps',
-          subtitle: _long,
-          actions: [AnalyticsHeaderAction(icon: Icons.refresh_rounded, tooltip: 'Refresh', onTap: () {})],
-        ),
-        const SizedBox(height: 16),
-        AnalyticsHeroBlock(
-          headline: _long,
-          rings: [
-            for (final m in lone ? const [AnMetric.progress] : AnMetric.values)
-              AnRingSpec(metric: m, value: 64, delta: m == AnMetric.attendance ? -7 : 3, detail: '36 of 44 sessions'),
-          ],
-          overall: 100,
-          footer: AnShowAllRow(label: 'My full analytics profile', onTap: () {}),
-        ),
-        const SizedBox(height: 16),
         Wrap(spacing: 8, runSpacing: 8, children: [
           AnalyticsShortcut(icon: Icons.quiz_rounded, label: 'Exams and quizzes', color: Colors.teal, badge: 12, onTap: () {}),
           AnalyticsShortcut(icon: Icons.bookmark_rounded, label: 'Review bank', color: Colors.orange, onTap: () {}),
+          Builder(builder: (context) => AnalyticsFlagTile(icon: Icons.bookmark_rounded, tone: context.colors.kit.warn, value: 12, label: _long, onTap: () {})),
           const AnalyticsCourseMark(courseId: 3),
           const AnalyticsFact(icon: Icons.people_rounded, text: _long),
         ]),
@@ -116,12 +100,8 @@ void main() {
     mockRequestPlugins();
   });
 
-  testWidgets('the analytics hero block, masthead and shortcuts', (tester) async {
-    await expectNoLayoutErrors(tester, _hero);
-  });
-
-  testWidgets('the analytics hero block with a lone ring', (tester) async {
-    await expectNoLayoutErrors(tester, () => _hero(lone: true));
+  testWidgets('the analysis shortcuts, course mark and fact', (tester) async {
+    await expectNoLayoutErrors(tester, _pieces);
   });
 
   testWidgets('the course form cards', (tester) async {

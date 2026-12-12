@@ -1,0 +1,13 @@
+{
+  "t1_hm_of_ratings": {"en": "of {n} ratings", "ar": "من {n} تقييم"},
+  "t1_hm_vs_last_month": {"en": "on last month", "ar": "عن الشهر الماضي"},
+  "t1_hm_students_hint": {"en": "Counting starts with the first enrollment", "ar": "يبدأ العدّ مع أول اشتراك"},
+  "t1_hm_rating_hint": {"en": "After your students' first rating", "ar": "بعد أول تقييم من طلابك"},
+  "t1_hm_earnings_hint": {"en": "Your courses' earnings show here", "ar": "تظهر هنا أرباح دوراتك"},
+  "__edits__": {
+    "t1_hm_h_calm": {"en": "A quiet day, no sessions today", "ar": "يومك هادئ، لا حصص لديك اليوم"},
+    "t1_hm_h_first_sub": {"en": "Three simple steps and you are ready to welcome your students.", "ar": "ثلاث خطوات بسيطة وتصبح مستعدًا لاستقبال طلابك."},
+    "t1_hm_checked_attendance": {"en": "Attendance not logged", "ar": "حضور لم يُسجَّل"},
+    "t1_hm_transfers_sub": {"en": "Parents transferred the course fee and uploaded the receipt. Check the amount and the reference; the moment you accept, the course opens for the student.", "ar": "حوّل أولياء أمور رسوم الدورة ورفعوا الإيصال. تحقّق من المبلغ ورقم المرجع، وفور قبولك يُفتح محتوى الدورة للطالب."}
+  }
+}

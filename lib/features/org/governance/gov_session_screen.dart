@@ -315,7 +315,9 @@ class SessionHeader extends StatelessWidget {
             : AppHeroStat(icon: Icons.flag_rounded, value: sessionStatusLabel(s.status), label: t('الحالة', 'status'));
     final pending = s.agenda.where((a) => !a.decided && a.status != 'withdrawn').length;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      AppHero(
+      Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, 0, AppSpace.md, AppSpace.xs),
+            child: AppHero(
         title: (s.title ?? '').trim().isNotEmpty ? s.title!.trim() : sessionKindLabel(s.kind),
         subtitle: [if (councilName.isNotEmpty) councilName, if (s.scheduledAt != null) govWhen(s.scheduledAt)].join(' · '),
         icon: sessionKindIcon(s.kind),
@@ -325,6 +327,7 @@ class SessionHeader extends StatelessWidget {
           third,
         ],
       ),
+          ),
       Padding(
         padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.xs),
         child: AppCard(

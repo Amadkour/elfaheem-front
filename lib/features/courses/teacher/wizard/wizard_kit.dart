@@ -7,9 +7,60 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency, AppCurrencyX;
+
+/// The box of a choice: a chosen one fades from the area tint to the card, with the area's edge and a soft ring.
+BoxDecoration wzChoice(BuildContext context, bool on) {
+  final c = context.colors;
+  final set = AppAreaScope.of(context);
+  return BoxDecoration(
+    color: c.cardBg,
+    gradient: on
+        ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.cardBg, Color.lerp(c.cardBg, set.tint, .6)!])
+        : null,
+    borderRadius: BorderRadius.circular(AppRadius.tile),
+    border: Border.all(color: on ? set.a : c.kit.line, width: AppBorder.strong),
+    boxShadow: on ? [BoxShadow(color: set.a.withValues(alpha: .12), spreadRadius: AppSpace.hair)] : null,
+  );
+}
+
+/// The quiet tint a note sits on.
+Color wzSoft(BuildContext context) => Color.lerp(context.colors.cardBg, AppAreaScope.of(context).tint, .6)!;
+
+/// Shows a controller's Latin digits in the app's digits and writes what is typed back in Latin, so the form keeps
+/// parsing its own controllers.
+class WzDigits {
+  WzDigits(this.source) : view = TextEditingController(text: show(source.text)) {
+    source.addListener(_down);
+    view.addListener(_up);
+  }
+
+  final TextEditingController source, view;
+
+  static String show(String s) => AppDigits.arabicIndic ? appDigits(s).replaceAll('.', '٫') : s;
+
+  static List<TextInputFormatter> formatters(int decimals) => [
+        AppNumberFormatter(decimals: decimals, negative: false),
+        TextInputFormatter.withFunction((_, n) => n.copyWith(text: show(n.text))),
+      ];
+
+  void _down() {
+    if (AppNumberFormatter.latin(view.text) != source.text) view.text = show(source.text);
+  }
+
+  void _up() {
+    final t = AppNumberFormatter.latin(view.text);
+    if (t != source.text) source.text = t;
+  }
+
+  void dispose() {
+    source.removeListener(_down);
+    view.dispose();
+  }
+}
 
 /// A step card's head: the glyph in the area ink, the title, [trailing] at the end.
 class WzHead extends StatelessWidget {
@@ -23,7 +74,7 @@ class WzHead extends StatelessWidget {
   final String? note;
 
   /// Below this width the trailing piece moves under the title.
-  static const double narrow = 340;
+  static const double narrow = 260;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +100,7 @@ class WzHead extends StatelessWidget {
     if (end == null) return head;
     // the trailing piece (a button, a note) sits at the end of the title's line when it fits, under it when it does not
     return LayoutBuilder(builder: (context, box) {
-      if (box.maxWidth < narrow) {
+      if (box.maxWidth < MediaQuery.textScalerOf(context).scale(narrow)) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           head,
           const SizedBox(height: AppSpace.xs),
@@ -82,13 +133,13 @@ class WzOption extends StatelessWidget {
       padding: AppSpace.card,
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
-            size: AppIconSize.lg, color: selected ? set.ink : c.textLight),
+            size: AppIconSize.lg, color: selected ? set.a : c.kit.line),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
-              if (icon != null) ...[Icon(icon, size: AppIconSize.md, color: c.textDark), const SizedBox(width: AppSpace.xxs)],
-              Flexible(child: Text(title, style: AppType.tileTitle(context))),
+              Flexible(child: Text(title, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700))),
+              if (icon != null) ...[const SizedBox(width: AppSpace.xxs), Icon(icon, size: AppIconSize.sm, color: c.textDark)],
             ]),
             if (subtitle != null) ...[
               const SizedBox(height: AppSpace.xxs),
@@ -105,11 +156,7 @@ class WzOption extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       child: AnimatedContainer(
         duration: AppMotion.of(context).fast,
-        decoration: BoxDecoration(
-          color: selected ? set.tint : c.cardBg,
-          borderRadius: radius,
-          border: Border.all(color: selected ? set.a : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
-        ),
+        decoration: wzChoice(context, selected),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(borderRadius: radius, onTap: onTap, child: body),
@@ -145,14 +192,10 @@ class WzPlan extends StatelessWidget {
     return AnimatedContainer(
       duration: AppMotion.of(context).fast,
       padding: AppSpace.card,
-      decoration: BoxDecoration(
-        color: isDefault ? set.tint : c.cardBg,
-        borderRadius: BorderRadius.circular(AppRadius.tile),
-        border: Border.all(color: isDefault ? set.a : c.kit.line, width: isDefault ? AppBorder.focus : AppBorder.strong),
-      ),
+      decoration: wzChoice(context, isDefault),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          Expanded(child: Text(title, style: AppType.tileTitle(context))),
+          Expanded(child: Text(title, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700))),
           const SizedBox(width: AppSpace.xs),
           AppStatusBadge(label: tag, tone: main ? AppTone.brand : AppTone.neutral, dense: true),
         ]),
@@ -170,7 +213,7 @@ class WzPlan extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: AppTouch.min),
               child: Row(children: [
                 Icon(isDefault ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
-                    size: AppIconSize.lg, color: isDefault ? set.ink : c.textLight),
+                    size: AppIconSize.lg, color: isDefault ? set.a : c.kit.line),
                 const SizedBox(width: AppSpace.xs),
                 Expanded(
                   child: Text('t1_wz_default_plan'.tr,
@@ -216,7 +259,7 @@ class WzCodeBoxes extends StatelessWidget {
                 ),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(i < code.length ? code[i] : '', style: AppType.figure(context)),
+                  child: Text(i < code.length ? appDigits(code[i]) : '', style: AppType.figure(context)),
                 ),
               ),
             ),
@@ -343,7 +386,7 @@ class WzSlotRow extends StatelessWidget {
       ),
       // one line when it fits; on a narrow card the two buttons drop under the text
       child: LayoutBuilder(builder: (context, box) {
-        if (box.maxWidth < narrow) {
+        if (box.maxWidth < MediaQuery.textScalerOf(context).scale(narrow)) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Row(children: [dayBox, const SizedBox(width: AppSpace.sm), Expanded(child: text)]),
             const SizedBox(height: AppSpace.xs),
@@ -378,7 +421,6 @@ class WzSummaryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final set = AppAreaScope.of(context);
     final radius = BorderRadius.circular(AppRadius.tile);
     return Semantics(
       button: true,
@@ -386,7 +428,7 @@ class WzSummaryRow extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         color: c.cardBg,
-        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: ok == false ? c.danger : c.kit.line, width: AppBorder.strong)),
+        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: ok == false ? c.kit.warn.color.withValues(alpha: .6) : c.kit.line, width: AppBorder.strong)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onEdit,
@@ -397,13 +439,13 @@ class WzSummaryRow extends StatelessWidget {
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(step.label, style: AppType.tileTitle(context)),
+                  Text(step.label, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: AppSpace.xxs),
                   Text(text, maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
                 ]),
               ),
               const SizedBox(width: AppSpace.xs),
-              Text('t1_wz_edit'.tr, style: AppType.label(context).copyWith(color: set.ink, fontWeight: FontWeight.w600)),
+              Text('t1_wz_edit'.tr, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
             ]),
           ),
         ),
@@ -466,7 +508,7 @@ class WzBar extends StatelessWidget {
 
 /// A number field with its unit at the end ("450  SAR", "15  %", "10  days"); [big] sets the figure large (a plan's
 /// price).
-class WzUnitField extends StatelessWidget {
+class WzUnitField extends StatefulWidget {
   const WzUnitField({
     super.key,
     required this.controller,
@@ -483,27 +525,147 @@ class WzUnitField extends StatelessWidget {
   final String label;
   final String unit;
   final bool decimals, big;
+
+  /// Gets the Latin digits.
   final FormFieldValidator<String>? validator;
+
+  @override
+  State<WzUnitField> createState() => _WzUnitFieldState();
+}
+
+class _WzUnitFieldState extends State<WzUnitField> {
+  late WzDigits _d = WzDigits(widget.controller);
+
+  @override
+  void didUpdateWidget(WzUnitField old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.controller, widget.controller)) {
+      _d.dispose();
+      _d = WzDigits(widget.controller);
+    }
+  }
+
+  @override
+  void dispose() {
+    _d.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final style = big ? AppType.section(context) : AppType.bodyStrong(context);
+    final style = widget.big ? AppType.section(context).copyWith(fontWeight: FontWeight.w700) : AppType.bodyStrong(context);
+    final edge = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      borderSide: BorderSide(color: c.kit.line, width: AppBorder.strong),
+    );
     return Semantics(
-      label: label,
+      label: widget.label,
       textField: true,
       child: TextFormField(
-        controller: controller,
-        validator: validator,
-        keyboardType: TextInputType.numberWithOptions(decimal: decimals),
-        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(decimals ? r'[0-9.]' : r'[0-9]'))],
+        controller: _d.view,
+        validator: widget.validator == null ? null : (v) => widget.validator!(v == null ? null : AppNumberFormatter.latin(v)),
+        keyboardType: TextInputType.numberWithOptions(decimal: widget.decimals),
+        inputFormatters: WzDigits.formatters(widget.decimals ? 2 : 0),
         style: style,
         decoration: InputDecoration(
-          suffixText: unit,
+          filled: true,
+          fillColor: c.cardBg,
+          border: edge,
+          enabledBorder: edge,
+          focusedBorder: edge.copyWith(borderSide: BorderSide(color: AppAreaScope.of(context).a, width: AppBorder.focus)),
+          suffixText: appDigits(widget.unit),
           suffixStyle: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600),
         ),
       ),
     );
+  }
+}
+
+/// A compact stepper: minus, the figure (typed or stepped), plus.
+class WzStepper extends StatefulWidget {
+  const WzStepper({super.key, required this.controller, required this.label, this.decimals = 0});
+
+  final TextEditingController controller;
+  final String label;
+  final int decimals;
+
+  @override
+  State<WzStepper> createState() => _WzStepperState();
+}
+
+class _WzStepperState extends State<WzStepper> {
+  late final WzDigits _d = WzDigits(widget.controller);
+
+  static const double _box = 40, _field = 64;
+
+  @override
+  void dispose() {
+    _d.dispose();
+    super.dispose();
+  }
+
+  void _step(int by) {
+    final v = (double.tryParse(widget.controller.text) ?? 0) + by;
+    widget.controller.text = appNumberText(v < 0 ? 0 : v, widget.decimals);
+  }
+
+  Widget _button(BuildContext context, IconData icon, String label, VoidCallback onTap) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: '$label ${widget.label}',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: AppTouch.min,
+          child: Center(
+            child: Container(
+              width: _box,
+              height: _box,
+              decoration: BoxDecoration(
+                color: c.cardBg,
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                border: Border.all(color: c.kit.line, width: AppBorder.strong),
+              ),
+              child: Icon(icon, size: AppIconSize.md, color: c.textDark),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = AppConfig.lang == 'ar';
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      _button(context, Icons.remove_rounded, ar ? 'أنقص' : 'Less', () => _step(-1)),
+      SizedBox(
+        width: _field,
+        child: Semantics(
+          label: widget.label,
+          textField: true,
+          child: TextField(
+            controller: _d.view,
+            textAlign: TextAlign.center,
+            keyboardType: TextInputType.numberWithOptions(decimal: widget.decimals > 0),
+            inputFormatters: WzDigits.formatters(widget.decimals),
+            style: AppType.section(context).copyWith(fontWeight: FontWeight.w700),
+            decoration: const InputDecoration(
+              filled: false,
+              isDense: true,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              contentPadding: EdgeInsets.symmetric(vertical: AppSpace.xs),
+            ),
+          ),
+        ),
+      ),
+      _button(context, Icons.add_rounded, ar ? 'زد' : 'More', () => _step(1)),
+    ]);
   }
 }
 
@@ -514,22 +676,38 @@ class WzCurrencyMenu extends StatelessWidget {
   final AppCurrency selected;
   final ValueChanged<AppCurrency> onChanged;
 
+  static String _name(AppCurrency cur) => '${cur.labelKey.tr} (${cur.code})';
+
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppWidth.control * 0.6),
-        child: AppDropdown<AppCurrency>(
-          key: const ValueKey('wizard.currency'),
-          value: selected,
-          decoration: InputDecoration(labelText: 'currency_label'.tr),
-          items: [
-            for (final cur in AppCurrency.values)
-              DropdownMenuItem(value: cur, child: Text('${cur.labelKey.tr} (${cur.code})', maxLines: 1, overflow: TextOverflow.ellipsis)),
-          ],
-          onChanged: (v) {
-            if (v != null) onChanged(v);
-          },
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return PopupMenuButton<AppCurrency>(
+      key: const ValueKey('wizard.currency'),
+      tooltip: 'currency_label'.tr,
+      initialValue: selected,
+      onSelected: onChanged,
+      color: c.cardBg,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: c.divider, width: AppBorder.hairline)),
+      itemBuilder: (_) => [for (final cur in AppCurrency.values) PopupMenuItem(value: cur, child: Text(_name(cur)))],
+      child: Container(
+        constraints: const BoxConstraints(minHeight: AppTouch.min),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+        decoration: BoxDecoration(
+          color: c.cardBg,
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          border: Border.all(color: c.kit.line, width: AppBorder.strong),
         ),
-      );
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(
+            child: Text(_name(selected),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Icon(Icons.expand_more_rounded, size: AppIconSize.md, color: c.textDark),
+        ]),
+      ),
+    );
+  }
 }
 
 /// Three equal pieces across from [from] px (the plans), one under the other below it.
@@ -566,11 +744,11 @@ class WzNote extends StatelessWidget {
     final set = AppAreaScope.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-      decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      decoration: BoxDecoration(color: wzSoft(context), borderRadius: BorderRadius.circular(AppRadius.tile)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ExcludeSemantics(child: Icon(Icons.info_outline_rounded, size: AppIconSize.md, color: set.ink)),
         const SizedBox(width: AppSpace.sm),
-        Expanded(child: Text(text, style: AppType.label(context).copyWith(color: set.ink))),
+        Expanded(child: Text(text, style: AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w500))),
       ]),
     );
   }
@@ -643,7 +821,7 @@ class WzAddButton extends StatelessWidget {
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Icon(Icons.add_rounded, size: AppIconSize.md, color: set.ink),
                   const SizedBox(width: AppSpace.xs),
-                  Flexible(child: Text(label, style: AppType.label(context).copyWith(color: set.ink))),
+                  Flexible(child: Text(label, style: AppType.label(context).copyWith(color: set.ink, fontWeight: FontWeight.w700))),
                 ]),
               ),
             ),
@@ -736,7 +914,7 @@ class WzCertPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final gold = c.accent2;
+    final gold = c.kit.accent(AppAccent.sun).color;
     final set = AppAreaScope.of(context);
     return ExcludeSemantics(
       child: Container(

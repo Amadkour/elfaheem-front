@@ -30,6 +30,7 @@ import '../admin/admin_common.dart' show t;
 import 'org_command_palette_logic.dart';
 import 'org_department_dashboard.dart' show openDepartmentDashboard;
 import 'org_providers.dart' show orgBase;
+import 'package:flutter_education_app/design/app_names.dart';
 
 export 'org_command_palette_logic.dart'
     show OrgPaletteEntry, OrgPaletteDept, OrgPalettePerson, OrgSearchResult, OrgPaletteController;
@@ -542,7 +543,7 @@ class _PersonAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final letter = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
+    final letter = name.trim().isEmpty ? '?' : name.withoutTitle.characters.first.toUpperCase();
     final fallback = Container(
       width: 36,
       height: 36,

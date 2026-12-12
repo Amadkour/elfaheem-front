@@ -12,6 +12,9 @@
 // amber shimmer, a line "try again", and the AYAH REPLAYS so the right word is heard. The reciter quick switch sits in the
 // header card, as in Verse Builder. Quran text is drawn only with `quranTextStyle` (laid out once in the Flame scene).
 //
+// Keys (Hubs U8): the arrows walk the open stars by their place on the screen, Enter / Space reach the marked one (two of them
+// join a pair: after the first the mark jumps to the other side) and skip the drawing.
+//
 // Input: one finger drags from star to star, or taps them one by one (no drag needed). Every try is reported as the first try
 // of its unit only (`[slot, token]` / `[a index, b index]`); a retry is local.
 library;
@@ -28,6 +31,7 @@ import 'package:flutter_education_app/features/games/bases/stage_kit.dart';
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/flame_host.dart';
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
+import 'package:flutter_education_app/features/games/core/game_input.dart';
 import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart';
@@ -88,12 +92,13 @@ class ConstellationViewState extends State<ConstellationView> {
   bool _ready = false;
   int? _pointer;
   final GlobalKey _stack = GlobalKey(), _card = GlobalKey();
+  late final GameInput _input = GameInput(calm: _calm)..addEventListener(_onInput);
 
   GameSession get s => widget.session;
   ConstellationGame get game => _game!;
   ConstellationRound? get round => _round;
   int get itemIndex => _item;
-  bool get _calm => s.calm || s.sacred || s.items.any(ConstellationRound.isSacred);
+  bool get _calm => s.calm || s.sacred || s.deck.drawn.any(ConstellationRound.isSacred);
 
   @override
   void didChangeDependencies() {
@@ -109,23 +114,53 @@ class ConstellationViewState extends State<ConstellationView> {
       ..onTry = _onTry
       ..onRevealDone = _revealDone;
     s.addListener(_onSession);
+    s.onLeave = _leave;
     _next();
   }
 
   @override
   void dispose() {
     s.removeListener(_onSession);
+    _input.dispose();
     unawaited(GameAudio.instance.stopRecitation());
     super.dispose();
+  }
+
+  void _onInput(GameInputEvent e) {
+    if (!e.down) return;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    switch (e.action) {
+      case GameAction.left:
+        game.moveFocus(const Offset(-1, 0), rtl: rtl);
+      case GameAction.right:
+        game.moveFocus(const Offset(1, 0), rtl: rtl);
+      case GameAction.up:
+        game.moveFocus(const Offset(0, -1), rtl: rtl);
+      case GameAction.down:
+        game.moveFocus(const Offset(0, 1), rtl: rtl);
+      case GameAction.confirm:
+      case GameAction.fire:
+        if (!game.chooseFocused()) game.moveFocus(Offset.zero, rtl: rtl);
+      case GameAction.pause:
+        break;
+    }
   }
 
   void _onSession() {
     if (s.finished) _game?.pauseEngine();
   }
 
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || s.finished) return;
+    _setNo++;
+    unawaited(GameAudio.instance.stopRecitation());
+    _next();
+  }
+
   void _next() {
-    for (var i = _item + 1; i < s.items.length; i++) {
-      if (!ConstellationRound.handles(s.items[i])) continue;
+    final i = s.next(_item, where: ConstellationRound.handles);
+    if (i >= 0) {
       _item = i;
       _round = ConstellationRound.of(s.items[i]);
       _hinted.clear();
@@ -254,11 +289,16 @@ class ConstellationViewState extends State<ConstellationView> {
               _pointer = null;
               game.pointerCancel();
             },
-            child: FlameHost(
+            child: GameInputSurface(
+              input: _input,
+              session: s,
+              pointerFires: false,
+              child: FlameHost(
               game: game,
               session: s,
               semanticLabel: t('كوكبة: صل النجوم بالترتيب الصحيح', 'Constellation: join the stars in the right order'),
               onReduceMotion: (v) => game.reduceMotion = v,
+              ),
             ),
           ),
         ),
@@ -308,6 +348,6 @@ class ConstellationViewState extends State<ConstellationView> {
         ),
       ]),
     );
-    return (s.sacred || s.items.any(ConstellationRound.isSacred)) ? quranFontGate(page) : page;
+    return (s.sacred || s.deck.drawn.any(ConstellationRound.isSacred)) ? quranFontGate(page) : page;
   }
 }

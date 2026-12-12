@@ -45,20 +45,20 @@ class ApiMessages {
   static String get timeout => AppConfig.lang == 'ar'
       ? 'استغرق الطلب وقتاً أطول من اللازم. حاول مرة أخرى.'
       : 'The request took too long. Please try again.';
-  static const cancelled = 'The request was cancelled.';
-  static const badCertificate = 'Could not establish a secure connection.';
-  static const badRequest = 'The request could not be processed.';
-  static const unauthorized = 'Your session has expired. Please log in again.';
-  static const forbidden = 'Sorry, this action isn\'t available for your account right now.';
-  static const notFound = 'The requested item was not found.';
-  static const conflict = 'This action conflicts with existing data.';
-  static const validation = 'Some of the submitted data is invalid.';
-  static const rateLimited = 'Too many requests. Please wait a moment and try again.';
+  static String get cancelled => AppConfig.lang == 'ar' ? 'أُلغي الطلب.' : 'The request was cancelled.';
+  static String get badCertificate => AppConfig.lang == 'ar' ? 'تعذّر إنشاء اتصال آمن.' : 'Could not establish a secure connection.';
+  static String get badRequest => AppConfig.lang == 'ar' ? 'تعذّر تنفيذ الطلب.' : 'The request could not be processed.';
+  static String get unauthorized => AppConfig.lang == 'ar' ? 'انتهت جلستك. سجّل الدخول من جديد.' : 'Your session has expired. Please log in again.';
+  static String get forbidden => AppConfig.lang == 'ar' ? 'عذرًا، هذا الإجراء غير متاح لحسابك الآن.' : 'Sorry, this action isn\'t available for your account right now.';
+  static String get notFound => AppConfig.lang == 'ar' ? 'العنصر المطلوب غير موجود.' : 'The requested item was not found.';
+  static String get conflict => AppConfig.lang == 'ar' ? 'يتعارض هذا الإجراء مع بيانات موجودة.' : 'This action conflicts with existing data.';
+  static String get validation => AppConfig.lang == 'ar' ? 'بعض البيانات المرسلة غير صحيحة.' : 'Some of the submitted data is invalid.';
+  static String get rateLimited => AppConfig.lang == 'ar' ? 'طلبات كثيرة. انتظر لحظة ثم حاول مرة أخرى.' : 'Too many requests. Please wait a moment and try again.';
   // 503 `server_busy`: the Exam Engine / RAG in-flight cap (back D-038) — a moment's wait, not a failure
   static const serverBusyAr = 'الخادم مشغول الآن — أعد المحاولة بعد لحظات';
   static const serverBusyEn = 'The server is busy right now — try again in a moment.';
-  static const server = 'Something went wrong on our side. Please try again later.';
-  static const unknown = 'Something went wrong. Please try again.';
+  static String get server => AppConfig.lang == 'ar' ? 'حدث خطأ من جهتنا. حاول مرة أخرى بعد قليل.' : 'Something went wrong on our side. Please try again later.';
+  static String get unknown => AppConfig.lang == 'ar' ? 'حدث خطأ ما. حاول مرة أخرى.' : 'Something went wrong. Please try again.';
 }
 
 // ── Exception ─────────────────────────────────────────────────────────────────
@@ -309,14 +309,14 @@ class ApiException implements Exception {
         );
 
       case DioExceptionType.cancel:
-        return const ApiException(
+        return ApiException(
           statusCode: 0,
           type: ApiErrorType.cancelled,
           message: ApiMessages.cancelled,
         );
 
       case DioExceptionType.badCertificate:
-        return const ApiException(
+        return ApiException(
           statusCode: 0,
           type: ApiErrorType.network,
           message: ApiMessages.badCertificate,
@@ -530,7 +530,7 @@ class _ApiLogInterceptor extends Interceptor {
     }
 
     if (options.data != null) {
-      b.writeln('│ Body    : ${_describeBody(options.data)}');
+      b.writeln('│ Body    : ${_bodyOf(options, options.data)}');
     }
 
     b.write('└────────────────────────────────────────');
@@ -549,7 +549,7 @@ class _ApiLogInterceptor extends Interceptor {
       )
       ..writeln('│ Status  : ${response.statusCode} '
           '(${_elapsed(response.requestOptions)})')
-      ..writeln('│ Body    : ${_describeBody(response.data)}')
+      ..writeln('│ Body    : ${_bodyOf(response.requestOptions, response.data)}')
       ..write('└────────────────────────────────────────');
 
     log(b.toString(), name: 'API');
@@ -570,7 +570,7 @@ class _ApiLogInterceptor extends Interceptor {
     if (err.response != null) {
       b
         ..writeln('│ Status  : ${err.response?.statusCode}')
-        ..writeln('│ Body    : ${_describeBody(err.response?.data)}');
+        ..writeln('│ Body    : ${_bodyOf(err.requestOptions, err.response?.data)}');
     } else {
       b.writeln('│ Message : ${err.message ?? err.error}');
     }
@@ -595,6 +595,8 @@ class _ApiLogInterceptor extends Interceptor {
         : '?${_redact(o.queryParameters).entries.map((e) => '${e.key}=${e.value}').join('&')}';
     return '${o.baseUrl}${o.path}$query';
   }
+
+  String _bodyOf(RequestOptions o, dynamic data) => isPrivateLogPath(o.path) ? '<private>' : _describeBody(data);
 
   String _describeBody(dynamic data) {
     if (data == null) return 'null';
@@ -673,7 +675,14 @@ const logSensitiveKeys = {
   'ticket',
   'passcode',
   'pin',
+  // the student's private choice at sign-up (hubs B4)
+  'religion',
+  'religion_consent_version',
 };
+
+/// A path whose bodies (request, answer, error) are never written to the debug log at all: the private values of
+/// `/me/private/…` come under plain keys (`value`), so masking by key is not enough.
+bool isPrivateLogPath(String path) => path.contains('/me/private/');
 
 /// Time to open a connection to the API (S14).
 const kApiConnectTimeout = Duration(seconds: 20);
@@ -1906,6 +1915,19 @@ class ApiClient {
       }
     }
   }
+
+  /// PUT with one file as multipart (replacing a file the server already holds).
+  Future<dynamic> putMultipart(String path,
+          {required String fileField, required String fileName, required Uint8List fileBytes, Map<String, String> fields = const {}}) =>
+      _execute(() => _dio.put(
+            path,
+            data: FormData.fromMap({
+              ...fields,
+              fileField: MultipartFile.fromBytes(fileBytes,
+                  filename: fileName, contentType: MediaType.parse(_fileMime(p.extension(fileName).replaceFirst('.', '').toLowerCase()))),
+            }),
+            options: _fileOpts(auth: true, headers: null),
+          ));
 
   // ── Token helpers ─────────────────────────────────────────────────────────
 

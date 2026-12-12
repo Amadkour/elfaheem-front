@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
@@ -86,12 +87,12 @@ String riskText(StudentRisk r) {
     case 'no_activity':
       return t('لا نشاط منذ ${days(n)}', 'No activity for ${days(n)}');
     case 'never_started':
-      return t('لم يبدأ بعد · مسجّل منذ ${days(n)}', 'Not started · enrolled ${days(n)} ago');
+      return t('لم يبدأ بعد، وهو مسجّل منذ ${days(n)}', 'Not started · enrolled ${days(n)} ago');
     case 'behind_pace':
       final p = (r.progress ?? 0).round(), e = (r.expected ?? 0).round();
-      return t('متأخر عن الخطة: $p٪ من $e٪', 'Behind the plan: $p% of $e%');
+      return t('متأخر عن الخطة: ${appPercent(p)} من ${appPercent(e)}', 'Behind the plan: $p% of $e%');
     case 'slow_start':
-      return t('بداية بطيئة · ${days(n)} منذ التسجيل', 'Slow start · ${days(n)} since enrolling');
+      return t('بداية بطيئة، مضى ${days(n)} على التسجيل', 'Slow start · ${days(n)} since enrolling');
   }
   return t('يحتاج متابعة', 'Needs attention');
 }
@@ -120,11 +121,11 @@ String lastActiveText(DateTime? at, DateTime now) =>
 String nudgedText(DateTime at, DateTime now) => t('تم التذكير ${agoText(at, now)}', 'Nudged ${agoText(at, now)}');
 
 /// "Lessons 12/30" (empty when the course has no lessons yet).
-String lessonsText(int done, int total) => total <= 0 ? '' : t('الدروس $done/$total', 'Lessons $done/$total');
+String lessonsText(int done, int total) => total <= 0 ? '' : t('الدروس ${appNumber(done)} من ${appNumber(total)}', 'Lessons $done/$total');
 
 /// The friendly default message; the server fills `{name}` (first name) and `{course}` per student.
 String nudgeTemplate([String? lang]) => (lang ?? AppConfig.lang) == 'ar'
-    ? 'هلا {name}، لاحظت إنك فوّت كم درس في {course}. الدرس الجاي مهم وأبيك معنا، ولو فيه شي معطّلك كلمني.'
+    ? 'أهلًا {name}، لاحظت أنه فاتتك بعض الدروس في {course}. الدرس القادم مهم ويسعدني أن تكون معنا، وإن كان هناك ما يعطّلك فراسلني.'
     : 'Hi {name}, we miss you in “{course}”! One small step today gets you back on track, and we\'re here to help.';
 
 /// The message as one student reads it (the composer's preview).
@@ -210,8 +211,8 @@ String nudgeResultText(NudgeResult r) {
   final recent = r.skipped.where((s) => s.code == 'nudged_recently').length;
   if (recent > 0) {
     parts.add(countText(recent,
-        ar1: 'وتم تخطي طالب ذُكِّر خلال 24 ساعة', ar2: 'وتم تخطي طالبين ذُكِّرا خلال 24 ساعة',
-        arFew: 'وتم تخطي {n} طلاب ذُكِّروا خلال 24 ساعة', arMany: 'وتم تخطي {n} طالبًا ذُكِّروا خلال 24 ساعة',
+        ar1: 'وتم تخطي طالب ذُكِّر خلال ٢٤ ساعة', ar2: 'وتم تخطي طالبين ذُكِّرا خلال ٢٤ ساعة',
+        arFew: 'وتم تخطي {n} طلاب ذُكِّروا خلال ٢٤ ساعة', arMany: 'وتم تخطي {n} طالبًا ذُكِّروا خلال ٢٤ ساعة',
         en1: '1 skipped (nudged in the last 24 h)', en: '{n} skipped (nudged in the last 24 h)'));
   }
   return parts.join(AppConfig.lang == 'ar' ? ' ' : ' · ');

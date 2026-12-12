@@ -27,7 +27,6 @@ import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/utils/live_events.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, t;
@@ -39,6 +38,8 @@ import 'package:flutter_education_app/features/exams/paper/scan/scan_sources.dar
 import 'package:flutter_education_app/features/exams/paper/review/omr_results_page.dart';
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart';
 import 'package:flutter_education_app/features/exams/paper/review/omr_review_parts.dart';
+import '../../hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// The signed-in user's id (to say "by you"); null outside the app's providers (tests pass [OmrReviewPage.meId]).
 int? omrMeId(BuildContext context) {
@@ -88,7 +89,7 @@ OmrReviewItem? omrFocusItem(List<OmrReviewItem> items, OmrReviewFocus? focus) {
       .lastOrNull;
 }
 
-class OmrReviewPage extends StatefulWidget {
+class OmrReviewPage extends StatelessWidget {
   const OmrReviewPage(
       {super.key, required this.examId, this.initialItemId, this.focus, this.api, this.scanApi, this.picker, this.liveStream, this.liveBus, this.meId});
 
@@ -112,12 +113,21 @@ class OmrReviewPage extends StatefulWidget {
   final int? meId;
 
   @override
-  State<OmrReviewPage> createState() => _OmrReviewPageState();
+  Widget build(BuildContext context) => T2Scope(child: _OmrReviewView(this));
 }
 
-class _OmrReviewPageState extends State<OmrReviewPage> {
-  late final OmrReviewApi _api = widget.api ?? OmrReviewApi();
-  late final OmrScanApi _scan = widget.scanApi ?? OmrScanApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _OmrReviewView extends StatefulWidget {
+  const _OmrReviewView(this.page);
+  final OmrReviewPage page;
+
+  @override
+  State<_OmrReviewView> createState() => _OmrReviewPageState();
+}
+
+class _OmrReviewPageState extends State<_OmrReviewView> {
+  late final OmrReviewApi _api = widget.page.api ?? OmrReviewApi();
+  late final OmrScanApi _scan = widget.page.scanApi ?? OmrScanApi();
   final _keys = FocusNode(debugLabel: 'omr.review.keys');
   EventOrPoll? _watch;
 
@@ -138,13 +148,13 @@ class _OmrReviewPageState extends State<OmrReviewPage> {
   final Set<int> _cropLoading = {};
   int _openSeq = 0;
 
-  int get _examId => widget.examId;
+  int get _examId => widget.page.examId;
 
   @override
   void initState() {
     super.initState();
     _load(first: true);
-    _watch = omrScanWatch(_examId, () => _load(silent: true), stream: widget.liveStream, bus: widget.liveBus)..start();
+    _watch = omrScanWatch(_examId, () => _load(silent: true), stream: widget.page.liveStream, bus: widget.page.liveBus)..start();
   }
 
   @override
@@ -155,7 +165,7 @@ class _OmrReviewPageState extends State<OmrReviewPage> {
     super.dispose();
   }
 
-  int? get _me => widget.meId ?? omrMeId(context);
+  int? get _me => widget.page.meId ?? omrMeId(context);
 
   // ── loading ──
 
@@ -174,9 +184,9 @@ class _OmrReviewPageState extends State<OmrReviewPage> {
       _list = list;
     });
     final cur = _item;
-    final focused = first ? omrFocusItem(list.items, widget.focus) : null;
-    if (first && widget.initialItemId != null) {
-      _open(widget.initialItemId!);
+    final focused = first ? omrFocusItem(list.items, widget.page.focus) : null;
+    if (first && widget.page.initialItemId != null) {
+      _open(widget.page.initialItemId!);
     } else if (focused != null) {
       _open(focused.id);
     } else if (cur == null || !list.items.any((i) => i.id == cur.id) && (cur.open || _filter == 'resolved')) {
@@ -277,8 +287,8 @@ class _OmrReviewPageState extends State<OmrReviewPage> {
       fallbackEvery: const Duration(seconds: 5),
       names: const {LiveEvents.jobUpdated},
       match: (e) => omrExamEvent(e, _examId),
-      stream: widget.liveStream,
-      bus: widget.liveBus,
+      stream: widget.page.liveStream,
+      bus: widget.page.liveBus,
     )..start();
   }
 
@@ -387,7 +397,7 @@ class _OmrReviewPageState extends State<OmrReviewPage> {
     final pageId = it?.scanPageId;
     if (it == null || pageId == null || _busy) return;
     final label = it.pageName;
-    final files = widget.picker != null ? await widget.picker!(many: false) : await pickOneScanPage(context, pageLabel: label);
+    final files = widget.page.picker != null ? await widget.page.picker!(many: false) : await pickOneScanPage(context, pageLabel: label);
     if (files.isEmpty || !mounted) return;
     final problem = omrReplaceProblem(files.first);
     if (problem != null) {
@@ -530,10 +540,7 @@ class _OmrReviewPageState extends State<OmrReviewPage> {
     final rows = [for (final m in (r.map['items'] is List ? r.map['items'] as List : const [])) if (m is Map) OmrChange.fromJson(Map<String, dynamic>.from(m))];
     await showAppSheet<void>(
         context,
-        (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              AppSheetHeader(tone: AppTone.info, icon: Icons.history_rounded, t('سجل التعديلات اليدوية', 'Manual changes')),
-              Flexible(child: SingleChildScrollView(padding: const EdgeInsets.all(AppSpace.md), child: OmrChangesList(changes: rows, meId: _me))),
-            ]));
+        (ctx) => AppSheetContent(tone: AppTone.info, icon: Icons.history_rounded, title: t('سجل التعديلات اليدوية', 'Manual changes'), children: [OmrChangesList(changes: rows, meId: _me)]));
   }
 
   Future<void> _showQueue() async {
@@ -541,97 +548,81 @@ class _OmrReviewPageState extends State<OmrReviewPage> {
     if (list == null) return;
     final picked = await showAppSheet<int>(
         context,
-        (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              AppSheetHeader(t('قائمة المراجعة', 'Review queue')),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSpace.sm),
-                  child: OmrQueueList(items: list.items, currentId: _item?.id, onTap: (it) => Navigator.of(ctx).pop(it.id)),
-                ),
-              ),
-            ]));
+        (ctx) => AppSheetContent(
+            icon: Icons.list_rounded,
+            title: t('قائمة المراجعة', 'Review queue'),
+            children: [OmrQueueList(items: list.items, currentId: _item?.id, onTap: (it) => Navigator.of(ctx).pop(it.id))]));
     if (picked != null && mounted) _open(picked);
   }
 
-  void _openResults() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OmrResultsPage(examId: _examId, liveStream: widget.liveStream, liveBus: widget.liveBus)));
+  void _openResults() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OmrResultsPage(examId: _examId, liveStream: widget.page.liveStream, liveBus: widget.page.liveBus)));
 
   // ── build ──
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return BasePage(
-      key: const ValueKey(kExamOmrFeatureKey),
-      appBar: AppHeader(
-        // three actions leave a phone's title ~190 px: the short name there, the full one on wider screens
-        title: MediaQuery.sizeOf(context).width < Breakpoints.mobile
-                ? t('مراجعة الأوراق', 'Review papers')
-                : t('مراجعة الأوراق الممسوحة', 'Review scanned papers'),
-        actions: [
-          IconButton(
-              key: const ValueKey('omr.changes'),
-              tooltip: t('سجل التعديلات', 'Change history'),
-              onPressed: _showChanges,
-              icon: const Icon(Icons.history_rounded)),
-          IconButton(
-              key: const ValueKey('omr.toResults'),
-              tooltip: t('النتائج', 'Results'),
-              onPressed: _openResults,
-              icon: const Icon(Icons.leaderboard_outlined)),
-          AppRefreshAction(onRefresh: () => _load()),
-        ],
-      ),
-      child: Focus(
+    final list = _list;
+    final retry = _error != null && list == null;
+    return TeaPage(
+      pageKey: const ValueKey(kExamOmrFeatureKey),
+      bar: t('مراجعة الأوراق', 'Review papers'),
+      barActions: [
+        IconButton(key: const ValueKey('omr.changes'), tooltip: t('سجل التعديلات', 'Change history'), onPressed: _showChanges, icon: const Icon(Icons.history_rounded)),
+        IconButton(key: const ValueKey('omr.toResults'), tooltip: t('النتائج', 'Results'), onPressed: _openResults, icon: const Icon(Icons.leaderboard_outlined)),
+        AppRefreshAction(onRefresh: () => _load()),
+      ],
+      title: t('مراجعة الأوراق الممسوحة', 'Review scanned papers'),
+      subtitle: t('قرار واحد في كل مرة: المقصوص من الورقة، وما قُرئ، ثم اختيارك', 'One decision at a time: the crop, what was read, then your choice'),
+      phoneHero: false,
+      fill: Focus(
         focusNode: _keys,
         autofocus: true,
         onKeyEvent: _onKey,
         child: LayoutBuilder(builder: (context, box) {
           final wide = box.maxWidth >= Breakpoints.desktop;
-          final list = _list;
-          if (_error != null && list == null) {
-            return Padding(
-              padding: EdgeInsets.all(AppSpace.gutter(box.maxWidth)),
-              child: AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!, action: TextButton(onPressed: () => _load(), child: Text(t('إعادة المحاولة', 'Try again')))),
-            );
+          final pad = EdgeInsets.all(AppSpace.gutter(box.maxWidth));
+          if (retry) {
+            return ListView(padding: pad, children: [
+              TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!, action: AppButton.link(label: t('إعادة المحاولة', 'Try again'), onPressed: () => _load())),
+            ]);
           }
-          if (list == null) return const AppListSkeleton(items: 4, withAvatar: false);
+          if (list == null) return ListView(padding: pad, children: const [AppCard(child: AppListSkeleton(items: 4, withAvatar: false, padding: EdgeInsets.zero))]);
           final filter = OmrKindFilter(list: list, selected: _filter, onPick: _setFilter);
           final detail = _detailPane(context, list, wide: wide);
           if (!wide) {
             return AppRefresh(
               onRefresh: () => _load(),
-              child: ListView(padding: EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.lg), children: [
+              child: ListView(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.lg), children: [
                 filter,
                 const SizedBox(height: AppSpace.sm),
                 detail,
               ]),
             );
           }
-          return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(
-              width: 360,
-              child: DecoratedBox(
-                decoration: BoxDecoration(border: BorderDirectional(end: BorderSide(color: c.divider))),
-                child: ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
-                  filter,
-                  const SizedBox(height: AppSpace.md),
-                  if (list.items.isEmpty)
-                    Text(t('لا عناصر هنا', 'Nothing here'), style: appText(13, c: c.textMedium))
-                  else
-                    OmrQueueList(items: list.items, currentId: _item?.id, onTap: (it) => _open(it.id)),
-                ]),
-              ),
-            ),
-            Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.topStart,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: AppWidth.content.max),
-                  child: ListView(padding: const EdgeInsets.all(AppSpace.lg), children: [detail]),
+          return Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: AppWidth.wide.max),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                SizedBox(
+                  width: 360,
+                  child: ListView(padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.lg, AppSpace.lg, AppSpace.xs, AppSpace.lg), children: [
+                    AppCard(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        filter,
+                        const SizedBox(height: AppSpace.sm),
+                        if (list.items.isEmpty)
+                          Text(t('لا عناصر هنا', 'Nothing here'), style: appText(13, c: c.textMedium))
+                        else
+                          OmrQueueList(items: list.items, currentId: _item?.id, onTap: (it) => _open(it.id)),
+                      ]),
+                    ),
+                  ]),
                 ),
-              ),
+                Expanded(child: ListView(padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs, AppSpace.lg, AppSpace.lg, AppSpace.lg), children: [detail])),
+              ]),
             ),
-          ]);
+          );
         }),
       ),
     );
@@ -645,7 +636,7 @@ class _OmrReviewPageState extends State<OmrReviewPage> {
       if (last != null) ...[OmrScoreBanner(reply: last), const SizedBox(height: AppSpace.sm)],
     ];
     if (it == null) {
-      children.add(_filter == 'resolved'
+      children.add(AppCard(child: _filter == 'resolved'
           ? AppEmpty(icon: Icons.history_rounded, title: t('لا شيء تمت مراجعته بعد', 'Nothing resolved yet'))
           : AppEmpty(
               key: const ValueKey('omr.allClear'),
@@ -654,7 +645,7 @@ class _OmrReviewPageState extends State<OmrReviewPage> {
               message: t('كل ورقة ممسوحة حُسم أمرها', 'Every scanned paper is decided'),
               actionLabel: t('عرض النتائج', 'See the results'),
               onAction: _openResults,
-            ));
+            )));
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
     }
     final items = list.items;
@@ -689,26 +680,11 @@ class _OmrReviewPageState extends State<OmrReviewPage> {
     ));
     children.add(const SizedBox(height: AppSpace.sm));
     children.add(Row(children: [
-      IconButton(
-        key: const ValueKey('omr.prev'),
-        tooltip: t('السابق', 'Previous'),
-        onPressed: i > 0 ? () => _step(-1) : null,
-        icon: const Icon(Icons.chevron_left_rounded),
-      ),
-      IconButton(
-        key: const ValueKey('omr.next'),
-        tooltip: t('التالي', 'Next'),
-        onPressed: i >= 0 && i < items.length - 1 ? () => _step(1) : null,
-        icon: const Icon(Icons.chevron_right_rounded),
-      ),
+      TeaRound(key: const ValueKey('omr.prev'), tooltip: t('السابق', 'Previous'), icon: Icons.chevron_left_rounded, onTap: i > 0 ? () => _step(-1) : null),
+      TeaRound(key: const ValueKey('omr.next'), tooltip: t('التالي', 'Next'), icon: Icons.chevron_right_rounded, onTap: i >= 0 && i < items.length - 1 ? () => _step(1) : null),
       const Spacer(),
       if (!wide)
-        TextButton.icon(
-          key: const ValueKey('omr.queue'),
-          onPressed: _showQueue,
-          icon: const Icon(Icons.list_rounded, size: 18),
-          label: Text(t('القائمة (${items.length})', 'Queue (${items.length})')),
-        ),
+        AppButton.link(key: const ValueKey('omr.queue'), label: t('القائمة (${items.length})', 'Queue (${items.length})'), icon: Icons.list_rounded, onPressed: _showQueue),
     ]));
     if (wide && it.open) {
       children.add(Padding(
@@ -746,7 +722,7 @@ extension on Set<String> {
 /// question or a decision that waits for review. A rejected page offers "Replace this page" (one photo through the
 /// capture gate: accepted, or refused with the exact reason). Also the scans list's view of a bubble-sheet page (the
 /// legacy `/scans/{id}/image` answers 409 `omr_page_use_review` for them).
-class OmrPaperPage extends StatefulWidget {
+class OmrPaperPage extends StatelessWidget {
   const OmrPaperPage({super.key, required this.examId, required this.pageId, this.focusN, this.api, this.scanApi, this.picker});
   final int examId;
   final int pageId;
@@ -758,12 +734,21 @@ class OmrPaperPage extends StatefulWidget {
   final OmrFilePicker? picker;
 
   @override
-  State<OmrPaperPage> createState() => _OmrPaperPageState();
+  Widget build(BuildContext context) => T2Scope(child: _OmrPaperView(this));
 }
 
-class _OmrPaperPageState extends State<OmrPaperPage> {
-  late final OmrReviewApi _api = widget.api ?? OmrReviewApi();
-  late final OmrScanApi _scan = widget.scanApi ?? OmrScanApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _OmrPaperView extends StatefulWidget {
+  const _OmrPaperView(this.page);
+  final OmrPaperPage page;
+
+  @override
+  State<_OmrPaperView> createState() => _OmrPaperPageState();
+}
+
+class _OmrPaperPageState extends State<_OmrPaperView> {
+  late final OmrReviewApi _api = widget.page.api ?? OmrReviewApi();
+  late final OmrScanApi _scan = widget.page.scanApi ?? OmrScanApi();
   OmrPageView? _page;
   Uint8List? _bytes;
   bool _imageLoading = true;
@@ -778,7 +763,7 @@ class _OmrPaperPageState extends State<OmrPaperPage> {
   }
 
   Future<void> _load() async {
-    final r = await _api.page(widget.examId, widget.pageId);
+    final r = await _api.page(widget.page.examId, widget.page.pageId);
     if (!mounted) return;
     if (!r.ok) return setState(() => _error = omrErrorText(r));
     final p = OmrPageView.fromJson(r.map);
@@ -793,7 +778,7 @@ class _OmrPaperPageState extends State<OmrPaperPage> {
 
   Future<void> _replace() async {
     // one clearer image: the source sheet (the phone's photos or files), or the test's picker
-    final files = widget.picker != null ? await widget.picker!(many: false) : await pickOneScanPage(context);
+    final files = widget.page.picker != null ? await widget.page.picker!(many: false) : await pickOneScanPage(context);
     if (files.isEmpty || !mounted) return;
     final problem = omrReplaceProblem(files.first);
     if (problem != null) {
@@ -801,7 +786,7 @@ class _OmrPaperPageState extends State<OmrPaperPage> {
       return;
     }
     setState(() => _replacing = true);
-    final r = await _scan.replacePage(widget.examId, widget.pageId, files.first);
+    final r = await _scan.replacePage(widget.page.examId, widget.page.pageId, files.first);
     if (!mounted) return;
     setState(() => _replacing = false);
     if (!r.ok) {
@@ -814,22 +799,23 @@ class _OmrPaperPageState extends State<OmrPaperPage> {
   }
 
   void _openNew(int pageId) => Navigator.of(context).pushReplacement(MaterialPageRoute<int>(
-      builder: (_) => OmrPaperPage(examId: widget.examId, pageId: pageId, api: widget.api, scanApi: widget.scanApi, picker: widget.picker)));
+      builder: (_) => OmrPaperPage(examId: widget.page.examId, pageId: pageId, api: widget.page.api, scanApi: widget.page.scanApi, picker: widget.page.picker)));
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = _page;
     final title = p?.label == null ? t('الورقة', 'Paper') : t('الورقة · صفحة ${p!.label}', 'Paper · page ${p.label}');
-    return BasePage(
-      key: const ValueKey(kExamOmrFeatureKey),
-      appBar: AppHeader(title: title),
-      child: LayoutBuilder(builder: (context, box) {
+    return TeaPage(
+      pageKey: const ValueKey(kExamOmrFeatureKey),
+      bar: t('الورقة', 'Paper'),
+      title: title,
+      fill: LayoutBuilder(builder: (context, box) {
         final pad = AppSpace.gutter(box.maxWidth);
-        if (_error != null) return Padding(padding: EdgeInsets.all(pad), child: AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!));
+        if (_error != null) return Padding(padding: EdgeInsets.all(pad), child: TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!));
         if (p == null) return const AppListSkeleton(items: 3, withAvatar: false);
         final wide = box.maxWidth >= Breakpoints.desktop;
-        final overlay = OmrPaperOverlay(page: p, bytes: _bytes, loading: _imageLoading, focusN: widget.focusN);
+        final overlay = OmrPaperOverlay(page: p, bytes: _bytes, loading: _imageLoading, focusN: widget.page.focusN);
         final rep = _replaced;
         final side = <Widget>[
           OmrPageStatusCard(
@@ -841,19 +827,21 @@ class _OmrPaperPageState extends State<OmrPaperPage> {
           ),
           const SizedBox(height: AppSpace.sm),
           OmrPageItemsList(page: p, onItem: (id) => Navigator.of(context).pop(id)),
-          if (p.answers.isNotEmpty) ...[
-            Text(t('الأسئلة كما قُرئت', 'The questions as read'), style: appText(14, w: FontWeight.w700, c: c.textDark)),
-            const SizedBox(height: AppSpace.xs),
-            OmrPageAnswers(page: p, onItem: (id) => Navigator.of(context).pop(id)),
-          ],
+          if (p.answers.isNotEmpty)
+            AppCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                TeaHead(t('الأسئلة كما قُرئت', 'The questions as read')),
+                OmrPageAnswers(page: p, onItem: (id) => Navigator.of(context).pop(id)),
+              ]),
+            ),
           if (p.identifierValue != null || p.formValue != null) ...[
             const SizedBox(height: AppSpace.sm),
-            Text(
-                [
-                  if (p.identifierValue != null) t('رقم الطالب: ${p.identifierValue}', 'Student ID: ${p.identifierValue}'),
-                  if (p.formValue != null) t('النموذج: ${p.formValue}', 'Form: ${p.formValue}'),
-                ].join(' · '),
-                style: appText(13, c: c.textMedium)),
+            AppCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (p.identifierValue != null) TeaKv(label: t('رقم الطالب', 'Student ID'), value: '${p.identifierValue}', last: p.formValue == null),
+                if (p.formValue != null) TeaKv(label: t('النموذج', 'Form'), value: '${p.formValue}', last: true),
+              ]),
+            ),
           ],
         ];
         if (wide) {

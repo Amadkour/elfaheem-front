@@ -123,7 +123,7 @@ class _OrgTermSuggestionsState extends State<OrgTermSuggestions> {
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
               for (final id in all)
                 FilterChip(
-                  label: Text(_course(id), style: AppType.label(ctx).copyWith(color: ctx.colors.textDark)),
+                  label: Text(_course(id)),
                   selected: sel.contains(id),
                   onSelected: (on) => set(() => on ? sel.add(id) : sel.remove(id)),
                 ),

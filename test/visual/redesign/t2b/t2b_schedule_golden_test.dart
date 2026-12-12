@@ -40,7 +40,6 @@ void main() {
         storage: storage,
         modes: const [false],
         langs: name == 'week' ? const ['ar', 'en'] : const ['ar'],
-        grow: false,
       );
     });
   }

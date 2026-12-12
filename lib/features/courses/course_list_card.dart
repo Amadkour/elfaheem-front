@@ -36,7 +36,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/design/app_charts.dart' show appCompactNumber;
+import 'package:flutter_education_app/core/app_digits.dart' show appCompact, appNumber, appPercent;
 import 'package:flutter_education_app/design/app_badges.dart' show AppStatusBadge, AppTone;
 import 'package:flutter_education_app/design/app_blocks.dart';
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
@@ -83,7 +83,7 @@ String courseLessonsLabel(int n) {
 }
 
 /// "12 h".
-String courseHoursLabel(num h) => 'course_list_hours'.tr.replaceAll('{n}', h.round().toString());
+String courseHoursLabel(num h) => 'course_list_hours'.tr.replaceAll('{n}', appNumber(h.round()));
 
 /// The ONE letter a book cover carries: the first letter of the first word, after the Arabic article "ال" (every
 /// "ال…" title would draw the same alef). Empty for an empty title.
@@ -203,6 +203,12 @@ class CourseSubjectCover extends StatelessWidget {
   }
 }
 
+/// The word a book cover carries: the title's first word, after the colon of a titled course ("Maths 2: term 1" → the first word).
+String courseBookLabel(String title) {
+  final words = title.trim().split(RegExp(r'[\s:،,]+')).where((w) => w.isNotEmpty).toList();
+  return words.isEmpty ? '' : words.first;
+}
+
 /// The cover of a course with no picture: a book. Its block tone comes from [toneKey] (the title in a list; the
 /// same course keeps its tone on every screen), a spine runs down the start edge, and [label]'s first letter is set
 /// large in the editorial face; without a [label] a quiet book glyph stands in for it. Decorative: never read out.
@@ -282,6 +288,61 @@ class CourseCoverArt extends StatelessWidget {
   }
 }
 
+/// A book cover (Stu1Public .p1-bk): the subject's colour fading to its ink, the dark spine band at the start, the
+/// page edges peeking out at the end, the title on the face. Decorative: never read out.
+class CourseBookCover extends StatelessWidget {
+  const CourseBookCover({super.key, required this.toneKey, required this.label, required this.width, required this.height});
+
+  final String toneKey, label;
+  final double width, height;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = c.kit.subject(toneKey);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final r = width * .09, fore = r * 2.5;
+    final radius = BorderRadiusDirectional.horizontal(start: Radius.circular(r), end: Radius.circular(fore));
+    final pages = Color.lerp(c.cardBg, c.textMedium, .12)!;
+    final step = width * .035;
+    return ExcludeSemantics(
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(color: pages, offset: Offset((rtl ? -1 : 1) * step, step)),
+            ...AppShadow.button(context, s.tone.color),
+          ],
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [Color.lerp(s.tone.color, s.fg, .18)!, s.tone.color],
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Stack(children: [
+            PositionedDirectional(start: 0, top: 0, bottom: 0, width: width * .12, child: ColoredBox(color: s.tone.ink.withValues(alpha: .2))),
+            Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(width * .2, width * .12, width * .1, width * .1),
+              child: Align(
+                alignment: AlignmentDirectional.topStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.topStart,
+                  child: Text(label, maxLines: 1, style: AppType.section(context).copyWith(color: s.fg, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// One course in a list. [corner] is the heart (student) or the ⋮ menu (teacher); [chip] the type / status chip;
 /// [metaLead] leads the meta line (the organization badge of a mixed list); [footer] is the role's last line.
 
@@ -301,9 +362,15 @@ class CourseListCard extends StatelessWidget {
     this.onTap,
     this.subject,
     this.priceLine,
+    this.bookKey,
+    this.coverMuted = false,
   });
 
   final CourseCardShape shape;
+
+  /// The guest home's book row (Stu1Public): a row whose card fades from this subject key's tint and whose cover is a
+  /// tilted book of the subject's colour, carrying the title's first word. Null: the usual row.
+  final String? bookKey;
   final String title;
   final String imageUrl;
   final String? heroTag;
@@ -321,6 +388,13 @@ class CourseListCard extends StatelessWidget {
   /// The teacher's card (Tea1Courses): the price on a line of its own in the area ink, the cover at the start side
   /// with the status chip on its top corner, and the figures under a hairline. Null: the student's card, as before.
   final String? priceLine;
+
+  /// The teacher's card of a draft: the cover in the quiet slate pair instead of the subject's colour.
+  final bool coverMuted;
+
+  /// Tea1Courses measures: the tile's cover (.tc-card .t1-cover 132 high, 14 padding), the phone row's cover
+  /// (108 wide, at least 118 high) and the text block's top inset (.tc-cb 14).
+  static const double _tCoverH = 132, _tPad = 14, _tRowCoverW = 108, _tRowMinH = 118;
 
   /// The text block and footer under a tile's cover at text scale 1 (two editorial title lines, the meta line, the
   /// footer and the insets).
@@ -351,7 +425,9 @@ class CourseListCard extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             borderRadius: radius,
-            child: shape == CourseCardShape.row ? (priceLine != null ? _teacherRow(context) : _row(context)) : _tile(context),
+            child: shape == CourseCardShape.row
+                ? (priceLine != null ? _teacherRow(context) : (bookKey != null ? _bookRow(context) : _row(context)))
+                : (priceLine != null ? _teacherTile(context) : _tile(context)),
           ),
         ),
       ),
@@ -369,9 +445,7 @@ class CourseListCard extends StatelessWidget {
     final c = context.colors;
     final style = AppType.meta(context).copyWith(height: 1.4);
     // each part in its own direction: an English teacher name beside an Arabic count read "12 Dr. Mona Adel · جلسة"
-    // a tile has no room for the price's own line: it ends the meta line
-    final parts = [...meta, if (priceLine != null && shape == CourseCardShape.tile) priceLine!];
-    final text = parts.where((m) => m.trim().isNotEmpty).map(bidiIsolate).join('  ·  ');
+    final text = meta.where((m) => m.trim().isNotEmpty).map(bidiIsolate).join('  ·  ');
     return Row(children: [
       if (isPrivate)
         ParentComponent(
@@ -451,13 +525,13 @@ class CourseListCard extends StatelessWidget {
     final c = context.colors;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ConstrainedBox(
-        constraints: BoxConstraints(minHeight: _thumb.height + AppSpace.lg),
+        constraints: const BoxConstraints(minHeight: _tRowMinH),
         child: Stack(children: [
           Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(_thumb.width + AppSpace.md, AppSpace.md, AppSpace.sm, AppSpace.md),
+            padding: const EdgeInsetsDirectional.fromSTEB(_tRowCoverW + AppSpace.sm, AppSpace.sm, AppSpace.xs, AppSpace.sm),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: _title(context)),
+                Expanded(child: _teacherTitle(context)),
                 if (corner != null) ...[const SizedBox(width: AppSpace.xxs), corner!],
               ]),
               const SizedBox(height: AppSpace.xxs),
@@ -469,28 +543,132 @@ class CourseListCard extends StatelessWidget {
             start: 0,
             top: 0,
             bottom: 0,
-            width: _thumb.width,
+            width: _tRowCoverW,
             child: Stack(children: [
-              Positioned.fill(child: AppParallaxImage(maxShift: AppSpace.xxs, image: _picture())),
+              Positioned.fill(child: _teacherPicture(AppIconSize.lg)),
               if (chip case final chip?)
-                PositionedDirectional(top: AppSpace.xs, end: AppSpace.xs, child: chip),
+                PositionedDirectional(top: AppSpace.xs, end: AppSpace.xs, start: AppSpace.xs,
+                    child: Align(alignment: AlignmentDirectional.topEnd, child: chip)),
             ]),
           ),
         ]),
       ),
       Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm), child: footer),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs + AppSpace.hair), child: footer),
     ]);
   }
 
+  /// The design's book row: the soft tint fading into paper, the text at the start (title, meta, then the footer at
+  /// the foot) and the tilted book at the end.
+  Widget _bookRow(BuildContext context) {
+    final c = context.colors;
+    final s = c.kit.subject(bookKey);
+    final label = courseBookLabel(title);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topEnd,
+          end: AlignmentDirectional.bottomStart,
+          colors: [s.tone.tint, c.cardBg],
+        ),
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: _bookSize.height + AppSpace.xl),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            // the book leads (the design: the cover at the start, the text beside it)
+            ExcludeSemantics(
+              child: Transform.rotate(
+                angle: AppConfig.lang == 'ar' ? .06 : -.06,
+                child: CourseBookCover(toneKey: bookKey!, label: label, width: _bookSize.width, height: _bookSize.height),
+              ),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                _title(context),
+                const SizedBox(height: AppSpace.xxs),
+                _meta(context),
+                const SizedBox(height: AppSpace.sm),
+                footer,
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// The book of a row card.
+  static const Size _bookSize = Size(84, 104);
+
+  /// The teacher's title: the design's 16, bold, on 1.5.
+  Widget _teacherTitle(BuildContext context) => Text(
+        title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: AppType.tileTitle(context).copyWith(fontSize: AppIconSize.sm, fontWeight: FontWeight.w700, height: 1.5),
+      );
+
+  /// The teacher's cover: the course picture, or the striped subject plate with its line glyph ([glyph] its size).
+  Widget _teacherPicture(double glyph) => imageUrl.trim().isEmpty
+      ? TeacherCourseCover(subjectKey: courseSubjectKeyOf(title, subject: subject), seed: title, muted: coverMuted, glyph: glyph)
+      : _picture();
+
+  /// The teacher's tile (Tea1Courses web): the striped cover full width on top with the status tag at its start and
+  /// the ⋮ at its end, the title, the meta and the price, then the figures under a hairline across the card.
+  Widget _teacherTile(BuildContext context) {
+    final c = context.colors;
+    final cover = SizedBox(
+      height: _tCoverH,
+      child: Stack(children: [
+        Positioned.fill(child: _teacherPicture(AppIconSize.xl)),
+        if (chip != null)
+          PositionedDirectional(
+            start: _tPad,
+            end: AppTouch.min + AppSpace.xs,
+            top: _tPad,
+            child: Align(alignment: AlignmentDirectional.centerStart, child: chip!),
+          ),
+        if (corner != null) PositionedDirectional(end: AppSpace.xxs, top: AppSpace.xxs, child: corner!),
+      ]),
+    );
+    final text = Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, _tPad, AppSpace.md, AppSpace.sm),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        _teacherTitle(context),
+        const SizedBox(height: AppSpace.xxs),
+        _meta(context),
+        _price(context),
+      ]),
+    );
+    final foot = DecoratedBox(
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm), child: footer),
+    );
+    // a grid row hands every tile its tallest tile's height: the figures stay at the bottom, the text takes the rest
+    return LayoutBuilder(builder: (context, box) {
+      final bounded = box.hasBoundedHeight;
+      return Column(mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        cover,
+        if (bounded)
+          Expanded(child: ClipRect(child: Align(alignment: AlignmentDirectional.topStart, child: text)))
+        else
+          text,
+        foot,
+      ]);
+    });
+  }
+
   Widget _row(BuildContext context) {
-    // redesign (Stu1Discover): the text at the start, the subject cover full height on the end side (a Stack, not
+    // redesign (Stu1Discover): the subject cover full height on the start side (right in Arabic, as the reference draws it), the text beside it (a Stack, not
     // IntrinsicHeight: the meta line and the cover lay out with LayoutBuilders)
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: _thumb.height + AppSpace.xl),
       child: Stack(children: [
         Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.md, _thumb.width + AppSpace.sm, AppSpace.md),
+          padding: EdgeInsetsDirectional.fromSTEB(_thumb.width + AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: _title(context)),
@@ -503,7 +681,7 @@ class CourseListCard extends StatelessWidget {
           ]),
         ),
         PositionedDirectional(
-          end: 0,
+          start: 0,
           top: 0,
           bottom: 0,
           width: _thumb.width,
@@ -683,6 +861,81 @@ class _RenderEqualHeightRow extends RenderBox
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => defaultHitTestChildren(result, position: position);
 }
 
+/// The teacher's cover with no picture (Tea1Courses .t1-cover): the subject's colour in a two-stop gradient (the slate
+/// pair for a draft), fine diagonal stripes, a soft disc off the top end corner and the subject's line glyph at the
+/// bottom start. Decorative: never read out.
+class TeacherCourseCover extends StatelessWidget {
+  const TeacherCourseCover({super.key, required this.subjectKey, required this.seed, this.muted = false, required this.glyph, this.glyphAtEnd = false});
+
+  final String subjectKey, seed;
+  final bool muted;
+  final double glyph;
+
+  /// The glyph at the bottom end (the home's tile, whose tag takes the start).
+  final bool glyphAtEnd;
+
+  /// The disc (.t1-cover::after: 140 round, 50 above the top, 40 past the end).
+  static const double _disc = 140, _discTop = 50, _discEnd = 40, _pad = 14;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = c.kit.subject(courseToneKeyOf(subjectKey, seed: seed)).tone;
+    final colors = muted
+        ? [c.textLight, c.textMedium]
+        : [Color.lerp(s.color, s.ink, .18)!, Color.lerp(s.color, c.onHero, .22)!];
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          // the design's 140deg: from the top end down to the bottom start
+          gradient: LinearGradient(begin: AlignmentDirectional.topEnd, end: AlignmentDirectional.bottomStart, colors: colors),
+        ),
+        child: ClipRect(
+          child: Stack(children: [
+            Positioned.fill(child: CustomPaint(painter: _StripePainter(c.onHero.withValues(alpha: .07)))),
+            PositionedDirectional(
+              end: -_discEnd,
+              top: -_discTop,
+              width: _disc,
+              height: _disc,
+              child: DecoratedBox(decoration: BoxDecoration(color: c.onHero.withValues(alpha: .16), shape: BoxShape.circle)),
+            ),
+            PositionedDirectional(
+              start: glyphAtEnd ? null : _pad,
+              end: glyphAtEnd ? _pad : null,
+              bottom: _pad,
+              child: Icon(courseSubjectIcon(subjectKey), size: glyph, color: c.onHero.withValues(alpha: .95)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// repeating-linear-gradient(135deg, white .07 0 2px, transparent 2px 14px): 2 px lines every 14 px, rising.
+class _StripePainter extends CustomPainter {
+  _StripePainter(this.color);
+
+  final Color color;
+
+  static const double _period = 14, _line = 2;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = _line;
+    final step = _period * math.sqrt2;
+    for (var x = -size.height; x < size.width + size.height; x += step) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StripePainter old) => old.color != color;
+}
+
 /// A soft disc behind a corner control that sits on the cover.
 class _CornerBackdrop extends StatelessWidget {
   const _CornerBackdrop({required this.child});
@@ -724,7 +977,7 @@ class CourseCoverChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs, AppSpace.xxs, AppSpace.xs + 2, AppSpace.xxs),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs, AppSpace.xxs, AppSpace.xs + AppSpace.hair, AppSpace.xxs),
       decoration: BoxDecoration(
         color: c.cardBg.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -822,9 +1075,12 @@ class CourseProgressFooter extends StatelessWidget {
 
 /// A price ("EGP 450", "Free"), with the original struck through and the saving when a discount runs.
 class CoursePriceFooter extends StatelessWidget {
-  const CoursePriceFooter({super.key, required this.price, this.free = false, this.original, this.offPercent});
+  const CoursePriceFooter({super.key, required this.price, this.free = false, this.original, this.offPercent, this.period});
 
   final String price;
+
+  /// "/ month", small after the price ([coursePeriodLabel]).
+  final String? period;
   final bool free;
   final String? original;
   final int? offPercent;
@@ -835,7 +1091,11 @@ class CoursePriceFooter extends StatelessWidget {
     return ParentComponent(
       featureKey: 'course_card.price',
       child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Text(price,
+        Text.rich(
+            TextSpan(text: price, children: [
+              if (period != null && !free)
+                TextSpan(text: ' $period', style: AppType.meta(context).copyWith(height: 1.2, color: c.textMedium, fontWeight: FontWeight.w400)),
+            ]),
             style: AppType.bodyStrong(context).copyWith(
                 color: free ? c.success : coursePrimaryInk(context),
                 height: 1.2,
@@ -852,7 +1112,7 @@ class CoursePriceFooter extends StatelessWidget {
         if (offPercent != null && offPercent! > 0)
           ParentComponent(
             featureKey: 'course_card.discount',
-            child: AppStatusBadge(label: '-$offPercent%', tone: AppTone.danger, dense: true),
+            child: AppStatusBadge(label: '-${appPercent(offPercent!)}', tone: AppTone.danger, dense: true),
           ),
       ]),
     );
@@ -876,28 +1136,33 @@ class CourseStatsFooter extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: AppIconSize.sm, color: tint ?? c.textLight),
             const SizedBox(width: AppSpace.xxs),
-            Text(
-              value,
-              style: AppType.label(context).copyWith(
-                fontWeight: FontWeight.w600,
-                color: c.textDark,
-                height: 1.2,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            // an Arabic compact figure ("١٫٢ مليون") is a word longer: it ellipsizes inside a narrow row
+            Flexible(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.label(context).copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: c.textDark,
+                  height: 1.2,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ]),
         );
     return Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xxs, children: [
       // compact like the home's figures ("1.3K", the exact number is read out)
-      figure(Icons.people_outline_rounded, appCompactNumber(students), 'course_list_students_sem'.tr.replaceAll('{n}', '$students')),
-      figure(Icons.play_circle_outline_rounded, appCompactNumber(sessions), 'course_list_sessions_sem'.tr.replaceAll('{n}', '$sessions')),
+      figure(Icons.people_outline_rounded, appCompact(students), 'course_list_students_sem'.tr.replaceAll('{n}', appNumber(students))),
+      figure(Icons.play_circle_outline_rounded, appCompact(sessions), 'course_list_sessions_sem'.tr.replaceAll('{n}', appNumber(sessions))),
       if (rating != null && rating! > 0)
         ParentComponent(
           featureKey: 'course_card.rating',
           child: figure(
             Icons.star_rounded,
-            rating!.toStringAsFixed(1),
-            'course_list_rating_sem'.tr.replaceAll('{n}', rating!.toStringAsFixed(1)),
+            appNumber(rating!, decimals: 1, fixed: true),
+            'course_list_rating_sem'.tr.replaceAll('{n}', appNumber(rating!, decimals: 1, fixed: true)),
             // a rating is a mark earned: gold, as an icon fill only (system.md §2)
             tint: c.accent2,
           ),
@@ -934,11 +1199,11 @@ class CourseCardSliver extends StatelessWidget {
     // aligned — a lone course is one tile at the start, never stretched
     final cols = math.min(courseGridColumns(width), maxColumns ?? 99);
     const gap = AppSpace.md;
-    final rows = (count + cols - 1) ~/ cols;
+    final rows = (count + cols - 1) ~/ cols, lastRow = rows - 1;
     return SliverList.builder(
       itemCount: rows,
       itemBuilder: (context, r) => Padding(
-        padding: EdgeInsets.only(bottom: r == rows - 1 ? 0 : gap),
+        padding: EdgeInsets.only(bottom: r < lastRow ? gap : 0),
         child: _EqualHeightRow(
           columns: cols,
           gap: gap,

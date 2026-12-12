@@ -32,6 +32,7 @@ import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyA
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/design/app_tokens.dart' show AppWidth;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -56,6 +57,9 @@ import 'package:flutter_education_app/features/home/teacher/teacher_models.dart'
 import 'package:flutter_education_app/features/home/teacher/schedules/schedules_screen.dart';
 import 'package:flutter_education_app/features/courses/student/details/components/share_link.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_hub.dart';
+import 'package:flutter_education_app/features/courses/course_profile/course_page_api.dart';
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_rules.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_page_sheets.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_attendance_flag.dart' show courseAttendanceFlagAvailable, showCourseAttendanceFlagSheet;
 import 'package:flutter_education_app/features/sessions/teacher/components/course_reel_player.dart';
@@ -71,6 +75,8 @@ String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
 const _tabSessions = 'sessions';
 const _tabDetails = 'details';
+const _tabRules = 'rules';
+const _tabStudents = 'students';
 
 /// Opens one of the teacher's OWN courses (a course on this course's path — the backend guarantees it is
 /// this teacher's) in the normal course-management screen. Deliberately does NOT reuse the student-facing
@@ -237,7 +243,60 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
     _openingDone = true;
   });
 
+  /// Tea1Course's tab row also has "Rules and sections" and "Students" between Attendance and Team (Tea1Class), both
+  /// worked in place.
+  List<CourseSpaceTab> _withStaffTabs(List<CourseSpaceTab> tabs, {required CourseProfileHub hub, required TeacherCourse course}) {
+    final extra = [
+      CourseSpaceTab(
+        id: _tabRules,
+        label: _t('القواعد والسكاشن', 'Rules and sections'),
+        icon: Icons.balance_rounded,
+        builder: (_) => CourseProfileTabBody(
+          hub: hub,
+          builder: (p) {
+            final page = p.page;
+            final api = CoursePageApi(course.id);
+            final canRules = p.caps.courseSettings && !p.closed;
+            final canSections = p.caps.manageSection && !p.closed;
+            return ClHalves(start: [
+              if (canRules)
+                ClassRulesCard(api: api, onChanged: hub.load)
+              else if (page != null)
+                CourseRulesCard(rules: page.rules, staff: true),
+            ], end: [
+              if (canSections) ClassSectionsCard(api: api, onChanged: hub.load),
+            ]);
+          },
+        ),
+      ),
+      CourseSpaceTab(
+        id: _tabStudents,
+        label: _t('الطلاب', 'Students'),
+        icon: Icons.groups_outlined,
+        builder: (_) => Padding(
+          padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xs, kCourseGutter, AppSpace.xs),
+          child: CourseStudentsTab(course: course),
+        ),
+      ),
+    ];
+    final at = tabs.indexWhere((t) => t.id == kCpTabClass);
+    return [...tabs.take(at + 1), ...extra, ...tabs.skip(at + 1)];
+  }
+
   void _openAddSheet() => showSessionFormSheet(context);
+
+  /// The cover's "Preview" pill: the course's intro reel in a dialog.
+  void _previewReel(BuildContext context, String url, String poster) => showDialog<void>(
+    context: context,
+    builder: (_) => Dialog(
+      clipBehavior: Clip.antiAlias,
+      child: AppWidthBox(
+        width: AppWidth.content,
+        gutters: false,
+        child: CourseReelPlayer(url: url, posterUrl: poster.isNotEmpty ? poster : null),
+      ),
+    ),
+  );
 
   Future<void> _openEditCourse() async {
     final provider = _provider;
@@ -285,10 +344,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
     }
   }
 
-  void _openStudents() => Navigator.push(
-    context,
-    MaterialPageRoute(builder: (_) => EnrolledStudentsScreen(course: _provider.course)),
-  );
+  void _openStudents() => _setTab(_tabStudents);
 
   void _openCertificate(CourseCertificate cert) => showCertificateManagerSheet(
     context,
@@ -359,14 +415,14 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
       stats: [
         CourseSpaceStat(
           featureKey: 'course_stats.students',
-          icon: Icons.groups_rounded,
+          icon: Icons.groups_outlined,
           value: '${course.studentsCount}',
           label: courseStatNoun(course.studentsCount, 'course_hero_students'),
           onTap: _openStudents,
         ),
         if (earnings != null)
           CourseSpaceStat(
-            icon: Icons.payments_rounded,
+            icon: Icons.account_balance_wallet_outlined,
             value: coursePriceLabel(
               page!.personal!.earningsCurrency == null ? course.currency : AppCurrencyX.fromCode(page.personal!.earningsCurrency),
               page.personal!.earningsTotal ?? 0,
@@ -377,9 +433,9 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
           ),
         CourseSpaceStat(
           featureKey: 'course_stats.sessions',
-          icon: Icons.play_lesson_rounded,
+          icon: Icons.videocam_outlined,
           value: page == null ? '${d.sessionCount}' : '${page.counts.sessionsDone}/${page.counts.sessionsTotal}',
-          label: _t('الحصص', 'Classes'),
+          label: _t('حصة', 'classes'),
           footer: page == null || page.counts.sections == 0
               ? null
               : _t('${page.counts.lectures} محاضرة · ${page.counts.sections} سكشن', '${page.counts.lectures} lectures · ${page.counts.sections} sections'),
@@ -388,18 +444,18 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
           featureKey: 'course_stats.duration',
           icon: Icons.schedule_rounded,
           value: courseHoursLabel(page == null ? course.totalHours : page.counts.hours),
-          label: 'duration'.tr,
+          label: _t('ساعة', 'hours'),
         ),
         CourseSpaceStat(
           featureKey: 'course_stats.price',
-          icon: Icons.sell_rounded,
+          icon: Icons.sell_outlined,
           value: coursePriceLabel(course.currency, course.finalPrice ?? 0),
-          label: 'cost'.tr,
+          label: _t('السعر', 'price'),
         ),
         if (rate != null && rate.total > 0)
           CourseSpaceStat(
             featureKey: 'course_stats.rating',
-            icon: Icons.star_rounded,
+            icon: Icons.star_outline_rounded,
             tone: c.accent2,
             value: rate.average.toStringAsFixed(1),
             label: courseRatingCount(rate.total),
@@ -426,6 +482,18 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
 
     final showRefresh = kIsWeb || MediaQuery.sizeOf(context).width >= Breakpoints.desktop;
 
+    final askDocs = courseAskDocsAction(context, course.id, title);
+    final dataLab = _dataLab && !AppConfig.disableList.contains('data_lab.entry')
+        ? CourseSpaceTopAction(
+            icon: Icons.science_rounded,
+            tooltip: 'dl_title'.tr,
+            overflow: true,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => deferredDataLab(courseId: course.id, courseTitle: title)),
+            ),
+          )
+        : null;
     final topActions = <CourseSpaceTopAction>[
       if (helpAvailableForMenu(context, 'teacher.session'))
         CourseSpaceTopAction(
@@ -434,17 +502,8 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
           onTap: () => unawaited(showHelpForPage(context, 'teacher.session')),
         ),
       // rarer: the ⋮ menu (refresh is pull-to-refresh on phones)
-      courseAskDocsAction(context, course.id, title),
-      if (_dataLab && !AppConfig.disableList.contains('data_lab.entry'))
-        CourseSpaceTopAction(
-          icon: Icons.science_rounded,
-          tooltip: 'dl_title'.tr,
-          overflow: true,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => deferredDataLab(courseId: course.id, courseTitle: title)),
-          ),
-        ),
+      askDocs,
+      ?dataLab,
       // D-1110: the course's attendance switch (every session on, or off except the ones already taken)
       if (canEdit && courseAttendanceFlagAvailable && course.type != 'recorded')
         CourseSpaceTopAction(
@@ -479,10 +538,67 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
         secondary: cta.secondary,
         icons: cta.icons,
         menu: topActions,
+        ghosts: [?dataLab, askDocs],
+        previewLabel: hasReel ? _t('العرض الأولي', 'Preview') : null,
+        onPreview: hasReel ? () => _previewReel(context, reel, course.imageUrl) : null,
         notice: cta.caption,
         onBack: Navigator.of(context).canPop() ? () => Navigator.maybePop(context) : null,
       ),
     );
+
+    // Tea1Course: the Next card and the draft's steps open the Overview's main column
+    final lead = <Widget>[
+      if (page != null && page.next != null && !page.next!.liveNow && d.liveId == -1)
+        ListenableBuilder(
+          listenable: TeacherAttendanceController.instance,
+          builder: (context, _) {
+            final next = page.next!;
+            final running = TeacherAttendanceController.instance.isOpen;
+            // D-1110: a session with attendance off offers Sessions instead of Start attendance
+            final canAttend = course.type != 'recorded' && next.attendanceEnabled;
+            final group = coursePageGroupLabel(page, next.track, next.groupNo);
+            final live = course.type != 'recorded';
+            return CourseNextCard(
+              staff: true,
+              title: next.name,
+              when: coursePageWhen(next.at),
+              at: next.at,
+              minutes: next.minutes,
+              // "بث مباشر، ٥٠ دقيقة، سكشن ١" (the reference's meta line)
+              caption: [
+                if (live) _t('بث مباشر', 'Live stream'),
+                if ((next.minutes ?? 0) > 0) countText(next.minutes!, ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes'),
+                ?group,
+              ].join(_t('، ', ', ')),
+              section: next.isSection,
+              // the stream starts from here as from the session row (start, then the pre-join page)
+              hotLabel: live ? _t('ابدأ البث', 'Start the stream') : null,
+              hotIcon: Icons.sensors_rounded,
+              onHot: live
+                  ? () async {
+                      await _provider.startLive(next.id);
+                      if (context.mounted) await _provider.joinLive(context, next.id, course.id, 200, false);
+                    }
+                  : null,
+              actionLabel: !canAttend
+                  ? _t('الحصص', 'Classes')
+                  : running
+                  ? _t('الحضور الجاري', 'Attendance running')
+                  : _t('ابدأ الحضور', 'Start attendance'),
+              actionIcon: canAttend ? Icons.qr_code_2_rounded : Icons.play_lesson_rounded,
+              // the same calls as the attendance entry (TeacherAttendanceCourseEntry)
+              onAction: !canAttend
+                  ? () => _setTab(_tabSessions)
+                  : running
+                  ? () => openAttendanceLive(context)
+                  : () => showTeacherAttendanceSheet(context, next.id, title: next.name),
+              onTap: () => _setTab(_tabSessions),
+            );
+          },
+        ),
+      if (page?.setup != null)
+        CourseSetupBar(steps: page!.setup!, onStep: _onSetupStep, badge: course.isPublished ? null : _t('مسودة', 'Draft'))
+    ];
 
     return CourseSpace(
       hero: hero,
@@ -517,56 +633,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
         // with the page block the Next card starts attendance; the entry stays only as the fallback (and while a web
         // session waits for this phone's location: its card must stay reachable)
         _AttendanceSpot(pageMode: page != null),
-        if (page != null && page.next != null && !page.next!.liveNow && d.liveId == -1)
-          ListenableBuilder(
-            listenable: TeacherAttendanceController.instance,
-            builder: (context, _) {
-              final next = page.next!;
-              final running = TeacherAttendanceController.instance.isOpen;
-              // D-1110: a session with attendance off offers Sessions instead of Start attendance
-              final canAttend = course.type != 'recorded' && next.attendanceEnabled;
-              final group = coursePageGroupLabel(page, next.track, next.groupNo);
-              final live = course.type != 'recorded';
-              return CourseNextCard(
-                title: next.name,
-                when: coursePageWhen(next.at),
-                at: next.at,
-                minutes: next.minutes,
-                // "بث مباشر، ٥٠ دقيقة، سكشن ١" (the reference's meta line)
-                caption: [
-                  if (live) _t('بث مباشر', 'Live stream'),
-                  if ((next.minutes ?? 0) > 0) countText(next.minutes!, ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes'),
-                  ?group,
-                ].join(_t('، ', ', ')),
-                section: next.isSection,
-                // the stream starts from here as from the session row (start, then the pre-join page)
-                hotLabel: live ? _t('ابدأ البث', 'Start the stream') : null,
-                hotIcon: Icons.sensors_rounded,
-                onHot: live
-                    ? () async {
-                        await _provider.startLive(next.id);
-                        if (context.mounted) await _provider.joinLive(context, next.id, course.id, 200, false);
-                      }
-                    : null,
-                actionLabel: !canAttend
-                    ? _t('الحصص', 'Classes')
-                    : running
-                    ? _t('الحضور الجاري', 'Attendance running')
-                    : _t('ابدأ الحضور', 'Start attendance'),
-                actionIcon: canAttend ? Icons.qr_code_2_rounded : Icons.play_lesson_rounded,
-                // the same calls as the attendance entry (TeacherAttendanceCourseEntry)
-                onAction: !canAttend
-                    ? () => _setTab(_tabSessions)
-                    : running
-                    ? () => openAttendanceLive(context)
-                    : () => showTeacherAttendanceSheet(context, next.id, title: next.name),
-                onTap: () => _setTab(_tabSessions),
-              );
-            },
-          ),
-        if (page?.setup != null)
-          CourseSetupBar(steps: page!.setup!, onStep: _onSetupStep, badge: course.isPublished ? null : _t('مسودة', 'Draft'))
-        else if (_loaded && page == null)
+        if (_loaded && page == null)
           CourseReadinessCard(
             items: [
               CourseReadinessItem(
@@ -609,6 +676,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
         courseOverviewTab(
           hub: hub,
           staff: true,
+          lead: (_) => lead,
           actions: (p) => CourseOverviewActions(
             onOpenSession: (_) => _setTab(_tabSessions),
             onAllSessions: () => _setTab(_tabSessions),
@@ -627,18 +695,21 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
         CourseSpaceTab(
           id: _tabSessions,
           label: _t('الحصص', 'Classes'),
-          icon: Icons.play_lesson_rounded,
-          count: d.sessionCount,
+          icon: Icons.videocam_outlined,
           live: d.liveId != -1,
           builder: (_) => TeacherSessionsBody(onAdd: _openAddSheet),
         ),
-        ...courseProfileTabs(
+        ..._withStaffTabs(
+          courseProfileTabs(
+            hub: hub,
+            staff: true,
+            org: course.org != null,
+            enrolled: false,
+            forced: _tab,
+            onOpenTab: (id) => _setTab(id == 'sessions' ? _tabSessions : id),
+          ),
           hub: hub,
-          staff: true,
-          org: course.org != null,
-          enrolled: false,
-          forced: _tab,
-          onOpenTab: (id) => _setTab(id == 'sessions' ? _tabSessions : id),
+          course: course,
         ),
         // the course roadmap of a personal course of a personal account (D-120): next courses, prerequisites, level
         if (course.org == null && roadmapAllowedHere(context))

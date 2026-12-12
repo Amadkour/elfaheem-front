@@ -507,7 +507,7 @@ RagContext ragContextOf({required bool app, int? orgId}) => app ? (orgId == null
 /// the asker may read, D-012) gave none: the assistant's scope, in the UI language.
 List<String> ragStarterPrompts(RagContext ctx) => switch (ctx) {
       RagContext.app => [
-          t('كيف أشترك في كورس؟', 'How do I subscribe to a course?'),
+          t('كيف أشترك في دورة؟', 'How do I subscribe to a course?'),
           t('ما سياسة الاسترداد؟', 'What is the refund policy?'),
           t('كيف أغيّر الجهاز المرتبط بحسابي؟', 'How do I change the device linked to my account?'),
           t('كيف أحمّل الدروس للمشاهدة بدون إنترنت؟', 'How do I download lessons for offline viewing?'),

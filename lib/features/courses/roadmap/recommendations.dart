@@ -660,7 +660,7 @@ class InterestsForm extends StatelessWidget {
         Text(
           inferred
               ? t('اخترناها من دوراتك. غيّرها كما تحب.', 'We picked these from your courses. Change them as you like.')
-              : t('اختر اللي يناسبك، أو خلّها ونختار من دوراتك.', 'Pick what suits you, or none and we’ll go by your courses.'),
+              : t('اختر ما يناسبك، أو اتركها لنختار من دوراتك.', 'Pick what suits you, or none and we’ll go by your courses.'),
           style: AppType.meta(context),
         ),
         const SizedBox(height: 12),

@@ -88,7 +88,9 @@ const kGovernorates = <String, (String, String)>{
 };
 
 String studyStageLabel(String stage) => switch (stage) {
+      'kg' => t('رياض الأطفال', 'Kindergarten'),
       'primary' => t('ابتدائي', 'Primary'),
+      'intermediate' => t('متوسط', 'Intermediate'),
       'preparatory' => t('إعدادي', 'Preparatory'),
       'secondary' => t('ثانوي', 'Secondary'),
       'university' => t('جامعة', 'University'),
@@ -158,6 +160,9 @@ class StudyProfile {
     this.gender,
     this.interestIds,
     this.interestNames = const [],
+    this.address,
+    this.lat,
+    this.lng,
   });
 
   final String? stage;
@@ -181,6 +186,11 @@ class StudyProfile {
   /// not touched (PUT leaves them as they are), [] = none. [interestNames] are the server's names, for display.
   final List<int>? interestIds;
   final List<String> interestNames;
+
+  /// The street address and the pin the person picked on the map (D-2230); [lat] and [lng] come as a pair or not at
+  /// all. The PUT replaces the whole profile, so all three are sent every time.
+  final String? address;
+  final double? lat, lng;
 
   static const empty = StudyProfile();
 
@@ -211,8 +221,13 @@ class StudyProfile {
         for (final x in (j['interests'] is List ? j['interests'] as List : const []))
           if (x is Map) ?_s(AppConfig.lang == 'ar' ? (x['name_ar'] ?? x['name_en']) : (x['name_en'] ?? x['name_ar'])),
       ],
+      address: _s(j['address']),
+      lat: _d(j['lat']),
+      lng: _d(j['lng']),
     );
   }
+
+  static double? _d(dynamic v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
 
   static int? _n(dynamic v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('${v ?? ''}'));
 
@@ -240,8 +255,47 @@ class StudyProfile {
       'parent_phone': parentPhone,
       if (withDob) 'dob': dob,
       'interest_ids': ?interestIds,
+      // the whole profile is replaced: the three are always sent (null clears them)
+      'address': address,
+      'lat': hasPin ? lat : null,
+      'lng': hasPin ? lng : null,
     };
   }
+
+  /// Both coordinates are known (a half pair is never sent).
+  bool get hasPin => lat != null && lng != null;
+
+  /// The address typed by hand: the pin is dropped when the text no longer equals the one it was picked with.
+  StudyProfile withAddress(String value) {
+    final v = value.trim().isEmpty ? null : value.trim();
+    if (v == address) return this;
+    return _place(v, null, null);
+  }
+
+  /// A place picked on the map: the address text and the pin together.
+  StudyProfile withPlace({required double lat, required double lng, required String address}) =>
+      _place(address.trim().isEmpty ? null : address.trim(), lat, lng);
+
+  StudyProfile _place(String? a, double? la, double? ln) => StudyProfile(
+        stage: stage,
+        grade: grade,
+        track: track,
+        schoolName: schoolName,
+        governorate: governorate,
+        city: city,
+        parentPhone: parentPhone,
+        dob: dob,
+        countryCode: countryCode,
+        stageId: stageId,
+        gradeId: gradeId,
+        areaId: areaId,
+        gender: gender,
+        interestIds: interestIds,
+        interestNames: interestNames,
+        address: a,
+        lat: la,
+        lng: ln,
+      );
 
   /// The picked fields replaced (the form's interests chips).
   StudyProfile withInterests(List<int> ids) => StudyProfile(
@@ -260,6 +314,9 @@ class StudyProfile {
         gender: gender,
         interestIds: ids,
         interestNames: interestNames,
+        address: address,
+        lat: lat,
+        lng: lng,
       );
 
   /// The catalog choice (country, stage, grade, track, area, gender) replaced as one; the old keys follow the ids.
@@ -289,6 +346,9 @@ class StudyProfile {
         gender: gender,
         interestIds: interestIds,
         interestNames: interestNames,
+        address: address,
+        lat: lat,
+        lng: lng,
       );
 
   /// What is still missing when the stage and grade come from the catalog [stages] (ids), else the old rule.
@@ -341,6 +401,9 @@ class StudyProfile {
       gender: gender,
       interestIds: interestIds,
       interestNames: interestNames,
+      address: address,
+      lat: lat,
+      lng: lng,
     );
   }
 
@@ -363,6 +426,9 @@ class StudyProfile {
       gender: gender,
       interestIds: interestIds,
       interestNames: interestNames,
+      address: address,
+      lat: lat,
+      lng: lng,
     );
   }
 
@@ -419,6 +485,9 @@ class StudyProfile {
       other.gradeId == gradeId &&
       other.areaId == areaId &&
       other.gender == gender &&
+      other.address == address &&
+      other.lat == lat &&
+      other.lng == lng &&
       _sameIds(other.interestIds, interestIds);
 
   static bool _sameIds(List<int>? a, List<int>? b) =>
@@ -426,7 +495,7 @@ class StudyProfile {
 
   @override
   int get hashCode => Object.hash(stage, grade, track, schoolName, governorate, city, parentPhone, dob, countryCode, stageId, gradeId, areaId, gender,
-      interestIds == null ? null : Object.hashAll(interestIds!));
+      address, lat, lng, interestIds == null ? null : Object.hashAll(interestIds!));
 }
 
 /// The super admin's settings (also in the public auth policy).
@@ -592,9 +661,12 @@ String? eduErrorText(String? code) => switch (code) {
 
 /// The fields a student may pick as interests (GET /categories, the top ones), as (id, name); [] when the list
 /// cannot be read (the form then shows no interests block).
-Future<List<(int, String)>> loadStudyInterestChoices({ApiClient? api}) async {
+Future<List<(int, String)>> loadStudyInterestChoices({ApiClient? api, int? stageId, int? gradeId}) async {
   try {
-    final r = await (api ?? ApiClient()).get('/api/v1/categories');
+    final r = await (api ?? ApiClient()).get('/api/v1/categories', queryParams: {
+      'stage_id': ?stageId,
+      'grade_id': ?gradeId,
+    });
     final items = r is Map ? r['items'] : r;
     final ar = AppConfig.lang == 'ar';
     return [
@@ -605,4 +677,10 @@ Future<List<(int, String)>> loadStudyInterestChoices({ApiClient? api}) async {
   } catch (_) {
     return const [];
   }
+}
+
+/// The picked interests that the new [choices] still offer (a stage change removes the ones that no longer fit).
+List<int> keepOffered(List<int> picked, List<(int, String)> choices) {
+  final ids = {for (final c in choices) c.$1};
+  return [for (final p in picked) if (ids.contains(p)) p];
 }

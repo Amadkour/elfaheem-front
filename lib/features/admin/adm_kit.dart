@@ -12,6 +12,7 @@
 //   AdmServiceTile(service)             one tile of a hub's service grid (icon, count, name, one line)
 //   AdmServiceGrid(services:, title:)   the hub card: its name, how many services, a search, the tiles
 //   AdmField(label:, value:)            a label over a value (detail pages)
+//   adm_frame.dart (exported)           the master-detail frame of the wide screens: AdmSplit, AdmPane, AdmTable, …
 //   AdmPage(title:, body:, …)            the older AdminPage's API on the Super Admin frame: the title becomes the
 //                                       hero's headline (or [headline]), the subtitle its line, the primary action
 //                                       and the extra actions its buttons
@@ -23,6 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
@@ -32,6 +34,8 @@ import '../auth/auth_provider.dart' show MyAuthProvider;
 import 'admin_recents.dart';
 import 'admin_services_hub.dart' show AdminService;
 import 'sup/sup_kit.dart';
+
+export 'adm_frame.dart';
 
 /// The role accent of the signed-in admin: a super admin or developer gets the super admin's accent, anyone else
 /// (admin, an organization admin looking in) the admin accent. No auth provider above (a preview): admin.
@@ -128,7 +132,7 @@ class AdmQueueRow extends StatelessWidget {
                   constraints: const BoxConstraints(maxWidth: AppSpace.xxxl),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(appCompactNumber(n), style: AppType.figure(context).copyWith(color: c.textDark)),
+                    child: Text(appNumber(n), style: AppType.figure(context).copyWith(color: c.textDark)),
                   ),
                 ),
               ],
@@ -272,18 +276,21 @@ class AdmFigureGrid extends StatelessWidget {
       ]);
 }
 
-/// The colour of a service: the kit tone that matches the service's palette end (warm, live, ok, accent or role).
+/// The colour of a service: the design's tone for the services it draws, the others by their name (stable).
 KitTone admServiceTone(BuildContext context, AdminService s) {
   final kit = context.colors.kit;
-  final tones = [
-    AppAreaScope.of(context).tone,
-    kit.accent(AppAccent.sky),
-    kit.ok,
-    kit.warmTone,
-    kit.accent(AppAccent.grape),
-    kit.live,
-  ];
-  return tones[s.labelKey.hashCode.abs() % tones.length];
+  final sky = kit.accent(AppAccent.sky), grape = kit.accent(AppAccent.grape), mint = kit.accent(AppAccent.mint);
+  return switch (s.labelKey) {
+    'svc_parents' || 'pl_requests_title' || 'a1_help_admin' || 'mfa' => mint,
+    'send_message' || 'students' || 'admin_games' || 'ad6_sessions' => sky,
+    'svc_requirements' || 'svc_pending_accounts' || 'a1_device_requests' || 'admin_store' || 'ad6_st_title' => kit.warmTone,
+    'svc_datacenter' || 'categories' || 'ow_al_title' || 'admin_teacher_review' => grape,
+    'help_center' || 'ow_pq_title' => kit.error,
+    'admin_quran' => kit.ok,
+    'required_documents_title' || 'exs_center_title' =>
+      KitTone(context.colors.textMedium, context.colors.kit.line.withValues(alpha: .5), context.colors.textMedium),
+    _ => [sky, kit.warmTone, grape, mint, kit.ok, kit.error][s.labelKey.codeUnits.fold(0, (int a, b) => a + b) % 6],
+  };
 }
 
 /// Opens a service and remembers it for "Recently opened".
@@ -325,7 +332,7 @@ class AdmServiceTile extends StatelessWidget {
               padding: const EdgeInsets.all(AppSpace.md),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  AppIconBox(icon: s.icon, tone: admServiceTone(context, s)),
+                  AppIconBox(icon: s.icon, tone: admServiceTone(context, s), size: AppTouch.min - AppSpace.hair),
                   const Spacer(),
                   if (n > 0) AppCountBadge(count: n),
                 ]),
@@ -364,7 +371,7 @@ class AdmServiceGrid extends StatefulWidget {
   final List<AdminService> services;
   final String? searchHint;
 
-  static int columnsFor(double width) => width >= 900 ? 4 : (width >= 640 ? 3 : (width >= 400 ? 2 : 1));
+  static int columnsFor(double width) => width >= 900 ? 4 : (width >= 640 ? 3 : (width >= 300 ? 2 : 1));
 
   @override
   State<AdmServiceGrid> createState() => _AdmServiceGridState();
@@ -383,7 +390,7 @@ class _AdmServiceGridState extends State<AdmServiceGrid> {
     return SupCardLike(
       title: widget.title,
       trailing: Text(
-        countText(all.length, ar1: 'خدمة وحدة', ar2: 'خدمتين', arFew: '{n} خدمات', arMany: '{n} خدمة', en1: '1 service', en: '{n} services'),
+        countText(all.length, ar1: 'خدمة واحدة', ar2: 'خدمتان', arFew: '{n} خدمات', arMany: '{n} خدمة', en1: '1 service', en: '{n} services'),
         style: AppType.meta(context),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -397,11 +404,11 @@ class _AdmServiceGridState extends State<AdmServiceGrid> {
             final rows = (items.length / cols).ceil();
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (var r = 0; r < rows; r++) ...[
-                if (r > 0) const SizedBox(height: AppSpace.sm),
+                if (r > 0) SizedBox(height: cols > 2 ? AppSpace.md : AppSpace.sm),
                 IntrinsicHeight(
                   child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     for (var i = 0; i < cols; i++) ...[
-                      if (i > 0) const SizedBox(width: AppSpace.sm),
+                      if (i > 0) SizedBox(width: cols > 2 ? AppSpace.md : AppSpace.sm),
                       Expanded(child: r * cols + i < items.length ? AdmServiceTile(items[r * cols + i]) : const SizedBox.shrink()),
                     ],
                   ]),
@@ -487,7 +494,11 @@ class AdmPage extends StatelessWidget {
     this.heroBottom,
     this.refreshable = true,
     this.pageKey,
+    this.ride = false,
   });
+
+  /// The body rides up over the hero's lower edge ([SupPage.ride]): its first block must be a card.
+  final bool ride;
 
   /// The page refreshes (pull and the bar's button). [onRefresh] may be null for a moment (while loading): the
   /// frame keeps the same tree either way (AppRefresh `enabled`), so the body's form state survives.
@@ -545,6 +556,7 @@ class AdmPage extends StatelessWidget {
       showBack: showBack,
       helpPageId: helpPageId,
       pageKey: pageKey,
+      ride: ride,
       body: body,
     );
   }

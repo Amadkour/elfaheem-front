@@ -27,7 +27,6 @@ import 'package:flutter_education_app/design/app_hscroll.dart' show AppScrollBeh
 import 'package:flutter_education_app/design/boot_splash.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_buttons.dart' show AppButton;
-import 'package:flutter_education_app/design/app_badges.dart' show appInkOn;
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 import 'package:flutter_education_app/core/offline/offline_strings.dart';
@@ -877,6 +876,13 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
       }
       return _fade(_Guard(child: PublicProfileScreen(username: profile.username)), settings);
     }
+    // /more/<id> — a More category (D-2220): the role's home on its More tab, then that category opens on top
+    final moreId = AppNavigator.moreCategoryOf(settings.name);
+    if (moreId != null) {
+      return _fade(
+          _Guard(child: _RedirectHome(tab: AppNavigator.moreTabFor(context.read<MyAuthProvider>().currentUser?.role), moreCategory: moreId)),
+          settings);
+    }
     // pages of the route registry that have a path of their own (core/routing/app_routes.dart, D-170): opened by URL,
     // a refresh, the browser's Forward, the assistant's page links
     final page = AppRoutes.match(settings.name);
@@ -946,6 +952,12 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
           final ref = args is EntityRef && args.kind == kind && args.id == id ? args : EntityRef(kind, id);
           return _fade(_Guard(child: deferredEntityDetailPage(ref, from: EntityRef.tryParse(page.query['from']))), settings);
         }
+    }
+    // an inner page of a learning hub with no page of its own (`/games/wardrobe`, `/quran/teachers/5`, `/teachers/7`,
+    // `/packages/3`): a reload opens the hub's tab, not the "page loading" fallback
+    final hubTab = AppRoutes.hubTabOf(settings.name);
+    if (hubTab != null && context.read<MyAuthProvider>().currentUser?.role == 'student') {
+      return _fade(_Guard(child: _RedirectHome(tab: hubTab)), settings);
     }
     // a role home on one of its tabs (`/dashboard/my-courses`): the person's own home, switched to that tab
     final homeTab = AppRoutes.splitTab(settings.name);
@@ -1135,12 +1147,13 @@ class _OfflineThemeBanner extends StatelessWidget {
             // A calm danger-tint strip (not a red slab above every screen): the mark and the line in danger ink,
             // the Downloads shortcut a paper pill, Retry a quiet text button.
             ? Builder(builder: (context) {
-                final ink = appInkOn(context, c.danger, c.dangerTint);
+                final tone = c.kit.error; // an OPAQUE tint with its AA ink: the old translucent 6 % wash let the page show through
+                final ink = tone.ink;
                 return Directionality(
                   textDirection: Helpers.pageDirection,
                   child: Material(
-                    color: c.dangerTint,
-                    shape: Border(bottom: BorderSide(color: c.danger.withValues(alpha: 0.2), width: AppBorder.hairline)),
+                    color: tone.tint,
+                    shape: Border(bottom: BorderSide(color: tone.color, width: AppBorder.hairline)),
                     child: SafeArea(
                       bottom: false,
                       child: Padding(
@@ -1155,7 +1168,7 @@ class _OfflineThemeBanner extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     'no_network_banner'.tr,
-                                    style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600),
+                                    style: AppType.bodyStrong(context).copyWith(color: ink),
                                   ),
                                 ),
                               ],
@@ -1331,7 +1344,10 @@ class _GuardState extends State<_Guard> {
 
 /// Sends the user to their own home screen (used when a route has no usable arguments).
 class _RedirectHome extends StatefulWidget {
-  const _RedirectHome({this.tab});
+  const _RedirectHome({this.tab, this.moreCategory});
+
+  /// A More category to open once the tab shows (the `/more/<id>` route, D-2220).
+  final String? moreCategory;
 
   /// The dashboard tab to show ('profile' for the `/profile` route, N10): back to the home under this page, or
   /// the home in its place, which then switches to the tab.
@@ -1351,6 +1367,8 @@ class _RedirectHomeState extends State<_RedirectHome> {
       if (widget.tab != null) {
         AppNavigator.requestedTab.value = null; // re-fire even if the same tab is requested twice
         AppNavigator.requestedTab.value = widget.tab;
+        final more = widget.moreCategory;
+        if (more != null) AppNavigator.openMoreCategory(more);
         if (nav.canPop()) {
           nav.pop();
           return;

@@ -28,6 +28,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart' as plural;
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t, isSuperNow;
 import 'package:flutter_education_app/features/teachers/admin_doc_viewer.dart' show openTeacherDocViewer;
@@ -295,7 +296,7 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
       headline: pending == null
           ? t('ملفات المعلمين قبل ما تظهر للطلاب', 'Teacher profiles before students see them')
           : plural.countText(pending,
-              ar0: 'ما فيه ملفات تنتظر المراجعة',
+              ar0: 'لا توجد ملفات تنتظر المراجعة',
               ar1: 'ملف واحد ينتظر المراجعة',
               ar2: 'ملفين تنتظر المراجعة',
               arFew: '{n} ملفات تنتظر المراجعة',
@@ -462,7 +463,7 @@ class PackageRefundCard extends StatelessWidget {
           child: AppButton.tonal(
             key: ValueKey('package.refund.done.${r.paymentId}'),
             label: t('تمّ الردّ', 'Mark refunded'),
-            icon: Icons.undo_rounded,
+            icon: DirIcons.undo,
             size: AppButtonSize.sm,
             busy: busy,
             onPressed: onDone,
@@ -741,7 +742,7 @@ class TeacherReviewDetail extends StatelessWidget {
             AppButton.danger(
               key: const ValueKey('teacher.review.reject'),
               label: t('ارفض مع السبب', 'Reject with a reason'),
-              icon: Icons.undo_rounded,
+              icon: DirIcons.undo,
               onPressed: busy ? null : onReject,
             ),
           ],
@@ -757,7 +758,7 @@ Future<String?> showTeacherRejectSheet(BuildContext context, {required String na
     context,
     (ctx) => AppSheetContent(
       title: t('رفض ملف $name', 'Reject $name\'s profile'),
-      icon: Icons.undo_rounded,
+      icon: DirIcons.undo,
       tone: AppTone.danger,
       children: const [TeacherRejectForm()],
     ),

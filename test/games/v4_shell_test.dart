@@ -69,7 +69,9 @@ void main() {
     expect(hints, 1);
     s.answer(0, 1);
     await tester.pump();
-    expect(find.byIcon(Icons.favorite_rounded), findsNWidgets(2));
+    // the HUD keeps all three hearts and dims the spent one (the design's lives pill)
+    expect(find.byIcon(Icons.favorite_rounded), findsNWidgets(3));
+    expect(tester.widget<Opacity>(find.ancestor(of: find.byIcon(Icons.favorite_rounded).last, matching: find.byType(Opacity)).first).opacity, lessThan(1));
     s.finish('quit');
     await tester.pump();
     expect(s.trace.last['a'], 'quit');

@@ -18,6 +18,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/widget/primary_button.dart';
 import 'package:flutter_education_app/design/app_hscroll.dart';
 
+import 'package:flutter_education_app/design/app_kit.dart';
 import '../admin/admin_common.dart';
 import '../admin/admin_list.dart';
 import 'org_common.dart' show dayLabels;
@@ -243,21 +244,19 @@ Future<void> showFacilityTypes(BuildContext context, OrgScheduleProvider p) asyn
           final key = TextEditingController(text: i == null ? '' : '${items[i]['key']}');
           final ar = TextEditingController(text: i == null ? '' : '${items[i]['label_ar'] ?? ''}');
           final en = TextEditingController(text: i == null ? '' : '${items[i]['label_en'] ?? ''}');
-          final ok = await showDialog<bool>(
-            context: ctx,
-            builder: (d) => AlertDialog(
-              title: Text(i == null ? t('نوع جديد', 'New type') : t('تعديل النوع', 'Edit type')),
-              scrollable: true,
-              content: Column(mainAxisSize: MainAxisSize.min, children: [
-                Field(controller: key, label: t('المفتاح (حروف إنجليزية صغيرة)', 'Key (lowercase letters)'), ltr: true, enabled: i == null),
-                Field(controller: ar, label: t('الاسم بالعربية', 'Arabic label')),
-                Field(controller: en, label: t('الاسم بالإنجليزية', 'English label'), ltr: true),
-              ]),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(d, false), child: Text(t('إلغاء', 'Cancel'))),
-                FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(t('تم', 'Done'))),
-              ],
-            ),
+          final ok = await showAppDialog<bool>(
+            ctx,
+            title: i == null ? t('نوع جديد', 'New type') : t('تعديل النوع', 'Edit type'),
+            icon: Icons.label_outline_rounded,
+            body: Column(mainAxisSize: MainAxisSize.min, children: [
+              Field(controller: key, label: t('المفتاح (حروف إنجليزية صغيرة)', 'Key (lowercase letters)'), ltr: true, enabled: i == null),
+              Field(controller: ar, label: t('الاسم بالعربية', 'Arabic label')),
+              Field(controller: en, label: t('الاسم بالإنجليزية', 'English label'), ltr: true),
+            ]),
+            actions: [
+              AppButton.ghost(label: t('إلغاء', 'Cancel'), onPressed: () => Navigator.pop(ctx, false)),
+              AppButton.primary(label: t('تم', 'Done'), onPressed: () => Navigator.pop(ctx, true)),
+            ],
           );
           if (ok != true) return;
           final k = key.text.trim().toLowerCase();

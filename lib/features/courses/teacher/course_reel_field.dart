@@ -293,12 +293,20 @@ class CourseReelField extends StatelessWidget {
   }
 
   /// The 16:9 stage on the hero gradient with [child] in the middle and an optional [tag] at the top end.
-  Widget _stage(BuildContext context, {required Widget child, Widget? tag}) => ClipRRect(
+  Widget _stage(BuildContext context, {required Widget child, Widget? tag}) {
+    final set = AppAreaScope.of(context);
+    return ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.tile),
         child: AspectRatio(
           aspectRatio: 16 / 9,
           child: DecoratedBox(
-            decoration: BoxDecoration(gradient: AppGradients.hero(context)),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: AlignmentDirectional.topStart,
+                end: AlignmentDirectional.bottomEnd,
+                colors: [Color.lerp(set.heroEnd, set.a, .35)!, set.heroEnd],
+              ),
+            ),
             child: Stack(children: [
               Center(child: child),
               if (tag != null) PositionedDirectional(top: AppSpace.sm, end: AppSpace.sm, child: tag),
@@ -306,6 +314,7 @@ class CourseReelField extends StatelessWidget {
           ),
         ),
       );
+  }
 
   /// The name and size line with Replace / Remove at the end.
   Widget _fileRow(BuildContext context, {required String name, String? meta, required VoidCallback onRemove, Key? removeKey}) {

@@ -14,9 +14,11 @@
 // and no Connect; a connect that still meets 503 `cloud_provider_unconfigured` shows that line as a notice and never
 // opens a browser page (the consent page of an unconfigured client is the provider's own 400).
 // Strings use t(ar, en).
+import '../../design/app_settings_drill.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/profile/sd_area.dart' show SdArea, SdHeroColumn;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/core/live/event_wait.dart';
@@ -778,8 +780,11 @@ class CloudDrivesLayout extends StatelessWidget {
     this.onConnect,
     this.onDisconnect,
     this.onRetry,
+    this.intro = true,
   });
 
+  /// The sky block with the page's name and where the recordings go (a page under an area hero says it there).
+  final bool intro;
   final List<CloudAccount> accounts;
   final bool loading;
   final String? error;
@@ -795,6 +800,7 @@ class CloudDrivesLayout extends StatelessWidget {
     final bc = AppBlockColors.of(context, AppBlockTone.sky);
     return ListView(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl), children: [
       // the page's one block: where the recordings go (sky, information), the drives as paper rows under it
+      if (intro) ...[
       AppBlock(
         tone: AppBlockTone.sky,
         hero: true,
@@ -823,6 +829,7 @@ class CloudDrivesLayout extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: AppSpace.lg),
+      ],
       if (error != null) ...[
         AppBanner(
           icon: Icons.error_outline_rounded,
@@ -1001,28 +1008,36 @@ class _CloudDrivesPageState extends State<CloudDrivesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => BasePage(
-        key: const ValueKey('profile.cloud_drives'),
-        useWebCard: true,
-        width: AppWidth.reading,
-        appBar: ScreenAppBar(title: t('السحابات المتصلة', 'Connected drives'), actions: [
-          IconButton(tooltip: t('تحديث', 'Refresh'), icon: const Icon(Icons.refresh_rounded), onPressed: _load),
-        ]),
-        child: CloudDrivesLayout(
-          accounts: _accounts,
-          loading: _loading,
-          error: _error,
-          connecting: _connecting,
-          onConnect: _connect,
-          onDisconnect: _disconnect,
-          onRetry: _load,
+  Widget build(BuildContext context) => SdArea(
+        area: AppArea.me,
+        child: BasePage(
+          key: const ValueKey('profile.cloud_drives'),
+          useWebCard: true,
+          width: AppWidth.reading,
+          appBar: ScreenAppBar(title: t('السحابات المتصلة', 'Connected drives'), actions: [
+            IconButton(tooltip: t('تحديث', 'Refresh'), icon: const Icon(Icons.refresh_rounded), onPressed: _load),
+          ]),
+          child: SdHeroColumn(
+            title: t('السحابات المتصلة', 'Connected drives'),
+            subtitle: t('تُحفظ تسجيلات اجتماعاتك في سحابتك أنت', 'Meeting recordings are saved to your own drive'),
+            child: CloudDrivesLayout(
+              intro: false,
+              accounts: _accounts,
+              loading: _loading,
+              error: _error,
+              connecting: _connecting,
+              onConnect: _connect,
+              onDisconnect: _disconnect,
+              onRetry: _load,
+            ),
+          ),
         ),
       );
 }
 
 /// "Connected drives" group for the settings screen, next to the MFA entry. Hidden by the `profile.cloud_drives`
 /// kill switch, and never for a guest or while a super admin views as someone else (the drive is the caller's).
-class CloudDrivesSettingsEntry extends StatelessWidget {
+class CloudDrivesSettingsEntry extends StatelessWidget implements AppSettingsVisibility {
   const CloudDrivesSettingsEntry({super.key, this.gap = 20, this.padding = EdgeInsets.zero, this.api, this.rowOnly = false});
 
   /// Only the "Connected drives" row, no "Cloud" heading or card: it joins a section of the page around it (the
@@ -1032,6 +1047,9 @@ class CloudDrivesSettingsEntry extends StatelessWidget {
   final double gap;
   final EdgeInsetsGeometry padding;
   final MeetingRecordingApi? api;
+
+  @override
+  bool get visibleNow => !(GuestState.active || ViewAsState.active);
 
   @override
   Widget build(BuildContext context) {

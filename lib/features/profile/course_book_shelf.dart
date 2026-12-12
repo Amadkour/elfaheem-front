@@ -1,5 +1,6 @@
 // lib/features/profile/course_book_shelf.dart — "My course books" on the student's own profile (V5 B3): the courses
-// the student studies, as small books on the store's shelf (store_shelf.dart: the same plank, cover, spine and lift),
+// the student studies, in the home's full bookcase (home_sections.dart's StudentShelfWall: the same wood and spines,
+// as many shelves as the books take; the owner, 2026-12-09: the whole library, not one plank),
 // newest touched first. ONE request, GET /me/course-bookmarks (kept for the app's run, CourseBookmarksStore: the kept answer is drawn
 // first and asked again each time the profile opens); nothing
 // is drawn while loading, on a failure, with no course, or with `course.book` off. A book opens its course page.
@@ -11,7 +12,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_bookmark_api.dart' show courseBookOff;
 import 'package:flutter_education_app/features/engagement/engagement_api.dart';
-import 'package:flutter_education_app/features/store/store_shelf.dart' show StoreBookShelf, StoreShelfBook;
+import 'package:flutter_education_app/features/home/student/home_sections.dart' show StudentShelfBook, StudentShelfWall;
 
 /// How many books the shelf asks for.
 const kProfileShelfLimit = 12;
@@ -73,12 +74,11 @@ class ProfileBookShelfCard extends StatelessWidget {
           arMany: '$n كتاب دورة',
           en1: '1 course book',
           en: '$n course books'),
-      child: StoreBookShelf(
+      child: StudentShelfWall(
         books: [
           for (final it in items)
-            StoreShelfBook(id: it.courseId, title: '${it.title} · ${it.percent}%', coverUrl: it.image),
+            StudentShelfBook(title: it.title, percent: it.percent, course: true, onOpen: () => onOpen?.call(it.courseId)),
         ],
-        onOpen: onOpen == null ? null : (b) => onOpen!(b.id),
       ),
     );
   }

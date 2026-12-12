@@ -28,6 +28,7 @@ import 'package:provider/provider.dart';
 import '../../config/app_config.dart';
 import '../../design/calendar_entry.dart';
 import 'package:flutter_education_app/features/messaging/notification/notifications_provider.dart';
+import 'pa_calendar_page.dart';
 import 'pa_child_pages.dart';
 import 'pa_kit.dart';
 import 'pa_more_page.dart';
@@ -202,7 +203,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
       ShellNavLink(
           icon: Icons.calendar_month_outlined,
           label: 'shell_link_calendar',
-          onTap: openMyCalendar,
+          onTap: (ctx) => paPush<void>(context, const PaCalendarPage()),
           before: 'pl_tab_more',
           section: 'shell_section_contact',
           featureKey: calendarEntryFeatureKey),
@@ -222,6 +223,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
     _overview.addListener(_onOverview);
     _link.addListener(_onLink);
     ParentChildPage.codeBlock = PaChildCodeBlock.forRow;
+    _kids.onAdd = _addChild;
     ParentChildPage.onBook = paBookingOn() ? (ctx, id) => paPush<void>(ctx, ParentBookPage(childId: id)) : null;
     _byKey = {
       'today': DashboardItem(
@@ -251,6 +253,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
           ),
         ),
         attentionKeys: const [AttentionTabs.home], // badges: GET /me/attention, drawn at the leaf
+        glyph: 'today', // the kit line icons of Pa2Today's nav
       ),
       'children': DashboardItem(
         Icons.family_restroom_outlined,
@@ -267,6 +270,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
             child: ParentChildrenPage(onOpenLinkTab: () => _go('link'), onAddChild: _addChild),
           ),
         ),
+        glyph: 'kids',
       ),
       'reports': DashboardItem(
         Icons.insights_outlined,
@@ -275,6 +279,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
         () => _refresh('reports'),
         _lazy('reports', _ParentTab(titleKey: 'pl_tab_reports', band: true,
             onAdd: _addChild, epoch: _epochs['reports'], child: const ParentReportsPage())),
+        glyph: 'chart',
       ),
       'alerts': DashboardItem(
         Icons.notifications_none_rounded,
@@ -284,15 +289,17 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
         _lazy('alerts', _ParentTab(titleKey: 'pl_tab_alerts', band: true,
             onAdd: _addChild, epoch: _epochs['alerts'], child: const ParentAlertsPage())),
         attentionKeys: const [AttentionTabs.parentAlerts],
+        glyph: 'bell',
       ),
       'link': DashboardItem(
         Icons.link_outlined,
         Icons.link_rounded,
         'pl_tab_link',
         () => _refresh('link'),
-        _lazy('link', _ParentTab(titleKey: 'pl_tab_link', epoch: _epochs['link'], width: AppWidth.full, child: const ParentLinkPage())),
+        _lazy('link', _ParentTab(titleKey: 'pl_tab_link', band: true, onAdd: _addChild, epoch: _epochs['link'], width: AppWidth.full, child: const ParentLinkPage())),
         attentionKeys: const [AttentionTabs.parentLink],
         section: 'shell_section_children',
+        glyph: 'link',
       ),
       'more': DashboardItem(
         Icons.grid_view_outlined,
@@ -302,10 +309,11 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
         _lazy('more', _ParentTab(titleKey: 'pl_tab_more', child: ParentMorePage(onOpenLink: () => _go('link'), onBook: _book, onPayments: _payments))),
         attentionKeys: const [AttentionTabs.profile],
         section: 'shell_section_account',
+        glyph: 'grid',
       ),
     };
     // the wide top bar carries the child chips on the pages about the children (Pa2Today); the page drops its band
-    for (final k in const ['today', 'children', 'reports', 'alerts']) {
+    for (final k in const ['today', 'children', 'reports', 'alerts', 'link']) {
       _byKey[k]!.barAccessory = _kidChips;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {

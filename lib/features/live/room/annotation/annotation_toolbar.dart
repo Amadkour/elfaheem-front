@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
@@ -135,7 +136,7 @@ class AnnotationToolbar extends StatelessWidget {
           key: const ValueKey('annot.undo'),
           label: t('تراجع', 'Undo') + _hint('Ctrl+Z'),
           onTap: canUndo ? onUndo : null,
-          child: Icon(Icons.undo_rounded, size: 22, color: canUndo ? LivePalette.textMid : LivePalette.textLow),
+          child: Icon(DirIcons.undo, size: 22, color: canUndo ? LivePalette.textMid : LivePalette.textLow),
         ),
         if (isHost)
           AnnotToolButton(

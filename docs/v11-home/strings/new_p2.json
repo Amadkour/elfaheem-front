@@ -1,0 +1,46 @@
+{
+  "pa2_consent_notice": {
+    "en": "{name} is under the legal age, and we need your consent so you can see their games, Quran and grammar.",
+    "ar": "{name} دون السن النظامية، ونحتاج إلى موافقتك لتطّلع على ألعابها وحفظها ونحوها."
+  },
+  "pa2_consent_notice_generic": {
+    "en": "Under the legal age: games, Quran and grammar show after you consent.",
+    "ar": "دون السن النظامية: تُعرض الألعاب والحفظ والنحو بعد موافقتك."
+  },
+  "pa2_consent_need_title": {
+    "en": "We need your consent first",
+    "ar": "نحتاج إلى موافقتك أولًا"
+  },
+  "pa2_consent_need_body": {
+    "en": "{name} is under the legal age, so their data is shown to a parent only after the parent consents. You give it once and can withdraw it at any time.",
+    "ar": "{name} دون السن النظامية، فلا نعرض بياناتها لوليّ الأمر إلا بعد موافقته. تُسجَّل الموافقة مرة واحدة، ويمكنك سحبها في أي وقت."
+  },
+  "pa2_consent_need_body_generic": {
+    "en": "This student is under the legal age, so their data is shown to a parent only after the parent consents. You give it once and can withdraw it at any time.",
+    "ar": "هذا الطالب دون السن النظامية، فلا نعرض بياناته لوليّ الأمر إلا بعد موافقته. تُسجَّل الموافقة مرة واحدة، ويمكنك سحبها في أي وقت."
+  },
+  "pa2_revoke_title": {
+    "en": "Withdraw your consent to follow {name}?",
+    "ar": "هل تسحب موافقتك على متابعة {name}؟"
+  },
+  "pa2_revoke_body": {
+    "en": "You will not see {name}'s games, Quran and grammar until you consent again. The link stays, and reports and alerts work as before.",
+    "ar": "لن تطّلع على ألعاب {name} وحفظه ونحوه حتى توافق من جديد. يبقى الربط كما هو، وتظل التقارير والتنبيهات متاحة."
+  },
+  "pa2_book_summary": {
+    "en": "Booking summary",
+    "ar": "ملخص الحجز"
+  },
+  "pa2_book_subject": {
+    "en": "Subject",
+    "ar": "المادة"
+  },
+  "pa2_book_from": {
+    "en": "Starts from",
+    "ar": "يبدأ من"
+  },
+  "pa2_book_pick": {
+    "en": "Pick a child and a subject to see the booking summary.",
+    "ar": "اختر الابن والمادة لتظهر خلاصة الحجز."
+  }
+}

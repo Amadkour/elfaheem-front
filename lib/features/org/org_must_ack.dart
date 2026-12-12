@@ -38,6 +38,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/view_as_state.dart';
 import 'package:provider/provider.dart';
 
+import 'org_page_kit.dart' show OrgHeroPage;
 import '../admin/admin_common.dart' show asMap, asMapList, t;
 import 'org_messages_models.dart';
 import 'org_v3.dart' show OrgCall;
@@ -580,12 +581,13 @@ class _OrgMyMessagesPageState extends State<OrgMyMessagesPage> {
           itemCount: items.length + 1,
           separatorBuilder: (_, _) => AppSpace.gapSm,
           itemBuilder: (_, i) => i == 0
-              ? Text(
+              ? AppCard(
+                  child: Text(
                   _unread > 0
                       ? countText(_unread, ar1: 'رسالة غير مقروءة', ar2: 'رسالتان غير مقروءتين', arFew: '{n} رسائل غير مقروءة', arMany: '{n} رسالة غير مقروءة',
                           en1: '1 unread message', en: '{n} unread messages')
                       : t('كل الرسائل مقروءة', 'Every message is read'),
-                  style: AppType.meta(context))
+                  style: AppType.meta(context)))
               : MemberMessageCard(message: items[i - 1], onTap: () => _open(items[i - 1].id)),
         ),
       );
@@ -594,7 +596,11 @@ class _OrgMyMessagesPageState extends State<OrgMyMessagesPage> {
       useWebCard: true,
       width: AppWidth.reading,
       appBar: ScreenAppBar(title: t('رسائل المؤسسة', 'Organization messages')),
-      child: body,
+      child: OrgHeroPage(
+        title: t('رسائل لك', 'Messages for you'),
+        subtitle: t('رسائل تصلك من إدارة مؤسستك', 'Messages from your organization'),
+        child: body,
+      ),
     );
   }
 }

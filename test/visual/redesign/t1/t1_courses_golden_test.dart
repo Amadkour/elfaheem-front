@@ -11,9 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/core/entities/entities_api.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseListCard;
-import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppRadius;
-import 'package:flutter_education_app/features/courses/teacher/courses_parts.dart' show TeacherDeleteCourseSheet;
+import 'package:flutter_education_app/features/courses/teacher/courses_parts.dart' show showTeacherDeleteCourseSheet;
 import 'package:flutter_education_app/features/courses/teacher/courses_screen.dart';
 import 'package:flutter_education_app/features/courses/teacher/teacher_courses_provider.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_home_provider.dart';
@@ -29,7 +27,7 @@ void main() {
   setUp(() async => storage = await kitGoldenSetUp());
 
   Future<void> render(WidgetTester tester, String name,
-      {Future<void> Function(WidgetTester t)? act, List<Size>? sizes, bool nested = false, Widget Function(Widget screen)? wrap}) async {
+      {Future<void> Function(WidgetTester t)? act, List<Size>? sizes, bool nested = false, bool root = false, bool grow = false, Widget Function(Widget screen)? wrap}) async {
     await t2SetUp(t1CoursesApi());
     EntitiesApi.instance.invalidate();
     await kitRender(
@@ -50,7 +48,8 @@ void main() {
       storage: storage,
       modes: const [false],
       scaffold: false,
-      grow: false,
+      grow: grow,
+      root: root,
       sizes: sizes ?? kitGoldenSizes,
       act: act,
     );
@@ -60,27 +59,19 @@ void main() {
     await t.tap(find.byKey(ValueKey('teacher.space.$space')));
   }
 
-  testWidgets('t1 courses list', (t) => render(t, 'list'));
-  testWidgets('t1 courses students', (t) => render(t, 'students', act: (t) => tapSpace(t, 'students')));
-  testWidgets('t1 courses submissions', (t) => render(t, 'submissions', act: (t) => tapSpace(t, 'submissions')));
-  testWidgets('t1 courses reviews', (t) => render(t, 'reviews', act: (t) => tapSpace(t, 'reviews')));
-  testWidgets('t1 courses menu', (t) => render(t, 'menu', nested: true, sizes: const [Size(390, 844)], act: (t) async {
+  testWidgets('t1 courses list', (t) => render(t, 'list', grow: true));
+  testWidgets('t1 courses students', (t) => render(t, 'students', grow: true, act: (t) => tapSpace(t, 'students')));
+  testWidgets('t1 courses submissions', (t) => render(t, 'submissions', grow: true, act: (t) => tapSpace(t, 'submissions')));
+  testWidgets('t1 courses reviews', (t) => render(t, 'reviews', grow: true, act: (t) => tapSpace(t, 'reviews')));
+  testWidgets('t1 courses menu', (t) => render(t, 'menu', root: true, act: (t) async {
         await t.tap(find.byIcon(Icons.more_vert_rounded).first);
       }));
-  // the trash sheet drawn over the dimmed page (a sheet opens above the captured frame, so it is laid in directly)
-  testWidgets('t1 courses del', (t) => render(t, 'del', sizes: const [Size(390, 844)], wrap: (screen) => Stack(children: [
-        screen,
-        const Positioned.fill(child: ColoredBox(color: Color(0x99101828))),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Builder(builder: (context) => Material(
-                color: context.colors.cardBg,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
-                child: const TeacherDeleteCourseSheet(title: 'كيمياء ١ ثانوي', students: 0),
-              )),
-        ),
-      ])));
-  testWidgets('t1 courses panel', (t) => render(t, 'panel', act: (t) async {
+  testWidgets('t1 courses del', (t) => render(t, 'del', root: true, act: (t) async {
+        showTeacherDeleteCourseSheet(t.element(find.byType(CourseListCard).first), title: 'كيمياء ١ ثانوي', students: 2);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 600));
+      }));
+  testWidgets('t1 courses panel', (t) => render(t, 'panel', root: true, act: (t) async {
         await t.tap(find.byType(CourseListCard).first);
       }));
 }

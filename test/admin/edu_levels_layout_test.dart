@@ -27,24 +27,22 @@ final _tree = EduTree(
 );
 
 void main() {
-  const countries = [EduCountryRow(code: 'EG', nameAr: 'مصر', nameEn: 'Egypt'), EduCountryRow(code: 'SA', nameAr: 'السعودية', nameEn: 'Saudi Arabia', active: false)];
-
-  for (final tab in ['المراحل والصفوف', 'المواد', 'المناطق']) {
-    testWidgets('education levels body, tab $tab: no layout errors', (tester) async {
+  for (final tab in EduTab.values) {
+    testWidgets('education levels body, ${tab.name}: no layout errors', (tester) async {
       await expectNoLayoutErrors(
         tester,
-        () => SingleChildScrollView(child: EduLevelsBody(countries: countries, country: 'EG', tree: _tree, actions: _NoActions())),
+        () => SingleChildScrollView(child: EduLevelsBody(tree: _tree, actions: _NoActions(), tab: tab)),
         act: (tester) async {
-          final en = {'المراحل والصفوف': 'Stages & grades', 'المواد': 'Subjects', 'المناطق': 'Areas'}[tab]!;
-          final f = find.byWidgetPredicate((w) => w is Text && (w.data == tab || w.data == en));
-          if (f.evaluate().isNotEmpty) await tester.tap(f.first);
+          // the area with a sub-area opens under the tiles
+          final area = find.byKey(const ValueKey('edu.row.area.200'));
+          if (area.evaluate().isNotEmpty) await tester.tap(area);
         },
       );
     });
   }
 
   testWidgets('loading state and the subject picker: no layout errors', (tester) async {
-    await expectNoLayoutErrors(tester, () => EduLevelsBody(countries: countries, country: 'EG', tree: null, actions: _NoActions()));
+    await expectNoLayoutErrors(tester, () => EduLevelsBody(tree: null, actions: _NoActions()));
     await expectNoLayoutErrors(tester, () => EduSubjectPicker(title: 'الصف', subjects: _tree.subjects, selected: const {100}, ar: true));
   });
 }

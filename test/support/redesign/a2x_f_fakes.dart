@@ -8,8 +8,8 @@ import '../fake_api.dart';
 
 String _day(int back) => DateTime.utc(2026, 11, 26).subtract(Duration(days: back)).toIso8601String();
 
-const _people = ['فيصل العنزي', 'ريم الحربي', 'سلمى الزهراني', 'عمر الدوسري', 'لمى القحطاني', 'نوف العتيبي'];
-const _mails = ['faisal.a@gmail.com', 'reem.h@gmail.com', 'salma.z@outlook.sa', 'omar.d@gmail.com', 'lama.q@gmail.com', 'nouf.o@gmail.com'];
+const _people = ['فيصل أحمد', 'ريم حسن', 'سلمى زكي', 'عمر فؤاد', 'لمى سامي', 'نوف عادل'];
+const _mails = ['faisal.a@gmail.com', 'reem.h@gmail.com', 'salma.z@outlook.com', 'omar.d@gmail.com', 'lama.q@gmail.com', 'nouf.o@gmail.com'];
 const _heights = [40, 52, 48, 60, 58, 44, 38, 62, 70, 66, 72, 68, 54, 50, 74, 80, 78, 84, 70, 64, 82, 88, 90, 86, 76, 70, 92, 96, 94, 100];
 
 /// GET /api/v1/datacenter/users: the reference's students table.
@@ -41,6 +41,7 @@ Map<String, dynamic> a2xfUsers() => {
           },
       ],
       'summary': {
+        'delta_pct': 11,
         'field': 'status',
         'by': {'active': 12980, 'disabled': 1900, 'pending': 960},
         'per_day': [
@@ -77,11 +78,11 @@ Map<String, FakeHandler> a2xfDataRoutes() => {
               'pages': 1,
               'items': [
                 for (final (i, (who, key, fmt, rows, ch)) in const [
-                  ('سلمان الدوسري', 'admin.users', 'xlsx', 15840, 'interactive'),
-                  ('بندر الحربي', 'admin.ledger', 'pdf', 212, 'interactive'),
+                  ('سلمان فؤاد', 'admin.users', 'xlsx', 15840, 'interactive'),
+                  ('بندر حسن', 'admin.ledger', 'pdf', 212, 'interactive'),
                   (null, 'attendance.weekly', 'xlsx', 4210, 'schedule'),
-                  ('هند العتيبي', 'admin.withdrawals', 'xlsx', 38, 'link'),
-                  ('نورة السالم', 'admin.complaints', 'docx', 46, 'interactive'),
+                  ('هند سالم', 'admin.withdrawals', 'xlsx', 38, 'link'),
+                  ('نورة سالم', 'admin.complaints', 'docx', 46, 'interactive'),
                 ].indexed)
                   {
                     'id': 900 - i,
@@ -149,6 +150,9 @@ Map<String, dynamic> _trashItem(int id, String ar, String teacher, String by, in
       'paid_students': paid,
       'sessions': 38,
       'payments': paid,
+      'purge_at': DateTime.now().toUtc().add(Duration(days: 30 - daysAgo, hours: 1)).toIso8601String(),
+      'can_skip_students': true,
+      'expired_students': students > 40 ? 3 : 0,
     };
 
 Map<String, FakeHandler> a2xfTrashRoutes() => {
@@ -160,28 +164,30 @@ Map<String, FakeHandler> a2xfTrashRoutes() => {
               'items': [
                 {
                   'course_id': 77, 'name_ar': 'الأحياء ١ ث (تجريبية)', 'state': 'purged',
-                  'purged_at': '2026-11-01T10:00:00Z', 'purged_by': {'id': 1, 'name': 'سلمان الدوسري'},
+                  'purged_at': '2026-11-01T10:00:00Z', 'purged_by': {'id': 1, 'name': 'سلمان فؤاد'},
                   'deleted_at': '2026-10-02T10:00:00Z', 'purge_summary': {'mode': 'purged', 'rows_removed': 640, 'files': 214},
                 },
                 {
                   'course_id': 61, 'name_ar': 'دورة اختبار المنصة', 'state': 'erased',
-                  'purged_at': '2026-10-20T10:00:00Z', 'purged_by': {'id': 3, 'name': 'عبدالرحمن الغامدي'},
+                  'purged_at': '2026-10-20T10:00:00Z', 'purged_by': {'id': 3, 'name': 'عبدالرحمن علي'},
                   'deleted_at': '2026-09-22T10:00:00Z', 'purge_summary': {'mode': 'erased', 'rows_removed': 20, 'files': 12},
                 },
               ],
             }
           : {
               'total': 3,
+              'retention_days': 30,
+              'purged_this_year': 14,
               'page': 1,
               'size': 20,
               'items': [
-                _trashItem(41, 'الكيمياء العضوية ٣ ث', 'أ. ريم المالكي', 'هند العتيبي', 4, 42, 42),
-                _trashItem(42, 'مهارات الكتابة الإبداعية', 'أ. هيا السبيعي', 'فهد القحطاني', 9, 0, 0),
-                _trashItem(43, 'تأسيس الرياضيات (نسخة قديمة)', 'أ. نورة القحطاني', 'أ. نورة القحطاني', 22, 8, 8),
+                _trashItem(41, 'الكيمياء العضوية ٣ ث', 'أ. ريم مالك', 'هند سالم', 4, 42, 42),
+                _trashItem(42, 'مهارات الكتابة الإبداعية', 'أ. هيا سمير', 'فهد منصور', 9, 0, 0),
+                _trashItem(43, 'تأسيس الرياضيات (نسخة قديمة)', 'أ. نورة منصور', 'أ. نورة منصور', 22, 8, 8),
               ],
             },
       'GET /api/v1/admin/course-trash/41': (_) => {
-            ..._trashItem(41, 'الكيمياء العضوية ٣ ث', 'أ. ريم المالكي', 'هند العتيبي', 4, 42, 42),
+            ..._trashItem(41, 'الكيمياء العضوية ٣ ث', 'أ. ريم مالك', 'هند سالم', 4, 42, 42),
             'history': [],
             'purge_plan': {
               'mode': 'purged',
@@ -202,14 +208,14 @@ Map<String, dynamic> a2xfImportResult() => {
         {'row': 37, 'error': 'رقم الجوال مكرر'},
       ],
       'credentials': [
-        for (final (n, p) in const [('ناصر الشمري', 'Qm7-4hRt'), ('أمل الزهراني', 'Zx2-9pLk'), ('خالد السبيعي', 'Wd5-1sNe'), ('سارة العتيبي', 'Hy8-3vBc')])
+        for (final (n, p) in const [('ناصر شريف', 'Qm7-4hRt'), ('أمل زكي', 'Zx2-9pLk'), ('خالد سمير', 'Wd5-1sNe'), ('سارة عادل', 'Hy8-3vBc')])
           {'name': n, 'email': 'p${p.substring(0, 2).toLowerCase()}@mail.com', 'password': p},
       ],
     };
 
 /// A still copy of the kit's drawer (drawer: true, flush to the end edge) or dialog panel over a scrimmed page, for
 /// the review renders: the real ones are routes, outside the golden's frame.
-Widget a2xfOverlay(Widget page, {required String title, required Widget body, List<Widget> actions = const [], bool drawer = true, IconData? icon, String? subtitle}) =>
+Widget a2xfOverlay(Widget page, {required String title, required Widget body, List<Widget> actions = const [], bool drawer = true, double width = 520, IconData? icon, String? subtitle}) =>
     Builder(builder: (context) {
       final c = context.colors;
       final wide = MediaQuery.sizeOf(context).width >= 600;
@@ -257,7 +263,7 @@ Widget a2xfOverlay(Widget page, {required String title, required Widget body, Li
         page,
         Positioned.fill(child: ColoredBox(color: Colors.black.withValues(alpha: .45))),
         if (drawer && wide)
-          PositionedDirectional(top: 0, bottom: 0, end: 0, width: 520, child: panel)
+          PositionedDirectional(top: 0, bottom: 0, end: 0, width: width, child: panel)
         else if (drawer)
           Positioned(left: 0, right: 0, bottom: 0, top: 80, child: panel)
         else
@@ -267,6 +273,26 @@ Widget a2xfOverlay(Widget page, {required String title, required Widget body, Li
               child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520, maxHeight: 760), child: panel),
             ),
           ),
+      ]);
+    });
+
+/// A confirm sheet over a scrimmed page: at the bottom on a phone, centred on a wide window.
+Widget a2xfSheet(Widget page, Widget sheet) => Builder(builder: (context) {
+      final wide = MediaQuery.sizeOf(context).width >= 600;
+      return Stack(children: [
+        page,
+        Positioned.fill(child: ColoredBox(color: appScrimColor(context))),
+        Align(
+          alignment: wide ? Alignment.center : Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: wide ? AppConfirmDialog.maxWidth + AppSpace.xxl : double.infinity),
+            child: Material(
+              color: context.colors.cardBg,
+              borderRadius: wide ? BorderRadius.circular(AppRadius.sheet) : const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+              child: SingleChildScrollView(child: sheet),
+            ),
+          ),
+        ),
       ]);
     });
 
@@ -321,13 +347,13 @@ Map<String, FakeHandler> a2xfAuditRoutes() {
         'changes': changes,
       };
   final items = [
-    r(901, 'publish_queue.approve', 'سلمان الدوسري', 'POST', 200, '2026-12-03T09:50:00', 'course', 41,
+    r(901, 'publish_queue.approve', 'سلمان فؤاد', 'POST', 200, '2026-12-03T09:50:00', 'course', 41,
         summary: 'وافق على نشر الدورة', changes: {'status': 'pending → published'}),
-    r(900, 'courses.update', 'سلمان الدوسري', 'PUT', 200, '2026-12-03T09:00:00', 'course', 37, changes: {'price': '620 → 690'}),
-    r(899, 'exports.run', 'نورة السالم', 'POST', 200, '2026-12-03T08:00:00', 'export', 12),
-    r(898, 'users.suspend', 'سلمان الدوسري', 'PUT', 200, '2026-12-02T15:00:00', 'user', 512),
-    r(897, 'roles.update', 'نورة السالم', 'PUT', 403, '2026-12-02T11:00:00', 'role', 4),
-    r(896, 'categories.delete', 'سلمان الدوسري', 'DELETE', 200, '2026-12-01T10:00:00', 'category', 9),
+    r(900, 'courses.update', 'سلمان فؤاد', 'PUT', 200, '2026-12-03T09:00:00', 'course', 37, changes: {'price': '620 → 690'}),
+    r(899, 'exports.run', 'نورة سالم', 'POST', 200, '2026-12-03T08:00:00', 'export', 12),
+    r(898, 'users.suspend', 'سلمان فؤاد', 'PUT', 200, '2026-12-02T15:00:00', 'user', 512),
+    r(897, 'roles.update', 'نورة سالم', 'PUT', 403, '2026-12-02T11:00:00', 'role', 4),
+    r(896, 'categories.delete', 'سلمان فؤاد', 'DELETE', 200, '2026-12-01T10:00:00', 'category', 9),
   ];
   return {
     'GET /api/v1/admin/audit-log': (o) {
@@ -337,8 +363,8 @@ Map<String, FakeHandler> a2xfAuditRoutes() {
     },
     'GET /api/v1/admin/audit-log/facets': (_) => {
           'actors': [
-            {'id': 3, 'name': 'سلمان الدوسري', 'count': 840},
-            {'id': 4, 'name': 'نورة السالم', 'count': 444},
+            {'id': 3, 'name': 'سلمان فؤاد', 'count': 840},
+            {'id': 4, 'name': 'نورة سالم', 'count': 444},
           ],
           'actions': [
             for (final a in ['publish_queue.approve', 'courses.update', 'exports.run', 'users.suspend', 'roles.update']) {'action': a, 'count': 10},

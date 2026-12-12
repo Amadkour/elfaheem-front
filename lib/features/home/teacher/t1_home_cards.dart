@@ -8,7 +8,9 @@
 //                  "Enter the room" under it
 //   T1MoneyCard    "فلوسك": the bank-transfer receipts and the payout on its way, each a row that opens its page
 //   T1FigureCard   a wide hero figure: its glyph and label, the value, and a small picture under it
-//   T1WeekBars     the next seven days as bars (the "Upcoming classes" figure)
+//   T1WeekBars     the week as bars, today in the warm accent (the "Upcoming classes" figure)
+//   T1MiniBars     the last days' new students as small bars (the "Students" figure)
+//   T1Trend        a change against last month in a green pill (the "Earnings" figure)
 //   T1Stars        the rating as five stars
 //
 // Colours come from `context.colors` and the kit roles; nothing here knows the reference's palette.
@@ -65,11 +67,11 @@ class T1CardHead extends StatelessWidget {
         ]),
       ),
       if (link != null && onLink != null)
-        Flexible(child: TextButton(
+        Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: TextButton(
           onPressed: onLink,
           style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs)),
           child: Text(link!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: appInk(context, c.primary), fontWeight: FontWeight.w600)),
-        )),
+        ))),
     ]);
   }
 }
@@ -187,19 +189,32 @@ class T1TodayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final bars = [c.primary, c.accent2, c.accent, c.success];
+    // the class bars (Tea1Home): the role's colour first, then the sky, mint and sun accents
+    final bars = [AppAreaScope.of(context).mark, for (final a in const [AppAccent.sky, AppAccent.mint, AppAccent.sun]) c.kit.accent(a).color];
     var k = 0;
     return T1Card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         T1CardHead(
           title: 't1_hm_today'.tr,
-          pills: [if (rows.isNotEmpty) T1CountPill(text: '${rows.length}')],
+          pills: [T1CountPill(text: appNumber(rows.length))],
           link: onSchedule == null ? null : 'home_schedule_link'.tr,
           onLink: onSchedule,
         ),
         const SizedBox(height: AppSpace.sm),
         if (rows.isEmpty)
-          Text(empty ?? 'home_no_sessions_today'.tr, style: AppType.body(context).copyWith(color: c.textMedium))
+          // a free day: one quiet line in a dashed well with the sun glyph (Tea1Home first / calm)
+          CustomPaint(
+            foregroundPainter: _DashedEdge(c.divider, AppRadius.tile),
+            child: Container(
+              padding: const EdgeInsets.all(AppSpace.sm + AppSpace.hair),
+              decoration: BoxDecoration(color: c.cardBg2, borderRadius: BorderRadius.circular(AppRadius.tile)),
+              child: Row(children: [
+                Icon(Icons.wb_sunny_outlined, size: AppIconSize.md, color: c.textMedium),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(child: Text(empty ?? 'home_no_sessions_today'.tr, style: AppType.meta(context).copyWith(color: c.textMedium))),
+              ]),
+            ),
+          )
         else
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) const SizedBox(height: AppSpace.xs),
@@ -322,14 +337,183 @@ class _LiveRow extends StatelessWidget {
   }
 }
 
+/// "دوراتي" before the first course (Tea1Home first): a dashed, tinted area with a closed book carrying a plus, what the
+/// card is for, "Add a course" and "What do I need to prepare?".
+class T1FirstCourse extends StatelessWidget {
+  const T1FirstCourse({super.key, required this.onNew, this.onHelp});
+  final VoidCallback onNew;
+  final VoidCallback? onHelp;
+
+  static const Size _book = Size(96, 116);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final book = ExcludeSemantics(
+      child: Container(
+        width: _book.width,
+        height: _book.height,
+        decoration: BoxDecoration(
+          gradient: set.button,
+          borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(AppSpace.xxs + AppBorder.hairline), end: Radius.circular(AppRadius.chip)),
+          border: BorderDirectional(end: BorderSide(color: set.tint, width: AppSpace.xxs)),
+        ),
+        child: Icon(Icons.add_rounded, size: AppIconSize.xl, color: set.btnFg),
+      ),
+    );
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('t1_hm_first_course'.tr, style: AppType.section(context).copyWith(color: c.textDark)),
+      const SizedBox(height: AppSpace.xxs),
+      Text('t1_hm_first_course_sub'.tr, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.5)),
+      const SizedBox(height: AppSpace.sm),
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        AppButton.primary(label: 'hs_add_course'.tr, icon: Icons.add_rounded, onPressed: onNew),
+        if (onHelp != null)
+          AppButton.secondary(label: AppConfig.lang == 'ar' ? 'ماذا أحتاج أن أجهّز؟' : 'What do I need to prepare?', onPressed: onHelp),
+      ]),
+    ]);
+    return CustomPaint(
+      foregroundPainter: _DashedEdge(set.mark.withValues(alpha: .35), AppRadius.card),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        decoration: BoxDecoration(color: Color.lerp(c.cardBg, set.tint, .5), borderRadius: BorderRadius.circular(AppRadius.card)),
+        child: LayoutBuilder(
+          builder: (context, box) => box.maxWidth >= _book.width * 4
+              ? Row(children: [book, const SizedBox(width: AppSpace.lg), Expanded(child: text)])
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [book, const SizedBox(height: AppSpace.md), text]),
+        ),
+      ),
+    );
+  }
+}
+
+/// One of my courses on the home (Tea1Home `.th-crs`): the striped cover with how it is taught and the subject's glyph,
+/// the title, "subject, price", then the students and the next class.
+class T1CourseTile extends StatelessWidget {
+  const T1CourseTile({
+    super.key,
+    required this.title,
+    required this.cover,
+    required this.tag,
+    required this.meta,
+    required this.students,
+    this.tagTone = AppTone.brand,
+    this.next,
+    this.isPrivate = false,
+    this.onTap,
+  });
+
+  final String title, tag, meta, students;
+  final AppTone tagTone;
+
+  /// "Today 7:30" · "Live now" · "Draft".
+  final String? next;
+  final Widget cover;
+  final bool isPrivate;
+  final VoidCallback? onTap;
+
+  /// `.th-crs .t1-cover`.
+  static const double _coverH = 112;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    return Material(
+      color: c.cardBg,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card), side: BorderSide(color: c.kit.line, width: AppBorder.strong)),
+      child: InkWell(
+        onTap: onTap,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            height: _coverH,
+            child: Stack(children: [
+              Positioned.fill(child: cover),
+              PositionedDirectional(start: AppSpace.sm, bottom: AppSpace.sm, child: AppStatusBadge(label: tag, tone: tagTone)),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.sm, AppSpace.sm, 0),
+            child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700, height: 1.5)),
+          ),
+          const Spacer(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.sm),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                if (isPrivate) ...[Icon(Icons.lock_outline_rounded, size: AppIconSize.xs, color: c.textMedium), const SizedBox(width: AppSpace.xxs)],
+                Expanded(child: Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+              ]),
+              const SizedBox(height: AppSpace.xs),
+              Row(children: [
+                Icon(Icons.people_outline_rounded, size: AppIconSize.sm, color: c.textMedium),
+                const SizedBox(width: AppSpace.xxs),
+                Expanded(child: Text(students, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+                if (next != null) ...[
+                  const SizedBox(width: AppSpace.xxs),
+                  Flexible(flex: 2, child: Text(next!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: set.ink, fontWeight: FontWeight.w700))),
+                ],
+              ]),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// One row of "فلوسك": a tinted glyph, two lines, and the way in.
 class T1MoneyRow {
-  const T1MoneyRow({required this.icon, required this.tone, required this.title, this.subtitle, this.onTap});
+  const T1MoneyRow({required this.icon, required this.tone, required this.title, this.subtitle, this.onTap, this.names = const []});
+
+  /// The people behind the row, as overlapping initials at its end.
+  final List<String> names;
   final IconData icon;
   final Color tone;
   final String title;
   final String? subtitle;
   final VoidCallback? onTap;
+}
+
+/// "ملفك كمعلم" (Tea1Home): the team's review of the teacher's own profile, its progress and the way in.
+class T1ProfileReviewCard extends StatelessWidget {
+  const T1ProfileReviewCard({super.key, required this.rejected, this.progress, this.onOpen});
+
+  final bool rejected;
+
+  /// 0..100; null = no bar.
+  final int? progress;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AppCard(
+      variant: AppCardVariant.tint,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('w3_tp_title'.tr, style: AppType.section(context))),
+          const SizedBox(width: AppSpace.xs),
+          Flexible(
+              child: AppStatusBadge(
+                  label: rejected ? 'w3_tp_rejected'.tr : 'w3_tp_pending'.tr, tone: rejected ? AppTone.danger : AppTone.warning)),
+        ]),
+        const SizedBox(height: AppSpace.xs),
+        Text(rejected ? 'w3_tp_rejected_sub'.tr : 'w3_tp_pending_sub'.tr, style: AppType.body(context)),
+        if (!rejected && progress != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          AppProgressBar(value: progress!.toDouble(), color: c.primary),
+        ],
+        if (onOpen != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.link(label: 'w3_tp_open'.tr, onPressed: onOpen),
+          ),
+      ]),
+    );
+  }
 }
 
 /// "فلوسك" (Tea1Home): the head with "Earnings & payouts", then the money rows (the transfer receipts to confirm, the
@@ -376,6 +560,19 @@ class T1MoneyCard extends StatelessWidget {
                           Text(rows[i].subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
                       ]),
                     ),
+                    if (rows[i].names.isNotEmpty) ...[
+                      const SizedBox(width: AppSpace.xs),
+                      ExcludeSemantics(
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          for (final (k, n) in rows[i].names.take(3).indexed)
+                            Align(
+                              widthFactor: k == 0 ? 1 : .7,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: AppAvatar(name: n, size: AppSpace.lg + AppSpace.xxs),
+                            ),
+                        ]),
+                      ),
+                    ],
                     if (rows[i].onTap != null) ...[
                       const SizedBox(width: AppSpace.xs),
                       Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textMedium),
@@ -391,7 +588,9 @@ class T1MoneyCard extends StatelessWidget {
   }
 }
 
-/// A figure on the wide hero (Tea1Home web): the glyph and the label, the value (and its unit), a small picture under it.
+/// A figure on the wide hero (Tea1Home web `.th-stat`): the glyph and the label (13 / 600), the value (26 / 700)
+/// with its unit, then a small picture pinned to the tile's foot (bars, stars, a trend, the week). 14 px padding,
+/// 6 px between the parts, at least 128 px high.
 class T1FigureCard extends StatelessWidget {
   const T1FigureCard({super.key, required this.icon, required this.label, required this.value, this.unit, this.footer, this.onTap});
   final IconData icon;
@@ -400,29 +599,38 @@ class T1FigureCard extends StatelessWidget {
   final Widget? footer;
   final VoidCallback? onTap;
 
+  /// `.th-stat` min-height.
+  static const double minHeight = AppSpace.xl * 4;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(AppRadius.tile);
+    const gap = AppSpace.xxs + AppSpace.hair;
     final card = Container(
-      padding: const EdgeInsets.all(AppSpace.md),
+      constraints: const BoxConstraints(minHeight: minHeight),
+      padding: const EdgeInsets.all(AppSpace.sm + AppSpace.hair),
       decoration: BoxDecoration(color: c.heroGlass, borderRadius: radius, border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      // the picture sits on the tile's foot (`margin-top: auto`): the min-height leaves room, spaceBetween pins it
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          Icon(icon, size: AppIconSize.sm, color: c.onHeroMuted),
+          Icon(icon, size: AppIconSize.sm, color: c.onHero.withValues(alpha: .9)),
           const SizedBox(width: AppSpace.xs),
-          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted, fontWeight: FontWeight.w600))),
+          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .85), fontWeight: FontWeight.w600))),
         ]),
-        const SizedBox(height: AppSpace.xs),
+        const SizedBox(height: gap),
         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
           Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(value, maxLines: 1, style: AppType.figureLarge(context).copyWith(color: c.onHero)))),
           if (unit != null) ...[
-            const SizedBox(width: AppSpace.xs),
-            Text(unit!, maxLines: 1, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+            const SizedBox(width: AppSpace.xxs),
+            Flexible(
+              child: Text(unit!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero.withValues(alpha: .8), fontWeight: FontWeight.w600)),
+            ),
           ],
         ]),
-        const SizedBox(height: AppSpace.sm),
-        ConstrainedBox(constraints: const BoxConstraints(minHeight: AppSpace.lg), child: footer ?? const SizedBox.shrink()),
+        ]),
+        if (footer != null) ...[const SizedBox(height: AppSpace.sm), footer!],
       ]),
     );
     if (onTap == null) return Semantics(container: true, child: card);
@@ -430,33 +638,41 @@ class T1FigureCard extends StatelessWidget {
   }
 }
 
-/// The next seven days as small bars under their day letters (today first): a day with classes is a taller bar in
-/// the hero ink, the busiest in the accent.
-class T1WeekBars extends StatelessWidget {
-  const T1WeekBars({super.key, required this.counts, required this.letters});
+/// The light end of the role's second colour on the hero (`#C9B8FF` beside the teacher's `#8B6CF0`).
+Color _roleLight(BuildContext context) => Color.lerp(AppAreaScope.of(context).b, context.colors.onHero, .55)!;
 
-  /// Classes per day, today first (seven numbers).
+/// The week as small bars under their day letters (`.th-week`), Sunday first: a day with classes is the role's
+/// gradient, today the warm accent, a free day a faint glass line. 6 px bars, 10.5 px letters.
+class T1WeekBars extends StatelessWidget {
+  const T1WeekBars({super.key, required this.counts, required this.letters, this.today = -1});
+
+  /// Classes per day of the week, Sunday first (seven numbers).
   final List<int> counts;
   final List<String> letters;
+
+  /// Today's index in [counts] (-1: none).
+  final int today;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final top = counts.fold<int>(0, (a, b) => b > a ? b : a);
+    final on = LinearGradient(colors: [AppAreaScope.of(context).b, _roleLight(context)]);
+    const bar = AppSpace.xxs + AppSpace.hair;
     return Row(children: [
       for (var i = 0; i < counts.length; i++) ...[
-        if (i > 0) const SizedBox(width: AppSpace.xxs),
+        if (i > 0) const SizedBox(width: AppSpace.xxs + AppSpace.xxs / 4),
         Expanded(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Container(
-              height: AppSpace.xxs,
+              height: bar,
               decoration: BoxDecoration(
-                color: counts[i] == 0 ? c.heroGlassBorder : (counts[i] == top ? c.accent : c.onHeroMuted),
+                color: i == today ? c.kit.warmOnDark : (counts[i] == 0 ? c.onHero.withValues(alpha: .18) : null),
+                gradient: i != today && counts[i] > 0 ? on : null,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
             ),
             const SizedBox(height: AppSpace.xxs),
-            Text(i < letters.length ? letters[i] : '', maxLines: 1, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+            Text(i < letters.length ? letters[i] : '', maxLines: 1, style: AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .75))),
           ]),
         ),
       ],
@@ -464,7 +680,77 @@ class T1WeekBars extends StatelessWidget {
   }
 }
 
-/// The rating as five stars (whole and half stars in the accent).
+/// The last days' new students as small bars (`.th-mb`): 28 px high, 3 px apart, each from the role's light colour
+/// fading down, its height the day's share of the busiest day.
+class T1MiniBars extends StatelessWidget {
+  const T1MiniBars({super.key, required this.values, this.label});
+  final List<double> values;
+  final String? label;
+
+  static const double height = AppSpace.lg + AppSpace.xxs;
+
+  @override
+  Widget build(BuildContext context) {
+    final light = _roleLight(context);
+    final top = values.fold<double>(0, (a, b) => b > a ? b : a);
+    final fill = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [light, light.withValues(alpha: .35)]);
+    const r = Radius.circular(AppSpace.xxs - AppBorder.hairline);
+    const foot = Radius.circular(AppBorder.hairline);
+    return Semantics(
+      label: label == null ? null : '$label: ${values.map(appCompactNumber).join(', ')}',
+      container: true,
+      child: ExcludeSemantics(
+        child: SizedBox(
+          height: height,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (var i = 0; i < values.length; i++) ...[
+              if (i > 0) const SizedBox(width: AppSpace.xxs - 1),
+              Expanded(
+                child: FractionallySizedBox(
+                  heightFactor: top <= 0 ? .08 : (values[i] / top).clamp(.08, 1.0),
+                  alignment: Alignment.bottomCenter,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(gradient: fill, borderRadius: const BorderRadius.only(topLeft: r, topRight: r, bottomLeft: foot, bottomRight: foot)),
+                  ),
+                ),
+              ),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// A change against the last period (`.th-trend`): the percentage in a green pill, then what it is compared with.
+/// A fall wears the warning tint instead. A one-line hint without a pill when [pct] is null.
+class T1Trend extends StatelessWidget {
+  const T1Trend({super.key, this.pct, required this.text});
+  final double? pct;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final up = (pct ?? 0) >= 0;
+    final tone = up ? c.kit.ok.color : c.kit.live.color;
+    final ink = Color.lerp(tone, c.onHero, .45)!;
+    final style = AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .85));
+    return Row(children: [
+      if (pct != null) ...[
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.hair),
+          decoration: BoxDecoration(color: tone.withValues(alpha: .18), borderRadius: BorderRadius.circular(AppSpace.sm - AppSpace.hair)),
+          child: Text('${up ? '+' : '−'}${appPercent(pct!.abs())}', maxLines: 1, style: AppType.meta(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(width: AppSpace.xxs + AppSpace.hair),
+      ],
+      Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+    ]);
+  }
+}
+
+/// The rating as five stars (`.th-stars`): whole and half stars in the sun yellow, 15 px, 2 px apart.
 class T1Stars extends StatelessWidget {
   const T1Stars({super.key, required this.rating});
   final double rating;
@@ -472,17 +758,45 @@ class T1Stars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Align(
-      alignment: AlignmentDirectional.bottomEnd,
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        for (var i = 1; i <= 5; i++)
-          Icon(
-            rating >= i ? Icons.star_rounded : (rating >= i - .5 ? Icons.star_half_rounded : Icons.star_outline_rounded),
-            size: AppIconSize.sm,
-            color: c.accent,
-            textDirection: AppConfig.lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-          ),
-      ]),
-    );
+    final sun = c.kit.accent(AppAccent.sun).color;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 1; i <= 5; i++) ...[
+        if (i > 1) const SizedBox(width: AppSpace.hair),
+        Icon(
+          rating >= i ? Icons.star_rounded : (rating >= i - .5 ? Icons.star_half_rounded : Icons.star_outline_rounded),
+          size: AppIconSize.sm,
+          color: sun,
+          textDirection: AppConfig.lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+        ),
+      ],
+    ]);
   }
+}
+
+/// The dashed edge of the free day's well (6 on, 4 off, 1.5 px).
+class _DashedEdge extends CustomPainter {
+  _DashedEdge(this.color, this.radius);
+
+  final Color color;
+  final double radius;
+
+  static const double _dash = AppSpace.xxs + AppSpace.hair, _gap = AppSpace.xxs;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(AppBorder.strong / 2);
+    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.strong;
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += _dash + _gap) {
+        canvas.drawPath(m.extractPath(d, d + _dash), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedEdge old) => old.color != color || old.radius != radius;
 }

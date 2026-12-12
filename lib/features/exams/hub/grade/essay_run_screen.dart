@@ -26,6 +26,7 @@ import 'package:flutter_education_app/features/exams/exam_autograde_widgets.dart
 import 'package:flutter_education_app/features/exams/hub/grade/essay_run.dart';
 import 'package:flutter_education_app/features/exams/hub/grade/essay_run_widgets.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import '../tea_sections.dart';
 
 /// Setup, then the run; returns when the teacher is back on the caller's page.
 Future<void> openEssayRunFlow(BuildContext context, {required int courseId, required String courseTitle, int? orgId, EssayRunApi? api}) async {
@@ -41,19 +42,28 @@ Future<void> openEssayRunScreen(BuildContext context, {required int examId, Essa
 
 // ── 1. setup ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-class EssaySetupScreen extends StatefulWidget {
+class EssaySetupScreen extends StatelessWidget {
   const EssaySetupScreen({super.key, required this.courseId, required this.courseTitle, this.api});
   final int courseId;
   final String courseTitle;
   final EssayRunApi? api;
 
   @override
-  State<EssaySetupScreen> createState() => _EssaySetupScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _EssaySetupPage(this));
 }
 
-class _EssaySetupScreenState extends State<EssaySetupScreen> {
-  late final EssayRunApi _api = widget.api ?? EssayRunApi();
-  late final _title = TextEditingController(text: t('تصحيح أوراق ${widget.courseTitle}', 'Papers of ${widget.courseTitle}'));
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _EssaySetupPage extends StatefulWidget {
+  const _EssaySetupPage(this.page);
+  final EssaySetupScreen page;
+
+  @override
+  State<_EssaySetupPage> createState() => _EssaySetupScreenState();
+}
+
+class _EssaySetupScreenState extends State<_EssaySetupPage> {
+  late final EssayRunApi _api = widget.page.api ?? EssayRunApi();
+  late final _title = TextEditingController(text: t('تصحيح أوراق ${widget.page.courseTitle}', 'Papers of ${widget.page.courseTitle}'));
   final List<EssayQuestionDraft> _qs = [EssayQuestionDraft()];
   bool _busy = false;
 
@@ -69,7 +79,7 @@ class _EssaySetupScreenState extends State<EssaySetupScreen> {
         context,
         (ctx) => StatefulBuilder(builder: (ctx, set) {
               final parsed = parseEssayPaste(text.text);
-              return AppSheetContent(title: t('لصق عدة أسئلة', 'Paste several questions'), children: [
+              return AppSheetContent(icon: Icons.content_paste_rounded, title: t('لصق عدة أسئلة', 'Paste several questions'), children: [
                 Text(
                     t('سؤال في كل سطر مرقّم، والدرجة في آخره بين قوسين. سطر «الإجابة: …» إجابة نموذجية، وسطر يبدأ بـ «-» معيار.',
                         'One numbered line per question, its mark in brackets at the end. An "Answer: …" line is the model answer; a line starting with "-" is a criterion.'),
@@ -103,7 +113,7 @@ class _EssaySetupScreenState extends State<EssaySetupScreen> {
       return;
     }
     setState(() => _busy = true);
-    final r = await _api.create(courseId: widget.courseId, title: _title.text, questions: _qs);
+    final r = await _api.create(courseId: widget.page.courseId, title: _title.text, questions: _qs);
     if (!mounted) return;
     setState(() => _busy = false);
     if (!r.ok) {
@@ -153,7 +163,7 @@ class _EssaySetupScreenState extends State<EssaySetupScreen> {
                 AppButton.ghost(label: t('لصق عدة أسئلة', 'Paste several questions'), icon: Icons.content_paste_rounded, onPressed: _paste),
               ]),
               const SizedBox(height: AppSpace.lg),
-              Text(t('المجموع: ${essayNum(total)} درجة', 'Total: ${essayNum(total)} marks'), style: AppType.bodyStrong(context), textAlign: TextAlign.center),
+              Text(teaDigits(t('المجموع: ${essayNum(total)} درجة', 'Total: ${essayNum(total)} marks')), style: AppType.bodyStrong(context), textAlign: TextAlign.center),
               const SizedBox(height: AppSpace.sm),
               AppPrimaryButton(label: t('ابدأ التصحيح', 'Start grading'), icon: Icons.arrow_forward_rounded, busy: _busy, onPressed: _busy ? null : _start),
               const SizedBox(height: AppSpace.xl),
@@ -168,7 +178,7 @@ class _EssaySetupScreenState extends State<EssaySetupScreen> {
 
 // ── 2. the run ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-class EssayRunScreen extends StatefulWidget {
+class EssayRunScreen extends StatelessWidget {
   const EssayRunScreen({super.key, required this.examId, this.initial, this.courseTitle, this.api});
   final int examId;
   final EssayRun? initial;
@@ -176,12 +186,21 @@ class EssayRunScreen extends StatefulWidget {
   final EssayRunApi? api;
 
   @override
-  State<EssayRunScreen> createState() => _EssayRunScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _EssayRunPage(this));
 }
 
-class _EssayRunScreenState extends State<EssayRunScreen> {
-  late final EssayRunApi _api = widget.api ?? EssayRunApi();
-  late EssayRun? _run = widget.initial;
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _EssayRunPage extends StatefulWidget {
+  const _EssayRunPage(this.page);
+  final EssayRunScreen page;
+
+  @override
+  State<_EssayRunPage> createState() => _EssayRunScreenState();
+}
+
+class _EssayRunScreenState extends State<_EssayRunPage> {
+  late final EssayRunApi _api = widget.page.api ?? EssayRunApi();
+  late EssayRun? _run = widget.page.initial;
   EventOrPoll? _watch;
   String? _error;
   bool _busy = false;
@@ -193,7 +212,7 @@ class _EssayRunScreenState extends State<EssayRunScreen> {
       poll: _load,
       every: const Duration(seconds: 15),
       fallbackEvery: const Duration(seconds: 60),
-      match: (e) => essayRunEvent(e, widget.examId),
+      match: (e) => essayRunEvent(e, widget.page.examId),
     )..start(pollNow: true);
   }
 
@@ -204,7 +223,7 @@ class _EssayRunScreenState extends State<EssayRunScreen> {
   }
 
   Future<void> _load() async {
-    final r = await _api.get(widget.examId);
+    final r = await _api.get(widget.page.examId);
     if (!mounted) return;
     setState(() {
       if (r.ok) {
@@ -221,9 +240,9 @@ class _EssayRunScreenState extends State<EssayRunScreen> {
     return showAppSheet<int>(
         context,
         (ctx) => StatefulBuilder(
-            builder: (ctx, set) => AppSheetContent(title: t('ورقة أي طالب؟', 'Whose paper is it?'), children: [
+            builder: (ctx, set) => AppSheetContent(icon: Icons.person_search_rounded, title: t('ورقة أي طالب؟', 'Whose paper is it?'), children: [
                   OmrAudiencePicker(
-                    examId: widget.examId,
+                    examId: widget.page.examId,
                     selected: chosen,
                     onChanged: (s) {
                       final added = s.difference(chosen);
@@ -261,7 +280,7 @@ class _EssayRunScreenState extends State<EssayRunScreen> {
         context,
         (ctx) => StatefulBuilder(builder: (ctx, set) {
               final problem = essayNumbersProblem(numbers, questions);
-              return AppSheetContent(title: t('الصفحات والأسئلة', 'Pages and questions'), children: [
+              return AppSheetContent(icon: Icons.auto_stories_outlined, title: t('الصفحات والأسئلة', 'Pages and questions'), children: [
                 EssayPageAssign(
                   names: [for (final f in files) f.$1],
                   numbers: numbers,
@@ -290,7 +309,7 @@ class _EssayRunScreenState extends State<EssayRunScreen> {
       if (numbers == null || !mounted) return;
     }
     setState(() => _busy = true);
-    final r = await _api.sendPaper(widget.examId, studentId: student, files: files, numbers: numbers);
+    final r = await _api.sendPaper(widget.page.examId, studentId: student, files: files, numbers: numbers);
     if (!mounted) return;
     setState(() => _busy = false);
     if (!r.ok) {
@@ -305,7 +324,7 @@ class _EssayRunScreenState extends State<EssayRunScreen> {
   }
 
   Future<void> _openStudent(EssayStudent s) async {
-    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => EssayStudentScreen(examId: widget.examId, studentId: s.id, initial: _run, api: _api)));
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => EssayStudentScreen(examId: widget.page.examId, studentId: s.id, initial: _run, api: _api)));
     if (mounted) await _load();
   }
 
@@ -337,7 +356,7 @@ class _EssayRunScreenState extends State<EssayRunScreen> {
                 icon: Icons.history_edu_rounded,
                 title: run.title,
                 subtitle: [
-                  if ((widget.courseTitle ?? '').isNotEmpty) widget.courseTitle!,
+                  if ((widget.page.courseTitle ?? '').isNotEmpty) widget.page.courseTitle!,
                   t('${run.questions.length} سؤال · ${essayNum(run.maxScore)} درجة', '${run.questions.length} questions · ${essayNum(run.maxScore)} marks'),
                 ].join(' · '),
               ),
@@ -373,19 +392,28 @@ class _EssayRunScreenState extends State<EssayRunScreen> {
 
 // ── 3. one student ─────────────────────────────────────────────────────────────────────────────────────────────
 
-class EssayStudentScreen extends StatefulWidget {
+class EssayStudentScreen extends StatelessWidget {
   const EssayStudentScreen({super.key, required this.examId, required this.studentId, this.initial, this.api});
   final int examId, studentId;
   final EssayRun? initial;
   final EssayRunApi? api;
 
   @override
-  State<EssayStudentScreen> createState() => _EssayStudentScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _EssayStudentPage(this));
 }
 
-class _EssayStudentScreenState extends State<EssayStudentScreen> {
-  late final EssayRunApi _api = widget.api ?? EssayRunApi();
-  late EssayRun? _run = widget.initial;
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _EssayStudentPage extends StatefulWidget {
+  const _EssayStudentPage(this.page);
+  final EssayStudentScreen page;
+
+  @override
+  State<_EssayStudentPage> createState() => _EssayStudentScreenState();
+}
+
+class _EssayStudentScreenState extends State<_EssayStudentPage> {
+  late final EssayRunApi _api = widget.page.api ?? EssayRunApi();
+  late EssayRun? _run = widget.page.initial;
   EventOrPoll? _watch;
   final Map<int, Uint8List?> _crops = {};
   final Set<int> _loadingCrops = {};
@@ -398,7 +426,7 @@ class _EssayStudentScreenState extends State<EssayStudentScreen> {
       poll: _load,
       every: const Duration(seconds: 20),
       fallbackEvery: const Duration(seconds: 90),
-      match: (e) => essayRunEvent(e, widget.examId),
+      match: (e) => essayRunEvent(e, widget.page.examId),
     )..start();
     _fetchCrops();
   }
@@ -409,10 +437,10 @@ class _EssayStudentScreenState extends State<EssayStudentScreen> {
     super.dispose();
   }
 
-  EssayStudent? get _student => _run?.students.where((s) => s.id == widget.studentId).firstOrNull;
+  EssayStudent? get _student => _run?.students.where((s) => s.id == widget.page.studentId).firstOrNull;
 
   Future<void> _load() async {
-    final r = await _api.get(widget.examId);
+    final r = await _api.get(widget.page.examId);
     if (!mounted || !r.ok) return;
     setState(() => _run = EssayRun.fromJson(r.map));
     _fetchCrops();
@@ -435,7 +463,7 @@ class _EssayStudentScreenState extends State<EssayStudentScreen> {
 
   Future<void> _accept(EssaySuggestion s) async {
     setState(() => _busyItem = s.itemId);
-    final r = await _api.accept(widget.examId, s.itemId);
+    final r = await _api.accept(widget.page.examId, s.itemId);
     if (!mounted) return;
     setState(() => _busyItem = null);
     if (!r.ok) {
@@ -449,7 +477,7 @@ class _EssayStudentScreenState extends State<EssayStudentScreen> {
     final ctl = TextEditingController(text: s.suggested == null ? '' : essayNum(s.suggested));
     final v = await showAppSheet<double>(
         context,
-        (ctx) => AppSheetContent(title: t('الدرجة من ${essayNum(points)}', 'Mark out of ${essayNum(points)}'), children: [
+        (ctx) => AppSheetContent(icon: Icons.star_outline_rounded, title: t('الدرجة من ${essayNum(points)}', 'Mark out of ${essayNum(points)}'), children: [
               AppNumberField(controller: ctl, label: t('الدرجة', 'Mark'), min: 0, max: points, step: 0.5, decimals: 1, autofocus: true),
               const SizedBox(height: AppSpace.md),
               AppPrimaryButton(
@@ -467,7 +495,7 @@ class _EssayStudentScreenState extends State<EssayStudentScreen> {
     ctl.dispose();
     if (v == null || !mounted) return;
     setState(() => _busyItem = s.itemId);
-    final r = await _api.setScore(widget.examId, s.itemId, v);
+    final r = await _api.setScore(widget.page.examId, s.itemId, v);
     if (!mounted) return;
     setState(() => _busyItem = null);
     if (!r.ok) {
@@ -479,7 +507,7 @@ class _EssayStudentScreenState extends State<EssayStudentScreen> {
 
   Future<void> _openPage(EssayStudent st, EssayAnswer a) async {
     if (st.attemptId == null) return;
-    await openOmrReview(context, widget.examId, focus: (attemptId: st.attemptId!, questionId: a.questionId, code: null));
+    await openOmrReview(context, widget.page.examId, focus: (attemptId: st.attemptId!, questionId: a.questionId, code: null));
     if (mounted) await _load();
   }
 

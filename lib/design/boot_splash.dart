@@ -327,24 +327,24 @@ abstract final class SplashArt {
 
 /// Brand colours of the native splash (must match pubspec `flutter_native_splash`): the light mist canvas and the
 /// night the dark splash sits on. Frame 1 must equal the OS splash, so these two never follow the theme.
-const splashCream = Color(0xFFF4FBFF);
-const splashNight = Color(0xFF071417);
+const splashCream = AppTheme.splashPage;
+const splashNight = AppTheme.darkBackground;
 
 /// The logo's petrol: the light splash's accent (ripple, progress, the mark's shadow).
-const splashEmerald = Color(0xFF0D3B7A);
+const splashEmerald = AppTheme.primary;
 
 /// The mark's first ink on the night canvas (assets/images/splash_dark.png: white + orange).
 const splashMarkOnNight = Colors.white;
 
 /// The warm lights of the ambient field (D-622: one warm family — gold for the sparks, a peach light, a pale
 /// emerald — never a blue or a mint that turns the canvas cold).
-const splashGold = Color(0xFFC8923A);
-const splashPeach = Color(0xFFF2C4A6);
-const splashMint = Color(0xFF8FD1B4);
+const splashGold = AppTheme.splashGold;
+const splashPeach = AppTheme.splashPeach;
+const splashMint = AppTheme.splashMint;
 
-/// The charcoal ink of the light splash (the theme's `text_dark`) and its muted line.
-const splashInk = Color(0xFF211D18);
-const splashInkSoft = Color(0xFF6E655A);
+/// The ink of the light splash (the theme's `text_dark`) and its muted line.
+const splashInk = AppTheme.textDark;
+const splashInkSoft = AppTheme.textMedium;
 
 class BootSplash extends StatefulWidget {
   const BootSplash({super.key, this.exit, this.state});

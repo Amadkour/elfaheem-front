@@ -15,6 +15,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show NumericUnit, QuestionDraft, RubricKeyword, fmtPoints, keywordsText, parseKeywords, parseNum;
 import 'package:flutter_education_app/features/exams/exam_open_key.dart';
+import 'hub/tea_sections.dart';
 
 /// The kinds to offer: a number only where the question can change type (the quick builder).
 class OpenKindChips extends StatelessWidget {
@@ -65,8 +66,8 @@ class _SourceTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return AppBadgePill(teacher ? t('من إعدادك', 'yours') : t('تلقائي', 'auto'),
-        color: teacher ? c.primary : c.textMedium, icon: teacher ? Icons.edit_rounded : Icons.auto_awesome_rounded);
+    return TeaBadge(teacher ? t('من إعدادك', 'yours') : t('تلقائي', 'auto'),
+        color: teacher ? AppAreaScope.of(context).ink : c.textMedium, icon: teacher ? Icons.edit_rounded : Icons.auto_awesome_rounded);
   }
 }
 
@@ -129,12 +130,7 @@ class DerivedKeyStrip extends StatelessWidget {
       if (onAdvanced != null)
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            key: const ValueKey('open.advanced'),
-            onPressed: onAdvanced,
-            icon: Icon(overridden ? Icons.tune_rounded : Icons.tune_outlined, size: AppIconSize.sm),
-            label: Text(overridden ? t('متقدم · معدّل', 'Advanced · changed') : t('متقدم', 'Advanced')),
-          ),
+          child: AppButton.link(key: const ValueKey('open.advanced'), label: overridden ? t('متقدم · معدّل', 'Advanced · changed') : t('متقدم', 'Advanced'), icon: overridden ? Icons.tune_rounded : Icons.tune_outlined, onPressed: onAdvanced),
         ),
     ]);
   }
@@ -306,16 +302,12 @@ class _OpenKeyAdvancedBodyState extends State<OpenKeyAdvancedBody> {
       if (_x.keywords != null || _x.points != null)
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            onPressed: () => setState(() {
+          child: AppButton.link(label: t('العودة إلى التلقائي', 'Back to automatic'), icon: Icons.auto_awesome_rounded, onPressed: () => setState(() {
               _x.keywords = null;
               _x.points = null;
               _kw.text = keywordsText(_autoKeywords);
               _pts.text = keyPointsText(_autoPoints);
-            }),
-            icon: const Icon(Icons.auto_awesome_rounded, size: AppIconSize.sm),
-            label: Text(t('العودة إلى التلقائي', 'Back to automatic')),
-          ),
+            })),
         ),
       const SizedBox(height: AppSpace.sm),
       AppPrimaryButton(key: const ValueKey('open.advanced.done'), label: t('تم', 'Done'), icon: Icons.check_rounded, onPressed: _done),
@@ -326,7 +318,7 @@ class _OpenKeyAdvancedBodyState extends State<OpenKeyAdvancedBody> {
 Future<OpenKeyExtras?> showOpenKeyAdvanced(BuildContext context, {required OpenKind kind, required OpenKeyExtras extras, DeriveKeyPreview? preview}) =>
     showAppSheet<OpenKeyExtras>(
       context,
-      (ctx) => AppSheetContent(title: t('إعدادات التصحيح المتقدمة', 'Advanced marking'), children: [
+      (ctx) => AppSheetContent(icon: Icons.tune_rounded, title: t('إعدادات التصحيح المتقدمة', 'Advanced marking'), children: [
         OpenKeyAdvancedBody(kind: kind, extras: extras, preview: preview, onDone: (x) => Navigator.of(ctx).pop(x)),
       ]),
     );
@@ -405,7 +397,7 @@ class _NumericAdvancedBodyState extends State<NumericAdvancedBody> {
 
 Future<bool?> showNumericAdvanced(BuildContext context, QuestionDraft draft) => showAppSheet<bool>(
       context,
-      (ctx) => AppSheetContent(title: t('إعدادات الرقم المتقدمة', 'Advanced: the number'), children: [
+      (ctx) => AppSheetContent(icon: Icons.tune_rounded, title: t('إعدادات الرقم المتقدمة', 'Advanced: the number'), children: [
         NumericAdvancedBody(draft: draft, onDone: () => Navigator.of(ctx).pop(true)),
       ]),
     );

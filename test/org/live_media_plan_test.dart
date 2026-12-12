@@ -103,6 +103,10 @@ void main() {
     test('host 48 kbps, everyone else 24 kbps speech; DTX / RED from the config', () {
       final h = audioPublishFor(const LiveConfig(), host: true);
       expect(h.encoding?.maxBitrate, 48000);
+      expect(audioPublishFor(LiveConfig.parse({'audio_kbps': 32}), host: true).encoding?.maxBitrate, 32000);
+      expect(audioPublishFor(LiveConfig.parse({'audio_kbps': 64}), host: false).encoding?.maxBitrate, 24000);
+      expect(micCaptureFor(const LiveConfig()).noiseSuppression, isTrue);
+      expect(micCaptureFor(LiveConfig.parse({'noise_suppression': false})).noiseSuppression, isFalse);
       expect(h.dtx, isTrue);
       expect(h.red, isTrue);
       final s = audioPublishFor(const LiveConfig(audioDtx: false, audioRed: false), host: false);

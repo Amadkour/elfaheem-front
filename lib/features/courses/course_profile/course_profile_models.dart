@@ -47,6 +47,9 @@ class CpCaps {
   bool get viewAttendance => _b('view_attendance');
   bool get viewAllAttendance => _b('view_all_attendance');
   bool get manageStaff => _b('manage_staff');
+
+  /// Adds and removes assistants and sets their rights: the teacher of a personal course, an organization's admins.
+  bool get manageAssistants => _b('manage_assistants');
   bool get manageCertificates => _b('manage_certificates');
   bool get manageArchive => _b('manage_archive');
   bool get approveArchive => _b('approve_archive');
@@ -193,7 +196,7 @@ List<String> cpTabs(CourseProfile p) {
     if (p.caps.viewAttendance && !p.readOnly) 'attendance',
     if (p.caps.announce || p.announcements.isNotEmpty) 'announcements',
     if (p.certificates.isNotEmpty || p.caps.manageCertificates) 'certificates',
-    if (p.caps.manageStaff || p.role == 'ta') 'team',
+    if (p.caps.manageStaff || p.caps.manageAssistants || p.role == 'ta') 'team',
     if (p.caps.manageArchive || p.caps.approveArchive || p.caps.viewVersions || (p.closed && p.isStudent)) 'archive',
   ];
 }
@@ -299,6 +302,13 @@ class CpAttendance {
       'attendance_already_taken' => ('سُجّل حضور في هذه الحصة بالفعل، فلا يمكن إيقافه', 'This session already has attendance, so it can\'t be turned off'),
       'grade_breakdown_total' => ('مجموع توزيع الدرجات يجب أن يكون 100', 'The grade breakdown must add up to 100'),
       'not_assistant' => ('هذا العضو ليس معيداً في المقرر', 'This member is not an assistant of the course'),
+      'user_not_found' => ('لا يوجد حساب بهذا الاسم', 'There is no account with this username'),
+      'not_teacher_account' => ('المعيد يحتاج إلى حساب معلم', 'An assistant needs a teacher account'),
+      'not_org_staff' => ('المعيد يجب أن يكون من العاملين في المؤسسة', 'An assistant must be a working member of the organization'),
+      'is_instructor' => ('هذا الحساب هو معلم الدورة', 'This account is the course teacher'),
+      'is_student' => ('هذا الحساب طالب في الدورة', 'This account is a student of the course'),
+      'already_assistant' => ('هذا الحساب معيد في الدورة بالفعل', 'This account is already an assistant of the course'),
+      'assistant_from_timetable' => ('هذا المعيد من جدول المؤسسة، عدّله من توزيع الأحمال', "This assistant comes from the organization's timetable; change it in the teaching load"),
       'no_students' => ('اختر طلاباً أو «المكملين فقط»', 'Pick students or “completers only”'),
       'not_enrolled' => ('بعض الطلاب غير مسجلين في المقرر', 'Some students are not enrolled'),
       'not_taken' => ('لم تكن مسجّلاً في هذه النسخة', 'You were not enrolled in this run'),

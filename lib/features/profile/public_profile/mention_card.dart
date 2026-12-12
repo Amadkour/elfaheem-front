@@ -118,7 +118,7 @@ class MentionCardBody extends StatelessWidget {
             Icon(Icons.menu_book_rounded, size: 18, color: c.textMedium),
             const SizedBox(width: AppSpace.xs - 2),
             Flexible(
-              child: Text(t('${p.coursesCount} كورسات', '${p.coursesCount} courses'),
+              child: Text(t('${p.coursesCount} دورات', '${p.coursesCount} courses'),
                   style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
             ),
           ]),

@@ -25,9 +25,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/utils/widget/phone_field.dart';
 
+import 'app_area.dart' show AppAreaScope;
 import 'app_contrast.dart' show ensureContrast;
+import 'app_number_field.dart' show AppDigitsController, AppLatinDigits;
 import 'app_tokens.dart';
 
 export 'package:flutter_education_app/utils/widget/phone_field.dart' show PhoneInputField;
@@ -49,17 +52,87 @@ String? validateEmail(String? v, {bool required = true}) {
 //  The language
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// The focus ring's colour: the primary, lifted until it separates from the well at 3:1 (a dark theme's deep
+/// The focus ring's colour: the role's accent under a role scope (`.t1-inp.foc`), else the primary; lifted until it separates from the well at 3:1 (a dark theme's deep
 /// emerald would sink into the dark well).
 Color appFieldFocusInk(BuildContext context) {
   final c = context.colors;
-  return ensureContrast(c.primary, [c.inputBg, c.cardBg], min: 3);
+  final accent = AppAreaScope.roleOf(context) == null ? c.primary : AppAreaScope.of(context).a;
+  return ensureContrast(accent, [c.inputBg, c.cardBg], min: 3);
+}
+
+/// The resting edge of a well: the kit's field edge, a quarter lighter in light mode (`.k-in` is 1.3:1 on white, the
+/// palette's own edge 1.4:1).
+Color appFieldEdge(BuildContext context) {
+  final c = context.colors;
+  return c.isDark ? c.kit.fieldEdge : Color.lerp(c.kit.fieldEdge, c.cardBg, .25)!;
+}
+
+/// `.k-in`: a field is 48 high.
+const double appFieldHeight = 48;
+
+/// The 3 px ring of a focused field (`primary_tint`), drawn behind a [height] high well; it needs a well that does
+/// not grow past [height] (one line), so a multi-line field simply goes without.
+class AppFieldRing extends StatefulWidget {
+  const AppFieldRing({super.key, required this.child, this.height = appFieldHeight});
+
+  final Widget child;
+  final double height;
+
+  @override
+  State<AppFieldRing> createState() => _AppFieldRingState();
+}
+
+class _AppFieldRingState extends State<AppFieldRing> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (v) => setState(() => _focused = v),
+      child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
+        if (_focused)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: widget.height,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: AppRadius.controlAll,
+                  boxShadow: [BoxShadow(color: AppAreaScope.roleOf(context) == null ? c.primaryTint : AppAreaScope.of(context).tint, spreadRadius: 3)],
+                ),
+              ),
+            ),
+          ),
+        widget.child,
+      ]),
+    );
+  }
 }
 
 /// What the person types: the row style (the person's font, 400 – 600 weights) a step larger, so a value reads
 /// above its label.
 TextStyle appFieldTextStyle(BuildContext context) =>
     AppType.row(context).copyWith(fontSize: 15, height: 1.35, color: context.colors.textDark);
+
+/// `TextField.buildCounter` of every field with a `maxLength`: Flutter's own "12/300", in the person's digits (D-2020).
+Widget? appFieldCounter(BuildContext context, {required int currentLength, required int? maxLength, required bool isFocused}) {
+  if (maxLength == null) return null;
+  final theme = Theme.of(context);
+  final over = maxLength > 0 && currentLength > maxLength;
+  final style = theme.inputDecorationTheme.counterStyle ?? AppType.meta(context);
+  return Text(
+    appDigits(maxLength > 0 ? '$currentLength/$maxLength' : '$currentLength'),
+    semanticsLabel: maxLength > 0
+        ? MaterialLocalizations.of(context).remainingTextFieldCharacterCount((maxLength - currentLength).clamp(0, maxLength))
+        : null,
+    style: over ? style.copyWith(color: context.colors.danger) : style,
+  );
+}
 
 /// THE decoration of every well in the kit — and of a raw `TextFormField` that wants the same look.
 ///
@@ -102,18 +175,21 @@ InputDecoration appFieldDecoration(
     errorMaxLines: 2,
     enabled: enabled,
     filled: true,
-    fillColor: enabled ? c.inputBg : Color.alphaBlend(c.inputBg.withValues(alpha: 0.5), c.background),
+    // R2 K4: a WHITE field (the card surface) on the tinted page; the 1.5 px `fieldEdge` is what draws it
+    fillColor: enabled ? c.cardBg : Color.alphaBlend(c.inputBg.withValues(alpha: 0.5), c.background),
+    constraints: dense ? null : const BoxConstraints(minHeight: appFieldHeight),
     isDense: dense,
     // 48 high with a 15 px line at rest (a dense well is 40)
     contentPadding: EdgeInsetsDirectional.symmetric(
         horizontal: AppSpace.md, vertical: dense ? AppSpace.xs + 1 : AppSpace.sm + 1),
     // the redesign's field edge (KIT_SPEC §5.1, `.k-in`): the kit's field edge at 1.5
-    border: border(c.kit.fieldEdge, AppBorder.strong),
-    enabledBorder: border(c.kit.fieldEdge, AppBorder.strong),
+    border: border(appFieldEdge(context), AppBorder.strong),
+    enabledBorder: border(appFieldEdge(context), AppBorder.strong),
     disabledBorder: border(c.kit.line),
-    focusedBorder: border(focus, AppBorder.focus),
+    // focus = the primary edge at 1.5 plus a 3 px primary-tint ring (AppField draws the ring)
+    focusedBorder: border(focus, AppBorder.strong),
     errorBorder: border(c.danger, AppBorder.strong),
-    focusedErrorBorder: border(c.danger, AppBorder.focus),
+    focusedErrorBorder: border(c.danger, AppBorder.strong),
   );
 }
 
@@ -135,7 +211,8 @@ class AppFieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final style = AppType.label(context);
+    // `.k-lbl`: 13.5 / 700
+    final style = AppType.label(context).copyWith(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.textDark);
     final label = Text.rich(
       TextSpan(text: text, children: [
         if (required) TextSpan(text: ' *', style: style.copyWith(color: c.danger, fontWeight: FontWeight.w600)),
@@ -166,6 +243,8 @@ class AppFieldLabel extends StatelessWidget {
 /// The kit's plain text field: a label above the well, an optional hint inside it, helper / error under it, a
 /// 12 px gap under the whole thing so fields stack with the form rhythm. [ltr] pins the text direction (an e-mail,
 /// a code). [onSubmitted] is Enter (a multi-line field: Ctrl+Enter on web / desktop, see app_keyboard.dart).
+Widget _ringIf(bool on, Widget field) => on ? AppFieldRing(child: field) : field;
+
 class AppField extends StatelessWidget {
   const AppField({
     super.key,
@@ -222,6 +301,8 @@ class AppField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // a numeric field: typed in either digits, stored Latin, drawn in the person's
+    final number = keyboard?.index == TextInputType.number.index && !obscureText;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.sm),
       child: Semantics(
@@ -229,8 +310,10 @@ class AppField extends StatelessWidget {
         label: label,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           AppFieldLabel(label, required: required),
-          TextField(
-            controller: controller,
+          _ringIf(
+              obscureText || maxLines == 1,
+              TextField(
+            controller: number ? AppDigitsController(controller) : controller,
             focusNode: focusNode,
             autofocus: autofocus,
             enabled: enabled,
@@ -238,8 +321,9 @@ class AppField extends StatelessWidget {
             keyboardType: keyboard,
             maxLines: obscureText ? 1 : maxLines,
             maxLength: maxLength,
+            buildCounter: appFieldCounter,
             obscureText: obscureText,
-            inputFormatters: inputFormatters,
+            inputFormatters: number ? [const AppLatinDigits(), ...?inputFormatters] : inputFormatters,
             autofillHints: autofillHints,
             textCapitalization: textCapitalization,
             onChanged: onChanged,
@@ -249,7 +333,7 @@ class AppField extends StatelessWidget {
             style: appFieldTextStyle(context),
             decoration: appFieldDecoration(context,
                 hint: hint, icon: icon, suffix: suffix, helper: helper, errorText: errorText, enabled: enabled),
-          ),
+          )),
         ]),
       ),
     );

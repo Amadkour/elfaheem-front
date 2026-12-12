@@ -11,6 +11,8 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/routing/app_routes.dart';
 import 'package:flutter_education_app/features/admin/app_releases/app_releases_page.dart' show AppReleasesPage, kAppReleasesFeatureKey;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/features/hubs/games_hub.dart' show requestedGameHub;
+import 'package:flutter_education_app/features/hubs/hub_links.dart' show openQuestionReport;
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show kPointsFeatureKey;
 import 'package:flutter_education_app/features/profile/public_profile/public_profile.dart' show ProfileLink;
 import 'package:flutter_education_app/features/records/records_api.dart' show kRecordsFeatureKey;
@@ -154,6 +156,25 @@ void main() {
       for (final m in ['profile', 'my_courses']) {
         expect(await landing(tester, () => AppNavigator.openModule(m)), isEmpty, reason: m);
         expect(AppNavigator.requestedTab.value, m);
+      }
+    });
+
+    testWidgets('the hubs: their tabs, the daily reminder, a reported question', (tester) async {
+      await pumpApp(tester, 'student');
+      for (final m in ['quran', 'nahw', 'games']) {
+        expect(await landing(tester, () => AppNavigator.openModule(m)), isEmpty, reason: m);
+        expect(AppNavigator.requestedTab.value, m);
+      }
+      await landing(tester, () => AppNavigator.openModule('games_hub', kind: 'culture'));
+      expect((AppNavigator.requestedTab.value, requestedGameHub.value), ('games', 'culture'));
+      requestedGameHub.value = null;
+      AppNavigator.requestedTab.value = null;
+      expect(await landing(tester, () => AppNavigator.openFromPush({'type': 'quran_reminder', 'reminder_id': '12'})), isEmpty);
+      expect(AppNavigator.requestedTab.value, 'quran');
+      // the list for anyone but an admin. Called directly: a second deferred part never finishes loading under this
+      // file's fake clock
+      for (final (role, route) in [('student', '/notifications'), ('admin', '/admin/content/reports/41')]) {
+        expect(await landing(tester, () => openQuestionReport(navigatorKey.currentState!, 41, role: role)), [route], reason: role);
       }
     });
 

@@ -12,6 +12,7 @@
 // Every sub-page opens through orgPush (the session carried along, the exit button in its bar).
 library;
 
+import 'package:flutter_education_app/config/theme/app_theme.dart' show AppTheme;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -19,6 +20,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_image_cropper.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
     show AppSettingsGroup, AppSettingsPage, AppSettingsTile, AppVersionLine, appRoleLabel;
+import 'package:flutter_education_app/design/app_settings_drill.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/context_switcher.dart' show showContextSwitcherSheet;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
@@ -41,6 +43,7 @@ export 'org_settings_groups.dart' show orgStaffCannotLeave, orgDangerGroup, orgL
 import 'org_ui.dart' show orgPickAndUpload;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import '../../design/app_async.dart';
+import 'package:flutter_education_app/design/app_names.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Settings ("More" on phones)
@@ -81,10 +84,10 @@ class _OrgSettingsPageState extends State<OrgSettingsPage> {
     final showExams = s.currentId != null && (s.isOrgAdmin || s.can('exams', 'view') || examHubTeachingRole(s.memberRole));
     // D-1180: the same groups as the workspace's Organization and Profile tabs (org_settings_groups.dart) — the
     // organization first, then me — so the kill switch's fallback holds exactly the same rows.
-    return AppSettingsPage(
+    final page = AppSettingsPage(
       gutter: AppSpace.md,
       searchThreshold: 40,
-      columns: true,
+      drill: true,
       header: OrgProfileCard(
           name: p.name,
           role: p.role,
@@ -94,7 +97,7 @@ class _OrgSettingsPageState extends State<OrgSettingsPage> {
           onSwitch: () => showOrgSwitcher(context)),
       groups: [
         if (widget.services.isNotEmpty || showExams)
-          AppSettingsGroup(title: t('التواصل والخدمات', 'Communication & services'), icon: Icons.forum_rounded, children: [
+          AppSettingsGroup(id: 'services', title: t('التواصل والخدمات', 'Communication & services'), icon: Icons.forum_rounded, children: [
             if (showExams)
               AppSettingsTile(
                   icon: Icons.fact_check_rounded,
@@ -107,7 +110,7 @@ class _OrgSettingsPageState extends State<OrgSettingsPage> {
               AppSettingsTile(icon: x.$3, label: x.$2, badge: badge(x.$1), onTap: () => orgPush(context, x.$2, x.$4)),
           ]),
         if (s.isOrgAdmin)
-          AppSettingsGroup(title: t('المؤسسة', 'Organization'), icon: Icons.domain_rounded, children: [
+          AppSettingsGroup(id: 'organization', title: t('المؤسسة', 'Organization'), icon: Icons.domain_rounded, children: [
             AppSettingsTile(
                 key: const ValueKey('org.set.edit'),
                 icon: Icons.edit_rounded,
@@ -115,10 +118,19 @@ class _OrgSettingsPageState extends State<OrgSettingsPage> {
                 subtitle: t('الاسم والشعار وبيانات التواصل', 'Name, logo and contact details'),
                 onTap: () => showOrgForm(context, edit: s.current)),
           ]),
-        ...orgOrganizationGroups(context, s),
-        AppSettingsGroup(title: t('الحساب', 'Account'), icon: Icons.person_rounded, children: orgAccountRows(context, s)),
-        AppSettingsGroup(title: t('التفضيلات', 'Preferences'), icon: Icons.tune_rounded, children: orgPreferenceRows(context, s, p)),
-        orgHelpGroup(context),
+        ...orgGroupsWithIds(orgOrganizationGroups(context, s)),
+        AppSettingsGroup(id: 'account', section: 1, title: t('الحساب', 'Account'), icon: Icons.person_rounded, children: orgAccountRows(context, s)),
+        AppSettingsGroup(
+          id: 'prefs',
+          section: 1,
+          title: t('التفضيلات', 'Preferences'),
+          subtitle: 'more_cat_prefs_sub'.tr,
+          icon: Icons.tune_rounded,
+          // the dark-mode switch follows its provider on the category's own page
+          childrenBuilder: (cx) => orgPreferenceRows(cx, s, cx.watch<ProfileProvider>()),
+          children: orgPreferenceRows(context, s, p),
+        ),
+        orgHelpGroup(context).copyWith(id: 'help', section: 2),
       ],
       footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         orgSecurityGroup(),
@@ -128,7 +140,19 @@ class _OrgSettingsPageState extends State<OrgSettingsPage> {
         const AppVersionLine(),
       ]),
     );
+    return AppMoreCategoryHost(groups: () => page.groups, child: page);
   }
+}
+
+/// Gives the organization's groups their category ids (the titles are fixed, the list leaves out an empty group).
+List<AppSettingsGroup> orgGroupsWithIds(List<AppSettingsGroup> groups) {
+  final ids = {
+    t('الانضمام والصلاحيات', 'Joining & access'): 'access',
+    t('الهيكل', 'Structure'): 'structure',
+    t('السياسات', 'Policies'): 'policies',
+    t('السجلات والفوترة', 'Records & billing'): 'records',
+  };
+  return [for (final g in groups) ids[g.title] == null ? g : g.copyWith(id: ids[g.title])];
 }
 
 /// The signed-in person in one slim card row: avatar · name · role and e-mail (D-102 language: card + hairline).
@@ -153,7 +177,7 @@ class OrgProfileCard extends StatelessWidget {
           radius: 24,
           backgroundColor: c.primaryFill,
           foregroundImage: imageUrl.isEmpty ? null : NetworkImage(imageUrl),
-          child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+          child: Text(name.isEmpty ? '?' : name.withoutTitle.characters.first.toUpperCase(),
               style: AppType.section(context).copyWith(color: c.onHero)),
         ),
         AppSpace.gapSm,
@@ -266,7 +290,7 @@ Future<void> showOrgForm(BuildContext context, {int? parentId, Map<String, dynam
   String color = '${edit?['color'] ?? ''}';
   bool busy = false;
   // the organization's brand swatches (its own colour, not the theme's) — the hero gradient follows the pick
-  const palette = ['#1F6F5C', '#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#0891B2', '#475569'];
+  const palette = ['#${AppTheme.primaryHex}', '#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#0891B2', '#475569'];
 
   await showAdminSheet<void>(context, (ctx) => StatefulBuilder(builder: (ctx, set) {
         final c = ctx.colors;

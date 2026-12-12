@@ -5,6 +5,9 @@ import 'dart:ui' show Color;
 
 import 'kit_palette.dart';
 
+/// Product setting (D-2210): every area's and role's hero is the brand field. False = the design's hero per area.
+const bool kKitOneBrandHero = false;
+
 const KitPalette kKitPaletteDefaults = KitPalette(
   v: 1,
   brand: KitBrand(
@@ -145,6 +148,7 @@ const KitPalette kKitPaletteDefaults = KitPalette(
       b: Color(0xFF07B8EE),
       heroA: Color(0xFF1979C1),
       heroMid: Color(0xFF093F81),
+      heroEnd: Color(0xFF001440),
       tint: Color(0xFFE2EFFA),
       ink: Color(0xFF135F9A),
       tintDark: Color(0xFF112C41),
@@ -158,6 +162,7 @@ const KitPalette kKitPaletteDefaults = KitPalette(
       b: Color(0xFFF2545B),
       heroA: Color(0xFFFF8A4C),
       heroMid: Color(0xFF7A2E5E),
+      heroEnd: Color(0xFF001440),
       tint: Color(0xFFFFE8D6),
       ink: Color(0xFFA3480A),
       tintDark: Color(0xFF483121),
@@ -171,6 +176,7 @@ const KitPalette kKitPaletteDefaults = KitPalette(
       b: Color(0xFF1979C1),
       heroA: Color(0xFF7A4DF0),
       heroMid: Color(0xFF2B3091),
+      heroEnd: Color(0xFF001440),
       tint: Color(0xFFECE5FF),
       ink: Color(0xFF4A28B8),
       tintDark: Color(0xFF2D224A),
@@ -184,6 +190,7 @@ const KitPalette kKitPaletteDefaults = KitPalette(
       b: Color(0xFFFF5FA2),
       heroA: Color(0xFF8E4DF0),
       heroMid: Color(0xFF3A1F8F),
+      heroEnd: Color(0xFF001440),
       tint: Color(0xFFECE5FF),
       ink: Color(0xFF4A28B8),
       tintDark: Color(0xFF2D224A),
@@ -197,6 +204,7 @@ const KitPalette kKitPaletteDefaults = KitPalette(
       b: Color(0xFFFF9F5A),
       heroA: Color(0xFFFF9F5A),
       heroMid: Color(0xFF8C2F5A),
+      heroEnd: Color(0xFF001440),
       tint: Color(0xFFFFF4CC),
       ink: Color(0xFF7A5200),
       tintDark: Color(0xFF483C20),
@@ -210,6 +218,7 @@ const KitPalette kKitPaletteDefaults = KitPalette(
       b: Color(0xFF0F6E6D),
       heroA: Color(0xFF19C29B),
       heroMid: Color(0xFF0A5C6E),
+      heroEnd: Color(0xFF001440),
       tint: Color(0xFFD9F7EE),
       ink: Color(0xFF0C6B55),
       tintDark: Color(0xFF113E34),
@@ -223,6 +232,7 @@ const KitPalette kKitPaletteDefaults = KitPalette(
       b: Color(0xFF19C29B),
       heroA: Color(0xFF8BCB1E),
       heroMid: Color(0xFF1F6B55),
+      heroEnd: Color(0xFF001440),
       tint: Color(0xFFEEF9D2),
       ink: Color(0xFF4C6B05),
       tintDark: Color(0xFF394325),
@@ -236,6 +246,7 @@ const KitPalette kKitPaletteDefaults = KitPalette(
       b: Color(0xFF07B8EE),
       heroA: Color(0xFF3DA5FF),
       heroMid: Color(0xFF154F96),
+      heroEnd: Color(0xFF001440),
       tint: Color(0xFFE0F0FF),
       ink: Color(0xFF0F5CA8),
       tintDark: Color(0xFF17334C),
@@ -249,6 +260,7 @@ const KitPalette kKitPaletteDefaults = KitPalette(
       b: Color(0xFFFF9F5A),
       heroA: Color(0xFFFF5FA2),
       heroMid: Color(0xFF6A2E7E),
+      heroEnd: Color(0xFF001440),
       tint: Color(0xFFFFE3EF),
       ink: Color(0xFFA81E5E),
       tintDark: Color(0xFF482031),
@@ -262,6 +274,7 @@ const KitPalette kKitPaletteDefaults = KitPalette(
       b: Color(0xFF19C29B),
       heroA: Color(0xFFFFB020),
       heroMid: Color(0xFFA0442A),
+      heroEnd: Color(0xFF001440),
       tint: Color(0xFFFFF4CC),
       ink: Color(0xFF7A5200),
       tintDark: Color(0xFF483C20),
@@ -275,6 +288,7 @@ const KitPalette kKitPaletteDefaults = KitPalette(
       b: Color(0xFF7A4DF0),
       heroA: Color(0xFF435AC4),
       heroMid: Color(0xFF2E2A8C),
+      heroEnd: Color(0xFF001440),
       tint: Color(0xFFE2EFFA),
       ink: Color(0xFF135F9A),
       tintDark: Color(0xFF112C41),

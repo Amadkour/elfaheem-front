@@ -6,7 +6,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart' s
 import 'package:flutter_education_app/features/home/student/models.dart' show CourseModel, DiscountInfoX;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart';
-import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
+import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePeriodLabel, coursePriceLabel;
 import 'package:flutter_education_app/design/app_kit.dart' show AppSpace, AppIconSize, AppType, appInk, appTintOn;
 
 class CoursesRow extends StatelessWidget {
@@ -176,6 +176,7 @@ class CourseCard extends StatelessWidget {
         free: c.effectivePrice == 0,
         original: c.hasDiscount && c.price > c.effectivePrice ? coursePriceLabel(c.currency, c.price) : null,
         offPercent: off,
+        period: coursePeriodLabel(c.billingPeriod),
       );
     }
 
@@ -192,8 +193,10 @@ class CourseCard extends StatelessWidget {
               ? null
               // an enrolled student's card: "Live today" when a class of it is on today (the home's day), else none
               : c.isEnrolled
-                  ? (studentLiveToday(c) ? CourseCoverChip(label: 'sa_my_live_today'.tr, dot: context.colors.danger) : null)
-                  : CourseCoverChip.type(context, live: c.type == 'live'),
+                  ? (studentLiveToday(c) || c.liveToday ? CourseCoverChip(label: 'sa_my_live_today'.tr, dot: context.colors.danger) : null)
+                  : c.liveToday
+                      ? CourseCoverChip(label: 'sa_my_live_today'.tr, dot: context.colors.danger)
+                      : CourseCoverChip.type(context, live: c.type == 'live'),
       corner: !isTeacher && c.isFavorite && !courseFeatureOff('course_card.favorite') ? const CourseFavoriteMark() : null,
       meta: meta,
       metaLead: badge,

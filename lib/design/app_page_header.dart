@@ -19,6 +19,10 @@
 // page's actions remain, on the canvas. It collapses with the page's scroll (AppHeaderCollapse). The title
 // wraps to two lines and ellipsises; nothing overflows at 320 px or text scale 1.3. "Updated 3 min ago" re-draws
 // once a minute while shown.
+//
+// The gradient kit (K8): from 700 px a pushed page wears the shell's light bar instead of the floating card
+// ([AppKitPageBar], app_header.dart): the back button, the last crumb (else the subtitle, else the tab's label) over
+// the title, and the page's refresh, actions, primary action and the app-wide tools at the end.
 library;
 
 import 'dart:async';
@@ -34,6 +38,7 @@ import 'app_responsive.dart' show Breakpoints;
 import 'app_shell_nav.dart' show ShellChrome;
 import 'shell_pins.dart' show ShellPinButton;
 import 'chrome_button.dart' show ChromeCard;
+import 'app_header.dart' show AppKitPageBar, appShellTabCrumb;
 
 /// "Updated just now" / "Updated 3 min ago" / "Updated 2 h ago" / "Updated 12 Oct 2026 · 09:30".
 String appUpdatedText(DateTime at, DateTime now) {
@@ -117,11 +122,20 @@ class AppPageHeader extends StatelessWidget {
       if (crumbs.isNotEmpty && crumbs.last.trim() == title.trim()) crumbs.removeLast();
       // underline tabs close the header with their own rule
       final rule = folded && bottom is! AppUnderlineTabs;
+      final kitBar = !folded && c.kit.gradient && box.maxWidth >= Breakpoints.mobile;
+      final sub = subtitle;
       return Material(
         color: c.background,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (folded)
             ?_foldedRow(context, gutter)
+          else if (kitBar)
+            AppKitPageBar(
+              title: title,
+              kicker: crumbs.isNotEmpty ? crumbs.last : (sub != null && sub.isNotEmpty ? sub : appShellTabCrumb(context)),
+              leading: onBack != null ? AppBackButton(onPressed: onBack) : null,
+              trailing: _kitTrail(context),
+            )
           else
             AppHeaderCollapse(
               builder: (context, collapse, _) => RepaintBoundary(
@@ -165,7 +179,7 @@ class AppPageHeader extends StatelessWidget {
             ),
           if (search != null || bottom != null)
             Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(gutter, 0, gutter, bottom is! AppUnderlineTabs ? AppSpace.sm : 0),
+              padding: EdgeInsetsDirectional.fromSTEB(gutter, kitBar ? AppSpace.sm : 0, gutter, bottom is! AppUnderlineTabs ? AppSpace.sm : 0),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 ?search,
                 if (search != null && bottom != null) AppSpace.gapSm,
@@ -176,6 +190,27 @@ class AppPageHeader extends StatelessWidget {
         ]),
       );
     });
+  }
+
+  /// The kit bar's end (K8): refresh, the actions, the primary action, the app-wide tools, the pin and focus.
+  Widget _kitTrail(BuildContext context) {
+    final c = context.colors;
+    final global = MediaQuery.sizeOf(context).width >= Breakpoints.desktop ? ShellChrome.toolsOf(context) : null;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (onRefresh != null)
+        IconButton(
+          tooltip: 'refresh'.tr,
+          constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+          onPressed: onRefresh,
+          icon: Icon(Icons.refresh_rounded, size: AppIconSize.lg, color: c.textMedium),
+        ),
+      ...actions,
+      if (primaryAction != null) ...[AppSpace.gapXs, primaryAction!],
+      if (global != null) ...[AppSpace.gapXs, global(context)],
+      AppSpace.gapXs,
+      ShellPinButton(title: title),
+      const AppFocusToggle(),
+    ]);
   }
 
   /// Under the shell's bar the title is already above: what remains is the page's own actions, on the canvas.
