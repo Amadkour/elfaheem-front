@@ -7,7 +7,10 @@
 //   - pause = stop and remember the ayah; play = start again from it;
 //   - repeat 1 / 3 / 5 = each ayah that many times; [loopForever] (∞) = the one ayah again and again until the
 //     learner picks another;
-//   - [playOne]: one ayah once (the recite stage's "listen to the reciter").
+//   - [playOne]: one ayah once (the recite stage's "listen to the reciter"); [recite] is the same, awaited to its end
+//     (the daily session's "fill the gaps" step);
+//   - [ayahMs]: how long an ayah takes (its window in the file, else as long as it took when it was heard here, else a
+//     words-based guess): the learner's turn is sized by it.
 // An ayah the server has no audio for is skipped. Nothing here touches the text.
 library;
 
@@ -52,6 +55,16 @@ class PathPlayer extends ChangeNotifier {
   Timer? _gap;
   bool _waiting = false;
 
+  /// How long each ayah took when it was heard here, in the file's time (index → ms).
+  final Map<int, int> _heardMs = {};
+
+  /// When the ayah playing now began, on [_since].
+  int _ayahAt = 0;
+  Completer<bool>? _one;
+
+  /// The guess of an ayah's length when nothing better is known.
+  static const int msPerWord = 650;
+
   bool get echo => _echo;
   int get passes => _passes;
 
@@ -86,7 +99,14 @@ class PathPlayer extends ChangeNotifier {
     _ayat = ayat;
     _reciter = reciter;
     _current = null;
+    _heardMs.clear();
   }
+
+  /// How long ayah [i] took when it was heard here at speed 1 (null = not heard yet).
+  int? heardMs(int i) => _heardMs[i];
+
+  /// How long ayah [i] takes at the current speed, in ms ([pathAyahMs]).
+  int ayahMs(int i) => i < 0 || i >= _ayat.length ? _gapMinMs : pathAyahMs(_ayat[i], heardMs: _heardMs[i], speed: speed);
 
   /// Plays from [from] (default: the highlighted ayah, else the first) to the end of the path.
   Future<void> play([int? from]) {
@@ -96,6 +116,7 @@ class PathPlayer extends ChangeNotifier {
 
   Future<void> _from(int? from) async {
     _endGap();
+    _endOne(false);
     final start = _withAudioFrom(from ?? _current ?? 0);
     if (start == null) return;
     _single = false;
@@ -118,8 +139,32 @@ class PathPlayer extends ChangeNotifier {
     await _start([i], 0, 1);
   }
 
+  /// Plays ayah [i] once; true when it ended by itself, false when it was stopped or another recitation took over
+  /// (and at once when there is no audio for it).
+  Future<bool> recite(int i) async {
+    _endOne(false);
+    if (!hasAudioAt(i)) return false;
+    final one = _one = Completer<bool>();
+    await playOne(i);
+    return one.future;
+  }
+
+  void _endOne(bool ended) {
+    final one = _one;
+    _one = null;
+    if (one != null && !one.isCompleted) one.complete(ended);
+  }
+
+  /// The ayah [i] that played from [_ayahAt] to [now] ended: remember how long it took.
+  void _heard(int? i, int now) {
+    final ms = now - _ayahAt;
+    if (i == null || _repeat == loopForever || ms < _minLoopMs) return;
+    _heardMs[i] = (ms / _repeat * speed).round();
+  }
+
   Future<void> _start(List<int> ayat, int at, int times) async {
     _playing = ayat;
+    _ayahAt = 0;
     _since
       ..reset()
       ..start();
@@ -153,6 +198,7 @@ class PathPlayer extends ChangeNotifier {
 
   Future<void> pause() async {
     _endGap();
+    _endOne(false);
     if (!_want) return;
     _want = false;
     _notify();
@@ -189,6 +235,10 @@ class PathPlayer extends ChangeNotifier {
     if (!_want || _playing.isEmpty) return;
     final i = _playing[audio.recitationIndex.value.clamp(0, _playing.length - 1)];
     if (i == _current) return;
+    // the one before ended
+    final now = _since.elapsedMilliseconds;
+    _heard(_current, now);
+    _ayahAt = now;
     _current = i;
     _notify();
   }
@@ -198,6 +248,7 @@ class PathPlayer extends ChangeNotifier {
     // the playlist ended by itself
     // (a pass that ended at once played nothing, e.g. no sound on this device: it is not started again)
     final at = _current;
+    _heard(at, _since.elapsedMilliseconds);
     if (!_single && at != null && _since.elapsedMilliseconds >= _minLoopMs) {
       if (_repeat == loopForever) {
         unawaited(_from(at));
@@ -226,6 +277,7 @@ class PathPlayer extends ChangeNotifier {
     }
     _want = false;
     _notify();
+    _endOne(true);
   }
 
   void _notify() {
@@ -236,6 +288,7 @@ class PathPlayer extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _gap?.cancel();
+    _endOne(false);
     audio.recitationIndex.removeListener(_onIndex);
     audio.recitationActive.removeListener(_onActive);
     final was = _want;
@@ -245,4 +298,19 @@ class PathPlayer extends ChangeNotifier {
     audio.setRecitationRepeat(1);
     super.dispose();
   }
+}
+
+/// How long [a] takes at [speed], in ms: its window in a surah file, else [heardMs] (how long it took when it was heard,
+/// at speed 1), else [PathPlayer.msPerWord] a word. Never under 1.5 s nor over 90 s.
+int pathAyahMs(PathAyah a, {int? heardMs, double speed = 1}) {
+  final s = a.audio, end = s?.endMs;
+  final int file;
+  if (s != null && end != null && end > s.startMs) {
+    file = end - s.startMs;
+  } else if (heardMs != null && heardMs > 0) {
+    file = heardMs;
+  } else {
+    file = a.text.split(' ').where((w) => w.isNotEmpty).length * PathPlayer.msPerWord;
+  }
+  return (file / (speed <= 0 ? 1 : speed)).round().clamp(PathPlayer._gapMinMs, PathPlayer._gapMaxMs);
 }

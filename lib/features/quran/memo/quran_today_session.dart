@@ -2,9 +2,11 @@
 //
 //   QuranTodayPage      GET /me/quran/today; one plan ([planId]) or every active one
 //   QuranTodayView      plain values. Look: Stu2Quran `screen=daily`
-//   QuranMemoSession    the new ayat in short passages ([quranPassages]), each in four steps: listen and read, some words
-//                       hidden, most hidden, then from memory (a tap shows an ayah to check it). "I memorised it" is
-//                       POST …/today/learned for that passage, so leaving half way keeps what was finished
+//   QuranMemoSession    the new ayat in short passages ([quranPassages]), each in steps (memo_steps.dart): with a reciter
+//                       repeat after me, read with me, fill the gaps; then some words hidden, most hidden, from memory
+//                       (a tap shows an ayah to check it). Without a reciter the first three are one "read it aloud".
+//                       "I memorised it" is POST …/today/learned for that passage, so leaving half way keeps what was
+//                       finished
 //
 // The text is games/paths' MemorizeView, led by parameters: hiding only makes a word's ink transparent.
 library;
@@ -21,7 +23,6 @@ import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoin
 import 'package:flutter_education_app/features/games/bases/stage_kit.dart' show quranFontGate;
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
 import 'package:flutter_education_app/features/games/paths/memorize_stage.dart' show MemorizeView;
-import 'package:flutter_education_app/features/games/paths/path_kit.dart' show kHideAll;
 import 'package:flutter_education_app/features/games/paths/path_player.dart';
 import 'package:flutter_education_app/features/games/paths/paths_api.dart' show LearnPath, PathAyah, PathDetail;
 import 'package:flutter_education_app/features/hubs/quran_hub.dart';
@@ -31,6 +32,7 @@ import 'package:flutter_education_app/features/quran/reader/quran_place.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
+import 'memo_steps.dart';
 import 'plan_list_page.dart' show QuranPlanBar;
 import 'plan_text.dart';
 import 'session_kit.dart';
@@ -276,12 +278,19 @@ List<List<QuranAyah>> quranPassages(List<QuranAyah> ayat) {
   return out;
 }
 
-/// The four steps: how many words each one hides.
-const List<int> kQuranMemoSteps = [0, 1, 2, kHideAll];
-
 /// Pops true when the student goes on to a test of it.
 class QuranMemoSession extends StatefulWidget {
-  const QuranMemoSession({super.key, required this.ayat, required this.api, this.basmala = '', this.source, this.index, this.audio});
+  const QuranMemoSession({
+    super.key,
+    required this.ayat,
+    required this.api,
+    this.basmala = '',
+    this.source,
+    this.index,
+    this.audio,
+    this.player,
+    this.cues,
+  });
 
   final List<QuranAyah> ayat;
   final QuranHubApi api;
@@ -290,51 +299,126 @@ class QuranMemoSession extends StatefulWidget {
   final QuranSurahIndex? index;
   final GameAudio? audio;
 
+  /// Tests: the player (default: one over [audio]) and the turn sounds.
+  final PathPlayer? player;
+  final QuranMemoCues? cues;
+
   @override
   State<QuranMemoSession> createState() => _QuranMemoSessionState();
 }
 
 class _QuranMemoSessionState extends State<QuranMemoSession> {
   late final _passages = quranPassages(widget.ayat);
-  late final PathPlayer _player = PathPlayer(audio: widget.audio);
-  int _at = 0, _step = 0;
+  late final PathPlayer _player = widget.player ?? PathPlayer(audio: widget.audio);
+  late final QuranMemoCues _cues = widget.cues ?? QuranMemoCues();
+  int _at = 0, _step = 0, _entry = 0;
   final Set<int> _shown = {};
   bool _saving = false;
+  List<QuranMemoStep> _steps = const [];
+  QuranGapDrill? _drill;
+
+  /// The reciter was waiting at the last change (a new wait is a new turn).
+  bool _wasWaiting = false;
 
   bool get _done => _at >= _passages.length;
+  QuranMemoStep get _now => _steps[_step];
 
   @override
   void initState() {
     super.initState();
-    _open();
+    _player.addListener(_onPlayer);
+    _open(first: true);
   }
 
   @override
   void dispose() {
+    _entry++;
+    _drill
+      ?..removeListener(_onDrill)
+      ..dispose();
+    _player.removeListener(_onPlayer);
     _player.dispose();
+    _cues.dispose();
     super.dispose();
   }
 
-  void _open() {
+  void _onPlayer() {
+    if (!mounted) return;
+    final w = _player.waiting;
+    // "repeat after me": each wait of the reciter is the learner's turn
+    if (_steps.isNotEmpty && _now == QuranMemoStep.repeat && _player.playing && w && !_wasWaiting) {
+      unawaited(_cues.turn(prompt: true));
+    }
+    _wasWaiting = w;
+    setState(() {});
+  }
+
+  void _onDrill() {
+    if (mounted) setState(() {});
+  }
+
+  void _open({bool first = false}) {
     if (_done) return;
     final p = _passages[_at];
     _player.load(_pathAyat(p), reciter: p.map((a) => a.audio?.reciter).nonNulls.firstOrNull);
+    _steps = quranMemoSteps(audio: _player.hasAudio);
+    unawaited(_enter(0, first: first));
   }
 
   static List<PathAyah> _pathAyat(List<QuranAyah> l) =>
       [for (final a in l) PathAyah(surah: a.surah, ayah: a.ayah, text: a.text, checksum: a.checksum, audio: a.audio)];
 
-  void _go(int step) {
-    unawaited(_player.pause());
-    setState(() {
+  /// Opens [step]: the reciter starts by himself in the listening steps.
+  Future<void> _enter(int step, {bool first = false}) async {
+    final entry = ++_entry;
+    _drill
+      ?..removeListener(_onDrill)
+      ..dispose();
+    _drill = null;
+    _cues.newStep();
+    void apply() {
       _step = step;
       _shown.clear();
-    });
+      _wasWaiting = false;
+    }
+
+    first ? apply() : setState(apply);
+    // the stop must be over before the next recitation starts
+    await _player.pause();
+    if (!mounted || entry != _entry) return;
+    final s = _steps[step];
+    _player.setEcho(s == QuranMemoStep.repeat);
+    switch (s) {
+      case QuranMemoStep.repeat:
+      case QuranMemoStep.readWith:
+        await _player.play(0);
+      case QuranMemoStep.gaps:
+        final d = _drill = QuranGapDrill(
+          count: _passages[_at].length,
+          recite: _player.recite,
+          canRecite: _player.hasAudioAt,
+          ayahMs: _player.ayahMs,
+          onTurn: () => unawaited(_cues.turn()),
+        )..addListener(_onDrill);
+        setState(() {});
+        d.start();
+      default:
+        break;
+    }
+  }
+
+  void _go(int step) => unawaited(_enter(step));
+
+  void _pauseDrill() {
+    _drill?.stop();
+    unawaited(_player.pause());
   }
 
   Future<void> _learned() async {
     if (_saving) return;
     setState(() => _saving = true);
+    _entry++;
+    _drill?.stop();
     await _player.pause();
     try {
       // sent again after a lost answer it counts once
@@ -343,8 +427,6 @@ class _QuranMemoSessionState extends State<QuranMemoSession> {
       setState(() {
         _saving = false;
         _at++;
-        _step = 0;
-        _shown.clear();
       });
       _open();
     } catch (e) {
@@ -354,11 +436,63 @@ class _QuranMemoSessionState extends State<QuranMemoSession> {
     }
   }
 
+  /// What to do now, in a listening step (null in the others).
+  Widget? _cue() {
+    final p = _player;
+    final heard = p.current == _passages[_at].length - 1;
+    switch (_now) {
+      case QuranMemoStep.repeat:
+        final turn = p.playing && p.waiting;
+        return QuranMemoCue(
+          text: !p.playing
+              ? (heard ? 'hub_q_ms_cue_done'.tr : 'hub_q_ms_cue_start'.tr)
+              : (turn ? 'hub_q_ms_cue_turn'.tr : 'hub_q_ms_cue_listen'.tr),
+          turn: turn,
+        );
+      case QuranMemoStep.readWith:
+        return QuranMemoCue(
+            text: p.playing ? 'hub_q_ms_cue_with'.tr : (heard ? 'hub_q_ms_cue_done'.tr : 'hub_q_ms_cue_start'.tr));
+      case QuranMemoStep.gaps:
+        final d = _drill;
+        if (d == null) return null;
+        final turn = d.phase == QuranGapPhase.turn;
+        return QuranMemoCue(
+          text: quranGapCueText(d.phase, oneAyah: d.oneAyah),
+          turn: turn,
+          turnMs: turn ? d.turnMs : null,
+          turnId: d.turnId,
+          meta: d.rounds < 2
+              ? null
+              : 'hub_q_ms_round'.tr.replaceAll('{n}', appDigits('${d.round + 1}')).replaceAll('{t}', appDigits('${d.rounds}')),
+          actions: [
+            if (turn)
+              AppButton.tonal(
+                  key: const ValueKey('quran.memo.finished'), label: 'hub_q_ms_finished'.tr, icon: Icons.check_rounded, onPressed: d.finishTurn),
+            if (d.running)
+              AppButton.ghost(key: const ValueKey('quran.memo.pause'), label: 'hub_q_ms_pause'.tr, icon: Icons.pause_rounded, onPressed: _pauseDrill)
+            else
+              AppButton.tonal(
+                key: const ValueKey('quran.memo.start'),
+                label: (d.phase == QuranGapPhase.done ? 'hub_q_ms_again' : 'hub_q_ms_start').tr,
+                icon: d.phase == QuranGapPhase.done ? Icons.replay_rounded : Icons.play_arrow_rounded,
+                onPressed: d.start,
+              ),
+          ],
+        );
+      default:
+        return null;
+    }
+  }
+
   Widget _passage(BuildContext context) {
     final p = _passages[_at], first = p.first;
     final name = quranSurahTitle(quranNames(widget.index)(first.surah)), source = widget.source;
     final where = quranRefsText(p, quranNames(widget.index));
-    final last = _step == kQuranMemoSteps.length - 1;
+    final s = _now;
+    final last = _step == _steps.length - 1;
+    final memory = s == QuranMemoStep.memory;
+    final drill = s == QuranMemoStep.gaps ? _drill : null;
+    final cue = _cue();
     final c = context.colors;
     return quranFontGate(MemorizeView(
       key: ValueKey((_at, _step)),
@@ -383,20 +517,23 @@ class _QuranMemoSessionState extends State<QuranMemoSession> {
       lead: AppCard(
         key: const ValueKey('quran.memo.steps'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text('hub_q_step'.tr.replaceAll('{n}', appDigits('${_step + 1}')).replaceAll('{t}', appDigits('${kQuranMemoSteps.length}')),
+          Text('hub_q_step'.tr.replaceAll('{n}', appDigits('${_step + 1}')).replaceAll('{t}', appDigits('${_steps.length}')),
               style: AppType.meta(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
           const SizedBox(height: AppSpace.xs),
-          QuranSegments(index: _step, total: kQuranMemoSteps.length),
+          QuranMemoStepper(steps: _steps, index: _step),
           const SizedBox(height: AppSpace.sm),
-          Semantics(header: true, liveRegion: true, child: Text('hub_q_step_$_step'.tr, style: AppType.section(context))),
+          Semantics(header: true, liveRegion: true, child: Text(s.title, style: AppType.section(context))),
           const SizedBox(height: AppSpace.xxs),
-          Text('hub_q_step_${_step}_sub'.tr, style: AppType.body(context).copyWith(color: c.textMedium)),
+          Text(s.sub(oneAyah: p.length == 1), style: AppType.body(context).copyWith(color: c.textMedium)),
+          if (cue != null) ...[const SizedBox(height: AppSpace.sm), cue],
         ]),
       ),
-      hide: kQuranMemoSteps[_step],
+      hide: s.hide,
+      hideOf: drill?.hideAt,
+      transport: s != QuranMemoStep.gaps,
       shown: Set.of(_shown),
-      onAyah: last ? (i) => setState(() => _shown.contains(i) ? _shown.remove(i) : _shown.add(i)) : null,
-      ayahHint: last ? 'hub_q_tap_show'.tr : null,
+      onAyah: memory ? (i) => setState(() => _shown.contains(i) ? _shown.remove(i) : _shown.add(i)) : null,
+      ayahHint: memory ? 'hub_q_tap_show'.tr : null,
       saving: _saving,
       doneLabel: last ? null : 'hub_q_next'.tr,
       doneIcon: last ? Icons.check_rounded : Icons.arrow_forward_rounded,

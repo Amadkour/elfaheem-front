@@ -34,6 +34,9 @@ bool _signOnly(String w) => w.isNotEmpty && w.runes.every((c) => c >= 0x06D6 && 
 const int kHideLevels = 3;
 const int kHideAll = kHideLevels + 1;
 
+/// Fades the second half of an ayah's words (the daily session's gap in a one-ayah passage).
+const int kHideSecondHalf = kHideAll + 1;
+
 /// Whether the word [word] (0-based, pause marks not counted) is faded at [level]: a third of the words, two
 /// thirds, then all but the opening word.
 bool ayahWordHidden(int word, int level) => switch (level) {
@@ -60,7 +63,7 @@ class AyahText extends StatelessWidget {
   /// The optical size of the Quran role.
   final double size;
 
-  /// 0..[kHideLevels].
+  /// 0..[kHideLevels], [kHideAll] or [kHideSecondHalf].
   final int hide;
   final Color? color;
   final TextAlign textAlign;
@@ -70,13 +73,19 @@ class AyahText extends StatelessWidget {
   static List<InlineSpan> spans(String text, {required int hide, required TextStyle faded}) {
     if (hide <= 0) return [TextSpan(text: text)];
     final tokens = text.split(' ');
-    final out = <InlineSpan>[];
+    // a pause mark belongs to the word before it
+    final words = <int>[];
     var word = -1;
+    for (final t in tokens) {
+      if (!(_signOnly(t) && word >= 0)) word++;
+      words.add(word);
+    }
+    final half = (word + 1) ~/ 2;
+    final out = <InlineSpan>[];
     for (var i = 0; i < tokens.length; i++) {
-      // a pause mark belongs to the word before it
-      if (!(_signOnly(tokens[i]) && word >= 0)) word++;
       final piece = i == 0 ? tokens[i] : ' ${tokens[i]}';
-      out.add(TextSpan(text: piece, style: ayahWordHidden(word, hide) ? faded : null));
+      final hidden = hide == kHideSecondHalf ? words[i] >= half : ayahWordHidden(words[i], hide);
+      out.add(TextSpan(text: piece, style: hidden ? faded : null));
     }
     return out;
   }

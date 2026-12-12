@@ -48,10 +48,13 @@ void hubReminderSeen(int id, {RemindersHubApi? api}) {
 }
 
 class HubReminderCard extends StatefulWidget {
-  const HubReminderCard({super.key, required this.reminder, this.onSeen, this.onRead, this.onSettings});
+  const HubReminderCard({super.key, required this.reminder, this.onSeen, this.onRead, this.onSettings, this.bare = false});
 
   /// How long it must be on screen to count as seen. It also keeps the call away from the page's first frames.
   static const dwell = Duration(seconds: 1);
+
+  /// Drawn inside another card (the Quran tab's journey block): no card of its own, the title a step smaller.
+  final bool bare;
 
   final HubReminder reminder;
   final ValueChanged<int>? onSeen;
@@ -161,15 +164,14 @@ class _HubReminderCardState extends State<HubReminderCard> {
     final ayah = r.ayah;
     final ref = ayah == null ? r.sourceRef : _ayahRef(ayah);
     final ink = appInkOn(context, c.textDark, area.tint);
-    return AppCard(
-      key: const ValueKey('home.reminder'),
-      padding: EdgeInsets.fromLTRB(pad, pad - slack, pad, pad),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+    final bare = widget.bare;
+    final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           Expanded(
             child: Semantics(
               header: true,
-              child: Text('hub_rem_title'.tr, style: StuHomeType.cardTitle(context).copyWith(color: c.textDark)),
+              child: Text('hub_rem_title'.tr,
+                  style: (bare ? StuHomeType.tileTitle(context) : StuHomeType.cardTitle(context)).copyWith(color: c.textDark)),
             ),
           ),
           if (widget.onSettings != null)
@@ -237,7 +239,12 @@ class _HubReminderCardState extends State<HubReminderCard> {
             IntrinsicWidth(child: QuranSourceLine(source: ayah.attribution)),
           ]),
         ],
-      ]),
+      ]);
+    if (bare) return KeyedSubtree(key: const ValueKey('home.reminder'), child: body);
+    return AppCard(
+      key: const ValueKey('home.reminder'),
+      padding: EdgeInsets.fromLTRB(pad, pad - slack, pad, pad),
+      child: body,
     );
   }
 

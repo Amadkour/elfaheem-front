@@ -22,7 +22,8 @@ import 'package:flutter_education_app/features/quran/memo/plan_list_page.dart';
 import 'package:flutter_education_app/features/quran/memo/plan_sheet.dart';
 import 'package:flutter_education_app/features/quran/memo/plan_text.dart';
 import 'package:flutter_education_app/features/quran/quran_doors.dart';
-import 'package:flutter_education_app/features/quran/quran_models.dart' show QuranFilters;
+import 'package:flutter_education_app/features/hubs/reminders_hub.dart' show HubReminder;
+import 'package:flutter_education_app/features/quran/quran_models.dart' show QuranProgress;
 import 'package:flutter_education_app/features/quran/quran_progress.dart';
 import 'package:flutter_education_app/features/quran/quran_tab.dart';
 import 'package:flutter_education_app/features/quran/reader/quran_index_page.dart';
@@ -31,6 +32,7 @@ import 'package:flutter_education_app/features/quran/reader/quran_reader_page.da
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../ui/hubs_private_demo.dart' show ayahReminderJson;
 import '../kit_golden_harness.dart';
 import 'quran_nahw_golden_test.dart' show demoQuranMeta, demoQuranProgress, demoQuranTeachers, demoSlState;
 
@@ -71,28 +73,41 @@ Widget _area(Widget child, String title, {List<Widget> actions = const []}) => S
 
 void _f() {}
 
-Widget _home({bool off = false, bool full = false}) => SdArea(
+/// [first] = nothing memorised yet and no reminder; [next] = the suggested card.
+Widget _home({bool off = false, bool full = false, bool first = false, bool next = true}) => SdArea(
       area: AppArea.quran,
       child: QuranBrowseView(
-        filters: QuranFilters.empty,
-        onFilters: (_) {},
-        items: demoQuranTeachers(),
-        total: 6,
-        onOpen: (_) {},
+        teachers: [...demoQuranTeachers(), ...demoQuranTeachers()],
+        onOpenTeacher: (_) {},
+        onMoreTeachers: _f,
         onProgress: () {},
-        progress: demoQuranProgress(demoQuranMeta()),
+        progress: first ? const QuranProgress() : demoQuranProgress(demoQuranMeta()),
+        due: first ? 0 : 12,
+        reminder: first || off ? null : HubReminder.from(ayahReminderJson(seen: true)),
+        onReminderRead: (_) {},
+        onReminderSettings: _f,
         daily: demoSlState(),
         onDaily: () {},
         learnTabs: const ['games', 'quran', 'nahw', 'store'],
         onLearnTab: (_) {},
-        top: off
+        doors: off
             ? const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 QuranHubOffCard(onTurnOn: _f),
                 SizedBox(height: AppSpace.md),
                 QuranDoors(onRead: _f, onTeachers: _f),
               ])
             : QuranDoors(
-                onRead: _f, onMemorize: _f, onReview: full ? _f : null, onLearn: full ? _f : null, onGames: _f, onTeachers: _f, due: 12),
+                onRead: _f,
+                onMemorize: _f,
+                onReview: full ? _f : null,
+                onLearn: full ? _f : null,
+                onGames: _f,
+                onTeachers: _f,
+                due: 12,
+                next: next && !first
+                    ? QuranNextStep(
+                        id: 'today', icon: Icons.auto_stories_rounded, title: 'hub_q_today'.tr, sub: 'hub_q_tab_today_goal'.tr.replaceAll('{n}', '3'), onTap: _f)
+                    : null),
       ),
     );
 
@@ -143,11 +158,14 @@ void main() {
     for (final f in Directory('docs/hubs/strings').listSync().whereType<File>()) {
       if (f.path.endsWith('.json')) translation.addAll(jsonDecode(f.readAsStringSync()) as Map<String, dynamic>);
     }
+    final tab = File('assets/_quran_tab_strings.json'); // merged into assets/translation.json later
+    if (tab.existsSync()) translation.addAll(jsonDecode(tab.readAsStringSync()) as Map<String, dynamic>);
   });
 
   testWidgets('home', (t) async {
     await kitRender(t, 'hubs_quran_home', _home, storage: _storage);
     await kitRender(t, 'hubs_quran_home_full', () => _home(full: true), storage: _storage, modes: [false]);
+    await kitRender(t, 'hubs_quran_home_first', () => _home(first: true), storage: _storage, modes: [false]);
   });
 
   testWidgets('off', (t) async => kitRender(t, 'hubs_quran_off', () => _home(off: true), storage: _storage));

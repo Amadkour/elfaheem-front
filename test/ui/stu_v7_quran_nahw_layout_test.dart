@@ -69,11 +69,9 @@ void main() {
     await expectNoLayoutErrors(
       tester,
       () => QuranBrowseView(
-        filters: const QuranFilters(gender: 'm', goal: 'tajweed'),
-        onFilters: (_) {},
-        items: [_teacher(1), _teacher(2, genderOk: false), _teacher(3, courses: false), _teacher(4)],
-        total: 4,
-        genderMatching: 'same',
+        teachers: [_teacher(1), _teacher(2, genderOk: false), _teacher(3, courses: false), _teacher(4)],
+        onOpenTeacher: (_) {},
+        onMoreTeachers: () {},
         onProgress: () {},
         daily: _daily,
         onDaily: () {},

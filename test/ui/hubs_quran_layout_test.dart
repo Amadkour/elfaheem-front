@@ -17,7 +17,6 @@ import 'package:flutter_education_app/features/hubs/sources_page.dart' show Qura
 import 'package:flutter_education_app/features/quran/memo/plan_list_page.dart';
 import 'package:flutter_education_app/features/quran/memo/plan_sheet.dart';
 import 'package:flutter_education_app/features/quran/memo/plan_text.dart';
-import 'package:flutter_education_app/features/quran/memo/quran_today_session.dart' show kQuranMemoSteps;
 import 'package:flutter_education_app/features/quran/memo/range_fields.dart';
 import 'package:flutter_education_app/features/quran/quran_api.dart' show QuranApi;
 import 'package:flutter_education_app/features/quran/quran_doors.dart';
@@ -245,7 +244,7 @@ void main() {
   setUpAll(() {
     // the strings move into assets/translation.json at the merge
     mine = {
-      for (final f in [File('docs/hubs/strings/new_u3a.json'), File('docs/hubs/strings/new_u3b.json')])
+      for (final f in [File('docs/hubs/strings/new_u3a.json'), File('docs/hubs/strings/new_u3b.json'), File('assets/_quran_tab_strings.json'), File('assets/_memo_steps_strings.json')])
         if (f.existsSync()) ...jsonDecode(f.readAsStringSync()) as Map<String, dynamic>,
     };
     translation = {...jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>, ...mine};
@@ -271,9 +270,8 @@ void main() {
     for (var b = 1; b <= 5; b++) {
       used.add('hub_q_box_$b');
     }
-    for (var s = 0; s < kQuranMemoSteps.length; s++) {
-      used.addAll(['hub_q_step_$s', 'hub_q_step_${s}_sub']);
-    }
+    // the old first step's words (Listen and read): the listening steps took its place (memo_steps.dart)
+    used.addAll(['hub_q_step_0', 'hub_q_step_0_sub']);
     for (final k in ['missing_word', 'next_ayah', 'order', 'which_surah']) {
       used.addAll(['hub_q_kind_$k', 'hub_q_ask_$k']);
     }

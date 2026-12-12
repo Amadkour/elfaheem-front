@@ -701,6 +701,9 @@ class QuranHubApi {
 
   static QuranSurahIndex? _index;
 
+  /// The index once [surahs] loaded it in this run (null before): a page that must not ask for it reads names here.
+  static QuranSurahIndex? get cachedSurahs => _index;
+
   /// Loaded once per app run (the text never changes while it runs).
   Future<QuranSurahIndex> surahs() async {
     final hit = _index;

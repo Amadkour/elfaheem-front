@@ -16,6 +16,7 @@ import 'package:flutter_education_app/features/hubs/question_report_api.dart';
 import 'package:flutter_education_app/features/hubs/quran_hub.dart';
 import 'package:flutter_education_app/features/hubs/reminders_hub.dart';
 import 'package:flutter_education_app/features/quran/learn/quran_learn_page.dart';
+import 'package:flutter_education_app/features/quran/memo/memo_steps.dart';
 import 'package:flutter_education_app/features/quran/memo/plan_text.dart';
 import 'package:flutter_education_app/features/quran/memo/quran_question_view.dart';
 import 'package:flutter_education_app/features/quran/memo/quran_review_session.dart';
@@ -224,10 +225,10 @@ const _expired = ApiException(statusCode: 422, code: 'quran_test_expired', messa
 
 void main() {
   setUpAll(() {
-    final f = File('docs/hubs/strings/new_u3b.json');
     translation = {
       ...jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>,
-      if (f.existsSync()) ...jsonDecode(f.readAsStringSync()) as Map<String, dynamic>,
+      for (final f in [File('docs/hubs/strings/new_u3b.json'), File('assets/_memo_steps_strings.json')])
+        if (f.existsSync()) ...jsonDecode(f.readAsStringSync()) as Map<String, dynamic>,
     };
   });
   late LocalDb db;
@@ -263,7 +264,7 @@ void main() {
       await expectNoLayoutErrors(t, () => QuranMemoSession(ayat: _today.plans.first.ayat, api: _Hub(), index: _index), scaffold: false);
     });
 
-    testWidgets('four steps, then learned with the refs; a failure keeps the step; the end leads to a test', (t) async {
+    testWidgets('six steps with a reciter, then learned with the refs; a failure keeps the step; the end leads to a test', (t) async {
       final hub = _Hub();
       final plan = _today.plans.first;
       await _pump(t, QuranTodayPage(api: hub));
@@ -271,8 +272,9 @@ void main() {
       for (final a in plan.ayat) {
         expect(_screen(t), contains(a.text), reason: 'the text as sent');
       }
-      for (var s = 0; s < 3; s++) {
-        expect(find.text('hub_q_step_$s'.tr), findsOneWidget);
+      final steps = quranMemoSteps(audio: true);
+      for (final s in steps.take(steps.length - 1)) {
+        expect(find.text(s.title), findsOneWidget);
         await _tap(t, 'v5.path.memorized');
       }
       expect(find.text('hub_q_step_3'.tr), findsOneWidget);

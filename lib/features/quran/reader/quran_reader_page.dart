@@ -29,6 +29,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeIconButton;
 import 'package:flutter_education_app/features/games/bases/stage_kit.dart' show quranFontGate;
@@ -1224,12 +1225,13 @@ class _AudioBar extends StatelessWidget {
     final tone = AppAreaScope.of(context).tone;
     void toggle() => p.playing ? p.pause() : onPlay?.call(p.current ?? 0);
     // the same order in every language (Material: media controls are not mirrored)
+    // the order follows the reading direction: in Arabic the next ayah is on the left
     final transport = Directionality(
-      textDirection: TextDirection.ltr,
+      textDirection: Directionality.of(context),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         AppIconButton(
             key: const ValueKey('quran.read.ayah.prev'),
-            icon: Icons.skip_previous_rounded,
+            icon: DirIcons.skipPrevious,
             tooltip: translate('v5_path_prev'),
             onPressed: () => p.step(-1)),
         const SizedBox(width: AppSpace.xs),
@@ -1260,7 +1262,7 @@ class _AudioBar extends StatelessWidget {
         const SizedBox(width: AppSpace.xs),
         AppIconButton(
             key: const ValueKey('quran.read.ayah.next'),
-            icon: Icons.skip_next_rounded,
+            icon: DirIcons.skipNext,
             tooltip: translate('v5_path_next_ayah'),
             onPressed: () => p.step(1)),
       ]),

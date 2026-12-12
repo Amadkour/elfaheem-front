@@ -157,11 +157,9 @@ QuranProgress demoQuranProgress(QuranMeta meta) => QuranProgress.fromJson({
 Widget _quran({bool empty = false}) => SdArea(
       area: AppArea.quran,
       child: QuranBrowseView(
-        filters: QuranFilters.empty,
-        onFilters: (_) {},
-        items: empty ? const [] : demoQuranTeachers(),
-        total: empty ? 0 : 6,
-        onOpen: (_) {},
+        teachers: empty ? const [] : demoQuranTeachers(),
+        onOpenTeacher: (_) {},
+        onMoreTeachers: () {},
         onProgress: () {},
         progress: demoQuranProgress(demoQuranMeta()),
         daily: demoSlState(),
