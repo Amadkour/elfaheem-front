@@ -587,6 +587,7 @@ def kit_json(_text: str) -> str:
 def kit_dart(text: str) -> str:
     """lib/config/theme/kit_palette_defaults.dart: every `field: Color(0x..)` takes the value at its path in KIT
     (section `brand:` / `status:`, or group `areas: {` + key `'home':`), so a new upstream field or key is followed."""
+    text = text.replace('kKitOneBrandHero = true', 'kKitOneBrandHero = false')   # the design's hero per area (D-2210)
     out, section, group, key = [], None, None, None
     for line in text.split('\n'):
         m = re.match(r'^  (\w+): Kit\w+\($', line)
