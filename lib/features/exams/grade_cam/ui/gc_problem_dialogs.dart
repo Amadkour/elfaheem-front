@@ -196,8 +196,8 @@ class _GcNeedsLookBodyState extends State<GcNeedsLookBody> {
 }
 
 /// Opens [GcNeedsLookBody]; null when the person closed it.
-Future<Map<GcCell, num?>?> showGcNeedsLook(BuildContext context, {required List<GcLookItem> items, required bool halfMarks}) =>
-    showAppSheet<Map<GcCell, num?>>(context, (ctx) => GcNeedsLookBody(items: items, halfMarks: halfMarks, onDone: (m) => Navigator.pop(ctx, m)));
+Future<Map<GcCell, num?>?> showGcNeedsLook(BuildContext context, {required List<GcLookItem> items, required bool halfMarks, GcDiscardRequest? discard}) =>
+    showAppSheet<Map<GcCell, num?>>(context, (ctx) => gcDiscardable(ctx, GcNeedsLookBody(items: items, halfMarks: halfMarks, onDone: (m) => Navigator.pop(ctx, m)), discard));
 
 // ── b. arithmetic error ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -245,9 +245,11 @@ class GcArithErrorBody extends StatelessWidget {
   }
 }
 
-Future<GcArithChoice?> showGcArithError(BuildContext context, {required List<GcArithIssue> issues, List<Uint8List> crops = const []}) =>
+Future<GcArithChoice?> showGcArithError(BuildContext context, {required List<GcArithIssue> issues, List<Uint8List> crops = const [], GcDiscardRequest? discard}) =>
     showAppSheet<GcArithChoice>(
-        context, (ctx) => GcArithErrorBody(issues: issues, crops: crops, onMisread: () => Navigator.pop(ctx, GcArithChoice.misread), onCoverError: () => Navigator.pop(ctx, GcArithChoice.coverError)));
+        context,
+        (ctx) => gcDiscardable(
+            ctx, GcArithErrorBody(issues: issues, crops: crops, onMisread: () => Navigator.pop(ctx, GcArithChoice.misread), onCoverError: () => Navigator.pop(ctx, GcArithChoice.coverError)), discard));
 
 // ── c. the mark differs from the sheet ──────────────────────────────────────────────────────────────────────────
 
@@ -295,8 +297,8 @@ class GcMismatchBody extends StatelessWidget {
   }
 }
 
-Future<GcMismatchChoice?> showGcMismatch(BuildContext context, {required GcMarkDiff diff, Uint8List? crop}) =>
-    showAppSheet<GcMismatchChoice>(context, (ctx) => GcMismatchBody(diff: diff, crop: crop, onChoose: (v) => Navigator.pop(ctx, v)));
+Future<GcMismatchChoice?> showGcMismatch(BuildContext context, {required GcMarkDiff diff, Uint8List? crop, GcDiscardRequest? discard}) =>
+    showAppSheet<GcMismatchChoice>(context, (ctx) => gcDiscardable(ctx, GcMismatchBody(diff: diff, crop: crop, onChoose: (v) => Navigator.pop(ctx, v)), discard));
 
 // ── d. the code is not in the sheet ─────────────────────────────────────────────────────────────────────────────
 
@@ -345,8 +347,8 @@ class GcCodeNotFoundBody extends StatelessWidget {
   }
 }
 
-Future<GcCodeChoice?> showGcCodeNotFound(BuildContext context, {required String code, Uint8List? crop, List<String> suggestions = const []}) =>
-    showAppSheet<GcCodeChoice>(context, (ctx) => GcCodeNotFoundBody(code: code, crop: crop, suggestions: suggestions, onChoose: (v) => Navigator.pop(ctx, v)));
+Future<GcCodeChoice?> showGcCodeNotFound(BuildContext context, {required String code, Uint8List? crop, List<String> suggestions = const [], GcDiscardRequest? discard}) =>
+    showAppSheet<GcCodeChoice>(context, (ctx) => gcDiscardable(ctx, GcCodeNotFoundBody(code: code, crop: crop, suggestions: suggestions, onChoose: (v) => Navigator.pop(ctx, v)), discard));
 
 // ── e. duplicate ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -382,5 +384,5 @@ class GcDuplicateBody extends StatelessWidget {
   }
 }
 
-Future<GcDuplicateChoice?> showGcDuplicate(BuildContext context, {required String seat, required int earlierSeq}) =>
-    showAppSheet<GcDuplicateChoice>(context, (ctx) => GcDuplicateBody(seat: seat, earlierSeq: earlierSeq, onChoose: (v) => Navigator.pop(ctx, v)));
+Future<GcDuplicateChoice?> showGcDuplicate(BuildContext context, {required String seat, required int earlierSeq, GcDiscardRequest? discard}) =>
+    showAppSheet<GcDuplicateChoice>(context, (ctx) => gcDiscardable(ctx, GcDuplicateBody(seat: seat, earlierSeq: earlierSeq, onChoose: (v) => Navigator.pop(ctx, v)), discard));

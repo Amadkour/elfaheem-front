@@ -52,6 +52,11 @@ abstract class GcVision {
   Future<GcVisionResult> process(GrayImage full);
 }
 
+/// A vision that holds a worker (an isolate): closed when a scanning session ends; the next cover starts it again.
+abstract class GcClosableVision {
+  void close();
+}
+
 /// The real thing: the cover's table found on the full frame, then one crop per cell.
 class GcRealVision implements GcVision {
   const GcRealVision();

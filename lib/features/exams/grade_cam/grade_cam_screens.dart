@@ -121,8 +121,8 @@ class _GcSeatSheetState extends State<GcSeatSheet> {
   }
 }
 
-Future<String?> showGcSeatLook(BuildContext context, {String? seatText, Uint8List? crop}) =>
-    showAppSheet<String>(context, (ctx) => GcSeatSheet(seatText: seatText, crop: crop, onSubmit: (v) => Navigator.pop(ctx, v)));
+Future<String?> showGcSeatLook(BuildContext context, {String? seatText, Uint8List? crop, GcDiscardRequest? discard}) =>
+    showAppSheet<String>(context, (ctx) => gcDiscardable(ctx, GcSeatSheet(seatText: seatText, crop: crop, onSubmit: (v) => Navigator.pop(ctx, v)), discard));
 
 // ============================================================================================== the camera view
 
@@ -168,6 +168,9 @@ class GcCameraView extends StatefulWidget {
 class _GcCameraViewState extends State<GcCameraView> {
   bool _asking = false;
 
+  /// The sheet was put away (back / tap outside / swipe): the cover stays pending and a bar offers to reopen it.
+  bool _dismissed = false;
+
   GcController get _c => widget.controller;
 
   @override
@@ -200,7 +203,8 @@ class _GcCameraViewState extends State<GcCameraView> {
       _c.focusCoverId = null;
       widget.onOpenCover?.call(focus);
     }
-    if (!_asking && _c.pendingProblem != null) {
+    if (_c.pendingProblem == null) _dismissed = false;
+    if (!_asking && !_dismissed && _c.pendingProblem != null) {
       _asking = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _drain());
     }
@@ -209,33 +213,42 @@ class _GcCameraViewState extends State<GcCameraView> {
   /// Shows one sheet after another until no problem is waiting.
   Future<void> _drain() async {
     try {
-      while (mounted && _c.pendingProblem != null) {
-        await _ask(_c.pendingProblem!);
+      while (mounted && !_dismissed && _c.pendingProblem != null) {
+        if (!await _ask(_c.pendingProblem!)) break;
       }
     } finally {
       _asking = false;
+      if (mounted) setState(() {});
     }
   }
 
-  Future<void> _ask(GcProblem p) async {
+  void _reopen() {
+    setState(() => _dismissed = false);
+    _changed();
+  }
+
+  /// Shows the sheet for [p]. False = stop asking (the sheet was put away: the cover stays pending).
+  Future<bool> _ask(GcProblem p) async {
     final c = _c;
+    final dis = GcDiscardRequest();
     GcResolution? r;
     switch (p.kind) {
       case GcProblemKind.seatLook:
-        final v = await showGcSeatLook(context, seatText: p.seatText, crop: p.seatCrop);
+        final v = await showGcSeatLook(context, seatText: p.seatText, crop: p.seatCrop, discard: dis);
         if (v != null) r = GcResolution.seat(v);
       case GcProblemKind.needsLook:
         final m = await showGcNeedsLook(
           context,
           halfMarks: c.setup.halfMarks,
+          discard: dis,
           items: [for (final l in p.looks) GcLookItem(cell: l.cell, crop: l.crop, cands: l.cands, initial: l.initial, maxValue: l.maxValue)],
         );
         if (m != null) r = GcResolution.cells(m);
       case GcProblemKind.arithError:
-        final ch = await showGcArithError(context, issues: p.issues, crops: p.issueCrops);
+        final ch = await showGcArithError(context, issues: p.issues, crops: p.issueCrops, discard: dis);
         if (ch != null) r = GcResolution(ch == GcArithChoice.misread ? GcChoice.misread : GcChoice.realError);
       case GcProblemKind.mismatch:
-        final ch = await showGcMismatch(context, diff: p.diff!, crop: p.diffCrop);
+        final ch = await showGcMismatch(context, diff: p.diff!, crop: p.diffCrop, discard: dis);
         if (ch != null) {
           r = GcResolution(switch (ch) {
             GcMismatchChoice.useSheet => GcChoice.keepSheet,
@@ -244,7 +257,7 @@ class _GcCameraViewState extends State<GcCameraView> {
           });
         }
       case GcProblemKind.notInSheet:
-        final ch = await showGcCodeNotFound(context, code: p.seatText ?? '', crop: p.seatCrop, suggestions: p.suggestions);
+        final ch = await showGcCodeNotFound(context, code: p.seatText ?? '', crop: p.seatCrop, suggestions: p.suggestions, discard: dis);
         if (ch != null) {
           r = switch (ch.action) {
             GcCodeAction.use => GcResolution.useCode(ch.code ?? ''),
@@ -253,7 +266,7 @@ class _GcCameraViewState extends State<GcCameraView> {
           };
         }
       case GcProblemKind.duplicate:
-        final ch = await showGcDuplicate(context, seat: p.seatText ?? '', earlierSeq: p.earlierSeq ?? 0);
+        final ch = await showGcDuplicate(context, seat: p.seatText ?? '', earlierSeq: p.earlierSeq ?? 0, discard: dis);
         if (ch != null) {
           r = GcResolution(switch (ch) {
             GcDuplicateChoice.openEarlier => GcChoice.openEarlier,
@@ -262,19 +275,32 @@ class _GcCameraViewState extends State<GcCameraView> {
           });
         }
     }
-    if (!mounted) return;
-    if (r == null) {
-      c.discard();
-    } else {
+    if (!mounted) return false;
+    if (r != null) {
       await c.resolve(r);
+      return true;
     }
+    if (dis.requested) {
+      // the person said the photo was wrong: only after a confirm is the scan dropped
+      final ok = await appConfirm(context, message: t('تجاهل هذه الصورة؟ ستحتاج إلى تصوير الورقة مرة أخرى.', 'Discard this scan? You will need to photograph the cover again.'), danger: true, confirmLabel: t('تجاهل', 'Discard'));
+      if (!mounted) return false;
+      if (ok) {
+        c.discard();
+        return true;
+      }
+      return true; // kept: the sheet opens again
+    }
+    // back / tap outside / swipe: never a choice. The problem stays pending and the gate stays held.
+    _dismissed = true;
+    return false;
   }
 
   @override
   Widget build(BuildContext context) {
     final c = _c, s = c.session;
     final last = c.lastCover;
-    return GcCameraChrome(
+    final waiting = c.pendingProblem != null && _dismissed && !_asking;
+    final chrome = GcCameraChrome(
       preview: widget.preview,
       subject: s.title.isEmpty ? gcModeLabel(s.mode) : s.title,
       covers: s.total,
@@ -296,6 +322,11 @@ class _GcCameraViewState extends State<GcCameraView> {
       onOpenLast: last == null || widget.onOpenCover == null ? null : () => widget.onOpenCover!(last.id),
       onExit: widget.onExit,
     );
+    if (!waiting) return chrome;
+    return Stack(fit: StackFit.expand, children: [
+      chrome,
+      SafeArea(child: Align(alignment: Alignment.topCenter, child: Padding(padding: const EdgeInsets.only(top: AppTouch.min + AppTouch.min + AppSpace.md), child: GcWaitingBar(onTap: _reopen)))),
+    ]);
   }
 }
 

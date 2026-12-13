@@ -188,3 +188,68 @@ class _Key extends StatelessWidget {
     );
   }
 }
+
+// ── a problem sheet that can be put away, and the bar that brings it back ────────────────────────────────────────
+
+/// Set by the sheet's "Discard this scan" button: the sheet then closes with no answer, and the caller knows the
+/// person chose to throw the scan away (as opposed to a back press / tap outside / swipe, which never do).
+class GcDiscardRequest {
+  bool requested = false;
+}
+
+/// [body] with a quiet secondary "Discard this scan" under it (only when [req] is given).
+Widget gcDiscardable(BuildContext ctx, Widget body, GcDiscardRequest? req) {
+  if (req == null) return body;
+  return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Flexible(child: body),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.sm),
+      child: AppButton.secondary(
+        key: const ValueKey('gc.discard'),
+        label: t('تجاهل هذه الصورة', 'Discard this scan'),
+        icon: Icons.delete_outline_rounded,
+        expand: true,
+        onPressed: () {
+          req.requested = true;
+          Navigator.pop(ctx);
+        },
+      ),
+    ),
+  ]);
+}
+
+/// "1 cover waiting for you": drawn while a problem sheet was put away and the cover is still held. Tap = reopen.
+class GcWaitingBar extends StatelessWidget {
+  const GcWaitingBar({super.key, required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final label = t('ورقة واحدة تنتظرك', '1 cover waiting for you');
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: c.warning,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: InkWell(
+          key: const ValueKey('gc.waiting'),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.pending_actions_rounded, size: AppIconSize.md, color: c.onHero),
+                AppSpace.gapXs,
+                Flexible(child: Text(label, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700))),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

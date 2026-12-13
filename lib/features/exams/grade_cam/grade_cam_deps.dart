@@ -18,6 +18,7 @@ import 'grade_cam_api.dart';
 import 'grade_cam_feedback.dart';
 import 'grade_cam_frames.dart';
 import 'grade_cam_reader.dart';
+import 'grade_cam_vision_isolate_stub.dart' if (dart.library.io) 'grade_cam_vision_isolate.dart';
 import 'grade_cam_session.dart';
 import 'grade_cam_store_file.dart';
 import 'vision/capture_gate.dart';
@@ -48,7 +49,7 @@ class GradeCamDeps {
         repo = repo ?? gcDefaultRepo,
         camera = camera ?? createOmrCamera,
         frames = frames ?? GcOmrFrames.new,
-        vision = vision ?? const GcRealVision(),
+        vision = vision ?? createGcWorkerVision(),
         reader = reader ?? createGcCellReader,
         feedback = feedback ?? GcSystemFeedback.new,
         sync = sync ?? GcApiSync.new,

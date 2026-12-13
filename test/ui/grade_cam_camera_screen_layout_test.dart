@@ -4,6 +4,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/exams/grade_cam/grade_cam_controller.dart';
 import 'package:flutter_education_app/features/exams/grade_cam/grade_cam_feedback.dart';
 import 'package:flutter_education_app/features/exams/grade_cam/grade_cam_frames.dart';
@@ -78,5 +79,55 @@ void main() {
       await c.captureNow();
     });
     expect(c.pendingProblem?.kind, GcProblemKind.needsLook);
+  });
+
+  testWidgets('putting a problem sheet away never drops the scan: a bar waits, reopens it, and only "Discard this scan" drops it', (tester) async {
+    AppConfig.lang = 'en';
+    final c = _controller();
+    addTearDown(c.dispose);
+    final reading = gcSureReading(_setup, const GcValues(questions: [10, 10, 10], written: 30, coursework: 20, totalTable: 50, totalBox: 50), seat: '1001');
+    reading.cells[const GcCell(GcField.written)] = const GcCellRead([]);
+    (c.reader as FakeGcCellReader).push(reading);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 900);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(layoutHost(_view(c), scaffold: false));
+    await c.captureNow();
+    await tester.pumpAndSettle();
+    expect(c.pendingProblem?.kind, GcProblemKind.needsLook);
+    expect(find.byKey(const ValueKey('gc.discard')), findsOneWidget);
+
+    // tap outside the sheet: it closes, the cover stays pending, the gate stays held, the bar shows
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('gc.discard')), findsNothing);
+    expect(c.pendingProblem?.kind, GcProblemKind.needsLook);
+    expect(c.gate.waitingForChange, isTrue);
+    expect(find.byKey(const ValueKey('gc.waiting')), findsOneWidget);
+    expect(c.session.covers, isEmpty);
+
+    // the bar reopens the same sheet
+    await tester.tap(find.byKey(const ValueKey('gc.waiting')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('gc.discard')), findsOneWidget);
+    expect(find.byKey(const ValueKey('gc.waiting')), findsNothing);
+
+    // "Discard this scan" asks first: Cancel keeps it
+    await tester.tap(find.byKey(const ValueKey('gc.discard')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(2, 2)); // Cancel / tapping outside the confirm both keep the scan
+    await tester.pumpAndSettle();
+    expect(c.pendingProblem, isNotNull);
+    expect(find.byKey(const ValueKey('gc.discard')), findsOneWidget, reason: 'the sheet opened again');
+
+    // Confirm drops it and re-arms the gate
+    await tester.tap(find.byKey(const ValueKey('gc.discard')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(c.pendingProblem, isNull);
+    expect(c.gate.waitingForChange, isFalse);
+    expect(find.byKey(const ValueKey('gc.waiting')), findsNothing);
+    expect(c.session.covers, isEmpty);
   });
 }

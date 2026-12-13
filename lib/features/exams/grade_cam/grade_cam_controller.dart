@@ -686,7 +686,8 @@ class GcController extends ChangeNotifier {
     await _advance(w);
   }
 
-  /// The person closed the sheet without an answer: this scan is dropped and the cover may be captured again.
+  /// The person explicitly chose "Discard this scan" (after a confirm): the held cover is dropped and may be captured
+  /// again. A sheet that is only put away (back / tap outside) must NOT call this: the problem stays pending.
   void discard() {
     final w = _work;
     pendingProblem = null;
@@ -832,20 +833,58 @@ class GcController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A cell edited on the cover's page. The arithmetic is checked again: a cover that now adds up is `corrected`, one
-  /// that no longer does is a `coverError`.
+  /// The sheet row's marks for [c], with the values the person already chose to write into the sheet for this cover
+  /// ("use the cover's value") laid over them: those count as the sheet's now.
+  Map<GcMark, Object?> _sheetMarksFor(GcCover c) {
+    final marks = Map<GcMark, Object?>.of(sheet!.marksOf(c.sheetRow!));
+    final edits = session.sheetState?['edits'];
+    if (edits is List) {
+      for (final e in edits) {
+        if (e is! Map || e['cover'] != c.id || e['reason'] != 'apply_cover') continue;
+        for (final m in GcMark.values) {
+          if (m.name == e['field']) marks[m] = e['value'];
+        }
+      }
+    }
+    return marks;
+  }
+
+  /// A cell edited on the cover's page (covers list / cover detail). The same two checks scanning makes run again:
+  /// the cover's arithmetic, and (review, a matched sheet row) the marks against the sheet. There is no sheet to ask
+  /// from here, so the outcome is a status, never a problem sheet:
+  ///   arithmetic does not add up  -> `coverError` (same as "error on the cover")
+  ///   adds up but differs from the sheet -> `needsCorrection` (same as "keep the sheet"; the reason lists the marks)
+  ///   adds up and matches (or no sheet) -> a cover that was `coverError` / `pending` / a sheet mismatch becomes
+  ///   `corrected`; a clean / corrected one stays.
+  /// A cover the person ignored / added / marked duplicate keeps its status.
   void editCell(String coverId, GcCell cell, num? value) {
     final c = session.coverById(coverId);
     if (c == null) return;
     var ops = 1;
     session.updateCoverValues(coverId, cell.key, value);
-    final issues = gcCheckValues(setup, session.coverById(coverId)!.values!);
-    final st = session.coverById(coverId)!.status;
+    final now = session.coverById(coverId)!;
+    final issues = gcCheckValues(setup, now.values!);
+    final diffs = mode == GcMode.review && sheet != null && now.sheetRow != null
+        ? gcCompareWithSheet(now.values!, _sheetMarksFor(now))
+        : const <GcMarkDiff>[];
+    final st = now.status;
+    final wasMismatch = st == GcCoverStatus.needsCorrection && (now.reason ?? '').contains('mismatch:');
     GcCoverStatus? next;
-    if (issues.isEmpty && (st == GcCoverStatus.coverError || st == GcCoverStatus.pending)) next = GcCoverStatus.corrected;
-    if (issues.isNotEmpty && (st == GcCoverStatus.clean || st == GcCoverStatus.corrected)) next = GcCoverStatus.coverError;
+    String? reason;
+    const editable = {GcCoverStatus.clean, GcCoverStatus.corrected, GcCoverStatus.needsCorrection, GcCoverStatus.coverError, GcCoverStatus.pending};
+    if (editable.contains(st)) {
+      if (issues.isNotEmpty) {
+        if (st != GcCoverStatus.coverError) next = GcCoverStatus.coverError;
+        reason = 'arith:${[for (final i in issues) i.check.name].join(',')}';
+      } else if (diffs.isNotEmpty) {
+        reason = 'mismatch:${[for (final d in diffs) d.mark.name].join(',')}';
+        if (st != GcCoverStatus.needsCorrection || now.reason != reason) next = GcCoverStatus.needsCorrection;
+      } else if (st == GcCoverStatus.coverError || st == GcCoverStatus.pending || wasMismatch) {
+        next = GcCoverStatus.corrected;
+      }
+    }
     if (next != null) {
-      session.setStatus(coverId, next, reason: issues.isEmpty ? null : 'arith:${[for (final i in issues) i.check.name].join(',')}');
+      session.setStatus(coverId, next, reason: reason);
       ops++;
     }
     _actions.add(ops);
@@ -906,6 +945,8 @@ class GcController extends ChangeNotifier {
     _syncTimer?.cancel();
     reader.dispose();
     feedback.dispose();
+    final v = vision;
+    if (v is GcClosableVision) (v as GcClosableVision).close();
     super.dispose();
   }
 }

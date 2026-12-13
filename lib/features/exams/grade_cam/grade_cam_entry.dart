@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'grade_cam_api.dart';
@@ -65,7 +67,7 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
   }
 
   Future<void> _load() async {
-    final a = _access ?? await _deps.access();
+    final a = _access ?? await _resolveAccess();
     if (!mounted) return;
     if (!a.allowed) {
       setState(() => _access = a);
@@ -82,6 +84,22 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
       _access = a;
       _sessions = [for (final s in all) if (s.mode == _mode) s];
     });
+  }
+
+  /// The server's answer, or - when it cannot be reached - the offline rule: never a student, and only if the last
+  /// answer for this user was "allowed" (no earlier answer: allowed with a small note). A real answer is cached.
+  Future<GcAccessResult> _resolveAccess() async {
+    String? role;
+    var userId = '';
+    try {
+      final u = Provider.of<MyAuthProvider>(context, listen: false).currentUser;
+      role = u?.role;
+      userId = u == null ? '' : '${u.id}';
+    } catch (_) {}
+    final r = await _deps.access();
+    if (r.offline) return gcAccessWhenOffline(role: role, userId: userId);
+    await gcCacheAccess(userId, r);
+    return r;
   }
 
   GcSessionSummary _summary(GcSession s) => GcSessionSummary(
@@ -125,6 +143,15 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
       final unfinished = list.where((s) => !s.finished).firstOrNull;
       final past = [for (final s in list) if (s != unfinished) s].take(20);
       body = Column(children: [
+        if (a.offlineNote)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+            child: Text(
+              t('أنت غير متصل: لم نتحقق من صلاحيتك بعد.', 'You are offline: your access has not been checked yet.'),
+              key: const ValueKey('gc.home.offlinenote'),
+              style: AppType.meta(context).copyWith(color: context.colors.textMedium),
+            ),
+          ),
         if (kIsWeb)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.xs),

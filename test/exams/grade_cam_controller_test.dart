@@ -22,6 +22,7 @@ import 'package:flutter_education_app/features/exams/grade_cam/vision/cell_crops
 import 'package:flutter_education_app/features/exams/grade_cam/vision/cover_template.dart';
 import 'package:flutter_education_app/features/exams/grade_cam/vision/gray_image.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ui/layout_harness.dart';
 
@@ -410,6 +411,51 @@ void main() {
       expect(r.session.covers, isEmpty);
     });
 
+    test('review: an edit that adds up but differs from the sheet row is needsCorrection; putting it back is corrected', () async {
+      final r = await _Rig.make(mode: GcMode.review, sheet: _sheet());
+      r.read(_vals(), seat: '1001'); // the sheet row: written 30, coursework 20, total 50
+      await r.scan();
+      expect(r.last.status, GcCoverStatus.clean);
+      final id = r.last.id;
+      final c = r.controller;
+      c.editCell(id, const GcCell(GcField.question, 2), 8);
+      expect(r.session.coverById(id)!.status, GcCoverStatus.coverError, reason: 'the questions no longer add up');
+      c.editCell(id, const GcCell(GcField.written), 28);
+      c.editCell(id, const GcCell(GcField.totalTable), 48);
+      c.editCell(id, const GcCell(GcField.totalBox), 48);
+      final x = r.session.coverById(id)!;
+      expect(gcCheckValues(_setup, x.values!), isEmpty, reason: 'it adds up now');
+      expect(x.status, GcCoverStatus.needsCorrection, reason: 'but the sheet says 30 / 50');
+      expect(x.reason, contains('mismatch:written'));
+      expect(r.controller.pendingProblem, isNull, reason: 'no sheet opens from the list');
+      // back to what the sheet says
+      c.editCell(id, const GcCell(GcField.question, 2), 10);
+      c.editCell(id, const GcCell(GcField.written), 30);
+      c.editCell(id, const GcCell(GcField.totalTable), 50);
+      c.editCell(id, const GcCell(GcField.totalBox), 50);
+      expect(r.session.coverById(id)!.status, GcCoverStatus.corrected);
+    });
+
+    test('review: a value the person applied to the sheet is the sheet\'s value for later edits', () async {
+      final r = await _Rig.make(mode: GcMode.review, sheet: _sheet());
+      r.read(_vals(), seat: '1003'); // the sheet says written 28, total 48; the cover says 30 / 50
+      await r.scan();
+      await r.controller.resolve(const GcResolution(GcChoice.applyCover));
+      await r.controller.resolve(const GcResolution(GcChoice.applyCover));
+      final id = r.last.id;
+      expect(r.last.status, GcCoverStatus.corrected);
+      r.controller.editCell(id, const GcCell(GcField.coursework), 20); // same value, still matches what was applied
+      expect(r.session.coverById(id)!.status, GcCoverStatus.corrected);
+    });
+
+    test('entry mode: an edit never compares with a sheet', () async {
+      final r = await _Rig.make();
+      r.read(_vals(), seat: '1001');
+      await r.scan();
+      r.controller.editCell(r.last.id, const GcCell(GcField.coursework), 20);
+      expect(r.last.status, GcCoverStatus.clean);
+    });
+
     test('a crash mid-session: the saved session reopens with the same counts, covers and sheet edits', () async {
       final r = await _Rig.make(mode: GcMode.review, sheet: _sheet());
       r.read(_vals(), seat: '1001');
@@ -453,6 +499,57 @@ void main() {
   });
 
   group('access', () {
+    group('offline', () {
+      setUp(() => SharedPreferences.setMockInitialValues({}));
+
+      test('a student is refused offline in every case, even with an earlier "allowed"', () async {
+        await gcCacheAccess('7', GcAccessResult.yes);
+        final r = await gcAccessWhenOffline(role: 'student', userId: '7');
+        expect(r.allowed, isFalse);
+        expect(r.reason, 'students_not_allowed');
+        expect((await gcAccessWhenOffline(role: null, userId: '')).allowed, isFalse);
+      });
+
+      test('a teacher is allowed offline when the last answer was allowed', () async {
+        await gcCacheAccess('7', GcAccessResult.yes);
+        final r = await gcAccessWhenOffline(role: 'teacher', userId: '7');
+        expect(r.allowed, isTrue);
+        expect(r.offlineNote, isFalse);
+      });
+
+      test('a teacher is refused offline when the last answer was "switched off"', () async {
+        await gcCacheAccess('7', const GcAccessResult(false, 'feature_disabled'));
+        final r = await gcAccessWhenOffline(role: 'teacher', userId: '7');
+        expect(r.allowed, isFalse);
+        expect(r.reason, 'feature_disabled');
+      });
+
+      test('no earlier answer: a non-student is allowed with the offline note; the answer is per user', () async {
+        final r = await gcAccessWhenOffline(role: 'admin', userId: '9');
+        expect(r.allowed, isTrue);
+        expect(r.offlineNote, isTrue);
+        await gcCacheAccess('7', const GcAccessResult(false, 'feature_disabled'));
+        expect((await gcAccessWhenOffline(role: 'teacher', userId: '9')).allowed, isTrue);
+      });
+
+      test('an offline placeholder is never cached', () async {
+        await gcCacheAccess('7', const GcAccessResult(true, null, true));
+        expect(await gcCachedAccess('7'), isNull);
+        await gcCacheAccess('7', GcAccessResult.yes);
+        final c = await gcCachedAccess('7');
+        expect(c!.allowed, isTrue);
+        expect(c.at, isNotNull);
+      });
+
+      testWidgets('the entry screen offline with no signed-in teacher is refused (never fails open)', (tester) async {
+        final deps = GradeCamDeps(access: () async => const GcAccessResult(true, null, true), repo: () async => GcSessionRepo(MemoryGcStore()));
+        await tester.pumpWidget(layoutHost(GradeCamEntryScreen(mode: GcEntryMode.entry, deps: deps), scaffold: false));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byKey(const ValueKey('gc.home.start')), findsNothing);
+        expect(find.text(gradeCamDeniedText('students_not_allowed')), findsOneWidget);
+      });
+    });
+
     testWidgets('a refused account sees the reason and the camera is never created', (tester) async {
       var cameras = 0;
       var repos = 0;
