@@ -6,7 +6,7 @@
 //   MaterialOptionsSheet   what it opens: the material on top (type tile, name, facts), then the grouped options —
 //                          Open in Studio (videos) · Edit details · Share lesson link — and Delete apart, in red
 //   MaterialOption         one row of it (icon, label, hint)
-//   MaterialIndexBadge     the "01" on the corner of the type tile
+//   MaterialIndexBadge     the video number ("1", "١") on the corner of the type tile
 //
 // Plain values only (no provider, no API): test/ui/material_tile_layout_test.dart pumps them at every size.
 import 'package:flutter/material.dart';
@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/sessions/material/video_numbers.dart' show videoNumberLabel;
 
 /// Each fact in its own direction isolate: "152.4 MB" and "1:02:33" stay whole inside an Arabic line.
 List<String> _isolated(List<String> facts) => [for (final f in facts) '${String.fromCharCode(0x2068)}$f${String.fromCharCode(0x2069)}'];
@@ -83,7 +84,7 @@ class MaterialIndexBadge extends StatelessWidget {
         border: Border.all(color: c.divider, width: AppBorder.hairline),
       ),
       child: Text(
-        index.toString().padLeft(2, '0'),
+        videoNumberLabel(index),
         textAlign: TextAlign.center,
         textDirection: TextDirection.ltr,
         style: AppType.overline(context).copyWith(height: 1.2, color: c.textDark, fontFeatures: const [FontFeature.tabularFigures()]),

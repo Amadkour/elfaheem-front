@@ -22,6 +22,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_motion_kit.dart';
+import 'package:flutter_education_app/features/sessions/material/video_numbers.dart' show videoNumberLabel;
 import 'package:flutter_education_app/features/sessions/material/video_thumbnail.dart' show VideoThumbImage;
 
 /// What a file is, for its colour and icon.
@@ -44,7 +45,10 @@ String lessonMinutes(int n) => appDigits(countText(n,
 // ─────────────────────────────────────────────────────────────────────────────
 
 class LessonVideoData {
-  const LessonVideoData({this.minutes, this.stoppedAt, this.progress, this.onPlay, this.title, this.thumbnailUrl});
+  const LessonVideoData({this.minutes, this.stoppedAt, this.progress, this.onPlay, this.title, this.thumbnailUrl, this.number});
+
+  /// The video's number in its module (1, 2, 3), drawn before the title (null: none).
+  final int? number;
 
   /// The video image (D-1960): drawn in place of the play disc, the play mark on it.
   final String? thumbnailUrl;
@@ -113,8 +117,16 @@ class LessonVideoCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(data.title ?? 'sb_learn_video_title'.tr,
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+        Row(children: [
+          if (data.number != null) ...[
+            _NumberDot(number: data.number!, fill: c.onHero, ink: set.ink),
+            AppSpace.gapSm,
+          ],
+          Expanded(
+            child: Text(data.title ?? 'sb_learn_video_title'.tr,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+          ),
+        ]),
         if (meta.isNotEmpty)
           Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
         if (data.progress != null) ...[
@@ -203,6 +215,30 @@ class LessonVideoCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The round number of a video (1, 2, 3 in the person's digits).
+class _NumberDot extends StatelessWidget {
+  const _NumberDot({required this.number, required this.fill, required this.ink});
+
+  final int number;
+  final Color fill;
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'c2_video_n'.tr.replaceAll('{n}', videoNumberLabel(number)),
+        excludeSemantics: true,
+        child: Container(
+          constraints: const BoxConstraints(minWidth: AppSpace.xl, minHeight: AppSpace.xl),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          child: Text(videoNumberLabel(number),
+              textDirection: TextDirection.ltr,
+              style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
+        ),
+      );
 }
 
 class _WhitePill extends StatelessWidget {
@@ -296,6 +332,72 @@ IconData lessonFileIcon(LessonFileKind k) => switch (k) {
       LessonFileKind.recording => Icons.fiber_manual_record_rounded,
       LessonFileKind.cards => Icons.style_outlined,
     };
+
+/// One more video of the module, a numbered row under the large card.
+class LessonVideoRowData {
+  const LessonVideoRowData({required this.number, required this.title, this.meta, this.done = false, this.onTap});
+
+  final int number;
+  final String title;
+  final String? meta;
+  final bool done;
+  final VoidCallback? onTap;
+}
+
+class LessonVideoRow extends StatelessWidget {
+  const LessonVideoRow({super.key, required this.data});
+
+  final LessonVideoRowData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final kit = c.kit;
+    final tone = kit.accent(AppAccent.sky);
+    return Semantics(
+      button: data.onTap != null,
+      child: Material(
+        color: kit.well,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: data.onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: AppTouch.primary),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              border: Border.all(color: kit.line, width: AppBorder.strong),
+            ),
+            child: Row(children: [
+              _NumberDot(number: data.number, fill: tone.tint, ink: tone.ink),
+              AppSpace.gapSm,
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(data.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+                  if (data.meta != null && data.meta!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpace.xxs),
+                      child: Text(data.meta!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                    ),
+                ]),
+              ),
+              if (data.done) ...[
+                AppSpace.gapSm,
+                Container(
+                  width: AppIconSize.lg,
+                  height: AppIconSize.lg,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: kit.ok.color),
+                  child: Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero, semanticLabel: 'completed'.tr),
+                ),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class LessonMaterialTile extends StatelessWidget {
   const LessonMaterialTile({super.key, required this.data});
@@ -567,9 +669,12 @@ class _Tag extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class LessonMaterialView extends StatelessWidget {
-  const LessonMaterialView({super.key, this.video, this.files = const [], this.quiz, this.empty, this.footer});
+  const LessonMaterialView({super.key, this.video, this.videos = const [], this.files = const [], this.quiz, this.empty, this.footer});
 
   final LessonVideoData? video;
+
+  /// The module's other videos, numbered, between the large card and the files.
+  final List<LessonVideoRowData> videos;
   final List<LessonFileData> files;
   final LessonQuizData? quiz;
 
@@ -589,7 +694,12 @@ class LessonMaterialView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (video != null) AppFlipIn(group: 'lesson.material', child: LessonVideoCard(data: video!)),
-              if (video != null && files.isNotEmpty) AppSpace.gapMd,
+              if (video != null && (videos.isNotEmpty || files.isNotEmpty)) AppSpace.gapMd,
+              for (final (k, v) in videos.indexed) ...[
+                if (k > 0) AppSpace.gapSm,
+                AppFlipIn(index: k + 1, group: 'lesson.material', child: LessonVideoRow(key: ValueKey('lesson.video.row.${v.number}'), data: v)),
+              ],
+              if (videos.isNotEmpty && files.isNotEmpty) AppSpace.gapMd,
               if (files.isNotEmpty)
                 LayoutBuilder(builder: (context, box) {
                   final cols = box.maxWidth >= Breakpoints.desktop * 0.6 ? 3 : 2;
@@ -616,7 +726,7 @@ class LessonMaterialView extends StatelessWidget {
                     for (final (k, r) in rows.indexed) ...[if (k > 0) AppSpace.gapSm, r],
                   ]);
                 }),
-              if (video == null && files.isEmpty) ?empty,
+              if (video == null && videos.isEmpty && files.isEmpty) ?empty,
               if (footer != null) ...[AppSpace.gapSm, footer!],
             ],
           ),
