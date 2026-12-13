@@ -134,6 +134,8 @@ class GcThresholds {
     this.jointMargin = 3.0,
     this.seatMin = 0.97,
     this.pitfallRunnerUp = 0.05,
+    this.plausibleMin = 0.05,
+    this.seatNeighbourMin = 0.995,
     this.beam = 64,
   });
 
@@ -148,6 +150,13 @@ class GcThresholds {
 
   /// A known look-alike runner-up at or above this share of the cell is a pitfall (see [gcPitfallPairs]).
   final double pitfallRunnerUp;
+
+  /// A candidate at or above this share of its cell is plausible: a second reading made only of plausible candidates
+  /// that also adds up sends the cover to a person whatever the margin.
+  final double plausibleMin;
+
+  /// Review mode: a seat digit where the reading differs from another sheet code must be at least this sure.
+  final double seatNeighbourMin;
 
   /// Assignments kept per partial sum while decoding the questions.
   final int beam;
@@ -375,6 +384,54 @@ GcCellRead gcMergeRead(GcCellRead r) {
   return GcCellRead(merged);
 }
 
+/// Whether a reading other than [best] adds up using only candidates at or above [minP] in every cell. Exact (no
+/// beam): per partial sum of the questions it keeps only two flags, "reachable with best's questions" and "reachable
+/// with other questions".
+bool _plausibleAlternative(GcSetup s, Map<GcCell, List<GcCand>> cand, GcValues best, double minP) {
+  int u(num? v) => gcUnits(v ?? 0) ?? 0;
+  bool same(num? a, num? b) => a == null || b == null ? a == b : gcUnits(a) == gcUnits(b);
+  List<GcCand> ok(GcCell c) => cand[c]!.where((k) => k.p >= minP).toList();
+
+  // sum -> (sameAsBest, different)
+  var reach = <int, (bool, bool)>{0: (true, false)};
+  for (var i = 0; i < s.questions; i++) {
+    final cell = GcCell(GcField.question, i);
+    final next = <int, (bool, bool)>{};
+    for (final e in reach.entries) {
+      for (final k in ok(cell)) {
+        final ns = e.key + u(k.value);
+        final isBest = same(k.value, best.questions[i]);
+        final prev = next[ns] ?? (false, false);
+        next[ns] = (prev.$1 || (e.value.$1 && isBest), prev.$2 || e.value.$2 || (e.value.$1 && !isBest));
+      }
+    }
+    reach = next;
+  }
+  final pK = s.practical ? ok(const GcCell(GcField.practical)) : const [GcCand(0, 1)];
+  for (final w in ok(const GcCell(GcField.written))) {
+    final r = reach[u(w.value)];
+    if (r == null) continue;
+    for (final c in ok(const GcCell(GcField.coursework))) {
+      for (final p in pK) {
+        final tU = u(w.value) + u(c.value) + u(p.value);
+        for (final t in ok(const GcCell(GcField.totalTable))) {
+          if (u(t.value) != tU || t.value == null) continue;
+          for (final b in ok(const GcCell(GcField.totalBox))) {
+            if (b.value != null && u(b.value) != tU) continue;
+            final restSame = same(w.value, best.written) &&
+                same(c.value, best.coursework) &&
+                (!s.practical || same(p.value, best.practical)) &&
+                same(t.value, best.totalTable) &&
+                same(b.value, best.totalBox);
+            if (r.$2 || (r.$1 && !restSame)) return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
+}
+
 class _Assign {
   _Assign(this.score, this.picks);
   final double score; // sum of ln p
@@ -426,6 +483,7 @@ GcDecision gcDecide(GcSetup s, Map<GcCell, GcCellRead> reads, {bool seatOk = tru
 
   // 1. The questions: beam DP, map partial sum (half-units) -> best few assignments.
   var bySum = <int, List<_Assign>>{0: [_Assign(0, const [])]};
+  var pruned = false;
   for (var i = 0; i < s.questions; i++) {
     final ks = cand[GcCell(GcField.question, i)]!;
     final next = <int, List<_Assign>>{};
@@ -443,6 +501,7 @@ GcDecision gcDecide(GcSetup s, Map<GcCell, GcCellRead> reads, {bool seatOk = tru
     }
     // keep the [beam] best sums by their best assignment, so the map stays small
     if (next.length > th.beam) {
+      pruned = true;
       final keys = next.keys.toList()..sort((a, b) => next[b]!.first.score.compareTo(next[a]!.first.score));
       for (final k in keys.skip(th.beam)) {
         next.remove(k);
@@ -500,7 +559,8 @@ GcDecision gcDecide(GcSetup s, Map<GcCell, GcCellRead> reads, {bool seatOk = tru
 
   if (bestValues == null) {
     // Nothing adds up. If every cell was read confidently, the cover itself is probably wrong.
-    final confident = looks.isEmpty && order.every((c) => (cells[c]?.top?.p ?? 0) >= th.cellMin);
+    // (After beam pruning a consistent reading may exist unseen: then a person looks, the cover is not blamed.)
+    final confident = !pruned && looks.isEmpty && order.every((c) => (cells[c]?.top?.p ?? 0) >= th.cellMin);
     if (confident) {
       return GcDecision(
         outcome: GcOutcome.arithError,
@@ -529,16 +589,24 @@ GcDecision gcDecide(GcSetup s, Map<GcCell, GcCellRead> reads, {bool seatOk = tru
       looks.add(GcLook(c, GcLookReason.ambiguous, r.cands));
     } else if (top.p < th.cellMin) {
       looks.add(GcLook(c, GcLookReason.lowConfidence, r.cands));
-    } else if (r.cands.length > 1) {
-      final run = r.cands[1];
-      if (run.value != null && top.value != null && run.p >= th.pitfallRunnerUp && gcIsPitfall(top.value!, run.value!)) {
-        // A look-alike runner-up is allowed only when swapping it in alone breaks the arithmetic.
-        final swapped = bestValues.withCell(c, run.value);
-        if (gcCheckValues(s, swapped).isEmpty) looks.add(GcLook(c, GcLookReason.pitfall, r.cands));
-      }
     }
   }
-  final marginOk = margin == null || margin >= th.jointMargin;
+  // Another PLAUSIBLE reading that adds up too (every cell of it at least [GcThresholds.plausibleMin]) is never
+  // out-voted by the margin: a writer's look-alike digit misread the same way in a question, the written subtotal and
+  // the total (1 read as 7 in all three) keeps the sums right, so the cells' errors are not independent (D-2341 review).
+  final plausibleAlt = _plausibleAlternative(s, cand, bestValues, th.plausibleMin);
+  if (plausibleAlt) {
+    for (final c in order) {
+      final r = cells[c]!;
+      if (looks.any((l) => l.cell == c)) continue;
+      final runs = r.cands.skip(1).where((k) => k.p >= th.plausibleMin).toList();
+      if (runs.isEmpty) continue;
+      final top = r.top!.value;
+      final lookAlike = top != null && runs.any((k) => k.value != null && gcIsPitfall(top, k.value!));
+      looks.add(GcLook(c, lookAlike ? GcLookReason.pitfall : GcLookReason.ambiguous, r.cands));
+    }
+  }
+  final marginOk = !plausibleAlt && (margin == null || margin >= th.jointMargin);
   if (!marginOk) {
     // Another reading adds up too: show the cells where the two readings could differ (all uncertain ones).
     for (final c in order) {
@@ -578,13 +646,20 @@ String gcNormCode(Object? raw) {
       b.writeCharCode(0x30 + r - 0x0660);
     } else if (r >= 0x06F0 && r <= 0x06F9) {
       b.writeCharCode(0x30 + r - 0x06F0);
-    } else if (r == 0x20 || r == 0x2D || r == 0xA0 || r == 0x200F || r == 0x200E) {
+    } else if (r == 0x066B) {
+      b.write('.');
+    } else if (r == 0x20 || r == 0x09 || r == 0x2D || r == 0xA0 || r == 0x061C || r == 0xFEFF || (r >= 0x200B && r <= 0x200F) || (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069)) {
       continue;
     } else {
       b.writeCharCode(r);
     }
   }
   s = b.toString();
+  if (RegExp(r'^\d+(\.\d+)?[eE]\+?\d+$').hasMatch(s)) {
+    // Excel wrote a long code in scientific notation (1.2345E+4): only an exact integer is a code.
+    final d = double.tryParse(s);
+    if (d != null && d == d.roundToDouble() && d.abs() < 1e15) s = d.toInt().toString();
+  }
   if (RegExp(r'^\d+\.0+$').hasMatch(s)) s = s.substring(0, s.indexOf('.'));
   return s;
 }
@@ -637,24 +712,36 @@ GcCodeResult gcMatchCode(String code, Iterable<String> sheetCodes) {
   return GcCodeResult(GcCodeMatch.notFound, suggestions: sug.take(3).toList());
 }
 
-/// Review mode: the seat number, read with uncertainty, against the sheet. Accepted when the top reading is an exact
-/// sheet code and every digit is at least [GcThresholds.cellMin] sure, or the top reading is sure in entry terms.
-/// Returns the matched code or null (a person decides).
-String? gcSeatInSheet(GcSeatRead seat, Set<String> sheetCodes, {GcThresholds th = const GcThresholds()}) {
+/// Review mode: the seat number, read with uncertainty, against the sheet. Returns the matched code, or null when a
+/// person must decide. Accepted only when ALL hold: no digit is unreadable; the reading is an exact sheet code; it has
+/// the sheet's usual code length ([expectedLength], default the most common length in the sheet); every digit is at
+/// least [GcThresholds.cellMin] sure; no other sheet code is one inserted / dropped digit away; and for every other
+/// sheet code one changed digit away, the digit where they differ is at least [GcThresholds.seatNeighbourMin] sure.
+/// The seat has no arithmetic to confirm it, so a near neighbour in the sheet is only ruled out by a very sure digit.
+String? gcSeatInSheet(GcSeatRead seat, Set<String> sheetCodes, {int? expectedLength, GcThresholds th = const GcThresholds()}) {
   final text = seat.text;
-  if (text.contains('?')) return null;
-  if (!sheetCodes.contains(text)) return null;
-  if (seat.minP >= th.seatMin) return text;
+  if (text.contains('?') || !sheetCodes.contains(text)) return null;
+  final len = expectedLength ?? gcUsualLength(sheetCodes);
+  if (len != null && text.length != len) return null;
   if (seat.minP < th.cellMin) return null;
-  // Medium confidence: accept only when no other sheet code is reachable through the digits' own runner-ups.
-  for (var i = 0; i < seat.digits.length; i++) {
-    for (final alt in seat.digits[i].skip(1)) {
-      if (alt.value == null || alt.p < th.pitfallRunnerUp) continue;
-      final other = '${text.substring(0, i)}${alt.value!.toInt()}${text.substring(i + 1)}';
-      if (sheetCodes.contains(other)) return null;
+  for (final other in sheetCodes) {
+    if (other == text || !gcOneDigitApart(text, other)) continue;
+    if (other.length != text.length) return null;
+    for (var i = 0; i < text.length; i++) {
+      if (text[i] != other[i] && seat.digits[i].first.p < th.seatNeighbourMin) return null;
     }
   }
   return text;
+}
+
+/// The most common code length in a sheet (null for an empty sheet).
+int? gcUsualLength(Iterable<String> codes) {
+  final n = <int, int>{};
+  for (final c in codes) {
+    n[c.length] = (n[c.length] ?? 0) + 1;
+  }
+  if (n.isEmpty) return null;
+  return n.entries.reduce((a, b) => b.value > a.value ? b : a).key;
 }
 
 // ---------------------------------------------------------------- comparing a cover with the sheet (review mode)
@@ -675,10 +762,15 @@ List<GcMarkDiff> gcCompareWithSheet(GcValues v, Map<GcMark, Object?> sheet) {
   void cmp(GcMark m, num? cover) {
     if (!sheet.containsKey(m)) return;
     final s = gcParseMark(sheet[m]);
-    final same = cover != null && s != null && gcUnits(cover) == gcUnits(s);
+    final cu = cover == null ? null : gcUnits(cover), su = s == null ? null : gcUnits(s);
+    final same = cu != null && su != null && cu == su; // off the half grid never counts as equal
     if (!same) out.add(GcMarkDiff(m, cover: cover, sheet: s));
   }
 
+  if (!sheet.keys.any((k) => GcMark.values.contains(k))) {
+    // No mark column mapped: nothing can be confirmed, so every mark is reported (the mapping screen prevents this).
+    return [for (final m in GcMark.values) GcMarkDiff(m, cover: m == GcMark.written ? v.written : (m == GcMark.coursework ? v.coursework : v.total), sheet: null)];
+  }
   cmp(GcMark.written, v.written);
   cmp(GcMark.coursework, v.coursework ?? 0);
   cmp(GcMark.total, v.total);
@@ -687,8 +779,11 @@ List<GcMarkDiff> gcCompareWithSheet(GcValues v, Map<GcMark, Object?> sheet) {
 
 /// A mark from a sheet cell: numbers, numeric text in either digit script, "7,5" / "7.5" / "٧٫٥"; null otherwise.
 num? gcParseMark(Object? raw) {
-  if (raw is num) return raw;
-  var s = gcNormCode(raw).replaceAll('٫', '.').replaceAll(',', '.');
-  if (s.isEmpty) return null;
+  if (raw is num) return raw.isFinite && raw >= 0 ? raw : null;
+  final t = '${raw ?? ''}'.trim();
+  if (t.startsWith('-') || t.startsWith('\u2212') || t.startsWith('+')) return null;
+  final s = gcNormCode(raw).replaceAll(',', '.');
+  // A mark is a plain non-negative decimal: no sign, no hex, no NaN / Infinity.
+  if (!RegExp(r'^\d+(\.\d+)?$').hasMatch(s)) return null;
   return num.tryParse(s);
 }

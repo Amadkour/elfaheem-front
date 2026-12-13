@@ -155,9 +155,12 @@ void main() {
       var m = _sure(_setup, [5, 6, 7, 8], 26, 15, 41);
       m = _with(m, _q0, const [GcCand(5, .92), GcCand(6, .08)]);
       m = _with(m, _q1, const [GcCand(6, .92), GcCand(5, .08)]);
-      final d = gcDecide(_setup, m);
-      // ln(.92*.92 / (.08*.08)) ≈ 4.9 ≥ 3 → still clean: the alternative is 130× less likely.
-      expect(d.outcome, GcOutcome.clean);
+      // Runner-ups at 8 % are plausible: a second reading that adds up goes to a person whatever the margin.
+      expect(gcDecide(_setup, m).outcome, GcOutcome.needsLook);
+      m = _with(m, _q0, const [GcCand(5, .97), GcCand(6, .03)]);
+      m = _with(m, _q1, const [GcCand(6, .97), GcCand(5, .03)]);
+      // Below plausibleMin, the alternative is out-voted by the margin: clean.
+      expect(gcDecide(_setup, m).outcome, GcOutcome.clean);
       m = _with(m, _q0, const [GcCand(5, .91), GcCand(6, .09)]);
       m = _with(m, _q1, const [GcCand(6, .91), GcCand(5, .09)]);
       final strict = gcDecide(_setup, m, th: const GcThresholds(jointMargin: 5));
