@@ -128,9 +128,22 @@ class StudentShelfBook {
     this.suggested = false,
     this.saved = false,
     this.subject = false,
+    this.foot,
+    this.footIcon,
+    this.footLabel,
+    this.ribbon,
   });
 
   final String title;
+
+  /// A short figure at the spine's foot in place of the progress (the teacher's shelf: students, sales), with
+  /// [footIcon] above it; [footLabel] is what a screen reader says for it (the figure in words). Null = progress.
+  final String? foot;
+  final IconData? footIcon;
+  final String? footLabel;
+
+  /// The slanted band across the spine's head with this word ("Draft"); null = none ([suggested] draws its own).
+  final String? ribbon;
 
   /// Progress 0..100. A course always shows its bar and figure; a store book shows the bar only above 0.
   final int percent;
@@ -180,7 +193,26 @@ double studentShelfWave(double t, int index) {
 /// behind "Show all" on the base board. On a phone the spines rise and fall one after the other like a slow wave
 /// until the first tap; with a pointer a spine lifts under it. Reduce motion: neither.
 class StudentShelfCard extends StatefulWidget {
-  const StudentShelfCard({super.key, required this.books, this.courses = const [], this.total, this.onStore, this.onAll, this.onAdd, this.onGame});
+  const StudentShelfCard({
+    super.key,
+    required this.books,
+    this.courses = const [],
+    this.total,
+    this.onStore,
+    this.onAll,
+    this.onAdd,
+    this.onGame,
+    this.storeLabel,
+    this.addLabel,
+    this.addHint,
+    this.legend,
+    this.emptyLine,
+  });
+
+  /// The words of the head's link, the add slot, the legend under the case and the empty case; null = the
+  /// student's (the teacher's shelf names its own).
+  final String? storeLabel, addLabel, addHint, emptyLine;
+  final List<String>? legend;
 
   /// The store books (bottom shelf) and the courses (top shelf).
   final List<StudentShelfBook> books, courses;
@@ -237,7 +269,7 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
         title: 'sd_h_library'.tr,
         trailing: widget.onStore == null
             ? null
-            : Align(alignment: AlignmentDirectional.centerEnd, child: _Link(label: 'sa_home_store'.tr, onTap: widget.onStore!)),
+            : Align(alignment: AlignmentDirectional.centerEnd, child: _Link(label: widget.storeLabel ?? 'sa_home_store'.tr, onTap: widget.onStore!)),
       ),
       body: [
         LayoutBuilder(builder: (context, box) {
@@ -278,8 +310,8 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
                         width: g.spine,
                         height: spineH(7),
                         onTap: widget.onAdd!,
-                        label: 'hv2_add_course'.tr,
-                        hint: 'hv2_add_course_hint'.tr)
+                        label: widget.addLabel ?? 'hv2_add_course'.tr,
+                        hint: widget.addHint ?? 'hv2_add_course_hint'.tr)
                   else if (n == 0 && r == 1 && widget.onStore != null)
                     _AddSlot(gap: g.gap, width: g.spine, height: spineH(4), onTap: widget.onStore!, hint: 'sa_home_shelf_browse'.tr),
                   const Spacer(),
@@ -305,7 +337,7 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
                         spacing: AppSpace.sm,
                         runSpacing: AppSpace.xs,
                         children: [
-                          Text('sa_home_shelf_empty'.tr,
+                          Text(widget.emptyLine ?? 'sa_home_shelf_empty'.tr,
                               textAlign: TextAlign.center,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -339,8 +371,8 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
         if (!empty) ...[
           const SizedBox(height: AppSpace.xs),
           Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.hair, children: [
-            Text('hv2_shelf_courses'.tr, style: StuHomeType.meta(context).copyWith(color: context.colors.textMedium)),
-            Text('hv2_shelf_books'.tr, style: StuHomeType.meta(context).copyWith(color: context.colors.textMedium)),
+            for (final line in widget.legend ?? ['hv2_shelf_courses'.tr, 'hv2_shelf_books'.tr])
+              Text(line, style: StuHomeType.meta(context).copyWith(color: context.colors.textMedium)),
           ]),
         ],
       ],
@@ -796,7 +828,8 @@ class _SpineState extends State<_Spine> {
     final gilt = Color.lerp(c.kit.wood.light, ink, .25)!;
     final radius = StuHome.spineRadius;
     final motion = AppMotion.of(context);
-    final bar = (book.course && !book.saved) || book.percent > 0;
+    final foot = book.foot;
+    final bar = foot == null && ((book.course && !book.saved) || book.percent > 0);
     void tap() {
       widget.onTouch();
       book.onOpen();
@@ -877,7 +910,15 @@ class _SpineState extends State<_Spine> {
                           ),
                         ),
                       ),
-                      if (bar) ...[
+                      if (foot != null) ...[
+                        if (book.footIcon != null) Icon(book.footIcon, size: AppIconSize.xs, color: ink),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(foot, maxLines: 1, style: StuHomeType.spinePercent(context).copyWith(color: ink)),
+                        ),
+                        const SizedBox(height: StuHome.spineFootGap),
+                        band(),
+                      ] else if (bar) ...[
                         if (book.course && !book.saved)
                           FittedBox(
                             fit: BoxFit.scaleDown,
@@ -904,8 +945,12 @@ class _SpineState extends State<_Spine> {
       book.title,
       studentShelfKind(book),
       if (book.suggested) 'hv2_suggested'.tr,
+      ?book.ribbon,
       if (book.saved) 'hv2_saved'.tr,
-      if (book.course && !book.saved) '${appDigits('${book.percent}')}% ${'hv2_done_percent'.tr}',
+      if (foot != null)
+        book.footLabel ?? foot
+      else if (book.course && !book.saved)
+        '${appDigits('${book.percent}')}% ${'hv2_done_percent'.tr}',
     ].join(', ');
     return MergeSemantics(
       child: Semantics(
@@ -937,7 +982,7 @@ class _SpineState extends State<_Spine> {
                       end: StuHome.savedMarkEnd,
                       child: const ExcludeSemantics(child: StudentSavedMark()),
                     ),
-                  if (book.suggested)
+                  if (book.suggested || book.ribbon != null)
                     PositionedDirectional(
                       top: StuHome.ribbonTop,
                       start: StuHome.ribbonStart,
@@ -955,7 +1000,7 @@ class _SpineState extends State<_Spine> {
                             ),
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
-                              child: Text('hv2_suggested'.tr,
+                              child: Text(book.suggested ? 'hv2_suggested'.tr : book.ribbon!,
                                   maxLines: 1, style: StuHomeType.ribbon(context).copyWith(color: appInkOnFill(context, c.accent2))),
                             ),
                           ),

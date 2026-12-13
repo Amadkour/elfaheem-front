@@ -5,9 +5,13 @@
 // card builds the options and runs the chosen one after the menu closed.
 //
 //   showSessionOptionsMenu(anchorContext, options: [SessionOption(...)])  → the chosen id, or null
+//   sessionMergeOption()   "Merge this class's videos" (teacher-home C3): the merge pick with the class's videos
+//                          picked already; shown only while the merge is on (courseMergeOn)
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart' show Trans;
+import 'package:flutter_education_app/features/records/course_merge_api.dart' show courseMergeOn;
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -26,6 +30,13 @@ class SessionOption {
   /// Go live: drawn in the live ink.
   final bool live;
 }
+
+/// The id of [sessionMergeOption].
+const kSessionMergeOptionId = 'merge';
+
+/// "Merge this class's videos", or null while the merge is switched off.
+SessionOption? sessionMergeOption() =>
+    courseMergeOn ? SessionOption(id: kSessionMergeOptionId, icon: Icons.movie_edit, label: 'vmerge_module_action'.tr) : null;
 
 /// The class's ⋮ menu (Tea1Course): a 220 px popover under the button that opened it ([anchor]'s context).
 Future<String?> showSessionOptionsMenu(BuildContext anchor, {required List<SessionOption> options}) {

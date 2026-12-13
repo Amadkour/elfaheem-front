@@ -7,6 +7,8 @@
 // (GuestLinkVisit, D-840). View only: the card, then Play → a short-lived signed stream in a plain player (play /
 // pause, scrub, ±10 s), no download, and the window is screen-protected like the course player (ScreenSecurity,
 // D-083). A signed-out guest sees the soft "create an account / sign in" card under it (GuestLinkCta, D-844).
+// In a browser (teacher-home C3) the context menu and drag are off while the page is open and the <video> has no
+// native controls (guest_video_guard_web.dart); the card's watermark drifts over the playing picture.
 // The body is the plain-values [GuestRecordView] (test/ui/records_guests_layout_test.dart,
 // test/ui/guest_share_layout_test.dart).
 library;
@@ -27,6 +29,8 @@ import 'package:flutter_education_app/features/guest/guest_link_cta.dart';
 import 'package:flutter_education_app/features/sessions/material/material_guest_links_api.dart' show RemoteGuestVideoApi;
 import 'package:flutter_education_app/features/records/records_guests_api.dart';
 import 'package:flutter_education_app/features/records/records_guests_parts.dart';
+import 'package:flutter_education_app/features/records/guest_video_guard_stub.dart'
+    if (dart.library.js_interop) 'package:flutter_education_app/features/records/guest_video_guard_web.dart';
 
 /// What a guest link plays: a Records item (`g_`) or a course session's video (`v_`).
 enum GuestMediaKind { record, video }
@@ -57,12 +61,14 @@ class _GuestRecordPageState extends State<GuestRecordPage> {
     super.initState();
     GuestLinkVisit.enter(this);
     unawaited(ScreenSecurity.instance.protect(this)); // view only: no screenshots / recordings (D-083)
+    armGuestVideoGuard(); // a browser: no context menu, no drag (a screenshot cannot be blocked there)
     _load();
   }
 
   @override
   void dispose() {
     _player?.dispose();
+    disarmGuestVideoGuard();
     unawaited(ScreenSecurity.instance.release(this));
     GuestLinkVisit.leave(this);
     super.dispose();
@@ -112,6 +118,7 @@ class _GuestRecordPageState extends State<GuestRecordPage> {
         _player = ctl;
         _starting = false;
       });
+      WidgetsBinding.instance.addPostFrameCallback((_) => hardenGuestVideos()); // its <video> is on the page now
       await old?.dispose();
     } catch (e) {
       if (!mounted) return;

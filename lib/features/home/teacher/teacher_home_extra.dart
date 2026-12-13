@@ -5,6 +5,8 @@
 // none), the inbox preview and counts, the unread notifications count — and an optional enrollment series when a server
 // sends one (`enrollments_series`: numbers, oldest first; absent today → no bars are drawn), and last month's
 // earnings when a server sends `earnings.last_month` (absent today → the earnings figure draws no trend).
+// `shelf` (teacher home v2): my courses / study subjects and my store books for the home's bookcase; absent on an
+// older server or with `teacher_home.library` off → the home keeps its course tiles.
 // An older server answers a bare 404 / 405: [teacherHomeExtraMissing] tells it apart, the tiles then stay hidden.
 library;
 
@@ -29,7 +31,11 @@ class TeacherHomeExtra {
     this.onboarding = const [],
     this.transfers,
     this.review,
+    this.shelf,
   });
+
+  /// `shelf`: the bookcase's courses and books; null on an older server or switched off.
+  final TeacherShelf? shelf;
 
   /// `pending_transfers`: the bank-transfer receipts waiting for the teacher; null on an older server.
   final TeacherPendingTransfers? transfers;
@@ -90,6 +96,7 @@ class TeacherHomeExtra {
         onboarding: onboarding,
         transfers: transfers,
         review: review,
+        shelf: shelf,
       );
 
   factory TeacherHomeExtra.fromJson(Map<String, dynamic> j) {
@@ -128,6 +135,7 @@ class TeacherHomeExtra {
       onboarding: [for (final x in j['onboarding'] is List ? j['onboarding'] as List : const []) MeOnboardingItem.fromJson(x)].whereType<MeOnboardingItem>().toList(),
       transfers: TeacherPendingTransfers.fromJson(j['pending_transfers']),
       review: TeacherProfileReview.fromJson(j['profile_review']),
+      shelf: TeacherShelf.fromJson(j['shelf']),
     );
   }
 }
@@ -170,3 +178,105 @@ class TeacherProfileReview {
 /// FastAPI's bare "Not Found" (or a 405): the route is not on this server → hide what it would feed.
 bool teacherHomeExtraMissing(ApiException e) =>
     e.statusCode == 405 || (e.statusCode == 404 && ApiException.asMap(e.body)?['detail'] == 'Not Found');
+
+/// The teacher home's bookcase (`shelf` of GET /me/home): my courses and study subjects (published first, then the
+/// newest, at most 30) and my own store books (newest first, at most 30; empty with the store off).
+class TeacherShelf {
+  const TeacherShelf({
+    this.courses = const [],
+    this.coursesTotal = 0,
+    this.books = const [],
+    this.booksTotal = 0,
+    this.storeEnabled = false,
+  });
+
+  final List<TeacherShelfCourse> courses;
+  final int coursesTotal;
+  final List<TeacherShelfBook> books;
+  final int booksTotal;
+  final bool storeEnabled;
+
+  bool get isEmpty => courses.isEmpty && books.isEmpty;
+
+  static TeacherShelf? fromJson(Object? j) {
+    if (j is! Map) return null;
+    int n(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+    final courses = [for (final x in j['courses'] is List ? j['courses'] as List : const []) ?TeacherShelfCourse.fromJson(x)];
+    final books = [for (final x in j['books'] is List ? j['books'] as List : const []) ?TeacherShelfBook.fromJson(x)];
+    return TeacherShelf(
+      courses: courses,
+      coursesTotal: j['courses_total'] is num ? n(j['courses_total']) : courses.length,
+      books: books,
+      booksTotal: j['books_total'] is num ? n(j['books_total']) : books.length,
+      storeEnabled: j['store_enabled'] == true,
+    );
+  }
+}
+
+/// One course or study subject on the shelf.
+class TeacherShelfCourse {
+  const TeacherShelfCourse({
+    required this.id,
+    required this.nameAr,
+    required this.nameEn,
+    this.programKind = 'course',
+    this.published = true,
+    this.students = 0,
+    this.subjectId,
+    this.imageUrl = '',
+  });
+
+  final int id;
+  final String nameAr, nameEn, programKind, imageUrl;
+  final bool published;
+  final int students;
+  final int? subjectId;
+
+  bool get isSubject => programKind == 'subject';
+
+  static TeacherShelfCourse? fromJson(Object? j) {
+    if (j is! Map || j['id'] is! num) return null;
+    return TeacherShelfCourse(
+      id: (j['id'] as num).toInt(),
+      nameAr: '${j['name_ar'] ?? ''}'.trim(),
+      nameEn: '${j['name_en'] ?? ''}'.trim(),
+      programKind: '${j['program_kind'] ?? 'course'}',
+      published: j['is_published'] != false,
+      students: (j['students'] as num?)?.toInt() ?? 0,
+      subjectId: (j['subject_id'] as num?)?.toInt(),
+      imageUrl: '${j['image_url'] ?? ''}',
+    );
+  }
+}
+
+/// One of my store books on the shelf.
+class TeacherShelfBook {
+  const TeacherShelfBook({
+    required this.id,
+    required this.titleAr,
+    required this.titleEn,
+    this.kind = 'book',
+    this.status = 'published',
+    this.sales = 0,
+    this.coverUrl = '',
+  });
+
+  final int id;
+  final String titleAr, titleEn, kind, status, coverUrl;
+  final int sales;
+
+  bool get isPublished => status == 'published';
+
+  static TeacherShelfBook? fromJson(Object? j) {
+    if (j is! Map || j['id'] is! num) return null;
+    return TeacherShelfBook(
+      id: (j['id'] as num).toInt(),
+      titleAr: '${j['title_ar'] ?? ''}'.trim(),
+      titleEn: '${j['title_en'] ?? ''}'.trim(),
+      kind: '${j['kind'] ?? 'book'}',
+      status: '${j['status'] ?? 'published'}',
+      sales: (j['sales_count'] as num?)?.toInt() ?? 0,
+      coverUrl: '${j['cover_url'] ?? ''}',
+    );
+  }
+}

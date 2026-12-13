@@ -2,7 +2,9 @@
 // course_merge_api.dart; plain-values widgets: course_merge_parts.dart; the editor is the Studio itself
 // (records_studio.dart) on a MergeStudioSource.
 //
-//   openCourseMerge(context, courseId:)   the Classes card's "Merge videos" (kill switch materials.merge). True when
+//   openCourseMerge(context, courseId:, sessionId:)  the Classes card's "Merge videos" and a class's ⋮ "Merge this
+//                                         class's videos" (that class's videos picked already, in their order; the
+//                                         teacher can still drop or add one). Kill switch materials.merge. True when
 //                                         a merged video was saved in the course, so the page reloads its classes.
 //   CourseMergePickPage                   the "select videos" mode: two or more of the course's videos, in order.
 //   CourseMergeStudioPage                 the server joins them (a job followed on job_updated{kind: material_edit},
@@ -10,25 +12,33 @@
 //                                         clip per video. Leaving while it is made loses nothing: the merge goes on
 //                                         and waits in the class's Studio drafts.
 //   showMergeSaveSheet                    an exported video's destinations — in the course (a name, a class) · this
-//                                         device · my Drive (only when linked; else a quiet link to Connected drives).
+//                                         device · my Drive (only when linked; else a quiet link to Connected drives)
+//                                         · a quick share link on the draft itself (merge_share_link.dart: never
+//                                         publishes; kill switches materials.merge_link + materials.guest_link).
 //                                         Each runs on its own: a failed one never undoes the others, and the draft
-//                                         keeps the file until the teacher discards it.
+//                                         keeps the file until the teacher discards it (or while a link lives).
 library;
+
+import 'dart:async' show unawaited;
 
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_share_sheet.dart' show showAppShareSheet;
 import 'package:flutter_education_app/features/live/meeting_recording.dart' show CloudAccount;
 import 'package:flutter_education_app/features/live/meeting_recording_sheets.dart' show CloudDrivesPage, openExternalUrl;
 import 'package:flutter_education_app/features/records/course_merge_api.dart';
 import 'package:flutter_education_app/features/records/course_merge_parts.dart';
+import 'package:flutter_education_app/features/records/merge_share_link.dart';
 import 'package:flutter_education_app/features/records/material_studio_api.dart';
 import 'package:flutter_education_app/features/records/material_studio_page.dart' show materialStudioRevision, playMaterialDraft;
 import 'package:flutter_education_app/features/records/records_api.dart';
 import 'package:flutter_education_app/features/records/records_studio.dart';
 import 'package:flutter_education_app/features/records/studio_download_io.dart' if (dart.library.js_interop) 'package:flutter_education_app/features/records/studio_download_web.dart' as saver;
+import 'package:flutter_education_app/features/sessions/material/material_guest_links_api.dart' show MaterialGuestLink, MaterialGuestLinks;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
@@ -36,12 +46,13 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 /// sheet): "This device" is offered only then.
 bool get mergeDeviceSaveAvailable => kIsWeb || defaultTargetPlatform != TargetPlatform.fuchsia;
 
-/// Opens the pick over the whole app (an editor needs the room the shell's bars take).
-Future<bool> openCourseMerge(BuildContext context, {required int courseId, CourseMergeApi? api, MaterialStudioApi? drafts}) async {
+/// Opens the pick over the whole app (an editor needs the room the shell's bars take). [sessionId]: that class's
+/// videos are picked already, in the class's order.
+Future<bool> openCourseMerge(BuildContext context, {required int courseId, int? sessionId, CourseMergeApi? api, MaterialStudioApi? drafts}) async {
   if (!courseMergeOn) return false;
   final changed = await Navigator.of(context, rootNavigator: true).push<bool>(MaterialPageRoute<bool>(
     settings: const RouteSettings(name: '/courses/merge'),
-    builder: (_) => CourseMergePickPage(courseId: courseId, api: api, drafts: drafts),
+    builder: (_) => CourseMergePickPage(courseId: courseId, sessionId: sessionId, api: api, drafts: drafts),
   ));
   materialStudioRevision.value++; // the classes' draft strips read again
   return changed == true;
@@ -52,8 +63,11 @@ Future<bool> openCourseMerge(BuildContext context, {required int courseId, Cours
 // ─────────────────────────────────────────────────────────────────────────────
 
 class CourseMergePickPage extends StatefulWidget {
-  const CourseMergePickPage({super.key, required this.courseId, this.api, this.drafts});
+  const CourseMergePickPage({super.key, required this.courseId, this.sessionId, this.api, this.drafts});
   final int courseId;
+
+  /// "Merge this class's videos": the class whose videos are picked on the first load.
+  final int? sessionId;
   final CourseMergeApi? api;
   final MaterialStudioApi? drafts;
 
@@ -69,6 +83,9 @@ class _CourseMergePickPageState extends State<CourseMergePickPage> {
   bool _opening = false;
   bool _changed = false;
 
+  /// The class's videos were picked once (a reload never picks them again after the teacher changed the pick).
+  bool _prepicked = false;
+
   @override
   void initState() {
     super.initState();
@@ -83,6 +100,9 @@ class _CourseMergePickPageState extends State<CourseMergePickPage> {
       setState(() {
         _data = v;
         _pick = _pick.keep(v.items);
+        final sid = widget.sessionId;
+        if (sid != null && _pick.count == 0 && !_prepicked) _pick = MergePick.ofSession(v.items, sid, max: v.max);
+        _prepicked = true;
         if (!v.enabled) _error = 'vmerge_err_off'.tr;
       });
     } catch (e) {
@@ -318,11 +338,13 @@ Future<void> showMergeSaveSheet(
   int? sessionId,
   CourseMergeApi? api,
   MaterialStudioApi? drafts,
+  MergeShareLinkApi? links,
   VoidCallback? onSavedInCourse,
 }) =>
     showAppSheet<void>(
       context,
-      (_) => MergeSaveSheet(draftId: draftId, title: title, sessions: sessions, sessionId: sessionId, api: api, drafts: drafts, onSavedInCourse: onSavedInCourse),
+      (_) => MergeSaveSheet(
+          draftId: draftId, title: title, sessions: sessions, sessionId: sessionId, api: api, drafts: drafts, links: links, onSavedInCourse: onSavedInCourse),
     );
 
 class MergeSaveSheet extends StatefulWidget {
@@ -334,9 +356,11 @@ class MergeSaveSheet extends StatefulWidget {
     this.sessionId,
     this.api,
     this.drafts,
+    this.links,
     this.onSavedInCourse,
     this.saveFile,
     this.showDevice,
+    this.showLink,
   });
 
   final int draftId;
@@ -347,6 +371,9 @@ class MergeSaveSheet extends StatefulWidget {
   final int? sessionId;
   final CourseMergeApi? api;
   final MaterialStudioApi? drafts;
+
+  /// The quick share link's calls (null: the server's).
+  final MergeShareLinkApi? links;
   final VoidCallback? onSavedInCourse;
 
   /// Puts the file on the device (tests replace it; null: the platform's saver).
@@ -355,6 +382,9 @@ class MergeSaveSheet extends StatefulWidget {
   /// Null: [mergeDeviceSaveAvailable].
   final bool? showDevice;
 
+  /// Null: [mergeShareLinkOn] (the server's answer can still hide it).
+  final bool? showLink;
+
   @override
   State<MergeSaveSheet> createState() => _MergeSaveSheetState();
 }
@@ -362,6 +392,8 @@ class MergeSaveSheet extends StatefulWidget {
 class _MergeSaveSheetState extends State<MergeSaveSheet> {
   late final CourseMergeApi _api = widget.api ?? RemoteCourseMergeApi();
   late final MaterialStudioApi _drafts = widget.drafts ?? RemoteMaterialStudioApi();
+  late final MergeShareLinkApi _links = widget.links ?? RemoteMergeShareLinkApi();
+  late final bool _linkOffered = widget.showLink ?? mergeShareLinkOn;
   late final _name = TextEditingController(text: widget.title);
   late int? _session = widget.sessions.any((s) => s.id == widget.sessionId) ? widget.sessionId : widget.sessions.firstOrNull?.id;
   final _selected = <MergeDest>{MergeDest.course};
@@ -371,12 +403,18 @@ class _MergeSaveSheetState extends State<MergeSaveSheet> {
   bool _busy = false;
   JobWatch? _driveWatch;
 
+  /// The quick share link: the server has it on, how long a new one works, the draft's live link.
+  bool _linkOn = false;
+  int? _linkExpiry = kMergeLinkDefaultDays;
+  MaterialGuestLink? _link;
+
   @override
   void initState() {
     super.initState();
     if (widget.sessions.isEmpty) _selected.clear();
     _loadDrive();
     _loadDraft();
+    if (_linkOffered) _loadLinks();
   }
 
   @override
@@ -423,6 +461,75 @@ class _MergeSaveSheetState extends State<MergeSaveSheet> {
     } catch (_) {
       // the sheet still works from a clean state
     }
+  }
+
+  /// The draft's links (the sheet was opened again: an existing link shows at once).
+  Future<void> _loadLinks() async {
+    try {
+      final r = await _links.list(widget.draftId);
+      if (!mounted) return;
+      setState(() => _linkOn = r.enabled);
+      _tookLinks(r, made: false);
+    } catch (_) {
+      // an extra like the drive: without an answer the destination stays hidden
+    }
+  }
+
+  /// [r]'s newest live link becomes the one shown; none: the destination can make one again.
+  void _tookLinks(MaterialGuestLinks r, {required bool made}) {
+    final live = liveMergeLinks(r);
+    final l = made ? (r.created ?? live.firstOrNull) : live.firstOrNull;
+    if (!mounted) return;
+    setState(() {
+      _link = l;
+      if (l != null) {
+        _selected.remove(MergeDest.link);
+        _states[MergeDest.link] = MergeDestState(phase: MergeDestPhase.done, note: made ? 'vmerge_link_done'.tr : 'vmerge_link_live'.tr);
+      } else {
+        _states.remove(MergeDest.link);
+      }
+    });
+  }
+
+  Future<void> _saveLink() async {
+    _set(MergeDest.link, MergeDestState(phase: MergeDestPhase.working, note: 'vmerge_link_working'.tr));
+    try {
+      final r = await _links.create(widget.draftId, expiresDays: _linkExpiry);
+      _tookLinks(r, made: true);
+      final made = r.created ?? liveMergeLinks(r).firstOrNull;
+      if (made != null) unawaited(Clipboard.setData(ClipboardData(text: made.link)).catchError((_) {})); // a bonus: Copy stays
+    } catch (e) {
+      _set(MergeDest.link, MergeDestState(phase: MergeDestPhase.failed, note: mergeLinkErrorText(e)));
+    }
+  }
+
+  Future<void> _copyLink() async {
+    final l = _link;
+    if (l == null) return;
+    await Clipboard.setData(ClipboardData(text: l.link));
+    showAppNotice('vmerge_link_copied'.tr);
+  }
+
+  void _shareLink() {
+    final l = _link;
+    if (l == null) return;
+    showAppShareSheet(context, url: l.link, title: _name.text.trim().isEmpty ? widget.title : _name.text.trim(),
+        kind: 'vmerge_link_share_kind'.tr, icon: Icons.smart_display_rounded, hint: 'vmerge_link_honest'.tr);
+  }
+
+  Future<void> _revokeLink() async {
+    final l = _link;
+    if (l == null || _busy) return;
+    if (!await appConfirm(context, message: 'vmerge_link_revoke_confirm'.tr, danger: true, confirmLabel: 'vmerge_link_revoke'.tr)) return;
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
+      _tookLinks(await _links.revoke(widget.draftId, l.id), made: false);
+      showAppNotice('vmerge_link_revoked'.tr);
+    } catch (e) {
+      showAppNotice(mergeLinkErrorText(e), error: true);
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   void _toggle(MergeDest d) => setState(() {
@@ -510,6 +617,7 @@ class _MergeSaveSheetState extends State<MergeSaveSheet> {
     if (due(MergeDest.course)) await _saveCourse();
     if (mounted && due(MergeDest.device)) await _saveDevice();
     if (mounted && due(MergeDest.drive)) await _saveDrive();
+    if (mounted && due(MergeDest.link)) await _saveLink();
     if (!mounted) return;
     setState(() => _busy = false);
     final failed = _selected.any((d) => _states[d]?.failed ?? false);
@@ -541,6 +649,13 @@ class _MergeSaveSheetState extends State<MergeSaveSheet> {
           onOpenDrive: _driveUrl == null ? null : () => openExternalUrl(_driveUrl!),
           onSave: _save,
           onDone: () => Navigator.of(context).pop(),
+          showLink: _linkOffered && _linkOn,
+          linkExpiry: _linkExpiry,
+          link: _link,
+          onLinkExpiry: (d) => setState(() => _linkExpiry = d),
+          onCopyLink: _copyLink,
+          onShareLink: kIsWeb ? null : _shareLink,
+          onRevokeLink: _revokeLink,
         ),
       ],
     );

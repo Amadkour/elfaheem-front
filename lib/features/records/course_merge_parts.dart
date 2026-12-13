@@ -3,10 +3,11 @@
 //
 //   MergePickLayout     the "select videos" list: the course's videos under their classes, each with its place in the
 //                       merge (1, 2, 3 …), and the pinned bar: how many, how long, "Merge in the Studio"
-//   MergeVideoTile      one video: the order mark, the name, its length and size
+//   MergeVideoTile      one video: the order mark, the name, its number in its class ("Video 2"), length and size
 //   MergePreparingView  the merge is being made (stage + percent, Stop) or failed (why, Try again)
-//   MergeSaveLayout     where the exported video goes: in the course (a name, a class) · this device · my Drive, each
-//                       with its own state, or the quiet "Link your Drive" line when it is not linked
+//   MergeSaveLayout     where the exported video goes: in the course (a name, a class) · this device · my Drive · a
+//                       quick share link (merge_share_link.dart: how long, then the link with Copy · Share · Revoke),
+//                       each with its own state, or the quiet "Link your Drive" line when it is not linked
 library;
 
 import 'package:flutter/material.dart';
@@ -16,19 +17,24 @@ import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/live/meeting_recording.dart' show recordingSizeLabel;
 import 'package:flutter_education_app/features/records/course_merge_api.dart';
+import 'package:flutter_education_app/features/records/merge_share_link.dart';
 import 'package:flutter_education_app/features/records/records_api.dart' show RecordItem, mmss, recordStatusLabel;
+import 'package:flutter_education_app/features/sessions/material/material_guest_links_api.dart' show MaterialGuestLink;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The pick
 // ─────────────────────────────────────────────────────────────────────────────
 
 class MergeVideoTile extends StatelessWidget {
-  const MergeVideoTile({super.key, required this.video, this.order = 0, this.enabled = true, this.onTap});
+  const MergeVideoTile({super.key, required this.video, this.order = 0, this.number = 0, this.enabled = true, this.onTap});
 
   final MergeVideo video;
 
   /// Its place in the merge, 0 when not picked.
   final int order;
+
+  /// Its number among its class's videos (1, 2, 3 … in the class's order, [mergeVideoNumbers]); 0: not shown.
+  final int number;
 
   /// False: the most videos a merge takes are picked already.
   final bool enabled;
@@ -41,6 +47,7 @@ class MergeVideoTile extends StatelessWidget {
     final dim = !picked && !enabled;
     final mark = AppIconSize.lg + AppSpace.xxs;
     final facts = [
+      if (number > 0) vmergeText('vmerge_video_n', {'n': appNumber(number)}),
       if (video.duration > 0) mmss(video.duration),
       if (video.size > 0) recordingSizeLabel(video.size),
       if (video.audio) 'vmerge_audio_only'.tr,
@@ -136,6 +143,7 @@ class MergePickLayout extends StatelessWidget {
       Text('vmerge_pick_hint'.tr, style: AppType.body(context).copyWith(color: c.textMedium)),
       const SizedBox(height: AppSpace.sm),
     ];
+    final numbers = mergeVideoNumbers(videos);
     int? session;
     for (final v in videos) {
       if (v.sessionId != session) {
@@ -153,6 +161,7 @@ class MergePickLayout extends StatelessWidget {
         child: MergeVideoTile(
           video: v,
           order: pick.orderOf(v.id),
+          number: numbers[v.id] ?? 0,
           enabled: !busy && pick.canAdd(max),
           onTap: busy ? null : () => onToggle?.call(v),
         ),
@@ -309,7 +318,7 @@ class MergePreparingView extends StatelessWidget {
 // Where it is saved
 // ─────────────────────────────────────────────────────────────────────────────
 
-enum MergeDest { course, device, drive }
+enum MergeDest { course, device, drive, link }
 
 enum MergeDestPhase { idle, working, done, failed }
 
@@ -337,6 +346,7 @@ class _DestTile extends StatelessWidget {
     this.onTap,
     this.child,
     this.action,
+    this.below,
   });
 
   final MergeDest dest;
@@ -352,6 +362,9 @@ class _DestTile extends StatelessWidget {
 
   /// A small action under a finished line (Open in Drive).
   final Widget? action;
+
+  /// Full width under the tile's line whatever its state (the made share link).
+  final Widget? below;
 
   @override
   Widget build(BuildContext context) {
@@ -412,6 +425,7 @@ class _DestTile extends StatelessWidget {
                 Align(alignment: AlignmentDirectional.centerStart, child: action),
               ],
               if (child != null && selected && !s.done && !s.working) ...[const SizedBox(height: AppSpace.sm), child!],
+              if (below != null) ...[const SizedBox(height: AppSpace.sm), below!],
             ]),
           ),
         ),
@@ -440,6 +454,13 @@ class MergeSaveLayout extends StatelessWidget {
     this.onOpenDrive,
     this.onSave,
     this.onDone,
+    this.showLink = false,
+    this.linkExpiry = kMergeLinkDefaultDays,
+    this.link,
+    this.onLinkExpiry,
+    this.onCopyLink,
+    this.onShareLink,
+    this.onRevokeLink,
   });
 
   /// The new material's name.
@@ -467,6 +488,21 @@ class MergeSaveLayout extends StatelessWidget {
   final VoidCallback? onSave;
   final VoidCallback? onDone;
 
+  /// The quick share link is offered ([mergeShareLinkOn] and the server has it on).
+  final bool showLink;
+
+  /// How long a new link works (null: never).
+  final int? linkExpiry;
+
+  /// The draft's live link, once made (or found when the sheet opened again).
+  final MaterialGuestLink? link;
+  final ValueChanged<int?>? onLinkExpiry;
+  final VoidCallback? onCopyLink;
+
+  /// Null: no share sheet on this platform (the web copies).
+  final VoidCallback? onShareLink;
+  final VoidCallback? onRevokeLink;
+
   MergeDestState _s(MergeDest d) => states[d] ?? const MergeDestState();
 
   /// What a tap on Save would run: the selected destinations that are not saved yet.
@@ -475,7 +511,7 @@ class MergeSaveLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final course = _s(MergeDest.course), device = _s(MergeDest.device), drive = _s(MergeDest.drive);
+    final course = _s(MergeDest.course), device = _s(MergeDest.device), drive = _s(MergeDest.drive), share = _s(MergeDest.link);
     final nameMissing = selected.contains(MergeDest.course) && !course.done && (name.text.trim().isEmpty || sessionId == null);
     final anyDone = MergeDest.values.any((d) => _s(d).done);
     final anyFailed = _pending.any((d) => _s(d).failed);
@@ -542,7 +578,24 @@ class MergeSaveLayout extends StatelessWidget {
               ? AppPill(key: const ValueKey('vmerge.drive.open'), icon: Icons.open_in_new, label: 'vmerge_open_in_drive'.tr, onTap: onOpenDrive)
               : null,
         ),
-      ] else if (driveCanLink) ...[
+      ],
+      if (showLink || link != null) ...[
+        const SizedBox(height: AppSpace.xs),
+        _DestTile(
+          dest: MergeDest.link,
+          icon: Icons.link_rounded,
+          title: 'vmerge_dest_link'.tr,
+          hint: 'vmerge_dest_link_hint'.tr,
+          selected: selected.contains(MergeDest.link),
+          state: share,
+          onTap: link != null ? null : tap(MergeDest.link),
+          below: link == null
+              ? null
+              : MergeShareLinkPanel(link: link!, busy: busy, onCopy: onCopyLink, onShare: onShareLink, onRevoke: onRevokeLink),
+          child: MergeLinkExpiryPicker(expiresDays: linkExpiry, busy: busy, onExpiry: onLinkExpiry),
+        ),
+      ],
+      if (!driveLinked && driveCanLink) ...[
         const SizedBox(height: AppSpace.sm),
         // quiet: one line and a small link, under the destinations (the pill wraps under the words on a phone)
         Wrap(
@@ -582,4 +635,15 @@ class MergeSaveLayout extends StatelessWidget {
       ],
     ]);
   }
+}
+
+/// Each video's number among its class's videos (1, 2, 3 … in the order the server lists a class's videos: the
+/// class's material order, finished videos only) — the same numbers the class's own card shows.
+Map<int, int> mergeVideoNumbers(Iterable<MergeVideo> videos) {
+  final out = <int, int>{};
+  final per = <int, int>{};
+  for (final v in videos) {
+    out[v.id] = per[v.sessionId] = (per[v.sessionId] ?? 0) + 1;
+  }
+  return out;
 }

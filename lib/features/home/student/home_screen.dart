@@ -1201,6 +1201,13 @@ class _MarketingFeeds extends StatelessWidget {
                     name: ((ar ? x.titleAr : x.titleEn) ?? x.titleAr ?? x.titleEn ?? '').trim(),
                     teacher: x.teacher?.name ?? '',
                     lessons: x.sessionsCount,
+                    price: x.showPriceHome && !AppConfig.disableList.contains('course.price_on_home')
+                        ? HomeCardPrice(
+                            amount: x.finalPrice ?? x.price,
+                            currency: x.currency,
+                            original: (x.discountActive ?? false) ? x.price : null,
+                          )
+                        : null,
                   ),
               ],
               onOpen: (i) => openCourse(context, other[i], provider.api),

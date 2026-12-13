@@ -486,6 +486,8 @@ class _CoursePageState extends State<_CoursePage> {
 
     // D-941: the header carries the role's ONE action — Continue for an enrolled student, the price + Enroll for a
     // visitor (on phones the sticky bottom bar carries those, so the price shows once, D-943)
+    // D-2311: a visitor sees the price once, as the seal on the cover's corner (the CTA and the phone bar say Enroll)
+    final sealed = courseShowsSeal(c, archived: archived);
     final hero = CourseSpaceHeroData(
       title: title,
       subtitle: ar ? c.descriptionAr : c.descriptionEn,
@@ -537,7 +539,8 @@ class _CoursePageState extends State<_CoursePage> {
                     ),
                     caption: gt('التالي: ${next.name}', 'Up next: ${next.name}'),
                   ))
-          : courseBuyCta(c, onEnroll: () => _openEnrollment(context, c), status: status, refusal: _quranRefusal),
+          : courseBuyCta(c, onEnroll: () => _openEnrollment(context, c), status: status, refusal: _quranRefusal, withPrice: !sealed),
+      seal: sealed ? courseSeal(c) : null,
     );
 
     // ── spotlight ──────────────────────────────────────────────────────────
@@ -763,7 +766,13 @@ class _CoursePageState extends State<_CoursePage> {
             : CourseBuyCard(course: c, purchase: false, onEnroll: () => _openEnrollment(context, c)),
         bottomBar: c.isEnrolled || archived
             ? null
-            : CourseBuyBar(course: c, status: status, refusal: _quranRefusal, onEnroll: () => _openEnrollment(context, c)),
+            : CourseBuyBar(
+                course: c,
+                status: status,
+                refusal: _quranRefusal,
+                withPrice: !courseShowsSeal(c, archived: archived),
+                onEnroll: () => _openEnrollment(context, c),
+              ),
       ),
     );
   }

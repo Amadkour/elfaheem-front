@@ -131,6 +131,7 @@ class CourseSpaceHero extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.xs, AppSpace.xs, 0),
                       child: _CoverFrame(
                         tilt: false,
+                        seal: data.seal,
                         child: background ?? CourseCover(imageUrl: data.imageUrl, image: data.coverImage),
                       ),
                     ),
@@ -154,7 +155,7 @@ class CourseSpaceHero extends StatelessWidget {
     final coverW = (w * 0.38).clamp(280.0, 520.0);
     final frame = !_hasCover
         ? null
-        : _CoverFrame(child: background ?? CourseCover(imageUrl: data.imageUrl, image: data.coverImage));
+        : _CoverFrame(seal: data.seal, child: background ?? CourseCover(imageUrl: data.imageUrl, image: data.coverImage));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -202,10 +203,13 @@ class CourseSpaceHero extends StatelessWidget {
 /// The desktop cover: 16:9, the card radius, a hairline frame and a soft lift, the picture whole (CourseCover); a
 /// reel keeps its own controls and shows its play mark until it plays (CourseReelPlayer).
 class _CoverFrame extends StatelessWidget {
-  const _CoverFrame({required this.child, this.tilt = true});
+  const _CoverFrame({required this.child, this.tilt = true, this.seal});
 
   final Widget child;
   final bool tilt;
+
+  /// The price seal (D-2311), set on the cover's top-end corner.
+  final Widget? seal;
 
   @override
   Widget build(BuildContext context) {
@@ -232,7 +236,9 @@ class _CoverFrame extends StatelessWidget {
         ),
       ),
     );
-    return tilt ? AppTilt.subtle(radius: AppRadius.card, child: framed) : framed;
+    final tilted = tilt ? AppTilt.subtle(radius: AppRadius.card, child: framed) : framed;
+    if (seal == null) return tilted;
+    return Stack(children: [tilted, PositionedDirectional(top: AppSpace.xs, end: AppSpace.xs, child: seal!)]);
   }
 }
 

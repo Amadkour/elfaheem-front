@@ -182,3 +182,49 @@ void mockRequestPlugins({String accessToken = 'test-access-token'}) {
   m.setMockMethodCallHandler(const MethodChannel('android_id'), (_) async => 'test-device');
   m.setMockMethodCallHandler(const MethodChannel('dev.fluttercommunity.plus/device_info'), (_) async => null);
 }
+
+/// The teacher `/me/home` `shelf` block (teacher home v2, plan §3) until the server's payload is recorded: my
+/// courses and subjects (one draft) and my store books (one in review). [courses] / [books] trim the lists.
+Map<String, dynamic> teacherShelfJson({int courses = 6, int books = 4, bool storeEnabled = true}) {
+  const names = [
+    ('تراكيب البيانات', 'Data structures', 'course', true, 420),
+    ('معمل الشبكات', 'Networks lab', 'course', true, 380),
+    ('الذكاء الاصطناعي', 'Artificial intelligence', 'course', true, 610),
+    ('الرياضيات للصف الثالث', 'Mathematics, grade 3', 'subject', true, 95),
+    ('نظم التشغيل', 'Operating systems', 'course', true, 290),
+    ('تعلم الآلة المتقدم', 'Advanced machine learning', 'course', false, 0),
+    ('قواعد البيانات', 'Databases', 'course', true, 1250),
+    ('الفيزياء للصف الأول', 'Physics, grade 1', 'subject', true, 64),
+  ];
+  const titles = [
+    ('مذكرة الخوارزميات', 'Algorithms notes', 'published', 34),
+    ('بنك أسئلة الشبكات', 'Networks question bank', 'published', 128),
+    ('ملخص الذكاء الاصطناعي', 'AI summary', 'pending', 0),
+    ('كراسة تمارين بايثون', 'Python workbook', 'published', 12),
+    ('دليل المراجعة النهائية', 'Final review guide', 'draft', 0),
+  ];
+  final cs = [for (var i = 0; i < courses; i++) names[i % names.length]];
+  final bs = storeEnabled ? [for (var i = 0; i < books; i++) titles[i % titles.length]] : const [];
+  return {
+    'courses': [
+      for (final (i, (ar, en, kind, published, students)) in cs.indexed)
+        {
+          'id': i + 1,
+          'name_ar': ar,
+          'name_en': en,
+          'program_kind': kind,
+          'is_published': published,
+          'students': students,
+          'subject_id': kind == 'subject' ? 10 + i : null,
+          'image_url': '',
+        },
+    ],
+    'courses_total': cs.length,
+    'books': [
+      for (final (i, (ar, en, status, sales)) in bs.indexed)
+        {'id': 100 + i, 'kind': 'book', 'title_ar': ar, 'title_en': en, 'status': status, 'sales_count': sales, 'cover_url': ''},
+    ],
+    'books_total': bs.length,
+    'store_enabled': storeEnabled,
+  };
+}

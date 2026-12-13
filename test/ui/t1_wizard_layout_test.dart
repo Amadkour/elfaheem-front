@@ -1,5 +1,6 @@
-// The teacher's course wizard (T1 Wizard): every step in create and edit mode at every layout size, in both
-// languages, with the large text scale; the step rules (what stops Next), the weekly slot sheet, the privacy code.
+// The teacher's course wizard (T1 Wizard, four steps since D-2311): every step in create and edit mode at every layout
+// size, in both languages, with the large text scale; the folded "More options" open; the step rules (what stops
+// Next), the kind cards, the price-on-home switch and its payload, the weekly slot sheet, the privacy code.
 
 import 'dart:convert';
 import 'dart:io';
@@ -10,7 +11,10 @@ import 'package:flutter_education_app/design/app_kit.dart' show showAppSheet;
 import 'package:flutter_education_app/features/courses/teacher/course_privacy_card.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/weekly_slot_sheet.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart';
+import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_frame.dart' show WzHomeTicketPreview;
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
+import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency;
+import 'package:flutter_education_app/features/home/teacher/teacher_models.dart' show TeacherCourse;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/redesign/t1_wizard_fakes.dart';
@@ -18,8 +22,30 @@ import 'layout_harness.dart';
 
 void _loadStrings() {
   translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
-  for (final f in Directory('docs/redesign/strings').listSync().whereType<File>()) {
-    if (f.path.endsWith('.json')) translation.addAll(jsonDecode(f.readAsStringSync()) as Map<String, dynamic>);
+  final side = Directory('docs/redesign/strings');
+  if (side.existsSync()) {
+    for (final f in side.listSync().whereType<File>()) {
+      if (f.path.endsWith('.json')) translation.addAll(jsonDecode(f.readAsStringSync()) as Map<String, dynamic>);
+    }
+  }
+}
+
+Future<void> _settle(WidgetTester t, [int n = 6]) async {
+  for (var i = 0; i < n; i++) {
+    await t.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// Opens every folded card of the review.
+Future<void> _openMore(WidgetTester t) async {
+  for (final m in WizardMore.values) {
+    final f = find.byKey(ValueKey('wizard.more.${m.name}'));
+    if (f.evaluate().isEmpty) continue;
+    // near the top: the pinned footer covers the viewport's foot
+    await Scrollable.ensureVisible(t.element(f), alignment: .2);
+    await t.pump(const Duration(milliseconds: 100));
+    await t.tap(find.descendant(of: f, matching: find.byType(InkWell)).first);
+    await _settle(t, 4);
   }
 }
 
@@ -58,8 +84,136 @@ void main() {
     }
   });
 
+  testWidgets('edit mode: the review with every "More options" card open lays out', (t) async {
+    await expectNoLayoutErrors(
+      t,
+      () => t1WizardForm(course: t1WizardCourse()),
+      scaffold: false,
+      frames: 8,
+      act: (t) async {
+        await _next(t, CourseWizardStep.review.index);
+        await _openMore(t);
+        expect(find.byKey(const ValueKey('wizard.slot.new')), findsOneWidget, reason: 'the weekly times opened');
+      },
+    );
+  });
+
   testWidgets('create mode: the first step lays out', (t) async {
     await expectNoLayoutErrors(t, () => t1WizardForm(), scaffold: false, frames: 8);
+  });
+
+  testWidgets('the home card preview, with and without its seal, free and discounted', (t) async {
+    for (final (on, amount, original) in const [(true, 382.5, 450.0), (true, 0.0, null), (false, 450.0, null), (true, 12450.0, null)]) {
+      await expectNoLayoutErrors(
+        t,
+        () => Padding(
+          padding: const EdgeInsets.all(24),
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: WzHomeTicketPreview(
+              subjectKey: 'math',
+              title: 'الرياضيات ٣ ثانوي، مجموعة أ — مراجعة شاملة',
+              teacher: 'أ. كريم منصور',
+              showSeal: on,
+              amount: amount,
+              original: original,
+              currency: AppCurrency.egp,
+            ),
+          ),
+        ),
+      );
+    }
+  });
+
+  testWidgets('create mode: four steps, the kind cards, the home switch, then the payload carries show_price_home', (t) async {
+    AppConfig.lang = 'en';
+    t.view.physicalSize = const Size(1000, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    Map? body;
+    final api = t1WizardApi(extra: {
+      'POST /api/v1/courses': (o) {
+        body = o.data as Map;
+        return {...t1WizardCourseJson(), 'id': 77, 'is_published': false, 'show_price_home': false};
+      },
+      'POST /api/v1/courses/77/publish': (_) => {'ok': true},
+      'GET /api/v1/courses/77': (_) => {...t1WizardCourseJson(), 'id': 77, 'show_price_home': false},
+    });
+    await t1WizardSetUp(api);
+    await t.pumpWidget(layoutHost(t1WizardForm(), scale: 1, scaffold: false));
+    await _settle(t, 8);
+    expect(CourseWizardStep.values.length, 4);
+    // the kind: a course by default, a study subject a tap away; no Quran card when the hub did not open the form
+    expect(find.byKey(const ValueKey('wizard.kind.course')), findsOneWidget);
+    expect(find.byKey(const ValueKey('wizard.kind.subject')), findsOneWidget);
+    expect(find.byKey(const ValueKey('wizard.kind.quran')), findsNothing);
+    await t.enterText(find.byType(TextFormField).first, 'الرياضيات ٣ ثانوي');
+    await t.pump();
+    await _next(t, 2);
+    expect(find.byKey(const ValueKey('wizard.plan.0')), findsOneWidget, reason: 'step 3 is the price');
+    // a new course shows its price on the home: the switch is on and the card wears the seal
+    expect(find.byKey(const ValueKey('wizard.home_seal')), findsOneWidget);
+    final sw = find.byKey(const ValueKey('wizard.price_home'));
+    await t.ensureVisible(sw);
+    await t.tap(sw);
+    await _settle(t, 4);
+    expect(find.byKey(const ValueKey('wizard.home_seal')), findsNothing);
+    await _next(t, 1);
+    expect(find.byKey(const ValueKey('wizard.card.review')), findsOneWidget);
+    expect(find.byKey(const ValueKey('wizard.more.privacy')), findsOneWidget);
+    final publish = find.byKey(const ValueKey('wizard.publish'));
+    await t.ensureVisible(publish);
+    await t.tap(publish);
+    await _settle(t, 10);
+    expect(body, isNotNull, reason: 'the course was created');
+    expect(body!['show_price_home'], false);
+    for (final k in ['name_ar', 'type', 'is_private', 'fees', 'default_price_plan_index', 'currency', 'program_kind']) {
+      expect(body!.containsKey(k), isTrue, reason: k);
+    }
+  });
+
+  testWidgets('the Quran hub: the Quran card is offered and chosen', (t) async {
+    AppConfig.lang = 'en';
+    t.view.physicalSize = const Size(1000, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await t.pumpWidget(layoutHost(t1WizardForm(programKind: 'quran'), scale: 1, scaffold: false));
+    await _settle(t, 8);
+    expect(find.byKey(const ValueKey('wizard.kind.quran')), findsOneWidget);
+  });
+
+  testWidgets('edit mode: the flag loads from the course and goes back in the update', (t) async {
+    AppConfig.lang = 'en';
+    t.view.physicalSize = const Size(1000, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final json = {...t1WizardCourseJson(), 'show_price_home': true};
+    Map? body;
+    final api = t1WizardApi(extra: {
+      'PUT /api/v1/courses/41': (o) {
+        body = o.data as Map;
+        return json;
+      },
+    });
+    await t1WizardSetUp(api);
+    await t.pumpWidget(layoutHost(t1WizardForm(course: TeacherCourse.fromJson(json)), scale: 1, scaffold: false));
+    await _settle(t, 8);
+    await _next(t, CourseWizardStep.pricing.index);
+    expect(find.byKey(const ValueKey('wizard.home_seal')), findsOneWidget, reason: 'the course says show_price_home');
+    final sw = find.byKey(const ValueKey('wizard.price_home'));
+    await t.ensureVisible(sw);
+    await t.tap(sw);
+    await _settle(t, 4);
+    final save = find.byKey(const ValueKey('wizard.save_edits'));
+    await t.ensureVisible(save);
+    await t.tap(save);
+    await _settle(t, 10);
+    expect(body, isNotNull, reason: 'the edit was saved');
+    expect(body!['show_price_home'], false);
+    expect(body!.containsKey('next_course_ids'), isFalse, reason: 'a personal course never sends next_course_ids (D-120)');
   });
 
   testWidgets('create mode: Next waits for a title, then moves on and Back returns', (t) async {
@@ -73,17 +227,17 @@ void main() {
       await t.pump(const Duration(milliseconds: 100));
     }
     await _next(t, 1);
-    expect(find.byKey(const ValueKey('wizard.plan.0')), findsNothing, reason: 'no title: still on the first step');
+    expect(find.byKey(const ValueKey('wizard.card.audience')), findsNothing, reason: 'no title: still on the first step');
     final titleAr = find.byType(TextFormField).first;
     await t.enterText(titleAr, 'الرياضيات ٣ ثانوي');
     await t.pump();
     await _next(t, 1);
-    expect(find.byKey(const ValueKey('wizard.plan.0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('wizard.card.audience')), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('wizard.back')));
     for (var i = 0; i < 4; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
-    expect(find.byKey(const ValueKey('wizard.plan.0')), findsNothing);
+    expect(find.byKey(const ValueKey('wizard.card.basics')), findsOneWidget);
   });
 
   testWidgets('edit mode: the steps strip jumps anywhere; the review lists the course and the ready count', (t) async {
@@ -97,10 +251,11 @@ void main() {
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(find.byKey(const ValueKey('wizard.steps')), findsOneWidget);
-    await _next(t, 6);
+    await _next(t, 3);
     expect(find.byKey(const ValueKey('wizard.ready')), findsOneWidget);
     expect(find.text('Ready 5 of 5'), findsOneWidget);
-    expect(find.byKey(const ValueKey('wizard.review.schedule')), findsOneWidget);
+    expect(find.byKey(const ValueKey('wizard.review.pricing')), findsOneWidget);
+    expect(find.byKey(const ValueKey('wizard.more.schedule')), findsOneWidget);
   });
 
   group('the weekly slot sheet', () {
@@ -202,10 +357,10 @@ void main() {
       expect(wizardPerMonth('', 6), '');
       expect(wizardMinutes('19:30', '20:20'), 50);
       expect(wizardMinutes('20:00', '19:00'), 0);
-      expect(wizardStepLine(CourseWizardStep.pricing), 'Step 2 of 7: Pricing');
+      expect(wizardStepLine(CourseWizardStep.pricing), 'Step 3 of 4: Price');
       expect(wizardNextLine(CourseWizardStep.review), 'Next: Publish');
       AppConfig.lang = 'ar';
-      expect(wizardStepLine(CourseWizardStep.basics), contains('الأساسيات'));
+      expect(wizardStepLine(CourseWizardStep.basics), contains('النوع والأساسيات'));
     });
   });
 }

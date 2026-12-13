@@ -51,6 +51,21 @@ V11_BRAND = ('field_a', 'field_mid', 'deco_a', 'deco_b', 'avatar_a', 'wood_a', '
 # the design's text on a solid subject colour (kit.css .sub-* --sub-fg): white, the dark brown on qudurat's amber
 SUBJECT_FG = {'qudurat': '#3D2700'}
 SUBJECT_FG_DEFAULT = '#FFFFFF'
+# NextBrain's D-2311 took purple out of the app; Alfaheem follows in its own blue family. The reference design drew
+# the teacher role and the exam / games / me areas in violet: these values replace them before the derivation (the
+# contrast fixes below still run on them). The reference file itself stays the design's record.
+NO_VIOLET = {
+    'roles.teacher': {'a': '#135F9A', 'b': '#3DA5FF'},
+    'areas.exam': {'a': '#2A8EF0', 'b': '#135F9A', 'hero_a': '#2A8EF0', 'hero_mid': '#0B3D80', 'tint': '#E0F0FF',
+                   'ink': '#0F5CA8', 'btn_a': '#2A8EF0', 'btn_b': '#135F9A'},
+    'areas.games': {'a': '#1979C1', 'hero_a': '#2A8EF0', 'hero_mid': '#0B3D80', 'tint': '#E2EFFA', 'ink': '#135F9A',
+                    'btn_a': '#1979C1'},
+    'areas.me': {'b': '#07B8EE', 'hero_a': '#2A6FDB', 'hero_mid': '#0B3D80', 'btn_b': '#07B8EE'},
+    # the pink chat hero ran through a plum middle stop: a deep rose instead (as NextBrain's chat area)
+    'areas.chat': {'hero_mid': '#9A2A5A'},
+}
+# subjects whose colour is no longer the design's (NextBrain moved physics off violet): text by contrast, as upstream
+SUBJECT_FG_BY_CONTRAST = {'physics', 'other'}
 PRIMARY_HEADROOM = 6.0   # white on `primary`: the derived theme stops stay at AA (upstream's is 6.75)
 TINT_SATURATION = 0.85   # ThemeConfigProvider.blockSurface's clamp
 
@@ -95,7 +110,10 @@ def build() -> dict:
     FIXES.clear()
     U.FIXED.clear()
     ref = json.loads(REF_PATH.read_text(encoding='utf-8'))
-    br = {k: v.upper() for k, v in ref['brand'].items()}
+    for path, vals in NO_VIOLET.items():
+        grp, name = path.split('.')
+        ref[grp][name].update(vals)
+    br ={k: v.upper() for k, v in ref['brand'].items()}
     # The theme layer derives lighter stops and tinted chips from `primary` (sidebar radial fill, count chips, tab
     # labels on a primary tint) and is built for upstream's headroom (white on its primary 6.75:1). The reference's
     # bright blue is 4.62:1, so every derived surface fell under 4.5: `primary` is the reference's own blue ink
@@ -170,7 +188,8 @@ def build() -> dict:
         t = U.triple(c, U.SUBJECT_GIVEN.get(k), f'subject {k}')
         # I1: kit.css's own --sub-fg (white on math / chem / bio / english is under 3:1 in the design itself: listed
         # by --check as design pairs (EXEMPT), kept); `other` is not in the design: by contrast
-        t['fg'] = SUBJECT_FG.get(k, SUBJECT_FG_DEFAULT) if k != 'other' else (WHITE if U.cr(c, WHITE) >= 3 else br['deep'])
+        t['fg'] = SUBJECT_FG.get(k, SUBJECT_FG_DEFAULT) if k not in SUBJECT_FG_BY_CONTRAST else (
+            WHITE if U.cr(c, WHITE) >= 3 else br['deep'])
         subjects[k] = t
     # live: the design's coral (#F2545B, its tint and ink), never NextBrain's orange U.LIVE
     rst = {k: v.upper() for k, v in ref['status'].items()}

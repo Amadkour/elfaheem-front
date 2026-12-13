@@ -534,7 +534,9 @@ class CourseSummary with DiscountInfo {
 
 class CourseModel with DiscountInfo {
   final bool isPrivate;                                   // field
-  final bool allowResubscribe;                            // admin switch: repeat purchase allowed
+  /// The teacher's switch (D-2311): the price rides on the home card and the page's cover as a round seal.
+  final bool showPriceHome;
+  final bool allowResubscribe;                           // admin switch: repeat purchase allowed
   final String id, imageUrl, type;
   final CategoryModel? category;
   @override
@@ -601,6 +603,7 @@ class CourseModel with DiscountInfo {
     this.org,
     this.setup = const CourseSetup(),
     this.isPrivate = false,                                 // constructor
+    this.showPriceHome = false,
     this.allowResubscribe = true,
     required this.id,
     required this.imageUrl,
@@ -675,6 +678,7 @@ class CourseModel with DiscountInfo {
     id: j['id'].toString(),
     imageUrl: j['image_url'] as String? ?? '',
     isPrivate: j['is_private'] as bool? ?? false,
+    showPriceHome: j['show_price_home'] as bool? ?? false,
     allowResubscribe: j['allow_resubscribe'] as bool? ?? true,
     category: j['category'] != null
         ? CategoryModel.fromJson(j['category'] as Map<String, dynamic>)

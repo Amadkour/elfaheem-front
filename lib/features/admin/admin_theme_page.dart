@@ -742,7 +742,7 @@ const _swatches = <Color>[
   Color(0xFF22306B),
   Color(0xFFF4C542),
   AppTheme.accent2,
-  Color(0xFF8B6FFF),
+  Color(0xFF3DA5FF),
   Color(0xFF34C270),
   Color(0xFFFF3B5C),
   Color(0xFF1A1A1A),

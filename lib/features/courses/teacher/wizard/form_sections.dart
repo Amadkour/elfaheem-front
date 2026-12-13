@@ -15,7 +15,8 @@ import 'package:flutter_education_app/features/courses/teacher/component/recomme
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_privacy_card.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/course_form_draft.dart';
-import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzDashedBox, WzOption, WzStepper, WzTagPill, WzUnitField, wzSoft;
+import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart' show wizardKindLabel;
+import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzDashedBox, WzKindCard, WzOption, WzStepper, WzTagPill, WzUnitField, wzSoft;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/quran/quran_api.dart' show quranOff;
 import 'package:flutter_education_app/utils/widget/primary_menue.dart';
@@ -155,11 +156,62 @@ class CfTypeFields extends StatelessWidget {
   }
 }
 
-/// Who it's for and where (D-1314): the program type, stages and grades, subject, delivery mode, area and address.
-class CfAudienceFields extends StatelessWidget {
-  const CfAudienceFields({super.key, required this.draft, this.part = CourseSetupPart.all});
+/// The first question of the wizard, "What are you adding?": a learning course or a study subject as two large cards,
+/// and a Quran program only when the Quran hub opened the form (or the course is one). The program-kind lock is the
+/// provider's ([CourseFormProvider.programKindLocked]): a course with students cannot change to or from Quran.
+class CfKindFields extends StatelessWidget {
+  const CfKindFields({super.key, required this.draft});
 
   final CourseFormDraft draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<CourseFormProvider>();
+    final v = p.programKind;
+    final quranShown = v == 'quran' || (draft.quranOffered && !quranOff());
+    bool closed(String k) => p.programKindLocked && (k == 'quran' || v == 'quran') && k != v;
+    Widget card(String k, IconData icon, String sub) => WzKindCard(
+          key: ValueKey('wizard.kind.$k'),
+          icon: icon,
+          title: wizardKindLabel(k),
+          subtitle: sub.tr,
+          selected: v == k,
+          onTap: closed(k) ? null : () => p.setProgramKind(k),
+        );
+    final cards = [
+      card('course', Icons.lightbulb_outline_rounded, 'th_wz_kind_course_sub'),
+      card('subject', Icons.menu_book_rounded, 'th_wz_kind_subject_sub'),
+      if (quranShown) card('quran', Icons.auto_stories_rounded, 'th_wz_kind_quran_sub'),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < _Pair.from) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.sm), cards[i]],
+          ]);
+        }
+        return IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: cards[i])],
+          ]),
+        );
+      }),
+      if (p.programKindLocked && quranShown) ...[
+        const SizedBox(height: AppSpace.xs),
+        Text('th_wz_kind_locked'.tr, style: AppType.meta(context)),
+      ],
+    ]);
+  }
+}
+
+/// Who it's for and where (D-1314): the program type, stages and grades, subject, delivery mode, area and address.
+class CfAudienceFields extends StatelessWidget {
+  const CfAudienceFields({super.key, required this.draft, this.part = CourseSetupPart.all, this.showKind = true});
+
+  final CourseFormDraft draft;
+
+  /// Draw the program type above the targets (the wizard asks it on its first step instead, [CfKindFields]).
+  final bool showKind;
 
   /// The half drawn: the wizard shows "Who is it for?" and "Where do you teach?" as two sections.
   final CourseSetupPart part;
@@ -169,7 +221,7 @@ class CfAudienceFields extends StatelessWidget {
     final provider = context.watch<CourseFormProvider>();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       // the program type (home v2): a study subject or a learning course; the Quran program only while its tab is on
-      if (part != CourseSetupPart.where && !provider.setupLoadFailed) ...[
+      if (showKind && part != CourseSetupPart.where && !provider.setupLoadFailed) ...[
         CourseProgramKindField(
           value: provider.programKind,
           locked: provider.programKindLocked,

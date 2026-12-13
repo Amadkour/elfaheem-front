@@ -39,6 +39,7 @@ import 'package:flutter_education_app/utils/widget/rating_widget.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_sessions.dart';
 import 'package:flutter_education_app/features/sessions/teacher/components/guest_link_sheet.dart';
 import 'package:flutter_education_app/features/sessions/teacher/components/session_options_sheet.dart';
+import 'package:flutter_education_app/features/sessions/teacher/components/sessions_section.dart' show mergeCourseVideos;
 import 'package:flutter_education_app/features/courses/student/details/course_detail_provider.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/attendance/analysis/teacher/teacher_attendance_screen.dart';
@@ -545,6 +546,8 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
           _openAddExam();
         case 'material':
           showAddMaterialSheet(context, sessionId: _session.id);
+        case kSessionMergeOptionId:
+          mergeCourseVideos(context, prov, sessionId: _session.id);
         case 'edit':
           _showEditSessionDialog();
         case 'delete':
@@ -572,6 +575,7 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
       SessionOption(id: 'exams', icon: Icons.quiz_outlined, label: 'exams'.tr),
       SessionOption(id: 'new_exam', icon: Icons.add_task_rounded, label: 'new_exam'.tr),
       SessionOption(id: 'material', icon: Icons.attach_file_rounded, label: 'add_material'.tr),
+      if (_session.totalMaterial > 0) ?sessionMergeOption(),
       SessionOption(id: 'edit', icon: Icons.tune_rounded, label: 'edit_session'.tr),
       SessionOption(id: 'delete', icon: Icons.delete_outline_rounded, label: 'delete_session'.tr, danger: true),
     ];

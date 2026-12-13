@@ -25,6 +25,7 @@ import 'package:flutter_education_app/features/courses/student/details/session_e
 import 'package:flutter_education_app/features/home/student/models.dart' show TeacherSessionItem;
 import 'package:flutter_education_app/features/sessions/material/components/session_material_grid.dart';
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
+import 'package:flutter_education_app/features/sessions/material/video_numbers.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
 
 enum SubjectLessonTab { video, book, imgs, quiz }
@@ -149,6 +150,7 @@ class _SubjectLessonPanelState extends State<SubjectLessonPanel> {
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
     switch (tab) {
       case SubjectLessonTab.video:
+        final numbers = videoNumbers(of);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -163,7 +165,7 @@ class _SubjectLessonPanelState extends State<SubjectLessonPanel> {
                 index: i,
                 group: 'lesson_chapters',
                 child: _Chapter(
-                  n: i + 1,
+                  n: numbers[m.id] ?? i + 1,
                   title: m.name,
                   time: (m.durationSeconds ?? 0) > 0 ? sbMinutes(((m.durationSeconds ?? 0) / 60).ceil()) : null,
                   on: i == 0,

@@ -1,23 +1,27 @@
 // "Merge videos" on the teacher's course page (course_merge_*.dart): the pick's rules, where the Studio's first cuts
 // come from, the plain-values widgets on every screen size and language (no overflow, text scale 1.3), the "select
 // videos" page (order marks, the bar, a refused merge) and the save sheet (course · device · Drive: each on its own, a
-// failed Drive save loses nothing, the Drive hidden behind a quiet link when it is not linked).
+// failed Drive save loses nothing, the Drive hidden behind a quiet link when it is not linked) — and (teacher-home C3)
+// a class's videos picked already with each video's number in its class, and the fourth destination, a quick share
+// link on the draft: made on its own, found again when the sheet reopens, revoked, hidden by either kill switch.
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppButton;
+import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppChip;
 import 'package:flutter_education_app/features/courses/course_space/course_teacher_sessions.dart';
 import 'package:flutter_education_app/features/live/meeting_recording.dart';
 import 'package:flutter_education_app/features/records/course_merge_api.dart';
 import 'package:flutter_education_app/features/records/course_merge_page.dart';
 import 'package:flutter_education_app/features/records/course_merge_parts.dart';
 import 'package:flutter_education_app/features/records/material_studio_api.dart';
+import 'package:flutter_education_app/features/records/merge_share_link.dart';
 import 'package:flutter_education_app/features/records/records_share_api.dart';
 import 'package:flutter_education_app/features/records/studio_project.dart';
 import 'package:flutter_education_app/features/records/studio_source.dart';
+import 'package:flutter_education_app/features/sessions/material/material_guest_links_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
@@ -111,13 +115,56 @@ class _Drafts implements MaterialStudioApi {
   dynamic noSuchMethod(Invocation i) => throw UnimplementedError('${i.memberName}');
 }
 
+Map<String, dynamic> _linkJson(int id, {String? expires = '2026-12-20T10:00:00', int views = 0}) => {
+      'id': id,
+      'token': 'v_${'k' * 31}$id',
+      'link': 'https://alfheemacademy.com/s/video/v_${'k' * 31}$id',
+      'expires_at': expires,
+      'views': views,
+      'opened_at': views > 0 ? '2026-12-13T10:00:00' : null,
+    };
+
+/// The draft's guest links on a fake server: create adds one, revoke drops it, [createError] refuses.
+class _Links implements MergeShareLinkApi {
+  _Links({List<Map<String, dynamic>>? have, this.enabled = true}) : rows = [...?have];
+  final List<Map<String, dynamic>> rows;
+  final bool enabled;
+  Object? createError;
+  final made = <int?>[];
+  final revoked = <int>[];
+
+  MaterialGuestLinks _list([Map<String, dynamic>? created]) =>
+      MaterialGuestLinks.fromJson({'links': rows, 'enabled': enabled, 'created': ?created});
+
+  @override
+  Future<MaterialGuestLinks> list(int draftId) async => _list();
+  @override
+  Future<MaterialGuestLinks> create(int draftId, {int? expiresDays = kMergeLinkDefaultDays}) async {
+    if (createError != null) throw createError!;
+    made.add(expiresDays);
+    final row = _linkJson(40 + made.length);
+    rows.insert(0, row);
+    return _list(row);
+  }
+
+  @override
+  Future<MaterialGuestLinks> revoke(int draftId, int linkId) async {
+    revoked.add(linkId);
+    rows.removeWhere((r) => r['id'] == linkId);
+    return _list();
+  }
+}
+
 Text _line(WidgetTester t, String key) => t.widget<Text>(find.byKey(ValueKey(key)));
 
 void main() {
   setUpAll(() {
     translation = json.decode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
   });
-  setUp(() => AppConfig.lang = 'en');
+  setUp(() {
+    AppConfig.lang = 'en';
+    AppConfig.disableList = [];
+  });
 
   group('the pick', () {
     test('keeps the order of picking, drops on a second tap, stops at the most', () {
@@ -210,6 +257,48 @@ void main() {
               }));
     });
 
+    testWidgets('the quick share link: choosing how long, the made link, a refusal', (t) async {
+      final link = MaterialGuestLink.fromJson(_linkJson(7, views: 12))!;
+      final never = MaterialGuestLink.fromJson(_linkJson(8, expires: null))!;
+      Widget sheet(Set<MergeDest> sel, Map<MergeDest, MergeDestState> st, {MaterialGuestLink? l, int? days = 7}) => SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: MergeSaveLayout(
+              name: TextEditingController(text: _long),
+              sessions: _sessions,
+              sessionId: 2,
+              selected: sel,
+              states: st,
+              driveLinked: true,
+              showLink: true,
+              linkExpiry: days,
+              link: l,
+              onToggle: (_) {},
+              onLinkExpiry: (_) {},
+              onCopyLink: () {},
+              onShareLink: () {},
+              onRevokeLink: () {},
+              onSave: () {},
+              onDone: () {},
+            ),
+          );
+      await expectNoLayoutErrors(t, () => sheet({MergeDest.link}, const {}));
+      await expectNoLayoutErrors(t, () => sheet({MergeDest.course, MergeDest.link}, const {}, days: null));
+      await expectNoLayoutErrors(
+          t, () => sheet(const {}, {MergeDest.link: MergeDestState(phase: MergeDestPhase.done, note: 'vmerge_link_done'.tr)}, l: link));
+      await expectNoLayoutErrors(
+          t, () => sheet(const {}, {MergeDest.link: MergeDestState(phase: MergeDestPhase.done, note: 'vmerge_link_live'.tr)}, l: never));
+      await expectNoLayoutErrors(
+          t, () => sheet({MergeDest.link}, {MergeDest.link: MergeDestState(phase: MergeDestPhase.failed, note: 'vmerge_err_draft_not_ready'.tr)}));
+      await expectNoLayoutErrors(t, () => SingleChildScrollView(child: MergeShareLinkPanel(link: link, onCopy: () {}, onRevoke: () {})));
+      await expectNoLayoutErrors(t, () => SingleChildScrollView(child: MergeLinkExpiryPicker(onExpiry: (_) {})));
+    });
+
+    testWidgets('a video tile with its number in its class', (t) async {
+      await expectNoLayoutErrors(t, () => MergeVideoTile(video: _videos()[2], order: 3, number: 12, onTap: () {}));
+      await t.pumpWidget(layoutHost(MergeVideoTile(video: _videos()[1], number: 2), scale: 1));
+      expect(find.textContaining('Video 2 · '), findsOneWidget);
+    });
+
     testWidgets('the Classes card with Merge videos', (t) async {
       await expectNoLayoutErrors(
           t,
@@ -221,13 +310,13 @@ void main() {
   });
 
   group('select videos', () {
-    Future<_Merge> open(WidgetTester t, {_Merge? api}) async {
+    Future<_Merge> open(WidgetTester t, {_Merge? api, int? sessionId}) async {
       final a = api ?? _Merge();
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(420, 900);
       addTearDown(t.view.resetPhysicalSize);
       addTearDown(t.view.resetDevicePixelRatio);
-      await t.pumpWidget(layoutHost(CourseMergePickPage(courseId: 4, api: a, drafts: _Drafts()), scaffold: false, scale: 1));
+      await t.pumpWidget(layoutHost(CourseMergePickPage(courseId: 4, sessionId: sessionId, api: a, drafts: _Drafts()), scaffold: false, scale: 1));
       await t.pump();
       await t.pump(const Duration(milliseconds: 100));
       return a;
@@ -273,6 +362,18 @@ void main() {
       expect(_line(t, 'vmerge.prep.text').data, contains('another course'));
     });
 
+    testWidgets("a class's Merge: its videos are picked in order, each shows its number in the class", (t) async {
+      await open(t, sessionId: 2);
+      MergeVideoTile tileOf(int id) => t.widget<MergeVideoTile>(find.ancestor(of: find.byKey(ValueKey('vmerge.video.$id')), matching: find.byType(MergeVideoTile)));
+      int order(int id) => tileOf(id).order;
+      expect([order(3), order(4), order(1), order(5)], [1, 2, 0, 0]);
+      expect([tileOf(3).number, tileOf(4).number, tileOf(5).number], [1, 2, 1]);
+      expect(_line(t, 'vmerge.pick.summary').data, contains('2 videos selected'));
+      await t.tap(find.byKey(const ValueKey('vmerge.video.3'))); // still the teacher's: drop one
+      await t.pump();
+      expect(order(4), 1);
+    });
+
     testWidgets('fewer than two videos: nothing to pick', (t) async {
       await open(t, api: _Merge()..data = CourseMergeVideos(items: _videos(1), sessions: _sessions));
       expect(find.text('Not enough videos to merge'), findsOneWidget);
@@ -281,7 +382,7 @@ void main() {
   });
 
   group('the save sheet', () {
-    Future<(_Merge, List<String>, List<int>)> open(WidgetTester t, {_Merge? api, bool showDevice = true}) async {
+    Future<(_Merge, List<String>, List<int>)> open(WidgetTester t, {_Merge? api, bool showDevice = true, _Links? links, bool showLink = false}) async {
       final a = api ?? _Merge();
       final files = <String>[];
       final told = <int>[];
@@ -299,6 +400,8 @@ void main() {
             api: a,
             drafts: _Drafts(),
             showDevice: showDevice,
+            links: links ?? _Links(),
+            showLink: showLink,
             onSavedInCourse: () => told.add(1),
             saveFile: (url, name, {onProgress}) async {
               files.add(name);
@@ -378,6 +481,70 @@ void main() {
       expect(told, [1]);
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('the quick link on its own: 7 days, made and copied, the draft never published', (t) async {
+      final links = _Links();
+      final (api, files, told) = await open(t, links: links, showLink: true, showDevice: false);
+      expect(find.byKey(const ValueKey('vmerge.dest.link')), findsOneWidget);
+      await t.tapAt(t.getTopLeft(find.byKey(const ValueKey('vmerge.dest.course'))) + const Offset(24, 24)); // off: only the link
+      await t.tap(find.byKey(const ValueKey('vmerge.dest.link')));
+      await t.pump();
+      expect(find.byKey(const ValueKey('vmerge.link.honest')), findsOneWidget);
+      expect(t.widget<AppChip>(find.byKey(const ValueKey('vmerge.link.expiry.7'))).selected, isTrue);
+      await t.tap(find.byKey(const ValueKey('vmerge.save.go')));
+      await settle(t);
+      expect(links.made, [7]);
+      expect(api.courseSaves, isEmpty);
+      expect(told, isEmpty);
+      expect(files, isEmpty);
+      expect(_line(t, 'vmerge.dest.link.line').data, 'Link ready and copied');
+      expect(find.byKey(const ValueKey('vmerge.link.panel.41')), findsOneWidget);
+      expect(find.byKey(const ValueKey('vmerge.save.done')), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('a refused link keeps the course save; reopened, the live link shows; Revoke stops it', (t) async {
+      final links = _Links()..createError = ApiException(message: 'x', statusCode: 409, code: 'material_draft_not_ready');
+      final (api, _, told) = await open(t, links: links, showLink: true, showDevice: false);
+      await t.tap(find.byKey(const ValueKey('vmerge.dest.link')));
+      await t.pump();
+      await t.tap(find.byKey(const ValueKey('vmerge.save.go')));
+      await settle(t);
+      expect(told, [1]);
+      expect(api.courseSaves.length, 1);
+      expect(_line(t, 'vmerge.dest.link.line').data, contains('still being made'));
+      expect(find.byKey(const ValueKey('vmerge.save.kept')), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 6));
+
+      final again = _Links(have: [_linkJson(5, views: 3)]);
+      await open(t, links: again, showLink: true);
+      await settle(t);
+      expect(_line(t, 'vmerge.dest.link.line').data, 'A link is live for this video');
+      expect(find.byKey(const ValueKey('vmerge.link.panel.5')), findsOneWidget);
+      expect(_line(t, 'vmerge.link.facts').data, startsWith('3 views'));
+      await t.tap(find.byKey(const ValueKey('vmerge.link.revoke')));
+      await t.pump();
+      await t.tap(find.text('Revoke').last); // the confirm
+      await settle(t);
+      expect(again.revoked, [5]);
+      expect(find.byKey(const ValueKey('vmerge.link.panel.5')), findsNothing);
+      expect(find.byKey(const ValueKey('vmerge.dest.link')), findsOneWidget); // a new one can be made
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('the server has the link off, or a kill switch: no link destination', (t) async {
+      await open(t, links: _Links(enabled: false), showLink: true);
+      await settle(t);
+      expect(find.byKey(const ValueKey('vmerge.dest.link')), findsNothing);
+      AppConfig.disableList = ['materials.merge_link'];
+      await t.pumpWidget(const SizedBox());
+      await open(t, links: _Links());
+      await settle(t);
+      expect(find.byKey(const ValueKey('vmerge.dest.link')), findsNothing);
     });
 
     testWidgets('a draft already in the course opens with that said', (t) async {

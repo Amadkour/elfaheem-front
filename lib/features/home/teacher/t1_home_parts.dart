@@ -1,8 +1,9 @@
 // lib/features/home/teacher/t1_home_parts.dart — the pieces of the teacher's redesigned home (Tea1Home.dc.html), plain
 // values only (no provider, no network) so the layout harness and the renders draw them as they are.
 //
-//   T1HomeHero       the hero band: the head (icons, headline, line, the red call to action) · four glass figures · a
-//                    sideways row of quick-access chips; the body rides up over its lower edge (AppHeroOverlap)
+//   T1HomeHero       the hero band: the head (icons, headline, line, the red call to action) · four glass figures · the
+//                    two glass panels (needs you · today, teacher home v2) · a sideways row of quick-access chips; the
+//                    body rides up over its lower edge (AppHeroOverlap)
 //   T1Chip           one quick-access chip: a tinted glyph box and a label on a paper pill
 //   T1LiveCard       "a meeting is live now": the red card with Join
 //   T1CaughtUp       the calm day: the green check, two lines and the pills of what was checked
@@ -27,9 +28,12 @@ import 'package:flutter_education_app/design/app_motion_kit.dart' show AppOdomet
 /// The hero band of the teacher home: [head] on top (built by the screen: icons, headline, line, call to action),
 /// then the figures and the chips, on the role's gradient, with the body riding up over it.
 class T1HomeHero extends StatelessWidget {
-  const T1HomeHero({super.key, required this.head, this.stats = const [], this.chips = const [], this.footer, required this.body});
+  const T1HomeHero({super.key, required this.head, this.stats = const [], this.panels, this.chips = const [], this.footer, required this.body});
 
   final Widget head;
+
+  /// Under the figures: the glass panels (StudentHeroPanels of "Needs you" and "Today"); null = none.
+  final Widget? panels;
 
   /// Under the chips, at the band's start (the phone's context switcher).
   final Widget? footer;
@@ -58,6 +62,7 @@ class T1HomeHero extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
                 head,
                 if (stats.isNotEmpty) ...[const SizedBox(height: AppSpace.md), _Figures(stats: stats, wide: wide)],
+                if (panels != null) ...[const SizedBox(height: AppSpace.md), panels!],
                 if (chips.isNotEmpty) ...[
                   const SizedBox(height: AppSpace.md),
                   SingleChildScrollView(

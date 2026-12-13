@@ -3,10 +3,10 @@
 //
 //   flutter test test/visual/teacher_home_golden_test.dart --update-goldens [--plain-name todo]
 //
-// → test/visual/goldens/teacher_area_<scene>_<width>_<lang>_<light|dark>.png at 390×844 and 1440×900.
-//   home        the premium dashboard (D-631): the forest greeting hero + Go live (beside the Today card with the
-//               day ribbon on desktop), shortcuts, live meeting, to-do, figures, course tiles, inbox over real
-//               /me/home teacher to-do data
+// → test/visual/goldens/teacher_area_<scene>_<width>_<lang>_<light|dark>.png at 390×844 and 1360×900.
+//   home        teacher home v2: the greeting hero + Go live, the figures, the two glass panels (needs you over
+//               the real /me/home teacher to-do data · today with Enter the room), live meeting, the bookcase
+//               (courses and subjects over books), money and inbox
 //   free        a day without sessions: no ribbon, Today folded (phone) / says so (desktop)
 //   todo        the full to-do page over the real merged list (urgent = the peach block)
 //   schedules   a course's weekly appointments: the sky week block and the cards
@@ -35,6 +35,9 @@ import 'package:flutter_education_app/features/home/teacher/schedules/schedules_
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_models.dart';
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_page.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_education_app/features/home/teacher/go_live_sheet.dart' show GoLiveButton;
+
+import '../support/fake_api.dart' show teacherShelfJson;
 
 import 'home_screens_golden_test.dart' show pubspecFonts;
 
@@ -74,7 +77,7 @@ Map<String, dynamic> _fixture(String name) =>
     jsonDecode(File('test/fixtures/payloads/$name.json').readAsStringSync()) as Map<String, dynamic>;
 
 const _phone = Size(390, 844);
-const _desktop = Size(1440, 900);
+const _desktop = Size(1360, 900);
 final _shot = GlobalKey();
 String tr(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
@@ -188,7 +191,8 @@ List<ScheduleSession> _schedule({bool free = false}) => free
         _session(3, tr('الذكاء الاصطناعي', 'Artificial intelligence'), '10:00', '11:30', untilStart: 180),
       ];
 
-TeacherHomeExtra _extra() => TeacherHomeExtra.fromJson({
+TeacherHomeExtra _extra({bool first = false}) => TeacherHomeExtra.fromJson({
+      if (!first) 'shelf': teacherShelfJson(),
       'pending': {'attendance_missing': 2, 'grading': 18, 'materials_missing': 1, 'enrollment_requests': 7},
       'teaching_courses': 6,
       'earnings': {'month': 18450.0, 'pending_payout': 2500},
@@ -242,6 +246,14 @@ Widget _home({bool free = false}) {
         constraints: const BoxConstraints(maxWidth: kHomeWideMax),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           TeacherHomeBody(
+            greeting: TeacherGreeting(
+              name: tr('د. أحمد مدكور', 'Dr. Ahmed Madkour'),
+              subtitle: tr('٣ حصص اليوم، إحداها مباشرة الآن', '3 sessions today, one of them live now'),
+              goLive: GoLiveButton(block: true, onTap: () {}),
+              helpPageId: null,
+            ),
+            onOpenStore: () {},
+            onOpenBook: (_) {},
             liveNow: free ? const [] : _live(),
             now: _now,
             loading: false,

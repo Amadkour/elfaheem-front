@@ -332,6 +332,9 @@ class TeacherCourse with DiscountInfo {
   final AppCurrency currency;
   final CourseStatus status;
   final bool isPrivate;
+
+  /// The price rides the student home's cards (`show_price_home`, server 0229); false on an older server.
+  final bool showPriceHome;
   final String? titleAr, titleEn, descriptionAr, descriptionEn;
 
   // ── Next courses (ORDERED roadmap) / recommended courses ────────────────
@@ -403,6 +406,7 @@ class TeacherCourse with DiscountInfo {
     required this.expectedHours,
     this.rateSummary,
     this.isPrivate = false,
+    this.showPriceHome = false,
     this.currency = AppCurrency.egp,
     this.status = CourseStatus.inProgress,
     this.nextCourseIds = const [],
@@ -437,6 +441,7 @@ class TeacherCourse with DiscountInfo {
     studentsCount: (j['students_count'] as num?)?.toInt() ?? 0,
     expectedHours: (j['expected_hours'] as num?)?.toDouble() ?? 0.0,
     isPrivate: j['is_private'] as bool? ?? false,
+    showPriceHome: j['show_price_home'] as bool? ?? false,
     sessionsCount: j['sessions_count'] as int? ?? 0,
     totalHours: (j['total_hours'] as num?)?.toDouble() ?? 0,
     discountDays: j['discount_days'] as int?,
@@ -561,7 +566,10 @@ class TeacherCourse with DiscountInfo {
     double? priceSixMonths,
     double? priceYearly,
     int? defaultPricePlanIndex,
+    bool? showPriceHome,
   }) => TeacherCourse(
+    isPrivate: isPrivate,
+    showPriceHome: showPriceHome ?? this.showPriceHome,
     currency: currency ?? this.currency,
     status: status ?? this.status,
     id: id,

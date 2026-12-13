@@ -5,6 +5,7 @@
 // teacher edit / delete dialogs.
 // ─────────────────────────────────────────────────────────────────────────────
 import 'package:flutter_education_app/design/app_share_sheet.dart';
+import 'package:flutter_education_app/features/sessions/material/video_numbers.dart';
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -203,10 +204,11 @@ class SessionMaterialGrid extends StatelessWidget {
     } catch (_) {
       enrolled = true;
     }
-    final video = materials
-        .where((m) => m.type == SessionMaterialType.video || m.type == SessionMaterialType.recorded)
-        .firstOrNull;
-    final rest = [for (final m in materials) if (!identical(m, video)) m];
+    final numbers = videoNumbers(materials);
+    final allVideos = [for (final m in materials) if (isNumberedVideo(m)) m];
+    final video = allVideos.firstOrNull;
+    final moreVideos = allVideos.skip(1).toList();
+    final rest = [for (final m in materials) if (!isNumberedVideo(m)) m];
     LessonFileData file(SessionMaterialModel m) {
       final recording = m.type == SessionMaterialType.recording;
       final isVideo = m.type == SessionMaterialType.video || m.type == SessionMaterialType.recorded;
@@ -244,7 +246,18 @@ class SessionMaterialGrid extends StatelessWidget {
                     : (stopped.inSeconds / total).clamp(0.0, 1.0).toDouble(),
                 onPlay: () => _onTapMaterial(context, video, video.completed),
                 thumbnailUrl: video.thumbnailUrl,
+                number: numbers[video.id],
               ),
+        videos: [
+          for (final m in moreVideos)
+            LessonVideoRowData(
+              number: numbers[m.id]!,
+              title: materialTitle(m.name, recorded: m.type == SessionMaterialType.recorded),
+              meta: m.durationLabel.isEmpty ? null : appDigits(m.durationLabel),
+              done: m.completed,
+              onTap: () => _onTapMaterial(context, m, m.completed),
+            ),
+        ],
         files: [for (final m in rest) file(m)],
         quiz: quizOf(examGate, enrolled: enrolled, onOpen: onOpenExam),
         empty: Padding(
@@ -282,10 +295,11 @@ class SessionMaterialGrid extends StatelessWidget {
     }
 
     // Teachers (Tea1Course): a grid of cards; a long press picks one up and drops it on another's place.
+    final numbers = videoNumbers(materials);
     if (isTeacher) {
       final list = CtMaterialGrid(children: [
         for (final (i, m) in materials.indexed)
-          KeyedSubtree(key: ValueKey('material_${m.id}'), child: _draggable(context, i, _teacherCard(context, m))),
+          KeyedSubtree(key: ValueKey('material_${m.id}'), child: _draggable(context, i, _teacherCard(context, m, numbers[m.id]))),
       ]);
       if (!materialStudioOn) return list;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -303,7 +317,7 @@ class SessionMaterialGrid extends StatelessWidget {
         children: materials
             .asMap()
             .entries
-            .map((entry) => _buildTile(context, entry.value, entry.key + 1))
+            .map((entry) => _buildTile(context, entry.value, numbers[entry.value.id]))
             .toList(),
       );
     }
@@ -319,7 +333,7 @@ class SessionMaterialGrid extends StatelessWidget {
           children: [
             for (int j = 0; j < rowItems.length; j++) ...[
               if (j > 0) const SizedBox(width: AppSpace.sm),
-              Expanded(child: _buildTile(context, rowItems[j], i + j + 1)),
+              Expanded(child: _buildTile(context, rowItems[j], numbers[rowItems[j].id])),
             ],
             if (rowItems.length < columns) ...[
               const SizedBox(width: AppSpace.sm),
@@ -360,7 +374,7 @@ class SessionMaterialGrid extends StatelessWidget {
         ),
       );
 
-  Widget _teacherCard(BuildContext context, SessionMaterialModel m) {
+  Widget _teacherCard(BuildContext context, SessionMaterialModel m, int? number) {
     final c = context.colors;
     final recording = m.type == SessionMaterialType.recording;
     final recorded = m.type == SessionMaterialType.recorded;
@@ -376,6 +390,7 @@ class SessionMaterialGrid extends StatelessWidget {
     final color = fileStyle?.color ?? _typeColor(context, m.type);
     return CtMaterialCard(
       key: ValueKey('material.card.${m.id}'),
+      number: number,
       look: recording
           ? CtMaterialLook.recording
           : video
@@ -450,7 +465,7 @@ class SessionMaterialGrid extends StatelessWidget {
   Widget _buildTile(
     BuildContext context,
     SessionMaterialModel m,
-    int index,
+    int? number,
   ) {
     final c = context.colors;
     final isRecording = m.type == SessionMaterialType.recording;
@@ -543,7 +558,7 @@ class SessionMaterialGrid extends StatelessWidget {
                           )
                         : typeTile(),
                   ),
-                  PositionedDirectional(top: 0, start: 0, child: MaterialIndexBadge(index: index)),
+                  if (number != null) PositionedDirectional(top: 0, start: 0, child: MaterialIndexBadge(index: number)),
                 ],
               ),
 

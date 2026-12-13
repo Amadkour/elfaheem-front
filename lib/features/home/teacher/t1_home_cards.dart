@@ -638,7 +638,7 @@ class T1FigureCard extends StatelessWidget {
   }
 }
 
-/// The light end of the role's second colour on the hero (`#C9B8FF` beside the teacher's `#8B6CF0`).
+/// The light end of the role's second colour on the hero (the teacher's orange, lightened toward the hero ink).
 Color _roleLight(BuildContext context) => Color.lerp(AppAreaScope.of(context).b, context.colors.onHero, .55)!;
 
 /// The week as small bars under their day letters (`.th-week`), Sunday first: a day with classes is the role's

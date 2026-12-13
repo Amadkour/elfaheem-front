@@ -116,6 +116,10 @@ class MergePick {
     return canAdd(max) ? MergePick([...ids, id]) : this;
   }
 
+  /// "Merge this class's videos": [sessionId]'s videos in the class's order (as [videos] lists them), at most [max].
+  static MergePick ofSession(Iterable<MergeVideo> videos, int sessionId, {int max = 20}) =>
+      MergePick([for (final v in videos) if (v.sessionId == sessionId) v.id].take(max).toList());
+
   /// Only what is still in [videos] (the list was loaded again).
   MergePick keep(Iterable<MergeVideo> videos) {
     final have = {for (final v in videos) v.id};

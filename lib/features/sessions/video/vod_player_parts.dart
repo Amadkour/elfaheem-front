@@ -14,6 +14,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
+import 'package:flutter_education_app/features/sessions/material/video_numbers.dart' show videoNumberLabel;
 import 'package:flutter_education_app/features/sessions/material/video_thumbnail.dart' show videoThumbProvider;
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
@@ -298,7 +299,7 @@ class _LectureRow extends StatelessWidget {
                     width: AppSpace.xl,
                     child: on
                         ? Icon(Icons.equalizer_rounded, color: c.blockAccentInk(c.primary, surface), size: AppIconSize.md)
-                        : Text(number.toString().padLeft(2, '0'),
+                        : Text(videoNumberLabel(number),
                             textDirection: TextDirection.ltr,
                             style: AppType.label(context).copyWith(color: muted, fontFeatures: vodTabular)),
                   ),

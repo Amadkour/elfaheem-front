@@ -13,6 +13,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/sessions/material/components/material_tile_parts.dart' show MaterialIndexBadge;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/kit_palette.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -420,8 +421,11 @@ class CtMaterialCard extends StatelessWidget {
     this.actions = const [],
     this.onTap,
     this.footer,
+    this.number,
   });
 
+  /// The video's number in its module (null: not a video).
+  final int? number;
   final CtMaterialLook look;
   final IconData icon;
   final String title, meta;
@@ -478,6 +482,8 @@ class CtMaterialCard extends StatelessWidget {
                   if (look == CtMaterialLook.recording) CustomPaint(painter: _Stripes(c.heroGlass)),
                   ?image,
                   Center(child: Icon(icon, size: AppIconSize.lg, color: c.onHero)),
+                  if (number != null)
+                    PositionedDirectional(top: AppSpace.xs, start: AppSpace.xs, child: MaterialIndexBadge(key: ValueKey('material.number.$number'), index: number!)),
                   if (tag != null)
                     PositionedDirectional(
                       end: AppSpace.xs,
