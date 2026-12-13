@@ -67,6 +67,7 @@ class GcCameraChrome extends StatefulWidget {
     this.onCapture,
     this.onUndo,
     this.onOpenLast,
+    this.onExit,
   });
 
   /// The camera picture (or any box in a test).
@@ -84,6 +85,9 @@ class GcCameraChrome extends StatefulWidget {
   /// Right after an action only.
   final bool canUndo;
   final VoidCallback? onPause, onResume, onTorch, onCovers, onCapture, onUndo, onOpenLast;
+
+  /// Leave the scanning screen (offered on the paused cover).
+  final VoidCallback? onExit;
 
   @override
   State<GcCameraChrome> createState() => _GcCameraChromeState();
@@ -203,6 +207,10 @@ class _GcCameraChromeState extends State<GcCameraChrome> with SingleTickerProvid
                   Text(t('متوقف مؤقتاً', 'Paused'), style: AppType.headline(context).copyWith(color: c.onHero)),
                   AppSpace.gapMd,
                   AppButton.primary(key: const ValueKey('gc.resume'), label: t('استئناف', 'Resume'), icon: Icons.play_arrow_rounded, size: AppButtonSize.lg, onPressed: widget.onResume),
+                  if (widget.onExit != null) ...[
+                    AppSpace.gapSm,
+                    AppButton.secondary(key: const ValueKey('gc.exit'), label: t('خروج', 'Leave'), icon: Icons.close_rounded, onPressed: widget.onExit),
+                  ],
                 ]),
               ),
             ),
