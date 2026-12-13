@@ -858,6 +858,21 @@ class _SpineState extends State<_Spine> {
             child: Text(studentShelfKind(book), maxLines: 1, style: StuHomeType.ribbon(context).copyWith(color: kindInk)),
           ),
         );
+    // a status (draft · in review · hidden) is its own band ABOVE the kind, in a dark ink so it never reads as the
+    // accent kind band or the slanted "Suggested" ribbon
+    final status = book.suggested ? null : book.ribbon;
+    final statusFill = c.textDark;
+    Widget statusBand() => Container(
+          height: StuHome.spineTypeBand,
+          width: double.infinity,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.hair),
+          color: statusFill,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(status!, maxLines: 1, style: StuHomeType.ribbon(context).copyWith(color: appInkOnFill(context, statusFill))),
+          ),
+        );
     final body = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -894,6 +909,7 @@ class _SpineState extends State<_Spine> {
                   padding: StuHome.spinePad,
                   child: ExcludeSemantics(
                     child: Column(children: [
+                      if (status != null) statusBand(),
                       kind(),
                       Expanded(
                         child: Padding(
@@ -978,11 +994,11 @@ class _SpineState extends State<_Spine> {
                   // saved, not owned: a bookmark hanging from the head (the "Suggested" ribbon is a slanted band)
                   if (book.saved && !book.suggested)
                     PositionedDirectional(
-                      top: StuHome.spineTypeBand,
+                      top: StuHome.spineTypeBand * (status != null ? 2 : 1),
                       end: StuHome.savedMarkEnd,
                       child: const ExcludeSemantics(child: StudentSavedMark()),
                     ),
-                  if (book.suggested || book.ribbon != null)
+                  if (book.suggested)
                     PositionedDirectional(
                       top: StuHome.ribbonTop,
                       start: StuHome.ribbonStart,
@@ -1000,7 +1016,7 @@ class _SpineState extends State<_Spine> {
                             ),
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
-                              child: Text(book.suggested ? 'hv2_suggested'.tr : book.ribbon!,
+                              child: Text('hv2_suggested'.tr,
                                   maxLines: 1, style: StuHomeType.ribbon(context).copyWith(color: appInkOnFill(context, c.accent2))),
                             ),
                           ),
