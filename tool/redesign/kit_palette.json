@@ -249,7 +249,7 @@
       "a": "#FF5FA2",
       "b": "#FF8A2B",
       "hero_a": "#FF5FA2",
-      "hero_mid": "#6A2E7E",
+      "hero_mid": "#9A2A5A",
       "tint": "#FFE3EF",
       "ink": "#A81E5E",
       "tint_dark": "#482031",
@@ -257,7 +257,7 @@
       "btn_a": "#CE3F7D",
       "btn_b": "#BB5A41",
       "btn_fg": "#FFFFFF",
-      "hero_end": "#250F2E"
+      "hero_end": "#2A0F1A"
     },
     "money": {
       "a": "#FFC53D",

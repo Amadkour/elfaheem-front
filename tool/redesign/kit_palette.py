@@ -83,7 +83,7 @@ AREA_V11 = {
     "quran": ("#19C29B", "#0A5C6E", None, "#0F8F78", "#0F6E6D", "w"),
     "nahw": ("#8BCB1E", "#1F6B55", "#0A2A22", "#9BD728", "#19C29B", "d"),
     "sched": ("#3DA5FF", "#154F96", "#081F40", "#2A8EF0", "#25D1E4", "w"),
-    "chat": ("#FF5FA2", "#6A2E7E", "#250F2E", "#E8478C", "#FF7A59", "w"),
+    "chat": ("#FF5FA2", "#9A2A5A", "#2A0F1A", "#E8478C", "#FF7A59", "w"),
     "money": ("#FFB020", "#A0442A", "#34150C", "#FFC53D", "#19C29B", "d"),
 }
 # D-2031: every role hero is the brand field with the role accent as the corner light: [hero_a, field_mid, deep].
