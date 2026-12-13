@@ -312,9 +312,6 @@ Widget _stats() => const SingleChildScrollView(
 void main() {
   setUpAll(() async {
     translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
-    // the teacher-home strings until they are folded into translation.json (D1)
-    final side = File('docs/teacher-home/strings/C1.json');
-    if (side.existsSync()) translation.addAll(jsonDecode(side.readAsStringSync()) as Map<String, dynamic>);
     await _loadFonts();
   });
   setUp(() {

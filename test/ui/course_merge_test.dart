@@ -160,7 +160,6 @@ Text _line(WidgetTester t, String key) => t.widget<Text>(find.byKey(ValueKey(key
 void main() {
   setUpAll(() {
     translation = json.decode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
-    translation.addAll(json.decode(File('docs/teacher-home/strings/C3.json').readAsStringSync()) as Map<String, dynamic>);
   });
   setUp(() {
     AppConfig.lang = 'en';

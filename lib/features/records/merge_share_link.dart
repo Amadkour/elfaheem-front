@@ -16,7 +16,7 @@
 //   MergeShareLinkPanel         the made link: the address, views, its expiry, Copy · Share · Revoke
 //
 // Both widgets are plain values (test/ui/course_merge_test.dart pumps them with the layout harness). Strings:
-// `vmerge_link_*` (docs/teacher-home/strings/C3.json). API tests: test/org/merge_share_link_api_test.dart.
+// `vmerge_link_*` (assets/translation.json). API tests: test/org/merge_share_link_api_test.dart.
 library;
 
 import 'package:flutter/material.dart';
