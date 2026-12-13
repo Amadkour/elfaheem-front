@@ -369,8 +369,11 @@ class MaterialGuestLinksBody extends StatelessWidget {
     this.onCopy,
     this.onShare,
     this.onRevoke,
+    this.onManage,
   });
 
+  /// The foot row's tap: the course's «فيديوهات مُشاركة»; null hides the row.
+  final VoidCallback? onManage;
   final List<MaterialGuestLink> links;
   final String? error;
   final int? expiresDays;
@@ -421,6 +424,17 @@ class MaterialGuestLinksBody extends StatelessWidget {
           if (i > 0) AppSpace.gapSm,
           _LinkRow(link: l, busy: busy, onCopy: onCopy, onShare: onShare, onRevoke: onRevoke),
         ],
+      ],
+      if (onManage != null) ...[
+        AppSpace.gapSm,
+        AppButton.ghost(
+          key: const ValueKey('material_guest.manage'),
+          label: t('إدارة المدة ورمز الدخول في «فيديوهات مُشاركة»', 'Manage time and access code in Shared videos'),
+          icon: Icons.link_rounded,
+          size: AppButtonSize.sm,
+          expand: true,
+          onPressed: onManage,
+        ),
       ],
     ]);
   }

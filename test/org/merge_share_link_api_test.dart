@@ -60,15 +60,18 @@ void main() {
     final l = await links.list(9);
     await links.create(9);
     await links.create(9, expiresDays: null);
+    await links.create(9, shareOnly: true);
     await links.revoke(9, 2);
     expect([for (final c in api.calls) (c.$1, c.$2)], [
       (#get, '/api/v1/studio/drafts/9/guest-links'),
+      (#post, '/api/v1/studio/drafts/9/guest-links'),
       (#post, '/api/v1/studio/drafts/9/guest-links'),
       (#post, '/api/v1/studio/drafts/9/guest-links'),
       (#delete, '/api/v1/studio/drafts/9/guest-links/2'),
     ]);
     expect(api.calls[1].$3, {'expires_days': 7});
     expect(api.calls[2].$3, {'expires_days': null});
+    expect(api.calls[3].$3, {'expires_days': 7, 'share_only': true});
     expect(l.enabled, isTrue);
     expect(l.links.map((x) => x.id), [2, 1, 3]);
     expect(liveMergeLinks(l).map((x) => x.id), [2, 1]);

@@ -28,6 +28,7 @@ import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show appConfirm, showAppNotice;
 import 'package:flutter_education_app/features/live/meeting_recording.dart' show CloudAccount, CloudProvider, RemoteMeetingRecordingApi;
 import 'package:flutter_education_app/features/live/meeting_recording_sheets.dart' show CloudDrivesPage;
+import 'package:flutter_education_app/features/courses/shared_videos/shared_videos_api.dart' show sharedVideosOn;
 import 'package:flutter_education_app/features/records/course_merge_api.dart';
 import 'package:flutter_education_app/features/records/material_studio_api.dart';
 import 'package:flutter_education_app/features/records/merge_share_link.dart';
@@ -368,7 +369,7 @@ class StudioExportDests extends ChangeNotifier {
     }
     _set(did, StudioDestState(phase: StudioDestPhase.working, note: 'vmerge_link_working'.tr, dest: d));
     try {
-      final r = await _links.create(did, expiresDays: _linkExpiry);
+      final r = await _links.create(did, expiresDays: _linkExpiry, shareOnly: sharedVideosOn);
       _tookServer(r);
       final made = r.created ?? liveMergeLinks(r).firstOrNull;
       if (made == null) {
@@ -376,7 +377,7 @@ class StudioExportDests extends ChangeNotifier {
         return;
       }
       unawaited(Clipboard.setData(ClipboardData(text: made.link)).catchError((_) {})); // a bonus: Copy stays
-      _set(did, StudioDestState(phase: StudioDestPhase.done, note: 'vmerge_link_done'.tr, link: made, dest: d));
+      _set(did, StudioDestState(phase: StudioDestPhase.done, note: (sharedVideosOn ? 'sv_link_done' : 'vmerge_link_done').tr, link: made, dest: d));
     } catch (e) {
       _set(did, StudioDestState(phase: StudioDestPhase.failed, note: mergeLinkErrorText(e), dest: d));
     }

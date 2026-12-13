@@ -139,7 +139,7 @@ class _Links implements MergeShareLinkApi {
   @override
   Future<MaterialGuestLinks> list(int draftId) async => _list();
   @override
-  Future<MaterialGuestLinks> create(int draftId, {int? expiresDays = kMergeLinkDefaultDays}) async {
+  Future<MaterialGuestLinks> create(int draftId, {int? expiresDays = kMergeLinkDefaultDays, bool shareOnly = false}) async {
     if (createError != null) throw createError!;
     made.add(expiresDays);
     final row = _linkJson(40 + made.length);

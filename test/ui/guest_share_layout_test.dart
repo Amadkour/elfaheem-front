@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/guest/guest_link_cta.dart';
+import 'package:flutter_education_app/features/records/guest_video_parts.dart';
 import 'package:flutter_education_app/features/records/records_guests_api.dart';
 import 'package:flutter_education_app/features/records/records_guests_parts.dart';
 import 'package:flutter_education_app/features/sessions/material/material_guest_links_api.dart';
@@ -55,6 +56,56 @@ void main() {
     expect(find.textContaining('Teacher: Dr. Ahmed'), findsOneWidget);
   });
 
+  testWidgets("a lesson's guest page with its course, the next row and the teacher link, long Arabic names", (t) async {
+    const name = 'الفيزياء للصف الثالث الثانوي — الدورة الكاملة مع جميع حصص المراجعة والتدريبات المحلولة';
+    final course = GuestCourse.fromJson({
+      'id': 7, 'name_ar': name, 'name_en': name, 'price': 500, 'final_price': 400,
+      'teacher': {'name': 'د. أحمد حمدي مدكور — أستاذ الفيزياء', 'username': 'drt'},
+    })!;
+    final card = GuestRecordCard.fromJson({
+      'title': 'المحاضرة السابعة — قوانين نيوتن للحركة والأمثلة المحلولة الطويلة',
+      'owner': {'name': 'د. أحمد حمدي مدكور'},
+      'personal': false,
+      'kind': 'video',
+    });
+    await expectNoLayoutErrors(
+        t,
+        () => SingleChildScrollView(
+              child: GuestRecordView(
+                card: card,
+                showImage: false,
+                below: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  GuestCourseCard(course: course, onOpen: () {}),
+                  GuestNextCourses(courses: [course, course], onOpen: (_) {}),
+                ]),
+                footer: GuestLinkCta(onRegister: () {}, onSignIn: () {}),
+              ),
+            ));
+    await expectNoLayoutErrors(
+        t,
+        () => SingleChildScrollView(
+              child: GuestRecordView(card: card, showImage: false, below: GuestTeacherLink(name: 'د. أحمد حمدي مدكور', onOpen: () {})),
+            ));
+  });
+
+  testWidgets('the access-code gate on the guest page, every size', (t) async {
+    final ctl = TextEditingController();
+    addTearDown(ctl.dispose);
+    await expectNoLayoutErrors(
+        t,
+        () => SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: GuestCodeGate(
+                    title: 'المحاضرة السابعة — قوانين نيوتن للحركة والأمثلة المحلولة الطويلة',
+                    teacherName: 'د. أحمد حمدي مدكور',
+                    controller: ctl,
+                    onSubmit: () {},
+                    error: 'x'),
+              ),
+            ));
+  });
+
   testWidgets('the watermark drifts over the playing video, never takes a tap, and rests under Reduce motion', (t) async {
     final card = GuestRecordCard.fromJson({
       'title': 'Unit 1 — the whole unit merged',
@@ -100,10 +151,20 @@ void main() {
         onRevoke: (_) {},
       ),
       MaterialGuestLinksBody(links: [_link(4)], busy: true, expiresDays: null),
+      MaterialGuestLinksBody(links: [_link(5)], onManage: () {}),
       const MaterialGuestLinksBody(error: 'Sharing videos with guests is switched off right now'),
     ]) {
       await expectNoLayoutErrors(t, () => SingleChildScrollView(child: w));
     }
+  });
+
+  testWidgets('the foot row shows only with onManage and calls it', (t) async {
+    var n = 0;
+    await t.pumpWidget(layoutHost(MaterialGuestLinksBody(onManage: () => n++), scale: 1));
+    await t.tap(find.byKey(const ValueKey('material_guest.manage')));
+    expect(n, 1);
+    await t.pumpWidget(layoutHost(const MaterialGuestLinksBody(), scale: 1));
+    expect(find.byKey(const ValueKey('material_guest.manage')), findsNothing);
   });
 
   testWidgets('Create link and each row action call back with that link; an expired link is not listed', (t) async {
