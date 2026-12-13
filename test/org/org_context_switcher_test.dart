@@ -16,7 +16,7 @@ import '../ui/layout_harness.dart';
 Widget _themed(Widget app) => ThemeConfigScope(provider: ThemeConfigProvider(api: ApiClient()), child: app);
 
 Future<void> _openSheet(WidgetTester tester) async {
-  await tester.pumpWidget(_themed(const MaterialApp(home: Scaffold(body: Center(child: ContextSwitcher())))));
+  await tester.pumpWidget(_themed(const MaterialApp(home: Scaffold(body: Center(child: ContextSwitcher(keep: true))))));
   await tester.pump();
   expect(find.byKey(const ValueKey('ctx.pill')), findsOneWidget);
   await tester.tap(find.byKey(const ValueKey('ctx.pill')));
@@ -57,7 +57,7 @@ void main() {
   testWidgets('the platform kill-switch still hides it', (tester) async {
     AppConfig.disableList = const ['home.org_tab'];
     AppModeController.instance.debugSet({'items': []}, mode: AppMode.individual);
-    await tester.pumpWidget(_themed(const MaterialApp(home: Scaffold(body: ContextSwitcher()))));
+    await tester.pumpWidget(_themed(const MaterialApp(home: Scaffold(body: ContextSwitcher(keep: true)))));
     await tester.pump();
     expect(find.byKey(const ValueKey('ctx.pill')), findsNothing);
   });
@@ -69,7 +69,7 @@ void main() {
       ],
       'default_org_id': 4,
     }, mode: AppMode.organization, orgId: 4);
-    await expectNoLayoutErrors(tester, () => _themed(const ContextSwitcher()), scaffold: true);
+    await expectNoLayoutErrors(tester, () => _themed(const ContextSwitcher(keep: true)), scaffold: true);
   });
 
   test('coded auth errors have text in both languages, with the server\'s numbers', () {

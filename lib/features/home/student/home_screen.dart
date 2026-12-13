@@ -233,7 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ? orgModeDaySummary(home, AppModeController.instance, MeHomeService.instance.liveNow.length)
                           : studentDaySummary(home, MeHomeService.instance.liveNow.length, null,
                               contextSwitchVisible(AppModeController.instance) ? AppModeController.instance.pendingTotal : 0),
-                  switcher: guest ? null : const ContextSwitcher(),
+                  switcher: guest ? null : homeContextSwitcher(),
                   actions: [if (!guest) const QuickMeetingIcon()],
                   shellActions: [if (!guest) const CalendarIcon(), if (!guest) const ChatEntryIcon(), if (!guest) const NotificationIcon(unreadCount: 0, withTodos: false)],
                   leading: user == null ? null : UserChipButton(user: user, showLabel: false),

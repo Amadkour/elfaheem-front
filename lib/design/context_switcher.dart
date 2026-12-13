@@ -55,6 +55,14 @@ const String kContextSwitchFeature = 'home.org_tab';
 bool contextSwitchVisible(AppModeController ctl) =>
     AppConfig.orgsEnabled && !AppConfig.disableList.contains(kContextSwitchFeature);
 
+/// D-2324: «مساحتك» lives in the avatar menu on every shell surface; switching this key off brings the home pills back.
+const String kSpaceInMenuFeatureKey = 'shell.space_in_menu';
+
+bool get spaceInMenu => !AppConfig.disableList.contains(kSpaceInMenuFeatureKey);
+
+/// The pill a HOME draws in its greeting: nothing while the space lives in the avatar menu (D-2324).
+Widget? homeContextSwitcher() => spaceInMenu ? null : const ContextSwitcher();
+
 /// What waits in every organization except the one open now (badge on the pill).
 int pendingElsewhere(AppModeController ctl) {
   if (!ctl.isOrg) return ctl.pendingTotal;
@@ -310,13 +318,16 @@ class ContextPill extends StatelessWidget {
 }
 
 class ContextSwitcher extends StatefulWidget {
-  const ContextSwitcher({super.key, this.allowPersonal = true, this.compact = false});
+  const ContextSwitcher({super.key, this.allowPersonal = true, this.compact = false, this.keep = false});
 
   /// False where there is no personal space (org staff on '/org_member'): only organizations are offered.
   final bool allowPersonal;
 
   /// App-bar size (no "Personal" exit button, shorter label).
   final bool compact;
+
+  /// Draws even while the space lives in the avatar menu (the org member home keeps its pill, D-2324).
+  final bool keep;
 
   @override
   State<ContextSwitcher> createState() => _ContextSwitcherState();
@@ -344,7 +355,7 @@ class _ContextSwitcherState extends State<ContextSwitcher> {
     return ListenableBuilder(
       listenable: ctl,
       builder: (context, _) {
-        if (!contextSwitchVisible(ctl)) return const SizedBox.shrink();
+        if (!contextSwitchVisible(ctl) || (spaceInMenu && !widget.keep)) return const SizedBox.shrink();
         final c = context.colors;
         final inOrg = ctl.isOrg;
         final allowPersonal = widget.allowPersonal && PersonalAccess.enabled; // off: no "Personal" anywhere

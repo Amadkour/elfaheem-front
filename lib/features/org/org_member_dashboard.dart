@@ -1102,7 +1102,7 @@ class _OrgMemberDashboardScreenState extends State<OrgMemberDashboardScreen> {
                 const HelpInfoButton(pageId: 'org.member'),
               ],
               // Personal included: leaving replaces this root page with the personal dashboard (leaveToPersonal)
-              bottom: const Row(children: [Expanded(child: ContextSwitcher()), ContextExitButton()]),
+              bottom: const Row(children: [Expanded(child: ContextSwitcher(keep: true)), ContextExitButton()]),
             );
           },
         ),
