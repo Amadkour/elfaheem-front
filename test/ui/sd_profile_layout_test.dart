@@ -1,6 +1,7 @@
 // The student's More page (redesign S-D, P5-M): the plain-values view at 320x640 and 1400x900, Arabic and English,
 // text scale 1.3, with the join card in each state and five long groups, and its motion parked under Reduce motion.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_settings_drill.dart';
 import 'package:flutter_education_app/features/org/org_more_entry.dart';
@@ -54,6 +55,16 @@ Widget _view({OrgMoreState state = OrgMoreState.none}) => SdArea(
             ),
         ],
         exits: [_row('exit')],
+        exitBox: AppMoreBox(
+          id: 'logout',
+          key: const ValueKey('profile.logout'),
+          icon: Icons.logout,
+          title: 'خروج',
+          meta: _longAr,
+          danger: true,
+          featureKeys: const ['profile.logout', 'profile.exit_group'],
+          onTap: () {},
+        ),
       ),
     );
 
@@ -83,13 +94,31 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('student more view: one grid, shortcuts first, Sign out last; more.tiles off keeps the old cards and exits', (tester) async {
+    await tester.pumpWidget(layoutHost(_view(), scale: 1));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byType(AppMoreGrid), findsOneWidget);
+    final logout = tester.getTopLeft(find.byKey(const ValueKey('profile.logout'), skipOffstage: false));
+    final last = tester.getTopLeft(find.byKey(const ValueKey('more.cat.g4'), skipOffstage: false));
+    expect(logout.dy, greaterThanOrEqualTo(last.dy));
+    expect(find.byKey(const ValueKey('profile.shortcut.0'), skipOffstage: false), findsNothing);
+    AppConfig.setDisableList(const ['more.tiles']);
+    addTearDown(() => AppConfig.setDisableList(const []));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(layoutHost(_view(), scale: 1));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byType(AppMoreGrid), findsNothing);
+    expect(find.byKey(const ValueKey('profile.shortcut.0'), skipOffstage: false), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('student profile view: Reduce motion draws the end state at once', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpWidget(layoutHost(_view(), scale: 1));
     await tester.pump();
     expect(tester.takeException(), isNull);
-    expect(find.byKey(const ValueKey('profile.shortcut.0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('more.box.0'), skipOffstage: false), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

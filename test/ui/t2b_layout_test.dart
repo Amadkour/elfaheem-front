@@ -107,6 +107,15 @@ void main() {
             AppSettingsGroup(id: 'c$i', title: _long, subtitle: _long, children: [AppSettingsTile(icon: Icons.person_outline, label: _long, onTap: () {})]),
         ],
         exits: T2bAccountExits(onLogout: () {}, onDelete: () {}),
+        exitBox: AppMoreBox(
+          id: 'logout',
+          key: const ValueKey('profile.logout'),
+          icon: Icons.logout,
+          title: 'خروج',
+          meta: _long,
+          danger: true,
+          onTap: () {},
+        ),
       ),
       scaffold: false,
     );

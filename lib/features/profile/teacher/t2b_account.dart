@@ -349,6 +349,7 @@ class T2bAccountPage extends StatelessWidget {
     this.footer,
     this.title,
     this.onRefresh,
+    this.exitBox,
   });
 
   final Widget hero;
@@ -362,6 +363,24 @@ class T2bAccountPage extends StatelessWidget {
   final Widget? exits, footer;
   final String? title;
   final Future<void> Function()? onRefresh;
+
+  /// D-2326, while `moreTilesOn`: Sign out as the grid's last box (the old [exits] row is not drawn then).
+  final AppMoreBox? exitBox;
+
+  /// A shortcut as a filled box of the More grid (the same id, icon, title, meta, badge and kill switches).
+  static AppMoreBox boxOf(T2bShortcut s) => AppMoreBox(
+        id: s.id,
+        icon: s.icon,
+        title: s.title,
+        meta: s.meta,
+        // the grid's colours never use grape (D-2327)
+        accent: s.accent == AppAccent.grape ? AppAccent.sky : s.accent,
+        badgeText: s.badge,
+        badgeTab: s.badgeTab,
+        featureKeys: [?s.featureKey, 'profile.account'],
+        filled: true,
+        onTap: s.onTap,
+      );
 
   static const double _wideFrom = 900;
 
@@ -384,10 +403,13 @@ class T2bAccountPage extends StatelessWidget {
         ],
       ]);
     });
+    final tiles = moreTilesOn;
     final body = Builder(
       builder: (context) => AppSettingsCategoryList(
         groups: categories,
         onOpen: onOpenCategory ?? (g) => openSettingsCategory(context, g),
+        lead: tiles ? [for (final s in shortcuts) boxOf(s)] : const [],
+        exit: tiles ? exitBox : null,
       ),
     );
     return T2HeroPage(
@@ -396,9 +418,9 @@ class T2bAccountPage extends StatelessWidget {
       onRefresh: onRefresh,
       hero: hero,
       children: [
-        if (shortcuts.isNotEmpty) cards,
+        if (shortcuts.isNotEmpty && !tiles) cards,
         body,
-        ?exits,
+        if (!tiles || exitBox == null) ?exits,
         ?footer,
       ],
     );

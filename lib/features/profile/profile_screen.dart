@@ -87,7 +87,7 @@ import 'package:flutter_education_app/features/profile/teacher/t2b_account.dart'
 import 'package:flutter_education_app/features/courses/teacher/component/teacher_stats.dart' show TeacherStats;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
 import 'package:flutter_education_app/design/app_tokens.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppAccent, AppArea, AppButton, AppButtonSize, AppHeroStat;
+import 'package:flutter_education_app/design/app_kit.dart' show AppAccent, AppArea, AppButton, AppButtonSize, AppHeroStat, AppMoreBox, moreTilesOn;
 import 'package:flutter_education_app/core/home/me_home.dart' show MeHomeService;
 import 'package:flutter_education_app/features/home/student/home_hero.dart' show studentStreakDays;
 import 'package:flutter_education_app/features/guest/guest_state.dart' show GuestState;
@@ -207,6 +207,30 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
     // the old Exit group's switches keep working on the two buttons
     final off = AppConfig.disableList;
     final exitsOn = !off.contains('profile.exit_group');
+    // D-2326: Sign out is the More grid's last box (the old exit buttons are not drawn while the grid is on)
+    final exitBox = exitsOn && !off.contains('profile.logout')
+        ? AppMoreBox(
+            id: 'logout',
+            key: const ValueKey('profile.logout'),
+            icon: DirIcons.logout,
+            title: 'logout'.tr,
+            meta: 'more_box_logout_meta'.tr,
+            danger: true,
+            featureKeys: const ['profile.logout', 'profile.exit_group'],
+            onTap: logout,
+          )
+        : null;
+    // D-2326: Delete account is the last row of the Security category while the grid is on
+    final deleteRow = moreTilesOn && exitsOn && !off.contains('profile.delete_account')
+        ? AppSettingsTile(
+            key: const ValueKey('profile.delete_account'),
+            featureKey: 'profile.delete_account',
+            icon: Icons.delete_forever_outlined,
+            label: 'delete_account_title'.tr,
+            danger: true,
+            onTap: deleteAccount,
+          )
+        : null;
 
     // ── The student's page (redesign phase 2, Stu2Profile): its own layout, every row and kill switch kept ──
     if (student) {
@@ -217,6 +241,8 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
         editAccount: editAccount,
         logout: exitsOn && !off.contains('profile.logout') ? logout : null,
         deleteAccount: exitsOn && !off.contains('profile.delete_account') ? deleteAccount : null,
+        exitBox: exitBox,
+        deleteRow: deleteRow,
       );
     }
 
@@ -355,6 +381,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
           label: 'pl_link_code_title'.tr,
           onTap: () => _push(const StudentLinkCodeScreen()),
         ),
+      if (teacher) ?deleteRow,
     ];
 
     // the rows that show a live value are built in the category page's own context (a switch follows its provider)
@@ -600,7 +627,8 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       return AppMoreCategoryHost(
         groups: () => categories,
         child: T2bAccountPage(
-        title: isWide ? 'account'.tr : null,
+        title: isWide ? (moreTilesOn ? 'more'.tr : 'account'.tr) : null,
+        exitBox: exitBox,
         hero: T2bAccountHero(
           name: p.name,
           imageUrl: p.imageUrl,
@@ -659,6 +687,25 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
             meta: 't2_acc_hub_meta'.tr,
             onTap: () => _push(const TeacherHubPage()),
           ),
+          // D-2326: two more shortcuts of the grid, from rows of the work group (the rows stay there too)
+          if (moreTilesOn) ...[
+            T2bShortcut(
+              id: 'my_ads',
+              featureKey: 'profile.my_ads',
+              accent: AppAccent.pink,
+              icon: Icons.campaign_rounded,
+              title: 'my_ads'.tr,
+              onTap: () => _push(const TeacherAdsPage()),
+            ),
+            T2bShortcut(
+              id: 'store',
+              featureKey: kStoreManageFeatureKey,
+              accent: AppAccent.lime,
+              icon: Icons.storefront_rounded,
+              title: t('عناصري في المتجر', 'My store items'),
+              onTap: () => _push(const StoreManagePage()),
+            ),
+          ],
         ].where((s) => s.featureKey == null || !(off.contains(s.featureKey) || off.contains('profile.account'))).toList(),
         categories: categories,
         exits: T2bAccountExits(
@@ -686,7 +733,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       useWebCard: true,
       width: AppWidth.content,
       enableFooterWidget: false,
-      appBar: isWide ? AppHeader(title: 'account'.tr, showBack: Navigator.of(context).canPop()) : null,
+      appBar: isWide ? AppHeader(title: moreTilesOn ? 'more'.tr : 'account'.tr, showBack: Navigator.of(context).canPop()) : null,
       child: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -723,6 +770,8 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
     required Future<void> Function() editAccount,
     Future<void> Function()? logout,
     Future<void> Function()? deleteAccount,
+    AppMoreBox? exitBox,
+    Widget? deleteRow,
   }) {
     final shortcuts = [
       SdShortcut(
@@ -847,6 +896,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       const PersonalAccountTile(),
       const SwitchAccountTile(),
       const ReligionWithdrawTile(), // no kill switch on purpose
+      ?deleteRow,
     ];
     List<Widget> helpOf(BuildContext cx) => <Widget>[
       AppSettingsTile(
@@ -1026,7 +1076,8 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
           orgProminent: orgProminent,
           categories: categories,
           onOpenCategory: (g) => openSettingsCategory(context, g, wrap: inMe),
-          exits: exits,
+          exits: moreTilesOn ? const [] : exits,
+          exitBox: exitBox,
           extra: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             // V5 B3: the course books shelf (hidden while empty)
             const ProfileCourseBookShelf(padding: EdgeInsets.only(top: AppSpace.lg)),

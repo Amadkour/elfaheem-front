@@ -167,6 +167,7 @@ class StudentProfileView extends StatelessWidget {
     this.exits = const [],
     this.footer,
     this.extra,
+    this.exitBox,
   });
 
   final Widget hero;
@@ -190,19 +191,40 @@ class StudentProfileView extends StatelessWidget {
   /// After the groups (the book shelf, the recommendations).
   final Widget? extra;
 
+  /// D-2326, while `moreTilesOn`: Sign out as the grid's last box (the [exits] row is not drawn then).
+  final AppMoreBox? exitBox;
+
+  /// A shortcut as a filled box of the More grid.
+  static AppMoreBox boxOf(SdShortcut s) => AppMoreBox(
+        id: s.id,
+        icon: s.icon,
+        title: s.title,
+        meta: s.meta,
+        accent: s.accent == AppAccent.grape ? AppAccent.sky : s.accent,
+        featureKeys: [?s.featureKey, 'profile.account'],
+        filled: true,
+        onTap: s.onTap,
+      );
+
   @override
   Widget build(BuildContext context) {
+    final tiles = moreTilesOn;
     final shown = [for (final s in shortcuts) if (s.featureKey == null || !AppConfig.disableList.contains(s.featureKey)) s];
     return SdHeroList(hero: hero, width: AppWidth.content, children: [
       if (org != null && orgProminent) ...[org!, const SizedBox(height: AppSpace.md)],
-      if (shown.isNotEmpty) _ShortcutGrid(items: shown),
+      if (shown.isNotEmpty && !tiles) _ShortcutGrid(items: shown),
       const SizedBox(height: AppSpace.md),
       if (org != null && !orgProminent) ...[org!, const SizedBox(height: AppSpace.md)],
       // as wide as the cards above it, so both edges line up
-      AppSettingsCategoryList(groups: categories, onOpen: onOpenCategory ?? (g) => openSettingsCategory(context, g)),
+      AppSettingsCategoryList(
+        groups: categories,
+        onOpen: onOpenCategory ?? (g) => openSettingsCategory(context, g),
+        lead: tiles ? [for (final s in shown) boxOf(s)] : const [],
+        exit: tiles ? exitBox : null,
+      ),
       // the shelf and the recommendations come after the settings
       ?extra,
-      if (exits.isNotEmpty) ...[
+      if (exits.isNotEmpty && !(tiles && exitBox != null)) ...[
         const SizedBox(height: AppSpace.lg),
         Wrap(alignment: WrapAlignment.center, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: exits),
       ],

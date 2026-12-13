@@ -126,13 +126,14 @@ class _State extends State<TeacherDashboardScreen> {
         glyph: 'chart',
       ),
       DashboardItem(
-        CupertinoIcons.person,
-        CupertinoIcons.person_alt,
+        Icons.grid_view_outlined,
+        Icons.grid_view_rounded,
         'my_profile',
         null,
         const ProfileScreen(),
         attentionKeys: const [AttentionTabs.profile],   // complaint replies; + device-switch requests (badge)
-        glyph: 'profile',
+        titleKey: 'more',
+        glyph: 'grid',
       ),
     ]);
     dashboardItems.removeWhere((e)=>Helpers.AppConfig.disableList.contains('teacher_tab_${e.label}'));
