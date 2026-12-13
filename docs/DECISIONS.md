@@ -6503,3 +6503,12 @@ Hero glass panels (your tasks, today with Enter room), a bookcase of my courses 
 
 ## D-2316 — The course wizard has four steps · 2026-12-13 · accepted
 Type and basics, audience, price, review and publish; privacy, weekly times and extras live in More options; the kind is two large cards; the price step has the price-on-home switch with a live home-card preview.
+
+## D-2320 — Teacher hero carries two count chips that open side panels · 2026-12-13 · accepted
+"يحتاج انتباهك" and "جدول اليوم" are glass chips in the hero `panels` slot; each opens `showAppSheet(…, mode: AppSheetMode.side)`. The round 1 glass panels leave. Kill switch `teacher_home.hero_chips`: off brings back the round 1 panels. A count badge uses the kit's orange accent, no purple.
+
+## D-2321 — The Studio Export panel starts with five destinations · 2026-12-13 · accepted
+"أين يذهب الفيديو؟": five single-choice tiles. Export renders, then the chosen destination runs by itself when the draft is ready and its result shows on the job card with "وجهة أخرى". Single choice because publishing revokes the quick link. Kill switch `materials.export_options`: off brings back the pills. Meeting recordings (Records) are untouched.
+
+## D-2322 — Drive destination rule, and Replace is disabled for a merge · 2026-12-13 · accepted
+No drive connected shows "ربط حساب" (opens `CloudDrivesPage`); one connected saves at once; two shows a chooser inside the tile. Replace is disabled for a merged video and with "two files", with its reason shown.
