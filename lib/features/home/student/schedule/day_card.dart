@@ -609,7 +609,7 @@ class _NowPillState extends State<_NowPill> with SingleTickerProviderStateMixin 
     final c = context.colors;
     final fill = Color.alphaBlend(c.kit.hot.withValues(alpha: .28), c.cardBg);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.hair),
       decoration: ShapeDecoration(color: fill, shape: const StadiumBorder()),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         FadeTransition(

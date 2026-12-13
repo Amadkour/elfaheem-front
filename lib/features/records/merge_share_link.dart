@@ -87,7 +87,7 @@ class MergeLinkHonestLine extends StatelessWidget {
     final c = context.colors;
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
-        padding: const EdgeInsets.only(top: AppSpace.xxs / 2),
+        padding: const EdgeInsets.only(top: AppSpace.hair),
         child: Icon(Icons.shield_outlined, size: AppIconSize.sm, color: c.textLight),
       ),
       const SizedBox(width: AppSpace.xs),

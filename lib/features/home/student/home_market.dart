@@ -754,7 +754,7 @@ class _CourseTicket extends StatelessWidget {
                     ),
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(AppSpace.sm, seal / 2 + AppSpace.xs, AppSpace.sm, AppSpace.sm),
+                        padding: const EdgeInsets.fromLTRB(AppSpace.sm, seal * .5 + AppSpace.xs, AppSpace.sm, AppSpace.sm),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: StuHomeType.tileTitle(context).copyWith(color: c.textDark)),
                           const SizedBox(height: AppSpace.xxs),
@@ -794,7 +794,7 @@ class _CourseTicket extends StatelessWidget {
                     child: Container(
                       width: seal,
                       height: seal,
-                      padding: const EdgeInsets.all(3),
+                      padding: const EdgeInsets.all(AppSpace.xxs),
                       decoration: BoxDecoration(
                         color: c.cardBg,
                         shape: BoxShape.circle,
@@ -902,7 +902,7 @@ class HomeBooksRow extends StatelessWidget {
 
 /// A cover's corners: tight at the binding, round at the open edge.
 const _coverRadius = BorderRadiusDirectional.only(
-    topStart: Radius.circular(4), bottomStart: Radius.circular(4), topEnd: Radius.circular(12), bottomEnd: Radius.circular(12));
+    topStart: Radius.circular(AppSpace.xxs), bottomStart: Radius.circular(AppSpace.xxs), topEnd: Radius.circular(AppSpace.sm), bottomEnd: Radius.circular(AppSpace.sm));
 
 /// The books' "More": the row's last cover, a book with nothing printed yet. A dashed cover with the binding's fold
 /// as a dashed rule along its spine side, the way forward where the title stands and "More books" under it.
