@@ -23,6 +23,7 @@ import 'package:flutter_education_app/features/payments/enrollment/checkout_page
 import 'package:flutter_education_app/features/payments/enrollment/checkout_web_impl.dart'
     if (dart.library.io) 'package:flutter_education_app/features/payments/enrollment/checkout_stub_impl.dart' show IFrameCheckoutPage;
 import 'package:flutter_education_app/features/payments/points/points_api.dart';
+import 'package:flutter_education_app/features/payments/ads/ads_conversion.dart' as ads; // Alfaheem A-011
 
 /// How long the sheet waits for the provider's confirmation before it offers "Check again".
 const Duration kCardTopupWait = Duration(minutes: 2);
@@ -117,6 +118,8 @@ class _CardTopupSheetState extends State<CardTopupSheet> {
       _phase = cardTopupPhaseOf(r);
       _error = r.error == null ? null : pointsErrorText(r.error!);
     });
+    final paid = _phase == CardTopupPhase.approved ? _topup : null; // Alfaheem A-011: Google Ads conversion
+    if (paid != null) ads.reportPurchase(transactionId: 'topup-${paid.id}', value: paid.amount, currency: paid.currency);
   }
 
   @override

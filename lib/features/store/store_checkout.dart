@@ -24,6 +24,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/payments/points/points_card_checkout.dart' show openPointsPaymentPage;
 import 'package:flutter_education_app/features/store/store_api.dart';
 import 'package:flutter_education_app/features/store/store_models.dart';
+import 'package:flutter_education_app/features/payments/ads/ads_conversion.dart' as ads; // Alfaheem A-011
 import 'package:flutter_education_app/features/store/store_widgets.dart';
 import 'package:flutter_education_app/features/rewards/coupon_field.dart';
 import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponQuote, CouponTarget;
@@ -211,6 +212,7 @@ class _StoreCheckoutSheetState extends State<StoreCheckoutSheet> {
   }
 
   void _settled(StoreOrder o) {
+    if (o.method == 'card') ads.reportPurchase(transactionId: 'store-${o.id}', value: o.total, currency: o.currency); // Alfaheem A-011
     StoreCart.instance.removeAll(_ids);
     StoreLibraryBus.changed();
     setState(() {

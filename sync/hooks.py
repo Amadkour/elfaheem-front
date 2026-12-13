@@ -54,6 +54,57 @@ HOOKS: list[tuple[str, str, str]] = [
      "expect(ratio, greaterThanOrEqualTo(4.5), reason: '\"${w.data}\" (${dark ? 'dark' : 'light'} $lang)');",
      "expect(ratio, greaterThanOrEqualTo(ink == t.onHero ? 4.0 : 4.5), "
      "reason: '\"${w.data}\" (${dark ? 'dark' : 'light'} $lang)'); // Alfaheem A-009: the design glass tile on #1979C1"),
+    # A-011: the Google Ads tag (gtag.js, AW-11410197948) in the <head> of every page, and the purchase conversion
+    # once per server-confirmed purchase (lib/features/payments/ads/, kept files).
+    ('landing/src/layouts/Base.astro',
+     "import ActiveTheme from '../theme/ActiveTheme.astro';\n",
+     "import ActiveTheme from '../theme/ActiveTheme.astro';\n"
+     "import GoogleTag from '../components/GoogleTag.astro'; // Alfaheem A-011: the Google Ads tag\n"),
+    ('landing/src/layouts/Base.astro',
+     '    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />\n',
+     '    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />\n'
+     '    <GoogleTag /><!-- Alfaheem A-011: the Google Ads tag -->\n'),
+    ('web/index.html',
+     '  <meta charset="UTF-8">\n',
+     '  <meta charset="UTF-8">\n'
+     '  <!-- Alfaheem A-011: Google tag (gtag.js) for Google Ads; the purchase conversion is lib/features/payments/ads/ -->\n'
+     '  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-11410197948"></script>\n'
+     '  <script>\n'
+     '    window.dataLayer = window.dataLayer || [];\n'
+     '    function gtag(){dataLayer.push(arguments);}\n'
+     "    gtag('js', new Date());\n"
+     "    gtag('config', 'AW-11410197948');\n"
+     '  </script>\n'),
+    ('lib/features/payments/enrollment/payment_flow_provider.dart',
+     "import 'package:flutter_education_app/features/payments/payer_methods.dart';\n",
+     "import 'package:flutter_education_app/features/payments/payer_methods.dart';\n"
+     "import 'package:flutter_education_app/features/payments/ads/ads_conversion.dart' as ads; // Alfaheem A-011\n"),
+    ('lib/features/payments/enrollment/payment_flow_provider.dart',
+     '    setStep(EnrollStep.success);\n    if (paymentId == null || _firstClass != null) return;\n',
+     '    setStep(EnrollStep.success);\n'
+     '    ads.reportCoursePayments(api, [paymentId]); // Alfaheem A-011: Google Ads conversion of a completed payment\n'
+     '    if (paymentId == null || _firstClass != null) return;\n'),
+    ('lib/features/payments/enrollment/payment_flow_provider.dart',
+     '          case PaidCheck.confirmed:\n            setStep(EnrollStep.success);\n',
+     '          case PaidCheck.confirmed:\n            setStep(EnrollStep.success);\n'
+     '            ads.reportCoursePayments(api, paymentIds); // Alfaheem A-011: Google Ads conversion of the checkout\n'),
+    ('lib/features/store/store_checkout.dart',
+     "import 'package:flutter_education_app/features/store/store_models.dart';\n",
+     "import 'package:flutter_education_app/features/store/store_models.dart';\n"
+     "import 'package:flutter_education_app/features/payments/ads/ads_conversion.dart' as ads; // Alfaheem A-011\n"),
+    ('lib/features/store/store_checkout.dart',
+     '  void _settled(StoreOrder o) {\n',
+     '  void _settled(StoreOrder o) {\n'
+     "    if (o.method == 'card') ads.reportPurchase(transactionId: 'store-${o.id}', value: o.total, currency: o.currency); // Alfaheem A-011\n"),
+    ('lib/features/payments/points/points_card_checkout.dart',
+     "import 'package:flutter_education_app/features/payments/points/points_api.dart';\n",
+     "import 'package:flutter_education_app/features/payments/points/points_api.dart';\n"
+     "import 'package:flutter_education_app/features/payments/ads/ads_conversion.dart' as ads; // Alfaheem A-011\n"),
+    ('lib/features/payments/points/points_card_checkout.dart',
+     '      _error = r.error == null ? null : pointsErrorText(r.error!);\n    });\n',
+     '      _error = r.error == null ? null : pointsErrorText(r.error!);\n    });\n'
+     "    final paid = _phase == CardTopupPhase.approved ? _topup : null; // Alfaheem A-011: Google Ads conversion\n"
+     "    if (paid != null) ads.reportPurchase(transactionId: 'topup-${paid.id}', value: paid.amount, currency: paid.currency);\n"),
 ]
 
 def apply_hooks(rel: str, text: str) -> str:

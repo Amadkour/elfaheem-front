@@ -4,6 +4,7 @@ import '../styles/brand.css';
 import '../styles/global.css';
 import '../styles/premium.css';
 import ActiveTheme from '../theme/ActiveTheme.astro';
+import GoogleTag from '../components/GoogleTag.astro'; // Alfaheem A-011: the Google Ads tag
 
 interface Props {
   lang?: 'ar' | 'en';
@@ -29,6 +30,7 @@ const ogLocale = lang === 'ar' ? 'ar_AR' : 'en_US';
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <GoogleTag /><!-- Alfaheem A-011: the Google Ads tag -->
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={url} />

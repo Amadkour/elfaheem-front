@@ -1,0 +1,14 @@
+---
+// Alfaheem only (A-011, docs/DECISIONS_ALFAHEEM.md): the Google tag (gtag.js) for Google Ads, in the <head> of every
+// landing page through layouts/Base.astro. Plain inline scripts: no Partytown, no lazy loading. The Flutter app at
+// /app/ carries the same snippet in web/index.html. Kept on an upstream sync (sync/keep_paths.txt, sync/hooks.py).
+---
+
+<!-- Google tag (gtag.js) -->
+<script is:inline async src="https://www.googletagmanager.com/gtag/js?id=AW-11410197948"></script>
+<script is:inline>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'AW-11410197948');
+</script>

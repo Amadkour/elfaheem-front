@@ -16,6 +16,7 @@ import 'package:flutter_education_app/features/payments/enrollment/checkout_call
 import 'package:flutter_education_app/features/payments/enrollment/checkout_pages.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart';
 import 'package:flutter_education_app/features/payments/payer_methods.dart';
+import 'package:flutter_education_app/features/payments/ads/ads_conversion.dart' as ads; // Alfaheem A-011
 import 'package:flutter_education_app/features/payments/enrollment/checkout_web_impl.dart' if (dart.library.io) 'package:flutter_education_app/features/payments/enrollment/checkout_stub_impl.dart';
 
 enum EnrollStep { method, verifying, pending, success, failed }
@@ -124,6 +125,7 @@ abstract class PaymentFlowProvider extends BaseProvider {
   @protected
   Future<void> succeed(int? paymentId) async {
     setStep(EnrollStep.success);
+    ads.reportCoursePayments(api, [paymentId]); // Alfaheem A-011: Google Ads conversion of a completed payment
     if (paymentId == null || _firstClass != null) return;
     try {
       final f = FirstClass.maybe(asJsonMap(await api.get('/api/v1/payments/$paymentId'))?['first_class']);
@@ -219,6 +221,7 @@ abstract class PaymentFlowProvider extends BaseProvider {
         switch (check) {
           case PaidCheck.confirmed:
             setStep(EnrollStep.success);
+            ads.reportCoursePayments(api, paymentIds); // Alfaheem A-011: Google Ads conversion of the checkout
           case PaidCheck.pending:
             setStep(EnrollStep.pending);
           case PaidCheck.failed:
