@@ -1,9 +1,11 @@
 // lib/design/app_settings_drill.dart — the More page as a list of categories (D-2220).
 //
-//   AppSettingsCategoryList(groups:, onOpen:)
-//       one card per `AppSettingsGroup.section`, a row per group that still has a visible row: icon box, title,
-//       subtitle, count pill, chevron. A group whose rows are all kill-switched (or whose own switch is off) is not
-//       listed.
+//   AppSettingsCategoryList(groups:, onOpen:, lead:, exit:)
+//       while `moreTilesOn` (D-2326): ONE `AppMoreGrid` of boxes — the [lead] boxes, a box per category that still
+//       has a visible row (key `more.cat.<id>`, colour by id), [exit] last. With `more.tiles` off: one card per
+//       `AppSettingsGroup.section`, a row per group (icon box, title, subtitle, count pill, chevron), [lead] and
+//       [exit] ignored (the caller draws its old cards). A group whose rows are all kill-switched (or whose own
+//       switch is off) is not listed either way.
 //   AppSettingsCategoryPage(group:)
 //       the page a row opens: a header with back, ONE card with the group's rows exactly as they were.
 //   openSettingsCategory(context, group)
@@ -47,10 +49,16 @@ int settingsVisibleCount(AppSettingsGroup g, Set<String> off) {
 
 /// The category rows, in one card per section.
 class AppSettingsCategoryList extends StatelessWidget {
-  const AppSettingsCategoryList({super.key, required this.groups, required this.onOpen});
+  const AppSettingsCategoryList({super.key, required this.groups, required this.onOpen, this.lead = const [], this.exit});
 
   final List<AppSettingsGroup> groups;
   final void Function(AppSettingsGroup) onOpen;
+
+  /// Boxes before the categories (the role's shortcuts), drawn only while `moreTilesOn`.
+  final List<AppMoreBox> lead;
+
+  /// The last box (Sign out), drawn only while `moreTilesOn`.
+  final AppMoreBox? exit;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
@@ -58,6 +66,12 @@ class AppSettingsCategoryList extends StatelessWidget {
         builder: (context, _, _) {
           final off = AppConfig.disableList.toSet();
           final shown = [for (final g in groups) if (settingsVisibleCount(g, off) > 0) g];
+          if (moreTilesOn) {
+            return AppMoreGrid(boxes: [
+              ...lead,
+              for (final (i, g) in shown.indexed) AppMoreBox.category(g, index: i, onOpen: () => onOpen(g)),
+            ], exit: exit);
+          }
           final sections = <int, List<AppSettingsGroup>>{};
           for (final g in shown) {
             (sections[g.section] ??= []).add(g);

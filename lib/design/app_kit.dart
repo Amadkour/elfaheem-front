@@ -124,6 +124,7 @@ export 'app_shell.dart';
 export 'app_charts.dart';
 export 'app_dashboard_kit.dart';
 export 'app_settings.dart';
+export 'app_more_grid.dart';
 export 'app_keyboard.dart' show EnterSubmits;
 export 'attention_badge.dart';
 export '../core/attention/attention_service.dart' show AttentionService, AttentionTabs, AttentionItem;
