@@ -154,7 +154,7 @@ void main() {
     await expectNoLayoutErrors(tester, () => body(staleError: longEn, extra: extra, schedule: [session(1, '08:00', '09:30')]));
   });
 
-  testWidgets('A2 skeleton (D-1100): the greeting row, four counts, the queue always a card, Today compact', (tester) async {
+  testWidgets('A2 skeleton (D-1100) + home v2: the greeting row, four counts, the hero panels, first steps on a first visit', (tester) async {
     final schedule = [session(1, '06:00', '07:30', ongoing: true), session(2, '09:00', '10:30'), session(3, '13:00', '14:00')];
     // the greeting row: long names, a long switcher pill and Go live, wrapping under the greeting on phones
     await expectNoLayoutErrors(
@@ -180,10 +180,14 @@ void main() {
       ),
     );
     await expectNoLayoutErrors(tester, () => body(loading: true, greeting: const TeacherGreeting(name: 'A', helpPageId: null)));
-    // a busy day: the queue card carries the counts, Today lists the sessions; four counts
+    // a busy day (teacher home v2): the hero's "Needs you" panel carries the counts, its "Today" panel the sessions;
+    // four counts; no first steps beside them
     await tester.pumpWidget(layoutHost(body(schedule: schedule, pending: const {'grading': 4})));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byKey(const ValueKey('home.queue')), findsOneWidget);
+    expect(find.byKey(const ValueKey('teacher_home.needs')), findsOneWidget);
+    expect(find.byKey(const ValueKey('teacher_home.today')), findsOneWidget);
+    expect(find.byKey(const ValueKey('teacher_home.enter_room')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home.queue')), findsNothing);
     expect(find.byWidgetPredicate((w) => w is T1Figure || w is T1FigureCard), findsNWidgets(4)); // phone tiles or the wide cards
     expect(find.byType(HomeDayRibbon), findsNothing, reason: 'Today is compact: lines, no ribbon');
     // nothing waits, a free day, no course: the queue is still a card (the three first steps), never a bare title

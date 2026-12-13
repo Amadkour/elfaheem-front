@@ -9,6 +9,9 @@
 //   StudentHeroToday   "Today": up to [max] of today's events (the time, the course, a Live / Exam / Done word),
 //                      "My schedule" at the head; a free day is one line
 //
+//   HeroGlassPanel / HeroGlassRow / HeroGlassGlyph / HeroGlassTag  the shell the panels are built from (public: the
+//                      teacher home draws its own two panels in it)
+//
 // On-hero roles only (c.onHero, onHeroMuted, heroGlass, heroGlassBorder). Plain values in, callbacks out: no provider
 // and no request (the home stays ONE call).
 library;
@@ -97,7 +100,7 @@ class StudentHeroNeeds extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final shown = items.take(max).toList();
-    return _HeroPanel(
+    return HeroGlassPanel(
       title: 'home_needs_you'.tr,
       count: count,
       linkLabel: count > 0 && onOpenAll != null ? 'show_all'.tr : null,
@@ -106,22 +109,22 @@ class StudentHeroNeeds extends StatelessWidget {
         if (count <= 0 && shown.isEmpty && nudges.isNotEmpty)
           ...const <Widget>[]
         else if (count <= 0 && shown.isEmpty)
-          _HeroRow(
-            leading: _Glyph(child: Icon(Icons.check_rounded, size: StuHome.todoGlyphIcon, color: c.onHero)),
+          HeroGlassRow(
+            leading: HeroGlassGlyph(child: Icon(Icons.check_rounded, size: StuHome.todoGlyphIcon, color: c.onHero)),
             title: 'home_caught_up'.tr,
             sub: caughtUpLine ?? 'home_caught_up_hint'.tr,
           )
         else if (shown.isEmpty)
           // counted on the server, listed only in the attention sheet
-          _HeroRow(
-            leading: _Glyph(child: KitLineIcon('task', size: StuHome.todoGlyphIcon, color: c.onHero)),
+          HeroGlassRow(
+            leading: HeroGlassGlyph(child: KitLineIcon('task', size: StuHome.todoGlyphIcon, color: c.onHero)),
             title: 'home_todo'.tr,
             onTap: onOpenAll,
           )
         else
           for (final x in shown)
-            _HeroRow(
-              leading: _Glyph(child: KitLineIcon(_glyphOf(x.kind), size: StuHome.todoGlyphIcon, color: c.onHero)),
+            HeroGlassRow(
+              leading: HeroGlassGlyph(child: KitLineIcon(_glyphOf(x.kind), size: StuHome.todoGlyphIcon, color: c.onHero)),
               title: x.title,
               sub: x.subtitle,
               onTap: onOpen == null ? null : () => onOpen!(x),
@@ -176,7 +179,7 @@ class StudentHeroToday extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final rows = rowsOf(events, now, max: max);
-    return _HeroPanel(
+    return HeroGlassPanel(
       title: 'home_today'.tr,
       linkLabel: onSchedule == null ? null : 'my_schedule'.tr,
       onLink: onSchedule,
@@ -218,7 +221,7 @@ class StudentHeroToday extends StatelessWidget {
             : over
                 ? 'sa_home_tag_done'.tr
                 : null;
-    return _HeroRow(
+    return HeroGlassRow(
       leading: SizedBox(
         width: StuHome.agendaTimeW,
         child: Text(AppTime.clockOf(e.start),
@@ -226,15 +229,15 @@ class StudentHeroToday extends StatelessWidget {
       ),
       title: title,
       sub: sub.isEmpty ? null : sub,
-      trailing: tag == null ? null : _GlassTag(label: tag, live: running && !exam),
+      trailing: tag == null ? null : HeroGlassTag(label: tag, live: running && !exam),
       onTap: onOpen == null ? null : () => onOpen!(e),
     );
   }
 }
 
 /// A glass panel on the hero: the head (title, a count, a link), then its rows with hairlines between them.
-class _HeroPanel extends StatelessWidget {
-  const _HeroPanel({required this.title, required this.children, this.count = 0, this.linkLabel, this.onLink});
+class HeroGlassPanel extends StatelessWidget {
+  const HeroGlassPanel({super.key, required this.title, required this.children, this.count = 0, this.linkLabel, this.onLink});
 
   final String title;
   final List<Widget> children;
@@ -269,7 +272,7 @@ class _HeroPanel extends StatelessWidget {
               ),
               if (count > 0) ...[
                 const SizedBox(width: AppSpace.xs),
-                Flexible(child: _GlassTag(label: appDigits('$count'))),
+                Flexible(child: HeroGlassTag(label: appDigits('$count'))),
               ],
             ]),
           ),
@@ -304,14 +307,17 @@ class _HeroPanel extends StatelessWidget {
 }
 
 /// One row of a panel: [leading], the title over [sub], an optional [trailing] word; the whole row is the target.
-class _HeroRow extends StatelessWidget {
-  const _HeroRow({required this.leading, required this.title, this.sub, this.trailing, this.onTap});
+class HeroGlassRow extends StatelessWidget {
+  const HeroGlassRow({super.key, required this.leading, required this.title, this.sub, this.trailing, this.onTap, this.trailingMax = AppTouch.min * 2});
 
   final Widget leading;
   final String title;
   final String? sub;
   final Widget? trailing;
   final VoidCallback? onTap;
+
+  /// The widest the trailing word may grow.
+  final double trailingMax;
 
   @override
   Widget build(BuildContext context) {
@@ -335,7 +341,7 @@ class _HeroRow extends StatelessWidget {
           if (trailing != null) ...[
             const SizedBox(width: AppSpace.xs),
             // the word keeps to the end; a long one gives way (ellipsis) rather than push the title out
-            ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppTouch.min * 2), child: trailing!),
+            ConstrainedBox(constraints: BoxConstraints(maxWidth: trailingMax), child: trailing!),
           ],
         ]),
       ),
@@ -352,8 +358,8 @@ class _HeroRow extends StatelessWidget {
 }
 
 /// A row's glyph box: a glass square with the on-hero ink.
-class _Glyph extends StatelessWidget {
-  const _Glyph({required this.child});
+class HeroGlassGlyph extends StatelessWidget {
+  const HeroGlassGlyph({super.key, required this.child});
 
   final Widget child;
 
@@ -427,8 +433,8 @@ class _NudgeChip extends StatelessWidget {
   }
 }
 
-class _GlassTag extends StatelessWidget {
-  const _GlassTag({required this.label, this.live = false});
+class HeroGlassTag extends StatelessWidget {
+  const HeroGlassTag({super.key, required this.label, this.live = false});
 
   final String label;
   final bool live;

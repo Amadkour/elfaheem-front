@@ -1,0 +1,15 @@
+{
+  "th_c1_legend_courses": {"en": "Top shelf: your courses and study subjects, with their students", "ar": "الرف الأول: دوراتك وموادك الدراسية وعدد طلابها"},
+  "th_c1_legend_books": {"en": "Bottom shelf: your books in the store, with their sales", "ar": "الرف الثاني: كتبك في المتجر ومبيعاتها"},
+  "th_c1_add_course": {"en": "New course", "ar": "دورة جديدة"},
+  "th_c1_add_hint": {"en": "Create a course or a study subject", "ar": "أنشئ دورة أو مادة دراسية"},
+  "th_c1_my_store": {"en": "My store items", "ar": "عناصري في المتجر"},
+  "th_c1_my_books": {"en": "My books", "ar": "كتبي"},
+  "th_c1_all_courses": {"en": "All my courses", "ar": "كل دوراتي"},
+  "th_c1_empty": {"en": "Your library is empty: start with your first course", "ar": "مكتبتك فارغة، ابدأ بدورتك الأولى"},
+  "th_c1_book_pending": {"en": "In review", "ar": "قيد المراجعة"},
+  "th_c1_book_hidden": {"en": "Hidden", "ar": "مخفي"},
+  "th_c1_urgent": {"en": "Urgent", "ar": "عاجل"},
+  "th_c1_more_waiting": {"en": "And {n} more in the full list", "ar": "و{n} غيرها في القائمة الكاملة"},
+  "th_c1_cab_latest": {"en": "The library shows your latest 30 of each; the full lists are one tap away.", "ar": "تعرض المكتبة أحدث ثلاثين من كل نوع، والقوائم الكاملة على بُعد نقرة."}
+}
