@@ -29,6 +29,17 @@ import 'package:flutter_education_app/features/calendar/recurrence/recurrence_ru
 import 'package:flutter_education_app/features/records/course_merge_api.dart' show courseMergeOn;
 import 'package:flutter_education_app/features/records/course_merge_page.dart' show openCourseMerge;
 
+/// "Merge videos" (kill switch materials.merge): the pick, the Studio, the save; a video saved in the course is a new
+/// material, so the classes load again. [sessionId] (a class's ⋮ "Merge this class's videos"): that class's videos
+/// are picked already, in order.
+Future<void> mergeCourseVideos(BuildContext context, TeacherCourseScreenProvider provider, {int? sessionId}) async {
+  if (!await openCourseMerge(context, courseId: provider.course.id, sessionId: sessionId) || !context.mounted) return;
+  await provider.refresh();
+  for (final s in provider.sessions) {
+    if (provider.materialLoaded[s.id] ?? false) provider.fetchMaterials(s); // an open class shows the new video
+  }
+}
+
 /// The meeting form with [courseId] preset and a weekly repeat on, from the next full hour. True when one was made.
 /// [title]: the course's name, the series' first title (D-1661).
 Future<bool> openCourseRepeatingMeeting(BuildContext context, int courseId, {String? title}) async {
@@ -54,15 +65,7 @@ class _TeacherSessionsBodyState extends State<TeacherSessionsBody> {
   /// "Meet now" is creating its meeting.
   bool _starting = false;
 
-  /// "Merge videos" (kill switch materials.merge): the pick, the Studio, the save; a video saved in the course is a
-  /// new material, so the classes load again.
-  Future<void> _merge(TeacherCourseScreenProvider provider) async {
-    if (!await openCourseMerge(context, courseId: provider.course.id) || !mounted) return;
-    await provider.refresh();
-    for (final s in provider.sessions) {
-      if (provider.materialLoaded[s.id] ?? false) provider.fetchMaterials(s); // an open class shows the new video
-    }
-  }
+  Future<void> _merge(TeacherCourseScreenProvider provider) => mergeCourseVideos(context, provider);
 
   Future<void> _repeat(TeacherCourse course) async {
     final ar = AppConfig.lang == 'ar';

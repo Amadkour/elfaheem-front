@@ -55,6 +55,40 @@ void main() {
     expect(find.textContaining('Teacher: Dr. Ahmed'), findsOneWidget);
   });
 
+  testWidgets('the watermark drifts over the playing video, never takes a tap, and rests under Reduce motion', (t) async {
+    final card = GuestRecordCard.fromJson({
+      'title': 'Unit 1 — the whole unit merged',
+      'subtitle': 'Physics',
+      'owner': {'name': 'Dr. Ahmed Hamdy Madkour'},
+      'watermark': 'Dr. Ahmed Hamdy Madkour — a very long public name that must never overflow the picture',
+      'personal': false,
+      'kind': 'video',
+    });
+    var taps = 0;
+    Widget page() => SingleChildScrollView(
+          child: GuestRecordView(card: card, showImage: false, player: GestureDetector(onTap: () => taps++, child: const ColoredBox(color: Color(0xFF000000)))),
+        );
+    await expectNoLayoutErrors(t, page);
+    await expectNoLayoutErrors(t, () => const SizedBox(width: 320, height: 180, child: GuestWatermark(text: 'Teacher', site: 'nextbrain.site')));
+    await t.pumpWidget(layoutHost(page(), scale: 1));
+    expect(find.byKey(const ValueKey('records.guest.watermark')), findsOneWidget);
+    Offset at() => t.getTopLeft(find.byKey(const ValueKey('records.guest.watermark')));
+    final a = at();
+    await t.pump(const Duration(seconds: 6));
+    expect(at(), isNot(a)); // it moves
+    await t.tap(find.byType(GuestRecordView), warnIfMissed: false);
+    await t.tapAt(t.getCenter(find.byKey(const ValueKey('records.guest.watermark'))));
+    expect(taps, greaterThan(0)); // the tap went through to the player
+    await t.pumpWidget(layoutHost(MediaQuery(data: const MediaQueryData(disableAnimations: true), child: page()), scale: 1));
+    await t.pump();
+    final rest = at();
+    await t.pump(const Duration(seconds: 6));
+    expect(at(), rest); // parked
+    // no watermark before Play, nor when the card has none
+    await t.pumpWidget(layoutHost(SingleChildScrollView(child: GuestRecordView(card: card, showImage: false)), scale: 1));
+    expect(find.byKey(const ValueKey('records.guest.watermark')), findsNothing);
+  });
+
   testWidgets("the staff's Share with guests body: empty, links, busy, an error", (t) async {
     for (final w in [
       MaterialGuestLinksBody(onExpiry: (_) {}, onCreate: () {}),

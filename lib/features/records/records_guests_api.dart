@@ -219,6 +219,7 @@ class GuestRecordCard {
     this.subtitle,
     this.personal = true,
     this.video = false,
+    this.watermark,
   });
 
   final String title;
@@ -239,6 +240,9 @@ class GuestRecordCard {
   /// A course video's guest link (D-841), not a recording.
   final bool video;
 
+  /// The name drawn over the playing video (the teacher's public name, teacher-home C3); null: none.
+  final String? watermark;
+
   static GuestRecordCard fromJson(Map<String, dynamic> j) {
     final o = j['owner'] is Map ? asMap(j['owner']) : const <String, dynamic>{};
     final d = j['duration_seconds'];
@@ -254,6 +258,7 @@ class GuestRecordCard {
       subtitle: AppConfig.lang == 'en' ? (_s(j['subtitle_en']) ?? _s(j['subtitle'])) : _s(j['subtitle']),
       personal: j['personal'] != false,
       video: j['kind'] == 'video',
+      watermark: _s(j['watermark']),
     );
   }
 }
