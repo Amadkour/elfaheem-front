@@ -179,12 +179,13 @@ class T1TodayRow {
 
 /// "حصص اليوم" (Tea1Home): the head (title, count, "Schedule"), then one line per class — the time column, a coloured
 /// bar, the class and its line; the running class is a tinted block with "Live now" and "Enter the room". A free day is
-/// one line ([empty]).
+/// one line ([empty]). [bare]: the rows alone, without the card and its head (a panel that has its own title).
 class T1TodayCard extends StatelessWidget {
-  const T1TodayCard({super.key, required this.rows, this.empty, this.onSchedule});
+  const T1TodayCard({super.key, required this.rows, this.empty, this.onSchedule, this.bare = false});
   final List<T1TodayRow> rows;
   final String? empty;
   final VoidCallback? onSchedule;
+  final bool bare;
 
   @override
   Widget build(BuildContext context) {
@@ -192,15 +193,7 @@ class T1TodayCard extends StatelessWidget {
     // the class bars (Tea1Home): the role's colour first, then the sky, mint and sun accents
     final bars = [AppAreaScope.of(context).mark, for (final a in const [AppAccent.sky, AppAccent.mint, AppAccent.sun]) c.kit.accent(a).color];
     var k = 0;
-    return T1Card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        T1CardHead(
-          title: 't1_hm_today'.tr,
-          pills: [T1CountPill(text: appNumber(rows.length))],
-          link: onSchedule == null ? null : 'home_schedule_link'.tr,
-          onLink: onSchedule,
-        ),
-        const SizedBox(height: AppSpace.sm),
+    final list = <Widget>[
         if (rows.isEmpty)
           // a free day: one quiet line in a dashed well with the sun glyph (Tea1Home first / calm)
           CustomPaint(
@@ -220,6 +213,18 @@ class T1TodayCard extends StatelessWidget {
             if (i > 0) const SizedBox(height: AppSpace.xs),
             rows[i].live ? _LiveRow(row: rows[i]) : _Row(row: rows[i], bar: bars[k++ % bars.length]),
           ],
+    ];
+    if (bare) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: list);
+    return T1Card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        T1CardHead(
+          title: 't1_hm_today'.tr,
+          pills: [T1CountPill(text: appNumber(rows.length))],
+          link: onSchedule == null ? null : 'home_schedule_link'.tr,
+          onLink: onSchedule,
+        ),
+        const SizedBox(height: AppSpace.sm),
+        ...list,
       ]),
     );
   }
@@ -329,7 +334,7 @@ class _LiveRow extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           GestureDetector(
             onLongPress: row.onEnterLongPress,
-            child: AppButton.live(label: 'home_t_enter_room'.tr, expand: true, onPressed: row.onEnter),
+            child: AppButton.live(key: const ValueKey('t1_today.enter_room'), label: 'home_t_enter_room'.tr, expand: true, onPressed: row.onEnter),
           ),
         ],
       ]),
