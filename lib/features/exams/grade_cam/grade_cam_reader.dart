@@ -1,11 +1,14 @@
 // Grade Cam: the cell reader's seam. The pipeline hands it the cropped cells of one cover and gets back, per cell, a
 // short list of candidate readings with probabilities (the verification logic in grade_cam_rules.dart does the rest).
-// The real model (ONNX, on the phone) is a separate file that implements [GcCellReader]; until it exists
-// [createGcCellReader] answers the [FakeGcCellReader], which reads nothing (every cell goes to a person).
+// The real model (ONNX Runtime on the phone: grade_cam_onnx_reader.dart, the web gets a stub that reads nothing) implements
+// [GcCellReader]; [FakeGcCellReader] is for tests and demos.
 library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+import 'grade_cam_onnx_reader_stub.dart' if (dart.library.io) 'grade_cam_onnx_reader.dart';
 import 'grade_cam_rules.dart';
 import 'vision/cell_crops.dart';
 import 'vision/cover_template.dart';
@@ -66,6 +69,8 @@ class FakeGcCellReader implements GcCellReader {
   void dispose() => disposed = true;
 }
 
-/// TODO-lead: return the real ONNX reader here once the model is trained. Until then the fake (reads nothing, so
-/// every cover is typed by a person; the whole flow around it works).
-GcCellReader createGcCellReader() => FakeGcCellReader();
+/// The real reader: the trained models on the phone (and desktop); on the web a reader that reads nothing.
+GcCellReader createGcCellReader() => createOnnxGcCellReader();
+
+/// Whether this platform can read a cover by itself. False on the web: every cover is typed by a person there.
+bool get gcReaderSupported => !kIsWeb;

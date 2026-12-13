@@ -311,7 +311,7 @@ void main() {
           expect(ink, lessThan(0.001), reason: '${k.key} is empty: no ink, no border line');
         }
         if (k == GcCellKey.seat) continue;
-        expect(crop.image.height, k == GcCellKey.totalBox ? 96 : 48);
+        expect(crop.image.height, 48); // the model contract: every crop is 48 high
         // the crop's place in the photo is the cell: the true cell centre lies in the middle of its quad
         final c = _cellCentre(k);
         final onPage = _tableOnPage.map(c.x, c.y);
@@ -338,7 +338,7 @@ void main() {
       // the table cells are wider than tall except the tall total row; the seat band is a long strip
       expect(crops[GcCellKey.q1]!.image.width, greaterThan(120));
       expect(crops[GcCellKey.seat]!.image.width, greaterThan(200));
-      expect(crops[GcCellKey.seat]!.image.height, 64);
+      expect(crops[GcCellKey.seat]!.image.height, 48);
     });
 
     test('cell keys are the grade logic\'s keys', () {

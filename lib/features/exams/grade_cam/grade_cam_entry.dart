@@ -14,6 +14,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'grade_cam_api.dart';
 import 'grade_cam_deps.dart';
+import 'grade_cam_reader.dart' show gcReaderSupported;
 import 'grade_cam_screens.dart';
 import 'grade_cam_session.dart';
 import 'ui/gc_home.dart';
@@ -158,6 +159,15 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
             child: Text(
               t('على الويب لا تُحفظ الجلسة إذا أُغلقت هذه الصفحة. صدّر ملفك قبل الإغلاق.', 'On the web the session is not kept if this tab is closed. Export your file before closing.'),
               key: const ValueKey('gc.home.webnote'),
+              style: AppType.meta(context).copyWith(color: context.colors.textMedium),
+            ),
+          ),
+        if (!gcReaderSupported)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+            child: Text(
+              t('القراءة التلقائية للدرجات تحتاج تطبيق الهاتف. هنا تُدخل كل غلاف بنفسك.', 'Reading the marks automatically needs the phone app. Here you type each cover yourself.'),
+              key: const ValueKey('gc.home.readnote'),
               style: AppType.meta(context).copyWith(color: context.colors.textMedium),
             ),
           ),
