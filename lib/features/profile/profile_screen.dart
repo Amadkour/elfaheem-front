@@ -24,6 +24,7 @@ import 'package:flutter_education_app/features/profile/student_delete_sheet.dart
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_entry.dart';
+import 'package:flutter_education_app/features/exams/grade_cam/grade_cam_entry.dart';
 import 'package:flutter_education_app/features/downloads/downloads_screen.dart';
 import 'package:flutter_education_app/design/app_settings.dart';
 import 'package:flutter_education_app/design/app_settings_drill.dart';
@@ -280,6 +281,19 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
           keywords: 'exams correction results degrees اختبارات امتحانات تصحيح نتائج درجات',
           onTap: () => _push(deferredExamHub()),
         ),
+      // Grade Cam (D-2341): the two entries of the Exams area for every non-student account
+      if (gradeCamAllowedFor(auth.currentUser?.role))
+        for (final m in GcEntryMode.values)
+          AppSettingsTile(
+            featureKey: kGradeCamFeatureKey,
+            icon: gradeCamEntryIcon(m),
+            label: gradeCamEntryTitle(m),
+            subtitle: m == GcEntryMode.entry
+                ? t('صوّر أغلفة الأوراق ليقرأ الهاتف الدرجات', 'Photograph the covers; the phone reads the marks')
+                : t('قارن أغلفة الأوراق بشيت الدرجات', 'Compare the covers with the grades sheet'),
+            keywords: 'grade cam control marks entry review رصد مراجعة درجات كنترول',
+            onTap: () => _push(GradeCamEntryScreen(mode: m)),
+          ),
       if (!teacher) ...[
         // Downloaded (encrypted) videos — native apps only.
         if (!kIsWeb)

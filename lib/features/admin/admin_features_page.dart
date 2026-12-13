@@ -29,6 +29,7 @@ import 'admin_ai_controls.dart' show AiControlsSection;
 import 'admin_common.dart' show asMap, asMapList, t;
 import 'admin_feature_guide.dart' show AdminFeatureGuidePage;
 import 'admin_labels.dart' show disposeAfterRoute;
+import 'feature_user_access_sheet.dart' show showFeatureUserAccess;
 import 'cfg_common.dart';
 import 'sup/sup_kit.dart';
 import 'sup/sup_parts_d.dart';
@@ -530,6 +531,7 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
                 onPlatform: (p, v) => run(() => _setVisible(f, v, platforms: [p])),
                 onAllAdmins: (v) => run(() => _setAccess(f, v)),
                 onOrg: (v) => run(() => _setOrg(f, v)),
+                onWhoCanUse: _super ? () => showFeatureUserAccess(ctx, featureKey: '${f['key']}', title: _title(f)) : null,
                 onGuide: () => Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => const AdminFeatureGuidePage())),
                 onDelete: () async {
                   Navigator.pop(ctx);
@@ -654,6 +656,7 @@ class FeatureDetailView extends StatelessWidget {
     required this.onSave,
     required this.onCancel,
     this.onGuide,
+    this.onWhoCanUse,
     this.onDelete,
     this.busy = false,
     this.isSuper = true,
@@ -672,6 +675,9 @@ class FeatureDetailView extends StatelessWidget {
   final ValueChanged<bool> onAllAdmins, onOrg;
   final VoidCallback onSave, onCancel;
   final VoidCallback? onGuide, onDelete;
+
+  /// Opens the per-user access sheet (everyone / only these people / everyone except); null hides the row.
+  final VoidCallback? onWhoCanUse;
   final bool busy, isSuper, allAdmins, orgManaged, deletable;
 
   @override
@@ -718,6 +724,11 @@ class FeatureDetailView extends StatelessWidget {
             value: allAdmins,
             onChanged: onAllAdmins,
           ),
+          if (onWhoCanUse != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton.secondary(key: const ValueKey('features.who_can_use'), label: t('من يستطيع استخدامها', 'Who can use it'), icon: Icons.groups_2_outlined, onPressed: onWhoCanUse),
+            ),
           sec(t('الوصف', 'Description')),
           AppField(controller: descAr, label: t('بالعربية', 'Arabic'), maxLines: 3),
           AppField(controller: descEn, label: t('بالإنجليزية', 'English'), maxLines: 3, ltr: true),

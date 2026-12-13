@@ -1,0 +1,190 @@
+// Grade Cam screens: what every body shares. Plain values only (no providers, no camera, no API), so the layout
+// harness can pump each body. Words come from `t(ar, en)` like the rest of the exam screens.
+//   gcMark / gcCounterText      numbers in the person's digits; "12 covers · 10 clean · 2 need a look"
+//   gcStatusLabel / gcStatusTone  one colour and one word per cover status
+//   GcKeypad                     the big numeric keypad (one-hand use), with the half-mark dot only when it applies
+//   GcCellEditor                 the cropped cell + what was read as tappable chips + the keypad + Confirm
+//   GcCrop                       a cropped cell image, with a calm placeholder when there is none
+library;
+
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+
+import '../grade_cam_rules.dart';
+import '../grade_cam_session.dart' show GcCoverStatus, GcMode;
+
+/// A mark in the person's digits: 7, 7.5, empty = a dash.
+String gcMark(num? v) {
+  if (v == null) return '—';
+  final whole = v == v.roundToDouble();
+  return appNumber(v, decimals: whole ? 0 : 1);
+}
+
+/// "12 covers · 10 clean · 2 need a look".
+String gcCounterText(int total, int clean, int review) {
+  final covers = countText(total,
+      ar1: 'ورقة واحدة', ar2: 'ورقتان', arFew: '${appNumber(total)} أوراق', arMany: '${appNumber(total)} ورقة', en1: '1 cover', en: '${appNumber(total)} covers', ar0: 'لا أوراق', en0: 'no covers');
+  final ok = t('${appNumber(clean)} سليمة', '${appNumber(clean)} clean');
+  final look = t('${appNumber(review)} تحتاج مراجعة', '${appNumber(review)} need a look');
+  return review == 0 ? '$covers · $ok' : '$covers · $ok · $look';
+}
+
+String gcModeLabel(GcMode m) => m == GcMode.entry ? t('رصد الدرجات', 'Enter grades') : t('مراجعة الدرجات', 'Review grades');
+
+String gcStatusLabel(GcCoverStatus s) => switch (s) {
+      GcCoverStatus.clean => t('سليمة', 'Clean'),
+      GcCoverStatus.corrected => t('مُصحّحة', 'Corrected'),
+      GcCoverStatus.needsCorrection => t('تحتاج تصحيحاً', 'Needs correction'),
+      GcCoverStatus.coverError => t('خطأ في الورقة', 'Cover error'),
+      GcCoverStatus.added => t('مُضافة', 'Added'),
+      GcCoverStatus.ignored => t('متجاهلة', 'Ignored'),
+      GcCoverStatus.duplicate => t('مكرّرة', 'Duplicate'),
+      GcCoverStatus.pending => t('بالانتظار', 'Waiting'),
+    };
+
+AppTone gcStatusTone(GcCoverStatus s) => switch (s) {
+      GcCoverStatus.clean => AppTone.success,
+      GcCoverStatus.corrected => AppTone.info,
+      GcCoverStatus.needsCorrection => AppTone.warning,
+      GcCoverStatus.coverError => AppTone.danger,
+      GcCoverStatus.added => AppTone.brand,
+      GcCoverStatus.ignored => AppTone.neutral,
+      GcCoverStatus.duplicate => AppTone.warning,
+      GcCoverStatus.pending => AppTone.gold,
+    };
+
+class GcStatusChip extends StatelessWidget {
+  const GcStatusChip(this.status, {super.key});
+  final GcCoverStatus status;
+
+  @override
+  Widget build(BuildContext context) => AppStatusBadge(label: gcStatusLabel(status), tone: gcStatusTone(status), dense: true);
+}
+
+/// The words for a cell: "السؤال ٣" / "التحريري" …
+String gcCellLabel(GcCell c) => switch (c.field) {
+      GcField.question => t('السؤال ${appNumber(c.index + 1)}', 'Question ${appNumber(c.index + 1)}'),
+      GcField.written => t('التحريري', 'Written'),
+      GcField.coursework => t('أعمال السنة', 'Coursework'),
+      GcField.practical => t('العملي / الشفوي', 'Practical / oral'),
+      GcField.totalTable => t('المجموع', 'Total'),
+      GcField.totalBox => t('المجموع (المربع)', 'Total (box)'),
+    };
+
+String gcMarkLabel(GcMark m) => switch (m) {
+      GcMark.written => t('التحريري', 'Written'),
+      GcMark.coursework => t('أعمال السنة', 'Coursework'),
+      GcMark.total => t('المجموع', 'Total'),
+    };
+
+/// A cropped cell image; [bytes] null = a quiet placeholder (the photo is not kept).
+class GcCrop extends StatelessWidget {
+  const GcCrop(this.bytes, {super.key, this.label});
+  final Uint8List? bytes;
+  final String? label;
+
+  static const double _height = 72;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      image: true,
+      label: label ?? t('صورة الخانة', 'Cell image'),
+      child: Container(
+        height: _height,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: c.cardBg2,
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          border: Border.all(color: c.cardEdge, width: AppBorder.hairline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: bytes == null || bytes!.isEmpty
+            ? Icon(Icons.image_not_supported_outlined, color: c.textMedium, size: AppIconSize.lg)
+            : Image.memory(bytes!, fit: BoxFit.contain, gaplessPlayback: true, errorBuilder: (_, _, _) => Icon(Icons.broken_image_outlined, color: c.textMedium)),
+      ),
+    );
+  }
+}
+
+/// The big numeric keypad. [text] is what has been typed; [onChanged] gets the new text. The dot key exists only
+/// when [allowDot] (half marks).
+class GcKeypad extends StatelessWidget {
+  const GcKeypad({super.key, required this.text, required this.onChanged, this.allowDot = false, this.maxLength = 6});
+
+  final String text;
+  final ValueChanged<String> onChanged;
+  final bool allowDot;
+  final int maxLength;
+
+  void _tap(String k) {
+    if (k == '<') {
+      onChanged(text.isEmpty ? text : text.substring(0, text.length - 1));
+    } else if (k == '.') {
+      if (!allowDot || text.contains('.') || text.isEmpty) return;
+      onChanged('$text.');
+    } else if (text.length < maxLength) {
+      onChanged('$text$k');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', allowDot ? '.' : '', '0', '<'];
+    return Directionality(
+      // digits keep their order on a keypad in both languages
+      textDirection: TextDirection.ltr,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        for (var r = 0; r < 4; r++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+            child: Row(children: [
+              for (var i = 0; i < 3; i++) ...[
+                if (i > 0) const SizedBox(width: AppSpace.xs),
+                Expanded(child: _Key(keys[r * 3 + i], onTap: _tap)),
+              ],
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+class _Key extends StatelessWidget {
+  const _Key(this.k, {required this.onTap});
+  final String k;
+  final ValueChanged<String> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (k.isEmpty) return const SizedBox(height: AppTouch.primary);
+    final c = context.colors;
+    final back = k == '<';
+    final shown = k == '.' ? (AppConfig.lang == 'ar' ? '٫' : '.') : appDigits(k);
+    return Semantics(
+      button: true,
+      label: back ? t('حذف', 'Delete') : shown,
+      excludeSemantics: true,
+      child: Material(
+        color: c.cardBg2,
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          onTap: () => onTap(k),
+          child: SizedBox(
+            height: AppTouch.primary,
+            child: Center(child: back ? Icon(Icons.backspace_outlined, color: c.textDark) : Text(shown, style: AppType.figureLarge(context).copyWith(color: c.textDark))),
+          ),
+        ),
+      ),
+    );
+  }
+}
