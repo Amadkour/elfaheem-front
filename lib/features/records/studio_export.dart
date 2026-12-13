@@ -36,7 +36,11 @@ class StudioExportSettings extends StatelessWidget {
     this.draft = false,
     this.replace = false,
     this.onExport,
+    this.destinations,
   });
+
+  /// "Where should the video go?" (D-2321), drawn first; null keeps the panel as it was.
+  final Widget? destinations;
 
   final RecordItem item;
 
@@ -81,6 +85,10 @@ class StudioExportSettings extends StatelessWidget {
                 ? t('تصدير واستبدال الأصل', 'Export and replace')
                 : t('تصدير', 'Export');
     return Column(key: const ValueKey('studio.export.settings'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (destinations != null) ...[
+        destinations!,
+        const SizedBox(height: AppSpace.lg),
+      ],
       form,
       if (onQuality != null) ...[
         const SizedBox(height: AppSpace.lg),

@@ -4,10 +4,13 @@
 //   flutter test test/visual/teacher_home_golden_test.dart --update-goldens [--plain-name todo]
 //
 // → test/visual/goldens/teacher_area_<scene>_<width>_<lang>_<light|dark>.png at 390×844 and 1360×900.
-//   home        teacher home v2: the greeting hero + Go live, the figures, the two glass panels (needs you over
-//               the real /me/home teacher to-do data · today with Enter the room), live meeting, the bookcase
+//   home        teacher home v2: the greeting hero + Go live, the figures, the two count chips (round 2, D-2320:
+//               needs your attention over the real /me/home teacher to-do data · today's schedule with the Live
+//               tag; the panels open on a tap), live meeting, the bookcase
 //               (courses and subjects over books), money and inbox
 //   free        a day without sessions: no ribbon, Today folded (phone) / says so (desktop)
+//   peek        the two panels the chips open (round 2): needs your attention over the real to-do data · today's
+//               schedule with the running class first
 //   todo        the full to-do page over the real merged list (urgent = the peach block)
 //   schedules   a course's weekly appointments: the sky week block and the cards
 //   stats       the instructor profile's rating figures (the gold block + paper cards)
@@ -29,6 +32,8 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/teacher_stats.dart';
 import 'package:flutter_education_app/features/home/teacher/home_screen.dart';
+import 'package:flutter_education_app/features/home/teacher/t1_home_cards.dart' show T1TodayRow;
+import 'package:flutter_education_app/features/home/teacher/teacher_home_peek.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_home_extra.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/features/home/teacher/schedules/schedules_screen.dart';
@@ -290,6 +295,22 @@ Widget _todo() {
   );
 }
 
+Widget _peek() => SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        TeacherNeedsPeek(todo: TodoList.fromJson(_fixture('teacher_todo')), onOpenTodo: (_) {}, onTodoMenu: (_, _) {}, onSeeAll: () {}),
+        const SizedBox(height: AppSpace.lg),
+        TeacherTodayPeek(
+          rows: [
+            T1TodayRow(start: '٨:٠٠', end: '٩:٣٠', title: 'الفيزياء ٣ث', subtitle: '٩:٣٠ م · ١٢٠ طالبًا', onTap: () {}),
+            T1TodayRow(start: '١٠:٠٠', end: '١١:٣٠', title: 'الكيمياء ٢ث', live: true, onTap: () {}, onEnter: () {}),
+            T1TodayRow(start: '١:٠٠', end: '٢:٠٠', title: 'الأحياء ١ث', subtitle: '٢:٠٠ م', onTap: () {}),
+          ],
+          onSchedule: () {},
+        ),
+      ]),
+    );
+
 Widget _schedules() => TeacherSchedulesView(
       schedules: const [
         CourseSchedule(id: 1, courseId: 3, day: 'sunday', startTime: '08:00', endTime: '09:30'),
@@ -342,6 +363,10 @@ void main() {
   testWidgets('free', (tester) async {
     HomeFolds.instance.debugReset();
     await _renderAll(tester, 'free', () => _home(free: true));
+  });
+
+  testWidgets('peek', (tester) async {
+    await _renderAll(tester, 'peek', _peek);
   });
 
   testWidgets('todo', (tester) async {

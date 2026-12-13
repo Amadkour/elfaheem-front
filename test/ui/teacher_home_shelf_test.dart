@@ -189,8 +189,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(StudentShelfCard), findsOneWidget);
     expect(find.byKey(const ValueKey('teacher_home_courses_row')), findsNothing);
-    expect(find.byKey(const ValueKey('teacher_home.needs')), findsOneWidget);
-    expect(find.byKey(const ValueKey('teacher_home.today')), findsOneWidget);
+    // round 2 (D-2320): the hero's two chips stand in for the panels
+    expect(find.byKey(const ValueKey('teacher_home.peek.needs')), findsOneWidget);
+    expect(find.byKey(const ValueKey('teacher_home.peek.today')), findsOneWidget);
     // switched off: the course tiles
     AppConfig.disableList = [kTeacherLibraryFeatureKey];
     await tester.pumpWidget(layoutHost(body(extra, courses: [course(1)])));

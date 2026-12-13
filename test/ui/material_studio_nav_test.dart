@@ -110,4 +110,22 @@ void main() {
     await backToCoursePage(t);
     expect(result, isFalse);
   });
+
+  _destinationsTests();
+}
+
+// D-2321 (teacher home round 2): the Export panel starts with the five destinations.
+void _destinationsTests() {
+  testWidgets('Back from the Studio with the destinations pops once', (t) async {
+    bool? result;
+    await t.pumpWidget(_app(_Api(), (v) => result = v));
+    await t.tap(find.text('home'));
+    await _settle(t);
+    await t.tap(find.text('studio'));
+    await _settle(t);
+    await t.binding.handlePopRoute();
+    await _settle(t);
+    expect(find.text('course page'), findsOneWidget);
+    expect(result, isFalse);
+  });
 }

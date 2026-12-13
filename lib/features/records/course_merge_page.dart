@@ -37,6 +37,7 @@ import 'package:flutter_education_app/features/records/material_studio_api.dart'
 import 'package:flutter_education_app/features/records/material_studio_page.dart' show materialStudioRevision, playMaterialDraft;
 import 'package:flutter_education_app/features/records/records_api.dart';
 import 'package:flutter_education_app/features/records/records_studio.dart';
+import 'package:flutter_education_app/features/records/studio_export_dest.dart';
 import 'package:flutter_education_app/features/records/studio_download_io.dart' if (dart.library.js_interop) 'package:flutter_education_app/features/records/studio_download_web.dart' as saver;
 import 'package:flutter_education_app/features/sessions/material/material_guest_links_api.dart' show MaterialGuestLink, MaterialGuestLinks;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
@@ -183,6 +184,19 @@ class _CourseMergeStudioPageState extends State<CourseMergeStudioPage> {
   String? _error;
   bool _changed = false;
   EventOrPoll? _watch;
+  StudioExportDests? _destsBox;
+
+  /// The Export panel's five destinations (D-2321); null with `materials.export_options` off (the pills stay).
+  StudioExportDests? get _dests => !studioExportOptionsOn
+      ? null
+      : _destsBox ??= StudioExportDests(
+          api: _api,
+          drafts: _drafts,
+          sessions: widget.sessions,
+          sessionId: _base?.draft.sessionId,
+          canReplace: false,
+          onPublished: () => _changed = true,
+        );
 
   @override
   void initState() {
@@ -193,6 +207,7 @@ class _CourseMergeStudioPageState extends State<CourseMergeStudioPage> {
   @override
   void dispose() {
     _watch?.dispose();
+    _destsBox?.dispose();
     super.dispose();
   }
 
@@ -293,6 +308,7 @@ class _CourseMergeStudioPageState extends State<CourseMergeStudioPage> {
         cuts: b.cuts,
         storeKind: 'material_merge',
         jobActions: _jobActions,
+        dests: _dests,
         popResult: () => _changed, // the Studio's own PopScope pops with it: ONE pop per Back
         libraryLabel: 'vmerge_back_to_course'.tr,
         onPlay: (ctx, r) {

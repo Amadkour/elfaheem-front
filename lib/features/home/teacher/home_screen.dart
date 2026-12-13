@@ -1,8 +1,10 @@
 // lib/features/home/teacher/home_screen.dart — the INSTRUCTOR home (Track B.5).
 //
 //   teacher home v2 (the student home's reading order): the hero holds the greeting with Go live, the figures and
-//   two glass panels — "Your tasks" (the to-do top 3 · else the pending counts · else all caught up) and "Today"
-//   (today's sessions, Enter room under the running one); the body: live now · the first steps (a first visit) ·
+//   two glass count chips (round 2, D-2320, teacher_home_peek.dart) — "Needs your attention" and "Today's schedule",
+//   each opening its side panel (a bottom sheet on phones): the to-do list (else the pending counts, else all caught
+//   up) and today's sessions (the running one first with Enter room). Kill switch `teacher_home.hero_chips`: off →
+//   round 1's two glass panels on the hero ("Your tasks" · "Today"). The body: live now · the first steps (a first visit) ·
 //   "My library", the bookcase of my courses and books (/me/home `shelf`, teacher_home_shelf.dart; the course tiles
 //   when it is absent / off) beside money · inbox · profile review · ads · organizations. The notes below are the
 //   older layout's, kept for the parts that did not move.
@@ -85,6 +87,7 @@ import 'package:flutter_education_app/features/home/teacher/queue_work_items.dar
 import 'package:flutter_education_app/features/home/teacher/teacher_home_extra.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_home_shelf.dart';
 import 'package:flutter_education_app/features/home/student/home_hero_panels.dart' show StudentHeroPanels;
+import 'package:flutter_education_app/features/home/teacher/teacher_home_peek.dart';
 import 'package:flutter_education_app/features/store/manage/store_manage_api.dart' show kStoreManageFeatureKey;
 import 'package:flutter_education_app/features/store/manage/store_manage_pages.dart' show StoreManagePage;
 import 'package:flutter_education_app/features/store/store_item_page.dart' show StoreItemPage;
@@ -963,17 +966,20 @@ class TeacherHomeBody extends StatelessWidget {
     //    is the money card's).
     final hasTodo = todoList != null && todoList.items.isNotEmpty;
     final needsNoPayout = needs - (hasPayout ? 1 : 0);
+    final needRows = [
+      TeacherNeed(icon: Icons.how_to_reg_outlined, label: 'home_t_attendance'.tr, count: p('attendance_missing'), onTap: () => onTab(1)),
+      TeacherNeed(icon: Icons.grading_rounded, label: 'home_t_grading'.tr, count: p('grading'), onTap: () => onTab(1)),
+      TeacherNeed(icon: Icons.upload_file_outlined, label: 'home_t_material'.tr, count: p('materials_missing'), onTap: () => openAddClassMaterials(context, courses: courses)),
+      TeacherNeed(icon: Icons.person_add_alt_outlined, label: 'home_t_requests'.tr, count: p('enrollment_requests'), onTap: () => onTab(1)),
+    ];
+    final needsSeeAll = hasTodo ? onSeeAllTodo : (needsNoPayout > 0 ? () => onTab(1) : null);
+    final caughtUpLine = nextLine == null ? null : 't1_hm_calm_done_sub'.tr.replaceAll('{next}', nextLine);
     final needsPanel = TeacherNeedsPanel(
       todo: hasTodo ? todoList : null,
-      needs: [
-        TeacherNeed(icon: Icons.how_to_reg_outlined, label: 'home_t_attendance'.tr, count: p('attendance_missing'), onTap: () => onTab(1)),
-        TeacherNeed(icon: Icons.grading_rounded, label: 'home_t_grading'.tr, count: p('grading'), onTap: () => onTab(1)),
-        TeacherNeed(icon: Icons.upload_file_outlined, label: 'home_t_material'.tr, count: p('materials_missing'), onTap: () => openAddClassMaterials(context, courses: courses)),
-        TeacherNeed(icon: Icons.person_add_alt_outlined, label: 'home_t_requests'.tr, count: p('enrollment_requests'), onTap: () => onTab(1)),
-      ],
+      needs: needRows,
       onOpenTodo: onOpenTodo,
-      onSeeAll: hasTodo ? onSeeAllTodo : (needsNoPayout > 0 ? () => onTab(1) : null),
-      caughtUpLine: nextLine == null ? null : 't1_hm_calm_done_sub'.tr.replaceAll('{next}', nextLine),
+      onSeeAll: needsSeeAll,
+      caughtUpLine: caughtUpLine,
     );
     final todayPanel = ParentComponent(
       key: const ValueKey('teacher_home_schedule'),
@@ -996,6 +1002,52 @@ class TeacherHomeBody extends StatelessWidget {
         onSchedule: toSchedule,
       ),
     );
+
+    // ── round 2 (D-2320): the same two sets as two count chips on the hero, each opening its side panel; the panels
+    //    above stay the fallback of `teacher_home.hero_chips` switched off. Each count is drawn once, on its chip.
+    Widget heroPanels;
+    if (teacherHeroChipsOn) {
+      final live = today.where((x) => x.isOngoing || x.isLive).toList();
+      final byClock = [...live, ...today.where((x) => !live.contains(x))];
+      final todayRows = [
+        for (final x in byClock)
+          T1TodayRow(
+            start: AppTime.clockOf(teacherSessionUtc(x, x.startTime)),
+            end: AppTime.clockOf(teacherSessionUtc(x, x.endTime)),
+            title: x.courseName,
+            subtitle: x.isOngoing || x.isLive
+                ? null
+                : [AppTime.time(teacherSessionUtc(x, x.endTime)), if (x.maxStudents != null) teacherStudentsText(x.maxStudents!)].join(' · '),
+            live: x.isOngoing || x.isLive,
+            onTap: () => onOpenCourseId(x.courseId),
+            onEnter: x.isOngoing || x.isLive ? () => enterRoom(x) : null,
+            onEnterLongPress: x.isOngoing || x.isLive ? () => openTeacherGuestLink(context, x) : null,
+          ),
+      ];
+      // the needs chip leaves only with the to-do switched off and nothing pending (the key is teacher_todo_page's
+    // kTeacherTodoFeatureKey, a deferred library)
+      final needsChip = !(todoList == null && needsNoPayout == 0 && AppConfig.disableList.contains('teacher_home.todo'));
+      heroPanels = TeacherHeroPeekBar(
+        needsCount: todoList?.totalCount ?? needsNoPayout,
+        needsUrgent: (todoList?.highCount ?? 0) > 0,
+        todayCount: today.length,
+        todayLive: live.isNotEmpty,
+        onNeeds: needsChip
+            ? () => showTeacherNeedsPeek(
+                  context,
+                  todo: hasTodo ? todoList : null,
+                  needs: needRows,
+                  onOpenTodo: onOpenTodo,
+                  onTodoMenu: onTodoMenu,
+                  onSeeAll: needsSeeAll,
+                  caughtUpLine: caughtUpLine,
+                )
+            : null,
+        onToday: () => showTeacherTodayPeek(context, rows: todayRows, freeLine: freeDay, onSchedule: toSchedule),
+      );
+    } else {
+      heroPanels = StudentHeroPanels(needs: needsPanel, today: todayPanel);
+    }
 
     // ── inbox: ONE slim entry, only while it holds something (its count is the actionable one)
     final unread = extra?.notificationsUnread ?? 0;
@@ -1149,7 +1201,7 @@ class TeacherHomeBody extends StatelessWidget {
     return T1HomeHero(
       head: greeting ?? const SizedBox.shrink(),
       stats: figures,
-      panels: HomeEntrance(index: 1, child: StudentHeroPanels(needs: needsPanel, today: todayPanel)),
+      panels: HomeEntrance(index: 1, child: heroPanels),
       chips: wide ? const [] : chips,
       footer: wide ? null : switcher,
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

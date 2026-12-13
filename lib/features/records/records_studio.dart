@@ -47,6 +47,8 @@ import 'package:flutter_education_app/features/records/records_studio_parts.dart
 import 'package:flutter_education_app/features/records/studio_autosave.dart';
 import 'package:flutter_education_app/features/records/studio_download_io.dart' if (dart.library.js_interop) 'package:flutter_education_app/features/records/studio_download_web.dart' as saver;
 import 'package:flutter_education_app/features/records/studio_export.dart';
+import 'package:flutter_education_app/features/records/studio_export_dest.dart';
+import 'package:flutter_education_app/features/records/studio_export_dest_parts.dart';
 import 'package:flutter_education_app/features/records/studio_panels.dart';
 import 'package:flutter_education_app/features/records/studio_project.dart';
 import 'package:flutter_education_app/features/records/studio_seeker.dart';
@@ -68,7 +70,12 @@ class RecordStudioPage extends StatefulWidget {
     this.popResult,
     this.cuts = const [],
     this.storeKind,
+    this.dests,
   });
+
+  /// Where an export goes (D-2321): the Export panel starts with the five destinations and the result lands on the
+  /// job card by itself. Null: the Studio is as it was (Records; `materials.export_options` off).
+  final StudioExportDests? dests;
 
   /// A merged source (course_merge_page.dart): the source seconds where each of its videos ends. The Studio opens
   /// (and resets) with one clip per video instead of one clip.
@@ -225,6 +232,10 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
   @override
   void initState() {
     super.initState();
+    widget.dests
+      ?..twoFiles = _twoFiles
+      ..addListener(_sheet.ping)
+      ..load();
     _open();
     _loadProject();
     _loadFrames();
@@ -232,6 +243,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
 
   @override
   void dispose() {
+    widget.dests?.removeListener(_sheet.ping);
     _flushSave();
     _seeker.dispose();
     _ticker.dispose();
@@ -348,6 +360,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
       _exHeight = hh is num ? hh.toInt() : null;
       _exLevel = StudioQualityLevel.values.where((l) => l.wire == '${x['level'] ?? ''}').firstOrNull ?? StudioQualityLevel.balanced;
       _twoFiles = x['two'] == true;
+      widget.dests?.twoFiles = _twoFiles;
     } else {
       _exHeight = _hist.current.height;
       _exLevel = _hist.current.level ?? StudioQualityLevel.balanced;
@@ -1144,7 +1157,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
     if (_twoFiles && _halves == null) return t('ضع المؤشر داخل الفيديو ليُقسم عنده', 'Put the playhead inside the video to split there');
     final sameQuality = !_offersQuality || (_exHeight == null && _exLevel == StudioQualityLevel.balanced);
     if (!_twoFiles && e.isOriginal(_srcDur) && sameQuality) return t('لم تغيّر شيئاً بعد', 'Nothing has changed yet');
-    return null;
+    return widget.dests?.problem;
   }
 
   List<double> get _exportResult {
@@ -1183,6 +1196,9 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
   /// Renders the project (once, or as two files) with the export's choices. Editing goes on meanwhile (D-828).
   Future<void> _export() async {
     if (_exportProblem != null || _busy) return;
+    final dests = widget.dests;
+    if (dests != null && !await dests.confirm(context)) return;
+    if (!mounted) return;
     if (_replace &&
         !_src.drafts &&
         !_twoFiles &&
@@ -1264,6 +1280,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
     _keep(made);
     _rememberJobs();
     _watchJob();
+    widget.dests?.jobChanged(made, title: _title.text);
   }
 
   void _keep(List<RecordItem> fresh) {
@@ -1316,6 +1333,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
         if (wasRunning && !fresh.any((r) => r.inProgress) && !_sheetOpen) _exportUnseen = true;
       });
       _keep(fresh);
+      widget.dests?.jobChanged(fresh, title: _title.text);
       if (wasRunning && !fresh.any((r) => r.inProgress) && !_sheetOpen) {
         showAppNotice(fresh.every((r) => r.isDone) ? t('التصدير جاهز', 'The export is ready') : t('تعذّر إكمال التصدير', 'The export could not finish'),
             error: !fresh.every((r) => r.isDone));
@@ -1497,6 +1515,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
             onTwoFiles: _offersTwoFiles
                 ? (v) {
                     _update(() => _twoFiles = v);
+                    widget.dests?.twoFiles = v;
                     _scheduleSave();
                   }
                 : null,
@@ -1506,6 +1525,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
             draft: _src.drafts,
             replace: _replace && !_twoFiles,
             onExport: _export,
+            destinations: widget.dests == null ? null : StudioDestPicker(widget.dests!, busy: _busy),
           )
         else
           StudioExportJob(
@@ -1524,7 +1544,9 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
                 Navigator.of(ctx).pop();
                 _leave();
               },
-              actionsFor: widget.jobActions == null ? null : (r) => widget.jobActions!(ctx, r),
+              actionsFor: widget.dests != null
+                  ? (r) => StudioDestResult(widget.dests!, r.id, r.title)
+                  : (widget.jobActions == null ? null : (r) => widget.jobActions!(ctx, r)),
               drafts: _src.drafts,
               libraryLabel: widget.libraryLabel,
             ),

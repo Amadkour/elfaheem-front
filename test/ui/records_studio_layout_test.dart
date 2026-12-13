@@ -5,11 +5,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppButton;
+import 'package:flutter_education_app/features/records/course_merge_api.dart' show CourseMergeApi;
+import 'package:flutter_education_app/features/records/material_studio_api.dart' show MaterialStudioApi;
 import 'package:flutter_education_app/features/records/records_api.dart';
 import 'package:flutter_education_app/features/records/records_share_api.dart';
 import 'package:flutter_education_app/features/records/records_share_parts.dart';
 import 'package:flutter_education_app/features/records/records_studio_parts.dart';
 import 'package:flutter_education_app/features/records/studio_export.dart';
+import 'package:flutter_education_app/features/records/studio_export_dest.dart';
+import 'package:flutter_education_app/features/records/studio_export_dest_parts.dart';
 import 'package:flutter_education_app/features/records/studio_panels.dart';
 import 'package:flutter_education_app/features/records/studio_project.dart';
 import 'package:flutter_education_app/features/records/studio_timeline.dart';
@@ -120,10 +124,21 @@ Widget _studio(StudioTool tool, {bool panelOpen = false, double duration = 5400}
   );
 }
 
-Widget _export({bool two = false, String? problem}) {
+class _NoMerge implements CourseMergeApi {
+  @override
+  dynamic noSuchMethod(Invocation i) => throw UnimplementedError('${i.memberName}');
+}
+
+class _NoDrafts implements MaterialStudioApi {
+  @override
+  dynamic noSuchMethod(Invocation i) => throw UnimplementedError('${i.memberName}');
+}
+
+Widget _export({bool two = false, String? problem, StudioExportDests? dests}) {
   final item = _item(1);
   return SingleChildScrollView(
     child: StudioExportSettings(
+      destinations: dests == null ? null : StudioDestPicker(dests),
       item: item,
       duration: 4200,
       form: StudioSaveArea(title: const TextField(decoration: InputDecoration(labelText: 'Name of the new recording')), onReplace: (_) {}).form,
@@ -192,6 +207,19 @@ void main() {
                   onExportAgain: () {},
                 ),
               ));
+    });
+    testWidgets('the Export panel starts with the five destinations (D-2321), and without them is as it was', (t) async {
+      final dests = StudioExportDests(api: _NoMerge(), drafts: _NoDrafts(), drives: () async => const [], canReplace: true);
+      addTearDown(dests.dispose);
+      await expectNoLayoutErrors(t, () => _export(dests: dests));
+      await expectNoLayoutErrors(t, () => _export(dests: dests, two: true));
+      await t.pumpWidget(layoutHost(_export(dests: dests), scale: 1));
+      expect(find.byKey(const ValueKey('sx.picker')), findsOneWidget);
+      for (final d in StudioDest.values) {
+        expect(find.byKey(ValueKey('sx.dest.${d.name}')), findsOneWidget, reason: d.name);
+      }
+      await t.pumpWidget(layoutHost(_export(), scale: 1));
+      expect(find.byKey(const ValueKey('sx.picker')), findsNothing);
     });
     testWidgets("the player's caller buttons (Open in Studio · Share)", (t) async {
       final a = VodAction(id: 'studio', icon: Icons.auto_fix_high_rounded, label: 'Open in Studio', onTap: () {});
