@@ -9,6 +9,7 @@
 // is not drawn.
 library;
 
+import 'package:flutter_education_app/design/app_more_grid.dart' show AppMoreBox;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart' show AppModeController;
@@ -444,6 +445,20 @@ AppSettingsGroup orgHelpGroup(BuildContext context) => AppSettingsGroup(
         ...legalSettingsGroup(context).children,
       ],
     );
+
+/// Sign out as the More grid's last box (D-2326); the old `settings.logout` key stays on it.
+AppMoreBox orgLogoutBox(BuildContext context) => AppMoreBox(
+    id: 'logout',
+    key: const ValueKey('settings.logout'),
+    icon: DirIcons.logout,
+    title: 'logout'.tr,
+    meta: 'more_box_logout_meta'.tr,
+    danger: true,
+    featureKeys: const ['profile.logout', 'profile.exit_group'],
+    onTap: () async {
+      final ok = await Helpers.confirmDialog(context);
+      if (ok == true && context.mounted) await context.read<ProfileProvider>().logout(context);
+    });
 
 /// The exits: leaving this organization (not its admin, who has the danger zone) and signing out.
 AppSettingsGroup orgExitGroup(BuildContext context, OrgSession s) =>

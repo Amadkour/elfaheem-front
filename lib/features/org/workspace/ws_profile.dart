@@ -168,6 +168,7 @@ class _WsProfileTabState extends State<WsProfileTab> {
       gutter: AppSpace.md,
       searchThreshold: 40,
       drill: true,
+      exitBox: moreTilesOn ? orgLogoutBox(context) : null,
       header: WsProfileHeader(
         name: user?.name ?? '',
         role: s.current == null ? role : '$role · ${s.name}',

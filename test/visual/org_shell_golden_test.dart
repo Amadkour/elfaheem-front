@@ -175,6 +175,7 @@ void main() {
 
   testWidgets('org shell people', (t) => _render(t, 'org_shell_people', 'people'));
   testWidgets('org shell settings', (t) => _render(t, 'org_shell_settings', 'settings'));
+  testWidgets('org shell more', (t) => _render(t, 'org_shell_more', 'ws_profile'));
   testWidgets('org shell switcher', (t) async {
     AppModeController.instance.debugSet({
       'items': [
