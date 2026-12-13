@@ -44,6 +44,8 @@ import 'package:flutter_education_app/features/attendance/teacher_attendance_con
 import 'package:flutter_education_app/features/attendance/teacher_attendance_launcher.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_teacher_hero.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_staff_book.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart' show RmCourse, kRoadmapTab;
@@ -72,6 +74,15 @@ import 'package:flutter_education_app/features/exams/hub/hub_course.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
+
+/// The book's tile colour for a header figure (CP1): petrol-friendly accents, never the purple one.
+AppAccent _bookAccent(String? featureKey) => switch (featureKey) {
+      'course_stats.students' => AppAccent.mint,
+      'course_stats.sessions' => AppAccent.pink,
+      'course_stats.duration' => AppAccent.sky,
+      'course_stats.price' => AppAccent.lime,
+      _ => AppAccent.sun,
+    };
 
 const _tabSessions = 'sessions';
 const _tabDetails = 'details';
@@ -543,6 +554,27 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
         onPreview: hasReel ? () => _previewReel(context, reel, course.imageUrl) : null,
         notice: cta.caption,
         onBack: Navigator.of(context).canPop() ? () => Navigator.maybePop(context) : null,
+        // CP1: the course as the student's book, opening on the header's own figures (no request of its own)
+        book: CourseStaffBookData(
+          title: title,
+          subject: course.setup.subject?.nameEn ?? course.setup.subject?.nameAr ?? course.category?.nameEn ?? course.category?.nameAr,
+          grade: hero.category,
+          teacher: me?.name,
+          imageUrl: course.imageUrl,
+          stats: [
+            for (final st in hero.stats)
+              if (st.featureKey == null || !AppConfig.disableList.contains(st.featureKey))
+                CourseBookStat(icon: st.icon, value: st.value, label: st.label, accent: _bookAccent(st.featureKey)),
+          ],
+          progress: page != null && page.counts.sessionsTotal > 0
+              ? (page.counts.sessionsDone / page.counts.sessionsTotal).clamp(0.0, 1.0)
+              : null,
+          progressLabel: page != null && page.counts.sessionsTotal > 0
+              ? appDigits('cp1_book_done'.tr
+                  .replaceAll('{d}', '${page.counts.sessionsDone}')
+                  .replaceAll('{t}', '${page.counts.sessionsTotal}'))
+              : null,
+        ),
       ),
     );
 

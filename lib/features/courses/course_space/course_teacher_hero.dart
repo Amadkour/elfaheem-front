@@ -14,6 +14,8 @@
 // Motion: the restrained teacher set only (M9 presses through the kit buttons); nothing loops.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
@@ -22,6 +24,9 @@ import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart'
     show CourseSpaceBadge, CourseSpaceButton, CourseSpaceTabBar, CourseSpaceTopAction, CourseCover;
+import 'package:flutter_education_app/features/courses/course_space/course_staff_book.dart';
+import 'package:flutter_education_app/features/courses/course_space/subject_space_parts.dart'
+    show kSubjectBookPhone, kSubjectBookSheet, kSubjectBookWide;
 
 /// One figure of the pills row ("8 students", "24 sessions").
 class CourseTeacherPill {
@@ -55,7 +60,11 @@ class CourseTeacherHeroData {
     this.notice,
     this.onBack,
     this.onCrumb,
+    this.book,
   });
+
+  /// Set: the course's book (CP1) stands where the cover was and opens on the course's figures.
+  final CourseStaffBookData? book;
 
   final String title;
 
@@ -310,8 +319,10 @@ class CourseTeacherHero extends StatelessWidget {
       Align(alignment: AlignmentDirectional.centerStart, child: _crumb(context)),
       const SizedBox(height: AppSpace.sm),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: w * 0.26, child: CourseTeacherCover(
-            icon: data.coverIcon, imageUrl: data.imageUrl, previewLabel: data.previewLabel, onPreview: data.onPreview)),
+        data.book != null
+            ? _bookColumn(math.min(kSubjectBookPhone.width, w * 0.3), compact: true)
+            : SizedBox(width: w * 0.26, child: CourseTeacherCover(
+                icon: data.coverIcon, imageUrl: data.imageUrl, previewLabel: data.previewLabel, onPreview: data.onPreview)),
         const SizedBox(width: AppSpace.md),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -332,14 +343,36 @@ class CourseTeacherHero extends StatelessWidget {
     ]);
   }
 
+  /// The book and, under it, the reel's Preview pill. [room] only keeps the book's place: the wide book is drawn
+  /// over the row afterwards, so its open spread lies above the text beside it.
+  Widget _bookColumn(double bookW, {bool compact = false, bool room = false}) {
+    final size = courseStaffBookSize(bookW);
+    return SizedBox(
+      width: bookW,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        room
+            ? SizedBox.fromSize(size: size)
+            : SizedBox.fromSize(size: size, child: CourseStaffBook(data: data.book!, width: bookW, compact: compact)),
+        if (data.previewLabel != null && data.onPreview != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          _PreviewPill(label: data.previewLabel!, onTap: data.onPreview!),
+        ],
+      ]),
+    );
+  }
+
+  /// The wide book's width: the cover's share of the row, never under the sheet's book nor over 3/4 of the
+  /// reference one.
+  static double _wideBookW(double w) => (w * 0.14).clamp(kSubjectBookSheet.width, kSubjectBookWide.width * .75);
+
   Widget _wide(BuildContext context, double w) {
     final sub = data.subtitle;
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Align(alignment: AlignmentDirectional.centerStart, child: _crumb(context)),
-      const SizedBox(height: AppSpace.sm),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: w * 0.14, child: CourseTeacherCover(
-            icon: data.coverIcon, imageUrl: data.imageUrl, previewLabel: data.previewLabel, onPreview: data.onPreview)),
+    final book = data.book;
+    final row = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        book != null
+            ? _bookColumn(_wideBookW(w), room: true)
+            : SizedBox(width: w * 0.14, child: CourseTeacherCover(
+                icon: data.coverIcon, imageUrl: data.imageUrl, previewLabel: data.previewLabel, onPreview: data.onPreview)),
         const SizedBox(width: AppSpace.lg),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -366,7 +399,26 @@ class CourseTeacherHero extends StatelessWidget {
             if (data.ghosts.isNotEmpty) ...[const SizedBox(height: AppSpace.xs), _ghosts()],
           ]),
         ),
-      ]),
+      ]);
+    final bookW = _wideBookW(w);
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Align(alignment: AlignmentDirectional.centerStart, child: _crumb(context)),
+      const SizedBox(height: AppSpace.sm),
+      book == null
+          ? row
+          : Stack(clipBehavior: Clip.none, children: [
+              row,
+              PositionedDirectional(
+                start: 0,
+                top: 0,
+                width: bookW * 2,
+                height: courseStaffBookSize(bookW).height,
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: CourseStaffBook(data: book, width: bookW),
+                ),
+              ),
+            ]),
     ]);
   }
 }

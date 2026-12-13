@@ -304,7 +304,12 @@ class SubjectBook extends StatelessWidget {
     this.imageUrl,
     this.image,
     this.bookmark,
+    this.maxFacts = 4,
   });
+
+  /// How many facts the inside page holds: 4 (2 × 2, the student's book) or up to 6 (2 × 3, the staff's book of
+  /// the course's figures, CP1).
+  final int maxFacts;
 
   /// The course's picture: with it (even empty: the subject's plate stands in) the cover's back is the picture
   /// page — picture, title, progress ring. Null keeps the first lessons there.
@@ -341,7 +346,7 @@ class SubjectBook extends StatelessWidget {
   Widget _inside() {
     final mark = bookmark;
     if (mark == null || AppConfig.disableList.contains(kCourseBookFeature)) {
-      return _InsidePage(facts: facts, note: note, small: _small, pad: _pagePad);
+      return _InsidePage(facts: facts, note: note, small: _small, pad: _pagePad, max: maxFacts);
     }
     return ParentComponent(featureKey: kCourseBookFeature, child: _BookmarkPage(mark: mark, small: _small, pad: _pagePad));
   }
@@ -757,12 +762,13 @@ class _CoilRing extends CustomPainter {
 
 /// The ruled inside page: the facts (2 × 2) and the schedule note.
 class _InsidePage extends StatelessWidget {
-  const _InsidePage({required this.facts, required this.note, required this.small, required this.pad});
+  const _InsidePage({required this.facts, required this.note, required this.small, required this.pad, this.max = 4});
 
   final List<SubjectFact> facts;
   final String? note;
   final bool small;
   final double pad;
+  final int max;
 
   @override
   Widget build(BuildContext context) {
@@ -781,17 +787,19 @@ class _InsidePage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: GridView.count(
-              crossAxisCount: 2,
-              mainAxisSpacing: small ? AppSpace.xxs : AppSpace.xs,
-              crossAxisSpacing: small ? AppSpace.xxs : AppSpace.xs,
-              physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: small ? .95 : 1,
-              children: [
-                for (final (i, f) in facts.take(4).indexed)
-                  AppPop(delay: Duration(milliseconds: 100 * i), child: _FactTile(fact: f, small: small)),
-              ],
-            ),
+            child: facts.length > 4 && max > 4
+                ? _rows(math.min(facts.length, max))
+                : GridView.count(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: small ? AppSpace.xxs : AppSpace.xs,
+                    crossAxisSpacing: small ? AppSpace.xxs : AppSpace.xs,
+                    physics: const NeverScrollableScrollPhysics(),
+                    childAspectRatio: small ? .95 : 1,
+                    children: [
+                      for (final (i, f) in facts.take(4).indexed)
+                        AppPop(delay: Duration(milliseconds: 100 * i), child: _FactTile(fact: f, small: small)),
+                    ],
+                  ),
           ),
           if (note != null && note!.isNotEmpty) ...[
             SizedBox(height: small ? AppSpace.xxs : AppSpace.xs),
@@ -801,6 +809,35 @@ class _InsidePage extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+extension on _InsidePage {
+  /// More than four facts: two columns, the rows sharing the page's height.
+  Widget _rows(int n) {
+    final gap = small ? AppSpace.xxs : AppSpace.xs;
+    final shown = facts.take(n).toList();
+    final rows = (n + 1) ~/ 2;
+    return Column(children: [
+      for (var r = 0; r < rows; r++) ...[
+        if (r > 0) SizedBox(height: gap),
+        Expanded(
+          child: Row(children: [
+            for (var k = 0; k < 2; k++) ...[
+              if (k > 0) SizedBox(width: gap),
+              Expanded(
+                child: r * 2 + k < shown.length
+                    ? AppPop(
+                        delay: Duration(milliseconds: 100 * (r * 2 + k)),
+                        child: _FactTile(fact: shown[r * 2 + k], small: small),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ]),
+        ),
+      ],
+    ]);
   }
 }
 
@@ -1290,7 +1327,20 @@ class SubjectBookStage extends StatefulWidget {
     this.auto = false,
     this.hint = true,
     this.tilt = true,
+    this.opensToEnd = false,
+    this.followScroll = true,
+    this.semanticsLabel,
   });
+
+  /// Without the [hint]: the stage is still two books wide, the closed book at its start, and the open spread
+  /// fills it toward the end (the staff hero's book, CP1: it opens over the text beside it, never off the page).
+  final bool opensToEnd;
+
+  /// With [auto]: a touch screen opens the book while it is whole on screen. Off: only a resting mouse opens it.
+  final bool followScroll;
+
+  /// Read before what a tap does (the staff book reads its figures).
+  final String? semanticsLabel;
 
   /// The glass pill under the book and the gold glow behind it (`.pf-hint`, `.pf-halo`); off on the enrolled
   /// phone's small book (`.pf.cmp`).
@@ -1495,7 +1545,7 @@ class _SubjectBookStageState extends State<SubjectBookStage> with SingleTickerPr
 
   void _checkView() {
     if (!mounted || !widget.auto) return;
-    final share = _touchFirst ? _seenShare() : 0.0;
+    final share = _touchFirst && widget.followScroll ? _seenShare() : 0.0;
     if (share >= .999) {
       if (_inView || (_viewTimer?.isActive ?? false)) return;
       _viewTimer = Timer(kSubjectBookViewIntent, () {
@@ -1543,7 +1593,8 @@ class _SubjectBookStageState extends State<SubjectBookStage> with SingleTickerPr
     final gold = c.kit.accent(AppAccent.sun).color;
     // a book that opens here ([hint]) has a stage as wide as its spread; the small one is just the book
     final spreads = widget.hint;
-    final stageW = spreads ? size.width * 2 : size.width;
+    final toEnd = widget.opensToEnd && !spreads;
+    final stageW = spreads || toEnd ? size.width * 2 : size.width;
     final turning = AnimatedBuilder(
       animation: _turn,
       builder: (context, _) {
@@ -1588,9 +1639,15 @@ class _SubjectBookStageState extends State<SubjectBookStage> with SingleTickerPr
         // the stage (`.pf-stage`) is the open spread's width with the closed book in its middle; open, the book
         // slides half a book toward the end so the spread fills it (`.pf-stage.open .pf-book { translateX(-145px) }`).
         // A layout move, not a paint one: every page of the spread stays inside the stage, so its buttons take taps.
-        final x = !spreads ? 0.0 : (rtl ? size.width / 2 * (1 - t) : size.width / 2 * (1 + t));
+        final x = toEnd
+            ? (rtl ? size.width * (1 - t) : size.width * t)
+            : !spreads
+                ? 0.0
+                : (rtl ? size.width / 2 * (1 - t) : size.width / 2 * (1 + t));
         // `.pf-shadow`: an oval under the book that widens with the spread
         final floorW = size.width * (.97 + .97 * t);
+        // under the closed book, then under the whole spread
+        final floorMid = toEnd ? ui.lerpDouble(rtl ? size.width * 1.5 : size.width / 2, size.width, t)! : stageW / 2;
         return SizedBox(
           width: stageW,
           height: size.height,
@@ -1618,7 +1675,7 @@ class _SubjectBookStageState extends State<SubjectBookStage> with SingleTickerPr
                 ),
               ),
             Positioned(
-              left: (stageW - floorW) / 2,
+              left: floorMid - floorW / 2,
               width: floorW,
               bottom: -AppSpace.sm * k,
               height: AppSpace.lg * k,
@@ -1642,7 +1699,10 @@ class _SubjectBookStageState extends State<SubjectBookStage> with SingleTickerPr
               child: Semantics(
                 button: true,
                 expanded: _shown,
-                label: (_shown ? 'sb_subj_close_book' : 'sb_subj_tap_book_hint').tr,
+                label: [
+                  if (widget.semanticsLabel != null && widget.semanticsLabel!.isNotEmpty) widget.semanticsLabel!,
+                  (_shown ? 'sb_subj_close_book' : 'sb_subj_tap_book_hint').tr,
+                ].join('. '),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _tap,

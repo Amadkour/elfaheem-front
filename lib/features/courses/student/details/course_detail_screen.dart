@@ -22,6 +22,7 @@ import 'package:flutter_education_app/features/store/store_shelf.dart' show Cour
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
@@ -155,6 +156,15 @@ List<CourseSpaceStat> courseHeroStudentsStat(int? count) => [
 // ═════════════════════════════════════════════════════════════════════════════
 // Screen
 // ═════════════════════════════════════════════════════════════════════════════
+
+/// Someone who is not a student looks at the page (a supervisor, an admin): the book opens under the mouse (CP1).
+bool _staffViewer(BuildContext context) {
+  try {
+    return !context.read<MyAuthProvider>().isStudent;
+  } catch (_) {
+    return false;
+  }
+}
 
 class CourseDetailScreen extends StatefulWidget {
   const CourseDetailScreen(
@@ -963,6 +973,7 @@ class _CoursePageState extends State<_CoursePage> {
     }
 
     return SubjectGuestSpace(
+      bookHover: GuestState.active || _staffViewer(context),
       title: title,
       subject: c.setup.subject?.nameEn ?? c.setup.subject?.nameAr ?? c.category?.nameEn ?? c.category?.nameAr,
       grade: _subjectGrade(c),

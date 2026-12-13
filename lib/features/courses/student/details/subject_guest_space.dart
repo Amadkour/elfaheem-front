@@ -62,7 +62,12 @@ class SubjectGuestSpace extends StatefulWidget {
     this.menu = const [],
     this.onBack,
     this.onRefresh,
+    this.bookHover = false,
   });
+
+  /// A resting mouse opens the book and leaving it closes it (CP1: a visitor, a supervisor, an admin); the
+  /// student who has not subscribed keeps the tap only.
+  final bool bookHover;
 
   final String title;
   final String? subject, grade;
@@ -176,6 +181,8 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
           child: SubjectBookStage(
             open: _open,
             onToggle: _tapBook,
+            auto: w.bookHover,
+            followScroll: false,
             closed: closed,
             book: (face, size) => _book(face: face, size: size),
           ),
@@ -194,6 +201,8 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
         child: SubjectBookStage(
           open: _open,
           onToggle: _tapBook,
+          auto: w.bookHover,
+          followScroll: false,
           closed: closed,
           book: (face, size) => _book(face: face, size: size),
         ),
