@@ -10,8 +10,11 @@ import 'package:flutter_education_app/core/guest_link_visit.dart';
 import 'package:flutter_education_app/core/screen_security.dart';
 import 'package:flutter_education_app/core/share/app_links.dart';
 import 'package:flutter_education_app/features/guest/guest_live_api.dart';
+import 'package:flutter_education_app/features/records/guest_video_parts.dart';
 import 'package:flutter_education_app/features/records/record_guest_page.dart';
+import 'package:flutter_education_app/features/records/records_api.dart' show RecordPlay;
 import 'package:flutter_education_app/features/records/records_guests_api.dart';
+import 'package:flutter_education_app/features/records/records_guests_parts.dart' show GuestRecordView;
 import 'package:flutter_education_app/features/sessions/material/material_guest_links_api.dart';
 import 'package:flutter_education_app/utils/web_entry_route.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +33,65 @@ String? guestPageFor(String route) {
   if (l != null && l.kind == AppLinkKind.video) return 'GuestRecordPage(video)';
   return null;
 }
+
+/// A guest API that answers from a closure: no network, and it remembers the pass the page handed it.
+class _FakeGuestApi extends GuestRecordApi {
+  _FakeGuestApi({required this.onCard, this.onUnlock, this.onPlay});
+  final GuestRecordCard Function(String? pass) onCard;
+  final Future<String?> Function(String code)? onUnlock;
+  final Never Function()? onPlay;
+  String? held;
+  final seenPass = <String?>[];
+  final codes = <String>[];
+
+  @override
+  String? get pass => held;
+  @override
+  set pass(String? v) => held = v;
+
+  @override
+  Future<GuestRecordCard> card(String token) async {
+    seenPass.add(held);
+    return onCard(held);
+  }
+
+  @override
+  Future<RecordPlay> play(String token) async => onPlay != null ? onPlay!() : const RecordPlay(url: 'https://x/y.mp4');
+
+  @override
+  Future<String?> unlock(String token, String code) async {
+    codes.add(code);
+    return onUnlock == null ? null : onUnlock!(code);
+  }
+}
+
+const _course = {
+  'id': 7,
+  'name_ar': 'فيزياء',
+  'name_en': 'Physics 3',
+  'is_free': false,
+  'price': 500,
+  'final_price': 400,
+  'currency': 'EGP',
+  'teacher': {'name': 'Dr. T', 'username': 'drt'},
+};
+
+Map<String, dynamic> _json({Map<String, dynamic> extra = const {}}) => {
+      'title': 'Lesson one',
+      'owner': {'name': 'Dr. T'},
+      'personal': false,
+      'kind': 'video',
+      ...extra,
+    };
+
+Future<void> _settle(WidgetTester t) async {
+  for (var i = 0; i < 10; i++) {
+    await t.pump(const Duration(milliseconds: 20));
+  }
+}
+
+Widget _page(GuestRecordApi api, {String token = _video, GuestMediaKind kind = GuestMediaKind.video}) =>
+    layoutHost(GuestRecordPage(key: UniqueKey(), token: token, kind: kind, api: api, signedIn: true), scale: 1);
 
 void main() {
   setUp(() {
@@ -181,6 +243,163 @@ void main() {
       expect(find.byKey(const ValueKey('guest_link.cta')), findsNothing); // signed in: no card
       expect(fake.calls.every((c) => c.path.startsWith('/api/v1/public/videos/')), isTrue);
       await t.pumpWidget(const SizedBox());
+    });
+    group('G2: the course, the teacher and the access code', () {
+      setUp(() {
+        ScreenSecurity.instance.debugPlatform = (_, _) async {};
+      });
+      tearDown(() => ScreenSecurity.instance.debugPlatform = null);
+
+      testWidgets('a lesson with a course: the course card and the next row under the player', (t) async {
+        final api = _FakeGuestApi(onCard: (_) => GuestRecordCard.fromJson(_json(extra: {
+              'course': _course,
+              'next_courses': [
+                {..._course, 'id': 8, 'name_en': 'Physics 4'},
+              ],
+              'teacher_username': 'drt',
+            })));
+        await t.pumpWidget(_page(api));
+        await _settle(t);
+        expect(find.byWidgetPredicate((w) => w is GuestCourseCard && !w.compact), findsOneWidget);
+        expect(find.byType(GuestNextCourses), findsOneWidget);
+        expect(find.byType(GuestTeacherLink), findsNothing);
+        expect(find.byType(GuestCodeGate), findsNothing);
+        await t.pumpWidget(const SizedBox());
+      });
+
+      testWidgets('no course but a username: the teacher link; neither: nothing; key off or a g_ link: nothing', (t) async {
+        Future<void> open(Map<String, dynamic> extra, {String token = _video, GuestMediaKind kind = GuestMediaKind.video}) async {
+          final api = _FakeGuestApi(onCard: (_) => GuestRecordCard.fromJson(_json(extra: extra)));
+          await t.pumpWidget(_page(api, token: token, kind: kind));
+          await _settle(t);
+        }
+
+        await open({'teacher_username': 'drt'});
+        expect(find.byType(GuestTeacherLink), findsOneWidget);
+        expect(find.byType(GuestCourseCard), findsNothing);
+        await open({});
+        expect((find.byType(GuestTeacherLink).evaluate().length, find.byType(GuestCourseCard).evaluate().length), (0, 0));
+        AppConfig.disableList = [kGuestRecommendFeatureKey];
+        await open({'course': _course, 'teacher_username': 'drt'});
+        expect((find.byType(GuestTeacherLink).evaluate().length, find.byType(GuestCourseCard).evaluate().length), (0, 0));
+        AppConfig.disableList = [];
+        await open({'course': _course, 'kind': 'record'}, token: 'g_abcdefghijklmnop', kind: GuestMediaKind.record); // a recording: no course block
+        expect(find.byType(GuestCourseCard), findsNothing);
+        await t.pumpWidget(const SizedBox());
+      });
+
+      testWidgets('a coded link: the gate only; wrong code, then the right one opens the card; the pass is held after', (t) async {
+        var attempts = 0;
+        final api = _FakeGuestApi(
+          onCard: (pass) => pass == null
+              ? GuestRecordCard.fromJson({'title': 'Lesson one', 'owner': {'name': 'Dr. T'}, 'kind': 'video', 'needs_code': true})
+              : GuestRecordCard.fromJson(_json(extra: {'course': _course})),
+          onUnlock: (code) async {
+            attempts++;
+            if (code != '123456') throw const ApiException(message: 'x', statusCode: 403, code: 'bad_code');
+            return 'PASS1';
+          },
+        );
+        await t.pumpWidget(_page(api));
+        await _settle(t);
+        expect(find.byType(GuestCodeGate), findsOneWidget);
+        expect(find.byType(GuestRecordView), findsNothing); // no card, no player, no course
+        expect(find.byKey(const ValueKey('records.guest.play')), findsNothing);
+        expect(api.held, isNull);
+        await t.enterText(find.byKey(const ValueKey('gv.code.field')), '000000');
+        await t.tap(find.byKey(const ValueKey('gv.code.open')));
+        await _settle(t);
+        expect(find.text('That code is not right. Please try again.'), findsOneWidget);
+        expect((api.held, find.byType(GuestCodeGate).evaluate().length), (null, 1));
+        await t.enterText(find.byKey(const ValueKey('gv.code.field')), '123456');
+        await t.tap(find.byKey(const ValueKey('gv.code.open')));
+        await _settle(t);
+        expect(attempts, 2);
+        expect(api.held, 'PASS1');
+        expect(api.seenPass, [null, 'PASS1']); // the reload carried the pass, the first card did not
+        expect(find.byType(GuestCodeGate), findsNothing);
+        expect(find.byWidgetPredicate((w) => w is GuestCourseCard && !w.compact), findsOneWidget);
+        expect(find.text('Lesson one'), findsWidgets);
+        await t.pumpWidget(const SizedBox());
+        expect(api.held, isNull); // gone with the page
+      });
+
+      testWidgets('too many tries: the field locks and says to wait', (t) async {
+        final api = _FakeGuestApi(
+          onCard: (_) => GuestRecordCard.fromJson({'title': 'Lesson one', 'kind': 'video', 'needs_code': true}),
+          onUnlock: (_) async => throw const ApiException(message: 'x', statusCode: 429, code: 'too_many_attempts'),
+        );
+        await t.pumpWidget(_page(api));
+        await _settle(t);
+        await t.enterText(find.byKey(const ValueKey('gv.code.field')), '123456');
+        await t.tap(find.byKey(const ValueKey('gv.code.open')));
+        await _settle(t);
+        expect(find.byKey(const ValueKey('gv.code.locked')), findsOneWidget);
+        await t.pumpWidget(const SizedBox()); // disposes the page and its 30 s timer
+      });
+
+      testWidgets('code_required on Play (the code changed): back to the gate, the pass dropped, "changed" said', (t) async {
+        final api = _FakeGuestApi(
+          onCard: (pass) => pass == null
+              ? GuestRecordCard.fromJson({'title': 'Lesson one', 'kind': 'video', 'needs_code': true})
+              : GuestRecordCard.fromJson(_json()),
+          onUnlock: (_) async => 'PASS1',
+          onPlay: () => throw const ApiException(message: 'x', statusCode: 403, code: 'code_required'),
+        );
+        await t.pumpWidget(_page(api));
+        await _settle(t);
+        await t.enterText(find.byKey(const ValueKey('gv.code.field')), '123456');
+        await t.tap(find.byKey(const ValueKey('gv.code.open')));
+        await _settle(t);
+        expect(api.held, 'PASS1');
+        await t.tap(find.byKey(const ValueKey('records.guest.play')));
+        await _settle(t);
+        expect(api.held, isNull);
+        expect(find.byType(GuestCodeGate), findsOneWidget);
+        expect(find.text('The access code changed. Please enter the new one.'), findsOneWidget);
+        await t.pumpWidget(const SizedBox());
+      });
+
+      testWidgets('an uncoded link never gates, and a g_ link is as before', (t) async {
+        final api = _FakeGuestApi(onCard: (_) => GuestRecordCard.fromJson(_json()));
+        await t.pumpWidget(_page(api));
+        await _settle(t);
+        expect(find.byType(GuestCodeGate), findsNothing);
+        expect(find.byKey(const ValueKey('records.guest.play')), findsOneWidget);
+        final rec = _FakeGuestApi(onCard: (_) => GuestRecordCard.fromJson({'title': 'Rec', 'owner': {'name': 'T'}}));
+        await t.pumpWidget(_page(rec, token: 'g_abcdefghijklmnop', kind: GuestMediaKind.record));
+        await _settle(t);
+        expect(find.byType(GuestCodeGate), findsNothing);
+        expect(rec.codes, isEmpty);
+        await t.pumpWidget(const SizedBox());
+      });
+
+      testWidgets('the real API: X-Guest-Pass goes out only after unlock, always auth: false', (t) async {
+        final seen = <(String, Object?, String?)>[];
+        var unlocked = false;
+        final fake = FakeApi({
+          'GET /api/v1/public/videos/$_video': (o) {
+            seen.add(('GET', o.extra['auth'], o.headers['X-Guest-Pass'] as String?));
+            return unlocked ? _json() : {'title': 'Lesson one', 'owner': {'name': 'Dr. T'}, 'kind': 'video', 'needs_code': true};
+          },
+          'POST /api/v1/public/videos/$_video/unlock': (o) {
+            seen.add(('UNLOCK', o.extra['auth'], o.headers['X-Guest-Pass'] as String?));
+            unlocked = true;
+            return {'pass': 'P-1', 'expires_in': 43200};
+          },
+        }, latency: const Duration(milliseconds: 1))
+          ..install();
+        addTearDown(fake.uninstall);
+        await t.pumpWidget(layoutHost(const GuestRecordPage(token: _video, kind: GuestMediaKind.video, signedIn: true), scale: 1));
+        await _settle(t);
+        expect(find.byType(GuestCodeGate), findsOneWidget);
+        await t.enterText(find.byKey(const ValueKey('gv.code.field')), '123456');
+        await t.tap(find.byKey(const ValueKey('gv.code.open')));
+        await _settle(t);
+        expect(seen, [('GET', false, null), ('UNLOCK', false, null), ('GET', false, 'P-1')]);
+        expect(find.byType(GuestCodeGate), findsNothing);
+        await t.pumpWidget(const SizedBox());
+      });
     });
   });
 }

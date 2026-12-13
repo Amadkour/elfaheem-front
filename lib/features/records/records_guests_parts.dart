@@ -246,7 +246,11 @@ class GuestRecordView extends StatelessWidget {
     this.onRetry,
     this.showImage = true,
     this.footer,
+    this.below,
   });
+
+  /// Between the card and the footer: the lesson's course and the next courses, or the teacher's link (D-2329).
+  final Widget? below;
 
   /// Under the card: the soft "create an account / sign in" invitation for a signed-out guest (D-844).
   final Widget? footer;
@@ -355,6 +359,10 @@ class GuestRecordView extends StatelessWidget {
                   : t('الرابط شخصي لك وصالح حتى ${AppTime.date(r.expiresAt!)}.', 'This personal link works until ${AppTime.date(r.expiresAt!)}.'),
           style: AppType.meta(context).copyWith(color: c.textLight),
         ),
+        if (below != null) ...[
+          const SizedBox(height: AppSpace.md),
+          below!,
+        ],
         if (footer != null) ...[
           const SizedBox(height: AppSpace.md),
           footer!,
