@@ -84,7 +84,7 @@ D-1910 (2026-11-29) replaced the green + gold seeds with the owner's **petrol `#
 |---|---|---|---|---|---|---|
 | sun | `#FFC53D` | `#FFF4CC` | `#7A5200` | `#483C20` | `#FFC53D` | 42 |
 | mint | `#19C29B` | `#D9F7EE` | `#0C6B55` | `#113E34` | `#19C29B` | 166 |
-| grape | `#7A4DF0` | `#ECE5FF` | `#4A28B8` | `#2D224A` | `#9E7DF4` | 257 |
+| grape | `#FF7A59` | `#FFEAE4` | `#A8381C` | `#482820` | `#FF7A59` | 12 |
 | pink | `#FF5FA2` | `#FFE3EF` | `#A81E5E` | `#482031` | `#FF5FA2` | 335 |
 | lime | `#9BD728` | `#EEF9D2` | `#4C6B05` | `#394325` | `#9BD728` | 81 |
 | sky | `#3DA5FF` | `#E0F0FF` | `#0F5CA8` | `#17334C` | `#3DA5FF` | 208 |
@@ -125,21 +125,21 @@ D-1910 (2026-11-29) replaced the green + gold seeds with the owner's **petrol `#
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | home | `#0E5E6B` | `#0A4652` | `#0E5E6B` | `#0A4652` | `#DDE8EA` | `#0E5E6B` | `#0E5E6B` | `#0A4652` | `#FFFFFF` | `#0F2D32` | `#5FB3C0` |
 | learn | `#FF8A2B` | `#B1601E` | `#FF8A2B` | `#855020` | `#FFEFE1` | `#A4591C` | `#FFA45A` | `#FF8A2B` | `#052A33` | `#422E1E` | `#FF8A2B` |
-| exam | `#7A4DF0` | `#0E5E6B` | `#7A4DF0` | `#4F45AF` | `#ECE5FF` | `#4A28B8` | `#7A4DF0` | `#0E5E6B` | `#FFFFFF` | `#2D224A` | `#9E7DF4` |
-| games | `#7A4DF0` | `#FF5FA2` | `#7A4DF0` | `#4F45AF` | `#ECE5FF` | `#4A28B8` | `#7A4DF0` | `#C3497C` | `#FFFFFF` | `#2D224A` | `#9E7DF4` |
+| exam | `#3DA5FF` | `#0E5E6B` | `#1979C1` | `#12468A` | `#E0F0FF` | `#0F5CA8` | `#1566AD` | `#0E8294` | `#FFFFFF` | `#17334C` | `#3DA5FF` |
+| games | `#FF7A59` | `#FF5FA2` | `#FF7A59` | `#8A2F4A` | `#FFEAE4` | `#A8381C` | `#C8472A` | `#CE3F7D` | `#FFFFFF` | `#482820` | `#FF7A59` |
 | store | `#FFC53D` | `#FF8A2B` | `#FFC53D` | `#6D5C23` | `#FFF4CC` | `#7A5200` | `#FFC53D` | `#FF8A2B` | `#052A33` | `#483C20` | `#FFC53D` |
 | quran | `#19C29B` | `#0F6E6D` | `#19C29B` | `#0D6357` | `#DFF6F1` | `#107B62` | `#118469` | `#0F6E6D` | `#FFFFFF` | `#113E34` | `#19C29B` |
 | nahw | `#9BD728` | `#19C29B` | `#9BD728` | `#396027` | `#EEF9D2` | `#4C6B05` | `#9BD728` | `#19C29B` | `#052A33` | `#394325` | `#9BD728` |
 | sched | `#3DA5FF` | `#19C29B` | `#3DA5FF` | `#1E5C87` | `#E0F0FF` | `#0F5CA8` | `#2D79BB` | `#118469` | `#FFFFFF` | `#17334C` | `#3DA5FF` |
 | chat | `#FF5FA2` | `#FF8A2B` | `#FF5FA2` | `#764061` | `#FFE3EF` | `#A81E5E` | `#C3497C` | `#B1601E` | `#FFFFFF` | `#482031` | `#FF5FA2` |
 | money | `#FFC53D` | `#19C29B` | `#FFC53D` | `#6D5C23` | `#FFF4CC` | `#7A5200` | `#FFC53D` | `#19C29B` | `#052A33` | `#483C20` | `#FFC53D` |
-| me | `#0E5E6B` | `#7A4DF0` | `#0E5E6B` | `#0A4652` | `#DDE8EA` | `#0E5E6B` | `#0E5E6B` | `#7A4DF0` | `#FFFFFF` | `#0F2D32` | `#5FB3C0` |
+| me | `#0E5E6B` | `#FF8A2B` | `#2A86B8` | `#12466E` | `#DDF1F4` | `#0E5E6B` | `#0E6C7A` | `#108291` | `#FFFFFF` | `#0F2D32` | `#64CDD8` |
 
 #### Role accents (`kit.roles.<role>`)
 
 | | `a` | `b` | `hero_a` | `hero_mid` | `tint` | `ink` | `btn_a` | `btn_b` | `btn_fg` | `tint_dark` | `ink_dark` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| teacher | `#5F3DC4` | `#8B6CF0` | `#5F3DC4` | `#4640A2` | `#E9E4F7` | `#5F3DC4` | `#5F3DC4` | `#7C61D7` | `#FFFFFF` | `#261D42` | `#947DD7` |
+| teacher | `#0E5E6B` | `#FF8A2B` | `#0D7585` | `#0B5460` | `#DDF1F4` | `#0E5E6B` | `#0E6C7A` | `#108291` | `#FFFFFF` | `#0F2D32` | `#64CDD8` |
 | parent | `#2F6FD0` | `#3DA5FF` | `#2F6FD0` | `#205998` | `#E2EBF8` | `#2B66BF` | `#2F6FD0` | `#2D79BB` | `#FFFFFF` | `#152844` | `#6192DB` |
 | admin | `#0E5E6B` | `#FF8A2B` | `#0E5E6B` | `#0A4652` | `#DDE8EA` | `#0E5E6B` | `#0E5E6B` | `#B1601E` | `#FFFFFF` | `#0F2D32` | `#5FB3C0` |
 | super | `#B1601E` | `#FF8A2B` | `#B1601E` | `#855020` | `#F4E9E0` | `#9F561B` | `#B1601E` | `#B1601E` | `#FFFFFF` | `#34271C` | `#C38552` |
@@ -149,7 +149,7 @@ D-1910 (2026-11-29) replaced the green + gold seeds with the owner's **petrol `#
 | Subject | `c` | `tint` | `ink` | `fg` | `tint_dark` | `ink_dark` |
 |---|---|---|---|---|---|---|
 | math | `#FF7A59` | `#FFEAE4` | `#A8381C` | `#052A33` | `#482820` | `#FF7A59` |
-| physics | `#7A4DF0` | `#EAE3FD` | `#4A28B8` | `#FFFFFF` | `#2D224A` | `#9E7DF4` |
+| physics | `#3DA5FF` | `#E0F0FF` | `#0F5CA8` | `#052A33` | `#17334C` | `#3DA5FF` |
 | chem | `#19C29B` | `#DAF5EF` | `#0C6B55` | `#052A33` | `#113E34` | `#19C29B` |
 | bio | `#2FB5A8` | `#DEF3F1` | `#126B63` | `#052A33` | `#153D39` | `#2FB5A8` |
 | english | `#07B8EE` | `#D7F4FC` | `#06678A` | `#052A33` | `#0E3B49` | `#07B8EE` |
@@ -231,8 +231,8 @@ D-1910 (2026-11-29) replaced the green + gold seeds with the owner's **petrol `#
 | mint ink on white | `#0C6B55` | `#FFFFFF` | 6.46 | 4.5 | ok |
 | mint ink on tint | `#0C6B55` | `#D9F7EE` | 5.69 | 4.5 | ok |
 | mint ink_dark on tint_dark | `#19C29B` | `#113E34` | 5.20 | 4.5 | ok |
-| grape ink on white | `#4A28B8` | `#FFFFFF` | 9.18 | 4.5 | ok |
-| grape ink on tint | `#4A28B8` | `#ECE5FF` | 7.53 | 4.5 | ok |
+| grape ink on white | `#A8381C` | `#FFFFFF` | 6.47 | 4.5 | ok |
+| grape ink on tint | `#A8381C` | `#FFEAE4` | 5.59 | 4.5 | ok |
 | grape ink_dark on tint_dark | `#9E7DF4` | `#2D224A` | 4.69 | 4.5 | ok |
 | pink ink on white | `#A81E5E` | `#FFFFFF` | 6.97 | 4.5 | ok |
 | pink ink on tint | `#A81E5E` | `#FFE3EF` | 5.80 | 4.5 | ok |
@@ -252,13 +252,13 @@ D-1910 (2026-11-29) replaced the green + gold seeds with the owner's **petrol `#
 | area learn: btn_fg on btn_b | `#052A33` | `#FF8A2B` | 6.44 | 4.5 | ok |
 | area learn: ink on tint | `#A4591C` | `#FFEFE1` | 4.64 | 4.5 | ok |
 | area exam: white on hero_mid | `#FFFFFF` | `#4F45AF` | 7.49 | 4.5 | ok |
-| area exam: btn_fg on btn_a | `#FFFFFF` | `#7A4DF0` | 5.06 | 4.5 | ok |
+| area exam: btn_fg on btn_a | `#FFFFFF` | `#1566AD` | 5.94 | 4.5 | ok |
 | area exam: btn_fg on btn_b | `#FFFFFF` | `#0E5E6B` | 7.42 | 4.5 | ok |
-| area exam: ink on tint | `#4A28B8` | `#ECE5FF` | 7.53 | 4.5 | ok |
+| area exam: ink on tint | `#0F5CA8` | `#E0F0FF` | 5.80 | 4.5 | ok |
 | area games: white on hero_mid | `#FFFFFF` | `#4F45AF` | 7.49 | 4.5 | ok |
-| area games: btn_fg on btn_a | `#FFFFFF` | `#7A4DF0` | 5.06 | 4.5 | ok |
+| area games: btn_fg on btn_a | `#FFFFFF` | `#C8472A` | 4.78 | 4.5 | ok |
 | area games: btn_fg on btn_b | `#FFFFFF` | `#C3497C` | 4.60 | 4.5 | ok |
-| area games: ink on tint | `#4A28B8` | `#ECE5FF` | 7.53 | 4.5 | ok |
+| area games: ink on tint | `#A8381C` | `#FFEAE4` | 5.59 | 4.5 | ok |
 | area store: white on hero_mid | `#FFFFFF` | `#6D5C23` | 6.55 | 4.5 | ok |
 | area store: btn_fg on btn_a | `#052A33` | `#FFC53D` | 9.60 | 4.5 | ok |
 | area store: btn_fg on btn_b | `#052A33` | `#FF8A2B` | 6.44 | 4.5 | ok |
@@ -285,12 +285,12 @@ D-1910 (2026-11-29) replaced the green + gold seeds with the owner's **petrol `#
 | area money: ink on tint | `#7A5200` | `#FFF4CC` | 6.28 | 4.5 | ok |
 | area me: white on hero_mid | `#FFFFFF` | `#0A4652` | 10.44 | 4.5 | ok |
 | area me: btn_fg on btn_a | `#FFFFFF` | `#0E5E6B` | 7.42 | 4.5 | ok |
-| area me: btn_fg on btn_b | `#FFFFFF` | `#7A4DF0` | 5.06 | 4.5 | ok |
+| area me: btn_fg on btn_b | `#FFFFFF` | `#108291` | 4.54 | 4.5 | ok |
 | area me: ink on tint | `#0E5E6B` | `#DDE8EA` | 5.93 | 4.5 | ok |
-| role teacher: white on hero_mid | `#FFFFFF` | `#4640A2` | 8.35 | 4.5 | ok |
-| role teacher: btn_fg on btn_a | `#FFFFFF` | `#5F3DC4` | 7.12 | 4.5 | ok |
-| role teacher: btn_fg on btn_b | `#FFFFFF` | `#7C61D7` | 4.62 | 4.5 | ok |
-| role teacher: ink on tint | `#5F3DC4` | `#E9E4F7` | 5.73 | 4.5 | ok |
+| role teacher: white on hero_mid | `#FFFFFF` | `#0B5460` | 8.57 | 4.5 | ok |
+| role teacher: btn_fg on btn_a | `#FFFFFF` | `#0E6C7A` | 6.10 | 4.5 | ok |
+| role teacher: btn_fg on btn_b | `#FFFFFF` | `#108291` | 4.54 | 4.5 | ok |
+| role teacher: ink on tint | `#0E5E6B` | `#DDF1F4` | 6.34 | 4.5 | ok |
 | role parent: white on hero_mid | `#FFFFFF` | `#205998` | 7.13 | 4.5 | ok |
 | role parent: btn_fg on btn_a | `#FFFFFF` | `#2F6FD0` | 4.88 | 4.5 | ok |
 | role parent: btn_fg on btn_b | `#FFFFFF` | `#2D79BB` | 4.60 | 4.5 | ok |
@@ -307,9 +307,9 @@ D-1910 (2026-11-29) replaced the green + gold seeds with the owner's **petrol `#
 | subject math: ink on white | `#A8381C` | `#FFFFFF` | 6.47 | 4.5 | ok |
 | subject math: fg on colour (cover label, large) | `#052A33` | `#FF7A59` | 5.90 | 3.0 | ok |
 | subject math: ink_dark on tint_dark | `#FF7A59` | `#482820` | 4.93 | 4.5 | ok |
-| subject physics: ink on tint | `#4A28B8` | `#EAE3FD` | 7.39 | 4.5 | ok |
-| subject physics: ink on white | `#4A28B8` | `#FFFFFF` | 9.18 | 4.5 | ok |
-| subject physics: fg on colour (cover label, large) | `#FFFFFF` | `#7A4DF0` | 5.06 | 3.0 | ok |
+| subject physics: ink on tint | `#0F5CA8` | `#E0F0FF` | 5.80 | 4.5 | ok |
+| subject physics: ink on white | `#0F5CA8` | `#FFFFFF` | 6.74 | 4.5 | ok |
+| subject physics: fg on colour (cover label, large) | `#052A33` | `#3DA5FF` | 5.79 | 3.0 | ok |
 | subject physics: ink_dark on tint_dark | `#9E7DF4` | `#2D224A` | 4.69 | 4.5 | ok |
 | subject chem: ink on tint | `#0C6B55` | `#DAF5EF` | 5.63 | 4.5 | ok |
 | subject chem: ink on white | `#0C6B55` | `#FFFFFF` | 6.46 | 4.5 | ok |

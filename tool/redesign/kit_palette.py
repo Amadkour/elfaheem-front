@@ -40,15 +40,15 @@ NAV_HOVER_ALPHA = 0.14
 HERO_DARK = ("#0D6573", "#083A43", "#042228")   # D-2027: a lighter dark corner
 
 # ── shared functional colours (DESIGN_SYSTEM 1.4) ───────────────────────────
-ACCENTS = {"sun": "#FFC53D", "mint": "#19C29B", "grape": "#7A4DF0", "pink": "#FF5FA2", "lime": "#9BD728",
+ACCENTS = {"sun": "#FFC53D", "mint": "#19C29B", "grape": "#FF7A59", "pink": "#FF5FA2", "lime": "#9BD728",
            "sky": "#3DA5FF"}
 # (tint, ink) as the design gives them; an ink under the floor is darkened by the script and reported
-ACCENT_GIVEN = {"sun": ("#FFF4CC", "#7A5200"), "mint": ("#D9F7EE", "#0C6B55"), "grape": ("#ECE5FF", "#4A28B8"),
+ACCENT_GIVEN = {"sun": ("#FFF4CC", "#7A5200"), "mint": ("#D9F7EE", "#0C6B55"), "grape": ("#FFEAE4", "#A8381C"),
                 "pink": ("#FFE3EF", "#A81E5E"), "lime": ("#EEF9D2", "#4C6B05"), "sky": ("#E0F0FF", "#0F5CA8")}
-SUBJECTS = {"math": "#FF7A59", "physics": "#7A4DF0", "chem": "#19C29B", "bio": "#2FB5A8", "english": "#07B8EE",
+SUBJECTS = {"math": "#FF7A59", "physics": "#3DA5FF", "chem": "#19C29B", "bio": "#2FB5A8", "english": "#07B8EE",
             "arabic": "#0F6E6D", "qudurat": "#FFB020", "code": "#1979C1", "quran": "#1D9A63", "islamic": "#B7791F",
             "other": "#64748B"}
-SUBJECT_GIVEN = {"math": ("#FFEAE4", "#A8381C"), "physics": ("#EAE3FD", "#4A28B8"), "chem": ("#DAF5EF", "#0C6B55"),
+SUBJECT_GIVEN = {"math": ("#FFEAE4", "#A8381C"), "physics": ("#E0F0FF", "#0F5CA8"), "chem": ("#DAF5EF", "#0C6B55"),
                  "bio": ("#DEF3F1", "#126B63"), "english": ("#D7F4FC", "#06678A"), "arabic": ("#D9E8E8", "#0F6E6D"),
                  "qudurat": ("#FFF2DB", "#7A5200"), "code": ("#DAEAF5", "#135F9A"), "quran": ("#DBEFE6", "#11633F"),
                  "islamic": ("#F3EADB", "#7A4F10")}
@@ -77,8 +77,8 @@ AREA_V11 = {
     "home": (FIELD_A, FIELD_MID, None, *BRAND_BTN, "w"),
     "me": ("#2A86B8", "#12466E", None, *BRAND_BTN, "w"),
     "learn": ("#FF8A2B", "#7A2E5E", "#2A1026", *HOT_STOPS, "d"),
-    "exam": ("#7A4DF0", "#2B3091", "#10143F", "#7A4DF0", "#0F8799", "w"),
-    "games": ("#8E4DF0", "#3A1F8F", "#160B3D", "#7A4DF0", "#E8478C", "w"),
+    "exam": ("#1979C1", "#12468A", "#0A2547", "#1566AD", "#0F8799", "w"),
+    "games": ("#FF7A59", "#8A2F4A", "#2A0F1A", "#C8472A", "#E8478C", "w"),
     "store": ("#FF9F5A", "#8C2F5A", "#2E0F22", "#FFC53D", "#FF9F45", "d"),
     "quran": ("#19C29B", "#0A5C6E", None, "#0F8F78", "#0F6E6D", "w"),
     "nahw": ("#8BCB1E", "#1F6B55", "#0A2A22", "#9BD728", "#19C29B", "d"),
@@ -89,7 +89,7 @@ AREA_V11 = {
 # D-2031: every role hero is the brand field with the role accent as the corner light: [hero_a, field_mid, deep].
 # role: (a, b, hero_a, btn_a, btn_b, btn_fg, (tint, ink, tint_dark, ink_dark) or None = derived)
 ROLE_V11 = {
-    "teacher": ("#5F3DC4", "#8B6CF0", "#5F3DC4", "#5F3DC4", "#8B6CF0", "w", None),
+    "teacher": (GREEN, GOLD, FIELD_A, *BRAND_BTN, "w", None),
     "parent": ("#0B8FB8", "#2FB5A8", "#0B8FB8", "#0B7FA3", "#2FB5A8", "w", ("#DDF1F6", "#0A6E8E", "#0F2E38", "#5FC3DE")),
     "admin": (GREEN, GOLD, FIELD_A, *BRAND_BTN, "w", None),
     "super": ("#B7791F", "#F6C453", FIELD_A, "#B7791F", "#F6C453", "d", ("#F3EADB", "#7A4F10", "#34291A", "#E0B25C")),
@@ -107,8 +107,8 @@ QURAN_DEEP = "#0F6E6D"
 DARK_BG, DARK_CARD, DARK_TEXT = "#071417", "#0F2125", "#EAF3F4"
 
 # the heroes that carry the gold kicker; every other hero draws its kicker in the on-hero ink
-# (D-1910: the teacher's purple start is 4.3:1 under the orange kicker, so its kicker is the on-hero ink)
-GOLD_KICKER_HEROES = (("areas", "home"), ("areas", "me"), ("roles", "admin"))
+# (the teacher is petrol + orange like the admin: no purple anywhere in the app)
+GOLD_KICKER_HEROES = (("areas", "home"), ("areas", "me"), ("roles", "admin"), ("roles", "teacher"))
 
 FIXED = []   # (what, given ink, used ink): design inks the script had to darken
 
@@ -322,7 +322,7 @@ def build():
     areas = {
         "home": accent_set(P, PT, br),   # starts on the logo green: the gold kicker reads on every stop
         "learn": accent_set(W, H, br, light_fg=True, yellow=True),
-        "exam": accent_set(A["grape"], P, br, given=G["grape"]),
+        "exam": accent_set(A["sky"], P, br, given=G["sky"]),
         "games": accent_set(A["grape"], A["pink"], br, given=G["grape"]),
         "store": accent_set(A["sun"], W, br, light_fg=True, yellow=True, given=G["sun"]),
         "quran": accent_set(A["mint"], QURAN_DEEP, br),
@@ -330,7 +330,7 @@ def build():
         "sched": accent_set(A["sky"], A["mint"], br, given=G["sky"]),
         "chat": accent_set(A["pink"], W, br, given=G["pink"]),
         "money": accent_set(A["sun"], A["mint"], br, light_fg=True, yellow=True, given=G["sun"]),
-        "me": accent_set(P, A["grape"], br),
+        "me": accent_set(P, W, br),
     }
     # D-2030: each area's own hero stops and button (learn's button IS the hot button)
     for n, (ha, hm, he, ba, bb, fg) in AREA_V11.items():
@@ -346,7 +346,8 @@ def build():
         # D-2031: the brand field with the role accent as the corner light
         put_v11(r, br, ha, br["field_mid"], None, ba, bb, fg, f"role {n}")
         roles[n] = r
-    roles["admin"]["tint"], roles["admin"]["ink_dark"] = br["primary_tint"], br["primary_ink_dark"]
+    for n in ("admin", "teacher"):
+        roles[n]["tint"], roles[n]["ink_dark"] = br["primary_tint"], br["primary_ink_dark"]
     subjects = {}
     for k, c in SUBJECTS.items():
         t = triple(c, SUBJECT_GIVEN.get(k), f"subject {k}")

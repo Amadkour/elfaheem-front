@@ -50,7 +50,7 @@ class AppTheme {
   static const Color warning         = Color(0xFFB7791F);   // 2.9 – 3.6:1: icons and fills, never small text
   static const Color secondText      = Color(0xFF566A6E);   // light mode; 4.5:1+ on every light surface and block
   static const Color darkSecondText  = Color(0xFF93AAAE);   // dark mode; 4.5:1+ on every dark surface (WCAG AA)
-  static const Color purple          = Color(0xFF6F58C9);
+  static const Color purple          = Color(0xFF0F5CA8);
 
   // ── Tints & shadow base colours ───────────────────────────────────────────
   static const Color primaryTint            = Color(0x0F0E5E6B);   // 6 % (D-728: 12 % was too heavy behind components)
@@ -158,7 +158,7 @@ class AppTheme {
     end: Alignment.bottomRight,
   );
   static const LinearGradient purpleGradient = LinearGradient(
-    colors: [purple, Color(0xFF9A87DE)],
+    colors: [purple, Color(0xFF3DA5FF)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
