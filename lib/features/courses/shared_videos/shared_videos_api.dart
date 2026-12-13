@@ -142,7 +142,7 @@ String sharedVideoErrorText(Object e) {
     'bad_expiry' => 'sv_err_bad_expiry'.tr,
     'bad_code_format' => sharedVideoCodeRule('sv_err_bad_code_format'),
     'feature_disabled' => 'sv_err_feature_disabled'.tr,
-    'not_share_only' => 'sv_err_not_share_only'.tr,
+    'material_draft_not_share_only' => 'sv_err_not_share_only'.tr,
     'material_draft_published' => 'sv_err_draft_published'.tr,
     _ => materialGuestErrorText(e),
   };

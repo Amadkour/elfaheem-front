@@ -239,7 +239,7 @@ class _SharedVideosPageState extends State<SharedVideosPage> {
   Widget build(BuildContext context) {
     final now = AppTime.now();
     return T2HeroPage(
-      title: 'sv_title'.tr,
+      title: widget.courseName.trim().isEmpty ? 'sv_title'.tr : widget.courseName.trim(), // the hero carries the title
       pageKey: const ValueKey(kSharedVideosFeatureKey),
       onRefresh: _load,
       width: AppWidth.content,

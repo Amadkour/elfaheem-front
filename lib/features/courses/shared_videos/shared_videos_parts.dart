@@ -85,7 +85,8 @@ String _clock(int seconds) {
   return appDigits(h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}');
 }
 
-/// The page's hero: the title, one line, the course, three figures (live links · total views · ending within 3 days).
+/// The page's hero: the title, one line, three compact figures in one row (live links · total views · ending
+/// within 3 days). The course name is the app bar's line (the page), so the hero does not repeat it.
 class SharedVideosHero extends StatelessWidget {
   const SharedVideosHero({super.key, required this.courseName, required this.items, required this.now});
 
@@ -100,16 +101,61 @@ class SharedVideosHero extends StatelessWidget {
     final soon = items.where((v) => v.endsSoon(now)).length;
     return AppHero(
       key: const ValueKey('sv.hero'),
-      kicker: courseName.trim().isEmpty ? null : courseName,
-      kickerPill: true,
       title: 'sv_title'.tr,
       subtitle: 'sv_hero_line'.tr,
       icon: Icons.ios_share_rounded,
-      stats: [
-        AppHeroStat(icon: Icons.link_rounded, value: appNumber(live), label: 'sv_stat_live'.tr),
-        AppHeroStat(icon: Icons.visibility_outlined, value: appNumber(views), label: 'sv_stat_views'.tr),
-        AppHeroStat(icon: Icons.timer_outlined, value: appNumber(soon), label: 'sv_stat_soon'.tr.replaceAll('{n}', appNumber(3))),
-      ],
+      // one row of three compact figures at every width (AppHero's own stats sit 2 + 1 on a phone)
+      bottom: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: _HeroFigure(icon: Icons.link_rounded, value: live, label: 'sv_stat_live'.tr)),
+        AppSpace.gapXs,
+        Expanded(child: _HeroFigure(icon: Icons.visibility_outlined, value: views, label: 'sv_stat_views'.tr)),
+        AppSpace.gapXs,
+        Expanded(
+          child: _HeroFigure(icon: Icons.timer_outlined, value: soon, label: 'sv_stat_soon'.tr.replaceAll('{n}', appNumber(3))),
+        ),
+      ]),
+    );
+  }
+}
+
+/// One compact glass figure on the hero: the icon and the number on a line, a short label under them.
+class _HeroFigure extends StatelessWidget {
+  const _HeroFigure({required this.icon, required this.value, required this.label});
+
+  final IconData icon;
+  final int value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      label: '$label: ${appNumber(value)}',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
+        decoration: BoxDecoration(
+          color: c.heroGlass,
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Icon(icon, size: AppIconSize.sm, color: c.onHeroMuted),
+            const SizedBox(width: AppSpace.xxs),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(appNumber(value), style: AppType.figure(context).copyWith(color: c.onHero)),
+              ),
+            ),
+          ]),
+          const SizedBox(height: AppSpace.xxs),
+          Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+        ]),
+      ),
     );
   }
 }
