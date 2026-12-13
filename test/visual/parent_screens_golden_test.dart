@@ -24,7 +24,6 @@ import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/parent/pa_more_page.dart';
 import 'package:flutter_education_app/features/profile/profile_provider.dart';
-import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_education_app/features/parent/parent_alerts_page.dart';
 import 'package:flutter_education_app/features/parent/parent_children_page.dart';

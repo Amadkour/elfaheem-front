@@ -15,7 +15,7 @@ import 'package:flutter_education_app/features/courses/course_space/course_serie
 import 'package:flutter_education_app/features/sessions/material/session_material_widget.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_teacher_sessions.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppButtonSize, AppElevation, AppListSkeleton, AppRadius, AppSpace;
+import 'package:flutter_education_app/design/app_kit.dart' show AppElevation, AppListSkeleton, AppRadius, AppSpace;
 import 'package:flutter_education_app/features/sessions/teacher/components/teacher_course_parts.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
@@ -157,21 +157,6 @@ class _TeacherSessionsBodyState extends State<TeacherSessionsBody> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // «فيديوهات مُشاركة» (G4, kill switch materials.shared_videos): the course's share links; no request until opened
-          if (sharedVideosOn)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.xs),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: AppButton.secondary(
-                  key: const ValueKey('course_sessions.shared_videos'),
-                  label: 'sessions.shared_videos'.tr,
-                  icon: Icons.link_rounded,
-                  size: AppButtonSize.sm,
-                  onPressed: () => _shared(provider),
-                ),
-              ),
-            ),
           // ONE card (Tea1Course): the count, the course's online meetings (D-1725, each behind its own kill switch),
           // New class, Lectures / Sections only when the course has sections, then the rows
           CtSessionsCard(
@@ -181,6 +166,8 @@ class _TeacherSessionsBodyState extends State<TeacherSessionsBody> {
             onMeetNow: AppConfig.disableList.contains(kQuickMeetingFeatureKey) ? null : () => _meetNow(provider.course),
             onRepeating: AppConfig.disableList.contains(kRecurringFeatureKey) ? null : () => _repeat(provider.course),
             onMerge: courseMergeOn && sessions.isNotEmpty ? () => _merge(provider) : null,
+            // «فيديوهات مُشاركة» (G4, kill switch materials.shared_videos): beside Merge; no request until opened
+            onShared: sharedVideosOn ? () => _shared(provider) : null,
             filter: provider.hasSections ? provider.trackFilter : null,
             lectures: lectures,
             sections: sessions.length - lectures,

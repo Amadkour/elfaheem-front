@@ -314,7 +314,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
                   unread: unread,
                 ),
               ],
-              switcher: const ContextSwitcher(),
+              switcher: homeContextSwitcher(),
               switcherOnPhone: isOrg, // Individual mode: under the hero's chips (TeacherHomeBody.switcher)
               // Go live is the hero's one call to action (the live red; "Back to the live" while a room of mine runs)
               goLive: quickLive
@@ -394,7 +394,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
                         onSetupProfile: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TeacherHubPage())),
                         onOpenApplication: (x) => openHomeApplication(context, x, onClosed: provider.init),
                         greeting: greeting,
-                        switcher: const ContextSwitcher(),
+                        switcher: homeContextSwitcher(),
                         onOpenBook: (id) => Navigator.of(context).push(MaterialPageRoute<void>(
                             settings: RouteSettings(name: '/store/$id'), builder: (_) => StoreItemPage(itemId: id))),
                         onOpenStore: AppConfig.disableList.contains(kStoreManageFeatureKey)

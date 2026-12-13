@@ -48,7 +48,7 @@ String? meetingLinkStartsIn(MeetingLinkItem i, DateTime now) {
   if (mins <= 0 || mins > 24 * 60) return null;
   final h = mins ~/ 60, m = mins % 60;
   final d = h == 0 ? t('$m د', '$m min') : (m == 0 ? t('$h س', '$h h') : t('$h س $m د', '$h h $m min'));
-  return t('بعد $d', 'in $d');
+  return appDigits(t('بعد $d', 'in $d'));
 }
 
 class MeetingLinkCard extends StatelessWidget {
@@ -337,7 +337,8 @@ class StuLinkRow extends StatelessWidget {
     final c = context.colors;
     final i = item;
     final live = i.status == MeetingLinkStatus.live, ended = i.status == MeetingLinkStatus.ended;
-    final Color accent = live ? c.kit.live.color : (i.isMeeting ? c.kit.accent(AppAccent.pink).color : c.kit.accent(AppAccent.sky).color);
+    // the icon tile: the live red, the orange accent for a meeting, the petrol for a class (never pink / purple)
+    final Color accent = live ? c.kit.live.color : (i.isMeeting ? (c.kit.spark ?? c.kit.warmTone).color : c.kit.primaryTone.color);
     final when = [
       if (i.startsAt != null) meetingLinkDayLabel(i.startsAt!, now),
       meetingLinkTimeRange(i),

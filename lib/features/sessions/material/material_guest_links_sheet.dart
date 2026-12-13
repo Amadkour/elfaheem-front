@@ -29,14 +29,24 @@ import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' sh
 import 'package:flutter_education_app/features/sessions/material/material_guest_links_api.dart';
 
 Future<void> showMaterialGuestLinksSheet(BuildContext context,
-        {required int sessionId, required int materialId, required String title, MaterialGuestLinksApi? api}) =>
+        {required int sessionId, required int materialId, required String title, MaterialGuestLinksApi? api, VoidCallback? onManage}) =>
     showAppSheet<void>(
         context,
-        (_) => _MaterialGuestLinksSheet(
-            sessionId: sessionId, materialId: materialId, title: title, api: api ?? RemoteMaterialGuestLinksApi()));
+        (sheet) => _MaterialGuestLinksSheet(
+            sessionId: sessionId,
+            materialId: materialId,
+            title: title,
+            api: api ?? RemoteMaterialGuestLinksApi(),
+            // the foot row closes the sheet first, then opens the course's «فيديوهات مُشاركة» (D-2332)
+            onManage: onManage == null
+                ? null
+                : () {
+                    Navigator.of(sheet).pop();
+                    onManage();
+                  }));
 
 class _MaterialGuestLinksSheet extends StatefulWidget {
-  const _MaterialGuestLinksSheet({required this.sessionId, required this.materialId, required this.title, required this.api, this.captions, this.subtitle});
+  const _MaterialGuestLinksSheet({required this.sessionId, required this.materialId, required this.title, required this.api, this.captions, this.subtitle, this.onManage});
   final int sessionId, materialId;
   final String title;
   final String? subtitle;
@@ -44,6 +54,9 @@ class _MaterialGuestLinksSheet extends StatefulWidget {
   /// Captions on top of the sharing (the video's CC button); null: the sharing alone.
   final Widget? captions;
   final MaterialGuestLinksApi api;
+
+  /// The foot row: the course's «فيديوهات مُشاركة»; null hides it.
+  final VoidCallback? onManage;
 
   @override
   State<_MaterialGuestLinksSheet> createState() => _MaterialGuestLinksSheetState();
@@ -129,6 +142,7 @@ class _MaterialGuestLinksSheetState extends State<_MaterialGuestLinksSheet> {
             onCopy: _copy,
             onShare: kIsWeb ? null : _share,
             onRevoke: _revoke,
+            onManage: widget.onManage,
           );
     return T2Scope(
       child: ClSheet(

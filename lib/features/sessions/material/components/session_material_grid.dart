@@ -38,6 +38,8 @@ import 'package:flutter_education_app/features/sessions/material/material_guest_
 import 'package:flutter_education_app/features/sessions/material/material_guest_links_sheet.dart'
     show MaterialCaptionsState, showMaterialCaptionsSheet, showMaterialGuestLinksSheet;
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
+import 'package:flutter_education_app/features/courses/shared_videos/shared_videos_api.dart' show sharedVideosOn;
+import 'package:flutter_education_app/features/courses/shared_videos/shared_videos_page.dart' show openSharedVideos;
 import 'package:flutter_education_app/features/sessions/material/video_thumbnail.dart' show VideoThumbImage, showVideoThumbnailSheet;
 import 'package:flutter_education_app/features/sessions/material/components/material_file_style.dart';
 import 'package:flutter_education_app/features/sessions/material/components/material_tile_parts.dart';
@@ -440,7 +442,7 @@ class SessionMaterialGrid extends StatelessWidget {
             key: ValueKey('material.guests.${m.id}'),
             icon: Icons.ios_share_rounded,
             tooltip: AppConfig.lang == 'ar' ? 'مشاركة مع ضيوف' : 'Share with guests',
-            onTap: () => showMaterialGuestLinksSheet(context, sessionId: session.id, materialId: m.id, title: m.name),
+            onTap: () => showMaterialGuestLinksSheet(context, sessionId: session.id, materialId: m.id, title: m.name, onManage: _manageShared(context)),
           ),
         // Studio · Edit details · Share · Delete: ONE ⋯ (D-316)
         CtMaterialAction(
@@ -711,6 +713,23 @@ class SessionMaterialGrid extends StatelessWidget {
     if (changed) reload?.call();
   }
 
+  /// The guest-links sheet's foot row (D-2332): the course's «فيديوهات مُشاركة»; null outside the teacher's course page
+  /// or while `materials.shared_videos` is off.
+  VoidCallback? _manageShared(BuildContext context) {
+    if (!sharedVideosOn) return null;
+    try {
+      final p = context.read<TeacherCourseScreenProvider>();
+      final nav = Navigator.of(context);
+      return () {
+        final c = p.course;
+        final ar = AppConfig.lang == 'ar';
+        openSharedVideos(nav.context, courseId: c.id, courseName: (ar ? c.titleAr : c.titleEn) ?? c.titleEn ?? c.titleAr ?? '');
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
   void _reloadMaterials(BuildContext context) => _reloader(context)?.call();
 
   VoidCallback? _reloader(BuildContext context) {
@@ -819,7 +838,7 @@ class SessionMaterialGrid extends StatelessWidget {
       case 'share':
         shareAppLink(context, AppLink.material(m.id), title: m.name, subtitle: session.name);
       case 'guests':
-        await showMaterialGuestLinksSheet(context, sessionId: session.id, materialId: m.id, title: m.name);
+        await showMaterialGuestLinksSheet(context, sessionId: session.id, materialId: m.id, title: m.name, onManage: _manageShared(context));
       case 'delete':
         _showDeleteDialog(context, m);
     }
