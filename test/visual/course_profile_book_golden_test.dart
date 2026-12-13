@@ -138,7 +138,7 @@ Future<void> _render(WidgetTester tester, {required bool open}) async {
   AppConfig.disableList = [];
   debugDisableShadows = false;
   try {
-    for (final size in const [Size(390, 844), Size(1360, 900)]) {
+    for (final size in [const Size(390, 844), if (open) ...const [Size(900, 900), Size(1100, 900)], const Size(1360, 900)]) {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
       await tester.pumpWidget(const SizedBox());
@@ -167,7 +167,12 @@ Future<void> _render(WidgetTester tester, {required bool open}) async {
 }
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(() async {
+    await _loadFonts();
+    final all = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
+    all.addAll(jsonDecode(File('docs/teacher-home/strings/CP1.json').readAsStringSync()) as Map<String, dynamic>);
+    translation = all;
+  });
 
   testWidgets('closed', (t) => _render(t, open: false));
   testWidgets('open', (t) => _render(t, open: true));

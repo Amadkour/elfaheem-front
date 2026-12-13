@@ -20,6 +20,7 @@ import 'package:flutter/services.dart';
 
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_space_parts.dart';
 
@@ -59,18 +60,28 @@ class CourseStaffBookData {
   final String? progressLabel;
 
   /// What a screen reader says before the tap hint: the title and every figure.
-  String get spoken => [
+  String get spoken => appDigits([
         title,
         if (stats.isNotEmpty) '${'cp1_book_figures'.tr}: ${[for (final s in stats) '${s.value} ${s.label}'].join('، ')}',
         if (progressLabel != null && progressLabel!.isNotEmpty) progressLabel!,
-      ].join('. ');
+      ].join('. '));
 }
 
 /// The closed book's size for a width.
 Size courseStaffBookSize(double width) => subjectBookSize(width);
 
 class CourseStaffBook extends StatefulWidget {
-  const CourseStaffBook({super.key, required this.data, required this.width, this.compact = false, this.startOpen = false});
+  const CourseStaffBook({
+    super.key,
+    required this.data,
+    required this.width,
+    this.compact = false,
+    this.startOpen = false,
+    this.onOpenChanged,
+  });
+
+  /// The wide book starts to open or to close (the hero widens the book's room with it).
+  final ValueChanged<bool>? onOpenChanged;
 
   final CourseStaffBookData data;
 
@@ -97,11 +108,12 @@ class _CourseStaffBookState extends State<CourseStaffBook> {
         grade: d.grade,
         teacher: d.teacher,
         facts: [
-          for (final s in d.stats.take(6)) SubjectFact(icon: s.icon, value: s.value, label: s.label, accent: s.accent),
+          for (final s in d.stats.take(6))
+            SubjectFact(icon: s.icon, value: s.value, label: appDigits(s.label), accent: s.accent),
         ],
         maxFacts: 6,
         progress: d.progress,
-        progressLabel: d.progressLabel,
+        progressLabel: d.progressLabel == null ? null : appDigits(d.progressLabel!),
         imageUrl: d.imageUrl,
         face: face,
         size: size,
@@ -137,6 +149,7 @@ class _CourseStaffBookState extends State<CourseStaffBook> {
       auto: !widget.compact,
       followScroll: false,
       semanticsLabel: d.spoken,
+      onShownChanged: widget.onOpenChanged,
       book: _book,
     );
     return FocusableActionDetector(

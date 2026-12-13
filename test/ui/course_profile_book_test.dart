@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/design/app_kit.dart' show AppAccent;
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_staff_book.dart';
@@ -56,7 +57,7 @@ CourseTeacherHeroData _hero() => CourseTeacherHeroData(
 
 Finder get _stageLabel => find.descendant(
     of: find.byType(SubjectBookStage),
-    matching: find.byWidgetPredicate((w) => w is Semantics && (w.properties.label ?? '').contains('cp1_book_figures')));
+    matching: find.byWidgetPredicate((w) => w is Semantics && (w.properties.label ?? '').contains('group A')));
 
 bool _isOpen(WidgetTester t) => t.widget<Semantics>(_stageLabel).properties.expanded ?? false;
 
@@ -137,13 +138,34 @@ void main() {
     expect(_isOpen(t), isFalse);
   });
 
+  for (final width in const [900.0, 1100.0, 1360.0]) {
+    testWidgets('open at $width wide, the spread never lies over the title', (t) async {
+      AppConfig.lang = 'ar';
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(width, 900);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      await t.pumpWidget(layoutHost(SingleChildScrollView(child: T2Scope(child: CourseTeacherHero(data: _hero()))), scale: 1));
+      await t.pump();
+      await t.tap(_stageLabel);
+      await _settle(t);
+      await _settle(t);
+      expect(_isOpen(t), isTrue);
+      final spread = t.getRect(find.textContaining('EGP')).expandToInclude(t.getRect(find.textContaining('ج.م')));
+      for (final e in find.text(_long).evaluate()) {
+        final title = t.getRect(find.byWidget(e.widget));
+        expect(title.overlaps(spread), isFalse, reason: 'title $title under the open book $spread');
+      }
+    });
+  }
+
   testWidgets('the screen reader hears the title and every figure', (t) async {
     await _pumpWide(t, const CourseStaffBook(data: _book, width: 180));
     final label = t.widget<Semantics>(_stageLabel).properties.label!;
     for (final s in _stats) {
-      expect(label, contains('${s.value} ${s.label}'));
+      expect(label, contains(appDigits('${s.value} ${s.label}')));
     }
-    expect(label, contains(_long));
+    expect(label, contains(appDigits(_long)));
   });
 
   testWidgets("the student's book keeps four facts", (t) async {

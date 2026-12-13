@@ -368,11 +368,8 @@ class CourseTeacherHero extends StatelessWidget {
   Widget _wide(BuildContext context, double w) {
     final sub = data.subtitle;
     final book = data.book;
-    final row = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        book != null
-            ? _bookColumn(_wideBookW(w), room: true)
-            : SizedBox(width: w * 0.14, child: CourseTeacherCover(
-                icon: data.coverIcon, imageUrl: data.imageUrl, previewLabel: data.previewLabel, onPreview: data.onPreview)),
+    Widget row(Widget lead) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        lead,
         const SizedBox(width: AppSpace.lg),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -400,25 +397,82 @@ class CourseTeacherHero extends StatelessWidget {
           ]),
         ),
       ]);
-    final bookW = _wideBookW(w);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Align(alignment: AlignmentDirectional.centerStart, child: _crumb(context)),
       const SizedBox(height: AppSpace.sm),
       book == null
-          ? row
-          : Stack(clipBehavior: Clip.none, children: [
-              row,
-              PositionedDirectional(
-                start: 0,
-                top: 0,
-                width: bookW * 2,
-                height: courseStaffBookSize(bookW).height,
-                child: Align(
-                  alignment: AlignmentDirectional.topStart,
-                  child: CourseStaffBook(data: book, width: bookW),
-                ),
-              ),
-            ]),
+          ? row(SizedBox(width: w * 0.14, child: CourseTeacherCover(
+              icon: data.coverIcon, imageUrl: data.imageUrl, previewLabel: data.previewLabel, onPreview: data.onPreview)))
+          : _WideBookRow(
+              book: book,
+              bookW: _wideBookW(w),
+              row: row,
+              foot: data.previewLabel != null && data.onPreview != null
+                  ? _PreviewPill(label: data.previewLabel!, onTap: data.onPreview!)
+                  : null,
+            ),
+    ]);
+  }
+}
+
+/// The wide header's row with the book (CP1): the book's room is one book wide while it is closed and widens to
+/// the open spread with the cover's turn, so the title column steps aside and the spread never lies over the text.
+/// The book is drawn over the row, at the start of that room.
+class _WideBookRow extends StatefulWidget {
+  const _WideBookRow({required this.book, required this.bookW, required this.row, this.foot});
+
+  final CourseStaffBookData book;
+  final double bookW;
+  final Widget Function(Widget lead) row;
+
+  /// Under the book (the reel's Preview pill).
+  final Widget? foot;
+
+  @override
+  State<_WideBookRow> createState() => _WideBookRowState();
+}
+
+class _WideBookRowState extends State<_WideBookRow> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = courseStaffBookSize(widget.bookW);
+    final foot = widget.foot;
+    final lead = TweenAnimationBuilder<double>(
+      tween: Tween(end: _open ? 2 : 1),
+      // the cover's own turn: twice the slow step, nothing under Reduce motion
+      duration: AppMotion.of(context).slow * 2,
+      curve: Curves.easeInOutCubic,
+      builder: (context, k, _) => SizedBox(
+        width: widget.bookW * k,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(height: size.height),
+          if (foot != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            SizedBox(width: widget.bookW, child: foot),
+          ],
+        ]),
+      ),
+    );
+    return Stack(clipBehavior: Clip.none, children: [
+      widget.row(lead),
+      PositionedDirectional(
+        start: 0,
+        top: 0,
+        width: widget.bookW * 2,
+        height: size.height,
+        child: Align(
+          alignment: AlignmentDirectional.topStart,
+          child: CourseStaffBook(
+            data: widget.book,
+            width: widget.bookW,
+            onOpenChanged: (v) {
+              if (mounted && v != _open) setState(() => _open = v);
+            },
+          ),
+        ),
+      ),
     ]);
   }
 }

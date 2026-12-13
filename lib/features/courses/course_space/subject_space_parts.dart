@@ -1330,7 +1330,12 @@ class SubjectBookStage extends StatefulWidget {
     this.opensToEnd = false,
     this.followScroll = true,
     this.semanticsLabel,
+    this.onShownChanged,
   });
+
+  /// Told (after the frame) each time the book starts to open or to close, by hand or by itself: the staff hero
+  /// makes room for the spread with it (CP1).
+  final ValueChanged<bool>? onShownChanged;
 
   /// Without the [hint]: the stage is still two books wide, the closed book at its start, and the open spread
   /// fills it toward the end (the staff hero's book, CP1: it opens over the text beside it, never off the page).
@@ -1434,6 +1439,12 @@ class _SubjectBookStageState extends State<SubjectBookStage> with SingleTickerPr
       setState(() => _shown = want);
     } else {
       _shown = want;
+    }
+    final told = widget.onShownChanged;
+    if (told != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) told(_shown);
+      });
     }
     _turn.animateTo(want ? 1 : 0, duration: AppMotion.of(context).slow * 2, curve: Curves.easeInOutCubic);
   }
