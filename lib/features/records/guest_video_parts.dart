@@ -6,7 +6,7 @@
 //   GuestPlayerControls  the player's bar: play / pause (reload on a stream error), ±10 s, the scrub slot, Audio
 //                        only, Full screen — a null callback hides its button; media bar LTR (D-312); under 360 px
 //                        the ±10 s go first, then the scrub shrinks
-//   GuestAudioCover      "Audio only" over the SAME picture: the course player's audio stage and the drifting
+//   GuestAudioCover      "Audio only" over the SAME picture: a petrol + orange audio stage and the drifting
 //                        watermark (no second stream, no background session)
 //   GuestCourseCard      "This lesson is from a course": cover, name, teacher, price, "See the whole course"
 //   GuestNextCourses     "Courses that come after this one": a sideways row, nothing when empty
@@ -25,7 +25,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency, AppCurrencyX;
 import 'package:flutter_education_app/features/records/records_guests_parts.dart' show GuestWatermark;
-import 'package:flutter_education_app/features/sessions/video/vod_player_parts.dart' show VodAudioStage, VodInk, vodText;
+import 'package:flutter_education_app/features/sessions/video/vod_player_parts.dart' show VodInk, vodText;
 import 'package:flutter_education_app/utils/widget/app_network_image.dart' show AppNetworkImage;
 
 /// The kill switch of the course card, the next courses and the end card's offers (D-2329).
@@ -187,7 +187,7 @@ class GuestPlayerControls extends StatelessWidget {
   }
 }
 
-/// "Audio only": the course player's audio stage over the picture, with the drifting [watermark] (and [site]).
+/// "Audio only": a petrol + orange audio stage over the picture, with the drifting [watermark] (and [site]).
 class GuestAudioCover extends StatelessWidget {
   const GuestAudioCover({super.key, this.watermark, this.site = ''});
 
@@ -198,9 +198,88 @@ class GuestAudioCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = watermark ?? '';
     return Stack(key: const ValueKey('gv.audioCover'), fit: StackFit.expand, children: [
-      const VodAudioStage(),
+      const _GuestAudioStage(),
       if (w.isNotEmpty) GuestWatermark(text: w, site: site),
     ]);
+  }
+}
+
+/// The course player's audio stage in the brand's two colours only (petrol + orange, no kit accents): a deep petrol
+/// glow, a petrol / orange disc with a dark hole, orange equaliser bars and "listening to the sound only". On a short
+/// or narrow stage the disc shrinks and the line goes.
+class _GuestAudioStage extends StatelessWidget {
+  const _GuestAudioStage();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final petrol = c.primary;
+    final orange = c.accent2Base;
+    return LayoutBuilder(builder: (context, box) {
+      final small = box.maxHeight < 300 || box.maxWidth < 420;
+      final disc = small ? AppDashSize.disc : AppDashSize.ring * 2 + AppSpace.md + AppBorder.focus;
+      final hole = disc * 0.32;
+      final light = Color.lerp(petrol, VodInk.textHigh, 0.35)!;
+      const bars = [0.35, 0.8, 0.5, 1.0, 0.45, 0.7, 0.3, 0.9, 0.55, 0.4, 0.75, 0.3];
+      final barH = small ? AppIconSize.md : AppSpace.xl - AppSpace.xxs;
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(0, -0.2),
+            radius: 0.9,
+            colors: [Color.lerp(petrol, VodInk.letterbox, 0.45)!, VodInk.letterbox],
+          ),
+        ),
+        child: Center(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                key: const ValueKey('gv.audioDisc'),
+                width: disc,
+                height: disc,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: SweepGradient(colors: [petrol, orange, light, orange, petrol]),
+                  boxShadow: [BoxShadow(color: orange.withValues(alpha: 0.30), blurRadius: AppSpace.xxxl - AppSpace.xxs)],
+                ),
+                child: Center(
+                  child: Container(
+                    width: hole,
+                    height: hole,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: VodInk.letterbox,
+                      border: Border.all(color: VodInk.ink(0.2), width: small ? AppBorder.line : AppSpace.xs - AppBorder.focus),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(height: small ? AppSpace.xs : AppSpace.md + AppBorder.focus),
+              ExcludeSemantics(
+                child: SizedBox(
+                  height: barH,
+                  child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    for (final (i, h) in bars.indexed) ...[
+                      if (i > 0) const SizedBox(width: AppSpace.xxs),
+                      Container(
+                        width: AppSpace.xxs,
+                        height: barH * h,
+                        decoration: BoxDecoration(color: orange, borderRadius: BorderRadius.circular(AppBorder.focus)),
+                      ),
+                    ],
+                  ]),
+                ),
+              ),
+              if (!small) ...[
+                const SizedBox(height: AppSpace.md + AppBorder.focus),
+                Text('sb_learn_player_audio_line'.tr,
+                    textAlign: TextAlign.center, style: vodText(AppType.section(context)).copyWith(fontWeight: FontWeight.w700)),
+              ],
+            ]),
+          ),
+        ),
+      );
+    });
   }
 }
 
@@ -450,9 +529,17 @@ class GuestEndCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
+    final c = context.colors;
+    // Opaque: the last frame never shows through behind the offer (a deep petrol to black, like the audio stage).
+    return DecoratedBox(
       key: const ValueKey('gv.end'),
-      color: VodInk.shade(0.84),
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          center: const Alignment(0, -0.3),
+          radius: 1.1,
+          colors: [Color.lerp(c.primary, VodInk.letterbox, 0.7)!, VodInk.letterbox],
+        ),
+      ),
       child: LayoutBuilder(builder: (context, box) {
         final h = box.maxHeight;
         return Center(
