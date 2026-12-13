@@ -21,11 +21,13 @@ import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/records/course_merge_api.dart' show RemoteCourseMergeApi;
 import 'package:flutter_education_app/features/records/material_studio_api.dart';
 import 'package:flutter_education_app/features/records/material_studio_parts.dart';
 import 'package:flutter_education_app/features/records/records_api.dart';
 import 'package:flutter_education_app/features/records/records_share.dart' show RecordPlayerPage;
 import 'package:flutter_education_app/features/records/records_studio.dart';
+import 'package:flutter_education_app/features/records/studio_export_dest.dart';
 import 'package:flutter_education_app/features/records/studio_download_io.dart' if (dart.library.js_interop) 'package:flutter_education_app/features/records/studio_download_web.dart' as saver;
 
 /// May this person see the Studio entries at all (the kill switch; the server checks who may edit).
@@ -199,11 +201,29 @@ class _MaterialStudioPageState extends State<MaterialStudioPage> {
   String? _error;
   bool _changed = false;
   final _published = <int>{};
+  StudioExportDests? _destsBox;
+
+  /// The Export panel's five destinations (D-2321); null with `materials.export_options` off (the Publish pill stays).
+  StudioExportDests? get _dests => !studioExportOptionsOn
+      ? null
+      : _destsBox ??= StudioExportDests(
+          api: RemoteCourseMergeApi(),
+          drafts: _api,
+          sessionId: widget.sessionId,
+          canReplace: true,
+          onPublished: () => _changed = true,
+        );
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _destsBox?.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -247,6 +267,7 @@ class _MaterialStudioPageState extends State<MaterialStudioPage> {
         others: o.others,
         source: _src,
         jobActions: _jobActions,
+        dests: _dests,
         popResult: () => _changed, // the Studio's own PopScope pops with it: ONE pop per Back
         libraryLabel: t('إلى مواد الحصة', 'To the session'),
         onPlay: (ctx, r) {
