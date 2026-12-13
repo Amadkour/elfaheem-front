@@ -18,6 +18,7 @@ import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppBreathe;
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/features/calendar/schedule_links.dart' show SchLinkButton;
 import 'package:flutter_education_app/design/home_kit.dart' show HomePulseDot;
 import 'package:flutter_education_app/features/calendar/calendar_models.dart';
 import 'package:flutter_education_app/features/calendar/schedule_logic.dart';
@@ -70,7 +71,7 @@ enum StuSchState { none, ended, live, waiting, cancelled }
 /// A student's schedule hero (plain values): the date, what is on now or how many appointments today, the hot "Join"
 /// while something is on ([onJoin]), and on the lower edge "New meeting" with the page's More menu.
 class StuSchHero extends StatelessWidget {
-  const StuSchHero({super.key, required this.date, required this.title, this.line, this.joinLabel, this.onJoin, this.onNew, this.menu, this.overlap = false});
+  const StuSchHero({super.key, required this.date, required this.title, this.line, this.joinLabel, this.onJoin, this.onNew, this.menu, this.overlap = false, this.tabs});
 
   final String date, title;
 
@@ -84,6 +85,9 @@ class StuSchHero extends StatelessWidget {
 
   /// The page's card rides up over the hero's lower edge.
   final bool overlap;
+
+  /// The page's switch on the lower edge, above "New meeting" («جدولي» · «روابطي», D-2325).
+  final Widget? tabs;
 
   @override
   Widget build(BuildContext context) {
@@ -109,13 +113,18 @@ class StuSchHero extends StatelessWidget {
       belowTitle: wide || join == null
           ? null
           : Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: Align(alignment: AlignmentDirectional.centerStart, child: join)),
-      bottom: Row(children: [
-        Expanded(
-          child: onNew == null
-              ? const SizedBox.shrink()
-              : Align(alignment: AlignmentDirectional.centerStart, child: _NewButton(onTap: onNew!)),
-        ),
-        ?menu,
+      // a phone stacks the switch over "New meeting"; a wide hero keeps them on one line
+      bottom: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        if (tabs != null && !wide) ...[tabs!, const SizedBox(height: AppSpace.sm)],
+        Row(children: [
+          if (tabs != null && wide) ...[Flexible(child: tabs!), const SizedBox(width: AppSpace.sm)],
+          Expanded(
+            child: onNew == null
+                ? const SizedBox.shrink()
+                : Align(alignment: AlignmentDirectional.centerStart, child: _NewButton(onTap: onNew!)),
+          ),
+          ?menu,
+        ]),
       ]),
     );
   }
@@ -336,6 +345,7 @@ class StuSchRow extends StatelessWidget {
     this.onAction,
     this.onTap,
     this.onJoin,
+    this.onCopyLink,
   });
 
   final String time, length, title, kind;
@@ -355,6 +365,9 @@ class StuSchRow extends StatelessWidget {
   final String? action;
   final IconData? actionIcon;
   final VoidCallback? onAction, onTap, onJoin;
+
+  /// Copies the row's member link (D-2325); null: no button.
+  final VoidCallback? onCopyLink;
 
   @override
   Widget build(BuildContext context) {
@@ -378,10 +391,13 @@ class StuSchRow extends StatelessWidget {
     final Widget? button = action == null
         ? null
         : AppButton.tonal(label: action!, icon: actionIcon, size: AppButtonSize.md, expand: !wide, onPressed: onAction);
+    // the link button (D-2325): before the end on a wide row; a phone's takes the chevron's place, sits beside the
+    // action under the row, or under the state chip, so the title keeps its room
+    final link = onCopyLink == null ? null : SchLinkButton(onCopy: onCopyLink!);
     final Widget? end = chip ??
         (wide ? button : null) ??
         (action == null
-            ? ExcludeSemantics(child: Icon(Icons.chevron_right_rounded, color: c.textMedium, size: AppIconSize.md))
+            ? (!wide && link != null ? link : ExcludeSemantics(child: Icon(Icons.chevron_right_rounded, color: c.textMedium, size: AppIconSize.md)))
             : null);
     final content = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       // the big time over the length ("50 min", an exam: "Closes")
@@ -418,6 +434,7 @@ class StuSchRow extends StatelessWidget {
           ],
         ]),
       ),
+      if (wide && link != null) link,
       if (end != null) ...[
         const SizedBox(width: AppSpace.xs),
         if (end is AppButton) end else ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppTouch.min * 2), child: end),
@@ -438,7 +455,11 @@ class StuSchRow extends StatelessWidget {
           Expanded(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               content,
-              if (!wide && button != null && chip == null) ...[const SizedBox(height: AppSpace.sm), button],
+              if (!wide && button != null && chip == null) ...[
+                const SizedBox(height: AppSpace.sm),
+                link == null ? button : Row(children: [Expanded(child: button), link]),
+              ],
+              if (!wide && link != null && chip != null) Align(alignment: AlignmentDirectional.centerEnd, child: link),
             ]),
           ),
         ]),

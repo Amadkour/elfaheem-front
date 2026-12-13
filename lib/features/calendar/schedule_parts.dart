@@ -34,6 +34,7 @@ import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountU
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/calendar/calendar_models.dart';
 import 'package:flutter_education_app/features/calendar/schedule_logic.dart';
+import 'package:flutter_education_app/features/calendar/schedule_links.dart' show SchLinkButton;
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Small shared bits
@@ -144,10 +145,13 @@ class CalLiveDot extends StatelessWidget {
 // ═════════════════════════════════════════════════════════════════════════════
 
 class CalPageTabs extends StatelessWidget {
-  const CalPageTabs({super.key, required this.index, required this.onChanged, this.invites = 0, this.expand = false});
+  const CalPageTabs({super.key, required this.index, required this.onChanged, this.invites = 0, this.expand = false, this.links = false});
 
-  /// 0 Scheduled meetings · 1 Calendar.
+  /// 0 Scheduled meetings · 1 Calendar · 2 Links ([links], D-2325).
   final int index;
+
+  /// The third tab, the meeting links (`schedule.links_tab`).
+  final bool links;
   final ValueChanged<int> onChanged;
 
   /// Invitations awaiting an answer: the count on the first tab.
@@ -165,6 +169,7 @@ class CalPageTabs extends StatelessWidget {
           items: [
             AppTabItem(t('الاجتماعات المجدولة', 'Scheduled meetings'), icon: roomy ? Icons.event_note_rounded : null, count: roomy && invites > 0 ? invites : null),
             AppTabItem(t('التقويم', 'Calendar'), icon: roomy ? Icons.calendar_month_rounded : null),
+            if (links) AppTabItem('sch_tab_links'.tr, icon: roomy ? Icons.link_rounded : null),
           ],
         );
       });
@@ -641,8 +646,11 @@ class CalWeekStrip extends StatelessWidget {
 
 /// What an agenda row may do; the page wires them (the layout tests pass nothing or no-ops).
 class CalTileActions {
-  const CalTileActions({this.onTap, this.onJoin, this.onRsvp, this.onAnswerChange});
+  const CalTileActions({this.onTap, this.onJoin, this.onRsvp, this.onAnswerChange, this.copyLinkOf});
   final ValueChanged<CalEvent>? onTap;
+
+  /// The row's copy-link action (D-2325); null, or a null answer: the row has no link button.
+  final VoidCallback? Function(CalEvent e)? copyLinkOf;
   final ValueChanged<CalEvent>? onJoin;
 
   /// A pending invitation: `accepted` · `declined`.
@@ -752,6 +760,7 @@ class CalAgendaDayCard extends StatelessWidget {
         history: history,
         showOrg: showOrg,
         actions: actions,
+        onCopyLink: history ? null : actions.copyLinkOf?.call(e),
       ));
     }
     final dateLine = _dayDate(day.day, pattern: calDay(day.day).difference(calDay(nowWall)).inDays.abs() <= 1 ? 'EEEE d MMMM' : 'd MMMM y');
@@ -1175,12 +1184,16 @@ class CalAgendaTile extends StatelessWidget {
     this.history = false,
     this.showOrg = false,
     this.actions = const CalTileActions(),
+    this.onCopyLink,
   });
 
   final CalEvent event;
   final DateTime nowUtc;
   final bool live, joinable, past, history, showOrg;
   final CalTileActions actions;
+
+  /// Copies the row's member link ([SchLinkButton] before Join); null: no button.
+  final VoidCallback? onCopyLink;
 
   @override
   Widget build(BuildContext context) {
@@ -1250,6 +1263,7 @@ class CalAgendaTile extends StatelessWidget {
                   ),
                 ),
               ),
+              if (onCopyLink != null) SchLinkButton(onCopy: onCopyLink!),
               if (join != null) ...[const SizedBox(width: AppSpace.xs), join],
             ]),
             if (meta.isNotEmpty) ...[

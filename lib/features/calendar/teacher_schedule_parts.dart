@@ -16,6 +16,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
 import 'package:flutter_education_app/features/calendar/calendar_models.dart';
 import 'package:flutter_education_app/features/calendar/schedule_logic.dart';
+import 'package:flutter_education_app/features/calendar/schedule_links.dart' show SchLinkButton;
 import 'package:flutter_education_app/features/calendar/schedule_parts.dart';
 
 class T3DayLessons extends StatelessWidget {
@@ -244,10 +245,13 @@ class T3KindTag extends StatelessWidget {
 
 /// The live class above the coming meetings (Tea2Schedule list `.ts-live`): what is on, who is in, back to the room.
 class T3LiveBand extends StatelessWidget {
-  const T3LiveBand({super.key, required this.event, required this.nowUtc, this.onTap, this.onJoin});
+  const T3LiveBand({super.key, required this.event, required this.nowUtc, this.onTap, this.onJoin, this.onCopyLink});
   final CalEvent event;
   final DateTime nowUtc;
   final VoidCallback? onTap, onJoin;
+
+  /// Copies the room's member link (D-2325); null: no button.
+  final VoidCallback? onCopyLink;
 
   @override
   Widget build(BuildContext context) {
@@ -287,6 +291,7 @@ class T3LiveBand extends StatelessWidget {
                     if ((e.subtitle ?? '').isNotEmpty) Text(e.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHero)),
                   ]),
                 ),
+                if (onCopyLink != null) SchLinkButton(onCopy: onCopyLink!, onHero: true),
                 if (back != null && !narrow) ...[const SizedBox(width: AppSpace.sm), back],
               ]),
               if (back != null && narrow) ...[const SizedBox(height: AppSpace.sm), back],
@@ -301,10 +306,13 @@ class T3LiveBand extends StatelessWidget {
 /// One appointment of the list (Tea2Schedule list `.ts-row`): the time and its end, the kind's glyph on a roomy card,
 /// the title and one line, the kind, Join while its room is open.
 class T3ListRow extends StatelessWidget {
-  const T3ListRow({super.key, required this.event, this.joinable = false, this.onTap, this.onJoin});
+  const T3ListRow({super.key, required this.event, this.joinable = false, this.onTap, this.onJoin, this.onCopyLink});
   final CalEvent event;
   final bool joinable;
   final VoidCallback? onTap, onJoin;
+
+  /// Copies the row's member link, before Join (D-2325); null: no button.
+  final VoidCallback? onCopyLink;
 
   @override
   Widget build(BuildContext context) {
@@ -330,9 +338,14 @@ class T3ListRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(AppSpace.sm),
             child: Row(crossAxisAlignment: wide ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
+              // the times shrink before anything spills (320 px, large text)
               ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: AppSpace.xxxl),
-                child: _T3Times(start: AppTime.time(e.start), end: _tr('حتى ${AppTime.time(e.end)}', 'to ${AppTime.time(e.end)}')),
+                constraints: BoxConstraints(minWidth: AppSpace.xxxl, maxWidth: box.maxWidth * .3),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.topStart,
+                  child: _T3Times(start: AppTime.time(e.start), end: _tr('حتى ${AppTime.time(e.end)}', 'to ${AppTime.time(e.end)}')),
+                ),
               ),
               const SizedBox(width: AppSpace.sm),
               if (wide) ...[AppIconBox(icon: calEventIcon(e), tone: e.ended ? null : calTeacherTone(context, e)), const SizedBox(width: AppSpace.sm)],
@@ -347,7 +360,17 @@ class T3ListRow extends StatelessWidget {
                 ]),
               ),
               const SizedBox(width: AppSpace.sm),
-              Flexible(flex: 0, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .3), child: T3KindTag(event: e))),
+              // a phone: the link button under the kind, so the title keeps its room
+              Flexible(
+                flex: 0,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * .3),
+                  child: wide || onCopyLink == null
+                      ? T3KindTag(event: e)
+                      : Column(crossAxisAlignment: CrossAxisAlignment.end, children: [T3KindTag(event: e), SchLinkButton(onCopy: onCopyLink!)]),
+                ),
+              ),
+              if (wide && onCopyLink != null) SchLinkButton(onCopy: onCopyLink!),
               if (wide && join != null) ...[const SizedBox(width: AppSpace.sm), join],
             ]),
           ),
@@ -364,7 +387,7 @@ class T3DayLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        Flexible(flex: 0, child: Text(label, maxLines: 1, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600))),
+        Flexible(flex: 3, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600))),
         const SizedBox(width: AppSpace.sm),
         Expanded(child: Divider(height: AppBorder.hairline, color: context.colors.kit.line)),
       ]);

@@ -65,7 +65,10 @@ import 'package:flutter_education_app/core/share/external_link.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t, asMap;
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/features/live/meeting_links_page.dart' show MeetingLinksIcon, kMeetingLinksFeatureKey, openMeetingLinks;
+import 'package:flutter_education_app/features/live/meeting_links_page.dart' show MeetingLinksIcon, kMeetingLinksFeatureKey, kMeetingLinksRoute, openMeetingLinks;
+import 'package:flutter_education_app/features/live/meeting_links.dart' show MeetingLinksApi;
+import 'package:flutter_education_app/features/live/meeting_links_view.dart';
+import 'package:flutter_education_app/features/calendar/schedule_links.dart';
 import 'package:flutter_education_app/features/calendar/calendar_api.dart';
 import 'package:flutter_education_app/features/calendar/calendar_meeting.dart';
 import 'package:flutter_education_app/features/calendar/calendar_models.dart';
@@ -76,7 +79,7 @@ import 'package:flutter_education_app/features/calendar/teacher_schedule_parts.d
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/features/calendar/schedule_store.dart';
 import 'package:flutter_education_app/features/calendar/recurrence/series_actions.dart';
-import 'package:flutter_education_app/features/payments/points/points_api.dart' show kQuickMeetingFeatureKey;
+import 'package:flutter_education_app/features/payments/points/points_api.dart' show LivePlan, kQuickMeetingFeatureKey;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Columns, T2HeroScroll, T2Scope;
 import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
@@ -102,6 +105,9 @@ class SchedulePage extends StatefulWidget {
     this.liveKeys,
     this.weeklyGet,
     this.role,
+    this.initialLinks = false,
+    this.linksApi,
+    this.linksPlan,
   });
 
   final int? orgId, deptId, openMeetingId;
@@ -116,6 +122,14 @@ class SchedulePage extends StatefulWidget {
   final Set<String>? liveKeys;
   final Future<dynamic> Function(String path)? weeklyGet;
   final String? role;
+
+  /// Opens on the meeting links (D-2325; also a pushed route's `{'tab': 'links'}` or `/meeting-links`). Not a
+  /// [CalView]: never saved in [calViewPrefKey].
+  final bool initialLinks;
+
+  /// Tests / renders: the Links view's GET and the student's live plan (null: the server's).
+  final MeetingLinksApi? linksApi;
+  final Future<LivePlan> Function()? linksPlan;
 
   @override
   State<SchedulePage> createState() => _SchedulePageState();
@@ -147,6 +161,11 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
   String? _error;
   int _req = 0, _slide = 0;
   Timer? _clock;
+
+  /// The Links view is open instead of the list / grid (D-2325); its state, for the pull-to-refresh.
+  bool _links = false;
+  final _linksKey = GlobalKey<MeetingLinksViewState>();
+  bool _routeRead = false;
 
   bool get _dept => widget.deptId != null;
 
@@ -186,6 +205,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
   @override
   void initState() {
     super.initState();
+    _links = widget.initialLinks && scheduleLinksOn;
     _view = widget.initialView;
     if (widget.initialView != CalView.agenda) _gridView = widget.initialView;
     WidgetsBinding.instance.addObserver(this);
@@ -214,6 +234,17 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       await _load();
       if (widget.openMeetingId != null && mounted) unawaited(_openMeeting(widget.openMeetingId!));
     });
+  }
+
+  /// A pushed schedule asked for its links: `/calendar` with `{'tab': 'links'}`, or the `/meeting-links` route.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_routeRead || widget.asTab) return;
+    _routeRead = true;
+    final route = ModalRoute.of(context)?.settings;
+    final a = route?.arguments;
+    if (scheduleLinksOn && ((a is Map && a['tab'] == 'links') || (route?.name ?? '').endsWith(kMeetingLinksRoute))) _links = true;
   }
 
   @override
@@ -296,6 +327,11 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
 
   /// Flips between the two tabs; the grid keeps the date and the view it was on.
   void _setTab(int index, {required bool wide}) {
+    if (index == 2) {
+      setState(() => _links = true);
+      return;
+    }
+    if (_links) setState(() => _links = false);
     if (index == 0 && _view != CalView.agenda) {
       _pickerOpen = false;
       _go(CalView.agenda, _anchor);
@@ -368,7 +404,21 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     }
   }
 
-  Future<void> _refresh() => _load(force: true);
+  Future<void> _refresh() async {
+    final links = _links ? _linksKey.currentState?.reload() : null;
+    await Future.wait([_load(force: true), ?links]);
+  }
+
+  /// A coming online row's copy-link action (D-2325): none for a row with no member link, a cancelled, ended or
+  /// in-person one, or while the links are switched off.
+  VoidCallback? _copyOf(CalEvent e) =>
+      !scheduleLinksOn || e.cancelled || e.declined || e.ended || e.mode == 'offline' || calEventLink(e) == null || calIsOver(e, _nowUtc, liveKeys: _liveKeys)
+          ? null
+          : () => copyCalEventLink(context, e);
+
+  /// The Links view inside the page.
+  Widget _linksView(String? role) =>
+      MeetingLinksView(key: _linksKey, api: widget.linksApi ?? const MeetingLinksApi(), role: role, plan: widget.linksPlan);
 
   /// Shows [anchor] in [v]. [page]: the week's arrows — the columns move by exactly 7 days; [reset]: Today — the
   /// focused day goes back to the second column even when it is already on screen.
@@ -664,7 +714,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     }
   }
 
-  CalTileActions get _actions => CalTileActions(onTap: _tap, onJoin: _join, onRsvp: _rsvp, onAnswerChange: _answerChange);
+  CalTileActions get _actions => CalTileActions(onTap: _tap, onJoin: _join, onRsvp: _rsvp, onAnswerChange: _answerChange, copyLinkOf: _copyOf);
 
   // ═══════════════════════════════════════════════════════════════════════════
   //  Build
@@ -735,6 +785,16 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       onJoin: live != null && calJoinable(live, now, liveKeys: keys) ? () => _join(live) : null,
       onNew: () => _add(),
       menu: _MoreMenu(onRefresh: _refresh, onExport: _export, color: context.colors.onHero),
+      tabs: !scheduleLinksOn
+          ? null
+          : T2bHeroPills(
+              index: _links ? 1 : 0,
+              onChanged: (i) => setState(() => _links = i == 1),
+              items: [
+                T2bPill('sch_tab_my_schedule'.tr, icon: Icons.event_note_outlined, key: 'cal.tab.list'),
+                T2bPill('sch_tab_my_links'.tr, icon: Icons.link_rounded, key: 'cal.tab.links'),
+              ],
+            ),
     );
   }
 
@@ -834,6 +894,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
             onAction: join ? () => _join(e) : null,
             onTap: () => _tap(e),
             onJoin: r.state == StuSchState.live ? () => _join(e) : null,
+            onCopyLink: _copyOf(e),
           ));
         }
       }
@@ -929,7 +990,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
           hero: _stuHero(context, all, overlap: true),
           body: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-            child: AppWidthBox(width: AppWidth.wide, gutters: false, child: StuTwoColumns(main: [card], side: side)),
+            // «روابطي»: the links view brings its own card and the free-minutes card beside it
+            child: AppWidthBox(width: AppWidth.wide, gutters: false, child: _links ? _linksView('student') : StuTwoColumns(main: [card], side: side)),
           ),
         ),
       ]),
@@ -968,6 +1030,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       invites: _chunk?.pending ?? 0,
       calendar: view != CalView.agenda,
       onTab: (cal) => _setTab(cal ? 1 : 0, wide: wide),
+      linksOpen: _links,
+      onLinks: scheduleLinksOn ? () => _setTab(2, wide: wide) : null,
       onNew: () => _add(),
       onMeetNow: () async {
         final m = await startQuickMeeting(context, orgId: widget.orgId, api: widget.api);
@@ -1020,7 +1084,9 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
         if (!e.cancelled && !e.declined && !calIsLive(e, now, liveKeys: keys)) e
     ]..sort((a, b) => a.start.compareTo(b.start));
     final Widget main;
-    if (_chunk == null) {
+    if (_links) {
+      main = _linksView('teacher');
+    } else if (_chunk == null) {
       main = AppCard(
         child: _error != null
             ? AppErrorState(title: t('تعذر تحميل جدولك', 'Could not load your schedule'), message: _error!, onRetry: _refresh)
@@ -1030,7 +1096,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       main = grid ? _teacherGrid(context, view, all, shown, wide: wide) : _teacherMeetings(context, shown, wide: wide);
     }
     final days = _daysOf(view);
-    final side = <Widget>[
+    final side = _links ? const <Widget>[] : <Widget>[
       if (wide && grid)
         AppCard(
           child: CalMonthPicker(
@@ -1053,7 +1119,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
           onTap: _tap,
           onAll: () => _setTab(0, wide: wide),
         ),
-      if (!grid)
+      // the links live in the page's own Links tab while `schedule.links_tab` is on (D-2325)
+      if (!grid && !scheduleLinksOn)
         ParentComponent(
           featureKey: kMeetingLinksFeatureKey,
           child: AppCard(
@@ -1265,7 +1332,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
         rows.add(T3DayLine(label: _dayLine(d)));
         last = d;
       }
-      rows.add(T3ListRow(key: ValueKey('t3.row.${e.id}'), event: e, joinable: calJoinable(e, now, liveKeys: keys), onTap: () => _tap(e), onJoin: () => _join(e)));
+      rows.add(T3ListRow(
+          key: ValueKey('t3.row.${e.id}'), event: e, joinable: calJoinable(e, now, liveKeys: keys), onTap: () => _tap(e), onJoin: () => _join(e), onCopyLink: _copyOf(e)));
     }
     Widget column(List<Widget> w) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final (i, x) in w.indexed) ...[if (i > 0) const SizedBox(height: AppSpace.sm), x],
@@ -1280,7 +1348,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       for (final d in calPast(shown, nowUtc: now, nowWall: _nowWall, liveKeys: keys)) ...d.events,
     ];
     return column([
-      for (final e in live) T3LiveBand(event: e, nowUtc: now, onTap: () => _tap(e), onJoin: () => _join(e)),
+      for (final e in live) T3LiveBand(event: e, nowUtc: now, onTap: () => _tap(e), onJoin: () => _join(e), onCopyLink: _copyOf(e)),
       AppCard(
         title: 't5_sch_upcoming'.tr,
         action: phone ? null : SizedBox(width: AppWidth.chip * 2, child: tabs),
@@ -1343,7 +1411,12 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       final all = _all;
       // a student's past list ignores the device filters
       final shown = _s2 ? all : _filters.apply(all);
-      if (_s2 && !_showPast) return BasePage(child: SafeArea(bottom: false, child: _studentPage(context, all, wide: wide)));
+      if (_s2 && (!_showPast || _links)) {
+        return BasePage(
+          appBar: !widget.asTab && Navigator.of(context).canPop() ? AppHeader(title: _pageTitle) : null,
+          child: SafeArea(bottom: false, child: _studentPage(context, all, wide: wide)),
+        );
+      }
       final main = _main(context, view, all, shown, wide: wide, width: box.maxWidth);
       if (_ownHero) {
         // the hero scrolls away above the page; the sidebar stands on the end side (Tea2Schedule / Stu2Schedule web)
@@ -1362,9 +1435,9 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
           ),
         );
       }
-      if (!wide) {
+      if (!wide || _links) {
         return BasePage(
-          floatingActionButton: _dept ? null : _fab(context),
+          floatingActionButton: _dept || _links ? null : _fab(context),
           child: SafeArea(
             bottom: false,
             child: NotificationListener<ScrollNotification>(onNotification: _onScroll, child: main),
@@ -1535,7 +1608,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
   }
 
   Widget _tabs(BuildContext context, CalView view, {required bool wide, bool expand = false}) => CalPageTabs(
-        index: view == CalView.agenda ? 0 : 1,
+        index: _links ? 2 : (view == CalView.agenda ? 0 : 1),
+        links: scheduleLinksOn,
         invites: _chunk?.pending ?? 0,
         expand: expand,
         onChanged: (i) => _setTab(i, wide: wide),
@@ -1621,7 +1695,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm - 2),
               child: SizedBox(width: AppSpace.xxxl - 4, child: LinearProgressIndicator(minHeight: AppSpace.xxs - 1, borderRadius: BorderRadius.circular(AppRadius.pill), color: c.primary, backgroundColor: c.inputBg)),
             ),
-          const MeetingLinksIcon(),
+          if (!scheduleLinksOn) const MeetingLinksIcon(),
           // a student's hero already carries the More menu
           if (!_s2) _MoreMenu(onRefresh: _refresh, onExport: _export),
         ]),
@@ -1646,6 +1720,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
   // ── main column ──────────────────────────────────────────────────────────
   Widget _main(BuildContext context, CalView view, List<CalEvent> all, List<CalEvent> shown, {required bool wide, required double width}) {
     final c = context.colors;
+    // the Links tab wears the list's chrome (the title, the tabs), then the links view
+    if (_links) view = CalView.agenda;
     final tablet = !wide && width >= 700;
     final pending = _chunk?.pending ?? 0;
     final firstPending = all.where((e) => e.isMeeting && e.myStatus == 'pending' && !calIsOver(e, _nowUtc)).firstOrNull;
@@ -1731,7 +1807,17 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
             action: IconButton(tooltip: t('عرض', 'Open'), onPressed: () => _openMeeting(firstPending.meetingId!), icon: const Icon(Icons.open_in_new_rounded)),
           ),
         ),
-      Expanded(child: _content(context, view, all, shown, wide: wide)),
+      Expanded(
+        child: !_links
+            ? _content(context, view, all, shown, wide: wide)
+            : AppRefresh(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl + MediaQuery.paddingOf(context).bottom),
+                  children: [AppWidthBox(width: AppWidth.wide, gutters: false, child: _linksView(widget.role))],
+                ),
+              ),
+      ),
     ];
     final column = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
     if (!_ownHero) return column;
@@ -2114,7 +2200,7 @@ class _MoreMenu extends StatelessWidget {
         if (v == 'links') openMeetingLinks(context);
       },
       itemBuilder: (_) => [
-        if (!AppConfig.disableList.contains(kMeetingLinksFeatureKey))
+        if (!AppConfig.disableList.contains(kMeetingLinksFeatureKey) && !scheduleLinksOn)
           PopupMenuItem(
             key: const ValueKey('cal.more.links'),
             value: 'links',
@@ -2235,6 +2321,8 @@ class T2bScheduleHero extends StatelessWidget {
     this.onNew,
     this.onMeetNow,
     this.onExport,
+    this.linksOpen = false,
+    this.onLinks,
   });
 
   /// The first and last day of the week shown ("22", "28 November").
@@ -2247,14 +2335,22 @@ class T2bScheduleHero extends StatelessWidget {
   final String? kicker, line;
   final VoidCallback? onNew, onMeetNow, onExport;
 
+  /// The Links tab is open (D-2325); [onLinks] opens it (null: no Links pill, `schedule.links_tab` off).
+  final bool linksOpen;
+  final VoidCallback? onLinks;
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
-    final newButton = onNew == null
-        ? null
-        : AppButton.primary(key: const ValueKey('cal.new_meeting'), label: 't2_sch_new_meeting'.tr, icon: Icons.add_rounded, onPressed: onNew);
+    // on the links "Meet now" is the one filled button (a room to hand out now), on every width
+    final meetFirst = linksOpen && onMeetNow != null && !AppConfig.disableList.contains(kQuickMeetingFeatureKey);
+    final newButton = meetFirst
+        ? AppButton.primary(key: const ValueKey('links.meet_now'), label: 't2_sch_meet_now'.tr, icon: Icons.sensors_rounded, onPressed: onMeetNow)
+        : onNew == null
+            ? null
+            : AppButton.primary(key: const ValueKey('cal.new_meeting'), label: 't2_sch_new_meeting'.tr, icon: Icons.add_rounded, onPressed: onNew);
     final more = <Widget>[
-      if (wide && onMeetNow != null)
+      if (wide && onMeetNow != null && !meetFirst)
         ParentComponent(
           featureKey: kQuickMeetingFeatureKey,
           child: T2bHeroButton(label: 't2_sch_meet_now'.tr, icon: Icons.sensors_rounded, onTap: onMeetNow),
@@ -2280,14 +2376,26 @@ class T2bScheduleHero extends StatelessWidget {
           AppHeroStat(value: appNumber(invites), label: 't2_sch_stat_invites'.tr),
         ]),
         const SizedBox(height: AppSpace.md),
-        T2bHeroPills(
-          index: calendar ? 0 : 1,
-          onChanged: (i) => onTab(i == 0),
-          items: [
-            T2bPill('t2_sch_tab_cal'.tr, icon: Icons.calendar_month_outlined, key: 'cal.tab.calendar'),
-            T2bPill('t2_sch_tab_list'.tr, icon: Icons.groups_outlined, count: invites, key: 'cal.tab.list'),
-          ],
-        ),
+        // «القادمة» · «التقويم» · «الروابط» (D-2325); without the links the two tabs of before
+        if (onLinks == null)
+          T2bHeroPills(
+            index: calendar ? 0 : 1,
+            onChanged: (i) => onTab(i == 0),
+            items: [
+              T2bPill('t2_sch_tab_cal'.tr, icon: Icons.calendar_month_outlined, key: 'cal.tab.calendar'),
+              T2bPill('t2_sch_tab_list'.tr, icon: Icons.groups_outlined, count: invites, key: 'cal.tab.list'),
+            ],
+          )
+        else
+          T2bHeroPills(
+            index: linksOpen ? 2 : (calendar ? 1 : 0),
+            onChanged: (i) => i == 2 ? onLinks!() : onTab(i == 1),
+            items: [
+              T2bPill('sch_tab_upcoming'.tr, icon: Icons.groups_outlined, count: invites, key: 'cal.tab.list'),
+              T2bPill('t2_sch_tab_cal'.tr, icon: Icons.calendar_month_outlined, key: 'cal.tab.calendar'),
+              T2bPill('sch_tab_links'.tr, icon: Icons.link_rounded, key: 'cal.tab.links'),
+            ],
+          ),
       ]),
     );
   }
