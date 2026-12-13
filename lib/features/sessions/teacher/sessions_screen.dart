@@ -78,8 +78,8 @@ String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 /// The book's tile colour for a header figure (CP1): petrol-friendly accents, never the purple one.
 AppAccent _bookAccent(String? featureKey) => switch (featureKey) {
       'course_stats.students' => AppAccent.mint,
-      'course_stats.sessions' => AppAccent.pink,
-      'course_stats.duration' => AppAccent.sky,
+      'course_stats.sessions' => AppAccent.sky,
+      'course_stats.duration' => AppAccent.sun,
       'course_stats.price' => AppAccent.lime,
       _ => AppAccent.sun,
     };

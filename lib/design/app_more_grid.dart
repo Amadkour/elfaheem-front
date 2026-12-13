@@ -96,17 +96,17 @@ class AppMoreBox {
 
   static const Map<String, AppAccent> _byId = {
     'work': AppAccent.sky,
-    'talk': AppAccent.pink,
+    'talk': AppAccent.sun,
     'money': AppAccent.mint,
-    'prefs': AppAccent.sun,
-    'security': AppAccent.lime,
+    'prefs': AppAccent.lime,
+    'security': AppAccent.mint,
     'help': AppAccent.sky,
   };
 
-  static const List<AppAccent> _cycle = [AppAccent.sky, AppAccent.mint, AppAccent.sun, AppAccent.pink, AppAccent.lime];
+  static const List<AppAccent> _cycle = [AppAccent.sky, AppAccent.mint, AppAccent.sun, AppAccent.lime];
 
   /// The colour of the box [id] at [index] (D-2327): a known category id has its own colour in every role, anything
-  /// else cycles sky · mint · sun · pink · lime. Never grape.
+  /// else cycles sky · mint · sun · lime. Never grape or pink.
   static AppAccent accentFor(String? id, int index) => _byId[id] ?? _cycle[index.abs() % _cycle.length];
 }
 

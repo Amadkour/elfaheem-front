@@ -155,10 +155,10 @@ void main() {
   test('accentFor is fixed per id and never grape', () {
     expect(AppMoreBox.accentFor('work', 0), AppAccent.sky);
     expect(AppMoreBox.accentFor('work', 3), AppAccent.sky);
-    expect(AppMoreBox.accentFor('talk', 1), AppAccent.pink);
+    expect(AppMoreBox.accentFor('talk', 1), AppAccent.sun);
     expect(AppMoreBox.accentFor('money', 9), AppAccent.mint);
-    expect(AppMoreBox.accentFor('prefs', 2), AppAccent.sun);
-    expect(AppMoreBox.accentFor('security', 0), AppAccent.lime);
+    expect(AppMoreBox.accentFor('prefs', 2), AppAccent.lime);
+    expect(AppMoreBox.accentFor('security', 0), AppAccent.mint);
     expect(AppMoreBox.accentFor('help', 4), AppAccent.sky);
     expect(AppMoreBox.accentFor('other', 7), AppMoreBox.accentFor('other', 7));
     for (var i = 0; i < 12; i++) {
