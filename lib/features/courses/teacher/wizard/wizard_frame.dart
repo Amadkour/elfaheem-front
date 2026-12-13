@@ -1,7 +1,8 @@
 // features/courses/teacher/wizard/wizard_frame.dart — the frame around the course wizard's steps (Tea1Wizard.dc.html):
-// the labelled step pills of the wide hero (the phone keeps the "Step n of 7" band), the cover banner of the first
-// step, the side column (how a student sees the course, "Get your course ready") and the pinned footer (draft, back,
-// the one primary button). All take plain values; the screen owns the actions.
+// the four labelled step pills of the wide hero (the phone keeps the "Step n of 4" band), the cover banner of the first
+// step, the side column (how a student sees the course, "Get your course ready"), the home card with its price seal
+// (the price step) and the pinned footer (draft, back, the one primary button). All take plain values; the screen owns
+// the actions.
 library;
 
 import 'dart:typed_data';
@@ -12,16 +13,19 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/design/stu_home_tokens.dart' show StuHome;
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon;
+import 'package:flutter_education_app/features/courses/course_price_seal.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzBand;
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
 import 'package:flutter_education_app/features/exams/hub/tea_kit.dart' show TeaTag;
+import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency;
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
 /// Below this width the wizard is a phone page: the band instead of the pills, one column, the short footer.
 bool wizardIsPhone(BuildContext context) => MediaQuery.sizeOf(context).width < Breakpoints.mobile;
 
-/// The hero's foot: the seven labelled pills on a wide screen, the "Step n of 7" band with its bar on a phone.
+/// The hero's foot: the four labelled pills on a wide screen, the "Step n of 4" band with its bar on a phone.
 class WzHeroSteps extends StatelessWidget {
   const WzHeroSteps({super.key, required this.step, required this.onTap, this.allDone = false});
 
@@ -31,8 +35,8 @@ class WzHeroSteps extends StatelessWidget {
   /// Editing a course: every other step is already filled (ticked).
   final bool allDone;
 
-  /// The narrowest hero that takes the seven pills on one row, and the width of a pill beyond its word (in letters).
-  static const double _row = 1120;
+  /// The narrowest hero that takes the four pills on one row, and the width of a pill beyond its word (in letters).
+  static const double _row = 640;
   static const int _base = 8;
 
   @override
@@ -48,7 +52,7 @@ class WzHeroSteps extends StatelessWidget {
     return LayoutBuilder(
       key: const ValueKey('wizard.steps'),
       builder: (context, box) {
-        // one full row when the seven fit, as wide as their words; they wrap below that
+        // one full row when the four fit, as wide as their words; they wrap below that
         if (box.maxWidth < _row || MediaQuery.textScalerOf(context).scale(1) > 1) {
           return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [for (final s in CourseWizardStep.values) pill(s)]);
         }
@@ -492,6 +496,136 @@ class WzPreviewCard extends StatelessWidget {
   }
 }
 
+/// The course's card as the student home draws it ("Learning courses" / "Study subjects"): the subject's colour head
+/// with its two soft rings, the paper sign across its lower edge, the name and who teaches it; with [showSeal] the
+/// price seal (CoursePriceSeal) on the head's top-end corner, exactly as the home shows it.
+class WzHomeTicketPreview extends StatelessWidget {
+  /// The room under the head that the subject's paper sign takes (half of it hangs below the head's edge).
+  static const double _below = StuHome.ticketSeal / 2 + AppSpace.xs;
+
+  const WzHomeTicketPreview({
+    super.key,
+    required this.subjectKey,
+    required this.title,
+    required this.teacher,
+    required this.showSeal,
+    required this.amount,
+    required this.currency,
+    this.original,
+  });
+
+  final String subjectKey, title, teacher;
+  final bool showSeal;
+  final double amount;
+  final double? original;
+  final AppCurrency currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = c.kit.subject(subjectKey);
+    final tone = s.tone.color;
+    final deep = Color.alphaBlend(c.textDark.withValues(alpha: .24), tone);
+    final ink = appInkOnFill(context, tone);
+    final name = title.trim().isEmpty ? 't1_wz_untitled'.tr : title.trim();
+    const top = StuHome.ticketTop, sign = StuHome.ticketSeal;
+    final seal = CoursePriceSeal.diameterOf(compact: true);
+    Widget ring(double d, double a) => Container(width: d, height: d, decoration: BoxDecoration(shape: BoxShape.circle, color: ink.withValues(alpha: a)));
+    final radius = BorderRadius.circular(AppRadius.card);
+    return SizedBox(
+      key: const ValueKey('wizard.home_ticket'),
+      width: StuHome.ticketW,
+      child: Stack(clipBehavior: Clip.none, children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            boxShadow: AppShadow.card(context),
+          ),
+          child: Material(
+            color: c.cardBg,
+            shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider)),
+            clipBehavior: Clip.antiAlias,
+            child: ExcludeSemantics(
+              child: Stack(children: [
+                Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                  SizedBox(
+                    height: top,
+                    child: Stack(fit: StackFit.expand, clipBehavior: Clip.hardEdge, children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: AlignmentDirectional.topStart,
+                            end: AlignmentDirectional.bottomEnd,
+                            colors: [Color.alphaBlend(c.cardBg.withValues(alpha: .20), tone), tone, deep],
+                            stops: const [0, .5, 1],
+                          ),
+                        ),
+                      ),
+                      PositionedDirectional(end: -sign * .4, top: -sign * .6, child: ring(sign * 1.7, .12)),
+                      PositionedDirectional(end: sign * .9, bottom: -sign * .7, child: ring(sign * 1.2, .09)),
+                    ]),
+                  ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, _below, AppSpace.sm, AppSpace.sm),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: AppSpace.xs),
+                      Row(children: [
+                        Icon(Icons.person_outline_rounded, size: AppIconSize.xs, color: c.textMedium),
+                        const SizedBox(width: AppSpace.hair),
+                        Expanded(child: Text(teacher, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+                        const SizedBox(width: AppSpace.xs),
+                        Container(
+                          width: StuHome.posterArrow,
+                          height: StuHome.posterArrow,
+                          decoration: BoxDecoration(color: tone, shape: BoxShape.circle),
+                          child: Icon(Icons.chevron_right_rounded, size: AppIconSize.sm, color: ink),
+                        ),
+                      ]),
+                    ]),
+                  ),
+                ]),
+                // the subject's sign on a paper seal, across the head's lower edge
+                PositionedDirectional(
+                  top: top - sign / 2,
+                  start: AppSpace.sm,
+                  child: Container(
+                    width: sign,
+                    height: sign,
+                    padding: const EdgeInsets.all(AppSpace.hair),
+                    decoration: BoxDecoration(
+                      color: c.cardBg,
+                      shape: BoxShape.circle,
+                      boxShadow: AppShadow.card(context),
+                    ),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: s.tone.tint, shape: BoxShape.circle),
+                      child: Icon(courseSubjectIcon(subjectKey), size: AppIconSize.md, color: s.tone.ink),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        // the price seal on the head's top-end corner (it rides over the card's edge like a profile picture's badge)
+        PositionedDirectional(
+          top: -seal * .25,
+          end: -seal * .2,
+          child: AnimatedSwitcher(
+            duration: AppMotion.of(context).base,
+            switchInCurve: Curves.easeOutBack,
+            transitionBuilder: (child, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: child)),
+            child: showSeal
+                ? CoursePriceSeal(key: const ValueKey('wizard.home_seal'), amount: amount, original: original, currency: currency, compact: true)
+                : SizedBox(key: const ValueKey('wizard.home_seal.off'), width: seal, height: seal),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 /// A word on the preview's cover: live on its tint, the rest on a dark veil.
 class _CoverTag extends StatelessWidget {
   const _CoverTag({required this.label, this.icon, this.live = false});
@@ -628,18 +762,24 @@ class WzFoot extends StatelessWidget {
         Expanded(child: primary),
       ]);
     } else {
+      // the end group (back, hint, the primary) sits at the end and gives way before the row overflows
       row = Row(children: [
-        ?save,
-        const Spacer(),
-        if (back != null) ...[back!, const SizedBox(width: AppSpace.sm)],
-        if (hint != null && hint!.isNotEmpty) ...[
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: AppWidth.control / 2),
-            child: Text(hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-          ),
-          const SizedBox(width: AppSpace.sm),
-        ],
-        primary,
+        if (save != null) ...[save!, const SizedBox(width: AppSpace.sm)],
+        Expanded(
+          child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            if (back != null) ...[back!, const SizedBox(width: AppSpace.sm)],
+            if (hint != null && hint!.isNotEmpty) ...[
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: AppWidth.control / 2),
+                  child: Text(hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+            ],
+            Flexible(child: primary),
+          ]),
+        ),
       ]);
     }
     return Container(

@@ -1,0 +1,86 @@
+{
+ "th_wz_s_basics": {
+  "en": "Type and basics",
+  "ar": "النوع والأساسيات"
+ },
+ "th_wz_s_price": {
+  "en": "Price",
+  "ar": "السعر"
+ },
+ "th_wz_hero_sub": {
+  "en": "Four short steps. You can save a draft any time and come back to finish.",
+  "ar": "أربع خطوات قصيرة، ويمكنك حفظ مسودة في أي وقت والعودة لإكمالها."
+ },
+ "th_wz_kind_q": {
+  "en": "What are you adding?",
+  "ar": "ماذا تضيف؟"
+ },
+ "th_wz_kind_course": {
+  "en": "Course",
+  "ar": "دورة"
+ },
+ "th_wz_kind_course_sub": {
+  "en": "A skill or topic for any learner; listed under “Courses”.",
+  "ar": "مهارة أو موضوع لأي متعلّم، وتظهر في «الدورات»."
+ },
+ "th_wz_kind_subject": {
+  "en": "Study subject",
+  "ar": "مادة دراسية"
+ },
+ "th_wz_kind_subject_sub": {
+  "en": "Serves a stage and grade; students find it under “Study subjects”.",
+  "ar": "تخدم مرحلة وصفًّا دراسيًّا، ويجدها الطلاب في «المواد الدراسية»."
+ },
+ "th_wz_kind_quran": {
+  "en": "Quran program",
+  "ar": "برنامج تحفيظ قرآن"
+ },
+ "th_wz_kind_quran_sub": {
+  "en": "Listed under the Quran teachers, with its booking rules.",
+  "ar": "يظهر في قائمة معلّمي القرآن، وتنطبق عليه قواعد الحجز."
+ },
+ "th_wz_kind_locked": {
+  "en": "The course has students: it cannot change to or from a Quran program.",
+  "ar": "للدورة طلاب مسجّلون، فلا يمكن تحويلها إلى برنامج قرآن أو منه."
+ },
+ "th_wz_home_title": {
+  "en": "On the home page",
+  "ar": "في الصفحة الرئيسية"
+ },
+ "th_wz_home_switch": {
+  "en": "Show the price on the home page",
+  "ar": "إظهار السعر في الصفحة الرئيسية"
+ },
+ "th_wz_home_switch_sub": {
+  "en": "The price sits in a seal on the course's card in the students' home. The course page always shows it.",
+  "ar": "يظهر السعر في ختم على بطاقة الدورة في الصفحة الرئيسية للطلاب، أما صفحة الدورة فتعرضه دائمًا."
+ },
+ "th_wz_home_preview": {
+  "en": "How the card looks to a student",
+  "ar": "هكذا تبدو البطاقة للطالب"
+ },
+ "th_wz_home_on": {
+  "en": "The seal carries what the student pays, with the price before the discount above it when there is one.",
+  "ar": "يحمل الختم ما يدفعه الطالب، وفوقه السعر قبل الخصم إن وُجد."
+ },
+ "th_wz_home_on_free": {
+  "en": "No price entered: the seal says “Free”.",
+  "ar": "لم تُدخل سعرًا، فيقول الختم «مجاني»."
+ },
+ "th_wz_home_off": {
+  "en": "The card shows no price; the student sees it on the course page.",
+  "ar": "تظهر البطاقة بلا سعر، ويراه الطالب في صفحة الدورة."
+ },
+ "th_wz_on_home_short": {
+  "en": "shown on the home page",
+  "ar": "يظهر في الصفحة الرئيسية"
+ },
+ "th_wz_more": {
+  "en": "More options",
+  "ar": "خيارات إضافية"
+ },
+ "th_wz_more_hint": {
+  "en": "Privacy, weekly times and extras. Leave them for now and come back any time.",
+  "ar": "الخصوصية والمواعيد والإضافات؛ يمكنك تركها الآن والعودة إليها متى شئت."
+ }
+}

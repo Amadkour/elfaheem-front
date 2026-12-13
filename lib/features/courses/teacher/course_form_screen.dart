@@ -112,6 +112,8 @@ class _CourseFormInnerState extends State<_CourseFormInner>
       } else {
         await p.initCreate(context, programKind: widget.programKind);
       }
+      // the Quran program is a kind on the first step only when the Quran hub opened the form, or the course is one
+      _draft.quranOffered = widget.programKind == 'quran' || p.programKind == 'quran';
       _draft.address.text = p.address;
       _draft.address.addListener(() => p.setAddress(_draft.address.text));
       _fadeCtrl.forward();
@@ -142,6 +144,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     final issue = wizardFirstIssue(_draft, formProvider);
     if (issue != null) {
       if (issue == CourseWizardStep.audience) formProvider.markAudienceMissing();
+      _openMoreIssue(issue);
       final text = wizardStepIssue(issue, _draft, formProvider)!;
       setState(() => _step = issue);
       WidgetsBinding.instance.addPostFrameCallback((_) => _formKey.currentState?.validate());
@@ -176,6 +179,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
         discountPercentage == null &&
             (d.removeDiscount || (widget.course!.discountPercentage ?? 0) > 0),
         logoFile: d.logoFile,
+        showPriceHome: d.showPriceHome,
       );
     } else {
       result = await formProvider.submitCreate(
@@ -198,6 +202,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
             : null,
         certificateTemplateFile: d.certTemplateFile,
         publish: publish,
+        showPriceHome: d.showPriceHome,
       );
     }
 
@@ -385,6 +390,14 @@ class _CourseFormInnerState extends State<_CourseFormInner>
 
   // ── Moving between steps ───────────────────────────────────────────────────
 
+  /// The review's rule is its folded cards': open the one that stops the save, so its field shows the reason.
+  void _openMoreIssue(CourseWizardStep s) {
+    if (s != CourseWizardStep.review) return;
+    for (final m in WizardMore.values) {
+      if (wizardMoreIssue(m, _draft) != null) _draft.openMore.add(m);
+    }
+  }
+
   /// The step's fields and rule: shows the field errors on the visible step.
   bool _stepOk(CourseWizardStep s) {
     final p = context.read<CourseFormProvider>();
@@ -392,6 +405,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     final issue = wizardStepIssue(s, _draft, p);
     if (issue != null) {
       if (s == CourseWizardStep.audience) p.markAudienceMissing();
+      _openMoreIssue(s);
       if (s != _step || fieldsOk) _showSnack(issue, context.colors.danger);
     }
     return fieldsOk && issue == null;
@@ -456,7 +470,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
         onCourses: () => Navigator.pop(context),
       ),
       title: _isEdit ? 't1_wz_hero_edit'.tr : 't1_wz_hero_new'.tr,
-      subtitle: _isEdit ? 't1_wz_hero_sub_edit2'.tr : 't1_wz_hero_sub'.tr,
+      subtitle: _isEdit ? 't1_wz_hero_sub_edit2'.tr : 'th_wz_hero_sub'.tr,
       trailing: _isEdit
           ? AppStatusBadge(
               key: const ValueKey('wizard.status_tag'),

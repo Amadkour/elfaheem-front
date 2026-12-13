@@ -409,10 +409,10 @@ class WzSlotRow extends StatelessWidget {
 
 /// A review row: the step's glyph, its name, what was entered, and "Edit".
 class WzSummaryRow extends StatelessWidget {
-  const WzSummaryRow({super.key, required this.step, required this.text, required this.onEdit, this.ok});
+  const WzSummaryRow({super.key, required this.icon, required this.label, required this.text, required this.onEdit, this.ok});
 
-  final CourseWizardStep step;
-  final String text;
+  final IconData icon;
+  final String label, text;
   final VoidCallback onEdit;
 
   /// null: no mark; false: the step still needs something.
@@ -424,7 +424,7 @@ class WzSummaryRow extends StatelessWidget {
     final radius = BorderRadius.circular(AppRadius.tile);
     return Semantics(
       button: true,
-      label: '${step.label}: $text. ${'t1_wz_edit'.tr}',
+      label: '$label: $text. ${'t1_wz_edit'.tr}',
       excludeSemantics: true,
       child: Material(
         color: c.cardBg,
@@ -435,11 +435,11 @@ class WzSummaryRow extends StatelessWidget {
           child: Padding(
             padding: AppSpace.card,
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AppIconBox(icon: step.icon),
+              AppIconBox(icon: icon),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(step.label, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+                  Text(label, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: AppSpace.xxs),
                   Text(text, maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
                 ]),
@@ -450,6 +450,162 @@ class WzSummaryRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// One kind of program on the first step (a course, a study subject, a Quran program): a large card with its sign in
+/// a disc, the name and one line; the chosen one on the area gradient disc with a tick at the end. [onTap] null: the
+/// kind is closed (a course with students cannot become or stop being a Quran program).
+class WzKindCard extends StatelessWidget {
+  const WzKindCard({super.key, required this.icon, required this.title, required this.subtitle, required this.selected, this.onTap});
+
+  final IconData icon;
+  final String title, subtitle;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  /// The sign's disc.
+  static const double disc = AppSpace.xxl;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final radius = BorderRadius.circular(AppRadius.tile);
+    final sign = AnimatedContainer(
+      duration: AppMotion.of(context).fast,
+      width: disc,
+      height: disc,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected ? null : set.tint,
+        gradient: selected ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [set.a, set.b]) : null,
+      ),
+      child: Icon(icon, size: AppIconSize.lg, color: selected ? c.onHero : set.ink),
+    );
+    final body = Padding(
+      padding: AppSpace.card,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          sign,
+          const Spacer(),
+          AnimatedSwitcher(
+            duration: AppMotion.of(context).fast,
+            child: Icon(
+              selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+              key: ValueKey(selected),
+              size: AppIconSize.lg,
+              color: selected ? set.a : c.kit.line,
+            ),
+          ),
+        ]),
+        const SizedBox(height: AppSpace.sm),
+        Text(title, style: AppType.section(context).copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: AppSpace.xxs),
+        Text(subtitle, style: AppType.meta(context)),
+      ]),
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: onTap != null,
+      inMutuallyExclusiveGroup: true,
+      child: Opacity(
+        opacity: onTap == null && !selected ? .5 : 1,
+        child: AnimatedContainer(
+          duration: AppMotion.of(context).fast,
+          decoration: wzChoice(context, selected),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(borderRadius: radius, onTap: onTap, child: body),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A folded card of the review's "More options": its glyph, name and what it holds; a tap opens [child] under it.
+/// [warn]: something in it stops the save (the head says so in the warning tone).
+class WzFold extends StatelessWidget {
+  const WzFold({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.summary,
+    required this.open,
+    required this.onToggle,
+    required this.child,
+    this.warn = false,
+  });
+
+  final IconData icon;
+  final String title, summary;
+  final bool open, warn;
+  final VoidCallback onToggle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final motion = AppMotion.of(context);
+    final radius = BorderRadius.circular(AppRadius.tile);
+    final edge = warn ? c.kit.warn.color.withValues(alpha: .6) : (open ? AppAreaScope.of(context).a.withValues(alpha: .45) : c.kit.line);
+    return Material(
+      color: c.cardBg,
+      shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: edge, width: AppBorder.strong)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Semantics(
+          button: true,
+          expanded: open,
+          label: '$title: $summary',
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: onToggle,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppTouch.min),
+              child: Padding(
+                padding: AppSpace.card,
+                child: Row(children: [
+                  AppIconBox(icon: icon, tone: warn ? c.kit.warn : null),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(title, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: AppSpace.xxs),
+                      Text(summary, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                    ]),
+                  ),
+                  const SizedBox(width: AppSpace.xs),
+                  AnimatedRotation(
+                    turns: open ? .5 : 0,
+                    duration: motion.base,
+                    curve: Curves.easeOutCubic,
+                    child: Icon(Icons.expand_more_rounded, size: AppIconSize.lg, color: c.textMedium),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+        // the body unrolls from under the head (a size transition, so a parent that measures twice stays calm)
+        AnimatedSwitcher(
+          duration: motion.base,
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, a) => SizeTransition(sizeFactor: a, axisAlignment: -1, child: FadeTransition(opacity: a, child: child)),
+          child: open
+              ? Container(
+                  key: const ValueKey('open'),
+                  decoration: BoxDecoration(border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+                  padding: AppSpace.card,
+                  child: child,
+                )
+              : const SizedBox(key: ValueKey('closed'), width: double.infinity),
+        ),
+      ]),
     );
   }
 }

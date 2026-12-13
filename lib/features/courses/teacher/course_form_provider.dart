@@ -690,6 +690,7 @@ class CourseFormProvider extends BaseProvider {
     String? certificateTemplateTitle,
     XFile? certificateTemplateFile,
     bool publish = false,
+    bool? showPriceHome, // `show_price_home` (server 0229): the price on the student home's card
   }) async {
     final result = await run(
           () => _api.post(
@@ -705,6 +706,7 @@ class CourseFormProvider extends BaseProvider {
       'is_private': isPrivate,
       if (isPrivate && (accessCode ?? '').trim().isNotEmpty)
       'access_code': accessCode!.trim(),
+      'show_price_home': ?showPriceHome,
       'fees': fees,
       'price_monthly': ?priceMonthly,
       'price_six_months': ?priceSixMonths,
@@ -793,6 +795,7 @@ class CourseFormProvider extends BaseProvider {
         double? discountPercentage,
         bool clearDiscount = false,
         int? discountDays,
+        bool? showPriceHome,
       }) async {
     final patchResult = await run(
           () => _api.put(
@@ -807,6 +810,7 @@ class CourseFormProvider extends BaseProvider {
       'is_private': isPrivate,
       if (isPrivate && (accessCode ?? '').trim().isNotEmpty)
       'access_code': accessCode!.trim(),
+      'show_price_home': ?showPriceHome,
       'fees': ?fees,
       'price_monthly': priceMonthly,
       'price_six_months': priceSixMonths,

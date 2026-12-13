@@ -105,13 +105,13 @@ Future<void> t1WizardSetUp(FakeApi api) async {
 }
 
 /// The form (create when [course] is null) with the providers it reads.
-Widget t1WizardForm({TeacherCourse? course, MyAuthProvider? auth}) => MultiProvider(
+Widget t1WizardForm({TeacherCourse? course, MyAuthProvider? auth, String programKind = 'course'}) => MultiProvider(
       providers: [
         if (auth != null) ChangeNotifierProvider<MyAuthProvider>.value(value: auth),
         ChangeNotifierProvider<TeacherCoursesProvider>(create: (_) => TeacherCoursesProvider()),
         ChangeNotifierProvider<CategoriesProvider>(create: (_) => CategoriesProvider(api: ApiClient())),
       ],
-      child: CourseFormScreen(course: course),
+      child: CourseFormScreen(course: course, programKind: programKind),
     );
 
 /// Wraps [child] in the theme scope for the review renders.
