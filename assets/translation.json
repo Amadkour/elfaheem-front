@@ -31729,6 +31729,8 @@
   "th2_needs_chip_a11y": {"en": "Needs your attention, {n}", "ar": "يحتاج انتباهك، {n}"},
   "th2_today_chip_a11y": {"en": "Today's schedule, {n}", "ar": "جدول اليوم، {n}"},
   "th2_today_live_now": {"en": "A class is live now", "ar": "حصة تُبث الآن"},
+  "th2_money_title": {"en": "Payment requests", "ar": "طلبات الدفع"},
+  "th2_money_chip_a11y": {"en": "Payment requests, {n}", "ar": "طلبات الدفع، {n}"},
   "sx_where": {"en": "Where should the video go?", "ar": "أين يذهب الفيديو؟"},
   "sx_module": {"en": "A new video in the module", "ar": "فيديو جديد في الموديول"},
   "sx_module_hint": {"en": "Added as its own video; the original stays as it is.", "ar": "يُضاف فيديو مستقلاً، ويبقى الأصل كما هو."},

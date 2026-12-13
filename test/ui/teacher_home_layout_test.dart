@@ -1,14 +1,16 @@
 // The instructor home body (Track B.5) at 320x640 and 1400x900, Arabic + English, textScaler 1.3:
 // full (dashboard + the /me/home block), older server (no /me/home block), empty, loading, error.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
 import 'package:flutter_education_app/features/messaging/inbox/unified_inbox.dart' show InboxEntry;
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Columns;
 import 'package:flutter_education_app/features/courses/teacher/component/teacher_stats.dart';
 import 'package:flutter_education_app/features/home/teacher/go_live_sheet.dart' show GoLiveButton;
 import 'package:flutter_education_app/features/home/teacher/home_screen.dart';
 import 'package:flutter_education_app/features/home/teacher/t1_home_parts.dart' show T1FirstSteps, T1Figure;
-import 'package:flutter_education_app/features/home/teacher/t1_home_cards.dart' show T1FigureCard;
+import 'package:flutter_education_app/features/home/teacher/t1_home_cards.dart' show T1FigureCard, T1MoneyCard;
 import 'package:flutter_education_app/features/home/teacher/teacher_home_extra.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/features/home/teacher/schedules/schedules_screen.dart';
@@ -109,13 +111,12 @@ void main() {
           onOpenCourseId: (_) {},
           onNewCourse: () {},
           onOpenEarnings: () {},
-          onOpenInbox: () {},
           showFeeds: false,
           greeting: greeting,
         ),
       );
 
-  testWidgets('full: four hero figures, five needs-you tiles, agenda, live queue, course summary + sparkline, inbox preview', (tester) async {
+  testWidgets('full: four hero figures, five needs-you tiles, agenda, live queue, course summary + sparkline; no inbox, one column (D-2323)', (tester) async {
     await expectNoLayoutErrors(
       tester,
       () => body(
@@ -128,8 +129,46 @@ void main() {
     await expectNoLayoutErrors(tester, () => body(courses: courses.take(2).toList()));
     await tester.pumpWidget(layoutHost(body(extra: extra, schedule: [session(1, '08:00', '09:30')])));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byType(InboxEntry), findsOneWidget);
+    // the inbox left the home (the bell opens it) and the body is one column at every width
+    expect(find.byType(InboxEntry), findsNothing);
+    expect(find.byType(T2Columns), findsNothing);
     expect(find.byType(TeacherHomeBody), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('payment requests (D-2323): a hero chip, not a card; switched off → the money card is back', (tester) async {
+    final x = TeacherHomeExtra.fromJson({
+      'earnings': {'month': 10, 'pending_payout': 2500},
+      'pending_transfers': {'count': 3, 'sum': 980.5, 'currency': 'EGP', 'names': ['أحمد', 'Sara']},
+    });
+    Widget money() => SingleChildScrollView(
+          child: TeacherHomeBody(
+            loading: false,
+            stats: const TeacherStats(totalStudents: 1, totalCourses: 1, overallRating: 4),
+            schedule: const [],
+            pending: const {},
+            courses: courses,
+            extra: x,
+            onTab: (_) {},
+            onOpenCourse: (_) {},
+            onOpenCourseId: (_) {},
+            onNewCourse: () {},
+            onOpenEarnings: () {},
+            onOpenTransfers: () {},
+            showFeeds: false,
+          ),
+        );
+    await expectNoLayoutErrors(tester, money);
+    await tester.pumpWidget(layoutHost(money()));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const ValueKey('teacher_home.peek.money')), findsOneWidget);
+    expect(find.byType(T1MoneyCard), findsNothing);
+    AppConfig.disableList = ['teacher_home.hero_chips'];
+    await tester.pumpWidget(layoutHost(money()));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const ValueKey('teacher_home.peek.money')), findsNothing);
+    expect(find.byType(T1MoneyCard), findsOneWidget);
+    AppConfig.disableList = [];
     await tester.pumpWidget(const SizedBox());
   });
 
