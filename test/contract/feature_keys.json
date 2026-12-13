@@ -200,6 +200,7 @@
  "exam.deliver_email",
  "exam.essay_run",
  "exam.google_forms_import",
+ "exam.grade_cam",
  "exam.grade_review",
  "exam.hub",
  "exam.identifiers",
