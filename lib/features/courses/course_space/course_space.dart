@@ -174,6 +174,7 @@ class CourseSpaceHeroData {
     this.tone = AppBlockTone.identity,
     this.cta,
     this.coverImage,
+    this.seal,
   });
 
   final String title;
@@ -200,6 +201,10 @@ class CourseSpaceHeroData {
 
   /// A cover already in hand (a picture just picked, a test image); else [imageUrl].
   final ImageProvider? coverImage;
+
+  /// The price seal on the cover's top-end corner (D-2311): a visitor to a course whose teacher turned the price on.
+  /// When set the call to action and the phone bar leave the price out, so it shows once.
+  final Widget? seal;
 }
 
 /// One entry of the quick actions (course profile · attendance · students · schedule · support …).

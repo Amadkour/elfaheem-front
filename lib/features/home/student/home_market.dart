@@ -29,6 +29,8 @@ import 'package:flutter_education_app/features/courses/category/categories_provi
 import 'package:flutter_education_app/features/courses/category/subject_tiles.dart' show subjectNameIcon, subjectToneKeys;
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf, courseToneKeyOf;
 import 'package:flutter_education_app/features/home/student/home_provider.dart' show InstructorData;
+import 'package:flutter_education_app/features/courses/course_price_seal.dart';
+import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency;
 
 /// A section's head: the title. No "show all" link: a row's way to everything is its last item, a dashed ghost of
 /// its own cards (_GhostFrame).
@@ -615,11 +617,39 @@ class _FigurePainter extends CustomPainter {
 //  Explore other courses
 // ════════════════════════════════════════════════════════════════════════════
 
-/// One course of "Explore other courses" (plain values). No price: the home shows none, the course's page does.
+/// One course of "Explore other courses" (plain values). The price is drawn (as a seal) only when the teacher turned it
+/// on (D-2311, [price] non-null); otherwise the home shows none and the course's page does.
 class HomeExploreItem {
-  const HomeExploreItem({required this.name, this.teacher = '', this.lessons = 0});
+  const HomeExploreItem({required this.name, this.teacher = '', this.lessons = 0, this.price});
   final String name, teacher;
   final int lessons;
+  final HomeCardPrice? price;
+}
+
+/// The price a home card shows as a seal (D-2311): set only for a course whose teacher turned the price on.
+class HomeCardPrice {
+  const HomeCardPrice({required this.amount, required this.currency, this.original});
+
+  /// From /me/home's `price` {amount, original, currency, free}; null when absent.
+  static HomeCardPrice? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final a = j['amount'];
+    if (a is! num) return null;
+    final o = j['original'];
+    final code = '${j['currency'] ?? ''}'.toUpperCase();
+    final currency = AppCurrency.values.firstWhere((x) => x.name.toUpperCase() == code, orElse: () => AppCurrency.egp);
+    return HomeCardPrice(
+      amount: j['free'] == true ? 0 : a.toDouble(),
+      currency: currency,
+      original: o is num ? o.toDouble() : null,
+    );
+  }
+
+  final double amount;
+  final double? original;
+  final AppCurrency currency;
+
+  Widget seal() => CoursePriceSeal(amount: amount, currency: currency, original: original, compact: true);
 }
 
 class HomeExploreGrid extends StatelessWidget {
@@ -749,6 +779,14 @@ class _CourseTicket extends StatelessWidget {
                       ),
                     ),
                   ]),
+                  // the price, when the teacher turned it on (D-2311): the mirror of the subject's sign, across the
+                  // head's lower edge on the end side
+                  if (course.price != null)
+                    PositionedDirectional(
+                      top: StuHome.ticketTop - CoursePriceSeal.diameterOf(compact: true) / 2,
+                      end: AppSpace.sm,
+                      child: course.price!.seal(),
+                    ),
                   // the subject's sign on a paper seal, across the head's lower edge
                   PositionedDirectional(
                     top: StuHome.ticketTop - seal / 2,
@@ -1275,7 +1313,11 @@ class HomeLevelSubject {
     this.mine = false,
     this.progress,
     this.saved = false,
+    this.price,
   });
+
+  /// Drawn as a seal on the card's top-end corner; null unless the teacher turned the price on (D-2311).
+  final HomeCardPrice? price;
 
   /// The course's id (the card opens its page).
   final int id;
@@ -1324,6 +1366,7 @@ class HomeLevels {
         mine: mine,
         progress: mine && p is num ? p.toDouble().clamp(0, 100).toDouble() : null,
         saved: x['saved'] == true,
+        price: mine ? null : HomeCardPrice.fromJson(x['price']),
       );
     }
 
@@ -1506,6 +1549,8 @@ class _LevelCard extends StatelessWidget {
                       ],
                     ]),
                   ),
+                  if (subject.price != null && !AppConfig.disableList.contains('course.price_on_home'))
+                    PositionedDirectional(top: ahead ? AppSpace.lg : AppSpace.xs, end: AppSpace.xs, child: subject.price!.seal()),
                   if (ahead)
                     PositionedDirectional(
                       top: 0,

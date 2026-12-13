@@ -24,6 +24,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/courses/course_price_tag.dart';
+import 'package:flutter_education_app/features/courses/course_price_seal.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/courses/student/details/growth_tr.dart';
@@ -149,6 +150,21 @@ class CourseIncludedList extends StatelessWidget {
   }
 }
 
+/// D-2311: the price rides on the cover as a round seal (and leaves the call to action and the phone bar, so it shows
+/// once) for a visitor to a course whose teacher turned "show the price" on, when the page has a cover to carry it.
+bool courseShowsSeal(CourseModel c, {bool archived = false}) =>
+    c.showPriceHome &&
+    !c.isEnrolled &&
+    !archived &&
+    c.imageUrl.isNotEmpty &&
+    !AppConfig.disableList.contains('course.price_on_home');
+
+Widget courseSeal(CourseModel c) => CoursePriceSeal(
+  amount: c.finalPrice ?? c.price,
+  currency: c.currency,
+  original: (c.discountActive ?? false) ? c.price : null,
+);
+
 /// The hero's call to action for a visitor (a student not enrolled, a guest), D-941: the price beside Enroll (or
 /// Renew, with the plan's end under it), the payment status above them; a payment under review or a cancelled plan
 /// shows its note instead of the button.
@@ -156,12 +172,12 @@ class CourseIncludedList extends StatelessWidget {
 /// [refusal] = the server would refuse this student's booking (a Quran program's gender rule, D-1347): the price
 /// stays, the button gives way to that bilingual reason.
 CourseSpaceCta courseBuyCta(CourseModel course,
-    {required VoidCallback onEnroll, Widget? status, VoidCallback? onSupport, String? refusal}) {
+    {required VoidCallback onEnroll, Widget? status, VoidCallback? onSupport, String? refusal, bool withPrice = true}) {
   final mode = enrollBarMode(enrolled: course.isEnrolled, access: course.access);
   if (mode == EnrollBarMode.hidden) return const CourseSpaceCta();
   if (refusal != null && (mode == EnrollBarMode.subscribe || mode == EnrollBarMode.renew)) {
     return CourseSpaceCta(
-      price: CoursePriceBlock(course: course),
+      price: withPrice ? CoursePriceBlock(course: course) : null,
       note: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -184,7 +200,7 @@ CourseSpaceCta courseBuyCta(CourseModel course,
   final free = (course.finalPrice ?? 0) == 0;
   final renew = mode == EnrollBarMode.renew;
   return CourseSpaceCta(
-    price: CoursePriceBlock(course: course),
+    price: withPrice ? CoursePriceBlock(course: course) : null,
     note: status,
     primary: CourseSpaceButton(
       label: renew
@@ -376,13 +392,16 @@ class CourseBookingRefusal extends StatelessWidget {
 
 /// Phones: the sticky price + enroll bar (the caller hides it once enrolled). [refusal]: see [courseBuyCta].
 class CourseBuyBar extends StatelessWidget {
-  const CourseBuyBar({super.key, required this.course, required this.onEnroll, this.status, this.onSupport, this.refusal});
+  const CourseBuyBar({super.key, required this.course, required this.onEnroll, this.status, this.onSupport, this.refusal, this.withPrice = true});
 
   final CourseModel course;
   final VoidCallback onEnroll;
   final VoidCallback? onSupport;
   final Widget? status;
   final String? refusal;
+
+  /// false: the price rides on the cover as the seal (D-2311), so the bar carries Enroll alone.
+  final bool withPrice;
 
   @override
   Widget build(BuildContext context) {
@@ -412,8 +431,10 @@ class CourseBuyBar extends StatelessWidget {
               enrollBarMode(enrolled: course.isEnrolled, access: course.access) == EnrollBarMode.renew)
             Row(
               children: [
-                Expanded(flex: 5, child: CoursePriceBlock(course: course, compact: true)),
-                const SizedBox(width: AppSpace.md),
+                if (withPrice) ...[
+                  Expanded(flex: 5, child: CoursePriceBlock(course: course, compact: true)),
+                  const SizedBox(width: AppSpace.md),
+                ],
                 Expanded(flex: 6, child: _renewOrEnrollButton(course, onEnroll)),
               ],
             )

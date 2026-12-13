@@ -33,7 +33,7 @@ class CoursePriceSeal extends StatelessWidget {
   /// The smaller medallion for a card on the home; the hero uses the large one.
   final bool compact;
 
-  static double diameterOf({required bool compact}) => compact ? AppSpace.xxl + AppSpace.xxs : AppSpace.xxl + AppSpace.md;
+  static double diameterOf({required bool compact}) => compact ? AppSpace.xxl + AppSpace.xs : AppSpace.xxl + AppSpace.lg;
 
   bool get _free => amount <= 0;
   bool get _discounted => !_free && original != null && original! > amount;
@@ -51,12 +51,12 @@ class CoursePriceSeal extends StatelessWidget {
     final c = context.colors;
     final d = diameterOf(compact: compact);
     final ring = c.kit.warm;
-    final style = appText(compact ? 13 : 15, w: FontWeight.w800, c: c.textDark, h: 1.05);
-    final old = appText(compact ? 9 : 10.5, w: FontWeight.w500, c: c.textMedium, h: 1).copyWith(
+    final style = appText(compact ? 14 : 17, w: FontWeight.w800, c: c.textDark, h: 1.05);
+    final old = appText(compact ? 10 : 11.5, w: FontWeight.w500, c: c.textMedium, h: 1).copyWith(
       decoration: TextDecoration.lineThrough,
       decorationColor: c.textMedium,
     );
-    final inner = d - AppBorder.line * 2 - AppSpace.xxs * 2;
+    final inner = d - AppBorder.strong * 2 - AppSpace.xxs * 2;
     return Semantics(
       label: semanticLabel(),
       child: ExcludeSemantics(
@@ -71,7 +71,7 @@ class CoursePriceSeal extends StatelessWidget {
               BoxShadow(color: c.textDark.withValues(alpha: .08), offset: const Offset(0, 1), blurRadius: 2),
             ],
           ),
-          padding: const EdgeInsets.all(AppBorder.line),
+          padding: const EdgeInsets.all(AppBorder.strong),
           child: DecoratedBox(
             // the paper face, a fine inner line of the ring colour inside it (the profile-picture look)
             decoration: BoxDecoration(
