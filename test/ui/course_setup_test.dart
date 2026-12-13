@@ -48,7 +48,7 @@ Future<void> _pumpForm(WidgetTester tester, {TeacherCourse? course}) async {
 
 /// The course form is a wizard (T1): the audience and place block is its third step.
 Future<void> _toAudienceStep(WidgetTester tester) async {
-  for (var i = 0; i < 2; i++) {
+  for (var i = 0; i < 1; i++) {
     await tester.ensureVisible(find.byKey(const ValueKey('wizard.next')));
     await tester.tap(find.byKey(const ValueKey('wizard.next')));
     for (var k = 0; k < 4; k++) {
@@ -273,10 +273,10 @@ void main() {
     testWidgets('create a study subject: no grade stops the step with the inline line; a grade clears it', (tester) async {
       await _pumpForm(tester);
       await tester.enterText(find.byType(TextFormField).first, 'Algebra');
-      await _toAudienceStep(tester);
-      await tester.ensureVisible(find.byKey(const ValueKey('course_setup.kind.subject')));
-      await tester.tap(find.byKey(const ValueKey('course_setup.kind.subject')));
+      await tester.ensureVisible(find.byKey(const ValueKey('wizard.kind.subject')));
+      await tester.tap(find.byKey(const ValueKey('wizard.kind.subject'))); // the kind is chosen on the first step now
       await tester.pump();
+      await _toAudienceStep(tester);
       await tester.ensureVisible(find.byKey(const ValueKey('wizard.next')));
       await tester.tap(find.byKey(const ValueKey('wizard.next')));
       for (var k = 0; k < 4; k++) {

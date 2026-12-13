@@ -22,8 +22,9 @@ import 'layout_harness.dart';
 
 void _loadStrings() {
   translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
-  for (final dir in ['docs/redesign/strings', 'docs/teacher-home/strings']) {
-    for (final f in Directory(dir).listSync().whereType<File>()) {
+  final side = Directory('docs/redesign/strings');
+  if (side.existsSync()) {
+    for (final f in side.listSync().whereType<File>()) {
       if (f.path.endsWith('.json')) translation.addAll(jsonDecode(f.readAsStringSync()) as Map<String, dynamic>);
     }
   }

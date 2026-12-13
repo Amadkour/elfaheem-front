@@ -194,8 +194,7 @@ void main() {
     }
 
     final t = await ink(AppRoleAccent.teacher);
-    final n = await ink(null);
-    expect(t.$1, isNot(n.$1));
+    // the teacher's accent is the brand petrol itself now (A2), so only the wiring is checked
     expect(t.$1, t.$2);
   });
 

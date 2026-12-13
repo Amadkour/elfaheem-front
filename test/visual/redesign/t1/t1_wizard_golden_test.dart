@@ -36,9 +36,6 @@ void main() {
   late MyAuthProvider auth;
   setUp(() async {
     storage = await kitGoldenSetUp();
-    for (final f in Directory('docs/teacher-home/strings').listSync().whereType<File>()) {
-      if (f.path.endsWith('.json')) translation.addAll(jsonDecode(f.readAsStringSync()) as Map<String, dynamic>);
-    }
     await storage.saveUser({'id': 7, 'name': 'أ. كريم منصور', 'gmail': 'teacher@example.test', 'role': 'teacher'});
     auth = MyAuthProvider(storage: storage)..loadCachedUser();
   });
