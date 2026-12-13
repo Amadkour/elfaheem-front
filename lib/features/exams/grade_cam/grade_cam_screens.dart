@@ -322,10 +322,18 @@ class _GcCameraViewState extends State<GcCameraView> {
       onOpenLast: last == null || widget.onOpenCover == null ? null : () => widget.onOpenCover!(last.id),
       onExit: widget.onExit,
     );
-    if (!waiting) return chrome;
+    if (!waiting && !c.readerUnavailable) return chrome;
     return Stack(fit: StackFit.expand, children: [
       chrome,
-      SafeArea(child: Align(alignment: Alignment.topCenter, child: Padding(padding: const EdgeInsets.only(top: AppTouch.min + AppTouch.min + AppSpace.md), child: GcWaitingBar(onTap: _reopen)))),
+      if (c.readerUnavailable)
+        SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppTouch.min + AppTouch.min + AppSpace.md, AppSpace.md, 0), child: const GcReaderNotice()),
+          ),
+        ),
+      if (waiting)
+        SafeArea(child: Align(alignment: Alignment.topCenter, child: Padding(padding: const EdgeInsets.only(top: AppTouch.min * 3 + AppSpace.lg), child: GcWaitingBar(onTap: _reopen)))),
     ]);
   }
 }

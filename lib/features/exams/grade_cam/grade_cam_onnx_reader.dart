@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:onnxruntime/onnxruntime.dart';
 
@@ -82,7 +83,12 @@ class OnnxGcCellReader implements GcCellReader {
   Future<void>? _loading;
 
   /// False once the models could not be loaded: every cover then goes to a person.
+  @override
   bool get available => !_failed && (_worker != null || _inline != null);
+
+  @override
+  String? get unavailableReason => _reason;
+  String? _reason;
 
   @override
   Future<void> load() => _loading ??= _load();
@@ -107,8 +113,10 @@ class OnnxGcCellReader implements GcCellReader {
         _isolate = null;
       }
       _inline = _GcSessions(cell, seat);
-    } catch (_) {
+    } catch (e) {
       _failed = true;
+      _reason = e.toString();
+      debugPrint('Grade Cam: the number reader is unavailable on this device ($e)');
     }
   }
 

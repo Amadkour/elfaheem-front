@@ -63,6 +63,18 @@ void main() {
     await expectNoLayoutErrors(tester, () => _view(c), scaffold: false);
   });
 
+  testWidgets('the number reader is unavailable: a persistent notice, no overflow', (tester) async {
+    final c = _controller();
+    (c.reader as FakeGcCellReader).available = false;
+    addTearDown(c.dispose);
+    await expectNoLayoutErrors(tester, () => _view(c), scaffold: false, act: (t) async {
+      await c.load();
+      await t.pump();
+      expect(find.byKey(const ValueKey('gc.readerUnavailable')), findsOneWidget);
+    });
+    expect(c.readerUnavailable, isTrue);
+  });
+
   testWidgets('paused cover with the Leave button', (tester) async {
     final c = _controller()..pause();
     addTearDown(c.dispose);

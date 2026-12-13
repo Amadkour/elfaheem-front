@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show compute;
+import 'package:image/image.dart' as img;
 import 'package:flutter_education_app/features/exams/paper/scan/omr_camera.dart';
 
 import 'vision/cell_crops.dart';
@@ -17,7 +18,7 @@ import 'vision/cover_template.dart';
 
 /// One grabbed frame.
 class GcRawFrame {
-  GcRawFrame({required this.encoded, required this.small, required this.decodeFull, Future<Uint8List> Function()? still})
+  GcRawFrame({required this.encoded, required this.small, required this.decodeFull, this.decodeFullRgba, Future<Uint8List> Function()? still})
       : _still = still;
 
   /// The frame as the camera produced it (JPEG / PNG), full resolution.
@@ -28,6 +29,9 @@ class GcRawFrame {
 
   /// The full frame as grey pixels (decoded once, only when the gate fires).
   final Future<GrayImage?> Function() decodeFull;
+
+  /// The same decode but left as RGBA, for a vision that turns it into grey on its own isolate; null = not offered.
+  final Future<GcRgba?> Function()? decodeFullRgba;
   final Future<Uint8List> Function()? _still;
 
   /// The bytes to keep as the cover's photo (a sensible JPEG).
@@ -52,6 +56,12 @@ abstract class GcVision {
   Future<GcVisionResult> process(GrayImage full);
 }
 
+/// A vision that takes the decoded RGBA and does the grey conversion itself (on its worker isolate).
+abstract class GcRgbaVision {
+  /// Null result of the decode must be handled by the caller; this gets the pixels as the codec gave them.
+  Future<GcVisionResult> processRgba(GcRgba full);
+}
+
 /// A vision that holds a worker (an isolate): closed when a scanning session ends; the next cover starts it again.
 abstract class GcClosableVision {
   void close();
@@ -73,8 +83,8 @@ class GcRealVision implements GcVision {
 
 // ---------------------------------------------------------------------------------------------- the real camera
 
-/// Full frames are decoded no larger than this (the table is about half the width: plenty for 48-px cells).
-const int kGcFullMaxSide = 2560;
+/// Full frames are decoded no larger than this (the table is about half the width: plenty for 48-px cells; the training covers are about 1300x1600, so a larger frame only costs decode time).
+const int kGcFullMaxSide = 1800;
 
 /// The gate's frames.
 const int kGcPreviewSide = 640;
@@ -94,13 +104,47 @@ class GcOmrFrames implements GcFrameSource {
       encoded: full,
       small: small,
       decodeFull: () => gcDecodeGray(full, maxSide: kGcFullMaxSide),
+      decodeFullRgba: () => gcDecodeRgba(full, maxSide: kGcFullMaxSide),
       still: () => omrUploadPhoto(full),
     );
   }
 }
 
-/// Decodes a JPEG / PNG natively, downscaled so the long side is at most [maxSide], to grey pixels.
+/// Decodes a JPEG / PNG natively (the platform codec, which also applies the EXIF orientation on Android / iOS),
+/// downscaled so the long side is at most [maxSide] (never upscaled), to grey pixels. Without a working platform codec
+/// (a test, an odd platform) it falls back to package:image.
 Future<GrayImage?> gcDecodeGray(Uint8List encoded, {required int maxSide}) async {
+  final n = await _gcDecodeNative(encoded, maxSide: maxSide, toGray: true);
+  return n?.gray ?? await compute(_gcDecodeFallback, (encoded, maxSide));
+}
+
+/// The decoded picture as RGBA, for the vision worker to turn into grey (so the UI isolate never walks the pixels).
+class GcRgba {
+  GcRgba(this.width, this.height, this.rgba);
+  final int width, height;
+  final Uint8List rgba;
+}
+
+/// Like [gcDecodeGray] but leaves the RGBA to the caller; null when the platform codec is not available.
+Future<GcRgba?> gcDecodeRgba(Uint8List encoded, {required int maxSide}) async => (await _gcDecodeNative(encoded, maxSide: maxSide, toGray: false))?.rgba;
+
+/// Turns RGBA into grey pixels (Rec. 601), on whichever isolate calls it.
+GrayImage gcRgbaToGray(int width, int height, Uint8List rgba) => GrayImage(width, height, _rgbaToGray(rgba));
+
+GrayImage? _gcDecodeFallback((Uint8List, int) a) {
+  try {
+    final im = img.decodeImage(a.$1);
+    if (im == null) return null;
+    final oriented = img.bakeOrientation(im);
+    final long = oriented.width > oriented.height ? oriented.width : oriented.height;
+    final r = long > a.$2 ? (oriented.width >= oriented.height ? img.copyResize(oriented, width: a.$2) : img.copyResize(oriented, height: a.$2)) : oriented;
+    return GrayImage.fromImage(r);
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<({GrayImage? gray, GcRgba? rgba})?> _gcDecodeNative(Uint8List encoded, {required int maxSide, required bool toGray}) async {
   try {
     final buffer = await ui.ImmutableBuffer.fromUint8List(encoded);
     final desc = await ui.ImageDescriptor.encoded(buffer);
@@ -118,9 +162,10 @@ Future<GrayImage?> gcDecodeGray(Uint8List encoded, {required int maxSide}) async
     buffer.dispose();
     if (rgba == null) return null;
     final bytes = rgba.buffer.asUint8List(rgba.offsetInBytes, rgba.lengthInBytes);
+    if (!toGray) return (gray: null, rgba: GcRgba(iw, ih, bytes));
     // a big frame is converted off the UI isolate; a preview is small enough to do here
     final data = iw * ih > 600000 ? await compute(_rgbaToGray, bytes) : _rgbaToGray(bytes);
-    return GrayImage(iw, ih, data);
+    return (gray: GrayImage(iw, ih, data), rgba: null);
   } catch (_) {
     return null;
   }

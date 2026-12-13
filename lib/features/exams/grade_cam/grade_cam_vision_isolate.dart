@@ -7,6 +7,7 @@ library;
 
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'grade_cam_frames.dart';
 import 'vision/cell_crops.dart';
@@ -16,7 +17,7 @@ import 'vision/cover_template.dart';
 /// The real vision on a worker isolate.
 GcVision createGcWorkerVision() => GcIsolateVision();
 
-class GcIsolateVision implements GcVision, GcClosableVision {
+class GcIsolateVision implements GcVision, GcRgbaVision, GcClosableVision {
   GcIsolateVision({GcVision inline = const GcRealVision()}) : _inline = inline;
   final GcVision _inline;
 
@@ -40,19 +41,26 @@ class GcIsolateVision implements GcVision, GcClosableVision {
   }
 
   @override
-  Future<GcVisionResult> process(GrayImage full) async {
+  Future<GcVisionResult> process(GrayImage full) => _send(full.width, full.height, full.data, false, () => _inline.process(full));
+
+  /// The codec's RGBA goes over as it is and is turned into grey on the worker (the UI isolate never walks the pixels).
+  @override
+  Future<GcVisionResult> processRgba(GcRgba full) =>
+      _send(full.width, full.height, full.rgba, true, () => _inline.process(gcRgbaToGray(full.width, full.height, full.rgba)));
+
+  Future<GcVisionResult> _send(int w, int h, Uint8List data, bool rgba, Future<GcVisionResult> Function() inline) async {
     final worker = _worker ?? await (_starting ??= _start());
     if (worker == null) {
       _starting = null;
-      return _inline.process(full);
+      return inline();
     }
     final reply = ReceivePort();
     try {
-      worker.send([reply.sendPort, full.width, full.height, TransferableTypedData.fromList([full.data])]);
+      worker.send([reply.sendPort, w, h, TransferableTypedData.fromList([data]), rgba]);
       final r = await reply.first as List<Object?>;
       return _decode(r);
     } catch (_) {
-      return _inline.process(full);
+      return inline();
     } finally {
       reply.close();
     }
@@ -109,7 +117,7 @@ void _gcVisionWorker(SendPort main) {
     final msg = m as List<Object?>;
     final reply = msg[0] as SendPort;
     final data = (msg[3] as TransferableTypedData).materialize().asUint8List();
-    final full = GrayImage(msg[1] as int, msg[2] as int, data);
+    final full = msg[4] == true ? gcRgbaToGray(msg[1] as int, msg[2] as int, data) : GrayImage(msg[1] as int, msg[2] as int, data);
     GcVisionResult res;
     try {
       final loc = gcLocate(full);

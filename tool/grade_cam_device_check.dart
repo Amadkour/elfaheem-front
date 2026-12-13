@@ -1,3 +1,4 @@
+// ignore_for_file: avoid_print, unused_element
 // Throwaway on-device check of the Grade Cam reader (not shipped): decode -> register+crop -> ONNX -> gcDecide on JPEGs in
 // <app documents>/gc/img (+ truth/*.json, cands.json). Prints one line per cover and a summary.
 //   flutter run -d emulator-5554 --profile -t tool/grade_cam_device_check.dart
@@ -102,15 +103,15 @@ Future<void> _run() async {
     final setup = _setupOf(truth);
     final bytes = await f.readAsBytes();
     final sw = Stopwatch()..start();
-    final full = await gcDecodeGray(bytes, maxSide: kGcFullMaxSide);
+    final rgba = await gcDecodeRgba(bytes, maxSide: kGcFullMaxSide);
     final dec = sw.elapsedMilliseconds;
-    if (full == null) {
+    if (rgba == null) {
       print('GCCHECK $id decode-failed');
       notRead++;
       continue;
     }
     sw..reset()..start();
-    final v = await vision.process(full);
+    final v = await vision.process(gcRgbaToGray(rgba.width, rgba.height, rgba.rgba)); // the grey step runs on the vision isolate in the app
     final reg = sw.elapsedMilliseconds;
     final crops = v.crops;
     if (crops == null) {

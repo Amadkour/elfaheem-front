@@ -29,6 +29,13 @@ class GcCoverReading {
 }
 
 abstract class GcCellReader {
+  /// False once [load] found the reader cannot run here (no runtime for this CPU, models missing, the web): every
+  /// cover is then typed by a person. Meaningful after [load].
+  bool get available;
+
+  /// Why it is unavailable (for the log); null when available.
+  String? get unavailableReason => null;
+
   /// Loads the model. Called once before the first [read].
   Future<void> load();
 
@@ -50,6 +57,12 @@ class FakeGcCellReader implements GcCellReader {
 
   final List<GcCoverReading> _script;
   final GcCoverReading fallback;
+  /// Tests set it to false to play a device without the runtime.
+  @override
+  bool available = true;
+
+  @override
+  String? get unavailableReason => available ? null : 'fake';
   bool loaded = false, disposed = false;
   int reads = 0;
 

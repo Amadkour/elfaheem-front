@@ -12,6 +12,12 @@ GcCellReader createOnnxGcCellReader() => GcUnsupportedReader();
 /// "Not supported here": loads nothing, reads nothing.
 class GcUnsupportedReader implements GcCellReader {
   @override
+  bool get available => false;
+
+  @override
+  String? get unavailableReason => 'no dart:ffi on this platform';
+
+  @override
   Future<void> load() async {}
 
   @override

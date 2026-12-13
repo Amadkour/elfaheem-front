@@ -304,11 +304,17 @@ class GcController extends ChangeNotifier {
   int _syncedVersion = -1;
   int _stampSeq = 0;
 
+  /// True once the reader was loaded and cannot run on this device: the screen says so and every cover is typed by hand.
+  bool get readerUnavailable => _readerUnavailable;
+  bool _readerUnavailable = false;
+
   /// Loads the reader and the sounds. Safe to call twice.
   Future<void> load() async {
     if (_loaded) return;
     _loaded = true;
     await Future.wait([reader.load(), feedback.load()]);
+    _readerUnavailable = !reader.available;
+    if (_readerUnavailable && !_disposed) notifyListeners();
   }
 
   // ---------------------------------------------------------------- the loop
@@ -378,9 +384,17 @@ class GcController extends ChangeNotifier {
     reading = true;
     notifyListeners();
     try {
-      final full = await f.decodeFull();
-      if (full == null) return _notRead();
-      final v = await vision.process(full);
+      final GcVisionResult v;
+      final vis = vision, rgbaDecode = f.decodeFullRgba;
+      GcRgba? rgba;
+      if (vis is GcRgbaVision && rgbaDecode != null) rgba = await rgbaDecode();
+      if (rgba != null) {
+        v = await (vis as GcRgbaVision).processRgba(rgba);
+      } else {
+        final full = await f.decodeFull();
+        if (full == null) return _notRead();
+        v = await vis.process(full);
+      }
       final crops = v.crops;
       if (crops == null) return _notRead();
       final r = await reader.read(crops, setup);

@@ -253,3 +253,30 @@ class GcWaitingBar extends StatelessWidget {
     );
   }
 }
+
+/// A short, persistent line on the camera screen: the number reader cannot run on this device (no runtime for its CPU),
+/// so every cover is typed by hand. Drawn over the dark preview, so on-hero colours.
+class GcReaderNotice extends StatelessWidget {
+  const GcReaderNotice({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final label = t('قراءة الأرقام غير متاحة على هذا الجهاز — أدخل الدرجات يدويًا', 'Number reading isn\'t available on this device — enter marks by hand');
+    return Semantics(
+      liveRegion: true,
+      label: label,
+      child: Container(
+        key: const ValueKey('gc.readerUnavailable'),
+        constraints: const BoxConstraints(minHeight: AppTouch.min),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+        decoration: BoxDecoration(color: c.warning, borderRadius: BorderRadius.circular(AppRadius.card)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.edit_note_rounded, size: AppIconSize.md, color: c.onHero),
+          AppSpace.gapXs,
+          Flexible(child: Text(label, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700))),
+        ]),
+      ),
+    );
+  }
+}
