@@ -409,10 +409,11 @@ class CourseTeacherHero extends StatelessWidget {
             ..._shareIcons(),
           ]),
         ]);
-    Widget row(Widget lead) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    // the text stands centred against the book's height, so the box reads full rather than top-heavy
+    Widget row(Widget lead) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           lead,
-          const SizedBox(width: AppSpace.lg),
-          Expanded(child: Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: text())),
+          const SizedBox(width: AppSpace.xl),
+          Expanded(child: text()),
         ]);
     if (book == null) {
       final coverW = math.min(bookW, kSubjectBookSheet.width);

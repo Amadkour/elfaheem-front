@@ -10,7 +10,6 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
-import 'package:flutter_education_app/design/app_kit.dart' show AppAccent;
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_staff_book.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_teacher_hero.dart';
@@ -26,7 +25,7 @@ var _studentTaps = 0;
 void _openStudents() => _studentTaps++;
 
 const _stats = [
-  CourseBookStat(icon: Icons.groups_outlined, value: '12480', label: 'طلاب', accent: AppAccent.mint, onTap: _openStudents),
+  CourseBookStat(icon: Icons.groups_outlined, value: '12480', label: 'طلاب', tone: CourseBookTone.petrol, onTap: _openStudents),
   CourseBookStat(
     icon: Icons.account_balance_wallet_outlined,
     value: 'EGP 120,500',
@@ -38,12 +37,12 @@ const _stats = [
     icon: Icons.videocam_outlined,
     value: '36/148',
     label: 'حصة',
-    accent: AppAccent.pink,
+    tone: CourseBookTone.neutral,
     footer: '24 محاضرة · 12 سكشن، مع مراجعات أسبوعية طويلة',
     warn: true,
   ),
-  CourseBookStat(icon: Icons.schedule_rounded, value: '96', label: 'ساعة', accent: AppAccent.sky),
-  CourseBookStat(icon: Icons.sell_outlined, value: '1,234,567 ج.م', label: 'السعر', accent: AppAccent.lime),
+  CourseBookStat(icon: Icons.schedule_rounded, value: '96', label: 'ساعة', tone: CourseBookTone.neutral),
+  CourseBookStat(icon: Icons.sell_outlined, value: '1,234,567 ج.م', label: 'السعر', tone: CourseBookTone.petrol),
   CourseBookStat(icon: Icons.star_outline_rounded, value: '4.8', label: '1,204 تقييم'),
 ];
 
@@ -127,8 +126,9 @@ void main() {
       t,
       () => SingleChildScrollView(child: T2Scope(child: CourseTeacherHero(data: _hero()))),
       act: (t) async {
-        await t.tap(_stageLabel, warnIfMissed: false);
-        // the phone's book opens in a sheet, the wide one in place
+        // the phone's book opens in place from its closed cover (C2), the wide one from its stage
+        final closed = find.byKey(const ValueKey('course_book.closed'));
+        await t.tap(closed.evaluate().isNotEmpty ? closed : _stageLabel, warnIfMissed: false);
         await t.pump(const Duration(milliseconds: 700));
       },
     );

@@ -15,7 +15,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppAccent;
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_staff_book.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_teacher_hero.dart';
@@ -120,11 +119,11 @@ Widget _scene() => Builder(builder: (context) {
             grade: 'الرياضيات',
             teacher: 'أ. ماجد الشهري',
             stats: [
-              CourseBookStat(icon: Icons.groups_outlined, value: '8', label: 'طلاب', accent: AppAccent.mint),
+              CourseBookStat(icon: Icons.groups_outlined, value: '8', label: 'طلاب', tone: CourseBookTone.petrol),
               CourseBookStat(icon: Icons.account_balance_wallet_outlined, value: '3,600 ج.م', label: 'الأرباح'),
-              CourseBookStat(icon: Icons.videocam_outlined, value: '18/24', label: 'حصة', accent: AppAccent.pink),
-              CourseBookStat(icon: Icons.schedule_rounded, value: '20', label: 'ساعة', accent: AppAccent.sky),
-              CourseBookStat(icon: Icons.sell_outlined, value: '450 ج.م', label: 'السعر', accent: AppAccent.lime),
+              CourseBookStat(icon: Icons.videocam_outlined, value: '18/24', label: 'حصة', tone: CourseBookTone.neutral),
+              CourseBookStat(icon: Icons.schedule_rounded, value: '20', label: 'ساعة', tone: CourseBookTone.neutral),
+              CourseBookStat(icon: Icons.sell_outlined, value: '450 ج.م', label: 'السعر', tone: CourseBookTone.petrol),
               CourseBookStat(icon: Icons.star_outline_rounded, value: '4.8', label: '12 تقييمًا'),
             ],
             progress: .75,
@@ -180,7 +179,7 @@ Widget _phoneScene() => Padding(
           teacher: 'أ. ماجد الشهري',
           draft: true,
           stats: [
-            CourseBookStat(icon: Icons.groups_outlined, value: '120', label: 'طلاب', accent: AppAccent.mint, onTap: () {}),
+            CourseBookStat(icon: Icons.groups_outlined, value: '120', label: 'طلاب', tone: CourseBookTone.petrol, onTap: () {}),
             const CourseBookStat(
               icon: Icons.account_balance_wallet_outlined,
               value: '1,234,567 ج.م',
@@ -192,11 +191,11 @@ Widget _phoneScene() => Padding(
               icon: Icons.videocam_outlined,
               value: '12/24',
               label: 'حصة',
-              accent: AppAccent.pink,
+              tone: CourseBookTone.neutral,
               footer: '8 محاضرة · 4 سكشن',
             ),
-            const CourseBookStat(icon: Icons.schedule_rounded, value: '36', label: 'ساعة', accent: AppAccent.sky),
-            const CourseBookStat(icon: Icons.sell_outlined, value: '450 ج.م', label: 'السعر', accent: AppAccent.lime),
+            const CourseBookStat(icon: Icons.schedule_rounded, value: '36', label: 'ساعة', tone: CourseBookTone.neutral),
+            const CourseBookStat(icon: Icons.sell_outlined, value: '450 ج.م', label: 'السعر', tone: CourseBookTone.petrol),
             const CourseBookStat(icon: Icons.star_outline_rounded, value: '4.8', label: '12 تقييمًا'),
           ],
           progress: .5,

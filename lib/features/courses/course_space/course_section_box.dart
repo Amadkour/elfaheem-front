@@ -139,10 +139,8 @@ class CourseSectionBoxState extends State<CourseSectionBox> {
               ),
             ),
           ),
-          AnimatedSize(
+          _Resize(
             duration: motion.base,
-            curve: AppMotion.curve,
-            alignment: AlignmentDirectional.topStart,
             child: _open
                 ? Padding(
                     padding: EdgeInsetsDirectional.fromSTEB(pad, 0, pad, pad),
@@ -288,4 +286,18 @@ class CourseSegmentState extends State<CourseSegment> {
       KeyedSubtree(key: ValueKey<int>(_index), child: Builder(builder: (ctx) => widget.builder(ctx, _index))),
     ]);
   }
+}
+
+/// AnimatedSize, or nothing under Reduce motion: an AnimatedSize with a zero duration re-dirties itself in its own
+/// layout (the framework asserts).
+class _Resize extends StatelessWidget {
+  const _Resize({required this.duration, required this.child});
+
+  final Duration duration;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => duration == Duration.zero
+      ? child
+      : AnimatedSize(duration: duration, curve: AppMotion.curve, alignment: AlignmentDirectional.topStart, child: child);
 }

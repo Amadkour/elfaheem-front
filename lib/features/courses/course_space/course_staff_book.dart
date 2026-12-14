@@ -31,13 +31,16 @@ import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase;
 import 'package:flutter_education_app/design/motion/motion.dart' show AppPop, AppWobble;
 import 'package:flutter_education_app/features/courses/course_space/subject_space_parts.dart';
 
+/// A figure tile's tint: the brand's petrol, its orange, or the plain paper (never purple or pink).
+enum CourseBookTone { petrol, orange, neutral }
+
 /// One figure on the book's inside page (it mirrors `CourseSpaceStat`).
 class CourseBookStat {
   const CourseBookStat({
     required this.icon,
     required this.value,
     required this.label,
-    this.accent = AppAccent.sun,
+    this.tone = CourseBookTone.neutral,
     this.footer,
     this.bars,
     this.barsCaption,
@@ -47,7 +50,7 @@ class CourseBookStat {
 
   final IconData icon;
   final String value, label;
-  final AppAccent accent;
+  final CourseBookTone tone;
 
   /// The hint under the figure («8 محاضرة · 4 سكشن»).
   final String? footer;
@@ -361,16 +364,21 @@ class CourseFigureTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tone = c.kit.accent(stat.accent);
+    final orange = appTintOn(context, c.accent2Base, surface: c.cardBg);
+    final (fill, ink) = switch (stat.tone) {
+      CourseBookTone.petrol => (Color.alphaBlend(c.primaryTint, c.cardBg), c.primary),
+      CourseBookTone.orange => (orange, appInkOn(context, c.accent2Base, orange)),
+      CourseBookTone.neutral => (c.cardBg, c.textDark),
+    };
     final radius = BorderRadius.circular(AppRadius.tile);
     final content = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(children: [
-          Icon(stat.icon, size: AppIconSize.sm, color: tone.ink),
+          Icon(stat.icon, size: AppIconSize.sm, color: ink),
           const Spacer(),
-          if (stat.onTap != null) Icon(Icons.chevron_right_rounded, size: AppIconSize.sm, color: tone.ink),
+          if (stat.onTap != null) Icon(Icons.chevron_right_rounded, size: AppIconSize.sm, color: ink),
         ]),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -378,7 +386,7 @@ class CourseFigureTile extends StatelessWidget {
           child: Text(appDigits(stat.value),
               maxLines: 1,
               style: (fixed ? AppType.figureLarge(context) : AppType.figure(context))
-                  .copyWith(color: stat.warn ? c.danger : tone.ink)),
+                  .copyWith(color: stat.warn ? c.danger : ink)),
         ),
         Text(appDigits(stat.label),
             maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
@@ -391,7 +399,7 @@ class CourseFigureTile extends StatelessWidget {
           const SizedBox(height: AppSpace.xxs),
           AppMiniBars(
             values: stat.bars!,
-            color: tone.ink,
+            color: ink,
             caption: stat.barsCaption == null ? null : appDigits(stat.barsCaption!),
           ),
         ],
@@ -411,7 +419,11 @@ class CourseFigureTile extends StatelessWidget {
       key: ValueKey('course_book.stat.$index'),
       constraints: BoxConstraints(minHeight: AppTouch.min / SubjectBookScale.of(context)),
       padding: const EdgeInsets.all(AppSpace.sm),
-      decoration: BoxDecoration(color: tone.tint, borderRadius: radius),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: radius,
+        border: stat.tone == CourseBookTone.neutral ? Border.all(color: c.kit.line, width: AppBorder.hairline) : null,
+      ),
       child: inner,
     );
     if (stat.onTap == null) return tile;

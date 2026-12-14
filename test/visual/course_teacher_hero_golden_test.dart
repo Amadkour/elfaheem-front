@@ -14,7 +14,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppAccent;
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_staff_book.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_teacher_hero.dart';
@@ -96,12 +95,12 @@ CourseStaffBookData _book({required bool draft}) => CourseStaffBookData(
       teacher: 'أ. ماجد الشهري',
       draft: draft,
       stats: [
-        CourseBookStat(icon: Icons.groups_outlined, value: '120', label: 'طلاب', accent: AppAccent.mint, onTap: () {}),
+        CourseBookStat(icon: Icons.groups_outlined, value: '120', label: 'طلاب', tone: CourseBookTone.petrol, onTap: () {}),
         const CourseBookStat(
             icon: Icons.account_balance_wallet_outlined, value: '4,500 ج.م', label: 'الأرباح', bars: [2, 5, 3, 8, 6, 9, 7, 12], barsCaption: 'آخر 8 أسابيع'),
-        const CourseBookStat(icon: Icons.videocam_outlined, value: '12/24', label: 'حصة', accent: AppAccent.pink, footer: '8 محاضرة · 4 سكشن'),
-        const CourseBookStat(icon: Icons.schedule_rounded, value: '36', label: 'ساعة', accent: AppAccent.sky),
-        const CourseBookStat(icon: Icons.sell_outlined, value: '450 ج.م', label: 'السعر', accent: AppAccent.lime),
+        const CourseBookStat(icon: Icons.videocam_outlined, value: '12/24', label: 'حصة', tone: CourseBookTone.neutral, footer: '8 محاضرة · 4 سكشن'),
+        const CourseBookStat(icon: Icons.schedule_rounded, value: '36', label: 'ساعة', tone: CourseBookTone.neutral),
+        const CourseBookStat(icon: Icons.sell_outlined, value: '450 ج.م', label: 'السعر', tone: CourseBookTone.petrol),
         const CourseBookStat(icon: Icons.star_outline_rounded, value: '4.8', label: '12 تقييمًا'),
       ],
       progress: .5,

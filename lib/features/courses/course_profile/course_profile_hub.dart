@@ -621,6 +621,7 @@ CourseSpaceTab courseOverviewTab({
   required bool staff,
   required CourseOverviewActions Function(CourseProfile p) actions,
   List<Widget> Function(CourseProfile p)? lead,
+  bool desk = false,
 }) => CourseSpaceTab(
   id: kCpTabOverview,
   label: t('نظرة عامة', 'Overview'),
@@ -644,6 +645,7 @@ CourseSpaceTab courseOverviewTab({
         sessions: courseApptRows(p),
         actions: actions(p),
         lead: lead?.call(p) ?? const [],
+        desk: desk,
         // the teacher's books for this course (D-1925): loaded here, nothing drawn until there is one
         shelf: CourseBookShelf(courseId: hub.courseId, padding: const EdgeInsets.only(top: AppSpace.md)),
         padding: EdgeInsets.zero,
