@@ -72,48 +72,66 @@ class TeacherLibraryView extends StatelessWidget {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpace.md),
       child: AppWidthBox(
-        width: AppWidth.content,
+        width: AppWidth.wide,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text(
-            '${'t1_hm_my_courses'.tr} (${appDigits('$nc')})$sep ${'th_c1_my_books'.tr} (${appDigits('$nb')})',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: StuHomeType.cardTitle(context).copyWith(color: c.textDark),
+          AppCard(
+            key: const ValueKey('teacher_home.cabinet.header'),
+            child: LayoutBuilder(builder: (context, box) {
+              final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(
+                  '${'t1_hm_my_courses'.tr} (${appDigits('$nc')})$sep ${'th_c1_my_books'.tr} (${appDigits('$nb')})',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: StuHomeType.cardTitle(context).copyWith(color: c.textDark),
+                ),
+                if (more) ...[
+                  const SizedBox(height: AppSpace.xxs),
+                  Text('th_c1_cab_latest'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                ],
+              ]);
+              final actions = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+                if (onNewCourse != null)
+                  AppButton.primary(
+                    key: const ValueKey('teacher_home.cabinet.add'),
+                    label: 'th_c1_add_course'.tr,
+                    icon: Icons.add_rounded,
+                    size: AppButtonSize.sm,
+                    onPressed: onNewCourse,
+                  ),
+                if (onAllCourses != null)
+                  AppButton.secondary(
+                    key: const ValueKey('teacher_home.cabinet.courses'),
+                    label: 'th_c1_all_courses'.tr,
+                    icon: Icons.menu_book_outlined,
+                    size: AppButtonSize.sm,
+                    onPressed: onAllCourses,
+                  ),
+                if (onStore != null)
+                  AppButton.secondary(
+                    key: const ValueKey('teacher_home.cabinet.store'),
+                    label: 'th_c1_my_store'.tr,
+                    icon: Icons.storefront_rounded,
+                    size: AppButtonSize.sm,
+                    onPressed: onStore,
+                  ),
+              ]);
+              if (box.maxWidth < 700) {
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                  heading,
+                  const SizedBox(height: AppSpace.sm),
+                  actions,
+                ]);
+              }
+              return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Expanded(child: heading),
+                const SizedBox(width: AppSpace.md),
+                Flexible(child: actions),
+              ]);
+            }),
           ),
-          if (more) ...[
-            const SizedBox(height: AppSpace.xxs),
-            Text('th_c1_cab_latest'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
-          ],
-          const SizedBox(height: AppSpace.sm),
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            if (onNewCourse != null)
-              AppButton.primary(
-                key: const ValueKey('teacher_home.cabinet.add'),
-                label: 'th_c1_add_course'.tr,
-                icon: Icons.add_rounded,
-                size: AppButtonSize.sm,
-                onPressed: onNewCourse,
-              ),
-            if (onAllCourses != null)
-              AppButton.secondary(
-                key: const ValueKey('teacher_home.cabinet.courses'),
-                label: 'th_c1_all_courses'.tr,
-                icon: Icons.menu_book_outlined,
-                size: AppButtonSize.sm,
-                onPressed: onAllCourses,
-              ),
-            if (onStore != null)
-              AppButton.secondary(
-                key: const ValueKey('teacher_home.cabinet.store'),
-                label: 'th_c1_my_store'.tr,
-                icon: Icons.storefront_rounded,
-                size: AppButtonSize.sm,
-                onPressed: onStore,
-              ),
-          ]),
           const SizedBox(height: AppSpace.md),
           // ONE case: the courses first, then the books; the band on each spine says which it is
-          StudentShelfWall(books: [...courses, ...books]),
+          StudentShelfWall(grand: true, books: [...courses, ...books]),
           const SizedBox(height: AppSpace.lg),
         ]),
       ),
