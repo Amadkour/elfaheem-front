@@ -14,6 +14,7 @@ library;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart' show apiErrorDetail;
+import 'package:flutter_education_app/features/exams/hub/create/exam_scope.dart' show kCourseEntryExamFeatureKey, kExamCertificateLinkFeatureKey;
 
 /// Where the student stands on the entry exam (the server's `state`).
 enum EntryState { notTaken, pending, passed, failed }
@@ -188,9 +189,10 @@ class ResultExtras {
     );
   }
 
-  static bool showCertificate(Map<String, dynamic> r) => _pass(r) && of(r).hasCertificate;
+  static bool showCertificate(Map<String, dynamic> r) =>
+      _pass(r) && of(r).hasCertificate && !AppConfig.disableList.contains(kExamCertificateLinkFeatureKey);
 
-  static bool showQualified(Map<String, dynamic> r) => _pass(r) && of(r).isEntry;
+  static bool showQualified(Map<String, dynamic> r) => _pass(r) && of(r).isEntry && !AppConfig.disableList.contains(kCourseEntryExamFeatureKey);
 }
 
 String certificateSentTitle() => _s('entry_cert_title', 'أُرسلت شهادتك', 'Your certificate has been sent');
