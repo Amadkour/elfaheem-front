@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/exams/grade_cam/vision/cover_temp
 import 'package:flutter_education_app/features/exams/grade_cam/vision/gray_image.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../exams/gc_strings.dart';
 import 'layout_harness.dart';
 
 const _setup = GcSetup(questions: 3, questionMax: [10], courseworkMax: 20, subject: 'Math');
@@ -49,6 +50,7 @@ GcController _controller({bool withCover = false}) {
 Widget _view(GcController c) => GcCameraView(controller: c, preview: const ColoredBox(color: Colors.black, child: SizedBox.expand()), torchAvailable: true, onTorch: () {}, onCovers: () {}, onOpenCover: (_) {}, onExit: () {});
 
 void main() {
+  gcLoadStrings();
   testWidgets('idle camera screen', (tester) async {
     final c = _controller();
     addTearDown(c.dispose);
