@@ -1,17 +1,26 @@
 // lib/features/courses/course_space/course_teacher_hero.dart
 //
-// The teacher's header of the one course page (Tea1Course, redesign T1): the teacher role's hero band, the crumb
-// "My courses > title", the book cover on the end side, the badges, the title, the teacher line, the figures as
-// glass pills, the ONE call to action (New session) with Edit course · Share · More under it, and one quiet notice
-// (a draft says why nobody sees it). Plain values only, no provider (the layout harness pumps it): the teacher's
-// screen maps its course into [CourseTeacherHeroData] and hands the widget to `CourseSpace.heroOverride`; the
-// student's and the visitor's header (CourseSpaceHero) is untouched.
+// The teacher's header of the one course page (the course desk C5, COURSE_PROFILE_PLAN §1.2 / §1.3 / §1.6): a slim
+// masthead (back · «My courses» · ⋮ with the whole menu) on the canvas, then the BOOK BOX, the page's first box: the
+// course's book (CourseStaffBook, the six figures live inside it and nowhere else), the badges, one quiet line for a
+// draft, the title once, the teacher line, the ONE call to action (New session) and Edit course · Share. Plain values
+// only, no provider (the layout harness pumps it): the teacher's screen maps its course into [CourseTeacherHeroData]
+// and hands the widget to `CourseSpace.heroOverride`; the student's and the visitor's header (CourseSpaceHero) is
+// untouched.
 //
-//   phone    top bar (back · title · share · more) → crumb → [badges · title · teacher · pills | cover]
-//            → New session (full width) → Edit · Share · More
-//   desktop  crumb → [actions column | badges · title · line · teacher | cover] → the pills row
+// The masthead is also its own widget, [CourseTeacherMasthead], for `CourseSpace.masthead` (then the hero is built
+// with `withMasthead: false` and draws the book box only).
 //
-// Motion: the restrained teacher set only (M9 presses through the kit buttons); nothing loops.
+//   phone    masthead → box [ the closed cover centred (AppBookBox.phoneCover), opening in place
+//            → badges · draft line · title · teacher → New session (full width) → Edit · Share ]
+//   wide     masthead → box [ book (kSubjectBookWide; the room widens to the open spread, the text steps aside)
+//            | badges · draft line · title · teacher · New session · Edit · Share ]
+//
+// No book (the fallback): the plain cover stands where the book was and the figures are the pills row under the
+// teacher line. The subtitle and the ghost buttons are no longer drawn (the «About» box holds the description, the
+// ⋮ holds Data Lab and Ask the documents); their fields stay for the callers.
+//
+// Motion: the restrained teacher set only (presses through the kit buttons, the book's own turn); nothing loops.
 library;
 
 import 'dart:math' as math;
@@ -23,12 +32,12 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart'
-    show CourseSpaceBadge, CourseSpaceButton, CourseSpaceTabBar, CourseSpaceTopAction, CourseCover;
+    show CourseSpaceBadge, CourseSpaceButton, CourseSpaceTopAction, CourseCover, kCourseGutter;
 import 'package:flutter_education_app/features/courses/course_space/course_staff_book.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_space_parts.dart'
-    show kSubjectBookPhone, kSubjectBookSheet, kSubjectBookWide;
+    show kSubjectBookInfoMin, kSubjectBookSheet, kSubjectBookWide;
 
-/// One figure of the pills row ("8 students", "24 sessions").
+/// One figure of the bookless fallback's pills row ("8 students", "24 sessions").
 class CourseTeacherPill {
   const CourseTeacherPill({required this.icon, required this.value, required this.label, this.onTap});
 
@@ -63,13 +72,15 @@ class CourseTeacherHeroData {
     this.book,
   });
 
-  /// Set: the course's book (CP1) stands where the cover was and opens on the course's figures.
+  /// Set: the course's book stands first in the book box and holds the course's figures; [pills] are not drawn.
   final CourseStaffBookData? book;
 
   final String title;
 
-  /// "My courses" (the crumb's first part; tapping it goes back).
+  /// "My courses" (the masthead's label; tapping it goes back).
   final String crumbRoot;
+
+  /// Not drawn any more (the «About» box holds the description); kept for the callers.
   final String? subtitle;
   final List<CourseSpaceBadge> badges;
   final String? teacherName;
@@ -77,6 +88,8 @@ class CourseTeacherHeroData {
   /// The teacher's second line after the name ("Grade 12 secondary").
   final String? teacherLine;
   final String? teacherImageUrl;
+
+  /// The figures when there is no [book] (the fallback); a book holds them instead.
   final List<CourseTeacherPill> pills;
   final String imageUrl;
   final IconData coverIcon;
@@ -85,21 +98,23 @@ class CourseTeacherHeroData {
   /// Icon-only actions after Edit (Share).
   final List<CourseSpaceTopAction> icons;
 
-  /// The ⋮ menu (refresh, ask the documents, Data Lab, the attendance switch …).
+  /// The masthead's ⋮ menu (About this page, ask the documents, Data Lab, the attendance switch, refresh), on every
+  /// width.
   final List<CourseSpaceTopAction> menu;
 
-  /// Desktop: two dashed ghost buttons under Edit course (Data Lab, Ask the course documents). They stay in the ⋮ menu
-  /// on a phone, where the design has no room for them.
+  /// Not drawn any more: they were copies of two [menu] entries; kept for the callers.
   final List<CourseSpaceTopAction> ghosts;
 
-  /// The cover's "Preview" pill (a course with an intro reel).
+  /// The "Preview" pill under the cover (a course with an intro reel).
   final String? previewLabel;
   final VoidCallback? onPreview;
+
+  /// One quiet line under the badges (a draft says why nobody sees it).
   final String? notice;
   final VoidCallback? onBack, onCrumb;
 }
 
-/// The cover of the hero: a book in the role's colours, or the course picture when it has one.
+/// The cover of the bookless fallback: a book in the role's colours, or the course picture when it has one.
 class CourseTeacherCover extends StatelessWidget {
   const CourseTeacherCover({super.key, required this.icon, this.imageUrl = '', this.previewLabel, this.onPreview});
 
@@ -175,68 +190,127 @@ class CourseTeacherCover extends StatelessWidget {
   }
 }
 
-class CourseTeacherHero extends StatelessWidget {
-  const CourseTeacherHero({super.key, required this.data, this.wideAt = 720});
+/// The slim masthead: back · «My courses» · ⋮ with the whole [CourseTeacherHeroData.menu] (the title is not
+/// repeated: it is on the cover and in the book box). Its own widget so `CourseSpace.masthead` can draw it full
+/// width above the rail and the column; [CourseTeacherHero] draws it itself while `withMasthead` is true.
+class CourseTeacherMasthead extends StatelessWidget {
+  const CourseTeacherMasthead({super.key, required this.data, this.padding});
 
   final CourseTeacherHeroData data;
 
-  /// From this width the actions move beside the title.
+  /// Null: the phone's gutter and the status bar on top (the page's first row); the hero passes zero.
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final back = data.onCrumb ?? data.onBack;
+    final row = Row(children: [
+      if (data.onBack != null) AppBackButton(onPressed: data.onBack),
+      Expanded(
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            onTap: back,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppTouch.min),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: 1,
+                  child: Text(data.crumbRoot,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      if (data.menu.isNotEmpty) _MoreMenu(actions: data.menu),
+    ]);
+    return Padding(
+      padding: padding ??
+          EdgeInsets.fromLTRB(kCourseGutter, MediaQuery.paddingOf(context).top + AppSpace.xs, kCourseGutter, 0),
+      child: row,
+    );
+  }
+}
+
+class CourseTeacherHero extends StatelessWidget {
+  const CourseTeacherHero({super.key, required this.data, this.wideAt = 720, this.withMasthead = true});
+
+  final CourseTeacherHeroData data;
+
+  /// False: the hero is the book box only ([CourseTeacherMasthead] is drawn elsewhere, e.g. `CourseSpace.masthead`).
+  final bool withMasthead;
+
+  /// From this width the book stands beside the text.
   final double wideAt;
+
+  /// The wide book's width in a box whose inside is [inner] wide: the reference book (290) when the open spread
+  /// still leaves the text its minimum beside it, smaller (never under the sheet's book) when it would not.
+  static double wideBookW(double inner) =>
+      ((inner - AppSpace.lg - kSubjectBookInfoMin) / 2).clamp(kSubjectBookSheet.width, kSubjectBookWide.width).toDouble();
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.sizeOf(context).width;
         final wide = w >= wideAt;
-        final top = wide ? 0.0 : MediaQuery.paddingOf(context).top;
-        final hero = AppHeroSurface(
-          child: Padding(
-            // the hero runs on under the floating tab bar (CourseSpace)
-            padding: EdgeInsets.fromLTRB(AppSpace.md, top + (wide ? AppSpace.lg : AppSpace.xs), AppSpace.md,
-                AppSpace.lg + CourseSpaceTabBar.pillTail(context) + (wide ? 0 : AppCarvedHead.roomOf(context, wide: false))),
-            child: wide ? _wide(context, w - AppSpace.md * 2) : _narrow(context, w - AppSpace.md * 2),
-          ),
+        final top = wide || !withMasthead ? 0.0 : MediaQuery.paddingOf(context).top;
+        // a phone's header runs edge to edge (its own gutter); the desk's column already sits in its gutter
+        final gutter = wide ? 0.0 : kCourseGutter;
+        final pad = wide ? AppSpace.cardWide : AppSpace.card;
+        final inner = w - gutter * 2 - pad.horizontal;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(gutter, withMasthead ? top + AppSpace.xs : 0, gutter, 0),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (withMasthead) ...[
+              CourseTeacherMasthead(data: data, padding: EdgeInsets.zero),
+              const SizedBox(height: AppSpace.sm),
+            ],
+            AppCard(
+              key: const ValueKey('course_hero.book_box'),
+              padding: pad,
+              child: wide ? _wide(context, inner) : _narrow(context, inner),
+            ),
+          ]),
         );
-        // D-1900: the phone band gets the carved S bottom
-        return wide ? hero : AppCarvedHead(wide: false, child: hero);
       });
 
   // ── pieces ────────────────────────────────────────────────────────────────
 
-  Widget _topBar(BuildContext context) {
-    final c = context.colors;
-    final share = data.icons;
-    return Row(children: [
-      if (data.onBack != null) AppBackButton(onHero: true, onPressed: data.onBack),
-      Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-          child: Text(data.title,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
-        ),
-      ),
-      for (final a in share) AppIconButton(icon: a.icon, tooltip: a.tooltip, onPressed: a.onTap, onHero: true),
-      if (data.menu.isNotEmpty) _MoreMenu(actions: data.menu, onHero: true),
-    ]);
-  }
-
-  Widget _crumb(BuildContext context) {
-    final c = context.colors;
-    final style = AppType.meta(context).copyWith(color: c.onHeroMuted);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      InkWell(
-        onTap: data.onCrumb ?? data.onBack,
-        child: Text(data.crumbRoot, style: style),
-      ),
-      const SizedBox(width: AppSpace.xxs),
-      Icon(Icons.chevron_right_rounded, size: AppIconSize.sm, color: c.onHeroMuted),
-      const SizedBox(width: AppSpace.xxs),
-      Flexible(child: Text(data.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
-    ]);
-  }
-
   Widget _badges() => Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
         for (final b in data.badges) _Badge(badge: b),
       ]);
+
+  bool get _hasNotice => data.notice != null && data.notice!.isNotEmpty;
+
+  /// The draft's one quiet line under the badges.
+  Widget _notice(BuildContext context) {
+    final c = context.colors;
+    return Row(children: [
+      Icon(Icons.visibility_off_outlined, size: AppIconSize.sm, color: c.textMedium),
+      const SizedBox(width: AppSpace.xs),
+      Expanded(
+        child: Text(data.notice!,
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+      ),
+    ]);
+  }
+
+  Widget _title(BuildContext context, {required bool wide}) {
+    final c = context.colors;
+    final style = (wide ? AppType.display(context) : AppType.headline(context)).copyWith(color: c.textDark);
+    return Semantics(
+      header: true,
+      child: Text(data.title,
+          key: const ValueKey('course_hero.title'), maxLines: 3, overflow: TextOverflow.ellipsis, style: style),
+    );
+  }
 
   Widget _teacher(BuildContext context) {
     final c = context.colors;
@@ -247,181 +321,117 @@ class CourseTeacherHero extends StatelessWidget {
       _Avatar(name: name, imageUrl: data.teacherImageUrl),
       const SizedBox(width: AppSpace.xs),
       Expanded(
-        child: Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.onHeroMuted)),
+        child: Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium)),
       ),
     ]);
   }
 
+  /// The bookless fallback's figures.
   Widget _pills() => Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
         for (final p in data.pills) _Pill(pill: p),
       ]);
 
-  Widget _title(BuildContext context, {required bool wide}) {
-    final c = context.colors;
-    final style = (wide ? AppType.display(context) : AppType.headline(context)).copyWith(color: c.onHero);
-    return Semantics(header: true, child: Text(data.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: style));
-  }
+  bool get _showPills => data.book == null && data.pills.isNotEmpty;
 
-  Widget _notice(BuildContext context) {
-    final c = context.colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.heroGlass,
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-        child: Row(children: [
-          Icon(Icons.visibility_outlined, size: AppIconSize.sm, color: c.kit.warmOnDark),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(
-            child: Text(data.notice!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppType.label(context).copyWith(color: c.kit.warmOnDark)),
-          ),
-        ]),
-      ),
-    );
-  }
+  Widget? _preview() => data.previewLabel != null && data.onPreview != null
+      ? _PreviewPill(label: data.previewLabel!, onTap: data.onPreview!, onCard: true)
+      : null;
 
-  Widget _primary() {
+  Widget _primary({required bool expand}) {
     final p = data.primary;
     if (p == null) return const SizedBox.shrink();
-    return AppButton.primary(label: p.label, icon: p.icon, onPressed: p.onTap, size: AppButtonSize.lg, expand: true);
+    return AppButton.primary(label: p.label, icon: p.icon, onPressed: p.onTap, size: AppButtonSize.lg, expand: expand);
   }
 
-  Widget _ghosts() => Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        for (final g in data.ghosts) _GhostButton(action: g),
-      ]);
-
-  Widget _secondaryRow({required bool withMenu, bool wide = false}) {
+  Widget? _secondary({required bool expand}) {
     final s = data.secondary;
-    // on desktop the ghost buttons carry Data Lab and Ask the documents: the ⋮ menu keeps the rest
-    final menu = wide ? [for (final m in data.menu) if (!data.ghosts.contains(m)) m] : data.menu;
-    return Row(children: [
-      if (withMenu && menu.isNotEmpty) ...[_MoreMenu(actions: menu, onHero: true, round: true), const SizedBox(width: AppSpace.xs)],
-      for (final a in data.icons) ...[
-        AppIconButton(icon: a.icon, tooltip: a.tooltip, onPressed: a.onTap, onHero: true),
-        const SizedBox(width: AppSpace.xs),
-      ],
-      if (s != null) Expanded(child: _GlassButton(label: s.label, icon: s.icon, onTap: s.onTap)),
-    ]);
+    if (s == null) return null;
+    return AppButton.secondary(label: s.label, icon: s.icon, onPressed: s.onTap, size: AppButtonSize.lg, expand: expand);
   }
+
+  List<Widget> _shareIcons() => [
+        for (final a in data.icons) AppIconButton(icon: a.icon, tooltip: a.tooltip, onPressed: a.onTap),
+      ];
+
+  /// The text side of the box: badges · the draft line · the title · the teacher (· the fallback's pills).
+  List<Widget> _identity(BuildContext context, {required bool wide}) => [
+        if (data.badges.isNotEmpty) ...[_badges(), const SizedBox(height: AppSpace.sm)],
+        if (_hasNotice) ...[_notice(context), const SizedBox(height: AppSpace.sm)],
+        _title(context, wide: wide),
+        const SizedBox(height: AppSpace.sm),
+        _teacher(context),
+        if (_showPills) ...[const SizedBox(height: AppSpace.md), _pills()],
+      ];
 
   // ── layouts ───────────────────────────────────────────────────────────────
 
-  Widget _narrow(BuildContext context, double w) {
+  Widget _narrow(BuildContext context, double inner) {
+    final coverW = AppBookBox.phoneCover(inner);
+    final preview = _preview();
+    final secondary = _secondary(expand: true);
+    final share = _shareIcons();
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _topBar(context),
-      const SizedBox(height: AppSpace.md),
-      Align(alignment: AlignmentDirectional.centerStart, child: _crumb(context)),
-      const SizedBox(height: AppSpace.sm),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        data.book != null
-            ? _bookColumn(math.min(kSubjectBookPhone.width, w * 0.3), compact: true)
-            : SizedBox(width: w * 0.26, child: CourseTeacherCover(
-                icon: data.coverIcon, imageUrl: data.imageUrl, previewLabel: data.previewLabel, onPreview: data.onPreview)),
-        const SizedBox(width: AppSpace.md),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _badges(),
-            const SizedBox(height: AppSpace.sm),
-            _title(context, wide: false),
-            const SizedBox(height: AppSpace.sm),
-            _teacher(context),
-          ]),
-        ),
-      ]),
-      if (data.pills.isNotEmpty) ...[const SizedBox(height: AppSpace.md), _pills()],
-      const SizedBox(height: AppSpace.md),
-      _primary(),
-      const SizedBox(height: AppSpace.xs),
-      _secondaryRow(withMenu: true),
-      if (data.notice != null && data.notice!.isNotEmpty) ...[const SizedBox(height: AppSpace.sm), _notice(context)],
-    ]);
-  }
-
-  /// The book and, under it, the reel's Preview pill. [room] only keeps the book's place: the wide book is drawn
-  /// over the row afterwards, so its open spread lies above the text beside it.
-  Widget _bookColumn(double bookW, {bool compact = false, bool room = false}) {
-    final size = courseStaffBookSize(bookW);
-    return SizedBox(
-      width: bookW,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        room
-            ? SizedBox.fromSize(size: size)
-            : SizedBox.fromSize(size: size, child: CourseStaffBook(data: data.book!, width: bookW, compact: compact)),
-        if (data.previewLabel != null && data.onPreview != null) ...[
-          const SizedBox(height: AppSpace.sm),
-          _PreviewPill(label: data.previewLabel!, onTap: data.onPreview!),
-        ],
-      ]),
-    );
-  }
-
-  /// The wide book's width: the cover's share of the row, never under the sheet's book nor over 3/4 of the
-  /// reference one.
-  static double _wideBookW(double w) => (w * 0.14).clamp(kSubjectBookSheet.width, kSubjectBookWide.width * .75);
-
-  Widget _wide(BuildContext context, double w) {
-    final sub = data.subtitle;
-    final book = data.book;
-    Widget row(Widget lead) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        lead,
-        const SizedBox(width: AppSpace.lg),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _badges(),
-            const SizedBox(height: AppSpace.sm),
-            _title(context, wide: true),
-            if (sub != null && sub.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.xs),
-              Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: context.colors.onHeroMuted)),
-            ],
-            const SizedBox(height: AppSpace.sm),
-            _teacher(context),
-            if (data.pills.isNotEmpty) ...[const SizedBox(height: AppSpace.md), _pills()],
-            if (data.notice != null && data.notice!.isNotEmpty) ...[const SizedBox(height: AppSpace.sm), IntrinsicWidth(child: _notice(context))],
-          ]),
-        ),
-        const SizedBox(width: AppSpace.lg),
-        // the action column keeps its 22 % share, but grows (up to a third of the row) when a label such as
-        // «تعديل الدورة» needs more room, so a mid-width window never cuts the primary button's text
-        ConstrainedBox(
-          constraints: BoxConstraints(minWidth: w * 0.22, maxWidth: w * 0.33),
-          child: IntrinsicWidth(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              _primary(),
-              const SizedBox(height: AppSpace.xs),
-              _secondaryRow(withMenu: true, wide: true),
-              if (data.ghosts.isNotEmpty) ...[const SizedBox(height: AppSpace.xs), _ghosts()],
-            ]),
-          ),
-        ),
-      ]);
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Align(alignment: AlignmentDirectional.centerStart, child: _crumb(context)),
-      const SizedBox(height: AppSpace.sm),
-      book == null
-          ? row(SizedBox(width: w * 0.14, child: CourseTeacherCover(
-              icon: data.coverIcon, imageUrl: data.imageUrl, previewLabel: data.previewLabel, onPreview: data.onPreview)))
-          : _WideBookRow(
-              book: book,
-              bookW: _wideBookW(w),
-              row: row,
-              foot: data.previewLabel != null && data.onPreview != null
-                  ? _PreviewPill(label: data.previewLabel!, onTap: data.onPreview!)
-                  : null,
+      data.book != null
+          // the closed cover centred with «Open the book» under it; a tap opens one page in place
+          ? CourseStaffBook(data: data.book!, width: coverW, inPlace: true)
+          : Center(
+              child: SizedBox(
+                width: coverW * .8,
+                child: CourseTeacherCover(icon: data.coverIcon, imageUrl: data.imageUrl),
+              ),
             ),
+      if (preview != null) ...[const SizedBox(height: AppSpace.xs), Center(child: preview)],
+      const SizedBox(height: AppSpace.md),
+      ..._identity(context, wide: false),
+      if (data.primary != null) ...[const SizedBox(height: AppSpace.md), _primary(expand: true)],
+      if (secondary != null || share.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.xs),
+        Row(children: [
+          if (secondary != null) Expanded(child: secondary) else const Spacer(),
+          for (final s in share) ...[const SizedBox(width: AppSpace.xs), s],
+        ]),
+      ],
     ]);
+  }
+
+  Widget _wide(BuildContext context, double inner) {
+    final book = data.book;
+    final bookW = wideBookW(inner);
+    final preview = _preview();
+    final secondary = _secondary(expand: false);
+    Widget text() => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ..._identity(context, wide: true),
+          const SizedBox(height: AppSpace.lg),
+          // a Wrap: «تعديل الدورة» moves to the next line rather than being cut on a narrow window
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (data.primary != null) _primary(expand: false),
+            ?secondary,
+            ..._shareIcons(),
+          ]),
+        ]);
+    // the text stands centred against the book's height, so the box reads full rather than top-heavy
+    Widget row(Widget lead) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          lead,
+          const SizedBox(width: AppSpace.xl),
+          Expanded(child: text()),
+        ]);
+    if (book == null) {
+      final coverW = math.min(bookW, kSubjectBookSheet.width);
+      return row(SizedBox(
+        width: coverW,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          CourseTeacherCover(icon: data.coverIcon, imageUrl: data.imageUrl),
+          if (preview != null) ...[const SizedBox(height: AppSpace.sm), preview],
+        ]),
+      ));
+    }
+    return _WideBookRow(book: book, bookW: bookW, row: row, foot: preview);
   }
 }
 
-/// The wide header's row with the book (CP1): the book's room is one book wide while it is closed and widens to
-/// the open spread with the cover's turn, so the title column steps aside and the spread never lies over the text.
-/// The book is drawn over the row, at the start of that room.
+/// The wide box's row with the book: the book's room is one book wide while it is closed and widens to the open
+/// spread with the cover's turn, so the text column steps aside and the spread never lies over the text. The book is
+/// drawn over the row, at the start of that room.
 class _WideBookRow extends StatefulWidget {
   const _WideBookRow({required this.book, required this.bookW, required this.row, this.foot});
 
@@ -454,7 +464,7 @@ class _WideBookRowState extends State<_WideBookRow> {
           SizedBox(height: size.height),
           if (foot != null) ...[
             const SizedBox(height: AppSpace.sm),
-            SizedBox(width: widget.bookW, child: foot),
+            SizedBox(width: widget.bookW, child: Center(child: foot)),
           ],
         ]),
       ),
@@ -494,11 +504,15 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final tone = badge.color;
-    final fill = tone == null ? c.cardBg : appTintOn(context, tone, surface: c.cardBg);
+    final fill = tone == null ? c.background : appTintOn(context, tone, surface: c.cardBg);
     final ink = tone == null ? c.textDark : appInkOn(context, tone, fill);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
-      decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(AppRadius.pill)),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: tone == null ? Border.all(color: c.kit.line, width: AppBorder.hairline) : null,
+      ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (badge.icon != null) ...[Icon(badge.icon, size: AppIconSize.xs, color: ink), const SizedBox(width: AppSpace.xxs)],
         Flexible(
@@ -510,6 +524,7 @@ class _Badge extends StatelessWidget {
   }
 }
 
+/// A figure of the bookless fallback, on the card.
 class _Pill extends StatelessWidget {
   const _Pill({required this.pill});
 
@@ -520,21 +535,21 @@ class _Pill extends StatelessWidget {
     final c = context.colors;
     final radius = BorderRadius.circular(AppRadius.control);
     final body = Container(
-      constraints: const BoxConstraints(minHeight: AppIconSize.hero),
+      constraints: const BoxConstraints(minHeight: AppTouch.min),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
       decoration: BoxDecoration(
-        color: c.heroGlass,
+        color: c.background,
         borderRadius: radius,
-        border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+        border: Border.all(color: c.kit.line, width: AppBorder.hairline),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(pill.icon, size: AppIconSize.sm, color: c.onHeroMuted),
+        Icon(pill.icon, size: AppIconSize.sm, color: c.textMedium),
         const SizedBox(width: AppSpace.xs),
-        Text(appDigits(pill.value), style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+        Text(appDigits(pill.value), style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
         const SizedBox(width: AppSpace.xxs),
         Flexible(
           child: Text(pill.label,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
         ),
       ]),
     );
@@ -573,55 +588,11 @@ class _Avatar extends StatelessWidget {
   }
 }
 
-/// A glass outline button on the band (Edit course).
-class _GlassButton extends StatelessWidget {
-  const _GlassButton({required this.label, required this.onTap, this.icon});
-
-  final String label;
-  final IconData? icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final radius = BorderRadius.circular(AppRadius.pill);
-    return Semantics(
-      button: true,
-      label: label,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onTap,
-          child: Container(
-            height: AppTouch.min,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-            decoration: BoxDecoration(
-              color: c.heroGlass,
-              borderRadius: radius,
-              border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
-            ),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-              Flexible(
-                child: Text(label,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
-              ),
-              if (icon != null) ...[const SizedBox(width: AppSpace.xs), Icon(icon, size: AppIconSize.sm, color: c.onHero)],
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The ⋮ menu of the band.
+/// The masthead's ⋮ menu: every entry on every width.
 class _MoreMenu extends StatelessWidget {
-  const _MoreMenu({required this.actions, required this.onHero, this.round = false});
+  const _MoreMenu({required this.actions});
 
   final List<CourseSpaceTopAction> actions;
-  final bool onHero;
-  final bool round;
 
   @override
   Widget build(BuildContext context) {
@@ -656,10 +627,10 @@ class _MoreMenu extends StatelessWidget {
             height: AppIconButton.heroSize,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: c.heroGlass,
-              border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+              color: c.cardBg,
+              border: Border.all(color: c.kit.line, width: AppBorder.hairline),
             ),
-            child: Icon(Icons.more_horiz_rounded, size: AppIconSize.md, color: c.onHero),
+            child: Icon(Icons.more_horiz_rounded, size: AppIconSize.md, color: c.textDark),
           ),
         ),
       ),
@@ -667,72 +638,40 @@ class _MoreMenu extends StatelessWidget {
   }
 }
 
-/// "Preview" over the foot of the cover: a glass pill with a play mark.
+/// "Preview": a pill with a play mark, glass over the fallback cover's foot, a primary tint under the book.
 class _PreviewPill extends StatelessWidget {
-  const _PreviewPill({required this.label, required this.onTap});
+  const _PreviewPill({required this.label, required this.onTap, this.onCard = false});
 
   final String label;
   final VoidCallback onTap;
+  final bool onCard;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(AppRadius.pill);
+    final ink = onCard ? c.primary : c.onHero;
     return Semantics(
       button: true,
       label: label,
+      excludeSemantics: true,
       child: Material(
-        color: c.heroGlass,
-        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline)),
+        color: onCard ? Color.alphaBlend(c.primaryTint, c.cardBg) : c.heroGlass,
+        shape: RoundedRectangleBorder(
+            borderRadius: radius, side: onCard ? BorderSide.none : BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline)),
         child: InkWell(
           borderRadius: radius,
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-            child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Flexible(
-                child: Text(label,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
-              ),
-              const SizedBox(width: AppSpace.xxs),
-              Icon(Icons.play_arrow_rounded, size: AppIconSize.xs, color: c.onHero),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A dashed ghost button on the band (Data Lab, Ask the course documents).
-class _GhostButton extends StatelessWidget {
-  const _GhostButton({required this.action});
-
-  final CourseSpaceTopAction action;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final radius = BorderRadius.circular(AppRadius.control);
-    return Semantics(
-      button: true,
-      label: action.tooltip,
-      child: CustomPaint(
-        foregroundPainter: _DashedRRect(color: c.heroGlassBorder, radius: AppRadius.control),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: action.onTap,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: AppTouch.min),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(action.icon, size: AppIconSize.sm, color: c.onHeroMuted),
-                const SizedBox(width: AppSpace.xs),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: onCard ? AppTouch.min : 0),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: onCard ? AppSpace.md : AppSpace.xs, vertical: AppSpace.xxs),
+              child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(Icons.play_arrow_rounded, size: onCard ? AppIconSize.sm : AppIconSize.xs, color: ink),
+                const SizedBox(width: AppSpace.xxs),
                 Flexible(
-                  child: Text(action.tooltip,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
+                  child: Text(label,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
                 ),
               ]),
             ),
@@ -741,29 +680,4 @@ class _GhostButton extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DashedRRect extends CustomPainter {
-  const _DashedRRect({required this.color, required this.radius});
-
-  final Color color;
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = AppBorder.hairline;
-    const dash = AppSpace.xs, gap = AppSpace.xxs + 1;
-    for (final m in path.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += dash + gap) {
-        canvas.drawPath(m.extractPath(d, (d + dash).clamp(0, m.length)), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedRRect o) => o.color != color || o.radius != radius;
 }

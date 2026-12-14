@@ -98,6 +98,20 @@ void main() {
     expect(books[1].footLabel, '128 sales');
     expect(books[0].ribbon, isNull);
     expect(books[2].ribbon, isNotNull);
+    // the tag rule: status at the head (ribbon), type at the foot
+    expect(courses.every((b) => b.kindAtFoot && b.kindLabel != null), isTrue);
+    expect(books.every((b) => b.kindAtFoot && b.kindLabel != null), isTrue);
+    final typed = TeacherShelf.fromJson({
+      ...teacherShelfJson(courses: 2, books: 0),
+      'courses': [
+        {'id': 1, 'name_ar': 'أ', 'name_en': 'A', 'type': 'live', 'image_url': 'https://x/y.png'},
+        {'id': 2, 'name_ar': 'ب', 'name_en': 'B', 'type': 'recorded'},
+      ],
+    })!;
+    final tc = teacherShelfCourses(typed, onOpen: (_) {});
+    expect(tc[0].kindLabel, isNot(tc[1].kindLabel));
+    expect(tc[0].imageUrl, 'https://x/y.png');
+    expect(tc[1].imageUrl, isNull);
   });
 
   testWidgets('bookcase: layout; the knob opens the cabinet; no store link with the store off', (tester) async {
@@ -125,6 +139,27 @@ void main() {
 
   testWidgets('library page: layout, with the full-list links', (tester) async {
     final s = TeacherShelf.fromJson(teacherShelfJson(courses: 8, books: 5))!;
+    await expectNoLayoutErrors(
+      tester,
+      () => TeacherLibraryView(
+        courses: teacherShelfCourses(s, onOpen: (_) {}),
+        books: teacherShelfBooks(s, onOpen: (_) {}),
+        coursesTotal: 120,
+        booksTotal: 45,
+        onNewCourse: () {},
+        onAllCourses: () {},
+        onStore: () {},
+      ),
+    );
+  });
+
+  testWidgets('library page: 30 + 30 with long names and totals', (tester) async {
+    final j = teacherShelfJson(courses: 30, books: 30);
+    for (final m in j['courses'] as List) {
+      (m as Map)['name_ar'] = longAr;
+      m['name_en'] = longEn;
+    }
+    final s = TeacherShelf.fromJson(j)!;
     await expectNoLayoutErrors(
       tester,
       () => TeacherLibraryView(

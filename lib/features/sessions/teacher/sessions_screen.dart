@@ -1,11 +1,17 @@
 // teacher_sessions_screen.dart
 //
 // The teacher's course studio, drawn by the shared course page (CourseSpace, the same component as the student's
-// course details): hero · spotlight (archived · live now · attendance · setup checklist) · quick actions · tabs Sessions ·
-// Announcements · Class · Team · Archive · Path · About (the course profile's parts are tabs of THIS page, D-111,
-// course_profile_hub.dart, loaded when first opened; Path = the roadmap editor of a personal course, D-120,
-// shared/roadmap/roadmap_tab.dart). The header carries New session · Edit course · Share and the price / rating figures
-// (D-941, D-943: no side card repeats them). The server's caps decide Edit (course_settings) once the profile is known; a TA opening the
+// course details) as THE COURSE DESK (COURSE_PROFILE_PLAN §1): the slim masthead (back · «My courses» · ⋮), the book
+// box (CourseTeacherHero: the course's book holds the six figures and nothing else repeats them), the now strip
+// (archived · live now · attendance), then FIVE side tabs (rail ≥ 1000 · compact ≥ 700 · bottom dock):
+//   Home (overview)          the Next card, the setup bar, appointments, the weekly schedule, exams, the book shelf
+//   Classes (sessions)       the sessions timeline
+//   Students (people)        a segment: the students (students) · attendance (class); only the open one is built
+//   Announcements            unchanged
+//   About (about)            boxes: details (open) · rules and sections (rules) · team · reviews · path · archive
+// The old tab ids (deep links, notifications, the hub's opening tab) map onto a tab and a section: courseDeskResolve.
+// The course profile's parts load when first opened (D-111, course_profile_hub.dart); Path = the roadmap editor of a
+// personal course (D-120). The server's caps decide Edit (course_settings) once the profile is known; a TA opening the
 // page from an old profile entry point has it loaded.
 //
 // REBUILD SCOPING
@@ -60,7 +66,12 @@ import 'package:flutter_education_app/features/home/teacher/schedules/schedules_
 import 'package:flutter_education_app/features/courses/student/details/components/share_link.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_hub.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_page_api.dart';
-import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
+import 'package:flutter_education_app/features/courses/course_profile/course_page_models.dart';
+import 'package:flutter_education_app/features/courses/course_profile/course_profile_models.dart';
+import 'package:flutter_education_app/features/courses/course_profile/course_profile_parts.dart' show CpArchiveTab, CpTeamTab;
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_attendance.dart' show ClassAttendancePage;
+import 'package:flutter_education_app/features/courses/course_space/course_section_box.dart';
+import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/courses/course_profile/t1_class_rules.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_page_sheets.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_attendance_flag.dart' show courseAttendanceFlagAvailable, showCourseAttendanceFlagSheet;
@@ -75,19 +86,39 @@ import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
-/// The book's tile colour for a header figure (CP1): petrol-friendly accents, never the purple one.
-AppAccent _bookAccent(String? featureKey) => switch (featureKey) {
-      'course_stats.students' => AppAccent.mint,
-      'course_stats.sessions' => AppAccent.sky,
-      'course_stats.duration' => AppAccent.sun,
-      'course_stats.price' => AppAccent.lime,
-      _ => AppAccent.sun,
+/// The book's tile tint for a header figure: petrol, orange or plain paper only (never purple or pink).
+CourseBookTone _bookTone(String? featureKey) => switch (featureKey) {
+      'course_stats.students' || 'course_stats.price' => CourseBookTone.petrol,
+      'course_stats.rating' => CourseBookTone.orange,
+      _ => CourseBookTone.neutral,
     };
 
 const _tabSessions = 'sessions';
 const _tabDetails = 'details';
 const _tabRules = 'rules';
 const _tabStudents = 'students';
+
+/// The desk's five tabs.
+const kDeskHome = kCpTabOverview;
+const kDeskSessions = _tabSessions;
+const kDeskPeople = 'people';
+const kDeskAnnouncements = kCpTabAnnouncements;
+const kDeskAbout = 'about';
+
+/// The About tab's boxes, in order (their ids are the old tab ids).
+const kDeskAboutBoxes = [_tabDetails, _tabRules, kCpTabTeam, 'reviews', kRoadmapTab, kCpTabArchive];
+
+/// An old tab id (a deep link, a notification, the hub's opening tab, a card's link) → the desk's tab and the section
+/// inside it: class / students → Students and that segment; rules · team · archive · path · details → About with
+/// that box open; the five tabs map to themselves; anything else → Home.
+({String tab, String? section}) courseDeskResolve(String? id) => switch (id) {
+      kCpTabClass || _tabStudents => (tab: kDeskPeople, section: id),
+      _tabRules || kCpTabTeam || kCpTabArchive || kRoadmapTab || _tabDetails || 'reviews' => (tab: kDeskAbout, section: id),
+      kDeskSessions || kDeskAnnouncements || kDeskPeople || kDeskAbout || kDeskHome => (tab: id!, section: null),
+      'lecture' || 'section' => (tab: kDeskSessions, section: null),
+      'attendance' || 'certificates' => (tab: kDeskPeople, section: kCpTabClass),
+      _ => (tab: kDeskHome, section: null),
+    };
 
 /// Opens one of the teacher's OWN courses (a course on this course's path — the backend guarantees it is
 /// this teacher's) in the normal course-management screen. Deliberately does NOT reuse the student-facing
@@ -155,7 +186,22 @@ class TeacherSessionsScreen extends StatefulWidget {
 }
 
 class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
-  late String _tab = widget.initialTab ?? (widget.expandDetails == true ? _tabDetails : kCpTabOverview);
+  late final _first = courseDeskResolve(widget.initialTab ?? (widget.expandDetails == true ? _tabDetails : kCpTabOverview));
+
+  /// The open desk tab (one of the five).
+  late String _tab = _first.tab;
+
+  /// The old id last asked for (the profile tabs keep a forced tab such as the archive).
+  late String? _forced = widget.initialTab;
+
+  /// Students tab: 0 = the students, 1 = attendance.
+  late int _peopleSeg = _first.section == kCpTabClass ? 1 : 0;
+
+  /// About tab: the box opened by a link (details by default).
+  late String _aboutOpen = _first.tab == kDeskAbout ? _first.section ?? _tabDetails : _tabDetails;
+
+  final _segKey = GlobalKey<CourseSegmentState>();
+  final _boxKeys = {for (final id in kDeskAboutBoxes) id: GlobalKey<CourseSectionBoxState>()};
 
   /// The opening tab was decided (CourseProfileHub.openingTab), or the person / a link chose one.
   late bool _openingDone = widget.initialTab != null || widget.expandDetails == true;
@@ -173,7 +219,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
       final open = _hubOrNull?.openingTab();
       if (open == null) return;
       _openingDone = true;
-      if (open.isNotEmpty) _tab = open;
+      if (open.isNotEmpty) _apply(open);
     });
   }
 
@@ -249,49 +295,24 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
 
   // ── Navigation ────────────────────────────────────────────────────────────
 
+  /// Opens an old or new tab id ([courseDeskResolve]): the desk tab, then its segment or its box.
   void _setTab(String id) => setState(() {
-    _tab = id;
     _openingDone = true;
+    _apply(id);
   });
 
-  /// Tea1Course's tab row also has "Rules and sections" and "Students" between Attendance and Team (Tea1Class), both
-  /// worked in place.
-  List<CourseSpaceTab> _withStaffTabs(List<CourseSpaceTab> tabs, {required CourseProfileHub hub, required TeacherCourse course}) {
-    final extra = [
-      CourseSpaceTab(
-        id: _tabRules,
-        label: _t('القواعد والسكاشن', 'Rules and sections'),
-        icon: Icons.balance_rounded,
-        builder: (_) => CourseProfileTabBody(
-          hub: hub,
-          builder: (p) {
-            final page = p.page;
-            final api = CoursePageApi(course.id);
-            final canRules = p.caps.courseSettings && !p.closed;
-            final canSections = p.caps.manageSection && !p.closed;
-            return ClHalves(start: [
-              if (canRules)
-                ClassRulesCard(api: api, onChanged: hub.load)
-              else if (page != null)
-                CourseRulesCard(rules: page.rules, staff: true),
-            ], end: [
-              if (canSections) ClassSectionsCard(api: api, onChanged: hub.load),
-            ]);
-          },
-        ),
-      ),
-      CourseSpaceTab(
-        id: _tabStudents,
-        label: _t('الطلاب', 'Students'),
-        icon: Icons.groups_outlined,
-        builder: (_) => Padding(
-          padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xs, kCourseGutter, AppSpace.xs),
-          child: CourseStudentsTab(course: course),
-        ),
-      ),
-    ];
-    final at = tabs.indexWhere((t) => t.id == kCpTabClass);
-    return [...tabs.take(at + 1), ...extra, ...tabs.skip(at + 1)];
+  void _apply(String id) {
+    final r = courseDeskResolve(id);
+    _tab = r.tab;
+    _forced = id;
+    final section = r.section;
+    if (r.tab == kDeskPeople && section != null) _peopleSeg = section == kCpTabClass ? 1 : 0;
+    if (r.tab == kDeskAbout && section != null) _aboutOpen = section;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (r.tab == kDeskPeople) _segKey.currentState?.select(_peopleSeg);
+      if (r.tab == kDeskAbout && section != null) _boxKeys[section]?.currentState?.open();
+    });
   }
 
   void _openAddSheet() => showSessionFormSheet(context);
@@ -419,7 +440,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
             ? CourseSpaceBadge(label: _t('منشورة', 'Published'), color: c.success)
             : CourseSpaceBadge(label: _t('مسودة', 'Draft'), icon: Icons.edit_note_rounded, color: c.warning),
         if (live)
-          CourseSpaceBadge(label: _t('بث مباشر', 'Live'), color: c.danger)
+          CourseSpaceBadge(label: _t('بث مباشر', 'Live'), icon: Icons.sensors_rounded, color: c.accent2)
         else if (course.type == 'recorded')
           CourseSpaceBadge(label: _t('دروس مسجّلة', 'Recorded lessons'), icon: Icons.play_circle_outline_rounded),
       ],
@@ -527,8 +548,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
         CourseSpaceTopAction(icon: Icons.refresh_rounded, tooltip: 'refresh'.tr, overflow: true, onTap: _refresh),
     ];
     final cta = hero.cta!;
-    final teacherHero = CourseTeacherHero(
-      data: CourseTeacherHeroData(
+    final heroData = CourseTeacherHeroData(
         title: title,
         subtitle: description,
         crumbRoot: _t('دوراتي', 'My courses'),
@@ -539,17 +559,11 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
         teacherName: me?.name,
         teacherLine: hero.category,
         teacherImageUrl: me?.imageUrl,
-        pills: [
-          for (final st in hero.stats)
-            if (st.featureKey == null || !AppConfig.disableList.contains(st.featureKey))
-              CourseTeacherPill(icon: st.icon, value: st.value, label: st.label, onTap: st.onTap),
-        ],
         imageUrl: course.imageUrl,
         primary: cta.primary,
         secondary: cta.secondary,
         icons: cta.icons,
         menu: topActions,
-        ghosts: [?dataLab, askDocs],
         previewLabel: hasReel ? _t('العرض الأولي', 'Preview') : null,
         onPreview: hasReel ? () => _previewReel(context, reel, course.imageUrl) : null,
         notice: cta.caption,
@@ -564,7 +578,17 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
           stats: [
             for (final st in hero.stats)
               if (st.featureKey == null || !AppConfig.disableList.contains(st.featureKey))
-                CourseBookStat(icon: st.icon, value: st.value, label: st.label, accent: _bookAccent(st.featureKey)),
+                CourseBookStat(
+                  icon: st.icon,
+                  value: st.value,
+                  label: st.label,
+                  tone: st.bars != null ? CourseBookTone.orange : _bookTone(st.featureKey),
+                  footer: st.footer,
+                  bars: st.bars,
+                  barsCaption: st.barsCaption,
+                  onTap: st.onTap,
+                  warn: st.warn,
+                ),
           ],
           progress: page != null && page.counts.sessionsTotal > 0
               ? (page.counts.sessionsDone / page.counts.sessionsTotal).clamp(0.0, 1.0)
@@ -575,8 +599,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
                   .replaceAll('{t}', '${page.counts.sessionsTotal}'))
               : null,
         ),
-      ),
-    );
+      );
 
     // Tea1Course: the Next card and the draft's steps open the Overview's main column
     final lead = <Widget>[
@@ -632,41 +655,8 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
         CourseSetupBar(steps: page!.setup!, onStep: _onSetupStep, badge: course.isPublished ? null : _t('مسودة', 'Draft'))
     ];
 
-    return CourseSpace(
-      hero: hero,
-      heroOverride: teacherHero,
-      pillTabs: true,
-      heroBackground: hasReel
-          ? CourseReelPlayer(
-              key: ValueKey(reel),
-              url: reel,
-              posterUrl: course.imageUrl.isNotEmpty ? course.imageUrl : null,
-            )
-          : null,
-      onBack: Navigator.of(context).canPop() ? () => Navigator.maybePop(context) : null,
-      onRefresh: _refresh,
-      topActions: topActions,
-      spotlight: [
-        CourseArchiveSpot(hub: hub, onOpenTab: _setTab),
-        if (d.liveId != -1)
-          CourseSpotlightCard(
-            icon: Icons.sensors_rounded,
-            title: '${_t('بث مباشر الآن', 'Live now')}: ${d.liveName}',
-            subtitle: _t('الحصة تعمل الآن — ادخل الغرفة لإدارة البث', 'The session is running — enter the room to manage the stream'),
-            color: c.danger,
-            filled: true,
-            live: true,
-            actionLabel: _t('دخول الغرفة', 'Enter room'),
-            actionIcon: DirIcons.login,
-            // The same call the session row's join button makes for a running session.
-            onAction: () => _provider.joinLive(context, d.liveId, course.id, 100, true),
-            onTap: () => _setTab(_tabSessions),
-          ),
-        // with the page block the Next card starts attendance; the entry stays only as the fallback (and while a web
-        // session waits for this phone's location: its card must stay reachable)
-        _AttendanceSpot(pageMode: page != null),
-        if (_loaded && page == null)
-          CourseReadinessCard(
+    final readiness = _loaded && page == null
+        ? CourseReadinessCard(
             items: [
               CourseReadinessItem(
                 label: _t('صورة الغلاف', 'Cover image'),
@@ -700,66 +690,133 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
                 onTap: _openEditCourse,
               ),
             ],
+          )
+        : null;
+
+    final overview = courseOverviewTab(
+      hub: hub,
+      staff: true,
+      desk: true,
+      lead: (_) => lead,
+      actions: (p) => CourseOverviewActions(
+        onOpenSession: (_) => _setTab(_tabSessions),
+        onAllSessions: () => _setTab(_tabSessions),
+        onNewSession: _openAddSheet,
+        onEditSchedule: course.type == 'recorded' ? null : _openSchedules,
+        onOpenExams: () => _openExams(title),
+        examItems: _examItems(title),
+        onEditRules: p.caps.courseSettings && !p.closed ? () => _openRules() : null,
+        onManageSections: p.caps.manageSection && !p.closed ? () => showCourseSectionsSheet(context, courseId: course.id, onChanged: hub.load) : null,
+        onAttendance: p.isStaff ? () => _setTab(kCpTabClass) : null,
+        onTeam: () => _setTab(kCpTabTeam),
+        onReviews: () => _setTab('reviews'),
+        onEditPath: course.org == null && roadmapAllowedHere(context) ? () => _setTab(kRoadmapTab) : null,
+      ),
+    );
+    final profileTabs = {
+      for (final t in courseProfileTabs(
+        hub: hub,
+        staff: true,
+        org: course.org != null,
+        enrolled: false,
+        forced: _forced,
+        onOpenTab: _setTab,
+      ))
+        t.id: t,
+    };
+    final announcements = profileTabs[kCpTabAnnouncements];
+    final roadmap = course.org == null && roadmapAllowedHere(context)
+        ? courseRoadmapTab(courseId: course.id, staff: true, onOpenCourse: (rc) => _openOwnCoursePreview(context, rc))
+        : null;
+
+    return CourseSpace(
+      hero: hero,
+      heroOverride: CourseTeacherHero(data: heroData, withMasthead: false),
+      sideTabs: true,
+      masthead: _DeskMasthead(data: heroData),
+      heroBackground: hasReel
+          ? CourseReelPlayer(
+              key: ValueKey(reel),
+              url: reel,
+              posterUrl: course.imageUrl.isNotEmpty ? course.imageUrl : null,
+            )
+          : null,
+      onBack: Navigator.of(context).canPop() ? () => Navigator.maybePop(context) : null,
+      onRefresh: _refresh,
+      topActions: topActions,
+      // the now strip, on every tab
+      spotlight: [
+        CourseArchiveSpot(hub: hub, onOpenTab: _setTab),
+        if (d.liveId != -1)
+          CourseSpotlightCard(
+            icon: Icons.sensors_rounded,
+            title: '${_t('بث مباشر الآن', 'Live now')}: ${d.liveName}',
+            subtitle: _t('الحصة تعمل الآن — ادخل الغرفة لإدارة البث', 'The session is running — enter the room to manage the stream'),
+            color: c.primary,
+            filled: true,
+            live: true,
+            actionLabel: _t('دخول الغرفة', 'Enter room'),
+            actionIcon: DirIcons.login,
+            // The same call the session row's join button makes for a running session.
+            onAction: () => _provider.joinLive(context, d.liveId, course.id, 100, true),
+            onTap: () => _setTab(_tabSessions),
           ),
+        // with the page block the Next card starts attendance; the entry stays only as the fallback (and while a web
+        // session waits for this phone's location: its card must stay reachable)
+        _AttendanceSpot(pageMode: page != null),
       ],
-      // D-1090: no shortcut strip — students are the first figure, exams / schedule / rules are Overview cards,
-      // Data Lab sits in the ⋮ menu
       tabs: [
-        courseOverviewTab(
-          hub: hub,
-          staff: true,
-          lead: (_) => lead,
-          actions: (p) => CourseOverviewActions(
-            onOpenSession: (_) => _setTab(_tabSessions),
-            onAllSessions: () => _setTab(_tabSessions),
-            onNewSession: _openAddSheet,
-            onEditSchedule: course.type == 'recorded' ? null : _openSchedules,
-            onOpenExams: () => _openExams(title),
-            examItems: _examItems(title),
-            onEditRules: p.caps.courseSettings && !p.closed ? () => _openRules() : null,
-            onManageSections: p.caps.manageSection && !p.closed ? () => showCourseSectionsSheet(context, courseId: course.id, onChanged: hub.load) : null,
-            onAttendance: p.isStaff ? () => _setTab(kCpTabClass) : null,
-            onTeam: () => _setTab(course.org != null ? kCpTabTeam : _tabDetails),
-            onReviews: () => _setTab(_tabDetails),
-            onEditPath: course.org == null && roadmapAllowedHere(context) ? () => _setTab(kRoadmapTab) : null,
-          ),
+        CourseSpaceTab(
+          id: kDeskHome,
+          label: 'cd_tab_home'.tr,
+          hint: 'cd_tab_home_hint'.tr,
+          icon: Icons.home_outlined,
+          builder: (context) => readiness == null
+              ? overview.builder(context)
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xs, kCourseGutter, 0),
+                    child: readiness,
+                  ),
+                  overview.builder(context),
+                ]),
         ),
         CourseSpaceTab(
-          id: _tabSessions,
+          id: kDeskSessions,
           label: _t('الحصص', 'Classes'),
+          hint: 'cd_tab_sessions_hint'.tr,
           icon: Icons.videocam_outlined,
           live: d.liveId != -1,
           builder: (_) => TeacherSessionsBody(onAdd: _openAddSheet),
         ),
-        ..._withStaffTabs(
-          courseProfileTabs(
-            hub: hub,
-            staff: true,
-            org: course.org != null,
-            enrolled: false,
-            forced: _tab,
-            onOpenTab: (id) => _setTab(id == 'sessions' ? _tabSessions : id),
-          ),
-          hub: hub,
-          course: course,
-        ),
-        // the course roadmap of a personal course of a personal account (D-120): next courses, prerequisites, level
-        if (course.org == null && roadmapAllowedHere(context))
-          ?courseRoadmapTab(courseId: course.id, staff: true, onOpenCourse: (rc) => _openOwnCoursePreview(context, rc)),
         CourseSpaceTab(
-          id: _tabDetails,
-          label: _t('عن الدورة', 'About'),
+          id: kDeskPeople,
+          label: 'cd_tab_people'.tr,
+          hint: 'cd_tab_people_hint'.tr,
+          icon: Icons.groups_outlined,
+          builder: (_) => _people(hub, course, attendance: profileTabs.containsKey(kCpTabClass)),
+        ),
+        if (announcements != null)
+          CourseSpaceTab(
+            id: kDeskAnnouncements,
+            label: announcements.label,
+            hint: 'cd_tab_ann_hint'.tr,
+            icon: announcements.icon,
+            count: announcements.count,
+            alert: announcements.alert,
+            builder: announcements.builder,
+          ),
+        CourseSpaceTab(
+          id: kDeskAbout,
+          label: 'cd_tab_about'.tr,
+          hint: 'cd_tab_about_hint'.tr,
           icon: Icons.info_outline_rounded,
-          builder: (_) => TeacherCourseDetails(
-            course: course,
-            rating: RatingWidget(
-              type: RateType.course,
-              sourceId: course.id.toString(),
-              canEdit: false,
-              compact: false,
-            ),
-            onManageSchedule: _openSchedules,
-            onManageCertificate: _openCertificate,
+          builder: (_) => _about(
+            hub,
+            course,
+            team: profileTabs.containsKey(kCpTabTeam),
+            archive: profileTabs.containsKey(kCpTabArchive),
+            roadmap: roadmap,
           ),
         ),
       ],
@@ -767,6 +824,194 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
       onTab: _setTab,
     );
   }
+
+  /// Students: the big two-segment switch (the students · attendance); only the open segment is built. Without the
+  /// attendance part (a role that cannot see it) the students alone.
+  Widget _people(CourseProfileHub hub, TeacherCourse course, {required bool attendance}) {
+    final students = CourseStudentsTab(course: course);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xs, kCourseGutter, AppSpace.xs),
+      child: !attendance
+          ? students
+          : CourseSegment(
+              key: _segKey,
+              initialIndex: _peopleSeg,
+              onChanged: (i) => _peopleSeg = i,
+              items: [
+                CourseSegmentItem(label: 'cd_seg_students'.tr, icon: Icons.groups_outlined),
+                CourseSegmentItem(label: 'cd_seg_attendance'.tr, icon: Icons.fact_check_outlined),
+              ],
+              builder: (context, i) => i == 0
+                  ? KeyedSubtree(key: const ValueKey('course_desk.students'), child: students)
+                  : Column(
+                      key: const ValueKey('course_desk.attendance'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // the Overview's attendance card heads the segment
+                        CoursePageSpot(
+                          hub: hub,
+                          builder: (p, page) => Padding(
+                            padding: const EdgeInsets.only(bottom: AppSpace.md),
+                            child: CourseAttendanceCard(attendance: page.attendance, staff: true),
+                          ),
+                        ),
+                        _HubBody(hub: hub, builder: (p) => ClassAttendancePage(profile: p, onChanged: hub.load)),
+                      ],
+                    ),
+            ),
+    );
+  }
+
+  /// About: one column of boxes; details open, every other box builds its body only when it opens.
+  Widget _about(CourseProfileHub hub, TeacherCourse course, {required bool team, required bool archive, CourseSpaceTab? roadmap}) {
+    CourseSectionBox box(String id, {required IconData icon, required String title, required WidgetBuilder builder, Widget? summary}) =>
+        CourseSectionBox(
+          key: _boxKeys[id],
+          icon: icon,
+          title: title,
+          summary: summary,
+          initiallyOpen: _aboutOpen == id,
+          builder: builder,
+        );
+    Widget line(String text) => Builder(
+          builder: (context) => Text(text,
+              maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: context.colors.textMedium)),
+        );
+    Widget spot(Widget Function(CoursePage page) b) => CoursePageSpot(hub: hub, builder: (_, page) => b(page));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xs, kCourseGutter, AppSpace.xs),
+      child: CourseSectionStack(children: [
+        box(
+          _tabDetails,
+          icon: Icons.info_outline_rounded,
+          title: 'cd_box_details'.tr,
+          builder: (_) => TeacherCourseDetails(course: course, onManageSchedule: _openSchedules, onManageCertificate: _openCertificate),
+        ),
+        ParentComponent(
+          featureKey: 'course.rules',
+          child: box(
+            _tabRules,
+            icon: Icons.balance_rounded,
+            title: 'cd_box_rules'.tr,
+            summary: spot((page) => line(page.rules.isEmpty
+                ? 'cd_rules_none'.tr
+                : countText(page.rules.count, ar1: 'بند واحد', ar2: 'بندان', arFew: '{n} بنود', arMany: '{n} بندًا', en1: '1 rule', en: '{n} rules'))),
+            builder: (_) => _HubBody(
+              hub: hub,
+              builder: (p) {
+                final api = CoursePageApi(course.id);
+                final canRules = p.caps.courseSettings && !p.closed;
+                final canSections = p.caps.manageSection && !p.closed;
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (canRules)
+                    ClassRulesCard(api: api, onChanged: hub.load)
+                  else if (p.page != null)
+                    CourseRulesCard(rules: p.page!.rules, staff: true),
+                  if (canSections) ...[const SizedBox(height: AppSpace.md), ClassSectionsCard(api: api, onChanged: hub.load)],
+                ]);
+              },
+            ),
+          ),
+        ),
+        box(
+          kCpTabTeam,
+          icon: Icons.school_outlined,
+          title: 'cd_box_team'.tr,
+          summary: spot((page) => line([
+                if (page.team.instructor != null) page.team.instructor!.name,
+                if (page.team.assistants.isNotEmpty)
+                  countText(page.team.assistants.length, ar1: 'مساعد واحد', ar2: 'مساعدان', arFew: '{n} مساعدين', arMany: '{n} مساعدًا', en1: '1 assistant', en: '{n} assistants'),
+              ].join(_t('، ', ', ')))),
+          builder: (_) => team
+              ? _HubBody(hub: hub, builder: (p) => CpTeamTab(profile: p, onChanged: hub.load))
+              : spot((page) => CourseTeamCard(page: page, staff: true)),
+        ),
+        box(
+          'reviews',
+          icon: Icons.star_outline_rounded,
+          title: 'cd_box_reviews'.tr,
+          // the average and the count live in the book; the box keeps the bars and the list
+          builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            spot((page) => page.personal == null
+                ? const SizedBox.shrink()
+                : Padding(padding: const EdgeInsets.only(bottom: AppSpace.md), child: CourseReviewsCard(personal: page.personal!))),
+            RatingWidget(type: RateType.course, sourceId: course.id.toString(), canEdit: false, compact: false),
+          ]),
+        ),
+        if (roadmap != null)
+          box(
+            kRoadmapTab,
+            icon: Icons.route_rounded,
+            title: 'cd_box_path'.tr,
+            summary: spot((page) {
+              final path = page.personal?.path ?? const <CoursePathStep>[];
+              final ar = AppConfig.lang == 'ar';
+              return line(path.isEmpty ? 'cd_path_none'.tr : path.map((s) => s.name(ar)).join(' ‹ '));
+            }),
+            builder: roadmap.builder,
+          ),
+        if (archive)
+          box(
+            kCpTabArchive,
+            icon: Icons.archive_outlined,
+            title: 'cd_box_archive'.tr,
+            builder: (_) => _HubBody(hub: hub, builder: (p) => CpArchiveTab(profile: p, onChanged: hub.load)),
+          ),
+      ]),
+    );
+  }
+}
+
+/// The desk's masthead: flush in the centred group from 700 (the page pads it), the phone's gutter and the status
+/// bar below that.
+class _DeskMasthead extends StatelessWidget {
+  const _DeskMasthead({required this.data});
+
+  final CourseTeacherHeroData data;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => CourseTeacherMasthead(
+          data: data,
+          padding: box.maxWidth + kCourseGutter * 2 >= AppSideTab.compactFrom ? EdgeInsets.zero : null,
+        ),
+      );
+}
+
+/// A profile part inside a segment or a box: asks the hub for the profile on first build, then draws [builder] (no
+/// gutter of its own: the tab pads it).
+class _HubBody extends StatefulWidget {
+  const _HubBody({required this.hub, required this.builder});
+
+  final CourseProfileHub hub;
+  final Widget Function(CourseProfile p) builder;
+
+  @override
+  State<_HubBody> createState() => _HubBodyState();
+}
+
+class _HubBodyState extends State<_HubBody> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.hub.ensure();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: widget.hub,
+        builder: (context, _) {
+          final h = widget.hub;
+          final p = h.profile;
+          if (p != null) return widget.builder(p);
+          if (h.error != null) {
+            return AppEmpty(icon: Icons.cloud_off_rounded, title: h.error!, actionLabel: 'retry'.tr, onAction: h.load);
+          }
+          return const AppListSkeleton(items: 3);
+        },
+      );
 }
 
 /// ONE attendance entry for the whole course: hidden for recorded / empty courses — unless a web session is

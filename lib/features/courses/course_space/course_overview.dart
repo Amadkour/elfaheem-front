@@ -109,6 +109,7 @@ class CourseOverview extends StatefulWidget {
     this.now,
     this.shelf,
     this.lead = const [],
+    this.desk = false,
     this.padding = const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.md),
   });
 
@@ -126,6 +127,11 @@ class CourseOverview extends StatefulWidget {
 
   /// Staff (Tea1Course): the Next card, or the draft's "prepare your course", first in the main column.
   final List<Widget> lead;
+
+  /// The teacher's course page (staff only): ONE stacked column of lead, appointments, weekly schedule, exams and the
+  /// shelf. The other cards (attendance, rules, team, path, reviews) are placed by the page itself. False keeps the
+  /// two-column layout.
+  final bool desk;
   final EdgeInsetsGeometry padding;
 
   /// From this width: two columns.
@@ -183,6 +189,22 @@ class _CourseOverviewState extends State<CourseOverview> {
     ];
     if (widget.staff) {
       final draft = widget.sessions.isEmpty && p.setup != null;
+      if (widget.desk) {
+        const gap = SizedBox(height: AppSpace.md);
+        final cards = <Widget>[
+          ...widget.lead,
+          appts,
+          if (!draft || p.week.isNotEmpty) week,
+          if (!draft || (a.examItems ?? const []).isNotEmpty) exams,
+          ?widget.shelf,
+        ];
+        return Padding(
+          padding: widget.padding,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, w) in cards.indexed) ...[if (i > 0) gap, w],
+          ]),
+        );
+      }
       return Padding(
         padding: widget.padding,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -492,7 +514,12 @@ class CourseNextCard extends StatelessWidget {
         );
         // Tea1Course desktop: the time tile, the text and the two buttons on ONE row; a phone drops the buttons under
         if (wide && buttons.isNotEmpty) {
-          return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: head), const SizedBox(width: AppSpace.md), actions]);
+          // the buttons take what the text leaves and wrap there (a narrow desk column, large text) instead of spilling out
+          return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(flex: 3, child: head),
+            const SizedBox(width: AppSpace.md),
+            Flexible(flex: 2, child: actions),
+          ]);
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           head,
@@ -918,7 +945,7 @@ class _ApptTile extends StatelessWidget {
         ? AppLiveTag(label: _t('مباشر', 'Live'), slap: false)
         : AppStatusBadge(
             label: row.isSection ? _t('سكشن', 'Section') : _t('محاضرة', 'Lecture'),
-            accent: row.isSection ? AppAccent.sun : AppAccent.grape,
+            accent: row.isSection ? AppAccent.sun : AppAccent.sky,
           );
     return Semantics(
       button: onTap != null,
@@ -1519,7 +1546,7 @@ Color courseGradeColor(BuildContext context, int i) {
     1 => kit.accent(AppAccent.sky).color,
     2 => kit.accent(AppAccent.sun).color,
     3 => kit.accent(AppAccent.mint).color,
-    _ => kit.accent(AppAccent.pink).color,
+    _ => kit.accent(AppAccent.lime).color,
   };
 }
 
@@ -1722,46 +1749,28 @@ class CourseReviewsCard extends StatelessWidget {
     return AppSectionCard(
       title: _t('التقييمات', 'Reviews'),
       actions: open,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Column(children: [
-            Text(appNumber(p.rating!, decimals: 1), style: AppType.display(context).copyWith(height: 1.2)),
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              for (var i = 1; i <= 5; i++)
-                Icon(p.rating! >= i - .25 ? Icons.star_rounded : p.rating! >= i - .75 ? Icons.star_half_rounded : Icons.star_outline_rounded,
-                    size: AppIconSize.sm, color: star),
-            ]),
-            Text(
-              countText(p.reviews, ar1: 'تقييم واحد', ar2: 'تقييمان', arFew: '{n} تقييمات', arMany: '{n} تقييمًا', en1: '1 review', en: '{n} reviews'),
-              style: AppType.meta(context).copyWith(color: c.textLight),
-            ),
-          ]),
-          const SizedBox(width: AppSpace.md),
-          Expanded(
-            child: Column(children: [
-              for (final (i, n) in p.distribution.take(5).indexed)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppBorder.focus),
-                  child: Row(children: [
-                    SizedBox(
-                      width: AppSpace.xl,
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(appNumber(5 - i), style: AppType.meta(context).copyWith(color: c.textLight)),
-                        Icon(Icons.star_rounded, size: AppIconSize.xs, color: star),
-                      ]),
-                    ),
-                    Expanded(child: CourseMeter(value: peak == 0 ? 0 : n / peak, color: star)),
-                    SizedBox(
-                      width: AppSpace.xl,
-                      child: Text(appNumber(n), textAlign: TextAlign.end, style: AppType.meta(context).copyWith(color: c.textLight)),
-                    ),
-                  ]),
-                ),
+      // the average and the review count are figures of the course's book (one home per figure): the card keeps the
+      // bars
+      child: Column(children: [
+        for (final (i, n) in p.distribution.take(5).indexed)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppBorder.focus),
+            child: Row(children: [
+              SizedBox(
+                width: AppSpace.xl,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(appNumber(5 - i), style: AppType.meta(context).copyWith(color: c.textLight)),
+                  Icon(Icons.star_rounded, size: AppIconSize.xs, color: star),
+                ]),
+              ),
+              Expanded(child: CourseMeter(value: peak == 0 ? 0 : n / peak, color: star)),
+              SizedBox(
+                width: AppSpace.xl,
+                child: Text(appNumber(n), textAlign: TextAlign.end, style: AppType.meta(context).copyWith(color: c.textLight)),
+              ),
             ]),
           ),
-        ],
-      ),
+      ]),
     );
   }
 }

@@ -18,6 +18,8 @@
 //   actions          → AppButton.primary / secondary / tonal / ghost / danger · AppIconButton
 //   KPIs             → AppKpiGrid(AppKpiCard …, one highlight: true)   status → AppStatusBadge(tone:)
 //   tabs             → AppTabs / AppUnderlineTabs      side panel    → showAppDrawer · dialog → showAppDialog
+//   desk page tabs   → AppSideTabsFrame(items: [AppSideTabItem(…)], …) (rail ≥ 1000 · compact ≥ 700 · bottom dock;
+//                      the page width picks it; app_side_tabs.dart)
 //   load / error     → AppStateView / AppErrorState (appErrorMessage(e), never '$e') · AppUnsavedGuard on forms
 //   page header      → AppHeader (Scaffold / BasePage appBar: gradient, collapses by itself) · AppBackButton
 //   big intro card   → AppHero(+ AppHeroStat)        section title → AppSectionTitle
@@ -121,6 +123,7 @@ export 'app_switch.dart';
 export 'app_refresh.dart';
 export 'app_logo_loader.dart';
 export 'app_shell.dart';
+export 'app_side_tabs.dart';
 export 'app_charts.dart';
 export 'app_dashboard_kit.dart';
 export 'app_settings.dart';

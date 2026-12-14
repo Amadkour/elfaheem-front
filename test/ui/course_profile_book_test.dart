@@ -1,7 +1,8 @@
 // The staff's course book (CP1): the teacher's header carries the student's book (SubjectBook) and it opens on the
 // course's figures. A tap toggles it, a resting mouse opens it and leaving closes it, Enter toggles it, the screen
 // reader hears the figures, no layout error closed or open at any size / language / text scale, and the student's
-// book keeps its four facts.
+// book keeps its four facts. C2 (the course desk): the book draws its own figures page (footer, bars, a tappable
+// students tile of a full touch size), a draft wears the cover ribbon, and the phone's book opens in place.
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -9,7 +10,6 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
-import 'package:flutter_education_app/design/app_kit.dart' show AppAccent;
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_staff_book.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_teacher_hero.dart';
@@ -21,12 +21,28 @@ import 'layout_harness.dart';
 
 const _long = 'الرياضيات ٣ ثانوي، مجموعة أ مع شرح موسّع وتدريب مكثف — Maths 3 secondary, group A, extended';
 
+var _studentTaps = 0;
+void _openStudents() => _studentTaps++;
+
 const _stats = [
-  CourseBookStat(icon: Icons.groups_outlined, value: '12480', label: 'طلاب', accent: AppAccent.mint),
-  CourseBookStat(icon: Icons.account_balance_wallet_outlined, value: 'EGP 120,500', label: 'الأرباح'),
-  CourseBookStat(icon: Icons.videocam_outlined, value: '36/148', label: 'حصة', accent: AppAccent.pink),
-  CourseBookStat(icon: Icons.schedule_rounded, value: '96', label: 'ساعة', accent: AppAccent.sky),
-  CourseBookStat(icon: Icons.sell_outlined, value: '450 ج.م', label: 'السعر', accent: AppAccent.lime),
+  CourseBookStat(icon: Icons.groups_outlined, value: '12480', label: 'طلاب', tone: CourseBookTone.petrol, onTap: _openStudents),
+  CourseBookStat(
+    icon: Icons.account_balance_wallet_outlined,
+    value: 'EGP 120,500',
+    label: 'الأرباح',
+    bars: [120, 300, 80, 900, 450, 600, 1200, 980],
+    barsCaption: 'آخر 8 أسابيع',
+  ),
+  CourseBookStat(
+    icon: Icons.videocam_outlined,
+    value: '36/148',
+    label: 'حصة',
+    tone: CourseBookTone.neutral,
+    footer: '24 محاضرة · 12 سكشن، مع مراجعات أسبوعية طويلة',
+    warn: true,
+  ),
+  CourseBookStat(icon: Icons.schedule_rounded, value: '96', label: 'ساعة', tone: CourseBookTone.neutral),
+  CourseBookStat(icon: Icons.sell_outlined, value: '1,234,567 ج.م', label: 'السعر', tone: CourseBookTone.petrol),
   CourseBookStat(icon: Icons.star_outline_rounded, value: '4.8', label: '1,204 تقييم'),
 ];
 
@@ -39,6 +55,27 @@ const _book = CourseStaffBookData(
   progress: .25,
   progressLabel: 'الحصص المنجزة: 36 من 148',
 );
+
+const _draftBook = CourseStaffBookData(
+  title: _long,
+  subject: 'math',
+  grade: 'الصف الثالث الثانوي',
+  teacher: 'أ. ماجد الشهري',
+  stats: _stats,
+  progress: .25,
+  progressLabel: 'الحصص المنجزة: 36 من 148',
+  draft: true,
+);
+
+Widget _phone({bool open = false}) => SingleChildScrollView(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: CourseStaffBook(data: _draftBook, width: 180, inPlace: true, startOpen: open),
+      ),
+    );
+
+Finder get _coverButton => find.byWidgetPredicate(
+    (w) => w is Semantics && w.properties.expanded == false && (w.properties.label ?? '').contains('group A'));
 
 CourseTeacherHeroData _hero() => CourseTeacherHeroData(
       title: _long,
@@ -89,8 +126,9 @@ void main() {
       t,
       () => SingleChildScrollView(child: T2Scope(child: CourseTeacherHero(data: _hero()))),
       act: (t) async {
-        await t.tap(_stageLabel, warnIfMissed: false);
-        // the phone's book opens in a sheet, the wide one in place
+        // the phone's book opens in place from its closed cover (C2), the wide one from its stage
+        final closed = find.byKey(const ValueKey('course_book.closed'));
+        await t.tap(closed.evaluate().isNotEmpty ? closed : _stageLabel, warnIfMissed: false);
         await t.pump(const Duration(milliseconds: 700));
       },
     );
@@ -179,6 +217,86 @@ void main() {
       expect(label, contains(appDigits('${s.value} ${s.label}')));
     }
     expect(label, contains(appDigits(_long)));
+  });
+
+  testWidgets('the footer is heard with its figure', (t) async {
+    expect(_book.spoken, contains(appDigits('24 محاضرة')));
+    expect(_draftBook.spoken, contains(appDigits('a2_bk_st_draft'.tr)));
+  });
+
+  testWidgets('a draft wears the ribbon on its cover; a published book does not', (t) async {
+    await _pumpWide(t, const CourseStaffBook(data: _draftBook, width: 290));
+    expect(find.text('a2_bk_st_draft'.tr), findsOneWidget);
+    await _pumpWide(t, const CourseStaffBook(data: _book, width: 290));
+    expect(find.text('a2_bk_st_draft'.tr), findsNothing);
+  });
+
+  testWidgets('the wide open book: its own figures page, the students tile a full target that opens the list', (t) async {
+    await _pumpWide(t, const CourseStaffBook(data: _book, width: 290, startOpen: true));
+    await _settle(t);
+    expect(find.byType(CourseFiguresPage), findsOneWidget);
+    for (var i = 0; i < 6; i++) {
+      expect(find.byKey(ValueKey('course_book.stat.$i')), findsOneWidget);
+    }
+    final tile = t.getSize(find.byKey(const ValueKey('course_book.stat.0')));
+    expect(tile.height, greaterThanOrEqualTo(48));
+    expect(tile.width, greaterThanOrEqualTo(48));
+    _studentTaps = 0;
+    await t.tap(find.byKey(const ValueKey('course_book.stat.0')));
+    await t.pump();
+    expect(_studentTaps, 1);
+    expect(_isOpen(t), isTrue, reason: 'a tap on the tile must not close the book');
+  });
+
+  testWidgets('the phone book, closed and open in place, every size', (t) async {
+    await expectNoLayoutErrors(t, () => _phone());
+    await expectNoLayoutErrors(t, () => _phone(open: true));
+  });
+
+  testWidgets('the phone book opens in place by a tap and closes from its strip', (t) async {
+    AppConfig.lang = 'ar';
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 640);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await t.pumpWidget(layoutHost(_phone()));
+    await t.pump();
+    expect(find.byKey(const ValueKey('course_book.closed')), findsOneWidget);
+    expect(find.byType(SubjectBookStage), findsNothing, reason: 'the phone book never opens in a sheet');
+    await t.tap(_coverButton);
+    await _settle(t);
+    expect(find.byKey(const ValueKey('course_book.open')), findsOneWidget);
+    expect(find.byKey(const ValueKey('course_book.closed')), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
+    for (var i = 0; i < 6; i++) {
+      final s = t.getSize(find.byKey(ValueKey('course_book.stat.$i')));
+      expect(s.height, greaterThanOrEqualTo(48), reason: 'tile $i is $s');
+    }
+    _studentTaps = 0;
+    await t.tap(find.byKey(const ValueKey('course_book.stat.0')));
+    await t.pump();
+    expect(_studentTaps, 1);
+    await t.tap(find.byIcon(Icons.close_rounded));
+    await _settle(t);
+    expect(find.byKey(const ValueKey('course_book.closed')), findsOneWidget);
+  });
+
+  testWidgets('the phone book: Enter and Space toggle it', (t) async {
+    AppConfig.lang = 'ar';
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 640);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await t.pumpWidget(layoutHost(_phone(), scale: 1));
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await _settle(t);
+    expect(find.byKey(const ValueKey('course_book.open')), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await _settle(t);
+    expect(find.byKey(const ValueKey('course_book.closed')), findsOneWidget);
   });
 
   testWidgets("the student's book keeps four facts", (t) async {

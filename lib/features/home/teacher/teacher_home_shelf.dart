@@ -52,6 +52,16 @@ String? teacherBookRibbon(String status) => switch (status) {
       _ => null,
     };
 
+/// The type band of a course: «دورة مباشرة» / «دورة مسجّلة» when the server told the type, else the plain kind.
+String teacherCourseKind(TeacherShelfCourse x) {
+  if (x.isSubject) return 'hv2_kind_subject'.tr;
+  return switch (x.type) {
+    'live' => 'cd_kind_live'.tr,
+    'recorded' => 'cd_kind_recorded'.tr,
+    _ => 'hv2_kind_course'.tr,
+  };
+}
+
 /// My courses and study subjects as spines: the students at the foot, "Draft" across an unpublished one. Pure but
 /// for the language.
 List<StudentShelfBook> teacherShelfCourses(TeacherShelf shelf, {required ValueChanged<int> onOpen}) => [
@@ -64,6 +74,9 @@ List<StudentShelfBook> teacherShelfCourses(TeacherShelf shelf, {required ValueCh
           footIcon: Icons.people_alt_rounded,
           footLabel: teacherShelfStudents(x.students),
           ribbon: x.published ? null : 'status_draft'.tr,
+          kindAtFoot: true,
+          kindLabel: teacherCourseKind(x),
+          imageUrl: x.imageUrl.isEmpty ? null : x.imageUrl,
           onOpen: () => onOpen(x.id),
         ),
     ];
@@ -77,6 +90,9 @@ List<StudentShelfBook> teacherShelfBooks(TeacherShelf shelf, {required ValueChan
           footIcon: Icons.shopping_bag_outlined,
           footLabel: teacherShelfSales(x.sales),
           ribbon: teacherBookRibbon(x.status),
+          kindAtFoot: true,
+          kindLabel: 'hv2_kind_book'.tr,
+          imageUrl: x.coverUrl.isEmpty ? null : x.coverUrl,
           onOpen: () => onOpen(x.id),
         ),
     ];

@@ -205,6 +205,43 @@ void main() {
     }
   }
 
+  for (final level in [0, 1, 2, 3]) {
+    for (final personal in [false, true]) {
+      testWidgets('Overview desk column lays out: level $level, ${personal ? 'personal' : 'org'}', (tester) async {
+        final page = CoursePage.fromJson(_page(level: level, personal: personal));
+        await expectNoLayoutErrors(
+          tester,
+          () => _host(CourseOverview(
+            page: page,
+            staff: true,
+            desk: true,
+            sessions: _rows(level),
+            now: DateTime.utc(2026, 11, 16, 9),
+            shelf: const SizedBox(height: 40),
+            actions: CourseOverviewActions(onAllSessions: () {}, onNewSession: () {}, onEditSchedule: () {}, onOpenExams: () {}),
+          )),
+        );
+      });
+    }
+  }
+
+  testWidgets('desk keeps one column and drops the side cards', (tester) async {
+    AppConfig.lang = 'en';
+    tester.view.physicalSize = const Size(1400, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final page = CoursePage.fromJson(_page(level: 3, personal: true));
+    await tester.pumpWidget(layoutHost(_host(CourseOverview(page: page, staff: true, desk: true, sessions: _rows(3)))));
+    expect(find.byType(CourseAppointmentsCard), findsOneWidget);
+    expect(find.byType(CourseWeekCard), findsOneWidget);
+    expect(find.byType(CourseExamsCard), findsOneWidget);
+    expect(find.byType(CourseAttendanceCard), findsNothing);
+    expect(find.byType(CourseReviewsCard), findsNothing);
+    expect(find.byType(CourseTeamCard), findsNothing);
+    expect(find.byType(CoursePathCard), findsNothing);
+    expect(tester.getTopLeft(find.byType(CourseWeekCard)).dx, tester.getTopLeft(find.byType(CourseAppointmentsCard)).dx);
+  });
+
   testWidgets('the Next card and the setup bar lay out', (tester) async {
     await expectNoLayoutErrors(
       tester,
