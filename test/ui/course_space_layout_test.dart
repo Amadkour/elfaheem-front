@@ -497,6 +497,7 @@ void main() {
       int tabCount = 5,
       VoidCallback? onNearEnd,
       Future<void> Function()? onRefresh,
+      Widget? masthead,
     }) {
       final ids = ['overview', 'sessions', 'people', 'announcements', 'about'].take(tabCount).toList();
       return StatefulBuilder(builder: (context, setState) {
@@ -504,6 +505,7 @@ void main() {
           hero: const CourseSpaceHeroData(title: 'X'),
           heroOverride: Container(key: const ValueKey('desk_header'), height: 260, color: Colors.black12),
           sideTabs: true,
+          masthead: masthead,
           spotlight: _spotlight(),
           onRefresh: onRefresh,
           onNearEnd: onNearEnd,
@@ -621,6 +623,37 @@ void main() {
       expect(after, lessThanOrEqualTo(before));
       expect(after, greaterThanOrEqualTo(0));
       expect(t.takeException(), isNull);
+    });
+
+    testWidgets('masthead: across the group above rail and column, scrolls away; first in the phone scroll', (t) async {
+      addTearDown(t.view.reset);
+      const key = ValueKey('desk_masthead');
+      Widget bar() => Container(key: key, height: 56, color: Colors.black26);
+      for (final size in [...sizes.values, const Size(1400, 900)]) {
+        await at(t, size, () => desk(masthead: bar()), act: () => t.drag(scroller(), const Offset(0, -1500)));
+      }
+      for (final size in [...sizes.values, const Size(1400, 900)]) {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = size;
+        await t.pumpWidget(const SizedBox());
+        await t.pumpWidget(layoutHost(desk(masthead: bar())));
+        await t.pump();
+        final m = t.getRect(find.byKey(key));
+        final h = t.getRect(find.byKey(const ValueKey('desk_header')));
+        expect(m.bottom, lessThanOrEqualTo(h.top), reason: '${size.width}');
+        if (size.width >= 700) {
+          final rail = t.getRect(find.byType(AppSideTabs));
+          expect(m.bottom, lessThanOrEqualTo(rail.top), reason: '${size.width}');
+          // the masthead spans the rail and the column together
+          expect(m.width, greaterThanOrEqualTo(rail.width + h.width), reason: '${size.width}');
+          await t.drag(scroller(), const Offset(0, -1500));
+          await t.pump(const Duration(milliseconds: 400));
+          expect(find.byKey(key), findsNothing, reason: '${size.width}');
+          expect(t.getTopLeft(find.byType(AppSideTabs)).dy, greaterThanOrEqualTo(0));
+        } else {
+          expect(m.top, lessThanOrEqualTo(1));
+        }
+      }
     });
 
     testWidgets('a single tab draws no rail and keeps the bottom bar', (t) async {

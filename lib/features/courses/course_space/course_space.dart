@@ -297,6 +297,7 @@ class CourseSpace extends StatelessWidget {
     this.heroOverride,
     this.pillTabs = false,
     this.sideTabs = false,
+    this.masthead,
     this.topActions = const [],
     this.onBack,
     this.onRefresh,
@@ -324,6 +325,11 @@ class CourseSpace extends StatelessWidget {
   /// With [heroOverride]: the tabs as AppSideTabs (rail ≥ 1000 · compact ≥ 700 · bottom dock), the teacher's course
   /// desk. Wins over [pillTabs].
   final bool sideTabs;
+
+  /// With [sideTabs]: a bar drawn above the desk (back · crumb · ⋮). From 700 it spans the whole centred group,
+  /// above the rail and the column, and scrolls away (the rail then pins under the top); on a phone it is the first
+  /// thing in the scroll. Null → the header starts the column.
+  final Widget? masthead;
   final List<CourseSpaceTopAction> topActions;
   final VoidCallback? onBack;
   final Future<void> Function()? onRefresh;
@@ -478,7 +484,12 @@ class CourseSpace extends StatelessWidget {
         : null;
     if (mode == AppSideTabsMode.dock || tabs == null) {
       return Column(children: [
-        Expanded(child: _scroll(context, column(gutter: kCourseGutter))),
+        Expanded(
+          child: _scroll(context, [
+            if (masthead != null) SliverToBoxAdapter(child: masthead),
+            ...column(gutter: kCourseGutter),
+          ]),
+        ),
         tabs ?? bottomBar ?? const SizedBox.shrink(),
       ]);
     }
@@ -486,6 +497,11 @@ class CourseSpace extends StatelessWidget {
     final side = ((w - AppWidth.content.inside(w)) / 2).clamp(kCourseGutter, double.infinity);
     final railW = mode == AppSideTabsMode.rail ? AppSideTab.railW : AppSideTab.compactW;
     return _scroll(context, [
+      if (masthead != null)
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, 0),
+          sliver: SliverToBoxAdapter(child: masthead),
+        ),
       SliverPadding(
         padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, 0),
         sliver: SliverCrossAxisGroup(
