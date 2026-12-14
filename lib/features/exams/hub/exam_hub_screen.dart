@@ -38,6 +38,10 @@ import 'package:flutter_education_app/features/exams/hub/correct/exam_correct_fl
 import 'package:flutter_education_app/features/exams/hub/grade/essay_run_screen.dart' show openEssayRunScreen;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_wizard.dart' show openExamCreateWizard;
 import 'package:flutter_education_app/features/exams/hub/deliver/exam_deliver_screen.dart' show openExamDeliver;
+import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
+import 'package:flutter_education_app/features/exams/grade_cam/grade_cam_entry.dart' show gradeCamAllowedFor;
+import 'package:flutter_education_app/features/exams/grade_cam/grade_cam_entry_row.dart';
+import 'package:provider/provider.dart' show Provider;
 import 'package:flutter_education_app/features/exams/hub/grade/grade_papers_sheet.dart' show openGradePapers;
 import 'package:flutter_education_app/features/exams/hub/hub_degrees_import_sheet.dart' show openHubDegreesImport;
 import 'package:flutter_education_app/features/exams/hub/hub_duplicate.dart';
@@ -333,6 +337,15 @@ class _ExamHubScreenState extends State<_ExamHubPage> {
     ];
   }
 
+  /// The signed-in account's role; null where there is no auth provider (a test pumping the hub alone).
+  String? _role(BuildContext context) {
+    try {
+      return Provider.of<MyAuthProvider>(context, listen: false).currentUser?.role;
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final empty = _data != null && _data!.exams.isEmpty;
@@ -347,6 +360,8 @@ class _ExamHubScreenState extends State<_ExamHubPage> {
       subtitle: _subtitle,
       stats: _stats(),
       // D-1134: with no exam at all the empty state carries New exam; two identical primaries on one screen was one too many
+      // the Grade Cam control room (D-2341): every non-student account, hidden by `exam.grade_cam`
+      below: gradeCamAllowedFor(_role(context)) ? GradeCamEntryRow(role: _role(context)) : null,
       primary: empty ? null : AppButton.hot(key: const ValueKey('exam.hub.new'), label: t('اختبار جديد', 'New exam'), icon: Icons.add_rounded, onPressed: _newExam),
       ghosts: [
         if (canGrade)

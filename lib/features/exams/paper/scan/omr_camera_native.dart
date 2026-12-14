@@ -42,7 +42,7 @@ Map<String, Object> omrNativeVideoConstraints({bool front = false, int width = 1
 bool get _android => defaultTargetPlatform == TargetPlatform.android && !kIsWeb;
 bool get _phone => (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS) && !kIsWeb;
 
-class _NativeCamera implements OmrCamera, OmrFineCamera {
+class _NativeCamera implements OmrCamera, OmrFineCamera, OmrFullFrameCamera {
   final _renderer = rtc.RTCVideoRenderer();
   bool _rendererReady = false;
   rtc.MediaStream? _stream;
@@ -198,6 +198,9 @@ class _NativeCamera implements OmrCamera, OmrFineCamera {
       done.complete();
     }
   }
+
+  @override
+  Future<Uint8List?> frameFull() => _capture();
 
   @override
   Future<OmrFrame?> frame({int maxSide = 640, int quality = 70}) async {

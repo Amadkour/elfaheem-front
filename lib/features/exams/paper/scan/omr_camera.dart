@@ -241,6 +241,12 @@ Offset omrCoverPoint(Offset tap, Size view, Size frame) {
   return Offset(x.clamp(0.0, 1.0).toDouble(), y.clamp(0.0, 1.0).toDouble());
 }
 
+/// A camera that hands over the full-resolution frame it grabbed as it is (no re-encode). Grade Cam decodes it once:
+/// a downscaled copy feeds the live gate and the SAME frame is the still (one grab per tick, never a second photo).
+abstract class OmrFullFrameCamera {
+  Future<Uint8List?> frameFull();
+}
+
 /// What a real camera adds to [OmrCamera]. Every call is safe to make and quietly does nothing when the device
 /// cannot do it (the fork's calls throw on a device that lacks the feature).
 abstract class OmrFineCamera {
