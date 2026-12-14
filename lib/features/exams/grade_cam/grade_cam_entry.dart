@@ -9,6 +9,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
@@ -186,7 +187,7 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
     return BasePage(
       key: const ValueKey(kGradeCamFeatureKey),
       enableFooterWidget: false,
-      appBar: AppHeader(title: gradeCamEntryTitle(widget.mode)),
+      appBar: AppHeader(title: gradeCamEntryTitle(widget.mode), actions: const [HelpInfoButton(pageId: 'exams.grade_cam')]),
       child: body,
     );
   }
