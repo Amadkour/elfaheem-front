@@ -21,6 +21,9 @@ import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/features/exams/stu_exam_result_parts.dart';
 import 'package:flutter_education_app/features/exams/stu_exam_sit.dart' show examDigits;
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/courses/entry_exam/entry_exam.dart';
+import 'package:flutter_education_app/features/courses/entry_exam/entry_exam_card.dart';
+import 'package:flutter_education_app/utils/widget/app_navigator.dart' show AppNavigator;
 
 /// The attempt's state in the result header: graded once marked (a paper exam's attempt is "submitted" by the scan),
 /// else submitted — automatically when the time ran out.
@@ -40,7 +43,7 @@ const double examTopMarkPercent = 90;
 /// in, M2, the "Passed" stamp slaps on, M4, and a pass fires the bounded burst, M11), then "Your answers" with one
 /// filter row (all · right · wrong · partial) and the regrade request on each marked answer.
 class ExamResultBody extends StatelessWidget {
-  const ExamResultBody({super.key, required this.result, required this.examTitle, this.appeals = const {}, this.onAppeal, this.firstName, this.onDone, this.onReview,
+  const ExamResultBody({super.key, required this.result, required this.examTitle, this.appeals = const {}, this.onAppeal, this.firstName, this.onDone, this.onEnroll, this.onReview,
       this.onRetry, this.canRetry, this.notes = const [], this.warning});
   final Map<String, dynamic> result;
 
@@ -72,6 +75,9 @@ class ExamResultBody extends StatelessWidget {
 
   /// "Back to the course" (null: no button).
   final VoidCallback? onDone;
+
+  /// "Enroll in the course" on the result of a passed entry exam (null: the card shows no button).
+  final VoidCallback? onEnroll;
 
   @override
   Widget build(BuildContext context) {
@@ -194,6 +200,8 @@ class ExamResultBody extends StatelessWidget {
     final ask = onAppeal == null || marked.isEmpty ? null : () => onAppeal!(marked);
     final wrong = answers.where((a) => examVerdictOf(score: a.score, max: a.max, voided: a.isVoided) == ExamVerdict.wrong).length;
     final side2 = <Widget>[
+      if (ResultExtras.showQualified(result)) ResultQualifiedCard(onEnroll: onEnroll),
+      if (ResultExtras.showCertificate(result)) ResultCertificateCard(certificateTitle: ResultExtras.of(result).certificateTitle),
       if (visible && (latest != null || ask != null)) ExamAppealCard(appeal: latest, onAsk: ask),
       if (visible && wrong > 0 && onReview != null) ExamBankCard(count: wrong, onOpen: onReview),
     ];
@@ -679,6 +687,7 @@ class _ExamResultScreenState extends State<ExamResultScreen> {
         appBar: AppHeader(title: t('نتيجة الاختبار', 'Exam result'), actions: const [HelpInfoButton(pageId: 'exam.result')]),
         child: ExamResultBody(result: widget.result, examTitle: widget.examTitle, appeals: _appeals, onAppeal: _canAppeal ? _appeal : null,
             firstName: _firstName(context), onDone: () => Navigator.maybePop(context),
+            onEnroll: ResultExtras.of(widget.result).courseId == null ? null : () => AppNavigator.openCourse(ResultExtras.of(widget.result).courseId!),
             onReview: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StudentFlagsScreen(initialTab: 1)))),
       );
 }
