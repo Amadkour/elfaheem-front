@@ -26,6 +26,11 @@
 //   tabs        CourseSpaceTab — only the active one is built
 //   aside       wide only: the side card (price + enroll, the teacher's course status …)
 //   bottomBar   narrow only: e.g. the sticky price + enroll bar
+//
+// The teacher's course desk (heroOverride + sideTabs, COURSE_PROFILE_PLAN §1.2 – 1.4): the tabs become AppSideTabs.
+//   rail / compact (≥ 700)   ONE scroll; the group centred in AppWidth.content: the rail pinned at the start side,
+//                            beside one column of header → spotlight (the now strip) → the active tab → footer
+//   dock (< 700)             header → spotlight → the active tab → footer, the dock in bottomBar's slot
 library;
 
 import 'package:flutter/material.dart';
@@ -34,7 +39,21 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppRefresh, AppShimmer, AppSkeletonBox, AppListSkeleton, AppSpace, AppRadius, AppShadow, AppMotion, AppBlockTone;
+    show
+        AppRefresh,
+        AppShimmer,
+        AppSkeletonBox,
+        AppListSkeleton,
+        AppSpace,
+        AppRadius,
+        AppShadow,
+        AppMotion,
+        AppBlockTone,
+        AppWidth,
+        AppSideTab,
+        AppSideTabs,
+        AppSideTabsMode,
+        AppSideTabItem;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal, AppEase;
 import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space_parts.dart';
@@ -243,6 +262,7 @@ class CourseSpaceTab {
     this.live = false,
     this.alert = false,
     this.featureKey,
+    this.hint,
   });
 
   final String id;
@@ -250,6 +270,9 @@ class CourseSpaceTab {
   final IconData icon;
   final WidgetBuilder builder;
   final int? count;
+
+  /// The side rail's one-line hint under the label ([CourseSpace.sideTabs]; the dock's tooltip).
+  final String? hint;
 
   /// The [count] is something waiting for the person (unread): a red round badge on the pill row (Tea1Course).
   final bool alert;
@@ -273,6 +296,7 @@ class CourseSpace extends StatelessWidget {
     this.heroBackground,
     this.heroOverride,
     this.pillTabs = false,
+    this.sideTabs = false,
     this.topActions = const [],
     this.onBack,
     this.onRefresh,
@@ -296,6 +320,10 @@ class CourseSpace extends StatelessWidget {
 
   /// The tab bar as a floating pill row (the teacher's page, T1) instead of underline tabs.
   final bool pillTabs;
+
+  /// With [heroOverride]: the tabs as AppSideTabs (rail ≥ 1000 · compact ≥ 700 · bottom dock), the teacher's course
+  /// desk. Wins over [pillTabs].
+  final bool sideTabs;
   final List<CourseSpaceTopAction> topActions;
   final VoidCallback? onBack;
   final Future<void> Function()? onRefresh;
@@ -393,24 +421,87 @@ class CourseSpace extends StatelessWidget {
           ),
         ),
       if (lead != null) SliverToBoxAdapter(child: lead),
-      if (active != null)
-        SliverToBoxAdapter(
-          // a tab is opened many times a day: a quick crossfade, no travel
-          child: AnimatedSwitcher(
-            duration: AppMotion.of(context).fast,
-            switchInCurve: AppEase.out,
-            switchOutCurve: AppEase.out,
-            transitionBuilder: (child, a) => FadeTransition(opacity: a, child: child),
-            layoutBuilder: (current, previous) => Stack(
-              alignment: Alignment.topCenter,
-              children: [...previous.map((p) => Positioned(top: 0, left: 0, right: 0, child: p)), ?current],
-            ),
-            child: KeyedSubtree(key: ValueKey('course_tab_${active.id}'), child: active.builder(context)),
-          ),
-        ),
+      if (active != null) SliverToBoxAdapter(child: _activeBody(context, active)),
       if (footer != null) SliverToBoxAdapter(child: footer!),
       const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
     ];
+  }
+
+  /// The active tab — a tab is opened many times a day: a quick crossfade, no travel.
+  Widget _activeBody(BuildContext context, CourseSpaceTab active) => AnimatedSwitcher(
+    duration: AppMotion.of(context).fast,
+    switchInCurve: AppEase.out,
+    switchOutCurve: AppEase.out,
+    transitionBuilder: (child, a) => FadeTransition(opacity: a, child: child),
+    layoutBuilder: (current, previous) => Stack(
+      alignment: Alignment.topCenter,
+      children: [...previous.map((p) => Positioned(top: 0, left: 0, right: 0, child: p)), ?current],
+    ),
+    child: KeyedSubtree(key: ValueKey('course_tab_${active.id}'), child: active.builder(context)),
+  );
+
+  List<AppSideTabItem> get _sideItems => [
+    for (final t in _shown)
+      AppSideTabItem(
+        id: t.id,
+        label: t.label,
+        icon: t.icon,
+        hint: t.hint,
+        count: t.count ?? 0,
+        alert: t.alert,
+        live: t.live,
+      ),
+  ];
+
+  /// The teacher's course desk (COURSE_PROFILE_PLAN §1.2 – 1.4).
+  Widget _desk(BuildContext context, double w) {
+    final active = _active;
+    final mode = AppSideTabsMode.forWidth(w);
+    final withTabs = _visibleTabs > 1;
+    // the content column: header → the now strip → the active tab → footer
+    List<Widget> column({required double gutter}) => [
+      SliverToBoxAdapter(child: heroOverride),
+      if (spotlight.isNotEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(gutter, AppSpace.md, gutter, 0),
+            child: CourseSpotlightStack(children: _revealed(spotlight)),
+          ),
+        ),
+      const SliverToBoxAdapter(child: SizedBox(height: AppSpace.sm)),
+      if (active != null) SliverToBoxAdapter(child: _activeBody(context, active)),
+      if (footer != null) SliverToBoxAdapter(child: footer!),
+      const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
+    ];
+    final tabs = withTabs
+        ? AppSideTabs(items: _sideItems, selectedId: active?.id ?? '', onSelected: onTab, mode: mode)
+        : null;
+    if (mode == AppSideTabsMode.dock || tabs == null) {
+      return Column(children: [
+        Expanded(child: _scroll(context, column(gutter: kCourseGutter))),
+        tabs ?? bottomBar ?? const SizedBox.shrink(),
+      ]);
+    }
+    // the group centred in AppWidth.content; the rail pinned at the start side while the column scrolls past it
+    final side = ((w - AppWidth.content.inside(w)) / 2).clamp(kCourseGutter, double.infinity);
+    final railW = mode == AppSideTabsMode.rail ? AppSideTab.railW : AppSideTab.compactW;
+    return _scroll(context, [
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, 0),
+        sliver: SliverCrossAxisGroup(
+          slivers: [
+            SliverConstrainedCrossAxis(
+              maxExtent: railW + AppSpace.lg,
+              sliver: SliverPadding(
+                padding: const EdgeInsetsDirectional.only(end: AppSpace.lg, top: AppSpace.xs),
+                sliver: PinnedHeaderSliver(child: Align(alignment: AlignmentDirectional.topStart, child: tabs)),
+              ),
+            ),
+            SliverCrossAxisExpanded(flex: 1, sliver: SliverMainAxisGroup(slivers: column(gutter: 0))),
+          ],
+        ),
+      ),
+    ]);
   }
 
   Widget _heroWidget({required bool rounded}) => heroOverride ?? CourseSpaceHero(
@@ -449,6 +540,7 @@ class CourseSpace extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.sizeOf(context).width;
+      if (heroOverride != null && sideTabs) return _desk(context, w);
       if (heroOverride != null && pillTabs) return _teacher(context, w);
       if (w < wideAt) return _narrow(context, w);
       return _wide(context, w);

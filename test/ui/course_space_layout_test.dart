@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/design/app_side_tabs.dart' show AppSideTabs, AppSideTabsMode;
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/sessions/session_track_tabs.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show sessionInstantUtc;
@@ -485,5 +486,182 @@ void main() {
     expect(sessionInstantUtc('2026-11-08T08:30:00+02:00'), DateTime.utc(2026, 11, 8, 6, 30));
     expect(sessionInstantUtc(null), isNull);
     expect(sessionInstantUtc(''), isNull);
+  });
+
+  // ── the teacher's course desk: side tabs (COURSE_PROFILE_PLAN §1.2 – 1.4, task C6) ──────────────────────────────
+
+  group('course desk (sideTabs)', () {
+    Widget desk({
+      String active = 'overview',
+      List<String>? built,
+      int tabCount = 5,
+      VoidCallback? onNearEnd,
+      Future<void> Function()? onRefresh,
+    }) {
+      final ids = ['overview', 'sessions', 'people', 'announcements', 'about'].take(tabCount).toList();
+      return StatefulBuilder(builder: (context, setState) {
+        return CourseSpace(
+          hero: const CourseSpaceHeroData(title: 'X'),
+          heroOverride: Container(key: const ValueKey('desk_header'), height: 260, color: Colors.black12),
+          sideTabs: true,
+          spotlight: _spotlight(),
+          onRefresh: onRefresh,
+          onNearEnd: onNearEnd,
+          bottomBar: Container(key: const ValueKey('desk_bottom_bar'), height: 72, color: Colors.black12),
+          footer: const SizedBox(height: 200),
+          tabs: [
+            for (final (i, id) in ids.indexed)
+              CourseSpaceTab(
+                id: id,
+                label: '$_long $id',
+                hint: '$_long hint',
+                icon: Icons.dashboard_rounded,
+                count: [0, 3, 120, 7, 0][i],
+                alert: i == 3,
+                live: i == 1,
+                builder: (_) {
+                  built?.add(id);
+                  return Column(children: [for (var k = 0; k < 30; k++) ListTile(title: Text('$id row $k $_long'))]);
+                },
+              ),
+          ],
+          activeTab: active,
+          onTab: (id) => setState(() => active = id),
+        );
+      });
+    }
+
+    Future<void> at(WidgetTester t, Size size, Widget Function() build, {Future<void> Function()? act}) async {
+      addTearDown(() {
+        t.view.resetPhysicalSize();
+        t.view.resetDevicePixelRatio();
+      });
+      for (final lang in ['ar', 'en']) {
+        AppConfig.lang = lang;
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = size;
+        await t.pumpWidget(const SizedBox());
+        await t.pumpWidget(layoutHost(build()));
+        for (var i = 0; i < 3; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        if (act != null) {
+          await act();
+          for (var i = 0; i < 6; i++) {
+            await t.pump(const Duration(milliseconds: 100));
+          }
+        }
+        final e = t.takeException();
+        expect(e, isNull, reason: 'layout error at ${size.width.toInt()} / $lang: $e');
+      }
+      AppConfig.lang = 'ar';
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
+    }
+
+    // the page's own scroll (a spotlight card may hold a scroll view of its own)
+    Finder scroller() => find.ancestor(of: find.byKey(const ValueKey('desk_header'), skipOffstage: false), matching: find.byType(CustomScrollView)).first;
+
+    const sizes = {
+      AppSideTabsMode.dock: Size(320, 640),
+      AppSideTabsMode.compact: Size(700, 900),
+      AppSideTabsMode.rail: Size(1000, 900),
+    };
+
+    testWidgets('320 / 700 / 1000 / 1400: each mode, at rest and scrolled', (t) async {
+      for (final size in [...sizes.values, const Size(1400, 900)]) {
+        for (final tab in ['overview', 'about']) {
+          await at(t, size, () => desk(active: tab), act: () => t.drag(scroller(), const Offset(0, -1200)));
+        }
+      }
+    });
+
+    testWidgets('the width picks the shape; the dock takes the bottom bar\'s slot', (t) async {
+      for (final MapEntry(key: mode, value: size) in sizes.entries) {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = size;
+        await t.pumpWidget(layoutHost(desk()));
+        await t.pump();
+        final tabs = t.widget<AppSideTabs>(find.byType(AppSideTabs));
+        expect(tabs.mode, mode, reason: '${size.width}');
+        expect(find.byKey(const ValueKey('desk_bottom_bar')), findsNothing);
+        expect(find.byType(CourseSpaceTabBar), findsNothing);
+        expect(find.byKey(const ValueKey('desk_header')), findsOneWidget);
+      }
+      addTearDown(t.view.reset);
+    });
+
+    testWidgets('only the active tab\'s builder runs; a tap switches it', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1400, 900);
+      addTearDown(t.view.reset);
+      final built = <String>[];
+      await t.pumpWidget(layoutHost(desk(built: built)));
+      await t.pump();
+      expect(built.toSet(), {'overview'});
+      await t.tap(find.text('$_long sessions'));
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(built.toSet(), {'overview', 'sessions'});
+      expect(find.byKey(const ValueKey('course_tab_sessions'), skipOffstage: false), findsOneWidget);
+      expect(find.byKey(const ValueKey('course_tab_overview'), skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('the rail stays pinned while the column scrolls past it', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1400, 900);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(layoutHost(desk()));
+      await t.pump();
+      final before = t.getTopLeft(find.byType(AppSideTabs)).dy;
+      await t.drag(scroller(), const Offset(0, -1500));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const ValueKey('desk_header')), findsNothing);
+      final after = t.getTopLeft(find.byType(AppSideTabs)).dy;
+      expect(after, lessThanOrEqualTo(before));
+      expect(after, greaterThanOrEqualTo(0));
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('a single tab draws no rail and keeps the bottom bar', (t) async {
+      for (final size in sizes.values) {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = size;
+        await t.pumpWidget(layoutHost(desk(tabCount: 1)));
+        await t.pump();
+        expect(find.byType(AppSideTabs), findsNothing);
+        expect(find.byKey(const ValueKey('course_tab_overview'), skipOffstage: false), findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('desk_bottom_bar'), skipOffstage: false), findsOneWidget);
+      addTearDown(t.view.reset);
+    });
+
+    testWidgets('onNearEnd still fires, in every mode', (t) async {
+      addTearDown(t.view.reset);
+      for (final size in sizes.values) {
+        var near = 0;
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = size;
+        await t.pumpWidget(layoutHost(desk(onNearEnd: () => near++)));
+        await t.pump();
+        await t.drag(scroller(), const Offset(0, -20000));
+        await t.pump(const Duration(milliseconds: 400));
+        expect(near, greaterThan(0), reason: '${size.width}');
+      }
+    });
+
+    testWidgets('pull-to-refresh still works on a phone', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 640);
+      addTearDown(t.view.reset);
+      var pulled = 0;
+      await t.pumpWidget(layoutHost(desk(onRefresh: () async => pulled++)));
+      await t.pump();
+      await t.fling(scroller(), const Offset(0, 400), 1000);
+      for (var i = 0; i < 30; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(pulled, 1);
+    });
   });
 }
