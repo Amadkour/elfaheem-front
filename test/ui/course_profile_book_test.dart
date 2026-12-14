@@ -5,6 +5,7 @@
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
@@ -139,6 +140,18 @@ void main() {
   });
 
   for (final width in const [900.0, 1100.0, 1360.0]) {
+    testWidgets('at $width wide «تعديل الدورة» is drawn whole', (t) async {
+      AppConfig.lang = 'ar';
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(width, 900);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      await t.pumpWidget(layoutHost(SingleChildScrollView(child: T2Scope(child: CourseTeacherHero(data: _hero()))), scale: 1));
+      await t.pump();
+      final label = t.renderObject<RenderParagraph>(find.text('تعديل الدورة'));
+      expect(label.didExceedMaxLines, isFalse, reason: 'the edit button label is cut at $width wide');
+    });
+
     testWidgets('open at $width wide, the spread never lies over the title', (t) async {
       AppConfig.lang = 'ar';
       t.view.devicePixelRatio = 1;

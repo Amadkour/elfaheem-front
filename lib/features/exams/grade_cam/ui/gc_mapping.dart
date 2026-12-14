@@ -4,10 +4,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
 import '../grade_cam_sheet.dart' show GcColumnMap;
 
@@ -35,7 +35,7 @@ class _GcColumnMappingBodyState extends State<GcColumnMappingBody> {
 
   String _head(int i) {
     final h = widget.headers[i].trim();
-    return h.isEmpty ? t('عمود ${appNumber(i + 1)}', 'Column ${appNumber(i + 1)}') : h;
+    return h.isEmpty ? 'gc_mapping_column_i'.tr.replaceAll('{i}', '${appNumber(i + 1)}') : h;
   }
 
   Widget _pick(String key, String label, int? value, ValueChanged<int?> set, {required Set<int> others, bool optional = true}) {
@@ -44,7 +44,7 @@ class _GcColumnMappingBodyState extends State<GcColumnMappingBody> {
       value: value,
       decoration: InputDecoration(labelText: label),
       items: [
-        if (optional) DropdownMenuItem<int?>(value: null, child: Text(t('— لا يوجد —', '— none —'))),
+        if (optional) DropdownMenuItem<int?>(value: null, child: Text('gc_mapping_none'.tr)),
         for (var i = 0; i < widget.headers.length; i++)
           if (!others.contains(i)) DropdownMenuItem<int?>(value: i, child: Text(_head(i), maxLines: 1, overflow: TextOverflow.ellipsis)),
       ],
@@ -64,7 +64,7 @@ class _GcColumnMappingBodyState extends State<GcColumnMappingBody> {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(t('حدّد أعمدة الشيت', 'Match the sheet\'s columns'), style: AppType.headline(context).copyWith(color: c.textDark)),
+            Text('gc_mapping_match_the_sheet_s_columns'.tr, style: AppType.headline(context).copyWith(color: c.textDark)),
             AppSpace.gapSm,
             AppHScroll(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -73,13 +73,13 @@ class _GcColumnMappingBodyState extends State<GcColumnMappingBody> {
               ]),
             ),
             AppSpace.gapMd,
-            _pick('gc.map.code', t('رقم الجلوس', 'Seat number'), _code, (v) => _code = v, others: used(_code), optional: false),
+            _pick('gc.map.code', 'gc_screens_seat_number'.tr, _code, (v) => _code = v, others: used(_code), optional: false),
             AppSpace.gapSm,
-            _pick('gc.map.written', t('التحريري', 'Written'), _written, (v) => _written = v, others: used(_written)),
+            _pick('gc.map.written', 'gc_camera_chrome_written'.tr, _written, (v) => _written = v, others: used(_written)),
             AppSpace.gapSm,
-            _pick('gc.map.coursework', t('أعمال السنة', 'Coursework'), _coursework, (v) => _coursework = v, others: used(_coursework)),
+            _pick('gc.map.coursework', 'gc_camera_chrome_coursework'.tr, _coursework, (v) => _coursework = v, others: used(_coursework)),
             AppSpace.gapSm,
-            _pick('gc.map.total', t('المجموع', 'Total'), _total, (v) => _total = v, others: used(_total)),
+            _pick('gc.map.total', 'gc_camera_chrome_total'.tr, _total, (v) => _total = v, others: used(_total)),
             if (dups.isNotEmpty) ...[
               AppSpace.gapSm,
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -88,8 +88,7 @@ class _GcColumnMappingBodyState extends State<GcColumnMappingBody> {
                 Expanded(
                   child: Text(
                     key: const ValueKey('gc.map.dups'),
-                    t('أرقام جلوس مكرّرة في الشيت: ${dups.take(5).map(appDigits).join('، ')}${dups.length > 5 ? ' …' : ''}',
-                        'Seat numbers repeated in the sheet: ${dups.take(5).map(appDigits).join(', ')}${dups.length > 5 ? ' …' : ''}'),
+                    'gc_mapping_seat_numbers_repeated_in_the'.tr.replaceAll('{list}', '${dups.take(5).map(appDigits).join(AppConfig.lang == 'ar' ? '، ' : ', ')}').replaceAll('{list2}', '${dups.length > 5 ? ' …' : ''}'),
                     style: AppType.meta(context).copyWith(color: c.warning),
                   ),
                 ),
@@ -98,7 +97,7 @@ class _GcColumnMappingBodyState extends State<GcColumnMappingBody> {
             AppSpace.gapMd,
             AppButton.primary(
               key: const ValueKey('gc.map.confirm'),
-              label: t('تأكيد', 'Confirm'),
+              label: 'gc_screens_confirm'.tr,
               size: AppButtonSize.lg,
               expand: true,
               onPressed: _ready ? () => widget.onConfirm(GcColumnMap(code: _code, written: _written, coursework: _coursework, total: _total, name: widget.guess.name, confidence: widget.guess.confidence)) : null,

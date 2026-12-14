@@ -5,21 +5,21 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
 import '../grade_cam_rules.dart';
 import '../grade_cam_session.dart' show GcMode;
 
 /// The words for a [GcSetup.problem] key.
 String gcSetupProblemText(String key) => switch (key) {
-      'questions_range' => t('عدد الأسئلة من ١ إلى ١٠', 'Questions: 1 to 10'),
-      'question_max_count' => t('اكتب الدرجة العظمى لكل سؤال', 'Enter the maximum of every question'),
-      'question_max_positive' => t('الدرجة العظمى للسؤال أكبر من صفر', 'A question\'s maximum must be above zero'),
-      'max_positive' => t('الدرجات العظمى لا تكون سالبة، والعملي أكبر من صفر', 'Maximums cannot be negative; the practical mark must be above zero'),
-      _ => t('راجع الأرقام', 'Check the numbers'),
+      'questions_range' => 'gc_setup_questions_1_to_10'.tr,
+      'question_max_count' => 'gc_setup_enter_the_maximum_of_every'.tr,
+      'question_max_positive' => 'gc_setup_a_question_s_maximum_must'.tr,
+      'max_positive' => 'gc_setup_maximums_cannot_be_negative_the'.tr,
+      _ => 'gc_setup_check_the_numbers'.tr,
     };
 
 class GcSetupForm extends StatefulWidget {
@@ -97,24 +97,24 @@ class _GcSetupFormState extends State<GcSetupForm> {
                   Icon(Icons.table_chart_outlined, color: c.primary),
                   AppSpace.gapSm,
                   Expanded(child: Text(widget.sheetName!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark))),
-                  AppButton.link(key: const ValueKey('gc.setup.change_sheet'), label: t('تغيير', 'Change'), onPressed: widget.onUploadSheet),
+                  AppButton.link(key: const ValueKey('gc.setup.change_sheet'), label: 'gc_setup_change'.tr, onPressed: widget.onUploadSheet),
                 ]),
               ),
               AppSpace.gapMd,
             ],
-            AppField(controller: _subject, label: t('اسم المادة', 'Subject name'), icon: Icons.menu_book_outlined, onChanged: (_) => setState(() {})),
+            AppField(controller: _subject, label: 'gc_setup_subject_name'.tr, icon: Icons.menu_book_outlined, onChanged: (_) => setState(() {})),
             AppSpace.gapMd,
-            Text(t('عدد الأسئلة', 'Number of questions'), style: AppType.section(context).copyWith(color: c.textDark)),
+            Text('gc_setup_number_of_questions'.tr, style: AppType.section(context).copyWith(color: c.textDark)),
             AppSpace.gapXs,
             _Stepper(value: _questions, min: 1, max: 10, onChanged: _setQuestions),
             AppSpace.gapMd,
-            Text(t('الدرجة العظمى للسؤال', 'Maximum per question'), style: AppType.section(context).copyWith(color: c.textDark)),
+            Text('gc_setup_maximum_per_question'.tr, style: AppType.section(context).copyWith(color: c.textDark)),
             AppSpace.gapXs,
             if (!_different)
               AppNumberField(
                 key: const ValueKey('gc.setup.qmax'),
                 initialValue: _one,
-                label: t('لكل الأسئلة', 'For every question'),
+                label: 'gc_setup_for_every_question'.tr,
                 min: 0.5,
                 max: 100,
                 decimals: 1,
@@ -122,7 +122,7 @@ class _GcSetupFormState extends State<GcSetupForm> {
               ),
             AppSwitchTile(
               key: const ValueKey('gc.setup.different'),
-              title: t('درجة مختلفة لكل سؤال', 'A different maximum per question'),
+              title: 'gc_setup_a_different_maximum_per_question'.tr,
               value: _different,
               onChanged: (v) => setState(() {
                 _different = v;
@@ -140,7 +140,7 @@ class _GcSetupFormState extends State<GcSetupForm> {
                     child: AppNumberField(
                       key: ValueKey('gc.setup.q$i'),
                       initialValue: _maxes[i],
-                      label: t('السؤال ${appNumber(i + 1)}', 'Question ${appNumber(i + 1)}'),
+                      label: 'gc_setup_question_i'.tr.replaceAll('{i}', '${appNumber(i + 1)}'),
                       min: 0.5,
                       max: 100,
                       decimals: 1,
@@ -152,18 +152,18 @@ class _GcSetupFormState extends State<GcSetupForm> {
             AppNumberField(
               key: const ValueKey('gc.setup.cw'),
               initialValue: _courseworkMax,
-              label: t('الدرجة العظمى لأعمال السنة', 'Coursework maximum'),
+              label: 'gc_setup_coursework_maximum'.tr,
               min: 0,
               max: 100,
               decimals: 1,
               onChanged: (v) => setState(() => _courseworkMax = v),
             ),
-            AppSwitchTile(key: const ValueKey('gc.setup.practical'), title: t('يوجد عملي / شفوي', 'Practical / oral mark'), value: _practical, onChanged: (v) => setState(() => _practical = v)),
+            AppSwitchTile(key: const ValueKey('gc.setup.practical'), title: 'gc_setup_practical_oral_mark'.tr, value: _practical, onChanged: (v) => setState(() => _practical = v)),
             if (_practical)
               AppNumberField(
                 key: const ValueKey('gc.setup.pmax'),
                 initialValue: _practicalMax,
-                label: t('الدرجة العظمى للعملي / الشفوي', 'Practical / oral maximum'),
+                label: 'gc_setup_practical_oral_maximum'.tr,
                 min: 0.5,
                 max: 100,
                 decimals: 1,
@@ -171,14 +171,14 @@ class _GcSetupFormState extends State<GcSetupForm> {
               ),
             AppSwitchTile(
               key: const ValueKey('gc.setup.half'),
-              title: t('درجات بنصف', 'Half marks'),
-              subtitle: t('مثل ٧٫٥', 'Like 7.5'),
+              title: 'gc_setup_half_marks'.tr,
+              subtitle: 'gc_setup_like_7_5'.tr,
               value: _half,
               onChanged: (v) => setState(() => _half = v),
             ),
             AppSpace.gapSm,
             Text(
-              t('درجة التحريري ${gcNum(setup.writtenMax)}، المجموع ${gcNum(setup.totalMax)}', 'Written ${gcNum(setup.writtenMax)}, Total ${gcNum(setup.totalMax)}'),
+              'gc_setup_written_setup_total_setup2'.tr.replaceAll('{setup}', '${gcNum(setup.writtenMax)}').replaceAll('{setup2}', '${gcNum(setup.totalMax)}'),
               key: const ValueKey('gc.setup.sum'),
               style: AppType.meta(context).copyWith(color: c.textMedium),
             ),
@@ -189,7 +189,7 @@ class _GcSetupFormState extends State<GcSetupForm> {
             AppSpace.gapMd,
             AppButton.primary(
               key: const ValueKey('gc.setup.continue'),
-              label: t('متابعة', 'Continue'),
+              label: 'gc_setup_continue'.tr,
               size: AppButtonSize.lg,
               expand: true,
               onPressed: problem == null ? () => widget.onContinue(setup) : null,
@@ -208,14 +208,14 @@ class _GcSetupFormState extends State<GcSetupForm> {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(t('الخطوة ١ من ٢', 'Step 1 of 2'), style: AppType.overline(context).copyWith(color: c.textMedium)),
+            Text('gc_setup_step_1_of_2'.tr, style: AppType.overline(context).copyWith(color: c.textMedium)),
             AppSpace.gapXs,
-            Text(t('ارفع شيت الدرجات', 'Upload the grades sheet'), style: AppType.headline(context).copyWith(color: c.textDark)),
+            Text('gc_setup_upload_the_grades_sheet'.tr, style: AppType.headline(context).copyWith(color: c.textDark)),
             AppSpace.gapXs,
-            Text(t('ملف Excel أو CSV يحوي أرقام الجلوس والدرجات. سأقارن كل غلاف به.', 'An Excel or CSV file with the seat numbers and marks. I compare every cover with it.'),
+            Text('gc_setup_an_excel_or_csv_file'.tr,
                 style: AppType.body(context).copyWith(color: c.textMedium)),
             AppSpace.gapLg,
-            AppButton.primary(key: const ValueKey('gc.setup.upload'), label: t('اختر الملف', 'Choose the file'), icon: Icons.upload_file_rounded, size: AppButtonSize.lg, expand: true, onPressed: widget.onUploadSheet),
+            AppButton.primary(key: const ValueKey('gc.setup.upload'), label: 'gc_setup_choose_the_file'.tr, icon: Icons.upload_file_rounded, size: AppButtonSize.lg, expand: true, onPressed: widget.onUploadSheet),
           ]),
         ),
       ),
@@ -235,9 +235,9 @@ class _Stepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      AppIconButton(key: const ValueKey('gc.setup.minus'), icon: Icons.remove_rounded, tooltip: t('أقل', 'Less'), onPressed: value > min ? () => onChanged(value - 1) : null),
+      AppIconButton(key: const ValueKey('gc.setup.minus'), icon: Icons.remove_rounded, tooltip: 'gc_setup_less'.tr, onPressed: value > min ? () => onChanged(value - 1) : null),
       SizedBox(width: AppSpace.xxl, child: Center(child: Text(appNumber(value), key: const ValueKey('gc.setup.count'), style: AppType.display(context).copyWith(color: c.textDark)))),
-      AppIconButton(key: const ValueKey('gc.setup.plus'), icon: Icons.add_rounded, tooltip: t('أكثر', 'More'), onPressed: value < max ? () => onChanged(value + 1) : null),
+      AppIconButton(key: const ValueKey('gc.setup.plus'), icon: Icons.add_rounded, tooltip: 'gc_setup_more'.tr, onPressed: value < max ? () => onChanged(value + 1) : null),
     ]);
   }
 }

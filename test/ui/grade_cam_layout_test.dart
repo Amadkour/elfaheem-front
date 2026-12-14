@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/exams/grade_cam/ui/gc_problem_dia
 import 'package:flutter_education_app/features/exams/grade_cam/ui/gc_setup.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../exams/gc_strings.dart';
 import 'layout_harness.dart';
 
 const _subject = 'مبادئ الإحصاء والاحتمالات التطبيقية للعلوم الاجتماعية والإنسانية - الفرقة الثالثة - الفصل الدراسي الثاني';
@@ -37,6 +38,7 @@ Uint8List _png() => Uint8List.fromList(const [0x89, 0x50, 0x4E, 0x47]);
 Widget _scroll(Widget child) => SingleChildScrollView(child: child);
 
 void main() {
+  gcLoadStrings();
   testWidgets('home: each mode, with and without sessions', (tester) async {
     for (final mode in GcMode.values) {
       await expectNoLayoutErrors(tester, () => GcHomeBody(mode: mode, unfinished: _sessions.first, past: _sessions, onStart: () {}, onResume: (_) {}, onOpenPast: (_) {}));

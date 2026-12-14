@@ -1,5 +1,5 @@
 // Grade Cam screens: what every body shares. Plain values only (no providers, no camera, no API), so the layout
-// harness can pump each body. Words come from `t(ar, en)` like the rest of the exam screens.
+// harness can pump each body. Words come from the gc_* translation keys.
 //   gcMark / gcCounterText      numbers in the person's digits; "12 covers, 10 clean, 2 need a look"
 //   gcStatusLabel / gcStatusTone  one colour and one word per cover status
 //   GcKeypad                     the big numeric keypad (one-hand use), with the ½ key only when half marks are on
@@ -10,11 +10,11 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
 import '../grade_cam_rules.dart';
 import '../grade_cam_session.dart' show GcCoverStatus, GcMode;
@@ -30,23 +30,23 @@ String gcMark(num? v) {
 String gcCounterText(int total, int clean, int review) {
   final covers = countText(total,
       ar1: 'ورقة واحدة', ar2: 'ورقتان', arFew: '${appNumber(total)} أوراق', arMany: '${appNumber(total)} ورقة', en1: '1 cover', en: '${appNumber(total)} covers', ar0: 'لا أوراق', en0: 'no covers');
-  final ok = t('${appNumber(clean)} سليمة', '${appNumber(clean)} clean');
-  final look = t('${appNumber(review)} تحتاج مراجعة', '${appNumber(review)} need a look');
-  final sep = t('، ', ', ');
+  final ok = 'gc_common_clean_clean'.tr.replaceAll('{clean}', '${appNumber(clean)}');
+  final look = 'gc_common_review_need_a_look'.tr.replaceAll('{review}', '${appNumber(review)}');
+  final sep = 'gc_camera_chrome_text'.tr;
   return review == 0 ? '$covers$sep$ok' : '$covers$sep$ok$sep$look';
 }
 
-String gcModeLabel(GcMode m) => m == GcMode.entry ? t('رصد الدرجات', 'Enter grades') : t('مراجعة الدرجات', 'Review grades');
+String gcModeLabel(GcMode m) => m == GcMode.entry ? 'gc_entry_enter_grades'.tr : 'gc_entry_review_grades'.tr;
 
 String gcStatusLabel(GcCoverStatus s) => switch (s) {
-      GcCoverStatus.clean => t('سليمة', 'Clean'),
-      GcCoverStatus.corrected => t('مُصحّحة', 'Corrected'),
-      GcCoverStatus.needsCorrection => t('تحتاج تصحيحاً', 'Needs correction'),
-      GcCoverStatus.coverError => t('خطأ في الورقة', 'Cover error'),
-      GcCoverStatus.added => t('مُضافة', 'Added'),
-      GcCoverStatus.ignored => t('متجاهلة', 'Ignored'),
-      GcCoverStatus.duplicate => t('مكرّرة', 'Duplicate'),
-      GcCoverStatus.pending => t('بالانتظار', 'Waiting'),
+      GcCoverStatus.clean => 'gc_common_clean'.tr,
+      GcCoverStatus.corrected => 'gc_common_corrected'.tr,
+      GcCoverStatus.needsCorrection => 'gc_common_needs_correction'.tr,
+      GcCoverStatus.coverError => 'gc_common_cover_error'.tr,
+      GcCoverStatus.added => 'gc_common_added'.tr,
+      GcCoverStatus.ignored => 'gc_common_ignored'.tr,
+      GcCoverStatus.duplicate => 'gc_common_duplicate'.tr,
+      GcCoverStatus.pending => 'gc_common_waiting'.tr,
     };
 
 AppTone gcStatusTone(GcCoverStatus s) => switch (s) {
@@ -71,18 +71,18 @@ class GcStatusChip extends StatelessWidget {
 
 /// The words for a cell: "السؤال ٣" / "التحريري" …
 String gcCellLabel(GcCell c) => switch (c.field) {
-      GcField.question => t('السؤال ${appNumber(c.index + 1)}', 'Question ${appNumber(c.index + 1)}'),
-      GcField.written => t('التحريري', 'Written'),
-      GcField.coursework => t('أعمال السنة', 'Coursework'),
-      GcField.practical => t('العملي / الشفوي', 'Practical / oral'),
-      GcField.totalTable => t('المجموع', 'Total'),
-      GcField.totalBox => t('المجموع (المربع)', 'Total (box)'),
+      GcField.question => 'gc_common_question_index'.tr.replaceAll('{index}', '${appNumber(c.index + 1)}'),
+      GcField.written => 'gc_camera_chrome_written'.tr,
+      GcField.coursework => 'gc_camera_chrome_coursework'.tr,
+      GcField.practical => 'gc_common_practical_oral'.tr,
+      GcField.totalTable => 'gc_camera_chrome_total'.tr,
+      GcField.totalBox => 'gc_common_total_box'.tr,
     };
 
 String gcMarkLabel(GcMark m) => switch (m) {
-      GcMark.written => t('التحريري', 'Written'),
-      GcMark.coursework => t('أعمال السنة', 'Coursework'),
-      GcMark.total => t('المجموع', 'Total'),
+      GcMark.written => 'gc_camera_chrome_written'.tr,
+      GcMark.coursework => 'gc_camera_chrome_coursework'.tr,
+      GcMark.total => 'gc_camera_chrome_total'.tr,
     };
 
 /// A value from the audit log or the sheet edits, in the person's digits ("40", "7.5", a text kept as it is).
@@ -97,14 +97,14 @@ String gcFieldName(String key) {
   final q = RegExp(r'^q(\d+)$').firstMatch(key);
   if (q != null) {
     final n = int.parse(q.group(1)!);
-    return t('السؤال ${appNumber(n)}', 'Question ${appNumber(n)}');
+    return 'gc_common_question_n'.tr.replaceAll('{n}', '${appNumber(n)}');
   }
   return switch (key) {
-    'written' => t('التحريري', 'Written'),
-    'coursework' => t('أعمال السنة', 'Coursework'),
-    'total' || 'totalTable' => t('المجموع', 'Total'),
-    'totalBox' => t('المجموع (المربع)', 'Total (box)'),
-    'practical' => t('العملي / الشفوي', 'Practical / oral'),
+    'written' => 'gc_camera_chrome_written'.tr,
+    'coursework' => 'gc_camera_chrome_coursework'.tr,
+    'total' || 'totalTable' => 'gc_camera_chrome_total'.tr,
+    'totalBox' => 'gc_common_total_box'.tr,
+    'practical' => 'gc_common_practical_oral'.tr,
     _ => key,
   };
 }
@@ -122,7 +122,7 @@ class GcCrop extends StatelessWidget {
     final c = context.colors;
     return Semantics(
       image: true,
-      label: label ?? t('صورة الخانة', 'Cell image'),
+      label: label ?? 'gc_common_cell_image'.tr,
       child: Container(
         height: _height,
         width: double.infinity,
@@ -194,10 +194,10 @@ class _Key extends StatelessWidget {
     if (k.isEmpty) return const SizedBox(height: AppTouch.primary);
     final c = context.colors;
     final back = k == '<';
-    final shown = k == '½' ? t('نصف', 'Half') : appDigits(k);
+    final shown = k == '½' ? 'gc_common_half'.tr : appDigits(k);
     return Semantics(
       button: true,
-      label: back ? t('حذف', 'Delete') : shown,
+      label: back ? 'gc_common_delete'.tr : shown,
       excludeSemantics: true,
       child: Material(
         color: c.cardBg2,
@@ -232,7 +232,7 @@ Widget gcDiscardable(BuildContext ctx, Widget body, GcDiscardRequest? req) {
       padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.sm),
       child: AppButton.secondary(
         key: const ValueKey('gc.discard'),
-        label: t('تجاهل هذه الصورة', 'Discard this scan'),
+        label: 'gc_common_discard_this_scan'.tr,
         icon: Icons.delete_outline_rounded,
         expand: true,
         onPressed: () {
@@ -252,7 +252,7 @@ class GcWaitingBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final label = t('ورقة واحدة تنتظرك', '1 cover waiting for you');
+    final label = 'gc_common_1_cover_waiting_for_you'.tr;
     return Semantics(
       button: true,
       label: label,
@@ -288,7 +288,7 @@ class GcReaderNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final label = t('قراءة الأرقام غير متاحة على هذا الجهاز — أدخل الدرجات يدويًا', 'Number reading isn\'t available on this device — enter marks by hand');
+    final label = 'gc_common_number_reading_isn_t_available'.tr;
     return Semantics(
       liveRegion: true,
       label: label,
@@ -308,4 +308,4 @@ class GcReaderNotice extends StatelessWidget {
 }
 
 /// A date and time with a comma between them (AppTime.dateTime uses a dot-like glyph that reads as a zero next to digits).
-String gcDateTime(DateTime utc) => '${AppTime.date(utc)}${t('، ', ', ')}${AppTime.time(utc)}';
+String gcDateTime(DateTime utc) => '${AppTime.date(utc)}${'gc_camera_chrome_text'.tr}${AppTime.time(utc)}';

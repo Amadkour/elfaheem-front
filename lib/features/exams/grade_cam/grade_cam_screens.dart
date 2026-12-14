@@ -14,7 +14,6 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/paper/scan/omr_camera.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -89,20 +88,20 @@ class _GcSeatSheetState extends State<GcSeatSheet> {
     final c = context.colors;
     final read = widget.seatText;
     return AppSheetContent(
-      title: t('رقم الجلوس', 'Seat number'),
+      title: 'gc_screens_seat_number'.tr,
       tone: AppTone.warning,
       icon: Icons.pin_outlined,
       children: [
-        GcCrop(widget.crop, label: t('صورة رقم الجلوس', 'Seat number image')),
+        GcCrop(widget.crop, label: 'gc_screens_seat_number_image'.tr),
         if (read != null && read.isNotEmpty) ...[
           AppSpace.gapXs,
-          Text('${t('قُرئ', 'Read')}: ${appDigits(read)}', style: AppType.meta(context).copyWith(color: c.textMedium)),
+          Text('${'gc_screens_read'.tr}: ${appDigits(read)}', style: AppType.meta(context).copyWith(color: c.textMedium)),
         ],
         AppSpace.gapSm,
         AppField(
           key: const ValueKey('gc.seat.field'),
           controller: _text,
-          label: t('اكتب رقم الجلوس', 'Type the seat number'),
+          label: 'gc_screens_type_the_seat_number'.tr,
           keyboard: TextInputType.number,
           ltr: true,
           autofocus: true,
@@ -110,7 +109,7 @@ class _GcSeatSheetState extends State<GcSeatSheet> {
           onSubmitted: (_) => _submit(),
         ),
         AppSpace.gapSm,
-        AppButton.primary(key: const ValueKey('gc.seat.confirm'), label: t('تأكيد', 'Confirm'), size: AppButtonSize.lg, expand: true, onPressed: _text.text.trim().isEmpty ? null : _submit),
+        AppButton.primary(key: const ValueKey('gc.seat.confirm'), label: 'gc_screens_confirm'.tr, size: AppButtonSize.lg, expand: true, onPressed: _text.text.trim().isEmpty ? null : _submit),
       ],
     );
   }
@@ -282,7 +281,7 @@ class _GcCameraViewState extends State<GcCameraView> {
     }
     if (dis.requested) {
       // the person said the photo was wrong: only after a confirm is the scan dropped
-      final ok = await appConfirm(context, message: t('تجاهل هذه الصورة؟ ستحتاج إلى تصوير الورقة مرة أخرى.', 'Discard this scan? You will need to photograph the cover again.'), danger: true, confirmLabel: t('تجاهل', 'Discard'));
+      final ok = await appConfirm(context, message: 'gc_screens_discard_this_scan_you_will'.tr, danger: true, confirmLabel: 'gc_screens_discard'.tr);
       if (!mounted) return false;
       if (ok) {
         c.discard();
@@ -341,11 +340,11 @@ class _GcCameraViewState extends State<GcCameraView> {
 // ============================================================================================== the camera screen
 
 String gcCameraIssueText(OmrCameraIssue i) => switch (i) {
-      OmrCameraIssue.denied => t('لم يُسمح باستخدام الكاميرا. اسمح بها ثم أعد المحاولة.', 'Camera permission was refused. Allow it and try again.'),
-      OmrCameraIssue.blocked => t('الكاميرا محظورة. فعّلها من إعدادات الهاتف أو المتصفح.', 'The camera is blocked. Turn it on in the phone or browser settings.'),
-      OmrCameraIssue.noCamera => t('لا توجد كاميرا في هذا الجهاز.', 'This device has no camera.'),
-      OmrCameraIssue.unsupported => t('هذا المتصفح لا يدعم الكاميرا في هذه الصفحة.', 'This browser cannot use the camera on this page.'),
-      OmrCameraIssue.failed => t('تعذّر تشغيل الكاميرا. ربما يستخدمها تطبيق آخر.', 'The camera could not start. Another app may be using it.'),
+      OmrCameraIssue.denied => 'gc_screens_camera_permission_was_refused_allow'.tr,
+      OmrCameraIssue.blocked => 'gc_screens_the_camera_is_blocked_turn'.tr,
+      OmrCameraIssue.noCamera => 'gc_screens_this_device_has_no_camera'.tr,
+      OmrCameraIssue.unsupported => 'gc_screens_this_browser_cannot_use_the'.tr,
+      OmrCameraIssue.failed => 'gc_screens_the_camera_could_not_start'.tr,
     };
 
 class GcCameraScreen extends StatefulWidget {
@@ -454,13 +453,13 @@ class _GcCameraScreenState extends State<GcCameraScreen> with WidgetsBindingObse
     final c = _ctrl;
     Widget body;
     if (_sheetLost) {
-      body = AppEmpty(icon: Icons.table_chart_outlined, title: t('ملف الشيت غير موجود', 'The sheet file is missing'), message: t('ابدأ جلسة جديدة وارفع الشيت مرة أخرى.', 'Start a new session and upload the sheet again.'));
+      body = AppEmpty(icon: Icons.table_chart_outlined, title: 'gc_screens_the_sheet_file_is_missing'.tr, message: 'gc_screens_start_a_new_session_and'.tr);
     } else if (_issue != null) {
       body = AppEmpty(
         icon: Icons.no_photography_outlined,
-        title: t('الكاميرا لا تعمل', 'The camera is off'),
+        title: 'gc_screens_the_camera_is_off'.tr,
         message: gcCameraIssueText(_issue!),
-        actionLabel: t('إعادة المحاولة', 'Try again'),
+        actionLabel: 'gc_screens_try_again'.tr,
         onAction: () {
           setState(() => _issue = null);
           _init();
@@ -509,8 +508,8 @@ class _GcSetupPageState extends State<GcSetupPage> {
   bool _mapping = false, _busy = false;
 
   String _sheetError(GcSheetError e) => switch (e.code) {
-        'empty' => t('الملف فارغ', 'The file is empty'),
-        _ => t('تعذّرت قراءة الملف. استخدم ملف xlsx أو csv.', 'The file could not be read. Use an xlsx or csv file.'),
+        'empty' => 'gc_screens_the_file_is_empty'.tr,
+        _ => 'gc_screens_the_file_could_not_be_2'.tr,
       };
 
   Future<void> _upload() async {
@@ -526,7 +525,7 @@ class _GcSetupPageState extends State<GcSetupPage> {
     } on GcSheetError catch (e) {
       showAppNotice(_sheetError(e), error: true);
     } catch (_) {
-      showAppNotice(t('تعذّرت قراءة الملف', 'The file could not be read'), error: true);
+      showAppNotice('gc_screens_the_file_could_not_be'.tr, error: true);
     }
   }
 
@@ -547,7 +546,7 @@ class _GcSetupPageState extends State<GcSetupPage> {
       await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => GcCameraScreen(session: session, deps: widget.deps)));
     } catch (_) {
       if (mounted) setState(() => _busy = false);
-      showAppNotice(t('تعذّر بدء الجلسة', 'Could not start the session'), error: true);
+      showAppNotice('gc_screens_could_not_start_the_session'.tr, error: true);
     }
   }
 
@@ -580,7 +579,7 @@ class _GcSetupPageState extends State<GcSetupPage> {
     return BasePage(
       key: const ValueKey(_featureKey),
       enableFooterWidget: false,
-      appBar: AppHeader(title: t('إعداد الجلسة', 'Set up the session')),
+      appBar: AppHeader(title: 'gc_screens_set_up_the_session'.tr),
       child: body,
     );
   }
@@ -645,13 +644,13 @@ class _GcCoversPageState extends State<GcCoversPage> {
       key: const ValueKey(_featureKey),
       enableFooterWidget: false,
       appBar: AppHeader(
-        title: t('الأوراق', 'Covers'),
+        title: 'gc_screens_covers'.tr,
         actions: [
           if (c != null)
             AppIconButton(
               key: const ValueKey('gc.covers.finish'),
               icon: Icons.flag_outlined,
-              tooltip: t('إنهاء وتصدير', 'Finish and export'),
+              tooltip: 'gc_screens_finish_and_export'.tr,
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GcFinishPage(controller: c, deps: widget.deps))),
             ),
         ],
@@ -712,12 +711,12 @@ class _GcCoverPageState extends State<GcCoverPage> {
     return BasePage(
       key: const ValueKey(_featureKey),
       enableFooterWidget: false,
-      appBar: AppHeader(title: t('الورقة', 'Cover')),
+      appBar: AppHeader(title: 'gc_screens_cover'.tr),
       child: ListenableBuilder(
         listenable: ctrl,
         builder: (context, _) {
           final c = _s.coverById(widget.coverId);
-          if (c == null) return AppEmpty(icon: Icons.layers_clear_outlined, title: t('الورقة غير موجودة', 'This cover is gone'));
+          if (c == null) return AppEmpty(icon: Icons.layers_clear_outlined, title: 'gc_screens_this_cover_is_gone'.tr);
           return GcCoverDetailBody(
             cover: GcCoverItem(id: c.id, seq: c.seq, seat: c.seat, written: c.values?.written, coursework: c.values?.coursework, total: c.values?.total, status: c.status),
             setup: _s.setup,
@@ -747,7 +746,7 @@ class GcFinishPage extends StatelessWidget {
     return BasePage(
       key: const ValueKey(_featureKey),
       enableFooterWidget: false,
-      appBar: AppHeader(title: t('إنهاء الجلسة', 'Finish')),
+      appBar: AppHeader(title: 'gc_screens_finish'.tr),
       child: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {

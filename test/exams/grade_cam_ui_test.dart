@@ -11,6 +11,8 @@ import 'package:flutter_education_app/features/exams/grade_cam/ui/gc_problem_dia
 import 'package:flutter_education_app/features/exams/grade_cam/ui/gc_setup.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'gc_strings.dart';
+
 import '../ui/layout_harness.dart';
 
 Future<void> _pump(WidgetTester tester, Widget w, {bool scaffold = true}) async {
@@ -25,6 +27,7 @@ Future<void> _pump(WidgetTester tester, Widget w, {bool scaffold = true}) async 
 }
 
 void main() {
+  gcLoadStrings();
   setUp(() => AppConfig.lang = 'en');
 
   group('column mapping', () {

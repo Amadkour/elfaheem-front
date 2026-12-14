@@ -387,14 +387,18 @@ class CourseTeacherHero extends StatelessWidget {
           ]),
         ),
         const SizedBox(width: AppSpace.lg),
-        SizedBox(
-          width: w * 0.22,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _primary(),
-            const SizedBox(height: AppSpace.xs),
-            _secondaryRow(withMenu: true, wide: true),
-            if (data.ghosts.isNotEmpty) ...[const SizedBox(height: AppSpace.xs), _ghosts()],
-          ]),
+        // the action column keeps its 22 % share, but grows (up to a third of the row) when a label such as
+        // «تعديل الدورة» needs more room, so a mid-width window never cuts the primary button's text
+        ConstrainedBox(
+          constraints: BoxConstraints(minWidth: w * 0.22, maxWidth: w * 0.33),
+          child: IntrinsicWidth(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _primary(),
+              const SizedBox(height: AppSpace.xs),
+              _secondaryRow(withMenu: true, wide: true),
+              if (data.ghosts.isNotEmpty) ...[const SizedBox(height: AppSpace.xs), _ghosts()],
+            ]),
+          ),
         ),
       ]);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

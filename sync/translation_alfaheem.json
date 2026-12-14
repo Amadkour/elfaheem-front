@@ -758,5 +758,365 @@
   "more_box_logout_meta": {
     "ar": "اطلع من حسابك على هالجهاز",
     "base_ar": "الخروج من حسابك على هذا الجهاز"
+  },
+  "gc_deps_could_not_save_the_file": {
+    "ar": "ما قدرنا نحفظ الملف",
+    "base_ar": "تعذّر حفظ الملف"
+  },
+  "gc_deps_file_saved": {
+    "ar": "انحفظ الملف",
+    "base_ar": "تم حفظ الملف"
+  },
+  "gc_entry_reading_the_marks_automatically_needs": {
+    "ar": "القراءة التلقائية للدرجات تحتاج تطبيق الجوال. هنا تدخّل كل غلاف بنفسك.",
+    "base_ar": "القراءة التلقائية للدرجات تحتاج تطبيق الهاتف. هنا تُدخل كل غلاف بنفسك."
+  },
+  "gc_entry_on_the_web_the_session": {
+    "ar": "على الويب الجلسة ما تنحفظ إذا سكّرت هالصفحة. صدّر ملفك قبل لا تسكّر.",
+    "base_ar": "على الويب لا تُحفظ الجلسة إذا أُغلقت هذه الصفحة. صدّر ملفك قبل الإغلاق."
+  },
+  "gc_entry_you_are_offline_your_access": {
+    "ar": "أنت مو متصل: ما تأكدنا من صلاحيتك للحين.",
+    "base_ar": "أنت غير متصل: لم نتحقق من صلاحيتك بعد."
+  },
+  "gc_entry_not_available": {
+    "ar": "مو متاح",
+    "base_ar": "غير متاح"
+  },
+  "gc_entry_this_feature_is_not_available": {
+    "ar": "هالميزة مو متاحة لحسابك.",
+    "base_ar": "هذه الميزة غير متاحة لحسابك."
+  },
+  "gc_entry_this_feature_is_switched_off": {
+    "ar": "هالميزة موقّفة لحسابك حالياً.",
+    "base_ar": "هذه الميزة متوقفة لحسابك الآن."
+  },
+  "gc_entry_this_feature_is_for_teachers": {
+    "ar": "هالميزة للمعلمين والإداريين بس.",
+    "base_ar": "هذه الميزة للمعلمين والإداريين فقط."
+  },
+  "gc_screens_finish": {
+    "ar": "خلّص الجلسة",
+    "base_ar": "إنهاء الجلسة"
+  },
+  "gc_screens_this_cover_is_gone": {
+    "ar": "الورقة مو موجودة",
+    "base_ar": "الورقة غير موجودة"
+  },
+  "gc_screens_finish_and_export": {
+    "ar": "خلّص وصدّر",
+    "base_ar": "إنهاء وتصدير"
+  },
+  "gc_screens_set_up_the_session": {
+    "ar": "جهّز الجلسة",
+    "base_ar": "إعداد الجلسة"
+  },
+  "gc_screens_could_not_start_the_session": {
+    "ar": "ما قدرنا نبدأ الجلسة",
+    "base_ar": "تعذّر بدء الجلسة"
+  },
+  "gc_screens_the_file_could_not_be": {
+    "ar": "ما قدرنا نقرأ الملف",
+    "base_ar": "تعذّرت قراءة الملف"
+  },
+  "gc_screens_the_file_could_not_be_2": {
+    "ar": "ما قدرنا نقرأ الملف. استخدم ملف xlsx أو csv.",
+    "base_ar": "تعذّرت قراءة الملف. استخدم ملف xlsx أو csv."
+  },
+  "gc_screens_the_file_is_empty": {
+    "ar": "الملف فاضي",
+    "base_ar": "الملف فارغ"
+  },
+  "gc_screens_try_again": {
+    "ar": "جرّب مرة ثانية",
+    "base_ar": "إعادة المحاولة"
+  },
+  "gc_screens_the_camera_is_off": {
+    "ar": "الكاميرا ما تشتغل",
+    "base_ar": "الكاميرا لا تعمل"
+  },
+  "gc_screens_start_a_new_session_and": {
+    "ar": "ابدأ جلسة جديدة وارفع الشيت مرة ثانية.",
+    "base_ar": "ابدأ جلسة جديدة وارفع الشيت مرة أخرى."
+  },
+  "gc_screens_the_sheet_file_is_missing": {
+    "ar": "ملف الشيت مو موجود",
+    "base_ar": "ملف الشيت غير موجود"
+  },
+  "gc_screens_the_camera_could_not_start": {
+    "ar": "ما قدرنا نشغّل الكاميرا. يمكن فيه تطبيق ثاني يستخدمها.",
+    "base_ar": "تعذّر تشغيل الكاميرا. ربما يستخدمها تطبيق آخر."
+  },
+  "gc_screens_this_browser_cannot_use_the": {
+    "ar": "هالمتصفح ما يدعم الكاميرا في هالصفحة.",
+    "base_ar": "هذا المتصفح لا يدعم الكاميرا في هذه الصفحة."
+  },
+  "gc_screens_this_device_has_no_camera": {
+    "ar": "ما فيه كاميرا في هالجهاز.",
+    "base_ar": "لا توجد كاميرا في هذا الجهاز."
+  },
+  "gc_screens_the_camera_is_blocked_turn": {
+    "ar": "الكاميرا مقفلة. شغّلها من إعدادات الجوال أو المتصفح.",
+    "base_ar": "الكاميرا محظورة. فعّلها من إعدادات الهاتف أو المتصفح."
+  },
+  "gc_screens_camera_permission_was_refused_allow": {
+    "ar": "ما انسمح باستخدام الكاميرا. اسمح لها وجرّب مرة ثانية.",
+    "base_ar": "لم يُسمح باستخدام الكاميرا. اسمح بها ثم أعد المحاولة."
+  },
+  "gc_screens_discard": {
+    "ar": "تجاهلها",
+    "base_ar": "تجاهل"
+  },
+  "gc_screens_discard_this_scan_you_will": {
+    "ar": "تتجاهل هالصورة؟ بتحتاج تصوّر الورقة مرة ثانية.",
+    "base_ar": "تجاهل هذه الصورة؟ ستحتاج إلى تصوير الورقة مرة أخرى."
+  },
+  "gc_screens_confirm": {
+    "ar": "أكّد",
+    "base_ar": "تأكيد"
+  },
+  "gc_screens_read": {
+    "ar": "انقرى",
+    "base_ar": "قُرئ"
+  },
+  "gc_sheet_not_scanned": {
+    "ar": "ما انصوّرت",
+    "base_ar": "لم تُمسح"
+  },
+  "gc_camera_chrome_pause": {
+    "ar": "وقّف شوي",
+    "base_ar": "إيقاف مؤقت"
+  },
+  "gc_camera_chrome_leave": {
+    "ar": "اطلع",
+    "base_ar": "خروج"
+  },
+  "gc_camera_chrome_resume": {
+    "ar": "كمّل",
+    "base_ar": "استئناف"
+  },
+  "gc_camera_chrome_paused": {
+    "ar": "موقّف شوي",
+    "base_ar": "متوقف مؤقتاً"
+  },
+  "gc_camera_chrome_capture_now": {
+    "ar": "صوّر الحين",
+    "base_ar": "صوّر الآن"
+  },
+  "gc_camera_chrome_same_cover_move_to_the": {
+    "ar": "هذا نفس الغلاف — روح للي بعده",
+    "base_ar": "هذا نفس الغلاف — انتقل إلى التالي"
+  },
+  "gc_camera_chrome_point_at_the_cover_s": {
+    "ar": "وجّه الكاميرا على جدول الغلاف",
+    "base_ar": "وجّه الكاميرا إلى جدول الغلاف"
+  },
+  "gc_camera_chrome_glare_change_the_angle": {
+    "ar": "فيه انعكاس ضوء — غيّر الزاوية",
+    "base_ar": "يوجد انعكاس ضوء — غيّر الزاوية"
+  },
+  "gc_camera_chrome_blurry_hold_still": {
+    "ar": "الصورة مو واضحة",
+    "base_ar": "الصورة غير واضحة"
+  },
+  "gc_camera_chrome_hold_still": {
+    "ar": "ثبّت الجوال",
+    "base_ar": "ثبّت الهاتف"
+  },
+  "gc_camera_chrome_reading": {
+    "ar": "نقرأ…",
+    "base_ar": "جارٍ القراءة…"
+  },
+  "gc_common_number_reading_isn_t_available": {
+    "ar": "قراءة الأرقام مو متاحة على هالجهاز — دخّل الدرجات بيدك",
+    "base_ar": "قراءة الأرقام غير متاحة على هذا الجهاز — أدخل الدرجات يدويًا"
+  },
+  "gc_common_1_cover_waiting_for_you": {
+    "ar": "ورقة وحدة تنتظرك",
+    "base_ar": "ورقة واحدة تنتظرك"
+  },
+  "gc_common_discard_this_scan": {
+    "ar": "تجاهل هالصورة",
+    "base_ar": "تجاهل هذه الصورة"
+  },
+  "gc_common_delete": {
+    "ar": "احذف",
+    "base_ar": "حذف"
+  },
+  "gc_common_waiting": {
+    "ar": "تنتظر",
+    "base_ar": "بالانتظار"
+  },
+  "gc_common_needs_correction": {
+    "ar": "تبي تصحيح",
+    "base_ar": "تحتاج تصحيحاً"
+  },
+  "gc_common_review_need_a_look": {
+    "ar": "{review} تبي مراجعة",
+    "base_ar": "{review} تحتاج مراجعة"
+  },
+  "gc_covers_list_no_changes": {
+    "ar": "ما فيه تغييرات",
+    "base_ar": "لا تغييرات"
+  },
+  "gc_covers_list_marks_tap_one_to_fix": {
+    "ar": "الدرجات — اضغط على خانة عشان تصحّحها",
+    "base_ar": "الدرجات — اضغط خانة لتصحيحها"
+  },
+  "gc_covers_list_photograph_the_first_cover_and": {
+    "ar": "صوّر أول غلاف وبيطلع هنا.",
+    "base_ar": "صوّر أول غلاف وسيظهر هنا."
+  },
+  "gc_covers_list_no_covers_yet": {
+    "ar": "ما فيه أوراق للحين",
+    "base_ar": "لا أوراق بعد"
+  },
+  "gc_finish_finish_the_session": {
+    "ar": "خلّص الجلسة",
+    "base_ar": "إنهاء الجلسة"
+  },
+  "gc_finish_export_the_report": {
+    "ar": "صدّر التقرير",
+    "base_ar": "تصدير التقرير"
+  },
+  "gc_finish_export_the_sheet_in_its": {
+    "ar": "صدّر الشيت بنفس صيغته",
+    "base_ar": "تصدير الشيت بصيغته الأصلية"
+  },
+  "gc_finish_export_the_sheet_xlsx": {
+    "ar": "صدّر الشيت (xlsx)",
+    "base_ar": "تصدير الشيت (xlsx)"
+  },
+  "gc_finish_seat_numbers_never_scanned": {
+    "ar": "أرقام جلوس ما انصوّرت",
+    "base_ar": "أرقام جلوس لم تُصوَّر"
+  },
+  "gc_finish_covers_with_errors": {
+    "ar": "أوراق فيها أخطاء",
+    "base_ar": "أوراق بها أخطاء"
+  },
+  "gc_finish_changes_made": {
+    "ar": "التغييرات اللي صارت",
+    "base_ar": "تغييرات تمت"
+  },
+  "gc_finish_need_a_look": {
+    "ar": "تبي مراجعة",
+    "base_ar": "تحتاج مراجعة"
+  },
+  "gc_finish_session_summary": {
+    "ar": "خلصت الجلسة",
+    "base_ar": "انتهت الجلسة"
+  },
+  "gc_finish_and_lines_more": {
+    "ar": "و {lines} غيرها",
+    "base_ar": "و {lines} أخرى"
+  },
+  "gc_home_resume_the_session": {
+    "ar": "كمّل الجلسة",
+    "base_ar": "أكمل الجلسة"
+  },
+  "gc_home_unfinished_session": {
+    "ar": "جلسة ما خلصت",
+    "base_ar": "جلسة لم تكتمل"
+  },
+  "gc_home_upload_the_sheet_then_photograph": {
+    "ar": "ارفع الشيت وبعدين صوّر الأغلفة، وأنا أقارن الدرجات.",
+    "base_ar": "ارفع الشيت ثم صوّر الأغلفة وسأقارن الدرجات."
+  },
+  "gc_home_photograph_each_cover_i_read": {
+    "ar": "صوّر غلاف كل ورقة، وأنا أقرأ الدرجات وأراجع الجمع.",
+    "base_ar": "صوّر غلاف كل ورقة وسأقرأ الدرجات وأراجع الجمع."
+  },
+  "gc_mapping_match_the_sheet_s_columns": {
+    "ar": "حدّد أعمدة الشيت",
+    "base_ar": "حدّد أعمدة الشيت"
+  },
+  "gc_mapping_none": {
+    "ar": "— ما فيه —",
+    "base_ar": "— لا يوجد —"
+  },
+  "gc_problem_dialogs_ignore_this_scan": {
+    "ar": "تجاهل هذي",
+    "base_ar": "تجاهل هذه"
+  },
+  "gc_problem_dialogs_this_cover_is_already_recorded": {
+    "ar": "هالورقة مسجّلة من قبل (رقم الجلوس {seat}، الورقة رقم {earlierSeq})",
+    "base_ar": "هذه الورقة مُسجّلة بالفعل (رقم الجلوس {seat}، الورقة رقم {earlierSeq})"
+  },
+  "gc_problem_dialogs_ignore": {
+    "ar": "تجاهلها",
+    "base_ar": "تجاهل"
+  },
+  "gc_problem_dialogs_add": {
+    "ar": "أضفها",
+    "base_ar": "إضافة"
+  },
+  "gc_problem_dialogs_did_you_mean": {
+    "ar": "تقصد…؟",
+    "base_ar": "هل تقصد…؟"
+  },
+  "gc_problem_dialogs_seat_number_not_in_the": {
+    "ar": "رقم الجلوس مو موجود في الشيت",
+    "base_ar": "رقم الجلوس غير موجود في الشيت"
+  },
+  "gc_problem_dialogs_the_mark_differs_from_the": {
+    "ar": "الدرجة غير اللي في الشيت",
+    "base_ar": "الدرجة تختلف عن الشيت"
+  },
+  "gc_problem_dialogs_the_arithmetic_does_not_match": {
+    "ar": "الحساب ما يطابق",
+    "base_ar": "الحساب لا يطابق"
+  },
+  "gc_problem_dialogs_empty": {
+    "ar": "فاضي",
+    "base_ar": "فارغ"
+  },
+  "gc_problem_dialogs_check_this_cell": {
+    "ar": "راجع هالخانة",
+    "base_ar": "راجع هذه الخانة"
+  },
+  "gc_problem_dialogs_the_cell_is_empty": {
+    "ar": "الخانة فاضية",
+    "base_ar": "الخانة فارغة"
+  },
+  "gc_problem_dialogs_read_as": {
+    "ar": "قريتها:",
+    "base_ar": "قرأتُ:"
+  },
+  "gc_problem_dialogs_whole_marks_only": {
+    "ar": "الدرجة أرقام صحيحة بس",
+    "base_ar": "الدرجة بالأعداد الصحيحة فقط"
+  },
+  "gc_setup_choose_the_file": {
+    "ar": "اختر الملف",
+    "base_ar": "اختر الملف"
+  },
+  "gc_setup_an_excel_or_csv_file": {
+    "ar": "ملف Excel أو CSV فيه أرقام الجلوس والدرجات. بقارن كل غلاف فيه.",
+    "base_ar": "ملف Excel أو CSV يحوي أرقام الجلوس والدرجات. سأقارن كل غلاف به."
+  },
+  "gc_setup_continue": {
+    "ar": "كمّل",
+    "base_ar": "متابعة"
+  },
+  "gc_setup_like_7_5": {
+    "ar": "زي ٧٫٥",
+    "base_ar": "مثل ٧٫٥"
+  },
+  "gc_setup_practical_oral_mark": {
+    "ar": "فيه عملي / شفوي",
+    "base_ar": "يوجد عملي / شفوي"
+  },
+  "gc_setup_change": {
+    "ar": "غيّر",
+    "base_ar": "تغيير"
+  },
+  "gc_setup_maximums_cannot_be_negative_the": {
+    "ar": "الدرجات العظمى ما تكون بالسالب، والعملي لازم أكبر من صفر",
+    "base_ar": "الدرجات العظمى لا تكون سالبة، والعملي أكبر من صفر"
+  },
+  "gc_setup_a_question_s_maximum_must": {
+    "ar": "الدرجة العظمى للسؤال لازم أكبر من صفر",
+    "base_ar": "الدرجة العظمى للسؤال أكبر من صفر"
   }
 }

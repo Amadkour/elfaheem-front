@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'gc_strings.dart';
+
 import 'package:flutter_education_app/design/export/table_export_xlsx.dart' show xlsxCol;
 import 'package:flutter_education_app/features/exams/grade_cam/grade_cam_rules.dart';
 import 'package:flutter_education_app/features/exams/grade_cam/grade_cam_sheet.dart';
@@ -62,6 +64,7 @@ Uint8List mkXlsx(List<List<Object?>> rows, {bool shared = true, List<int>? rowNu
 Uint8List csvBytes(String s, {bool bom = false}) => Uint8List.fromList([if (bom) 0xEF, if (bom) 0xBB, if (bom) 0xBF, ...utf8.encode(s)]);
 
 void main() {
+  gcLoadStrings();
   const hdr = ['رقم الجلوس', 'الاسم', 'التحريري', 'أعمال السنة', 'المجموع'];
   final data = <List<Object?>>[
     hdr,
