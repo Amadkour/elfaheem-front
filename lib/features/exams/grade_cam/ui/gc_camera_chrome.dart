@@ -277,7 +277,7 @@ class _LastCard extends StatelessWidget {
         Row(children: [
           Expanded(
             child: Text(
-              '${t('الورقة', 'Cover')} ${appNumber(r.seq)} · ${t('جلوس', 'Seat')} ${r.seat == null ? '—' : appDigits(r.seat!)}',
+              '${t('الورقة', 'Cover')} ${appNumber(r.seq)}${t('، ', ', ')}${t('جلوس', 'Seat')} ${r.seat == null ? '—' : appDigits(r.seat!)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppType.row(context).copyWith(color: c.textDark),

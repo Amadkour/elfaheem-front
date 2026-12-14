@@ -92,7 +92,7 @@ GcFinishData gcFinishData(GcSession s, GcSheetContext? ctx, {required bool arabi
     final issues = gcCheckValues(s.setup, c.values!);
     errors.add(GcReportCoverError(
       code: c.seat ?? '',
-      problem: issues.isEmpty ? (arabic ? 'خطأ في الورقة' : 'Cover error') : issues.map((i) => _checkText(i, arabic)).join(' · '),
+      problem: issues.isEmpty ? (arabic ? 'خطأ في الورقة' : 'Cover error') : issues.map((i) => _checkText(i, arabic)).join(arabic ? '، ' : ', '),
       computed: issues.isEmpty ? null : issues.first.computed,
       written: issues.isEmpty || issues.first.written == -1 ? null : issues.first.written,
     ));

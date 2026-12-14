@@ -178,7 +178,7 @@ class _GcSetupFormState extends State<GcSetupForm> {
             ),
             AppSpace.gapSm,
             Text(
-              t('درجة التحريري ${gcNum(setup.writtenMax)} · المجموع ${gcNum(setup.totalMax)}', 'Written ${gcNum(setup.writtenMax)} · Total ${gcNum(setup.totalMax)}'),
+              t('درجة التحريري ${gcNum(setup.writtenMax)}، المجموع ${gcNum(setup.totalMax)}', 'Written ${gcNum(setup.writtenMax)}, Total ${gcNum(setup.totalMax)}'),
               key: const ValueKey('gc.setup.sum'),
               style: AppType.meta(context).copyWith(color: c.textMedium),
             ),

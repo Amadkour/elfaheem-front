@@ -1,8 +1,8 @@
 // Grade Cam screens: what every body shares. Plain values only (no providers, no camera, no API), so the layout
 // harness can pump each body. Words come from `t(ar, en)` like the rest of the exam screens.
-//   gcMark / gcCounterText      numbers in the person's digits; "12 covers · 10 clean · 2 need a look"
+//   gcMark / gcCounterText      numbers in the person's digits; "12 covers, 10 clean, 2 need a look"
 //   gcStatusLabel / gcStatusTone  one colour and one word per cover status
-//   GcKeypad                     the big numeric keypad (one-hand use), with the half-mark dot only when it applies
+//   GcKeypad                     the big numeric keypad (one-hand use), with the ½ key only when half marks are on
 //   GcCellEditor                 the cropped cell + what was read as tappable chips + the keypad + Confirm
 //   GcCrop                       a cropped cell image, with a calm placeholder when there is none
 library;
@@ -10,7 +10,6 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
@@ -27,13 +26,14 @@ String gcMark(num? v) {
   return appNumber(v, decimals: whole ? 0 : 1);
 }
 
-/// "12 covers · 10 clean · 2 need a look".
+/// "12 covers, 10 clean, 2 need a look".
 String gcCounterText(int total, int clean, int review) {
   final covers = countText(total,
       ar1: 'ورقة واحدة', ar2: 'ورقتان', arFew: '${appNumber(total)} أوراق', arMany: '${appNumber(total)} ورقة', en1: '1 cover', en: '${appNumber(total)} covers', ar0: 'لا أوراق', en0: 'no covers');
   final ok = t('${appNumber(clean)} سليمة', '${appNumber(clean)} clean');
   final look = t('${appNumber(review)} تحتاج مراجعة', '${appNumber(review)} need a look');
-  return review == 0 ? '$covers · $ok' : '$covers · $ok · $look';
+  final sep = t('، ', ', ');
+  return review == 0 ? '$covers$sep$ok' : '$covers$sep$ok$sep$look';
 }
 
 String gcModeLabel(GcMode m) => m == GcMode.entry ? t('رصد الدرجات', 'Enter grades') : t('مراجعة الدرجات', 'Review grades');
@@ -65,7 +65,8 @@ class GcStatusChip extends StatelessWidget {
   final GcCoverStatus status;
 
   @override
-  Widget build(BuildContext context) => AppStatusBadge(label: gcStatusLabel(status), tone: gcStatusTone(status), dense: true);
+  Widget build(BuildContext context) => AppStatusBadge(
+      label: gcStatusLabel(status), tone: gcStatusTone(status), dense: true, icon: status == GcCoverStatus.pending ? Icons.schedule_rounded : null);
 }
 
 /// The words for a cell: "السؤال ٣" / "التحريري" …
@@ -83,6 +84,30 @@ String gcMarkLabel(GcMark m) => switch (m) {
       GcMark.coursework => t('أعمال السنة', 'Coursework'),
       GcMark.total => t('المجموع', 'Total'),
     };
+
+/// A value from the audit log or the sheet edits, in the person's digits ("40", "7.5", a text kept as it is).
+String gcValueText(Object? v) {
+  if (v == null || '$v'.isEmpty) return '—';
+  final n = v is num ? v : num.tryParse('$v');
+  return n == null ? appDigits('$v') : gcMark(n);
+}
+
+/// The Arabic / English name of a stored field key: q3, written, coursework, total, practical; others unchanged.
+String gcFieldName(String key) {
+  final q = RegExp(r'^q(\d+)$').firstMatch(key);
+  if (q != null) {
+    final n = int.parse(q.group(1)!);
+    return t('السؤال ${appNumber(n)}', 'Question ${appNumber(n)}');
+  }
+  return switch (key) {
+    'written' => t('التحريري', 'Written'),
+    'coursework' => t('أعمال السنة', 'Coursework'),
+    'total' || 'totalTable' => t('المجموع', 'Total'),
+    'totalBox' => t('المجموع (المربع)', 'Total (box)'),
+    'practical' => t('العملي / الشفوي', 'Practical / oral'),
+    _ => key,
+  };
+}
 
 /// A cropped cell image; [bytes] null = a quiet placeholder (the photo is not kept).
 class GcCrop extends StatelessWidget {
@@ -115,7 +140,7 @@ class GcCrop extends StatelessWidget {
   }
 }
 
-/// The big numeric keypad. [text] is what has been typed; [onChanged] gets the new text. The dot key exists only
+/// The big numeric keypad. [text] is what has been typed; [onChanged] gets the new text. The ½ key (adds ".5") exists only
 /// when [allowDot] (half marks).
 class GcKeypad extends StatelessWidget {
   const GcKeypad({super.key, required this.text, required this.onChanged, this.allowDot = false, this.maxLength = 6});
@@ -128,9 +153,10 @@ class GcKeypad extends StatelessWidget {
   void _tap(String k) {
     if (k == '<') {
       onChanged(text.isEmpty ? text : text.substring(0, text.length - 1));
-    } else if (k == '.') {
-      if (!allowDot || text.contains('.') || text.isEmpty) return;
-      onChanged('$text.');
+    } else if (k == '½') {
+      // the only fraction a mark can have is a half
+      if (!allowDot || text.contains('.')) return;
+      onChanged('${text.isEmpty ? '0' : text}.5');
     } else if (text.length < maxLength) {
       onChanged('$text$k');
     }
@@ -138,7 +164,7 @@ class GcKeypad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', allowDot ? '.' : '', '0', '<'];
+    final keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', allowDot ? '½' : '', '0', '<'];
     return Directionality(
       // digits keep their order on a keypad in both languages
       textDirection: TextDirection.ltr,
@@ -168,7 +194,7 @@ class _Key extends StatelessWidget {
     if (k.isEmpty) return const SizedBox(height: AppTouch.primary);
     final c = context.colors;
     final back = k == '<';
-    final shown = k == '.' ? (AppConfig.lang == 'ar' ? '٫' : '.') : appDigits(k);
+    final shown = k == '½' ? t('نصف', 'Half') : appDigits(k);
     return Semantics(
       button: true,
       label: back ? t('حذف', 'Delete') : shown,
@@ -181,7 +207,7 @@ class _Key extends StatelessWidget {
           onTap: () => onTap(k),
           child: SizedBox(
             height: AppTouch.primary,
-            child: Center(child: back ? Icon(Icons.backspace_outlined, color: c.textDark) : Text(shown, style: AppType.figureLarge(context).copyWith(color: c.textDark))),
+            child: Center(child: back ? Icon(Icons.backspace_outlined, color: c.textDark) : Text(shown, style: (k == '½' ? AppType.section(context) : AppType.figureLarge(context)).copyWith(color: c.textDark))),
           ),
         ),
       ),
@@ -280,3 +306,6 @@ class GcReaderNotice extends StatelessWidget {
     );
   }
 }
+
+/// A date and time with a comma between them (AppTime.dateTime uses a dot-like glyph that reads as a zero next to digits).
+String gcDateTime(DateTime utc) => '${AppTime.date(utc)}${t('، ', ', ')}${AppTime.time(utc)}';

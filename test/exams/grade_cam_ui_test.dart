@@ -193,7 +193,20 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('gc.confirm')));
       expect(got, 37);
-      expect(find.text('.'), findsNothing);
+      expect(find.text('Half'), findsNothing);
+    });
+
+    testWidgets('the ½ key makes a half mark, only with half marks on', (tester) async {
+      num? got;
+      await _pump(tester, SingleChildScrollView(child: GcCellEditor(label: 'x', maxValue: 50, halfMarks: true, onSubmit: (v) => got = v)));
+      await tester.tap(find.text('7'));
+      await tester.pump();
+      await tester.tap(find.text('Half'));
+      await tester.pump();
+      await tester.tap(find.text('Half'));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('gc.confirm')));
+      expect(got, 7.5);
     });
   });
 

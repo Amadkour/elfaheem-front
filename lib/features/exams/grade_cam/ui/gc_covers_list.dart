@@ -81,7 +81,7 @@ class _GcCoversListBodyState extends State<GcCoversListBody> {
                     Row(children: [
                       Expanded(
                         child: Text(
-                          '${appNumber(x.seq)} · ${t('جلوس', 'Seat')} ${x.seat == null ? '—' : appDigits(x.seat!)}',
+                          '${appNumber(x.seq)}${t('، ', ', ')}${t('جلوس', 'Seat')} ${x.seat == null ? '—' : appDigits(x.seat!)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppType.row(context).copyWith(color: c.textDark),
@@ -91,7 +91,7 @@ class _GcCoversListBodyState extends State<GcCoversListBody> {
                     ]),
                     AppSpace.gapXs,
                     Text(
-                      '${t('تحريري', 'Written')} ${gcMark(x.written)} · ${t('أعمال', 'Work')} ${gcMark(x.coursework)} · ${t('مجموع', 'Total')} ${gcMark(x.total)}',
+                      '${t('تحريري', 'Written')} ${gcMark(x.written)}${t('، ', ', ')}${t('أعمال', 'Work')} ${gcMark(x.coursework)}${t('، ', ', ')}${t('مجموع', 'Total')} ${gcMark(x.total)}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppType.meta(context).copyWith(color: c.textMedium),
@@ -111,9 +111,9 @@ class _GcCoversListBodyState extends State<GcCoversListBody> {
 String gcAuditText(GcAuditEntry e) {
   final what = switch (e.action) {
     'scan' => t('صوّر الورقة', 'scanned the cover'),
-    'edit_cell' => t('عدّل ${e.field ?? ''}: ${e.oldValue ?? '—'} ← ${e.newValue ?? '—'}', 'changed ${e.field ?? ''}: ${e.oldValue ?? '—'} → ${e.newValue ?? '—'}'),
+    'edit_cell' => t('عدّل ${gcFieldName(e.field ?? '')} من ${gcValueText(e.oldValue)} إلى ${gcValueText(e.newValue)}', 'changed ${gcFieldName(e.field ?? '')} from ${gcValueText(e.oldValue)} to ${gcValueText(e.newValue)}'),
     'set_status' => t('غيّر الحالة إلى ${e.newValue ?? ''}', 'set the status to ${e.newValue ?? ''}'),
-    'set_seat' => t('عدّل رقم الجلوس: ${e.oldValue ?? '—'} ← ${e.newValue ?? '—'}', 'changed the seat: ${e.oldValue ?? '—'} → ${e.newValue ?? '—'}'),
+    'set_seat' => t('عدّل رقم الجلوس من ${gcValueText(e.oldValue)} إلى ${gcValueText(e.newValue)}', 'changed the seat from ${gcValueText(e.oldValue)} to ${gcValueText(e.newValue)}'),
     'add_to_sheet' => t('أضافها إلى الشيت', 'added it to the sheet'),
     'apply_sheet_value' => t('اعتمد قيمة الشيت', 'kept the sheet value'),
     'ignore' => t('تجاهلها', 'ignored it'),
@@ -192,7 +192,7 @@ class GcCoverDetailBody extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(child: Text('${t('الورقة', 'Cover')} ${appNumber(cover.seq)} · ${t('جلوس', 'Seat')} ${cover.seat == null ? '—' : appDigits(cover.seat!)}', style: AppType.headline(context).copyWith(color: c.textDark))),
+              Expanded(child: Text('${t('الورقة', 'Cover')} ${appNumber(cover.seq)}${t('، ', ', ')}${t('جلوس', 'Seat')} ${cover.seat == null ? '—' : appDigits(cover.seat!)}', style: AppType.headline(context).copyWith(color: c.textDark))),
               GcStatusChip(cover.status),
             ]),
             AppSpace.gapSm,
@@ -236,7 +236,7 @@ class GcCoverDetailBody extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: AppSpace.xs),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(gcAuditText(a), style: AppType.body(context).copyWith(color: c.textDark)),
-                    Text(AppTime.dateTime(a.at), style: AppType.meta(context).copyWith(color: c.textMedium)),
+                    Text(gcDateTime(a.at), style: AppType.meta(context).copyWith(color: c.textMedium)),
                   ]),
                 ),
           ]),

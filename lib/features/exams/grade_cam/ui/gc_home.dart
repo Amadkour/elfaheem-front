@@ -67,7 +67,7 @@ class GcHomeBody extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text(u.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
                   AppSpace.gapXs,
-                  Text('${gcModeLabel(u.mode)} · ${AppTime.dateTime(u.updatedAt)}', style: AppType.meta(context).copyWith(color: c.textMedium)),
+                  Text('${gcModeLabel(u.mode)}${t('، ', ', ')}${gcDateTime(u.updatedAt)}', style: AppType.meta(context).copyWith(color: c.textMedium)),
                   AppSpace.gapXs,
                   Text(gcCounterText(u.covers, u.clean, u.review), style: AppType.row(context).copyWith(color: c.textDark)),
                   AppSpace.gapSm,
@@ -89,7 +89,7 @@ class GcHomeBody extends StatelessWidget {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(s.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
                           AppSpace.gapXs,
-                          Text('${gcModeLabel(s.mode)} · ${AppTime.dateTime(s.updatedAt)}', style: AppType.meta(context).copyWith(color: c.textMedium)),
+                          Text('${gcModeLabel(s.mode)}${t('، ', ', ')}${gcDateTime(s.updatedAt)}', style: AppType.meta(context).copyWith(color: c.textMedium)),
                           Text(gcCounterText(s.covers, s.clean, s.review), style: AppType.meta(context).copyWith(color: c.textMedium)),
                         ]),
                       ),

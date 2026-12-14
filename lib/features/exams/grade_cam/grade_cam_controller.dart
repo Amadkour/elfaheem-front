@@ -290,7 +290,7 @@ class GcController extends ChangeNotifier {
   }
 
   /// For a debug line on the screen.
-  String get timingLine => timings.isEmpty ? '' : 'last $lastMs ms · mean $meanMs ms · ${timings.length} covers';
+  String get timingLine => timings.isEmpty ? '' : 'last $lastMs ms, mean $meanMs ms, ${timings.length} covers';
 
   bool get canUndo => _actions.isNotEmpty;
 

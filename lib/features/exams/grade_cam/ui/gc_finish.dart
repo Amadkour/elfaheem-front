@@ -10,6 +10,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
 import '../grade_cam_session.dart' show GcMode;
+import 'gc_common.dart' show gcFieldName, gcValueText;
 import '../grade_cam_sheet.dart' show GcReportChange, GcReportCoverError;
 
 class GcFinishBody extends StatelessWidget {
@@ -67,21 +68,25 @@ class GcFinishBody extends StatelessWidget {
             Text(t('انتهت الجلسة', 'Session summary'), style: AppType.headline(context).copyWith(color: c.textDark)),
             AppSpace.gapSm,
             Row(children: [
-              Expanded(child: AppStatTile(icon: Icons.layers_outlined, label: t('الأوراق', 'Covers'), value: appNumber(covers))),
+              Expanded(child: _FinishStat(icon: Icons.layers_outlined, label: t('الأوراق', 'Covers'), value: appNumber(covers))),
               AppSpace.gapXs,
-              Expanded(child: AppStatTile(icon: Icons.check_circle_outline, label: t('سليمة', 'Clean'), value: appNumber(clean))),
+              Expanded(child: _FinishStat(icon: Icons.check_circle_outline, label: t('سليمة', 'Clean'), value: appNumber(clean))),
               AppSpace.gapXs,
-              Expanded(child: AppStatTile(icon: Icons.visibility_outlined, label: t('تحتاج مراجعة', 'Need a look'), value: appNumber(review))),
+              Expanded(child: _FinishStat(icon: Icons.visibility_outlined, label: t('تحتاج مراجعة', 'Need a look'), value: appNumber(review))),
             ]),
             if (!entry) ...[
               list(
                 t('تغييرات تمت', 'Changes made'),
-                [for (final x in changes) '${appDigits(x.code)} · ${x.field}: ${x.oldValue ?? '—'} ← ${x.newValue ?? '—'}'],
+                [
+                  for (final x in changes)
+                    t('${appDigits(x.code)}: ${gcFieldName(x.field)} من ${gcValueText(x.oldValue)} إلى ${gcValueText(x.newValue)}',
+                        '${appDigits(x.code)}: ${gcFieldName(x.field)} ${gcValueText(x.oldValue)} → ${gcValueText(x.newValue)}'),
+                ],
                 AppTone.info,
               ),
               list(
                 t('أوراق بها أخطاء', 'Covers with errors'),
-                [for (final x in coverErrors) '${appDigits(x.code)} · ${x.problem}'],
+                [for (final x in coverErrors) '${appDigits(x.code)}: ${x.problem}'],
                 AppTone.danger,
               ),
               list(t('أرقام جلوس لم تُصوَّر', 'Seat numbers never scanned'), [for (final x in neverScanned) appDigits(x)], AppTone.warning),
@@ -102,6 +107,32 @@ class GcFinishBody extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// A stat laid out vertically (icon, number, label) so a full label fits in a third of a 320 px screen.
+class _FinishStat extends StatelessWidget {
+  const _FinishStat({required this.icon, required this.label, required this.value});
+  final IconData icon;
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.cardBg2,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.cardEdge, width: AppBorder.hairline),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: AppIconSize.lg, color: c.primary),
+        AppSpace.gapXs,
+        FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: AppType.figure(context).copyWith(color: c.textDark))),
+        Text(label, textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: c.textMedium)),
+      ]),
     );
   }
 }
