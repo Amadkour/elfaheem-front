@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_area.dart';
+import 'package:flutter_education_app/design/app_dashboard_kit.dart' show AppSectionUnframed;
 import 'package:flutter_education_app/design/app_tiles.dart' show AppIconBox;
 import 'package:flutter_education_app/design/app_tokens.dart';
 
@@ -144,7 +145,7 @@ class CourseSectionBoxState extends State<CourseSectionBox> {
             child: _open
                 ? Padding(
                     padding: EdgeInsetsDirectional.fromSTEB(pad, 0, pad, pad),
-                    child: Builder(builder: widget.builder),
+                    child: AppSectionUnframed(child: Builder(builder: widget.builder)),
                   )
                 : widget.summary == null
                     ? const SizedBox(width: double.infinity)

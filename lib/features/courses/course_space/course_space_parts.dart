@@ -2031,16 +2031,19 @@ class CourseSectionHeader extends StatelessWidget {
 /// The About / Details tab: ONE card whose sections are split by hairlines (no stack of boxes).
 /// Children that render nothing still take no room; pass the sections in order.
 class CourseInfoGroup extends StatelessWidget {
-  const CourseInfoGroup({super.key, required this.children});
+  const CourseInfoGroup({super.key, required this.children, this.framed = true});
 
   final List<Widget> children;
+
+  /// False inside a desk box: no paper of its own, the box is the frame.
+  final bool framed;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
       width: double.infinity,
-      decoration: _paper(context),
+      decoration: framed ? _paper(context) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

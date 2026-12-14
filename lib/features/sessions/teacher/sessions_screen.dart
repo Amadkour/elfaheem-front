@@ -885,7 +885,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
           _tabDetails,
           icon: Icons.info_outline_rounded,
           title: 'cd_box_details'.tr,
-          builder: (_) => TeacherCourseDetails(course: course, onManageSchedule: _openSchedules, onManageCertificate: _openCertificate),
+          builder: (_) => TeacherCourseDetails(framed: false, showWeeklySchedule: false, course: course, onManageSchedule: _openSchedules, onManageCertificate: _openCertificate),
         ),
         ParentComponent(
           featureKey: 'course.rules',
