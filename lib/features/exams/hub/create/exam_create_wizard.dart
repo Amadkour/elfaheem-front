@@ -299,7 +299,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     if (s == CreateStep.layout) _ensureLayout();
     if (s == CreateStep.template && _templates == null) _loadTemplates();
     if (s == CreateStep.where || s == CreateStep.publish) unawaited(_loadScopeLists());
-    if (s == CreateStep.publish) _loadSessions();
+    if (s == CreateStep.publish && !_scopeOn) _loadSessions();    // with the scope on, the Where step asked it
     if (s == CreateStep.questions) unawaited(_followGen());
   }
 
@@ -1356,7 +1356,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
         onVersions: (n) => setState(() => _plan.versions = n),
         onShuffleQuestions: (v) => setState(() => _plan.shuffleQuestions = v),
         onShuffleOptions: (v) => setState(() => _plan.shuffleOptions = v),
-        electronicDetail: QuickAdvancedPanel(open: true, totalText: marksCountText(_plan.totalPoints), exam: _plan.exam, sessions: _sessions, onChanged: () => setState(() {}), onFullEditor: _busy ? null : _openEditor),
+        electronicDetail: QuickAdvancedPanel(open: true, totalText: marksCountText(_plan.totalPoints), exam: _plan.exam, sessions: _sessions, lessonLock: !_scopeOn, onChanged: () => setState(() {}), onFullEditor: _busy ? null : _openEditor),
       ),
       if (errors.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),

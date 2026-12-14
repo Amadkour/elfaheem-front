@@ -16,6 +16,7 @@ import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show resultsViews;
 import 'package:flutter_education_app/features/exams/exam_media.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText;
+import 'package:flutter_education_app/features/exams/hub/create/exam_scope.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 
 // ── vocabularies (exam_engine/models.py) ────────────────────────────────────────────────────────────────────────
@@ -639,6 +640,20 @@ class ExamDraft {
   /// comes after that session. null = no lock.
   int? sessionId;
 
+  /// Where the exam belongs (`settings.scope`, D-2400). [setScope] keeps [sessionId] in step (a gating lesson only);
+  /// the legacy lock picker writes [sessionId] alone and the scope is then sent as it was loaded.
+  ExamScopeRef scope = const ExamScopeRef.course();
+  bool _scopeTouched = false;
+
+  void setScope(ExamScopeRef v) {
+    scope = v;
+    _scopeTouched = true;
+    sessionId = v.gatesNext ? v.sessionId : null;
+  }
+
+  /// "This is the course's entry exam" (`settings.role`, set by the wizard): its scope is the whole course.
+  bool get isEntry => settings['role'] == 'entry';
+
   /// What students see once published (`settings.results_view`): score · answers · answers_key.
   String resultsView = 'score';
 
@@ -678,13 +693,18 @@ class ExamDraft {
       ..appealsPerAttempt = asInt(ap['per_attempt'], 5)
       ..independentReviewer = ap['independent_reviewer'] == true
       ..sessionId = s['session_id'] == null ? null : asInt(s['session_id'])
+      ..scope = ExamScopeRef.fromSettings(s)
       ..resultsView = resultsViews.contains(s['results_view']) ? '${s['results_view']}' : 'score'
       ..showExplanations = s['show_explanations'] == true
       ..resultsPublishedAt = parseEngineUtc(e['results_published_at'])
       ..settings = s;
   }
 
-  ExamDraft copy() => ExamDraft.fromJson(toJsonForCopy())..passcode = passcode;
+  ExamDraft copy() {
+    final d = ExamDraft.fromJson(toJsonForCopy())..passcode = passcode;
+    if (_scopeTouched) d.setScope(scope);
+    return d;
+  }
 
   Map<String, dynamic> toJsonForCopy() => {
         'id': id, 'org_id': orgId, 'course_id': courseId, 'version': version, 'status': status, 'title': title,
@@ -699,6 +719,11 @@ class ExamDraft {
         'passing_percent': passingPercent,
         'show_per_question': showPerQuestion,
         if (sessionId != null) 'session_id': sessionId else if (settings.containsKey('session_id')) 'session_id': null,
+        if (_scopeTouched)
+          'scope': scopeForRole(scope, isEntry ? ExamRole.entry : ExamRole.regular).toJson()
+        // the legacy lock picker moved the lesson of an exam that has a scope: the scope follows, else it would win
+        else if (settings.containsKey('scope') && sessionId != (scope.gatesNext ? scope.sessionId : null))
+          'scope': (sessionId == null ? const ExamScopeRef.course() : ExamScopeRef.session(sessionId!)).toJson(),
         if (resultsView != 'score' || settings.containsKey('results_view')) 'results_view': resultsView,
         if (showExplanations || settings.containsKey('show_explanations')) 'show_explanations': showExplanations,
         'appeals': {
@@ -1152,7 +1177,7 @@ String authoringCodeText(String code) => switch (code) {
       'accommodation_not_found' => t('التيسير غير موجود', 'The accommodation was not found'),
       'forbidden' => t('ليس لديك صلاحية على هذا', 'You do not have permission for this'),
       'engine_unavailable' => t('خدمة الاختبارات الجديدة غير متاحة بعد على الخادم', 'The exam service is not available on the server yet'),
-      _ => mediaCodeText(code) ?? examCodeText(code),
+      _ => examScopeCodeText(code) ?? mediaCodeText(code) ?? examCodeText(code),
     };
 
 /// The text to show for a failed call: the mapped code, else the server's message.
