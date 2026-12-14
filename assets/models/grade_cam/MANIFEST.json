@@ -1,11 +1,11 @@
 {
   "name": "gradecam-cell",
-  "version": "v1-a9d52d55",
-  "source": "back/models/gradecam-cell/v1-a9d52d55 (bundle sha256 a9d52d552ef36b8d25408643608557b8d2a4e95a22aebd330fb60d669fa74579)",
+  "version": "v2-63a21ac7",
+  "source": "back/models/gradecam-cell/v2-63a21ac7 (bundle sha256 63a21ac7f734619342272d6246cc134fcdf0a38bb2a3120433829415b3afbeeb)",
   "contract": "back/mlops/gradecam/spec.py (crop, normalise, decode); Dart port in lib/features/exams/grade_cam/",
   "files": {
-    "cell": {"file": "model_cell.onnx", "quantization": "int8 static QDQ", "sha256": "1e3fa9016d76cc3524c92a8a74e9a9493dd1ad3442ea75811d3a3dd1b394e8e8", "temperature": 0.95},
-    "seat": {"file": "model_seat.onnx", "quantization": "int8 static QDQ", "sha256": "90643ba42cba763c5d1baaf59859378e29204e9d4ec761a63ef1ac02d796edb4", "temperature": 1.05}
+    "cell": {"file": "model_cell.onnx", "quantization": "int8 static QDQ", "sha256": "aa602ed5688b85a23b9e4aefaaa32be184713f03566963dc4ba190ef0349b147", "temperature": 0.95},
+    "seat": {"file": "model_seat.onnx", "quantization": "int8 static QDQ", "sha256": "22e1dc185c1f6426f2b2c2d7c31f9ed24ba98beb283d73787bf5ba7c1dc09c94", "temperature": 1.05}
   },
   "input": "input float32 [1, 1, 48, width], ink 1 / paper 0",
   "output": "logits float32 [1, width / 2, 23]"
