@@ -1,6 +1,7 @@
 // VISUAL review renders of the staff's course book (CP1): the teacher's header with the student's book, closed and
 // open (the phone opens it in a sheet, the desktop in place over the text), at 390x844 and 1360x900, ar, light, into
-// test/visual/goldens/course_profile_book_*.png. Not a CI suite; compared by eye.
+// test/visual/goldens/course_profile_book_*.png; C2 adds the phone's book box opening in place (320 and 390 wide,
+// a draft). Not a CI suite; compared by eye.
 //
 //   flutter test test/visual/course_profile_book_golden_test.dart --update-goldens
 @Tags(['visual'])
@@ -166,14 +167,88 @@ Future<void> _render(WidgetTester tester, {required bool open}) async {
   }
 }
 
+/// C2: the phone's book box, the book opening in place (a draft, so the cover wears its ribbon).
+Widget _phoneScene() => Padding(
+      padding: const EdgeInsets.all(16),
+      child: CourseStaffBook(
+        width: 200,
+        inPlace: true,
+        data: CourseStaffBookData(
+          title: 'الرياضيات ٣ ثانوي، مجموعة أ',
+          subject: 'math',
+          grade: 'الرياضيات',
+          teacher: 'أ. ماجد الشهري',
+          draft: true,
+          stats: [
+            CourseBookStat(icon: Icons.groups_outlined, value: '120', label: 'طلاب', accent: AppAccent.mint, onTap: () {}),
+            const CourseBookStat(
+              icon: Icons.account_balance_wallet_outlined,
+              value: '1,234,567 ج.م',
+              label: 'الأرباح',
+              bars: [2, 5, 3, 8, 6, 9, 7, 12],
+              barsCaption: 'آخر 8 أسابيع',
+            ),
+            const CourseBookStat(
+              icon: Icons.videocam_outlined,
+              value: '12/24',
+              label: 'حصة',
+              accent: AppAccent.pink,
+              footer: '8 محاضرة · 4 سكشن',
+            ),
+            const CourseBookStat(icon: Icons.schedule_rounded, value: '36', label: 'ساعة', accent: AppAccent.sky),
+            const CourseBookStat(icon: Icons.sell_outlined, value: '450 ج.م', label: 'السعر', accent: AppAccent.lime),
+            const CourseBookStat(icon: Icons.star_outline_rounded, value: '4.8', label: '12 تقييمًا'),
+          ],
+          progress: .5,
+          progressLabel: 'الحصص المنجزة: ١٢ من ٢٤',
+        ),
+      ),
+    );
+
+Future<void> _renderPhone(WidgetTester tester, {required bool open}) async {
+  AppConfig.lang = 'ar';
+  AppConfig.disableList = [];
+  debugDisableShadows = false;
+  try {
+    for (final size in const [Size(320, 640), Size(390, 844)]) {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_host(_phoneScene()));
+      await tester.pump(const Duration(milliseconds: 400));
+      if (open) {
+        await tester.tap(find.byKey(const ValueKey('course_book.closed')).first, warnIfMissed: false);
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byKey(_shot),
+        matchesGoldenFile('goldens/course_profile_book_phone_${open ? 'open' : 'closed'}_${size.width.toInt()}_ar.png'),
+      );
+    }
+  } finally {
+    await tester.pumpWidget(const SizedBox());
+    debugDisableShadows = true;
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  }
+}
+
 void main() {
   setUpAll(() async {
     await _loadFonts();
     final all = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
     all.addAll(jsonDecode(File('docs/teacher-home/strings/CP1.json').readAsStringSync()) as Map<String, dynamic>);
+    // the course desk's strings before the lead folds them in (absent elsewhere: the keys stand in)
+    final c2 = File('D:/platform/_cd_strings/C2.json');
+    if (c2.existsSync()) all.addAll(jsonDecode(c2.readAsStringSync()) as Map<String, dynamic>);
     translation = all;
   });
 
   testWidgets('closed', (t) => _render(t, open: false));
   testWidgets('open', (t) => _render(t, open: true));
+  testWidgets('phone, closed', (t) => _renderPhone(t, open: false));
+  testWidgets('phone, open in place', (t) => _renderPhone(t, open: true));
 }
