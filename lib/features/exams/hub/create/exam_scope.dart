@@ -195,16 +195,16 @@ class ExamScopeApi {
 /// The engine's scope / entry / certificate codes (PROCTOR_PLAN §3.1) as text; null for a code that is not one of them.
 String? examScopeCodeText(String code) => switch (code) {
       'bad_scope' => t('اختر الدرس أو الجلسة أو الفيديو الذي يخصه الاختبار', 'Choose the lesson, session or video this exam belongs to'),
-      'scope_needs_course' => t('ربط الاختبار بدرس أو جلسة أو فيديو يحتاج مقررًا', 'Tying an exam to a lesson, session or video needs a course'),
-      'entry_needs_course' => t('اختبار القبول يحتاج مقررًا', 'An entry exam needs a course'),
+      'scope_needs_course' => t('ربط الاختبار بدرس أو جلسة أو فيديو يحتاج دورة', 'Tying an exam to a lesson, session or video needs a course'),
+      'entry_needs_course' => t('اختبار القبول يحتاج دورة', 'An entry exam needs a course'),
       'entry_online_only' => t('اختبار القبول يُؤدّى إلكترونيًا فقط', 'An entry exam can only be taken online'),
-      'entry_exam_exists' => t('لهذا المقرر اختبار قبول منشور بالفعل', 'This course already has a published entry exam'),
-      'certificate_needs_course' => t('شهادة النجاح تحتاج مقررًا', 'A certificate on passing needs a course'),
+      'entry_exam_exists' => t('لهذه الدورة اختبار قبول منشور بالفعل', 'This course already has a published entry exam'),
+      'certificate_needs_course' => t('شهادة النجاح تحتاج دورة', 'A certificate on passing needs a course'),
       _ => null,
     };
 
 String examScopeKindLabel(ExamScopeKind k) => switch (k) {
-      ExamScopeKind.course => t('المقرر كله', 'The whole course'),
+      ExamScopeKind.course => t('الدورة كلها', 'The whole course'),
       ExamScopeKind.session => t('درس', 'A lesson'),
       ExamScopeKind.live => t('جلسة مباشرة', 'A live session'),
       ExamScopeKind.material => t('فيديو', 'A video'),

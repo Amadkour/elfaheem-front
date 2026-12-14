@@ -49,7 +49,7 @@ class ExamScopePicker extends StatelessWidget {
         },
       ),
       if (locked)
-        _Hint(key: const ValueKey('scope.locked'), text: t('اختبار القبول يخص المقرر كله', 'An entry exam is about the whole course'))
+        _Hint(key: const ValueKey('scope.locked'), text: t('اختبار القبول يخص الدورة كلها', 'An entry exam is about the whole course'))
       else if (k != ExamScopeKind.course) ...[
         const SizedBox(height: AppSpace.sm),
         if (k == ExamScopeKind.material)
@@ -86,7 +86,7 @@ class ExamScopePicker extends StatelessWidget {
         if (pool.isEmpty && k != ExamScopeKind.material)
           _Hint(
               key: const ValueKey('scope.empty'),
-              text: k == ExamScopeKind.live ? t('لا جلسات مباشرة في هذا المقرر', 'This course has no live sessions') : t('لا دروس في هذا المقرر', 'This course has no lessons')),
+              text: k == ExamScopeKind.live ? t('لا جلسات مباشرة في هذه الدورة', 'This course has no live sessions') : t('لا دروس في هذه الدورة', 'This course has no lessons')),
         if (k == ExamScopeKind.session)
           AppSwitchTile(
             key: const ValueKey('scope.gates_next'),
@@ -114,8 +114,8 @@ class EntryExamSwitch extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppSwitchTile(
         key: const ValueKey('entry.switch'),
-        title: t('هذا اختبار القبول للمقرر', 'This is the course\'s entry exam'),
-        subtitle: t('لا ينضم الطالب إلى المقرر قبل أن ينجح فيه. يخص المقرر كله ويُؤدّى إلكترونيًا',
+        title: t('هذا اختبار القبول للدورة', 'This is the course\'s entry exam'),
+        subtitle: t('لا ينضم الطالب إلى الدورة قبل أن ينجح فيه. يخص الدورة كلها ويُؤدّى إلكترونيًا',
             'A student joins the course only after passing it. It covers the whole course and is taken online'),
         value: value && enabled,
         onChanged: enabled ? onChanged : null,
