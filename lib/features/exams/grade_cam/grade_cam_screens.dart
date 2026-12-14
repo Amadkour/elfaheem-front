@@ -329,11 +329,11 @@ class _GcCameraViewState extends State<GcCameraView> {
         SafeArea(
           child: Align(
             alignment: Alignment.topCenter,
-            child: Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppTouch.min + AppTouch.min + AppSpace.md, AppSpace.md, 0), child: const GcReaderNotice()),
+            child: Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.md, top: AppTouch.min + AppTouch.min + AppSpace.md, end: AppSpace.md), child: const GcReaderNotice()),
           ),
         ),
       if (waiting)
-        SafeArea(child: Align(alignment: Alignment.topCenter, child: Padding(padding: const EdgeInsets.only(top: AppTouch.min * 3 + AppSpace.lg), child: GcWaitingBar(onTap: _reopen)))),
+        SafeArea(child: Align(alignment: Alignment.topCenter, child: Padding(padding: const EdgeInsets.only(top: AppTouch.min + AppTouch.min + AppTouch.min + AppSpace.lg), child: GcWaitingBar(onTap: _reopen)))),
     ]);
   }
 }

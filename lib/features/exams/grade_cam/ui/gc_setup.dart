@@ -136,7 +136,7 @@ class _GcSetupFormState extends State<GcSetupForm> {
               Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                 for (var i = 0; i < _questions; i++)
                   SizedBox(
-                    width: 140,
+                    width: AppSpace.xxl * 3,
                     child: AppNumberField(
                       key: ValueKey('gc.setup.q$i'),
                       initialValue: _maxes[i],

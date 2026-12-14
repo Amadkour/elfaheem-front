@@ -203,7 +203,7 @@ class GcCoverDetailBody extends StatelessWidget {
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
               for (final cell in gcCells(setup))
                 SizedBox(
-                  width: 148,
+                  width: AppSpace.xxl * 3,
                   child: AppCard(
                     key: ValueKey('gc.cell.${cell.key}'),
                     onTap: () => _edit(context, cell),
