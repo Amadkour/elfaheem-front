@@ -23,6 +23,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf, courseToneKeyOf;
+import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
 /// One row of "Needs your attention" (plain values).
 class StudentTodo {
@@ -132,9 +133,22 @@ class StudentShelfBook {
     this.footIcon,
     this.footLabel,
     this.ribbon,
+    this.kindAtFoot = false,
+    this.kindLabel,
+    this.imageUrl,
   });
 
   final String title;
+
+  /// The teacher's shelf: the kind band moves to the spine's foot (in place of the gilt lines) and the head carries
+  /// only a status. The student's shelf keeps the kind at the head, because its foot holds the progress.
+  final bool kindAtFoot;
+
+  /// The word on the kind band in place of "Course" / "Subject" / "Book" (e.g. "Live course"); null = the default.
+  final String? kindLabel;
+
+  /// A cover picture, drawn only by the grand cabinet's face-out covers; null = the subject's colour.
+  final String? imageUrl;
 
   /// A short figure at the spine's foot in place of the progress (the teacher's shelf: students, sales), with
   /// [footIcon] above it; [footLabel] is what a screen reader says for it (the figure in words). Null = progress.
@@ -164,7 +178,7 @@ class StudentShelfBook {
 }
 
 /// The word on a spine's head band: "Course" or "Book".
-String studentShelfKind(StudentShelfBook b) => (b.course ? (b.subject ? 'hv2_kind_subject' : 'hv2_kind_course') : 'hv2_kind_book').tr;
+String studentShelfKind(StudentShelfBook b) => b.kindLabel ?? (b.course ? (b.subject ? 'hv2_kind_subject' : 'hv2_kind_course') : 'hv2_kind_book').tr;
 
 /// How many shelves a case of [count] books needs when [fit] stand on one: never fewer than [min], as many as it
 /// takes above that. Pure.
@@ -596,8 +610,37 @@ class _CaseGeom {
         spine = phone ? StuHome.spineWPhone : StuHome.spineW,
         gap = phone ? StuHome.shelfGapPhone : StuHome.shelfGapWide;
 
+  /// The grand cabinet's measures: [spine] is the cover's width (see [studentGrandFit]), the row is the cover's
+  /// height over the headroom.
+  _CaseGeom.grand({required this.phone, required double cover})
+      : side = phone ? StuHome.grandSidePhone : StuHome.grandSide,
+        top = phone ? StuHome.grandSidePhone : StuHome.grandSide,
+        plank = phone ? StuHome.grandPlankPhone : StuHome.grandPlank,
+        leg = phone ? 16 : 24,
+        ground = phone ? 6 : 8,
+        headroom = phone ? StuHome.grandHeadroomPhone : StuHome.grandHeadroom,
+        rowH = cover / StuHome.grandCoverAspect + (phone ? StuHome.grandHeadroomPhone : StuHome.grandHeadroom),
+        base = phone ? StuHome.caseBasePhone : StuHome.caseBaseWide,
+        innerPad = grandInnerPad(phone),
+        endW = phone ? 9 : 13,
+        endH = phone ? 38 : 52,
+        spine = cover,
+        gap = grandGap(phone);
+
+  static double grandSide(bool phone) => phone ? StuHome.grandSidePhone : StuHome.grandSide;
+  static double grandInnerPad(bool phone) => phone ? StuHome.grandInnerPadPhone : StuHome.grandInnerPad;
+  static double grandGap(bool phone) => phone ? StuHome.grandGapPhone : StuHome.grandGap;
+
   final bool phone;
   final double side, top, plank, leg, ground, rowH, headroom, base, innerPad, endW, endH, spine, gap;
+}
+
+/// The grand cabinet's shelf: as many covers as stand at [min] wide on a shelf [inner] wide, stretched so the
+/// shelf never ends in a ragged gap, never past [max]. Pure.
+({int fit, double width}) studentGrandFit(double inner, {required double min, required double max, required double gap}) {
+  final fit = studentShelfFit(inner, spine: min, gap: gap);
+  final w = (inner - (fit - 1) * gap) / fit;
+  return (fit: fit, width: w > max ? max : w);
 }
 
 typedef _Wood = ({Color a, Color b, Color edge, Color light, Color dark});
@@ -787,6 +830,19 @@ class _ShelfSlot extends StatelessWidget {
       );
 }
 
+/// What a screen reader says for a book on a shelf (a spine or a face-out cover: the same words).
+String _shelfBookLabel(StudentShelfBook book) => [
+      book.title,
+      studentShelfKind(book),
+      if (book.suggested) 'hv2_suggested'.tr,
+      ?book.ribbon,
+      if (book.saved) 'hv2_saved'.tr,
+      if (book.foot != null)
+        book.footLabel ?? book.foot!
+      else if (book.course && !book.saved)
+        '${appDigits('${book.percent}')}% ${'hv2_done_percent'.tr}',
+    ].join(', ');
+
 /// One spine (home v2): the subject's colour with a bound book's side shading, two gilt lines at the head, the
 /// title in the display face turned along the spine (fitted: one line, two for a long name, never cut), and at the
 /// foot the progress, a horizontal bar under its figure. It rides the shelf's wave ([wave], phone) and lifts under a
@@ -836,6 +892,7 @@ class _SpineState extends State<_Spine> {
     }
 
     Widget band() => Container(
+          key: const ValueKey('home.shelf.gilt'),
           height: StuHome.spineBand,
           decoration: BoxDecoration(
             border: Border.symmetric(horizontal: BorderSide(color: gilt.withValues(alpha: .85), width: StuHome.spineBandLine)),
@@ -906,11 +963,11 @@ class _SpineState extends State<_Spine> {
               ),
               Positioned.fill(
                 child: Padding(
-                  padding: StuHome.spinePad,
+                  padding: book.kindAtFoot ? StuHome.spinePad.copyWith(bottom: 0) : StuHome.spinePad,
                   child: ExcludeSemantics(
                     child: Column(children: [
                       if (status != null) statusBand(),
-                      kind(),
+                      if (!book.kindAtFoot) kind(),
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.all(StuHome.spineTitlePad),
@@ -933,7 +990,7 @@ class _SpineState extends State<_Spine> {
                           child: Text(foot, maxLines: 1, style: StuHomeType.spinePercent(context).copyWith(color: ink)),
                         ),
                         const SizedBox(height: StuHome.spineFootGap),
-                        band(),
+                        book.kindAtFoot ? kind() : band(),
                       ] else if (bar) ...[
                         if (book.course && !book.saved)
                           FittedBox(
@@ -946,8 +1003,9 @@ class _SpineState extends State<_Spine> {
                           padding: const EdgeInsets.symmetric(horizontal: StuHome.spineBarSide),
                           child: _SpineBar(percent: book.percent, track: c.textDark.withValues(alpha: .38), color: gilt),
                         ),
+                        if (book.kindAtFoot) ...[const SizedBox(height: StuHome.spineFootGap), kind()],
                       ] else
-                        band(),
+                        book.kindAtFoot ? kind() : band(),
                     ]),
                   ),
                 ),
@@ -957,17 +1015,7 @@ class _SpineState extends State<_Spine> {
         ),
       ),
     );
-    final label = [
-      book.title,
-      studentShelfKind(book),
-      if (book.suggested) 'hv2_suggested'.tr,
-      ?book.ribbon,
-      if (book.saved) 'hv2_saved'.tr,
-      if (foot != null)
-        book.footLabel ?? foot
-      else if (book.course && !book.saved)
-        '${appDigits('${book.percent}')}% ${'hv2_done_percent'.tr}',
-    ].join(', ');
+    final label = _shelfBookLabel(book);
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -994,7 +1042,7 @@ class _SpineState extends State<_Spine> {
                   // saved, not owned: a bookmark hanging from the head (the "Suggested" ribbon is a slanted band)
                   if (book.saved && !book.suggested)
                     PositionedDirectional(
-                      top: StuHome.spineTypeBand * (status != null ? 2 : 1),
+                      top: StuHome.spineTypeBand * ((status != null ? 1 : 0) + (book.kindAtFoot ? 0 : 1)),
                       end: StuHome.savedMarkEnd,
                       child: const ExcludeSemantics(child: StudentSavedMark()),
                     ),
@@ -1123,20 +1171,33 @@ class _SpineBar extends StatelessWidget {
 
 /// Every book of [books] in ONE case (the cabinet behind the knob): at least two shelves, and as many more as the
 /// books take, so the case grows with the library. The same wood and spines as [StudentShelfCard], no slots and no
-/// wave.
+/// wave. [grand] (the teacher's library page): the books stand face-out ([_Cover]), the title horizontal, in a
+/// larger case, and each shelf's covers stretch to fill it ([studentGrandFit]).
 class StudentShelfWall extends StatelessWidget {
-  const StudentShelfWall({super.key, required this.books});
+  const StudentShelfWall({super.key, required this.books, this.grand = false});
 
   final List<StudentShelfBook> books;
+  final bool grand;
 
   @override
   Widget build(BuildContext context) {
     final wood = context.colors.kit.wood;
     return LayoutBuilder(builder: (context, box) {
       final phone = box.maxWidth < StudentContinueGrid.min;
-      final g = _CaseGeom(phone: phone);
-      final inner = box.maxWidth - 2 * g.side - 2 * g.innerPad;
-      final fit = studentShelfFit(inner, spine: g.spine, gap: g.gap);
+      final _CaseGeom g;
+      final int fit;
+      if (grand) {
+        final inner = box.maxWidth - 2 * _CaseGeom.grandSide(phone) - 2 * _CaseGeom.grandInnerPad(phone);
+        final f = studentGrandFit(inner,
+            min: phone ? StuHome.grandCoverMinPhone : StuHome.grandCoverMin,
+            max: phone ? StuHome.grandCoverMaxPhone : StuHome.grandCoverMax,
+            gap: _CaseGeom.grandGap(phone));
+        g = _CaseGeom.grand(phone: phone, cover: f.width);
+        fit = f.fit;
+      } else {
+        g = _CaseGeom(phone: phone);
+        fit = studentShelfFit(box.maxWidth - 2 * g.side - 2 * g.innerPad, spine: g.spine, gap: g.gap);
+      }
       double spineH(int k) => (StuHome.spineHeights[k % StuHome.spineHeights.length] / _tallest) * (g.rowH - g.headroom);
       Widget row(int r) {
         final from = r * fit;
@@ -1147,6 +1208,9 @@ class StudentShelfWall extends StatelessWidget {
             padding: EdgeInsetsDirectional.only(bottom: g.plank, start: g.innerPad - g.gap, end: g.innerPad),
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               for (var i = 0; i < n; i++)
+                if (grand)
+                  _Cover(book: books[from + i], gap: g.gap, width: g.spine, height: g.rowH - g.headroom, small: phone)
+                else
                 _Spine(
                   book: books[from + i],
                   gap: g.gap,
@@ -1172,6 +1236,178 @@ class StudentShelfWall extends StatelessWidget {
         ),
       );
     });
+  }
+}
+
+/// One book of the grand cabinet, face-out: the subject's colour (or [StudentShelfBook.imageUrl] under a dark
+/// veil), a status band across the head (a published book has a clean head), the title horizontal (fitted, up to
+/// three lines, never cut), the figure (students / sales) or the progress just above the foot, and the kind band
+/// across the foot. One button with the spine's spoken label; it lifts under a pointer.
+class _Cover extends StatefulWidget {
+  const _Cover({required this.book, required this.gap, required this.width, required this.height, required this.small});
+
+  final StudentShelfBook book;
+  final double gap, width, height;
+  final bool small;
+
+  @override
+  State<_Cover> createState() => _CoverState();
+}
+
+class _CoverState extends State<_Cover> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final book = widget.book;
+    final small = widget.small;
+    final s = c.kit.subject(courseToneKeyOf(courseSubjectKeyOf(book.title), seed: book.title));
+    final image = book.imageUrl;
+    final hasImage = image != null && image.isNotEmpty;
+    final fill = hasImage ? c.textDark : s.tone.color;
+    final ink = hasImage ? appInkOnFill(context, c.textDark) : (passesContrast(s.fg, [fill]) ? s.fg : appInkOnFill(context, fill));
+    final motion = AppMotion.of(context);
+    final status = book.suggested ? 'hv2_suggested'.tr : book.ribbon;
+    final foot = book.foot;
+    final bar = foot == null && ((book.course && !book.saved) || book.percent > 0);
+    final pad = small ? StuHome.grandCoverPadPhone : StuHome.grandCoverPad;
+    final kindFill = book.course ? c.accent2 : c.kit.wood.a;
+    final kindInk = book.course ? appInkOnFill(context, c.accent2) : c.kit.wood.dark;
+    Widget strip(String text, double height, Color bg, Color fg, Key key) => Container(
+          key: key,
+          height: height,
+          width: double.infinity,
+          alignment: Alignment.center,
+          padding: EdgeInsets.symmetric(horizontal: pad),
+          color: bg,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(text, maxLines: 1, style: StuHomeType.grandBand(context).copyWith(color: fg)),
+          ),
+        );
+    final body = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: StuHome.spineRadius,
+        boxShadow: [
+          BoxShadow(color: _bookShadow, offset: Offset(0, _hover ? 10 : 3), blurRadius: _hover ? 14 : 6),
+          const BoxShadow(color: _bookContact, offset: Offset(0, 2), blurRadius: 3),
+        ],
+      ),
+      child: Material(
+        color: fill,
+        borderRadius: StuHome.spineRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: book.onOpen,
+          child: SizedBox(
+            width: widget.width,
+            height: widget.height,
+            child: Stack(children: [
+              if (hasImage) ...[
+                Positioned.fill(child: AppNetworkImage(url: image, fit: BoxFit.cover, fallback: const SizedBox.shrink())),
+                Positioned.fill(child: ColoredBox(color: c.textDark.withValues(alpha: .55))),
+              ],
+              // the binding along the start edge and a soft light across the board
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.centerStart,
+                      end: AlignmentDirectional.centerEnd,
+                      stops: const [0, .06, .3, 1],
+                      colors: [
+                        c.textDark.withValues(alpha: .30),
+                        c.onHero.withValues(alpha: .12),
+                        c.onHero.withValues(alpha: 0),
+                        c.textDark.withValues(alpha: .12),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: ExcludeSemantics(
+                  child: Column(children: [
+                    if (status != null)
+                      strip(status, small ? StuHome.grandTagBandPhone : StuHome.grandTagBand, c.textDark,
+                          appInkOnFill(context, c.textDark), const ValueKey('home.shelf.status')),
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.all(pad),
+                        child: AppFitText(
+                          book.title,
+                          style: StuHomeType.spineTitle(context).copyWith(color: ink),
+                          min: small ? StuHome.grandTitleMinPhone : StuHome.grandTitleMin,
+                          max: small ? StuHome.grandTitleMaxPhone : StuHome.grandTitleMax,
+                          maxLines: 3,
+                        ),
+                      ),
+                    ),
+                    if (foot != null)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(pad, 0, pad, StuHome.grandFigureGap),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            if (book.footIcon != null) ...[
+                              Icon(book.footIcon, size: AppIconSize.sm, color: ink),
+                              const SizedBox(width: StuHome.grandFigureGap),
+                            ],
+                            Text(foot, maxLines: 1, style: StuHomeType.grandFigure(context).copyWith(color: ink)),
+                          ]),
+                        ),
+                      )
+                    else if (bar)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(pad, 0, pad, StuHome.grandFigureGap),
+                        child: Row(children: [
+                          Expanded(child: _SpineBar(percent: book.percent, track: c.textDark.withValues(alpha: .38), color: ink)),
+                          if (book.course && !book.saved) ...[
+                            const SizedBox(width: StuHome.grandFigureGap),
+                            Text('${appDigits('${book.percent}')}%',
+                                maxLines: 1, style: StuHomeType.grandFigure(context).copyWith(color: ink)),
+                          ],
+                        ]),
+                      ),
+                    strip(studentShelfKind(book), small ? StuHome.grandTypeBandPhone : StuHome.grandTypeBand, kindFill, kindInk,
+                        const ValueKey('home.shelf.kind')),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        label: _shelfBookLabel(book),
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: _ShelfSlot(
+            gap: widget.gap,
+            onTap: book.onOpen,
+            child: AnimatedSlide(
+              duration: motion.fast,
+              curve: AppMotion.curve,
+              offset: Offset(0, _hover && !motion.off ? -StuHome.hoverRise / widget.height : 0),
+              child: Stack(clipBehavior: Clip.none, children: [
+                body,
+                if (book.saved && !book.suggested)
+                  PositionedDirectional(
+                    top: status != null ? (small ? StuHome.grandTagBandPhone : StuHome.grandTagBand) : 0,
+                    end: StuHome.savedMarkEnd,
+                    child: const ExcludeSemantics(child: StudentSavedMark()),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
