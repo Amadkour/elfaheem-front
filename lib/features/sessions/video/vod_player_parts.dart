@@ -13,6 +13,8 @@ import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAcc
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/exams/exam_link_parts.dart' show ExamLinkChip;
+import 'package:flutter_education_app/features/exams/exam_links.dart' show ExamLink;
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
 import 'package:flutter_education_app/features/sessions/material/video_numbers.dart' show videoNumberLabel;
 import 'package:flutter_education_app/features/sessions/material/video_thumbnail.dart' show videoThumbProvider;
@@ -232,6 +234,40 @@ class VodNextUpCard extends StatelessWidget {
                     if (ring != null) ...[ring, const SizedBox(width: AppSpace.md + AppBorder.focus)],
                     Flexible(child: text),
                   ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Exam of this lecture ───────────────────────────────────────────────────
+
+/// Offered when a lecture ends and the teacher tied an exam to this video (`exam-links`, scope `material`): "An exam
+/// on this lecture" and the exam's chip, on the player's glass. [onOpen] null = nothing to open now (passed / in review).
+class VodExamPrompt extends StatelessWidget {
+  const VodExamPrompt({super.key, required this.link, required this.onOpen, this.maxWidth = 480});
+
+  final ExamLink link;
+  final VoidCallback? onOpen;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: DecoratedBox(
+        decoration: vodGlass(alpha: 0.85),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t('اختبار على هذا الدرس', 'An exam on this lecture'), style: vodText(AppType.meta(context), VodInk.textMid)),
+              const SizedBox(height: AppSpace.xs),
+              ExamLinkChip(link: link, onTap: link.canOpen ? onOpen : null),
+            ],
           ),
         ),
       ),

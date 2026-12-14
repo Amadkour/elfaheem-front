@@ -224,10 +224,13 @@ class TeacherShelfCourse {
     this.students = 0,
     this.subjectId,
     this.imageUrl = '',
+    this.type = '',
   });
 
   final int id;
-  final String nameAr, nameEn, programKind, imageUrl;
+
+  /// [type] is `live` / `recorded` when the server says; empty = not told (drawn as a plain course).
+  final String nameAr, nameEn, programKind, imageUrl, type;
   final bool published;
   final int students;
   final int? subjectId;
@@ -245,6 +248,7 @@ class TeacherShelfCourse {
       students: (j['students'] as num?)?.toInt() ?? 0,
       subjectId: (j['subject_id'] as num?)?.toInt(),
       imageUrl: '${j['image_url'] ?? ''}',
+      type: '${j['type'] ?? ''}',
     );
   }
 }

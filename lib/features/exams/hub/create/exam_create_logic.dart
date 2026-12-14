@@ -322,6 +322,7 @@ class ExamCreatePlan {
 
   /// Keeps the choices consistent after any change, and the exam's own mode in step with them.
   void normalize() {
+    if (isPaper && exam.isEntry) exam.setEntry(false);   // an entry exam is taken online (PROCTOR_PLAN §3.1)
     exam.mode = isBubble || isPaper ? QuickMode.offline : (isElectronic ? QuickMode.online : exam.mode);
     if (isPaper) paperPlan = effectiveCopies == SheetCopies.personal && !exam.isFile ? PaperPlan.personal : PaperPlan.versions;
     if (paperPlan == PaperPlan.personal && !personalAllowed) paperPlan = PaperPlan.versions;

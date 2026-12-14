@@ -441,6 +441,7 @@
   "GET /api/v1/course-profile/{cid:int}/sessions/{sid:int}/attendance",
   "GET /api/v1/course-profile/{cid:int}/students",
   "GET /api/v1/courses",
+  "GET /api/v1/courses/{cid:int}/exam-links",
   "GET /api/v1/courses/{course_id:int}",
   "GET /api/v1/courses/{course_id:int}/access",
   "GET /api/v1/courses/{course_id:int}/access-code",

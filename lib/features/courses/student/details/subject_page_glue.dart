@@ -211,6 +211,7 @@ Future<void> pushSubjectLessonsPage(
   required int Function() done,
   required int Function() total,
   Widget? attendance,
+  Widget? courseExam,
   List<SubjectTool> tools = const [],
 }) {
   final p = context.read<CourseDetailProvider>();
@@ -232,6 +233,7 @@ Future<void> pushSubjectLessonsPage(
             onBack: () => Navigator.of(ctx).maybePop(),
             onRefresh: prov.refresh,
             attendance: attendance,
+            courseExam: courseExam,
             tools: tools,
           ),
         ),

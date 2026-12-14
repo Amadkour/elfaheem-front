@@ -316,6 +316,40 @@ abstract final class AppDashSize {
   static const double sidebar = 260;
 }
 
+/// The side tabs of a desk page (`AppSideTabs`, lib/design/app_side_tabs.dart; the teacher's course desk): the
+/// pinned rail from [railFrom] page width, the compact rail from [compactFrom], the bottom dock below it.
+abstract final class AppSideTab {
+  /// The rail: icon tile + label + one-line hint + count.
+  static const double railW = 240;
+
+  /// The compact rail: icon above the label.
+  static const double compactW = 88;
+
+  /// A rail / compact item's smallest height.
+  static const double itemH = 64;
+
+  /// The bottom dock's height, above the safe area.
+  static const double dockH = 64;
+
+  /// The rail's icon tile.
+  static const double tile = 40;
+
+  /// The page width (not the window: the app shell's sidebar takes room) at which each mode starts.
+  static const double railFrom = 1000;
+  static const double compactFrom = 700;
+}
+
+/// The course desk's book box (COURSE_PROFILE_PLAN §1.5): on a phone the closed cover is [phoneShare] of the box's
+/// width, kept between [phoneMin] and [phoneMax]; wide pages use `kSubjectBookWide` (290 x 400).
+abstract final class AppBookBox {
+  static const double phoneShare = 0.55;
+  static const double phoneMin = 150;
+  static const double phoneMax = 200;
+
+  /// The phone cover's width in a box [boxW] wide.
+  static double phoneCover(double boxW) => (boxW * phoneShare).clamp(phoneMin, phoneMax).toDouble();
+}
+
 /// The redesign hero's metrics (KIT_SPEC §3.2).
 abstract final class AppHeroMetrics {
   /// How far the body rides up over a student hero below 700 px.

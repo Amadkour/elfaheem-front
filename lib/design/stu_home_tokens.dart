@@ -130,6 +130,27 @@ abstract final class StuHome {
   static const addDot = 20.0;
   static const ribbonW = 66.0, ribbonTop = -10.0, ribbonStart = -12.0, ribbonTurn = -.14;
 
+  /// The grand cabinet (the teacher's library page): the books stand face-out, the cover to the reader and the
+  /// title horizontal. A shelf holds as many covers as fit at [grandCoverMin] and stretches them to fill it, never
+  /// past [grandCoverMax]; the height is the width over [grandCoverAspect]. A status rides a band across the head
+  /// ([grandTagBand]), the kind a band across the foot ([grandTypeBand]).
+  static const grandCoverMin = 168.0, grandCoverMinPhone = 112.0;
+  static const grandCoverMax = 208.0, grandCoverMaxPhone = 168.0;
+  static const grandCoverAspect = .72;
+  static const grandGap = 16.0, grandGapPhone = 12.0;
+  static const grandHeadroom = 20.0, grandHeadroomPhone = 16.0;
+  static const grandPlank = 18.0, grandPlankPhone = 12.0;
+  static const grandSide = 22.0, grandSidePhone = 12.0;
+  static const grandInnerPad = 22.0, grandInnerPadPhone = 16.0;
+  static const grandTagBand = 24.0, grandTagBandPhone = 20.0;
+  static const grandTypeBand = 26.0, grandTypeBandPhone = 22.0;
+  static const grandTitleMin = 15.0, grandTitleMax = 20.0, grandTitleMinPhone = 13.0, grandTitleMaxPhone = 17.0;
+  /// The faint subject glyph in the free middle of a cover: its size and its opacity over the cover ink; the title may take [grandTitleLines].
+  static const grandGlyph = 56.0, grandGlyphPhone = 40.0, grandGlyphAlpha = .18;
+  static const grandTitleLines = 4;
+  static const grandCoverPad = 10.0, grandCoverPadPhone = 8.0;
+  static const grandFigureGap = 4.0;
+
   // Today's plan (home v2)
   static const dayRing = 76.0, dayRingStroke = 8.0;
   static const dayBox = 24.0, dayLineEdge = 1.5;
@@ -223,4 +244,8 @@ abstract final class StuHomeType {
   static TextStyle spinePercent(BuildContext c) => _t(c, 8.5, _b, 1.0);
   static TextStyle slotLabel(BuildContext c) => _t(c, 10, _b, 1.1);
   static TextStyle ribbon(BuildContext c) => _t(c, 8, _b, 1.2);
+
+  /// The grand cabinet's bands (status at the head, kind at the foot) and the figure above the foot.
+  static TextStyle grandBand(BuildContext c) => _t(c, 12, _b, 1.2);
+  static TextStyle grandFigure(BuildContext c) => _t(c, 13, _b, 1.0);
 }

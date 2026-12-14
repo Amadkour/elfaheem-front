@@ -18,6 +18,7 @@ import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace, App
 import 'package:flutter_education_app/design/app_states.dart' show AppNeedsConnection;
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart' show offlineBlocked;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/exams/exam_link_parts.dart' show ExamLinksCourseCards;
 import 'package:flutter_education_app/features/store/store_shelf.dart' show CourseBookShelf;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
@@ -86,6 +87,10 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/home/student/library_saves.dart' show LibrarySaveButton;
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_request_sheet.dart';
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferredShown;
+import 'package:flutter_education_app/features/courses/entry_exam/entry_exam.dart';
+import 'package:flutter_education_app/features/courses/entry_exam/entry_exam_card.dart';
+import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
 
 void _openRecommendedCourse(BuildContext context, CourseSummary summary) {
   Navigator.of(context).push(
@@ -103,6 +108,13 @@ Future<void> _openEnrollment(BuildContext context, CourseModel course) async {
     return;
   }
   if (offlineBlocked()) return; // enrolment and checkout are never queued on the device (D-1351)
+  // an entry exam the student has not passed stands in front of Enroll / Buy (A7): take it, or see where it stands
+  final gate = entryGate(course.entryExam, enrolled: course.isEnrolled);
+  if (gate != null) {
+    await _openEntryExam(context, gate);
+    if (context.mounted) await context.read<CourseDetailProvider>().refresh();
+    return;
+  }
   // the student's organization asks for an ACCOUNT subscription (D-1928): its page, never this course's checkout,
   // which the server would refuse with the same reason
   if (course.access?.reason == kOrgSubscriptionRequired) {
@@ -121,6 +133,16 @@ Future<void> _openEnrollment(BuildContext context, CourseModel course) async {
   if (context.mounted) {
     await context.read<CourseDetailProvider>().refresh();
   }
+}
+
+/// Starts (or retries) the entry exam; a result still in review only says so.
+Future<void> _openEntryExam(BuildContext context, EntryExam gate) async {
+  if (gate.action == EntryAction.wait || gate.action == EntryAction.blocked) {
+    showAppNotice(entryCtaLabel(gate.action));
+    return;
+  }
+  if (!await loadDeferredShown('exam_taking', exam_taking.loadLibrary) || !context.mounted) return;
+  await exam_taking.openEngineExam(context, {'id': gate.examId, 'title': gate.title});
 }
 
 /// The subject and grade a course can be booked for (BookFlow): its subject and its one grade; null otherwise.
@@ -923,6 +945,8 @@ class _CoursePageState extends State<_CoursePage> {
     final bookable = from != null && !bookingOff();
     final mode = enrollBarMode(enrolled: c.isEnrolled, access: c.access);
     final canEnroll = (mode == EnrollBarMode.subscribe || mode == EnrollBarMode.renew) && _quranRefusal == null;
+    // an entry exam not passed yet: its card replaces the enroll button (A7)
+    final entry = entryGate(c.entryExam, enrolled: c.isEnrolled);
     final free = (c.finalPrice ?? 0) == 0;
 
     // the path's first steps: the first one open to look at, the rest after subscribing
@@ -945,6 +969,7 @@ class _CoursePageState extends State<_CoursePage> {
 
     final notes = <Widget>[
       status,
+      if (entry != null) EntryExamCard(exam: entry, onAction: () => _openEnrollment(context, c)),
       // "Add to my library" (home v2): a student keeps the course / study subject on their bookcase before joining
       if (!GuestState.active)
         Align(alignment: AlignmentDirectional.centerStart, child: LibrarySaveButton(kind: 'course', id: int.tryParse(c.id) ?? 0)),
@@ -963,7 +988,7 @@ class _CoursePageState extends State<_CoursePage> {
     if (mine == null && bookable) {
       primary = 'bk_book_cta'.tr;
       onPrimary = () => _openBooking(c, title);
-    } else if (mine == null && canEnroll) {
+    } else if (mine == null && canEnroll && entry == null) {
       primary = mode == EnrollBarMode.renew
           ? 'course_renew_btn'.tr
           : c.access?.reason == kOrgSubscriptionRequired
@@ -1134,6 +1159,7 @@ class _CoursePageState extends State<_CoursePage> {
               featureKey: 'course_hero.attendance',
               child: AttendanceCourseEntry(courseId: id, title: title, lesson: p.liveSessions.firstOrNull?.name),
             ),
+      courseExam: id == null ? null : ExamLinksCourseCards(courseId: id),
       tools: [
         if (id != null)
           SubjectTool(

@@ -44,8 +44,12 @@ class SubjectLessonsPage extends StatefulWidget {
     this.onBack,
     this.onRefresh,
     this.attendance,
+    this.courseExam,
     this.tools = const [],
   });
+
+  /// The whole-course exams (A6, `ExamLinksCourseCards`): the side column's first card.
+  final Widget? courseExam;
 
   /// The open attendance (it draws nothing while closed): the side column's first card, under the path on a phone.
   final Widget? attendance;
@@ -124,6 +128,7 @@ class _SubjectLessonsPageState extends State<SubjectLessonsPage> {
     final w = widget;
     final path = w.loading && w.steps.isEmpty ? const AppCard(child: AppListSkeleton(items: 5)) : _card(context);
     final side = <Widget>[
+      ?w.courseExam,
       ?w.attendance,
       if (w.tools.any((t) => t.featureKey == null || !AppConfig.disableList.contains(t.featureKey)))
         SubjectToolsCard(tools: w.tools),

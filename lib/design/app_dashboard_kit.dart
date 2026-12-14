@@ -855,6 +855,17 @@ class AppShortcutGrid extends StatelessWidget {
 //  Section card
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// Tells every [AppSectionCard] below it that a frame already holds it (a desk box): the card then draws no title and
+/// no paper, only its actions and its child.
+class AppSectionUnframed extends InheritedWidget {
+  const AppSectionUnframed({super.key, required super.child});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppSectionUnframed>() != null;
+
+  @override
+  bool updateShouldNotify(AppSectionUnframed old) => false;
+}
+
 /// A paper card for one section of a dashboard: the title (editorial) and an optional subtitle at the start, its
 /// [actions] at the end, an optional [tabs] row under them (period tabs: an AppTabs), then [child].
 class AppSectionCard extends StatelessWidget {
@@ -878,6 +889,17 @@ class AppSectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    if (AppSectionUnframed.of(context)) {
+      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (actions.isNotEmpty)
+          Align(alignment: AlignmentDirectional.centerEnd, child: Wrap(spacing: AppSpace.xxs, children: actions)),
+        if (tabs != null) ...[
+          Align(alignment: AlignmentDirectional.centerStart, child: tabs!),
+          const SizedBox(height: AppSpace.sm),
+        ],
+        child,
+      ]);
+    }
     final head = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

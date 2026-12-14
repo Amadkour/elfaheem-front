@@ -33,6 +33,8 @@ import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show
 import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dart' show openExamSetupWizard;
 import 'package:flutter_education_app/features/exams/paper/paper_exam_entry.dart' show PaperExamEntry, isPaperExam, openPaperSection;
 import 'package:flutter_education_app/features/exams/paper/templates/omr_template_learn.dart' show openOmrTemplateLearn;
+import 'package:flutter_education_app/features/exams/hub/create/exam_scope.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_scope_step.dart' show ExamScopePicker;
 import 'hub/tea_sections.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
@@ -156,11 +158,19 @@ class SessionLockPicker extends StatelessWidget {
 
 /// The exam's settings. Edits [draft] in place; [onSave] returns an error text (or null when saved).
 class ExamSettingsForm extends StatefulWidget {
-  const ExamSettingsForm({super.key, required this.draft, required this.onSave, this.creating = false, this.sessions = const []});
+  const ExamSettingsForm({super.key, required this.draft, required this.onSave, this.creating = false, this.sessions = const [],
+      this.scopeSessions, this.loadVideos});
   final ExamDraft draft;
 
   /// The course's sessions for "Lock the lessons after …" (empty hides the picker).
   final List<LockSession> sessions;
+
+  /// The course's lessons and live sessions for the scope picker (D-2400). null = no scope picker (switch `exam.scope`
+  /// off, or no course): the legacy lock picker is shown instead.
+  final List<ScopeSession>? scopeSessions;
+
+  /// The videos of a lesson, for a video-scoped exam.
+  final Future<List<ScopeVideo>> Function(int sessionId)? loadVideos;
   final Future<String?> Function(ExamDraft draft) onSave;
   final bool creating;
 
@@ -173,8 +183,43 @@ class _ExamSettingsFormState extends State<ExamSettingsForm> with _Controllers {
   String? _error;
   bool _busy = false;
   bool _removePasscode = false;
+  List<ScopeVideo> _videos = const [];
+  int? _videosFor;
+  bool _loadingVideos = false;
 
   ExamDraft get d => widget.draft;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = d.scope;
+    if (s.kind == ExamScopeKind.material && s.sessionId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadVideos(s.sessionId!);
+      });
+    }
+  }
+
+  Future<void> _loadVideos(int sessionId) async {
+    final load = widget.loadVideos;
+    if (load == null || sessionId == _videosFor) return;
+    _videosFor = sessionId;
+    setState(() {
+      _loadingVideos = true;
+      _videos = const [];
+    });
+    final v = await load(sessionId);
+    if (!mounted || _videosFor != sessionId) return;
+    setState(() {
+      _videos = v;
+      _loadingVideos = false;
+    });
+  }
+
+  void _setScope(ExamScopeRef v) {
+    setState(() => d.setScope(v));
+    if (v.kind == ExamScopeKind.material && v.sessionId != null) _loadVideos(v.sessionId!);
+  }
 
   Future<void> _save() async {
     final codes = d.validate();
@@ -206,7 +251,21 @@ class _ExamSettingsFormState extends State<ExamSettingsForm> with _Controllers {
       _DateTimeField(label: t('ينتهي', 'Closes'), value: d.endsAt, onChanged: (v) => setState(() => d.endsAt = v)),
       Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: ctl('dur', d.durationMinutes?.toString() ?? ''), label: t('المدة بالدقائق', 'Duration (minutes)'), hint: t('فارغ = حتى موعد الانتهاء', 'Empty = until the closing time'), min: 1, onChanged: (v) => d.durationMinutes = v?.toInt())),
       Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: ctl('att', '${d.maxAttempts}'), label: t('عدد المحاولات', 'Attempts allowed'), hint: t('0 = بلا حد', '0 = unlimited'), min: 0, onChanged: (v) => d.maxAttempts = v?.toInt() ?? 0)),
-      SessionLockPicker(sessions: widget.sessions, selected: d.sessionId, onChanged: (v) => setState(() => d.sessionId = v)),
+      if (widget.scopeSessions != null && d.courseId != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.sm),
+          child: ExamScopePicker(
+            key: const ValueKey('exam.scope'),
+            scope: d.scope,
+            sessions: widget.scopeSessions!,
+            videos: _videos,
+            loadingVideos: _loadingVideos,
+            locked: d.isEntry,
+            onChanged: _setScope,
+          ),
+        )
+      else
+        SessionLockPicker(sessions: widget.sessions, selected: d.sessionId, onChanged: (v) => setState(() => d.sessionId = v)),
       if (d.status == 'published')
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -1763,8 +1822,24 @@ class _ExamEditorScreenState extends State<_ExamEditorPage> {
   /// The course's sessions for the "Lock the lessons after …" picker.
   List<LockSession> _sessions = const [];
 
+  /// The same sessions for the scope picker (D-2400); null while the switch `exam.scope` is off or nothing loaded.
+  List<ScopeSession>? _scopeSessions;
+  final ExamScopeApi _scopeApi = ExamScopeApi();
+
+  bool get _scopeOn => !AppConfig.disableList.contains(kExamScopeFeatureKey);
+
   Future<void> _loadSessions(int? courseId) async {
     if (courseId == null) return;
+    if (_scopeOn) {
+      // one call feeds both pickers
+      final s = await _scopeApi.sessions(courseId);
+      if (!mounted) return;
+      setState(() {
+        _scopeSessions = s;
+        _sessions = [for (final x in s) LockSession(id: x.id, name: x.name, order: x.order)];
+      });
+      return;
+    }
     final s = await _api.courseSessions(courseId);
     if (mounted && s.isNotEmpty) setState(() => _sessions = s);
   }
@@ -2131,7 +2206,7 @@ class _ExamEditorScreenState extends State<_ExamEditorPage> {
         title: t('اختبار جديد', 'New exam'),
         subtitle: t('ابدأ بالإعدادات، ثم الأقسام والأسئلة والمراقبة', 'Start with the settings, then sections, questions and proctoring'),
         width: AppWidth.reading,
-        children: [ExamSettingsForm(draft: nd, creating: true, onSave: _create, sessions: _sessions)],
+        children: [ExamSettingsForm(draft: nd, creating: true, onSave: _create, sessions: _sessions, scopeSessions: _scopeSessions, loadVideos: _scopeApi.videos)],
       );
     }
     final v = _view;
@@ -2197,7 +2272,8 @@ class _ExamEditorScreenState extends State<_ExamEditorPage> {
       case 0:
         return col([
           if (isPaperExam(_paper)) _paperEntry(v),
-          ExamSettingsForm(key: ValueKey('settings.$_settingsGen'), draft: w, onSave: _saveSettings, sessions: _sessions),
+          ExamSettingsForm(key: ValueKey('settings.$_settingsGen'), draft: w, onSave: _saveSettings, sessions: _sessions,
+              scopeSessions: _scopeSessions, loadVideos: _scopeApi.videos),
         ]);
       case 1:
         return ExamSectionsPanel(

@@ -225,6 +225,8 @@ String apiErrorText(ApiException e) {
       return _t(ApiMessages.serverBusyAr, ApiMessages.serverBusyEn);
     case 'column_exists':                                  // the data lab: a linked column that is shown already
       return _t('هذا العمود موجود في الجدول', 'This column is already in the table');
+    case 'entry_exam_required':                            // enrolling needs the course's entry exam passed (A7)
+      return _t('اجتز اختبار القبول أولاً، ثم سجّل في الدورة.', 'Pass the course entry exam first, then enroll.');
     case 'exam_not_found':
       return _t('الاختبار غير موجود', 'The exam was not found');
     case 'proposal_not_found':                             // a meeting's proposed time that was answered meanwhile

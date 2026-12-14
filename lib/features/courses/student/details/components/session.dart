@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/courses/student/details/course_de
 import 'package:flutter_education_app/features/courses/student/details/growth_tr.dart';
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'package:flutter_education_app/features/sessions/session_track_tabs.dart';
+import 'package:flutter_education_app/features/exams/exam_link_parts.dart' show ExamLinksCourseCards;
 
 class SessionsTab extends StatelessWidget {
   const SessionsTab({
@@ -127,10 +128,19 @@ class SessionsTab extends StatelessWidget {
       );
     }
 
+    // A6: the whole-course exams (the page's one exam-links call is made here)
+    final courseExams = live || courseId == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.symmetric(horizontal: kCourseGutter),
+            child: ExamLinksCourseCards(key: const ValueKey('student_sessions.exams'), courseId: courseId),
+          );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         header,
+        ?courseExams,
         ?series,
         if (hasSections)
           Padding(
