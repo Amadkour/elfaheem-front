@@ -144,7 +144,10 @@ abstract final class StuHome {
   static const grandInnerPad = 22.0, grandInnerPadPhone = 16.0;
   static const grandTagBand = 24.0, grandTagBandPhone = 20.0;
   static const grandTypeBand = 26.0, grandTypeBandPhone = 22.0;
-  static const grandTitleMin = 13.0, grandTitleMax = 20.0, grandTitleMinPhone = 12.0, grandTitleMaxPhone = 17.0;
+  static const grandTitleMin = 15.0, grandTitleMax = 20.0, grandTitleMinPhone = 13.0, grandTitleMaxPhone = 17.0;
+  /// The faint subject glyph in the free middle of a cover: its size and its opacity over the cover ink; the title may take [grandTitleLines].
+  static const grandGlyph = 56.0, grandGlyphPhone = 40.0, grandGlyphAlpha = .18;
+  static const grandTitleLines = 4;
   static const grandCoverPad = 10.0, grandCoverPadPhone = 8.0;
   static const grandFigureGap = 4.0;
 

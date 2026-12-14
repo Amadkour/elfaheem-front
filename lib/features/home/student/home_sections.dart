@@ -22,7 +22,7 @@ import 'package:flutter_education_app/design/app_fit_text.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
-import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf, courseToneKeyOf;
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf, courseToneKeyOf;
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
 /// One row of "Needs your attention" (plain values).
@@ -1333,6 +1333,10 @@ class _CoverState extends State<_Cover> {
                       strip(status, small ? StuHome.grandTagBandPhone : StuHome.grandTagBand, c.textDark,
                           appInkOnFill(context, c.textDark), const ValueKey('home.shelf.status')),
                     Expanded(
+                      child: Stack(alignment: Alignment.center, fit: StackFit.expand, children: [
+                        Icon(courseSubjectIcon(courseSubjectKeyOf(book.title)),
+                            size: small ? StuHome.grandGlyphPhone : StuHome.grandGlyph, color: ink.withValues(alpha: StuHome.grandGlyphAlpha)),
+                        Positioned.fill(
                       child: Padding(
                         padding: EdgeInsets.all(pad),
                         child: AppFitText(
@@ -1340,9 +1344,11 @@ class _CoverState extends State<_Cover> {
                           style: StuHomeType.spineTitle(context).copyWith(color: ink),
                           min: small ? StuHome.grandTitleMinPhone : StuHome.grandTitleMin,
                           max: small ? StuHome.grandTitleMaxPhone : StuHome.grandTitleMax,
-                          maxLines: 3,
+                          maxLines: StuHome.grandTitleLines,
                         ),
                       ),
+                        ),
+                      ]),
                     ),
                     if (foot != null)
                       Padding(
