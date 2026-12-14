@@ -109,6 +109,7 @@ class CourseOverview extends StatefulWidget {
     this.now,
     this.shelf,
     this.lead = const [],
+    this.desk = false,
     this.padding = const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.md),
   });
 
@@ -126,6 +127,11 @@ class CourseOverview extends StatefulWidget {
 
   /// Staff (Tea1Course): the Next card, or the draft's "prepare your course", first in the main column.
   final List<Widget> lead;
+
+  /// The teacher's course page (staff only): ONE stacked column of lead, appointments, weekly schedule, exams and the
+  /// shelf. The other cards (attendance, rules, team, path, reviews) are placed by the page itself. False keeps the
+  /// two-column layout.
+  final bool desk;
   final EdgeInsetsGeometry padding;
 
   /// From this width: two columns.
@@ -183,6 +189,22 @@ class _CourseOverviewState extends State<CourseOverview> {
     ];
     if (widget.staff) {
       final draft = widget.sessions.isEmpty && p.setup != null;
+      if (widget.desk) {
+        const gap = SizedBox(height: AppSpace.md);
+        final cards = <Widget>[
+          ...widget.lead,
+          appts,
+          if (!draft || p.week.isNotEmpty) week,
+          if (!draft || (a.examItems ?? const []).isNotEmpty) exams,
+          ?widget.shelf,
+        ];
+        return Padding(
+          padding: widget.padding,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, w) in cards.indexed) ...[if (i > 0) gap, w],
+          ]),
+        );
+      }
       return Padding(
         padding: widget.padding,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
