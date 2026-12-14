@@ -14,6 +14,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
 import 'package:flutter_education_app/features/exams/paper/scan/omr_camera.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -579,7 +580,7 @@ class _GcSetupPageState extends State<GcSetupPage> {
     return BasePage(
       key: const ValueKey(_featureKey),
       enableFooterWidget: false,
-      appBar: AppHeader(title: 'gc_screens_set_up_the_session'.tr),
+      appBar: AppHeader(title: 'gc_screens_set_up_the_session'.tr, actions: const [HelpInfoButton(pageId: 'exams.grade_cam')]),
       child: body,
     );
   }
@@ -646,6 +647,7 @@ class _GcCoversPageState extends State<GcCoversPage> {
       appBar: AppHeader(
         title: 'gc_screens_covers'.tr,
         actions: [
+          const HelpInfoButton(pageId: 'exams.grade_cam_review'),
           if (c != null)
             AppIconButton(
               key: const ValueKey('gc.covers.finish'),
@@ -711,7 +713,7 @@ class _GcCoverPageState extends State<GcCoverPage> {
     return BasePage(
       key: const ValueKey(_featureKey),
       enableFooterWidget: false,
-      appBar: AppHeader(title: 'gc_screens_cover'.tr),
+      appBar: AppHeader(title: 'gc_screens_cover'.tr, actions: const [HelpInfoButton(pageId: 'exams.grade_cam_review')]),
       child: ListenableBuilder(
         listenable: ctrl,
         builder: (context, _) {
@@ -746,7 +748,7 @@ class GcFinishPage extends StatelessWidget {
     return BasePage(
       key: const ValueKey(_featureKey),
       enableFooterWidget: false,
-      appBar: AppHeader(title: 'gc_screens_finish'.tr),
+      appBar: AppHeader(title: 'gc_screens_finish'.tr, actions: const [HelpInfoButton(pageId: 'exams.grade_cam_review')]),
       child: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
