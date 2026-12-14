@@ -6,10 +6,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
 import '../grade_cam_session.dart' show GcCoverStatus;
 import 'gc_common.dart';
@@ -19,12 +19,12 @@ enum GcHint { none, reading, moving, blurry, glare, noCover, sameCover }
 
 String gcHintText(GcHint h) => switch (h) {
       GcHint.none => '',
-      GcHint.reading => t('جارٍ القراءة…', 'Reading…'),
-      GcHint.moving => t('ثبّت الهاتف', 'Hold still'),
-      GcHint.blurry => t('الصورة غير واضحة', 'Blurry — hold still'),
-      GcHint.glare => t('يوجد انعكاس ضوء — غيّر الزاوية', 'Glare — change the angle'),
-      GcHint.noCover => t('وجّه الكاميرا إلى جدول الغلاف', 'Point at the cover\'s table'),
-      GcHint.sameCover => t('هذا نفس الغلاف — انتقل إلى التالي', 'Same cover — move to the next one'),
+      GcHint.reading => 'gc_camera_chrome_reading'.tr,
+      GcHint.moving => 'gc_camera_chrome_hold_still'.tr,
+      GcHint.blurry => 'gc_camera_chrome_blurry_hold_still'.tr,
+      GcHint.glare => 'gc_camera_chrome_glare_change_the_angle'.tr,
+      GcHint.noCover => 'gc_camera_chrome_point_at_the_cover_s'.tr,
+      GcHint.sameCover => 'gc_camera_chrome_same_cover_move_to_the'.tr,
     };
 
 IconData _hintIcon(GcHint h) => switch (h) {
@@ -164,7 +164,7 @@ class _GcCameraChromeState extends State<GcCameraChrome> with SingleTickerProvid
                             key: const ValueKey('gc.cue'),
                             padding: const EdgeInsets.symmetric(horizontal: AppSpace.xl, vertical: AppSpace.md),
                             decoration: BoxDecoration(color: c.success, borderRadius: BorderRadius.circular(AppRadius.hero)),
-                            child: Text(t('نيو', 'Neo'), style: AppType.display(context).copyWith(color: c.onHero, fontWeight: FontWeight.w900)),
+                            child: Text('gc_camera_chrome_neo'.tr, style: AppType.display(context).copyWith(color: c.onHero, fontWeight: FontWeight.w900)),
                           ),
                         ),
                       );
@@ -184,11 +184,11 @@ class _GcCameraChromeState extends State<GcCameraChrome> with SingleTickerProvid
                 AppSpace.gapSm,
                 Row(children: [
                   if (widget.canUndo)
-                    Expanded(child: AppButton.secondary(key: const ValueKey('gc.undo'), label: t('تراجع', 'Undo'), icon: Icons.undo_rounded, onPressed: widget.onUndo))
+                    Expanded(child: AppButton.secondary(key: const ValueKey('gc.undo'), label: 'gc_camera_chrome_undo'.tr, icon: Icons.undo_rounded, onPressed: widget.onUndo))
                   else
                     const Spacer(),
                   AppSpace.gapSm,
-                  AppIconButton(key: const ValueKey('gc.capture'), icon: Icons.camera_alt_outlined, tooltip: t('صوّر الآن', 'Capture now'), onPressed: widget.onCapture),
+                  AppIconButton(key: const ValueKey('gc.capture'), icon: Icons.camera_alt_outlined, tooltip: 'gc_camera_chrome_capture_now'.tr, onPressed: widget.onCapture),
                 ]),
               ]),
             ),
@@ -204,12 +204,12 @@ class _GcCameraChromeState extends State<GcCameraChrome> with SingleTickerProvid
               child: Padding(
                 padding: const EdgeInsets.all(AppSpace.lg),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(t('متوقف مؤقتاً', 'Paused'), style: AppType.headline(context).copyWith(color: c.onHero)),
+                  Text('gc_camera_chrome_paused'.tr, style: AppType.headline(context).copyWith(color: c.onHero)),
                   AppSpace.gapMd,
-                  AppButton.primary(key: const ValueKey('gc.resume'), label: t('استئناف', 'Resume'), icon: Icons.play_arrow_rounded, size: AppButtonSize.lg, onPressed: widget.onResume),
+                  AppButton.primary(key: const ValueKey('gc.resume'), label: 'gc_camera_chrome_resume'.tr, icon: Icons.play_arrow_rounded, size: AppButtonSize.lg, onPressed: widget.onResume),
                   if (widget.onExit != null) ...[
                     AppSpace.gapSm,
-                    AppButton.secondary(key: const ValueKey('gc.exit'), label: t('خروج', 'Leave'), icon: Icons.close_rounded, onPressed: widget.onExit),
+                    AppButton.secondary(key: const ValueKey('gc.exit'), label: 'gc_camera_chrome_leave'.tr, icon: Icons.close_rounded, onPressed: widget.onExit),
                   ],
                 ]),
               ),
@@ -230,15 +230,15 @@ class _TopBar extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(AppSpace.xs),
       child: Row(children: [
-        AppIconButton(key: const ValueKey('gc.pause'), icon: Icons.pause_rounded, tooltip: t('إيقاف مؤقت', 'Pause'), onHero: true, onPressed: w.onPause),
+        AppIconButton(key: const ValueKey('gc.pause'), icon: Icons.pause_rounded, tooltip: 'gc_camera_chrome_pause'.tr, onHero: true, onPressed: w.onPause),
         AppSpace.gapXs,
         Expanded(child: Text(w.subject, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.pageTitle(context).copyWith(color: c.onHero))),
         if (w.torchAvailable) ...[
           AppSpace.gapXs,
-          AppIconButton(key: const ValueKey('gc.torch'), icon: w.torchOn ? Icons.flash_on_rounded : Icons.flash_off_rounded, tooltip: t('الفلاش', 'Torch'), onHero: true, onPressed: w.onTorch),
+          AppIconButton(key: const ValueKey('gc.torch'), icon: w.torchOn ? Icons.flash_on_rounded : Icons.flash_off_rounded, tooltip: 'gc_camera_chrome_torch'.tr, onHero: true, onPressed: w.onTorch),
         ],
         AppSpace.gapXs,
-        AppIconButton(key: const ValueKey('gc.covers'), icon: Icons.view_list_rounded, tooltip: t('قائمة الأوراق', 'Covers list'), onHero: true, onPressed: w.onCovers),
+        AppIconButton(key: const ValueKey('gc.covers'), icon: Icons.view_list_rounded, tooltip: 'gc_camera_chrome_covers_list'.tr, onHero: true, onPressed: w.onCovers),
       ]),
     );
   }
@@ -277,7 +277,7 @@ class _LastCard extends StatelessWidget {
         Row(children: [
           Expanded(
             child: Text(
-              '${t('الورقة', 'Cover')} ${appNumber(r.seq)}${t('، ', ', ')}${t('جلوس', 'Seat')} ${r.seat == null ? '—' : appDigits(r.seat!)}',
+              '${'gc_screens_cover'.tr} ${appNumber(r.seq)}${'gc_camera_chrome_text'.tr}${'gc_camera_chrome_seat'.tr} ${r.seat == null ? '—' : appDigits(r.seat!)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppType.row(context).copyWith(color: c.textDark),
@@ -286,7 +286,7 @@ class _LastCard extends StatelessWidget {
           GcStatusChip(r.status),
         ]),
         AppSpace.gapXs,
-        Row(children: [fig(t('التحريري', 'Written'), r.written), fig(t('أعمال السنة', 'Coursework'), r.coursework), fig(t('المجموع', 'Total'), r.total)]),
+        Row(children: [fig('gc_camera_chrome_written'.tr, r.written), fig('gc_camera_chrome_coursework'.tr, r.coursework), fig('gc_camera_chrome_total'.tr, r.total)]),
       ]),
     );
   }

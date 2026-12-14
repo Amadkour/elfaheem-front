@@ -3,9 +3,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
 import '../grade_cam_session.dart' show GcMode;
 import 'gc_common.dart';
@@ -45,14 +45,14 @@ class GcHomeBody extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(
               entry
-                  ? t('صوّر غلاف كل ورقة وسأقرأ الدرجات وأراجع الجمع.', 'Photograph each cover; I read the marks and check the sums.')
-                  : t('ارفع الشيت ثم صوّر الأغلفة وسأقارن الدرجات.', 'Upload the sheet, then photograph the covers; I compare the marks.'),
+                  ? 'gc_home_photograph_each_cover_i_read'.tr
+                  : 'gc_home_upload_the_sheet_then_photograph'.tr,
               style: AppType.body(context).copyWith(color: c.textMedium),
             ),
             AppSpace.gapMd,
             AppButton.primary(
               key: const ValueKey('gc.home.start'),
-              label: t('ابدأ جلسة جديدة', 'Start a new session'),
+              label: 'gc_home_start_a_new_session'.tr,
               icon: entry ? Icons.edit_note_rounded : Icons.fact_check_outlined,
               size: AppButtonSize.lg,
               expand: true,
@@ -60,24 +60,24 @@ class GcHomeBody extends StatelessWidget {
             ),
             if (u != null) ...[
               AppSpace.gapLg,
-              AppSectionTitle(t('جلسة لم تكتمل', 'Unfinished session')),
+              AppSectionTitle('gc_home_unfinished_session'.tr),
               AppCard(
                 key: const ValueKey('gc.home.resume'),
                 highlight: true,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text(u.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
                   AppSpace.gapXs,
-                  Text('${gcModeLabel(u.mode)}${t('، ', ', ')}${gcDateTime(u.updatedAt)}', style: AppType.meta(context).copyWith(color: c.textMedium)),
+                  Text('${gcModeLabel(u.mode)}${'gc_camera_chrome_text'.tr}${gcDateTime(u.updatedAt)}', style: AppType.meta(context).copyWith(color: c.textMedium)),
                   AppSpace.gapXs,
                   Text(gcCounterText(u.covers, u.clean, u.review), style: AppType.row(context).copyWith(color: c.textDark)),
                   AppSpace.gapSm,
-                  AppButton.secondary(key: const ValueKey('gc.home.resume.go'), label: t('أكمل الجلسة', 'Resume the session'), size: AppButtonSize.lg, expand: true, onPressed: () => onResume(u)),
+                  AppButton.secondary(key: const ValueKey('gc.home.resume.go'), label: 'gc_home_resume_the_session'.tr, size: AppButtonSize.lg, expand: true, onPressed: () => onResume(u)),
                 ]),
               ),
             ],
             if (past.isNotEmpty) ...[
               AppSpace.gapLg,
-              AppSectionTitle(t('جلسات سابقة', 'Past sessions')),
+              AppSectionTitle('gc_home_past_sessions'.tr),
               for (final s in past)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpace.xs),
@@ -89,7 +89,7 @@ class GcHomeBody extends StatelessWidget {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(s.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
                           AppSpace.gapXs,
-                          Text('${gcModeLabel(s.mode)}${t('، ', ', ')}${gcDateTime(s.updatedAt)}', style: AppType.meta(context).copyWith(color: c.textMedium)),
+                          Text('${gcModeLabel(s.mode)}${'gc_camera_chrome_text'.tr}${gcDateTime(s.updatedAt)}', style: AppType.meta(context).copyWith(color: c.textMedium)),
                           Text(gcCounterText(s.covers, s.clean, s.review), style: AppType.meta(context).copyWith(color: c.textMedium)),
                         ]),
                       ),

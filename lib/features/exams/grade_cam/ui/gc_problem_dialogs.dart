@@ -14,7 +14,6 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
 import '../grade_cam_rules.dart';
 import 'gc_common.dart';
@@ -66,9 +65,9 @@ class _GcCellEditorState extends State<GcCellEditor> {
     final v = _value;
     if (v == null) return null;
     final u = gcUnits(v);
-    if (u == null || (!widget.halfMarks && u.isOdd)) return t('الدرجة بالأعداد الصحيحة فقط', 'Whole marks only');
+    if (u == null || (!widget.halfMarks && u.isOdd)) return 'gc_problem_dialogs_whole_marks_only'.tr;
     final max = widget.maxValue;
-    if (max != null && v > max + 1e-9) return t('أكبر من الحد الأقصى (${gcMark(max)})', 'Above the maximum (${gcMark(max)})');
+    if (max != null && v > max + 1e-9) return 'gc_problem_dialogs_above_the_maximum_max'.tr.replaceAll('{max}', '${gcMark(max)}');
     return null;
   }
 
@@ -84,7 +83,7 @@ class _GcCellEditorState extends State<GcCellEditor> {
       GcCrop(widget.crop, label: widget.label),
       if (widget.cands.where((k) => k.value != null).isNotEmpty) ...[
         AppSpace.gapSm,
-        Text(t('قرأتُ:', 'Read as:'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+        Text('gc_problem_dialogs_read_as'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
         AppSpace.gapXs,
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final k in widget.cands.where((k) => k.value != null))
@@ -117,14 +116,14 @@ class _GcCellEditorState extends State<GcCellEditor> {
       AppSpace.gapXs,
       AppButton.primary(
         key: const ValueKey('gc.confirm'),
-        label: widget.submitLabel ?? t('تأكيد', 'Confirm'),
+        label: widget.submitLabel ?? 'gc_screens_confirm'.tr,
         size: AppButtonSize.lg,
         expand: true,
         onPressed: ok ? () => widget.onSubmit(_value) : null,
       ),
       if (widget.allowEmpty) ...[
         AppSpace.gapXs,
-        AppButton.ghost(key: const ValueKey('gc.empty'), label: t('الخانة فارغة', 'The cell is empty'), expand: true, onPressed: () => widget.onSubmit(null)),
+        AppButton.ghost(key: const ValueKey('gc.empty'), label: 'gc_problem_dialogs_the_cell_is_empty'.tr, expand: true, onPressed: () => widget.onSubmit(null)),
       ],
     ]);
   }
@@ -166,8 +165,8 @@ class _GcNeedsLookBodyState extends State<GcNeedsLookBody> {
     final it = items[_i];
     final last = _i == items.length - 1;
     return AppSheetContent(
-      title: t('راجع هذه الخانة', 'Check this cell'),
-      subtitle: items.length > 1 ? t('${appNumber(_i + 1)} من ${appNumber(items.length)}', '${appNumber(_i + 1)} of ${appNumber(items.length)}') : null,
+      title: 'gc_problem_dialogs_check_this_cell'.tr,
+      subtitle: items.length > 1 ? 'gc_problem_dialogs_i_of_items'.tr.replaceAll('{i}', '${appNumber(_i + 1)}').replaceAll('{items}', '${appNumber(items.length)}') : null,
       tone: AppTone.warning,
       icon: Icons.visibility_outlined,
       children: [
@@ -180,7 +179,7 @@ class _GcNeedsLookBodyState extends State<GcNeedsLookBody> {
           halfMarks: widget.halfMarks,
           maxValue: it.maxValue,
           allowEmpty: it.cell.field == GcField.question || it.cell.field == GcField.totalBox,
-          submitLabel: last ? t('تأكيد', 'Confirm') : t('التالي', 'Next'),
+          submitLabel: last ? 'gc_screens_confirm'.tr : 'gc_problem_dialogs_next'.tr,
           onSubmit: (v) {
             _done[it.cell] = v;
             if (last) {
@@ -205,12 +204,12 @@ enum GcArithChoice { misread, coverError }
 
 /// The sentence of a failed check: "the questions add up to 41 but the written box says 40".
 String gcArithText(GcArithIssue i) {
-  final comp = gcMark(i.computed), wr = i.written == -1 ? t('فارغ', 'empty') : gcMark(i.written);
+  final comp = gcMark(i.computed), wr = i.written == -1 ? 'gc_problem_dialogs_empty'.tr : gcMark(i.written);
   return switch (i.check) {
-    GcCheck.sumQuestions => t('مجموع الأسئلة = $comp والمكتوب في التحريري = $wr', 'The questions add up to $comp but the written box says $wr'),
-    GcCheck.total => t('التحريري + أعمال السنة = $comp والمكتوب في المجموع = $wr', 'Written + coursework = $comp but the total says $wr'),
-    GcCheck.boxTotal => t('المجموع في الجدول = $comp والمكتوب في المربع = $wr', 'The table total is $comp but the box says $wr'),
-    GcCheck.overMax => t('القيمة $wr أكبر من الحد الأقصى $comp', 'The value $wr is above the maximum $comp'),
+    GcCheck.sumQuestions => 'gc_problem_dialogs_the_questions_add_up_to'.tr.replaceAll('{comp}', '$comp').replaceAll('{wr}', '$wr'),
+    GcCheck.total => 'gc_problem_dialogs_written_coursework_comp_but_the'.tr.replaceAll('{comp}', '$comp').replaceAll('{wr}', '$wr'),
+    GcCheck.boxTotal => 'gc_problem_dialogs_the_table_total_is_comp'.tr.replaceAll('{comp}', '$comp').replaceAll('{wr}', '$wr'),
+    GcCheck.overMax => 'gc_problem_dialogs_the_value_wr_is_above'.tr.replaceAll('{wr}', '$wr').replaceAll('{comp}', '$comp'),
   };
 }
 
@@ -230,16 +229,16 @@ class GcArithErrorBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return AppSheetContent(
-      title: t('الحساب لا يطابق', 'The arithmetic does not match'),
+      title: 'gc_problem_dialogs_the_arithmetic_does_not_match'.tr,
       tone: AppTone.danger,
       icon: Icons.calculate_outlined,
       children: [
         for (final i in issues) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: Text(gcArithText(i), style: AppType.body(context).copyWith(color: c.textDark))),
         for (final b in crops) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: GcCrop(b)),
         AppSpace.gapSm,
-        AppButton.primary(key: const ValueKey('gc.arith.misread'), label: t('القراءة غلط', 'The reading is wrong'), size: AppButtonSize.lg, expand: true, onPressed: onMisread),
+        AppButton.primary(key: const ValueKey('gc.arith.misread'), label: 'gc_problem_dialogs_the_reading_is_wrong'.tr, size: AppButtonSize.lg, expand: true, onPressed: onMisread),
         AppSpace.gapXs,
-        AppButton.secondary(key: const ValueKey('gc.arith.cover'), label: t('خطأ في الورقة', 'Error on the cover'), size: AppButtonSize.lg, expand: true, onPressed: onCoverError),
+        AppButton.secondary(key: const ValueKey('gc.arith.cover'), label: 'gc_problem_dialogs_error_on_the_cover'.tr, size: AppButtonSize.lg, expand: true, onPressed: onCoverError),
       ],
     );
   }
@@ -274,24 +273,24 @@ class GcMismatchBody extends StatelessWidget {
           ),
         );
     return AppSheetContent(
-      title: t('الدرجة تختلف عن الشيت', 'The mark differs from the sheet'),
+      title: 'gc_problem_dialogs_the_mark_differs_from_the'.tr,
       subtitle: gcMarkLabel(diff.mark),
       tone: AppTone.warning,
       icon: Icons.compare_arrows_rounded,
       children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          fig(t('في الورقة', 'On the cover'), gcMark(diff.cover)),
+          fig('gc_problem_dialogs_on_the_cover'.tr, gcMark(diff.cover)),
           AppSpace.gapSm,
-          fig(t('في الشيت', 'In the sheet'), gcMark(diff.sheet)),
+          fig('gc_problem_dialogs_in_the_sheet'.tr, gcMark(diff.sheet)),
         ]),
         AppSpace.gapSm,
         GcCrop(crop),
         AppSpace.gapSm,
-        AppButton.primary(key: const ValueKey('gc.mismatch.sheet'), label: t('اعتمد الشيت', 'Keep the sheet'), size: AppButtonSize.lg, expand: true, onPressed: () => onChoose(GcMismatchChoice.useSheet)),
+        AppButton.primary(key: const ValueKey('gc.mismatch.sheet'), label: 'gc_problem_dialogs_keep_the_sheet'.tr, size: AppButtonSize.lg, expand: true, onPressed: () => onChoose(GcMismatchChoice.useSheet)),
         AppSpace.gapXs,
-        AppButton.secondary(key: const ValueKey('gc.mismatch.cover'), label: t('اعتمد الورقة', 'Use the cover'), size: AppButtonSize.lg, expand: true, onPressed: () => onChoose(GcMismatchChoice.useCover)),
+        AppButton.secondary(key: const ValueKey('gc.mismatch.cover'), label: 'gc_problem_dialogs_use_the_cover'.tr, size: AppButtonSize.lg, expand: true, onPressed: () => onChoose(GcMismatchChoice.useCover)),
         AppSpace.gapXs,
-        AppButton.link(key: const ValueKey('gc.mismatch.misread'), label: t('القراءة غلط', 'The reading is wrong'), expand: true, onPressed: () => onChoose(GcMismatchChoice.misread)),
+        AppButton.link(key: const ValueKey('gc.mismatch.misread'), label: 'gc_problem_dialogs_the_reading_is_wrong'.tr, expand: true, onPressed: () => onChoose(GcMismatchChoice.misread)),
       ],
     );
   }
@@ -323,25 +322,25 @@ class GcCodeNotFoundBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return AppSheetContent(
-      title: t('رقم الجلوس غير موجود في الشيت', 'Seat number not in the sheet'),
+      title: 'gc_problem_dialogs_seat_number_not_in_the'.tr,
       tone: AppTone.warning,
       icon: Icons.person_search_outlined,
       children: [
         Center(child: Text(appDigits(code), key: const ValueKey('gc.code'), style: AppType.display(context).copyWith(color: c.textDark))),
         AppSpace.gapSm,
-        GcCrop(crop, label: t('خانة رقم الجلوس', 'Seat number area')),
+        GcCrop(crop, label: 'gc_problem_dialogs_seat_number_area'.tr),
         if (suggestions.isNotEmpty) ...[
           AppSpace.gapSm,
-          Text(t('هل تقصد…؟', 'Did you mean…?'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+          Text('gc_problem_dialogs_did_you_mean'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
           AppSpace.gapXs,
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             for (final s in suggestions) AppChip(key: ValueKey('gc.suggest.$s'), label: appDigits(s), icon: Icons.touch_app_outlined, onTap: () => onChoose(GcCodeChoice(GcCodeAction.use, s))),
           ]),
         ],
         AppSpace.gapMd,
-        AppButton.primary(key: const ValueKey('gc.code.add'), label: t('إضافة', 'Add'), size: AppButtonSize.lg, expand: true, onPressed: () => onChoose(GcCodeChoice(GcCodeAction.add, code))),
+        AppButton.primary(key: const ValueKey('gc.code.add'), label: 'gc_problem_dialogs_add'.tr, size: AppButtonSize.lg, expand: true, onPressed: () => onChoose(GcCodeChoice(GcCodeAction.add, code))),
         AppSpace.gapXs,
-        AppButton.secondary(key: const ValueKey('gc.code.ignore'), label: t('تجاهل', 'Ignore'), size: AppButtonSize.lg, expand: true, onPressed: () => onChoose(const GcCodeChoice(GcCodeAction.ignore))),
+        AppButton.secondary(key: const ValueKey('gc.code.ignore'), label: 'gc_problem_dialogs_ignore'.tr, size: AppButtonSize.lg, expand: true, onPressed: () => onChoose(const GcCodeChoice(GcCodeAction.ignore))),
       ],
     );
   }
@@ -364,21 +363,21 @@ class GcDuplicateBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return AppSheetContent(
-      title: t('ورقة مكرّرة', 'Duplicate cover'),
+      title: 'gc_problem_dialogs_duplicate_cover'.tr,
       tone: AppTone.warning,
       icon: Icons.content_copy_outlined,
       children: [
         Text(
-          t('هذه الورقة مُسجّلة بالفعل (رقم الجلوس ${appDigits(seat)}، الورقة رقم ${appNumber(earlierSeq)})', 'This cover is already recorded (seat ${appDigits(seat)}, cover no. ${appNumber(earlierSeq)})'),
+          'gc_problem_dialogs_this_cover_is_already_recorded'.tr.replaceAll('{seat}', '${appDigits(seat)}').replaceAll('{earlierSeq}', '${appNumber(earlierSeq)}'),
           key: const ValueKey('gc.dup.text'),
           style: AppType.body(context).copyWith(color: c.textDark),
         ),
         AppSpace.gapMd,
-        AppButton.primary(key: const ValueKey('gc.dup.open'), label: t('افتح السابقة', 'Open the earlier one'), size: AppButtonSize.lg, expand: true, onPressed: () => onChoose(GcDuplicateChoice.openEarlier)),
+        AppButton.primary(key: const ValueKey('gc.dup.open'), label: 'gc_problem_dialogs_open_the_earlier_one'.tr, size: AppButtonSize.lg, expand: true, onPressed: () => onChoose(GcDuplicateChoice.openEarlier)),
         AppSpace.gapXs,
-        AppButton.secondary(key: const ValueKey('gc.dup.ignore'), label: t('تجاهل هذه', 'Ignore this scan'), size: AppButtonSize.lg, expand: true, onPressed: () => onChoose(GcDuplicateChoice.ignore)),
+        AppButton.secondary(key: const ValueKey('gc.dup.ignore'), label: 'gc_problem_dialogs_ignore_this_scan'.tr, size: AppButtonSize.lg, expand: true, onPressed: () => onChoose(GcDuplicateChoice.ignore)),
         AppSpace.gapXs,
-        AppButton.ghost(key: const ValueKey('gc.dup.replace'), label: t('استبدل السابقة', 'Replace the earlier one'), size: AppButtonSize.lg, expand: true, onPressed: () => onChoose(GcDuplicateChoice.replace)),
+        AppButton.ghost(key: const ValueKey('gc.dup.replace'), label: 'gc_problem_dialogs_replace_the_earlier_one'.tr, size: AppButtonSize.lg, expand: true, onPressed: () => onChoose(GcDuplicateChoice.replace)),
       ],
     );
   }

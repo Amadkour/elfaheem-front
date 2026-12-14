@@ -8,8 +8,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/exams/paper/scan/omr_camera.dart';
 import 'package:provider/provider.dart';
@@ -104,10 +104,10 @@ Future<bool> gcSaveFile(String name, Uint8List bytes) async {
       fileExtension: ext,
       mimeType: ext == 'csv' ? MimeType.csv : MimeType.microsoftExcel,
     );
-    showAppNotice(t('تم حفظ الملف', 'File saved'));
+    showAppNotice('gc_deps_file_saved'.tr);
     return true;
   } catch (_) {
-    showAppNotice(t('تعذّر حفظ الملف', 'Could not save the file'), error: true);
+    showAppNotice('gc_deps_could_not_save_the_file'.tr, error: true);
     return false;
   }
 }

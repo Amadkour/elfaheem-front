@@ -6,10 +6,10 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
 import '../grade_cam_rules.dart';
 import '../grade_cam_session.dart' show GcAuditEntry, GcCoverStatus;
@@ -48,7 +48,7 @@ class _GcCoversListBodyState extends State<GcCoversListBody> {
     }
     final shown = _filter == null ? widget.covers : [for (final x in widget.covers) if (x.status == _filter) x];
     if (widget.covers.isEmpty) {
-      return AppEmpty(icon: Icons.document_scanner_outlined, title: t('لا أوراق بعد', 'No covers yet'), message: t('صوّر أول غلاف وسيظهر هنا.', 'Photograph the first cover and it appears here.'));
+      return AppEmpty(icon: Icons.document_scanner_outlined, title: 'gc_covers_list_no_covers_yet'.tr, message: 'gc_covers_list_photograph_the_first_cover_and'.tr);
     }
     return AppWidthBox(
       width: AppWidth.content,
@@ -58,7 +58,7 @@ class _GcCoversListBodyState extends State<GcCoversListBody> {
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(children: [
-              AppChip(key: const ValueKey('gc.filter.all'), label: t('الكل', 'All'), count: widget.covers.length, selected: _filter == null, onTap: () => setState(() => _filter = null)),
+              AppChip(key: const ValueKey('gc.filter.all'), label: 'gc_covers_list_all'.tr, count: widget.covers.length, selected: _filter == null, onTap: () => setState(() => _filter = null)),
               for (final s in GcCoverStatus.values)
                 if ((counts[s] ?? 0) > 0) ...[
                   AppSpace.gapXs,
@@ -81,7 +81,7 @@ class _GcCoversListBodyState extends State<GcCoversListBody> {
                     Row(children: [
                       Expanded(
                         child: Text(
-                          '${appNumber(x.seq)}${t('، ', ', ')}${t('جلوس', 'Seat')} ${x.seat == null ? '—' : appDigits(x.seat!)}',
+                          '${appNumber(x.seq)}${'gc_camera_chrome_text'.tr}${'gc_camera_chrome_seat'.tr} ${x.seat == null ? '—' : appDigits(x.seat!)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppType.row(context).copyWith(color: c.textDark),
@@ -91,7 +91,7 @@ class _GcCoversListBodyState extends State<GcCoversListBody> {
                     ]),
                     AppSpace.gapXs,
                     Text(
-                      '${t('تحريري', 'Written')} ${gcMark(x.written)}${t('، ', ', ')}${t('أعمال', 'Work')} ${gcMark(x.coursework)}${t('، ', ', ')}${t('مجموع', 'Total')} ${gcMark(x.total)}',
+                      '${'gc_covers_list_written'.tr} ${gcMark(x.written)}${'gc_camera_chrome_text'.tr}${'gc_covers_list_work'.tr} ${gcMark(x.coursework)}${'gc_camera_chrome_text'.tr}${'gc_covers_list_total'.tr} ${gcMark(x.total)}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppType.meta(context).copyWith(color: c.textMedium),
@@ -110,14 +110,14 @@ class _GcCoversListBodyState extends State<GcCoversListBody> {
 /// The words of an audit line: "who did what".
 String gcAuditText(GcAuditEntry e) {
   final what = switch (e.action) {
-    'scan' => t('صوّر الورقة', 'scanned the cover'),
-    'edit_cell' => t('عدّل ${gcFieldName(e.field ?? '')} من ${gcValueText(e.oldValue)} إلى ${gcValueText(e.newValue)}', 'changed ${gcFieldName(e.field ?? '')} from ${gcValueText(e.oldValue)} to ${gcValueText(e.newValue)}'),
-    'set_status' => t('غيّر الحالة إلى ${e.newValue ?? ''}', 'set the status to ${e.newValue ?? ''}'),
-    'set_seat' => t('عدّل رقم الجلوس من ${gcValueText(e.oldValue)} إلى ${gcValueText(e.newValue)}', 'changed the seat from ${gcValueText(e.oldValue)} to ${gcValueText(e.newValue)}'),
-    'add_to_sheet' => t('أضافها إلى الشيت', 'added it to the sheet'),
-    'apply_sheet_value' => t('اعتمد قيمة الشيت', 'kept the sheet value'),
-    'ignore' => t('تجاهلها', 'ignored it'),
-    'undo' => t('تراجع', 'undid the last action'),
+    'scan' => 'gc_covers_list_scanned_the_cover'.tr,
+    'edit_cell' => 'gc_covers_list_changed_field_from_oldvalue_to'.tr.replaceAll('{field}', '${gcFieldName(e.field ?? '')}').replaceAll('{oldValue}', '${gcValueText(e.oldValue)}').replaceAll('{newValue}', '${gcValueText(e.newValue)}'),
+    'set_status' => 'gc_covers_list_set_the_status_to_newvalue'.tr.replaceAll('{newValue}', '${e.newValue ?? ''}'),
+    'set_seat' => 'gc_covers_list_changed_the_seat_from_oldvalue'.tr.replaceAll('{oldValue}', '${gcValueText(e.oldValue)}').replaceAll('{newValue}', '${gcValueText(e.newValue)}'),
+    'add_to_sheet' => 'gc_covers_list_added_it_to_the_sheet'.tr,
+    'apply_sheet_value' => 'gc_covers_list_kept_the_sheet_value'.tr,
+    'ignore' => 'gc_covers_list_ignored_it'.tr,
+    'undo' => 'gc_covers_list_undid_the_last_action'.tr,
     _ => e.action,
   };
   return '${e.by.name} $what';
@@ -192,13 +192,13 @@ class GcCoverDetailBody extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(child: Text('${t('الورقة', 'Cover')} ${appNumber(cover.seq)}${t('، ', ', ')}${t('جلوس', 'Seat')} ${cover.seat == null ? '—' : appDigits(cover.seat!)}', style: AppType.headline(context).copyWith(color: c.textDark))),
+              Expanded(child: Text('${'gc_screens_cover'.tr} ${appNumber(cover.seq)}${'gc_camera_chrome_text'.tr}${'gc_camera_chrome_seat'.tr} ${cover.seat == null ? '—' : appDigits(cover.seat!)}', style: AppType.headline(context).copyWith(color: c.textDark))),
               GcStatusChip(cover.status),
             ]),
             AppSpace.gapSm,
-            GcCrop(photo, label: t('صورة الورقة', 'Cover photo')),
+            GcCrop(photo, label: 'gc_covers_list_cover_photo'.tr),
             AppSpace.gapMd,
-            Text(t('الدرجات — اضغط خانة لتصحيحها', 'Marks — tap one to fix it'), style: AppType.section(context).copyWith(color: c.textDark)),
+            Text('gc_covers_list_marks_tap_one_to_fix'.tr, style: AppType.section(context).copyWith(color: c.textDark)),
             AppSpace.gapXs,
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
               for (final cell in gcCells(setup))
@@ -218,7 +218,7 @@ class GcCoverDetailBody extends StatelessWidget {
             AppDropdown<GcCoverStatus>(
               key: const ValueKey('gc.detail.status'),
               value: status,
-              decoration: InputDecoration(labelText: t('الحالة', 'Status')),
+              decoration: InputDecoration(labelText: 'gc_covers_list_status'.tr),
               hint: Text(gcStatusLabel(cover.status)),
               items: [for (final s in _settable) DropdownMenuItem(value: s, child: Text(gcStatusLabel(s)))],
               onChanged: (s) {
@@ -226,10 +226,10 @@ class GcCoverDetailBody extends StatelessWidget {
               },
             ),
             AppSpace.gapMd,
-            Text(t('سجل التغييرات', 'History'), style: AppType.section(context).copyWith(color: c.textDark)),
+            Text('gc_covers_list_history'.tr, style: AppType.section(context).copyWith(color: c.textDark)),
             AppSpace.gapXs,
             if (audit.isEmpty)
-              Text(t('لا تغييرات', 'No changes'), style: AppType.meta(context).copyWith(color: c.textMedium))
+              Text('gc_covers_list_no_changes'.tr, style: AppType.meta(context).copyWith(color: c.textMedium))
             else
               for (final a in audit)
                 Padding(

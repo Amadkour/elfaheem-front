@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/export/table_export_model.dart' show xmlEsc;
 import 'package:flutter_education_app/design/export/table_export_xlsx.dart' show xlsxCol, xlsxSheetName;
 import 'package:flutter_education_app/features/exams/grade_cam/grade_cam_rules.dart';
@@ -897,25 +898,36 @@ Uint8List gcReportXlsx({
   List<String> extraHeaders = const [],
   Map<String, List<Object?>> extraByCode = const {},
 }) {
-  String t(String ar, String en) => arabic ? ar : en;
+  String t(String key) => _gcTrIn(key, arabic);
   return _book([
-    _Sh(t('التغييرات', 'Changes'), [t('رقم الجلوس', 'Code'), t('الحقل', 'Field'), t('القيمة القديمة', 'Old'), t('القيمة الجديدة', 'New'), t('بواسطة', 'By'), t('الوقت', 'At'), t('السبب', 'Reason')], [
+    _Sh(t('gc_sheet_changes'), [t('gc_sheet_code'), t('gc_sheet_field'), t('gc_sheet_old'), t('gc_sheet_new'), t('gc_sheet_by'), t('gc_sheet_at'), t('gc_sheet_reason')], [
       for (final c in changes) [_codeCell(c.code), c.field, c.oldValue, c.newValue, c.by, c.at, c.reason],
     ]),
-    _Sh(t('أخطاء الأغلفة', 'Cover errors'), [t('رقم الجلوس', 'Code'), t('المشكلة', 'Problem'), t('المحسوب', 'Computed'), t('المكتوب', 'Written')], [
+    _Sh(t('gc_sheet_cover_errors'), [t('gc_sheet_code'), t('gc_sheet_problem'), t('gc_sheet_computed'), t('gc_sheet_written_2')], [
       for (final c in coverErrors) [_codeCell(c.code), c.problem, c.computed, c.written],
     ]),
-    _Sh(t('لم تُمسح', 'Not scanned'), [t('رقم الجلوس', 'Code'), ...extraHeaders], [
+    _Sh(t('gc_sheet_not_scanned'), [t('gc_sheet_code'), ...extraHeaders], [
       for (final c in neverScanned) [_codeCell(c), ...(extraByCode[c] ?? const [])],
     ]),
   ], arabic);
 }
 
+/// One key's text in the sheet's own language (the `arabic` flag, not the app language), so the exported file
+/// reads the same whatever the screen is set to.
+String _gcTrIn(String key, bool arabic) {
+  final e = translation[key];
+  if (e is Map) {
+    final v = e[arabic ? 'ar' : 'en'];
+    if (v is String && v.isNotEmpty) return v;
+  }
+  return translate(key);
+}
+
 /// Entry mode: the marks typed from the covers, one row per cover.
 Uint8List gcEntryXlsx(List<GcEntryRow> rows, {required bool arabic}) {
-  String t(String ar, String en) => arabic ? ar : en;
+  String t(String key) => _gcTrIn(key, arabic);
   return _book([
-    _Sh(t('الدرجات', 'Marks'), [t('رقم الجلوس', 'Code'), t('التحريري', 'Written'), t('أعمال السنة', 'Coursework'), t('المجموع', 'Total'), t('الحالة', 'Status')], [
+    _Sh(t('gc_sheet_marks'), [t('gc_sheet_code'), t('gc_sheet_written'), t('gc_sheet_coursework'), t('gc_sheet_total'), t('gc_sheet_status')], [
       for (final r in rows) [_codeCell(r.code), r.written, r.coursework, r.total, r.status],
     ]),
   ], arabic);

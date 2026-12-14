@@ -5,9 +5,9 @@ library;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -30,7 +30,7 @@ enum GcEntryMode { entry, review }
 /// Everyone who is signed in and is not a student: teacher, admin, super admin, organization admin / staff, parent.
 bool gradeCamAllowedFor(String? role) => role != null && role.isNotEmpty && role != 'student';
 
-String gradeCamEntryTitle(GcEntryMode m) => m == GcEntryMode.entry ? t('رصد الدرجات', 'Enter grades') : t('مراجعة الدرجات', 'Review grades');
+String gradeCamEntryTitle(GcEntryMode m) => m == GcEntryMode.entry ? 'gc_entry_enter_grades'.tr : 'gc_entry_review_grades'.tr;
 
 IconData gradeCamEntryIcon(GcEntryMode m) => m == GcEntryMode.entry ? Icons.edit_note_rounded : Icons.fact_check_outlined;
 
@@ -38,9 +38,9 @@ Future<void> openGradeCam(BuildContext context, GcEntryMode mode) =>
     Navigator.of(context).push(MaterialPageRoute<void>(settings: const RouteSettings(name: kGradeCamHomeRoute), builder: (_) => GradeCamEntryScreen(mode: mode)));
 
 String gradeCamDeniedText(String? reason) => switch (reason) {
-      'students_not_allowed' => t('هذه الميزة للمعلمين والإداريين فقط.', 'This feature is for teachers and staff only.'),
-      'feature_disabled' => t('هذه الميزة متوقفة لحسابك الآن.', 'This feature is switched off for your account.'),
-      _ => t('هذه الميزة غير متاحة لحسابك.', 'This feature is not available for your account.'),
+      'students_not_allowed' => 'gc_entry_this_feature_is_for_teachers'.tr,
+      'feature_disabled' => 'gc_entry_this_feature_is_switched_off'.tr,
+      _ => 'gc_entry_this_feature_is_not_available'.tr,
     };
 
 class GradeCamEntryScreen extends StatefulWidget {
@@ -138,7 +138,7 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
     if (a == null || (a.allowed && _sessions == null)) {
       body = const AppListSkeleton();
     } else if (!a.allowed) {
-      body = AppEmpty(icon: Icons.lock_outline_rounded, title: t('غير متاح', 'Not available'), message: gradeCamDeniedText(a.reason));
+      body = AppEmpty(icon: Icons.lock_outline_rounded, title: 'gc_entry_not_available'.tr, message: gradeCamDeniedText(a.reason));
     } else {
       final list = _sessions!;
       final unfinished = list.where((s) => !s.finished).firstOrNull;
@@ -148,7 +148,7 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.xs),
             child: Text(
-              t('أنت غير متصل: لم نتحقق من صلاحيتك بعد.', 'You are offline: your access has not been checked yet.'),
+              'gc_entry_you_are_offline_your_access'.tr,
               key: const ValueKey('gc.home.offlinenote'),
               style: AppType.meta(context).copyWith(color: context.colors.textMedium),
             ),
@@ -157,7 +157,7 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.xs),
             child: Text(
-              t('على الويب لا تُحفظ الجلسة إذا أُغلقت هذه الصفحة. صدّر ملفك قبل الإغلاق.', 'On the web the session is not kept if this tab is closed. Export your file before closing.'),
+              'gc_entry_on_the_web_the_session'.tr,
               key: const ValueKey('gc.home.webnote'),
               style: AppType.meta(context).copyWith(color: context.colors.textMedium),
             ),
@@ -166,7 +166,7 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.xs),
             child: Text(
-              t('القراءة التلقائية للدرجات تحتاج تطبيق الهاتف. هنا تُدخل كل غلاف بنفسك.', 'Reading the marks automatically needs the phone app. Here you type each cover yourself.'),
+              'gc_entry_reading_the_marks_automatically_needs'.tr,
               key: const ValueKey('gc.home.readnote'),
               style: AppType.meta(context).copyWith(color: context.colors.textMedium),
             ),

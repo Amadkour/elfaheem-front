@@ -4,10 +4,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
 import '../grade_cam_session.dart' show GcMode;
 import 'gc_common.dart' show gcFieldName, gcValueText;
@@ -53,7 +53,7 @@ class GcFinishBody extends StatelessWidget {
             ]),
             AppSpace.gapXs,
             for (final l in lines.take(_shown)) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xxs), child: Text(l, style: AppType.body(context).copyWith(color: c.textDark))),
-            if (lines.length > _shown) Text(t('و ${appNumber(lines.length - _shown)} أخرى', 'and ${appNumber(lines.length - _shown)} more'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+            if (lines.length > _shown) Text('gc_finish_and_lines_more'.tr.replaceAll('{lines}', '${appNumber(lines.length - _shown)}'), style: AppType.meta(context).copyWith(color: c.textMedium)),
           ]),
         ),
       );
@@ -65,45 +65,44 @@ class GcFinishBody extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(t('انتهت الجلسة', 'Session summary'), style: AppType.headline(context).copyWith(color: c.textDark)),
+            Text('gc_finish_session_summary'.tr, style: AppType.headline(context).copyWith(color: c.textDark)),
             AppSpace.gapSm,
             Row(children: [
-              Expanded(child: _FinishStat(icon: Icons.layers_outlined, label: t('الأوراق', 'Covers'), value: appNumber(covers))),
+              Expanded(child: _FinishStat(icon: Icons.layers_outlined, label: 'gc_screens_covers'.tr, value: appNumber(covers))),
               AppSpace.gapXs,
-              Expanded(child: _FinishStat(icon: Icons.check_circle_outline, label: t('سليمة', 'Clean'), value: appNumber(clean))),
+              Expanded(child: _FinishStat(icon: Icons.check_circle_outline, label: 'gc_common_clean'.tr, value: appNumber(clean))),
               AppSpace.gapXs,
-              Expanded(child: _FinishStat(icon: Icons.visibility_outlined, label: t('تحتاج مراجعة', 'Need a look'), value: appNumber(review))),
+              Expanded(child: _FinishStat(icon: Icons.visibility_outlined, label: 'gc_finish_need_a_look'.tr, value: appNumber(review))),
             ]),
             if (!entry) ...[
               list(
-                t('تغييرات تمت', 'Changes made'),
+                'gc_finish_changes_made'.tr,
                 [
                   for (final x in changes)
-                    t('${appDigits(x.code)}: ${gcFieldName(x.field)} من ${gcValueText(x.oldValue)} إلى ${gcValueText(x.newValue)}',
-                        '${appDigits(x.code)}: ${gcFieldName(x.field)} ${gcValueText(x.oldValue)} → ${gcValueText(x.newValue)}'),
+                    'gc_finish_code_field_oldvalue_newvalue'.tr.replaceAll('{code}', '${appDigits(x.code)}').replaceAll('{field}', '${gcFieldName(x.field)}').replaceAll('{oldValue}', '${gcValueText(x.oldValue)}').replaceAll('{newValue}', '${gcValueText(x.newValue)}'),
                 ],
                 AppTone.info,
               ),
               list(
-                t('أوراق بها أخطاء', 'Covers with errors'),
+                'gc_finish_covers_with_errors'.tr,
                 [for (final x in coverErrors) '${appDigits(x.code)}: ${x.problem}'],
                 AppTone.danger,
               ),
-              list(t('أرقام جلوس لم تُصوَّر', 'Seat numbers never scanned'), [for (final x in neverScanned) appDigits(x)], AppTone.warning),
+              list('gc_finish_seat_numbers_never_scanned'.tr, [for (final x in neverScanned) appDigits(x)], AppTone.warning),
             ],
             AppSpace.gapLg,
             AppButton.secondary(
               key: const ValueKey('gc.finish.sheet'),
-              label: entry ? t('تصدير الشيت (xlsx)', 'Export the sheet (xlsx)') : t('تصدير الشيت بصيغته الأصلية', 'Export the sheet in its original format'),
+              label: entry ? 'gc_finish_export_the_sheet_xlsx'.tr : 'gc_finish_export_the_sheet_in_its'.tr,
               icon: Icons.table_chart_outlined,
               size: AppButtonSize.lg,
               expand: true,
               onPressed: onExportSheet,
             ),
             AppSpace.gapXs,
-            AppButton.secondary(key: const ValueKey('gc.finish.report'), label: t('تصدير التقرير', 'Export the report'), icon: Icons.description_outlined, size: AppButtonSize.lg, expand: true, onPressed: onExportReport),
+            AppButton.secondary(key: const ValueKey('gc.finish.report'), label: 'gc_finish_export_the_report'.tr, icon: Icons.description_outlined, size: AppButtonSize.lg, expand: true, onPressed: onExportReport),
             AppSpace.gapSm,
-            AppButton.primary(key: const ValueKey('gc.finish.done'), label: t('إنهاء الجلسة', 'Finish the session'), icon: Icons.check_rounded, size: AppButtonSize.lg, expand: true, onPressed: onFinish),
+            AppButton.primary(key: const ValueKey('gc.finish.done'), label: 'gc_finish_finish_the_session'.tr, icon: Icons.check_rounded, size: AppButtonSize.lg, expand: true, onPressed: onFinish),
           ]),
         ),
       ),
