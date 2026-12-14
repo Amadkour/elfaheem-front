@@ -237,7 +237,6 @@ void main() {
                   onOpenCourseId: (_) {},
                   onNewCourse: () {},
                   onOpenEarnings: () {},
-                  onOpenInbox: () {},
                   showFeeds: false,
                 ),
               ));

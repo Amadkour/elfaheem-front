@@ -71,7 +71,7 @@ void main() {
     expect(find.byKey(const ValueKey('more.cat.c')), findsNothing);
     expect(find.byKey(const ValueKey('more.cat.d')), findsNothing);
     expect(find.text('a-row-1'), findsNothing);
-    expect(find.text('99+'), findsOneWidget);
+    expect(find.text(appCountText(120)), findsOneWidget);
   });
 
   testWidgets('a row pushes /more/<id> with its rows; back returns to the list', (tester) async {

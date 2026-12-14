@@ -40,6 +40,7 @@ class CtSessionsCard extends StatelessWidget {
     this.onRepeating,
     this.onMeetNow,
     this.onMerge,
+    this.onShared,
     this.starting = false,
     this.filter,
     this.lectures = 0,
@@ -58,6 +59,10 @@ class CtSessionsCard extends StatelessWidget {
   /// "Merge videos": pick two or more of the course's videos and join them in the Studio (course_merge_page.dart);
   /// null hides it (its kill switch `materials.merge`, or a course without two classes' worth of videos to pick).
   final VoidCallback? onMerge;
+
+  /// «فيديوهات مُشاركة» (D-2332): the course's guest share links, beside Merge; null hides it (kill switch
+  /// `materials.shared_videos`). No request until it is opened.
+  final VoidCallback? onShared;
 
   /// "Meet now" is creating its meeting.
   final bool starting;
@@ -112,18 +117,37 @@ class CtSessionsCard extends StatelessWidget {
                 size: AppButtonSize.sm,
                 onPressed: onMerge,
               );
+        final shared = onShared == null
+            ? null
+            : AppButton.secondary(
+                key: const ValueKey('course_sessions.shared_videos'),
+                label: 'sessions.shared_videos'.tr,
+                icon: Icons.link_rounded,
+                size: AppButtonSize.sm,
+                onPressed: onShared,
+              );
         final add = onAdd == null
             ? null
             : AppButton.primary(label: _t('حصة جديدة', 'New class'), icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: onAdd);
-        final head = Row(children: [
-          Expanded(child: title),
-          if (wide) ...[
-            if (meet != null) ...[const SizedBox(width: AppSpace.xs), meet],
-            if (repeat != null) ...[const SizedBox(width: AppSpace.xs), repeat],
-            if (merge != null) ...[const SizedBox(width: AppSpace.xs), merge],
-          ],
-          if (add != null && !tight) ...[const SizedBox(width: AppSpace.xs), add],
-        ]);
+        // wide: the buttons wrap at the end instead of overflowing (five of them with large text at 1400)
+        final head = wide
+            ? Row(children: [
+                ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * 0.4), child: title),
+                const SizedBox(width: AppSpace.xs),
+                Expanded(
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpace.xs,
+                    runSpacing: AppSpace.xxs,
+                    children: [?meet, ?repeat, ?merge, ?shared, ?add],
+                  ),
+                ),
+              ])
+            : Row(children: [
+                Expanded(child: title),
+                if (add != null && !tight) ...[const SizedBox(width: AppSpace.xs), add],
+              ]);
         final tabs = filter == null
             ? null
             : AppTabs(
@@ -145,9 +169,9 @@ class CtSessionsCard extends StatelessWidget {
             : null;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           head,
-          if (!wide && (meet != null || repeat != null || merge != null || (tight && add != null))) ...[
+          if (!wide && (meet != null || repeat != null || merge != null || shared != null || (tight && add != null))) ...[
             const SizedBox(height: AppSpace.sm),
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [if (tight) ?add, ?meet, ?repeat, ?merge]),
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [if (tight) ?add, ?meet, ?repeat, ?merge, ?shared]),
           ],
           if (tabs != null || hint != null) ...[
             const SizedBox(height: AppSpace.sm),

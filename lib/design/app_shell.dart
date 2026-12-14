@@ -110,7 +110,13 @@ import 'package:flutter_education_app/features/calendar/calendar_meeting.dart' s
 import 'home_kit.dart' show homeGreetingKey, homeNow;
 import 'quick_meeting_entry.dart' show QuickMeetingIcon;
 import 'kit_line_icons.dart';
-import 'context_switcher.dart' show contextSwitchVisible, showContextSwitcherSheet;
+import 'context_switcher.dart' show contextSwitchVisible, leaveToPersonal, pendingElsewhere, showContextSwitcherSheet, spaceInMenu;
+import 'app_badges.dart' show AppCountBadge;
+import 'app_icons.dart' show DirIcons;
+import '../core/personal_access.dart' show PersonalAccess;
+import '../features/admin/admin_common.dart' show asMap;
+import '../features/org/org_common.dart' show orgTypeIcons;
+import '../features/org/org_ui.dart' show orgNameOf;
 import 'app_names.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1448,33 +1454,56 @@ class _ShellAvatar extends StatelessWidget {
 void _openAccount(BuildContext context) =>
     AppShellNav.navigatorFor(context).push(MaterialPageRoute(builder: (_) => EditAccountScreen()));
 
-/// The avatar as a button: a 48 px target around it.
-class _AvatarButton extends StatelessWidget {
-  const _AvatarButton({required this.user, required this.size});
-
-  final UserModel user;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: user.name,
-        excludeSemantics: true,
-        child: Material(
-          type: MaterialType.transparency,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: const ValueKey('app.shell.avatar'),
-            customBorder: const CircleBorder(),
-            onTap: () => _openAccount(context),
-            child: SizedBox.square(
-              dimension: AppTouch.min,
-              child: Center(child: _ShellAvatar(user: user, size: size)),
-            ),
-          ),
+/// «مساحتك» in every avatar menu (D-2324): ONE two-line entry (the space's name, then "Personal" or the organization,
+/// the count waiting elsewhere as a badge) and, inside an organization, the way back to the personal account. With
+/// `shell.space_in_menu` off it is today's plain entry (the home pills are back then). [prefix] keys the entries.
+List<Widget> _spaceEntries(BuildContext context, String prefix) {
+  final mode = AppModeController.instance;
+  if (GuestState.active || !contextSwitchVisible(mode)) return const [];
+  final c = context.colors;
+  if (!spaceInMenu) {
+    return [
+      MenuItemButton(
+        key: ValueKey('$prefix.context'),
+        leadingIcon: Icon(Icons.swap_horiz_rounded, size: AppIconSize.md, color: c.textMedium),
+        onPressed: () => showContextSwitcherSheet(context),
+        child: Text('ctx_switch_title'.tr, style: AppType.row(context).copyWith(color: c.textDark)),
+      ),
+    ];
+  }
+  final inOrg = mode.isOrg;
+  final org = asMap(mode.current?['organization']);
+  final pending = pendingElsewhere(mode);
+  return [
+    MenuItemButton(
+      key: ValueKey('$prefix.context'),
+      leadingIcon: Icon(
+          inOrg ? (orgTypeIcons[org['type']] ?? Icons.account_balance_rounded) : Icons.person_rounded,
+          size: AppIconSize.md,
+          color: c.textMedium),
+      trailingIcon: pending > 0 ? AppCountBadge(count: pending) : null,
+      onPressed: () => showContextSwitcherSheet(context),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppSpace.xxl * 5),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('ctx_personal_space'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
+            Text(inOrg ? orgNameOf(org) : 'ctx_personal'.tr,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+          ],
         ),
-      );
+      ),
+    ),
+    if (inOrg && PersonalAccess.enabled)
+      MenuItemButton(
+        key: ValueKey('$prefix.exit'),
+        leadingIcon: Icon(DirIcons.logout, size: AppIconSize.md, color: c.textMedium, textDirection: TextDirection.ltr),
+        onPressed: () => leaveToPersonal(context),
+        child: Text('ctx_exit'.tr, style: AppType.row(context).copyWith(color: c.textDark)),
+      ),
+  ];
 }
 
 /// The signed-in person at the foot of the sidebar (the reference's `.k-me`): avatar, name and role in a soft glass
@@ -1495,14 +1524,17 @@ class _SidebarUser extends StatelessWidget {
           onPressed: onTap,
           child: Text(label, style: AppType.row(context).copyWith(color: c.textDark)),
         );
-    return MenuAnchor(
+    return ListenableBuilder(
+      listenable: AppModeController.instance,
+      builder: (context, _) => MenuAnchor(
       menuChildren: [
         entry('account', Icons.person_outline_rounded, 'my_profile'.tr, () => _openAccount(context)),
+        ..._spaceEntries(context, 'app.shell.user'),
         if (onCustomize != null) entry('customize', Icons.palette_outlined, 'shell_customize'.tr, onCustomize!),
         entry('fold', Icons.menu_open_rounded, 'shell_collapse'.tr, () => appSidebarCollapsed.value = true),
       ],
       builder: (context, controller, _) => _userCard(context, () => controller.isOpen ? controller.close() : controller.open()),
-    );
+    ));
   }
 
   Widget _userCard(BuildContext context, VoidCallback onTap) {
@@ -2474,17 +2506,26 @@ class _ShellMenu extends StatelessWidget {
     final nav = AppShellNav.navigatorFor(context);
     final mode = AppModeController.instance;
     final wide = !phone && MediaQuery.sizeOf(context).width >= Breakpoints.desktop;
-    final switcher = !GuestState.active && contextSwitchVisible(mode);
     Widget entry(String key, IconData icon, String label, VoidCallback onTap) => MenuItemButton(
           key: ValueKey('app.shell.menu.$key'),
           leadingIcon: Icon(icon, size: AppIconSize.md, color: c.textMedium),
           onPressed: onTap,
           child: Text(label, style: AppType.row(context).copyWith(color: c.textDark)),
         );
+    return ListenableBuilder(
+      listenable: AppModeController.instance,
+      builder: (context, _) => _menu(context, offers, entry, nav, mode, wide),
+    );
+  }
+
+  Widget _menu(BuildContext context, bool Function(_ShellTool) offers,
+      Widget Function(String, IconData, String, VoidCallback) entry, NavigatorState nav, AppModeController mode, bool wide) {
+    final c = context.colors;
     return MenuAnchor(
       alignmentOffset: const Offset(0, AppSpace.xxs),
       menuChildren: [
         entry('account', Icons.person_outline_rounded, 'my_profile'.tr, () => _openAccount(context)),
+        ..._spaceEntries(context, 'app.shell.menu'),
         if (offers(_ShellTool.meet))
           entry('meet', Icons.video_call_outlined, t('اجتماع مباشر الآن', 'Meet now'),
               () => startQuickMeeting(context, orgId: mode.isOrg ? mode.currentOrgId : null)),
@@ -2493,8 +2534,6 @@ class _ShellMenu extends StatelessWidget {
         if (offers(_ShellTool.assistant))
           entry('assistant', Icons.auto_awesome_outlined, 'assistant_entry_title'.tr, AppAssistant.openPanel),
         if (offers(_ShellTool.help)) entry('help', Icons.help_outline_rounded, 'help'.tr, () => showHelpForPage(context, helpPageId!)),
-        if (switcher)
-          entry('context', Icons.swap_horiz_rounded, 'ctx_switch_title'.tr, () => showContextSwitcherSheet(context)),
         if (onRefresh != null) entry('refresh', Icons.refresh_rounded, 'refresh'.tr, () => onRefresh!()),
         if (!phone) entry('focus', Icons.fullscreen_rounded, 'ds_focus_enter'.tr, AppFocusMode.instance.toggle),
         if (onCustomize != null) entry('customize', Icons.palette_outlined, 'shell_customize'.tr, onCustomize!),
@@ -2503,25 +2542,47 @@ class _ShellMenu extends StatelessWidget {
               (appSidebarCollapsed.value ? 'shell_expand' : 'shell_collapse').tr,
               () => appSidebarCollapsed.value = !appSidebarCollapsed.value),
       ],
-      builder: (context, controller, _) => Semantics(
-        button: true,
-        label: user.name,
-        excludeSemantics: true,
-        child: Material(
-          type: MaterialType.transparency,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: const ValueKey('app.shell.avatar'),
-            customBorder: const CircleBorder(),
-            onTap: () => controller.isOpen ? controller.close() : controller.open(),
-            child: SizedBox.square(
-              dimension: AppTouch.min,
-              child: Center(child: _ShellAvatar(user: user, size: size)),
+      builder: (context, controller, _) {
+        final waiting = spaceInMenu && !GuestState.active && contextSwitchVisible(mode) ? pendingElsewhere(mode) : 0;
+        return Semantics(
+          button: true,
+          label: waiting > 0
+              ? 'shell_space_a11y'.tr.replaceAll('{name}', user.name).replaceAll('{n}', appDigits('$waiting'))
+              : user.name,
+          excludeSemantics: true,
+          child: Material(
+            type: MaterialType.transparency,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: const ValueKey('app.shell.avatar'),
+              customBorder: const CircleBorder(),
+              onTap: () => controller.isOpen ? controller.close() : controller.open(),
+              child: SizedBox.square(
+                dimension: AppTouch.min,
+                child: Stack(alignment: Alignment.center, children: [
+                  _ShellAvatar(user: user, size: size),
+                  if (waiting > 0)
+                    PositionedDirectional(
+                      top: AppSpace.xxs,
+                      end: AppSpace.xxs,
+                      child: Container(
+                        key: const ValueKey('app.shell.avatar.dot'),
+                        width: AppSpace.sm,
+                        height: AppSpace.sm,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: c.kit.live.color,
+                          border: Border.all(color: c.cardBg, width: AppBorder.strong),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -2636,7 +2697,7 @@ class ShellHeroTools extends StatelessWidget {
             const AppFocusToggle(),
             if (user != null) ...[
               const SizedBox(width: AppSpace.xxs),
-              _AvatarButton(user: user, size: _ShellMetrics.control),
+              _ShellMenu(key: const ValueKey('app.shell.hero_menu'), user: user, size: _ShellMetrics.control, phone: true),
             ],
           ]),
         ),
@@ -2792,7 +2853,7 @@ class _RailColumn extends StatelessWidget {
           if (user != null)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpace.md),
-              child: _AvatarButton(user: user!, size: _ShellMetrics.logo),
+              child: _ShellMenu(key: const ValueKey('app.shell.rail_menu'), user: user!, size: _ShellMetrics.logo, phone: true),
             ),
         ],
       ),

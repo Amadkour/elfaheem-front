@@ -107,11 +107,16 @@ HOOKS: list[tuple[str, str, str]] = [
      "    if (paid != null) ads.reportPurchase(transactionId: 'topup-${paid.id}', value: paid.amount, currency: paid.currency);\n"),
 ]
 
+def _present(new: str, text: str) -> bool:
+    """[new] is in [text], also after flutter_native_splash re-serialised the HTML (`async` -> `async=""`)."""
+    return new in text or new.replace('<script async src', '<script async="" src') in text
+
+
 def apply_hooks(rel: str, text: str) -> str:
     """Write every hook of [rel] into [text] (LF line ends). Unknown anchors are reported by missing_hooks."""
     text = apply_landing_rules(rel, text)
     for f, old, new in HOOKS:
-        if f != rel or new in text:
+        if f != rel or _present(new, text):
             continue
         if text.count(old) == 1:
             text = text.replace(old, new)
@@ -129,7 +134,7 @@ def missing_hooks(read) -> list[str]:
     out = []
     for f, _, new in HOOKS:
         text = read(f)
-        if text is None or new not in text:
+        if text is None or not _present(new, text):
             out.append(f'{f}: Alfaheem hook missing ({new.strip()[:90]}); run py -3.12 sync/apply_identity.py')
     return out
 

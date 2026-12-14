@@ -10,6 +10,9 @@
 // events `meeting_live` / `session_live` / `calendar_updated` (no timer). Route `/meeting-links` (route registry id
 // `meetings.links`); entries: the Schedule page's header, the teacher home's header, the org dashboard's Home. Kill
 // switch `live.meeting_links`. Parts (plain values, layout-tested): meeting_links_parts.dart.
+//
+// «جدولي» holds the links now (D-2325): while `schedule.links_tab` is on, [openMeetingLinks] and the route open the
+// schedule on its Links tab (meeting_links_view.dart); this page stays as the fallback when that switch is off.
 library;
 
 import 'dart:async';
@@ -37,6 +40,7 @@ import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyA
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/courses/student/details/course_live_join.dart' show openCourseLiveRoom;
 import 'package:flutter_education_app/features/calendar/calendar_api.dart' show RemoteCalendarApi;
+import 'package:flutter_education_app/features/calendar/schedule_links.dart' show scheduleLinksOn;
 import 'package:flutter_education_app/features/calendar/calendar_meeting.dart' show openMeetingRoom, startQuickMeeting;
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_hub.dart' show CoursePageLoader;
 import 'package:flutter_education_app/features/live/meeting_links.dart';
@@ -50,7 +54,10 @@ const kMeetingLinksFeatureKey = 'live.meeting_links';
 /// The route of the page (route registry id `meetings.links`).
 const kMeetingLinksRoute = '/meeting-links';
 
-void openMeetingLinks(BuildContext context) => Navigator.of(context).pushNamed(kMeetingLinksRoute);
+/// The links: the schedule on its Links tab (D-2325), or this page while `schedule.links_tab` is off.
+void openMeetingLinks(BuildContext context) => scheduleLinksOn
+    ? Navigator.of(context).pushNamed('/calendar', arguments: const {'tab': 'links'})
+    : Navigator.of(context).pushNamed(kMeetingLinksRoute);
 
 /// The entry icon: a plain icon button for an app bar / toolbar (the Schedule page), the home header's tinted square
 /// with [chrome] (the teacher home, next to the calendar).

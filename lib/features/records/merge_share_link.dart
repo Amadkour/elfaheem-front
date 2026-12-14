@@ -56,7 +56,7 @@ String mergeLinkErrorText(Object e) {
 
 abstract class MergeShareLinkApi {
   Future<MaterialGuestLinks> list(int draftId);
-  Future<MaterialGuestLinks> create(int draftId, {int? expiresDays = kMergeLinkDefaultDays});
+  Future<MaterialGuestLinks> create(int draftId, {int? expiresDays = kMergeLinkDefaultDays, bool shareOnly = false});
   Future<MaterialGuestLinks> revoke(int draftId, int linkId);
 }
 
@@ -70,8 +70,9 @@ class RemoteMergeShareLinkApi implements MergeShareLinkApi {
   Future<MaterialGuestLinks> list(int draftId) async => MaterialGuestLinks.fromJson(asMap(await _api.get(_base(draftId))));
 
   @override
-  Future<MaterialGuestLinks> create(int draftId, {int? expiresDays = kMergeLinkDefaultDays}) async =>
-      MaterialGuestLinks.fromJson(asMap(await _api.post(_base(draftId), body: {'expires_days': expiresDays})));
+  Future<MaterialGuestLinks> create(int draftId, {int? expiresDays = kMergeLinkDefaultDays, bool shareOnly = false}) async =>
+      MaterialGuestLinks.fromJson(
+          asMap(await _api.post(_base(draftId), body: {'expires_days': expiresDays, if (shareOnly) 'share_only': true})));
 
   @override
   Future<MaterialGuestLinks> revoke(int draftId, int linkId) async =>

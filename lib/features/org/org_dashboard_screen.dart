@@ -26,6 +26,7 @@
 // any 403 org_forbidden / student_forbidden from an org call reload my access and re-derive the sections.
 library;
 
+import 'package:flutter_education_app/design/app_more_grid.dart' show moreTilesOn;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
 import 'package:flutter_education_app/design/app_responsive.dart';
@@ -206,7 +207,7 @@ class _OrgDashboardScreenState extends State<OrgDashboardScreen> {
     final people = _peopleSubs(s);
     final academics = _academicSubs(s, staffRole);
     final services = _serviceSubs(s);
-    final settingsTitle = compact ? t('المزيد', 'More') : t('الإعدادات', 'Settings');
+    final settingsTitle = compact || moreTilesOn ? t('المزيد', 'More') : t('الإعدادات', 'Settings');
     final oid = s.currentId;
     _tabs.sections = {'people': people, 'academics': academics, 'services': services};
     return [

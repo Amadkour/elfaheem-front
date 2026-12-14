@@ -1,13 +1,15 @@
 // lib/features/home/teacher/home_screen.dart — the INSTRUCTOR home (Track B.5).
 //
 //   teacher home v2 (the student home's reading order): the hero holds the greeting with Go live, the figures and
-//   two glass count chips (round 2, D-2320, teacher_home_peek.dart) — "Needs your attention" and "Today's schedule",
-//   each opening its side panel (a bottom sheet on phones): the to-do list (else the pending counts, else all caught
-//   up) and today's sessions (the running one first with Enter room). Kill switch `teacher_home.hero_chips`: off →
-//   round 1's two glass panels on the hero ("Your tasks" · "Today"). The body: live now · the first steps (a first visit) ·
-//   "My library", the bookcase of my courses and books (/me/home `shelf`, teacher_home_shelf.dart; the course tiles
-//   when it is absent / off) beside money · inbox · profile review · ads · organizations. The notes below are the
-//   older layout's, kept for the parts that did not move.
+//   the count chips (round 2, D-2320 / D-2323, teacher_home_peek.dart; solid pills that read as buttons) — "Needs
+//   your attention", "Today's schedule" and "Payment requests", each opening its side panel (a bottom sheet on
+//   phones): the to-do list (else the pending counts, else all caught up), today's sessions (the running one first
+//   with Enter room) and the money rows (transfer receipts to confirm, the payout on its way). Kill switch
+//   `teacher_home.hero_chips`: off → round 1's two glass panels on the hero ("Your tasks" · "Today") and the money
+//   card back in the body. The body is ONE column at every width: live now · the first steps (a first visit) · "My
+//   library", the bookcase of my courses and books (/me/home `shelf`, teacher_home_shelf.dart; the course tiles when
+//   it is absent / off) · profile review · ads · organizations. The inbox left the home (D-2323): the bell opens it
+//   and carries the unread count. The notes below are the older layout's, kept for the parts that did not move.
 //
 //   header      TeacherHomeHero: the forest greeting card (D-631) — time chip · the avatar ring (the day's sessions
 //               done) · "Good morning, name" · the day line · Go live as its ONE call to action · ContextSwitcher;
@@ -65,9 +67,6 @@ import 'package:flutter_education_app/features/home/student/models.dart' show Ap
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 import 'package:flutter_education_app/features/courses/course_scope.dart' show CourseScope;
 import 'package:flutter_education_app/features/help/help_info_button.dart';
-import 'package:flutter_education_app/features/messaging/inbox/inbox_page.dart' show kInboxFeatureKey;
-import 'package:flutter_education_app/features/messaging/inbox/unified_inbox.dart'
-    show InboxEntry, InboxEntryCard, InboxItem, InboxScreen, inboxEntryCounts, inboxEntryShown;
 import 'package:flutter_education_app/features/home/teacher/dashboard/Teacher_dashboard_provider.dart';
 import 'package:flutter_education_app/features/home/student/home_live.dart' show joinHomeLiveRoom;
 import 'package:flutter_education_app/features/home/teacher/t1_home_parts.dart';
@@ -76,7 +75,7 @@ import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appN
 import 'package:flutter_education_app/features/teachers/teacher_onboarding.dart' show TeacherHubPage;
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_screen.dart' show TeacherTransfersScreen;
 import 'package:flutter_education_app/features/live/meeting_links_page.dart' show openMeetingLinks, kMeetingLinksFeatureKey;
-import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Columns, T2Scope;
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
@@ -248,11 +247,6 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
     return t == null || _todoGone.isEmpty ? t : t.without(_todoGone);
   }
 
-  Future<void> _openInbox() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InboxScreen()));
-    if (mounted) context.read<TeacherHomeProvider>().refreshSilently();
-  }
-
   Future<void> _refresh() async {
     AppModeController.instance.refresh(); // beside the dashboard (it was asked only after it answered)
     await context.read<TeacherHomeProvider>().init();
@@ -284,7 +278,6 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
             payoutWaiting: (provider.extra?.pendingPayout ?? 0) > 0,
             todoCount: _todo(provider)?.totalCount,
             todoHigh: _todo(provider)?.highCount ?? 0,
-            inboxWaiting: (provider.extra?.inboxPreview ?? const []).any((x) => '${x['segment'] ?? 'todo'}' == 'todo'),
             loaded: provider.loaded,
             orgTodo: _orgTodo(),
           );
@@ -310,19 +303,18 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
               secondary: AppConfig.disableList.contains(kMeetingLinksFeatureKey)
                   ? null
                   : T1GlassButton(icon: Icons.videocam_outlined, label: t('روابط الاجتماعات', 'Meeting links'), onTap: () => openMeetingLinks(context)),
-              // the top bar carries these on desktop / tablet: drawn here on phones only (M7); while the inbox entry
-              // is on the page it carries the count (to-dos + unread), so the bell stays plain
-              // (v7 shell) one set for every teacher phone header: meet, calendar, messages, the bell, the avatar menu
-              // (help, refresh, the switcher inside it); the inbox entry on the page carries the to-dos, so the bell
-              // counts the unread only while it is there
+              // the top bar carries these on desktop / tablet: drawn here on phones only (M7). (v7 shell) one set
+              // for every teacher phone header: meet, calendar, messages, the bell, the avatar menu (help, refresh,
+              // the switcher inside it). The inbox has no entry on the page (D-2323): the bell opens it and always
+              // carries the unread count
               shellActions: [
                 ShellPhoneTools(
                   helpPageId: 'home.teacher',
                   onRefresh: provider.refreshSilently,
-                  unread: provider.extra != null && !isOrg && !AppConfig.disableList.contains(kInboxFeatureKey) ? 0 : unread,
+                  unread: unread,
                 ),
               ],
-              switcher: const ContextSwitcher(),
+              switcher: homeContextSwitcher(),
               switcherOnPhone: isOrg, // Individual mode: under the hero's chips (TeacherHomeBody.switcher)
               // Go live is the hero's one call to action (the live red; "Back to the live" while a room of mine runs)
               goLive: quickLive
@@ -397,13 +389,12 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
                         onOpenCourseId: _openCourseId,
                         onNewCourse: _newCourse,
                         onOpenEarnings: _openEarnings,
-                        onOpenInbox: _openInbox,
                         onOpenTransfers: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TeacherTransfersScreen())),
                         onOpenMeetings: AppConfig.disableList.contains(kMeetingLinksFeatureKey) ? null : () => openMeetingLinks(context),
                         onSetupProfile: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TeacherHubPage())),
                         onOpenApplication: (x) => openHomeApplication(context, x, onClosed: provider.init),
                         greeting: greeting,
-                        switcher: const ContextSwitcher(),
+                        switcher: homeContextSwitcher(),
                         onOpenBook: (id) => Navigator.of(context).push(MaterialPageRoute<void>(
                             settings: RouteSettings(name: '/store/$id'), builder: (_) => StoreItemPage(itemId: id))),
                         onOpenStore: AppConfig.disableList.contains(kStoreManageFeatureKey)
@@ -431,9 +422,9 @@ int _orgTodo() {
 
 /// The greeting's one line: today's sessions, what is live (or the next start), the counts that wait — the same
 /// counts the page's pills show ([orgTodo]: the open organization's on an older server without /me/home, M6), never
-/// "nothing waiting" next to them. [inboxWaiting]: the inbox preview lists a to-do (it has no pill of its own).
+/// "nothing waiting" next to them.
 String teacherDaySummary(List<ScheduleSession> schedule, Map<String, int> pending, int liveMeetings,
-    {bool payoutWaiting = false, int orgTodo = 0, bool inboxWaiting = false, int? todoCount}) {
+    {bool payoutWaiting = false, int orgTodo = 0, int? todoCount}) {
   final today = [...schedule.where((s) => s.isToday)]..sort((a, b) => a.startMin.compareTo(b.startMin));
   final live = schedule.where((s) => s.isOngoing || s.isLive).length + liveMeetings;
   final now = DateTime.now().toUtc();
@@ -444,7 +435,7 @@ String teacherDaySummary(List<ScheduleSession> schedule, Map<String, int> pendin
     live: live,
     // D-1100: the queue card's own count when the automatic to-do list is on (every count once, the same number)
     todo: todoCount ?? p('attendance_missing') + p('grading') + p('materials_missing') + p('enrollment_requests') + orgTodo,
-    othersWaiting: payoutWaiting || inboxWaiting,
+    othersWaiting: payoutWaiting,
     nextAt: next == null ? null : AppTime.time(teacherSessionUtc(next, next.startTime)),
   );
 }
@@ -693,14 +684,13 @@ TeacherHeroLine teacherHeroLine({
   bool payoutWaiting = false,
   int? todoCount,
   int todoHigh = 0,
-  bool inboxWaiting = false,
   bool loaded = true,
   int orgTodo = 0,
 }) {
   // Tea1Home: the line names the to-dos ("4 tasks wait for you, 2 of them urgent.") when the list is on
   final tasks = (todoCount ?? 0) > 0 ? teacherTasksLine(todoCount!, todoHigh) : null;
   final summary = loaded
-      ? tasks ?? teacherDaySummary(schedule, pending, liveMeetings, payoutWaiting: payoutWaiting, orgTodo: orgTodo, todoCount: todoCount, inboxWaiting: inboxWaiting)
+      ? tasks ?? teacherDaySummary(schedule, pending, liveMeetings, payoutWaiting: payoutWaiting, orgTodo: orgTodo, todoCount: todoCount)
       : null;
   if (!loaded) return TeacherHeroLine(title: HomeHeader.greetingLine(name));
   final today = teacherTodaySessions(schedule);
@@ -721,7 +711,7 @@ TeacherHeroLine teacherHeroLine({
   }
   if (courses.isEmpty) return TeacherHeroLine(title: _firstHeadline(), subtitle: 't1_hm_h_first_sub'.tr, first: true);
   final waiting = todoCount ?? pending.values.fold<int>(0, (a, b) => a + b);
-  if (today.isEmpty && liveMeetings == 0 && waiting == 0 && !inboxWaiting) {
+  if (today.isEmpty && liveMeetings == 0 && waiting == 0) {
     final coming = [...schedule.where((s) => !s.isToday)]..sort((a, b) => teacherSessionUtc(a, a.startTime).compareTo(teacherSessionUtc(b, b.startTime)));
     final at = coming.isEmpty ? null : teacherSessionUtc(coming.first, coming.first.startTime);
     return TeacherHeroLine(
@@ -766,7 +756,6 @@ class TeacherHomeBody extends StatelessWidget {
     this.staleError,
     this.onRetry,
     this.onOpenEarnings,
-    this.onOpenInbox,
     this.onOpenTransfers,
     this.onOpenMeetings,
     this.onSetupProfile,
@@ -829,7 +818,6 @@ class TeacherHomeBody extends StatelessWidget {
   final ValueChanged<int> onOpenCourseId;
   final VoidCallback onNewCourse;
   final VoidCallback? onOpenEarnings;
-  final VoidCallback? onOpenInbox;
 
   /// The hero's quick-access chips: the bank-transfer requests and the meeting links (null = no chip).
   final VoidCallback? onOpenTransfers, onOpenMeetings;
@@ -840,7 +828,7 @@ class TeacherHomeBody extends StatelessWidget {
   /// A case of "Your application" (from [extra]'s `onboarding`) → its applicant page (D-1210).
   final ValueChanged<MeOnboardingItem>? onOpenApplication;
 
-  /// Ads / organizations / the self-fetching inbox entry (network widgets) — off in layout tests.
+  /// Ads / organizations (network widgets) — off in layout tests.
   final bool showFeeds;
 
   /// "Enter room" on the session that runs now; null = the pre-join page (openTeacherPreJoin).
@@ -882,14 +870,9 @@ class TeacherHomeBody extends StatelessWidget {
     final payout = extra?.pendingPayout;
     final hasPayout = payout != null && payout > 0;
     final needs = p('attendance_missing') + p('grading') + p('materials_missing') + p('enrollment_requests') + (hasPayout ? 1 : 0);
-    final inboxCounts = inboxEntryCounts(
-      [for (final raw in extra?.inboxPreview ?? const <Map<String, dynamic>>[]) InboxItem(raw)],
-      counts: extra?.inboxCounts ?? const {},
-      now: now,
-    );
-    // ── v7 (Tea1Home): the hero (head · four figures · quick chips) · live now · [the tasks card · my courses · the
-    //    ads | today's classes · the inbox · money]. Every count is drawn once: the tasks card carries the to-do
-    //    counts, the hero the figures, Today the day.
+    // ── v7 (Tea1Home): the hero (head · four figures · count chips) · live now · the library · the profile review ·
+    //    the ads, one column (D-2323). Every count is drawn once: the chips carry the to-dos, the day and the
+    //    transfers, the hero the figures.
     final s = stats;
     final published = courses.where((x) => x.isPublished).length;
     final earnings = extra?.earningsMonth;
@@ -1003,57 +986,8 @@ class TeacherHomeBody extends StatelessWidget {
       ),
     );
 
-    // ── round 2 (D-2320): the same two sets as two count chips on the hero, each opening its side panel; the panels
-    //    above stay the fallback of `teacher_home.hero_chips` switched off. Each count is drawn once, on its chip.
-    Widget heroPanels;
-    if (teacherHeroChipsOn) {
-      final live = today.where((x) => x.isOngoing || x.isLive).toList();
-      final byClock = [...live, ...today.where((x) => !live.contains(x))];
-      final todayRows = [
-        for (final x in byClock)
-          T1TodayRow(
-            start: AppTime.clockOf(teacherSessionUtc(x, x.startTime)),
-            end: AppTime.clockOf(teacherSessionUtc(x, x.endTime)),
-            title: x.courseName,
-            subtitle: x.isOngoing || x.isLive
-                ? null
-                : [AppTime.time(teacherSessionUtc(x, x.endTime)), if (x.maxStudents != null) teacherStudentsText(x.maxStudents!)].join(' · '),
-            live: x.isOngoing || x.isLive,
-            onTap: () => onOpenCourseId(x.courseId),
-            onEnter: x.isOngoing || x.isLive ? () => enterRoom(x) : null,
-            onEnterLongPress: x.isOngoing || x.isLive ? () => openTeacherGuestLink(context, x) : null,
-          ),
-      ];
-      // the needs chip leaves only with the to-do switched off and nothing pending (the key is teacher_todo_page's
-    // kTeacherTodoFeatureKey, a deferred library)
-      final needsChip = !(todoList == null && needsNoPayout == 0 && AppConfig.disableList.contains('teacher_home.todo'));
-      heroPanels = TeacherHeroPeekBar(
-        needsCount: todoList?.totalCount ?? needsNoPayout,
-        needsUrgent: (todoList?.highCount ?? 0) > 0,
-        todayCount: today.length,
-        todayLive: live.isNotEmpty,
-        onNeeds: needsChip
-            ? () => showTeacherNeedsPeek(
-                  context,
-                  todo: hasTodo ? todoList : null,
-                  needs: needRows,
-                  onOpenTodo: onOpenTodo,
-                  onTodoMenu: onTodoMenu,
-                  onSeeAll: needsSeeAll,
-                  caughtUpLine: caughtUpLine,
-                )
-            : null,
-        onToday: () => showTeacherTodayPeek(context, rows: todayRows, freeLine: freeDay, onSchedule: toSchedule),
-      );
-    } else {
-      heroPanels = StudentHeroPanels(needs: needsPanel, today: todayPanel);
-    }
-
-    // ── inbox: ONE slim entry, only while it holds something (its count is the actionable one)
-    final unread = extra?.notificationsUnread ?? 0;
-    final inboxShown = extra != null && inboxEntryShown(inboxCounts, unread: unread);
-
-    // ── money: the bank-transfer receipts to confirm and the payout on its way, each opening its page
+    // ── money: the bank-transfer receipts to confirm and the payout on its way, each opening its page — the
+    //    "Payment requests" chip's panel (D-2323), the money card in the body with the chips switched off
     final transfers = extra?.transfers;
     final moneyRows = [
       if (onOpenTransfers != null && !firstTime)
@@ -1084,6 +1018,55 @@ class TeacherHomeBody extends StatelessWidget {
           onTap: onOpenEarnings,
         ),
     ];
+
+    // ── round 2 (D-2320): the same two sets as two count chips on the hero, each opening its side panel, and the
+    //    money rows as the third (D-2323); the panels above (and the money card in the body) stay the fallback of
+    //    `teacher_home.hero_chips` switched off. Each count is drawn once, on its chip.
+    Widget heroPanels;
+    if (teacherHeroChipsOn) {
+      final live = today.where((x) => x.isOngoing || x.isLive).toList();
+      final byClock = [...live, ...today.where((x) => !live.contains(x))];
+      final todayRows = [
+        for (final x in byClock)
+          T1TodayRow(
+            start: AppTime.clockOf(teacherSessionUtc(x, x.startTime)),
+            end: AppTime.clockOf(teacherSessionUtc(x, x.endTime)),
+            title: x.courseName,
+            subtitle: x.isOngoing || x.isLive
+                ? null
+                : [AppTime.time(teacherSessionUtc(x, x.endTime)), if (x.maxStudents != null) teacherStudentsText(x.maxStudents!)].join(' · '),
+            live: x.isOngoing || x.isLive,
+            onTap: () => onOpenCourseId(x.courseId),
+            onEnter: x.isOngoing || x.isLive ? () => enterRoom(x) : null,
+            onEnterLongPress: x.isOngoing || x.isLive ? () => openTeacherGuestLink(context, x) : null,
+          ),
+      ];
+      // the needs chip leaves only with the to-do switched off and nothing pending (the key is teacher_todo_page's
+    // kTeacherTodoFeatureKey, a deferred library)
+      final needsChip = !(todoList == null && needsNoPayout == 0 && AppConfig.disableList.contains('teacher_home.todo'));
+      heroPanels = TeacherHeroPeekBar(
+        needsCount: todoList?.totalCount ?? needsNoPayout,
+        needsUrgent: (todoList?.highCount ?? 0) > 0,
+        todayCount: today.length,
+        todayLive: live.isNotEmpty,
+        moneyCount: transfers?.count ?? 0,
+        onMoney: moneyRows.isEmpty ? null : () => showTeacherMoneyPeek(context, rows: moneyRows, onEarnings: hasPayout ? onOpenEarnings : null),
+        onNeeds: needsChip
+            ? () => showTeacherNeedsPeek(
+                  context,
+                  todo: hasTodo ? todoList : null,
+                  needs: needRows,
+                  onOpenTodo: onOpenTodo,
+                  onTodoMenu: onTodoMenu,
+                  onSeeAll: needsSeeAll,
+                  caughtUpLine: caughtUpLine,
+                )
+            : null,
+        onToday: () => showTeacherTodayPeek(context, rows: todayRows, freeLine: freeDay, onSchedule: toSchedule),
+      );
+    } else {
+      heroPanels = StudentHeroPanels(needs: needsPanel, today: todayPanel);
+    }
 
     // ── my courses: the ones that matter as course tiles (a sideways row on phones), "Published: n" in the head
     final focus = teacherCourseFocus(courses);
@@ -1167,7 +1150,8 @@ class TeacherHomeBody extends StatelessWidget {
 
     // "My library": the bookcase of my courses and books (the /me/home `shelf`); the course tiles stay the answer of an
     // older server, an empty shelf (the first course card) and `teacher_home.library` switched off
-    final money = moneyRows.isEmpty ? null : T1MoneyCard(rows: moneyRows, onEarnings: onOpenEarnings);
+    // the money card only with the hero chips switched off (on, it is the "Payment requests" chip's panel)
+    final money = moneyRows.isEmpty || teacherHeroChipsOn ? null : T1MoneyCard(rows: moneyRows, onEarnings: onOpenEarnings);
     final shelf = extra?.shelf;
     final Widget library = shelf != null && !shelf.isEmpty && !AppConfig.disableList.contains(kTeacherLibraryFeatureKey)
         ? ParentComponent(
@@ -1183,18 +1167,13 @@ class TeacherHomeBody extends StatelessWidget {
           )
         : coursesCard;
 
-    // the bookcase beside money · the inbox · the profile review on a wide window (a case as wide as the page leaves
-    // its books in one corner), one under the other on a phone
-    final side = <Widget>[
-      ?money,
-      if (inboxShown) InboxEntry(counts: inboxCounts, unread: unread, onTap: onOpenInbox, padding: EdgeInsets.zero),
-      if (extra == null && showFeeds) const InboxEntryCard(padding: EdgeInsets.zero),
-      if (extra?.review case final TeacherProfileReview r) T1ProfileReviewCard(rejected: r.rejected, progress: r.progress, onOpen: onSetupProfile),
-    ];
+    // ONE column at every width (D-2323): the bookcase, then (chips off) the money card, then the profile review
     final gap = wide ? AppSpace.lg : AppSpace.md;
     final blocks = <Widget>[
       ?firstSteps,
-      T2Columns(from: 900, startFlex: 3, endFlex: 2, start: [HomeEntrance(index: 2, child: library)], end: side),
+      HomeEntrance(index: 2, child: library),
+      ?money,
+      if (extra?.review case final TeacherProfileReview r) T1ProfileReviewCard(rejected: r.rejected, progress: r.progress, onOpen: onSetupProfile),
       if (showFeeds) const HomeAdsSlider(padding: EdgeInsets.zero),
     ];
 

@@ -28,6 +28,8 @@ import 'package:flutter_education_app/features/home/teacher/teacher_models.dart'
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show kRecurringFeatureKey;
 import 'package:flutter_education_app/features/records/course_merge_api.dart' show courseMergeOn;
 import 'package:flutter_education_app/features/records/course_merge_page.dart' show openCourseMerge;
+import 'package:flutter_education_app/features/courses/shared_videos/shared_videos_api.dart' show sharedVideosOn;
+import 'package:flutter_education_app/features/courses/shared_videos/shared_videos_page.dart' show openSharedVideos;
 
 /// "Merge videos" (kill switch materials.merge): the pick, the Studio, the save; a video saved in the course is a new
 /// material, so the classes load again. [sessionId] (a class's ⋮ "Merge this class's videos"): that class's videos
@@ -66,6 +68,12 @@ class _TeacherSessionsBodyState extends State<TeacherSessionsBody> {
   bool _starting = false;
 
   Future<void> _merge(TeacherCourseScreenProvider provider) => mergeCourseVideos(context, provider);
+
+  void _shared(TeacherCourseScreenProvider provider) {
+    final c = provider.course;
+    final ar = AppConfig.lang == 'ar';
+    openSharedVideos(context, courseId: c.id, courseName: (ar ? c.titleAr : c.titleEn) ?? c.titleEn ?? c.titleAr ?? '');
+  }
 
   Future<void> _repeat(TeacherCourse course) async {
     final ar = AppConfig.lang == 'ar';
@@ -158,6 +166,8 @@ class _TeacherSessionsBodyState extends State<TeacherSessionsBody> {
             onMeetNow: AppConfig.disableList.contains(kQuickMeetingFeatureKey) ? null : () => _meetNow(provider.course),
             onRepeating: AppConfig.disableList.contains(kRecurringFeatureKey) ? null : () => _repeat(provider.course),
             onMerge: courseMergeOn && sessions.isNotEmpty ? () => _merge(provider) : null,
+            // «فيديوهات مُشاركة» (G4, kill switch materials.shared_videos): beside Merge; no request until opened
+            onShared: sharedVideosOn ? () => _shared(provider) : null,
             filter: provider.hasSections ? provider.trackFilter : null,
             lectures: lectures,
             sections: sessions.length - lectures,

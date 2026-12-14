@@ -128,6 +128,38 @@ void main() {
     if (sp.existsSync()) translation.addAll(jsonDecode(sp.readAsStringSync()) as Map<String, dynamic>);
     final p5s = File('docs/v11-home/strings/new_p5s.json');
     if (p5s.existsSync()) translation.addAll(jsonDecode(p5s.readAsStringSync()) as Map<String, dynamic>);
+    // round 3's strings (D-2325), not yet folded into translation.json
+    for (final f in ['docs/teacher-home/strings/C1.json', 'docs/teacher-home/strings/C2.json']) {
+      if (File(f).existsSync()) translation.addAll(jsonDecode(File(f).readAsStringSync()) as Map<String, dynamic>);
+    }
+  });
+
+  // «جدولي» · «روابطي» (D-2325): the list with the rows' link buttons, then the links inside the page
+  testWidgets('schedule with links', (tester) async {
+    for (final (name, links) in [('sc_schedule_tabs_list', false), ('sc_schedule_tabs_links', true)]) {
+      await kitRender(
+        tester,
+        name,
+        () => SchedulePage(
+          key: UniqueKey(),
+          api: const _CalApi(),
+          store: CalendarStore(),
+          now: _now,
+          liveKeys: const {'session:2'},
+          weeklyGet: _weekly,
+          role: 'student',
+          initialView: CalView.agenda,
+          asTab: true,
+          initialLinks: links,
+          linksApi: const _LinksApi(),
+          linksPlan: () async => LivePlan.fromJson(const {'active': false, 'price_points': 100, 'days': 30, 'free_minutes': 15, 'balance': 40, 'daily_free_minutes': 60, 'daily_free_left': 25}),
+        ),
+        storage: storage,
+        modes: const [false],
+        langs: const ['ar'],
+        grow: false,
+      );
+    }
   });
 
   testWidgets('schedule', (tester) async {

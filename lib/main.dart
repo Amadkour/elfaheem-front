@@ -904,8 +904,9 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
         if (onbOrg != null && onbCase != null) return _fade(_Guard(child: OrgsGate(child: deferredOnbCasePage(orgId: onbOrg, caseId: onbCase))), settings);
       case 'org.memberships':
         return _fade(_Guard(child: OrgsGate(child: deferredOrgMemberships())), settings);
-      case 'meetings.links': // every meeting / live session link (D-307)
-        return _fade(_Guard(child: deferredMeetingLinksPage()), settings);
+      case 'meetings.links': // every meeting / live session link (D-307): the schedule on its Links tab (D-2325)
+        final linksInSchedule = !AppConfig.disableList.contains('schedule.links_tab') && !AppConfig.disableList.contains('live.meeting_links');
+        return _fade(_Guard(child: linksInSchedule ? deferredCalendarScreen() : deferredMeetingLinksPage()), settings);
       case 'store.library': // the store's My Library by URL / a reload (D-1339)
         return _fade(const _Guard(child: StoreLibraryPage()), settings);
       case 'store.item': // a store item by URL / a reload / a shared link (D-1339)
@@ -1082,7 +1083,8 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
         return _fade(_Guard(child: deferredChatBlocks()), settings);
       case '/chat/reports':
         return _fade(_Guard(child: deferredChatReports()), settings);
-      case '/calendar': // arguments: a meeting id (int, notification tap) or {org_id?, dept_id?, meeting_id?}
+      case '/calendar': // arguments: a meeting id (int, notification tap) or {org_id?, dept_id?, meeting_id?, tab?: 'links'}
+        // ('links': SchedulePage reads it from the route's settings and opens on its Links tab, D-2325)
         final a = settings.arguments;
         final m = a is Map ? a : const {};
         return _fade(

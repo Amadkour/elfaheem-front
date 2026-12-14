@@ -117,6 +117,7 @@ void main() {
                 _row(Icons.info_outline_rounded, 'عن التطبيق', 'About'),
               ]),
             ],
+            exitBox: AppMoreBox(id: 'logout', key: const ValueKey('profile.logout'), icon: Icons.logout_rounded, title: sdT('تسجيل الخروج', 'Sign out'), meta: sdT('الخروج من حسابك على هذا الجهاز', 'Sign out of your account on this device'), danger: true, onTap: () {}),
             exits: [
               AppButton.secondary(label: sdT('تسجيل الخروج', 'Sign out'), icon: Icons.logout_rounded, size: AppButtonSize.sm, onPressed: () {}),
               AppButton.danger(label: sdT('حذف الحساب', 'Delete account'), size: AppButtonSize.sm, dangerOutline: true, onPressed: () {}),

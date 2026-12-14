@@ -21,6 +21,7 @@ import 'package:flutter_education_app/design/app_image_cropper.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
     show AppSettingsGroup, AppSettingsPage, AppSettingsTile, AppVersionLine, appRoleLabel;
 import 'package:flutter_education_app/design/app_settings_drill.dart';
+import 'package:flutter_education_app/design/app_more_grid.dart' show moreTilesOn;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/context_switcher.dart' show showContextSwitcherSheet;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
@@ -84,10 +85,13 @@ class _OrgSettingsPageState extends State<OrgSettingsPage> {
     final showExams = s.currentId != null && (s.isOrgAdmin || s.can('exams', 'view') || examHubTeachingRole(s.memberRole));
     // D-1180: the same groups as the workspace's Organization and Profile tabs (org_settings_groups.dart) — the
     // organization first, then me — so the kill switch's fallback holds exactly the same rows.
+    // D-2326: the grid has Sign out as its last box; leave / close the organization sit at the end of a category page
+    final boxes = moreTilesOn;
     final page = AppSettingsPage(
       gutter: AppSpace.md,
       searchThreshold: 40,
       drill: true,
+      exitBox: boxes ? orgLogoutBox(context) : null,
       header: OrgProfileCard(
           name: p.name,
           role: p.role,
@@ -117,9 +121,10 @@ class _OrgSettingsPageState extends State<OrgSettingsPage> {
                 label: t('تعديل بيانات المؤسسة', 'Edit organization'),
                 subtitle: t('الاسم والشعار وبيانات التواصل', 'Name, logo and contact details'),
                 onTap: () => showOrgForm(context, edit: s.current)),
+            if (boxes) ...orgDangerGroup(context, s).children,
           ]),
         ...orgGroupsWithIds(orgOrganizationGroups(context, s)),
-        AppSettingsGroup(id: 'account', section: 1, title: t('الحساب', 'Account'), icon: Icons.person_rounded, children: orgAccountRows(context, s)),
+        AppSettingsGroup(id: 'account', section: 1, title: t('الحساب', 'Account'), icon: Icons.person_rounded, children: [...orgAccountRows(context, s), if (boxes && s.current != null && !s.isOrgAdmin) orgLeaveTile(context, s)]),
         AppSettingsGroup(
           id: 'prefs',
           section: 1,
@@ -134,8 +139,8 @@ class _OrgSettingsPageState extends State<OrgSettingsPage> {
       ],
       footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         orgSecurityGroup(),
-        if (s.current != null && s.isOrgAdmin) const OrgDangerFold(),
-        orgExitGroup(context, s),
+        if (!boxes && s.current != null && s.isOrgAdmin) const OrgDangerFold(),
+        if (!boxes) orgExitGroup(context, s),
         const SizedBox(height: AppSpace.md),
         const AppVersionLine(),
       ]),

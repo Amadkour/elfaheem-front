@@ -54,6 +54,7 @@ import 'kit_line_icons.dart';
 import 'app_responsive.dart';
 import 'app_tokens.dart';
 import 'app_settings_drill.dart';
+import 'app_more_grid.dart' show AppMoreBox, moreTilesOn;
 import 'app_names.dart';
 
 /// A row the settings search can read.
@@ -659,12 +660,22 @@ class AppSettingsPage extends StatefulWidget {
     this.bleedHeader,
     this.searchOnHero = false,
     this.drill = false,
+    this.leadBoxes = const [],
+    this.exitBox,
   });
 
   /// Drill-down mode: the body is a list of category rows (groups with an [AppSettingsGroup.id]); each opens its rows
-  /// on its own page. A search shows today's flat rows. Danger groups stay inline after the list. Fewer than three
-  /// categories stay flat.
+  /// on its own page. While `moreTilesOn` (D-2326) the list is ONE grid of boxes: [leadBoxes], the categories,
+  /// [exitBox] last. A search shows today's flat rows. Danger groups stay inline after the list (not while the grid
+  /// has an [exitBox]). Fewer than three categories stay flat.
   final bool drill;
+
+  /// D-2326, drill mode while `moreTilesOn`: the role's shortcut boxes ahead of the category boxes.
+  final List<AppMoreBox> leadBoxes;
+
+  /// D-2326, drill mode while `moreTilesOn`: the last box (Sign out). Given, the danger groups are not drawn inline
+  /// (the caller has moved their rows into a category).
+  final AppMoreBox? exitBox;
 
   final Widget? header;
 
@@ -792,8 +803,11 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                       AppSettingsCategoryList(
                         groups: [for (final g in groups) if (!g.danger && g.id != null) g],
                         onOpen: (g) => openSettingsCategory(context, g),
+                        lead: widget.leadBoxes,
+                        exit: widget.exitBox,
                       ),
-                      for (final g in groups) if (g.danger || g.id == null) g,
+                      for (final g in groups)
+                        if (g.danger ? !(moreTilesOn && widget.exitBox != null) : g.id == null) g,
                     ]),
                   )
                 else if (two)

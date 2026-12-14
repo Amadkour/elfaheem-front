@@ -74,9 +74,13 @@ class MaterialDraft {
     this.canPublish = false,
     this.canRestore = false,
     this.publishedAt,
+    this.shareOnly = false,
   });
 
   final RecordItem item;
+
+  /// A video only shared by link (D-2331): never listed in a class.
+  final bool shareOnly;
 
   /// draft · published
   final String state;
@@ -108,6 +112,7 @@ class MaterialDraft {
       sourceMaterialId: src > 0 ? src : null,
       canPublish: j['can_publish'] == true,
       canRestore: j['can_restore'] == true,
+      shareOnly: j['share_only'] == true,
       publishedAt: parseRecordingTime(j['published_at']),
     );
   }

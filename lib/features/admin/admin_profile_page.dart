@@ -59,7 +59,9 @@ import 'package:provider/provider.dart';
 import 'adm_kit.dart' show admRole;
 import 'admin_common.dart';
 import 'admin_mfa_page.dart' show AdminMfaPage;
-import 'admin_more_page.dart' show adminSettingsGroups;
+import 'admin_more_page.dart' show adminLogoutBox, adminSettingsGroups;
+import 'package:flutter_education_app/design/app_more_grid.dart' show moreTilesOn;
+import 'package:flutter_education_app/design/app_settings_drill.dart' show AppSettingsCategoryList, openSettingsCategory;
 import 'sup/sup_kit.dart';
 import 'sup/sup_parts_e.dart' show SupBox, SupFields, SupGlyph, SupRow, SupStatusPill;
 import 'package:flutter_education_app/core/api_error_text.dart';
@@ -357,7 +359,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
           _mfaCard(),
           _devicesCard(),
           _prefsCard(),
-          if (widget.asTab) ...adminSettingsGroups(context, account: false, prefs: false),
+          if (widget.asTab) ..._tabSettings(),
         ];
         List<Widget> spaced(List<Widget> xs) => [
               for (var i = 0; i < xs.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.md), xs[i]],
@@ -455,6 +457,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
       gap,
       Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
         AppButton.secondary(label: 'legal_group_title'.tr, size: AppButtonSize.sm, onPressed: _legal),
+        if (!moreTilesOn || !widget.asTab)
         ParentComponent(
           featureKey: 'profile.logout',
           child: AppButton.danger(
@@ -468,7 +471,7 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
         ),
       ]),
       if (widget.asTab)
-        for (final g in adminSettingsGroups(context, account: false, prefs: false)) ...[gap, g],
+        for (final g in _tabSettings()) ...[gap, g],
       SizedBox(height: AppSpace.sm, child: ColoredBox(color: c.cardBg.withValues(alpha: 0))),
     ]);
   }
@@ -716,6 +719,18 @@ class _AdminProfilePageState extends State<AdminProfilePage> {
       ]),
     );
     if (privacy != null && mounted) await openLegalPage(context, privacy: privacy);
+  }
+
+  /// The account tab's other settings: inline cards, or (D-2326) ONE grid of category boxes with Sign out last.
+  List<Widget> _tabSettings() {
+    if (!moreTilesOn) return adminSettingsGroups(context, account: false, prefs: false);
+    return [
+      AppSettingsCategoryList(
+        groups: [for (final g in adminSettingsGroups(context, account: false, prefs: false, exit: false)) if (g.id != null) g],
+        onOpen: (g) => openSettingsCategory(context, g),
+        exit: adminLogoutBox(context),
+      ),
+    ];
   }
 
   Future<void> _logout() async {

@@ -21,6 +21,7 @@ import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
     show AppAreaScope, AppHero;
 import 'package:flutter_education_app/design/app_language_switch.dart' show AppLanguageTile;
+import 'package:flutter_education_app/design/app_more_grid.dart' show AppMoreBox, moreTilesOn;
 import 'package:flutter_education_app/design/app_settings.dart';
 import 'package:flutter_education_app/design/app_settings_drill.dart';
 import 'package:flutter_education_app/design/app_switch.dart';
@@ -75,6 +76,7 @@ class _AdminMorePageState extends State<AdminMorePage> {
     final superAdmin = context.read<MyAuthProvider>().currentUser?.role == 'super-admin';
     final page = AppSettingsPage(
       drill: true,
+      exitBox: moreTilesOn ? adminLogoutBox(context) : null,
       searchHint: widget.showServices ? (superAdmin ? 'v8_more_search_super'.tr : 'v8_more_search_admin'.tr) : null,
       searchOnHero: widget.showServices,
       bleedHeader: widget.showServices ? _MoreHero(name: p.name, imageUrl: p.imageUrl) : null,
@@ -99,7 +101,7 @@ class _AdminMorePageState extends State<AdminMorePage> {
             icon: g.icon,
             children: [for (final s in g.visibleServices) adminServiceTile(s)],
           ),
-        ...adminSettingsGroups(context),
+        ...adminSettingsGroups(context, exit: !moreTilesOn),
       ],
     );
     return AppMoreCategoryHost(groups: () => page.groups, child: page);
@@ -107,7 +109,7 @@ class _AdminMorePageState extends State<AdminMorePage> {
 }
 
 /// The account's settings, privacy and sign out: one list for the More page and the account page.
-List<AppSettingsGroup> adminSettingsGroups(BuildContext context, {bool account = true, bool prefs = true}) {
+List<AppSettingsGroup> adminSettingsGroups(BuildContext context, {bool account = true, bool prefs = true, bool exit = true}) {
   final c = context.colors;
   List<Widget> prefsRows(BuildContext cx) {
     final p = cx.watch<ProfileProvider>();
@@ -187,6 +189,7 @@ List<AppSettingsGroup> adminSettingsGroups(BuildContext context, {bool account =
     legalSettingsGroup(context).copyWith(id: 'legal', section: 1, subtitle: 'more_cat_legal_sub'.tr),
 
     // ── Logout ───────────────────────────────────────────────────────
+    if (exit)
     AppSettingsGroup(
       title: 'exit'.tr,
       icon: DirIcons.exitToApp,
@@ -209,6 +212,21 @@ List<AppSettingsGroup> adminSettingsGroups(BuildContext context, {bool account =
     ),
   ];
 }
+
+/// D-2326: Sign out as the grid's last box (the key the inline row had stays on it).
+AppMoreBox adminLogoutBox(BuildContext context) => AppMoreBox(
+      id: 'logout',
+      key: const ValueKey('profile.logout'),
+      icon: DirIcons.logout,
+      title: 'logout'.tr,
+      meta: 'more_box_logout_meta'.tr,
+      danger: true,
+      featureKeys: const ['profile.logout'],
+      onTap: () async {
+        final ok = await Helpers.confirmDialog(context);
+        if (ok == true && context.mounted) await context.read<ProfileProvider>().logout(context);
+      },
+    );
 
 /// The More page's hero, edge to edge on the role's gradient: the admin's avatar, "All services" and one line.
 class _MoreHero extends StatelessWidget {

@@ -272,7 +272,6 @@ Widget _home({bool free = false}) {
             onOpenCourseId: (_) {},
             onNewCourse: () {},
             onOpenEarnings: () {},
-            onOpenInbox: () {},
             showFeeds: false,
           ),
         ]),

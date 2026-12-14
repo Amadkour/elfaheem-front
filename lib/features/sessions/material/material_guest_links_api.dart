@@ -132,18 +132,31 @@ class RemoteMaterialGuestLinksApi implements MaterialGuestLinksApi {
 }
 
 /// The guest's side: no account (auth: false), so a 401 can never send them to the login page.
-class RemoteGuestVideoApi implements GuestRecordApi {
+class RemoteGuestVideoApi extends GuestRecordApi {
   RemoteGuestVideoApi([ApiClient? api]) : _api = api ?? ApiClient();
   final ApiClient _api;
 
   static const _base = '/api/v1/public/videos';
 
+  /// The pass of a coded link (D-2333), kept in the page's memory only.
   @override
-  Future<GuestRecordCard> card(String token) async =>
-      GuestRecordCard.fromJson(asMap(await _api.get('$_base/${Uri.encodeComponent(token)}', auth: false)));
+  String? pass;
+
+  Map<String, String>? get _passHeader => pass == null ? null : {'X-Guest-Pass': pass!};
+
+  @override
+  Future<GuestRecordCard> card(String token) async => GuestRecordCard.fromJson(
+      asMap(await _api.get('$_base/${Uri.encodeComponent(token)}', auth: false, headers: _passHeader)));
 
   @override
   Future<RecordPlay> play(String token) async => RecordPlay.fromJson(
-      asMap(await _api.post('$_base/${Uri.encodeComponent(token)}/play', auth: false)),
+      asMap(await _api.post('$_base/${Uri.encodeComponent(token)}/play', auth: false, headers: _passHeader)),
       base: _api.baseUrl);
+
+  @override
+  Future<String?> unlock(String token, String code) async {
+    final r = asMap(await _api.post('$_base/${Uri.encodeComponent(token)}/unlock', body: {'code': code}, auth: false));
+    final p = '${r['pass'] ?? ''}'.trim();
+    return p.isEmpty ? null : p;
+  }
 }

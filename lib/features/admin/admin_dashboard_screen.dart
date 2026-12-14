@@ -29,6 +29,7 @@ import 'package:flutter_education_app/design/app_shell.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/courses/student/details/components/app_responsive.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppPageHeader;
+import 'package:flutter_education_app/design/app_more_grid.dart' show moreTilesOn;
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_navigator.dart';
 import 'package:flutter_education_app/design/app_keyboard.dart' show AppCommandPaletteScope;
@@ -345,16 +346,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'config',
       ),
       DashboardItem(
-        Icons.person_outline_rounded,
-        Icons.person_rounded,
+        moreTilesOn ? Icons.grid_view_outlined : Icons.person_outline_rounded,
+        moreTilesOn ? Icons.grid_view_rounded : Icons.person_rounded,
         'admin_my_account',
         null,
-        const _AdminTab(
-          titleKey: 'admin_my_account',
-          child: AdminProfilePage(asTab: true),
+        _AdminTab(
+          titleKey: moreTilesOn ? 'more' : 'admin_my_account',
+          child: const AdminProfilePage(asTab: true),
         ),
+        titleKey: moreTilesOn ? 'more' : null,
         section: 'shell_section_account',
-        glyph: 'profile',
+        glyph: moreTilesOn ? 'grid' : 'profile',
       ),
     ];
 

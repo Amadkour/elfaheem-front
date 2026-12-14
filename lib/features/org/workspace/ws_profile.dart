@@ -168,6 +168,7 @@ class _WsProfileTabState extends State<WsProfileTab> {
       gutter: AppSpace.md,
       searchThreshold: 40,
       drill: true,
+      exitBox: moreTilesOn ? orgLogoutBox(context) : null,
       header: WsProfileHeader(
         name: user?.name ?? '',
         role: s.current == null ? role : '$role · ${s.name}',
@@ -177,11 +178,14 @@ class _WsProfileTabState extends State<WsProfileTab> {
         managed: h?.managed.length ?? 0,
         memberOf: h?.memberOf.length ?? 0,
         unread: ws.alertCounts.unread,
-        // the exits sit in the card at the top (D-1190), as on the personal Profile
-        onLogout: () async {
-          final ok = await Helpers.confirmDialog(context);
-          if (ok == true && context.mounted) await context.read<ProfileProvider>().logout(context);
-        },
+        // the exits sit in the card at the top (D-1190), as on the personal Profile; with the boxes (D-2326) Sign out
+        // is the grid's last box, so the card draws none
+        onLogout: moreTilesOn
+            ? null
+            : () async {
+                final ok = await Helpers.confirmDialog(context);
+                if (ok == true && context.mounted) await context.read<ProfileProvider>().logout(context);
+              },
       ),
       groups: [
         AppSettingsGroup(id: 'account', title: t('الحساب', 'Account'), icon: Icons.person_rounded, children: [

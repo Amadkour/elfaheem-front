@@ -253,7 +253,7 @@ Widget _teacherSessions(BuildContext context) {
   return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      CtSessionsCard(count: rows.length, onAdd: () {}, child: const SizedBox.shrink()),
+      CtSessionsCard(count: rows.length, onAdd: () {}, onMerge: () {}, onShared: () {}, child: const SizedBox.shrink()),
       CourseSessionsSurface(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

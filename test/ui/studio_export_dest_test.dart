@@ -104,6 +104,7 @@ Map<String, dynamic> _linkJson(int id) => {
 class _Links implements MergeShareLinkApi {
   final rows = <Map<String, dynamic>>[];
   final made = <(int, int?)>[];
+  final shareOnlyFlags = <bool>[];
   final revoked = <int>[];
   Object? createError;
 
@@ -112,8 +113,9 @@ class _Links implements MergeShareLinkApi {
   @override
   Future<MaterialGuestLinks> list(int draftId) async => _list();
   @override
-  Future<MaterialGuestLinks> create(int draftId, {int? expiresDays = kMergeLinkDefaultDays}) async {
+  Future<MaterialGuestLinks> create(int draftId, {int? expiresDays = kMergeLinkDefaultDays, bool shareOnly = false}) async {
     if (createError != null) throw createError!;
+    shareOnlyFlags.add(shareOnly);
     made.add((draftId, expiresDays));
     final row = _linkJson(40 + made.length);
     rows.insert(0, row);
@@ -224,7 +226,16 @@ void main() {
       final s = r.dests.stateOf(9);
       expect(s.done, isTrue);
       expect(s.link, isNotNull);
-      expect(s.note, 'vmerge_link_done'.tr);
+      expect(s.note, 'sv_link_done'.tr);
+      expect(r.links.shareOnlyFlags, [true]);
+    });
+
+    testWidgets('link with the shared-videos switch off: today (not share-only, the old note)', (t) async {
+      AppConfig.disableList = ['materials.shared_videos'];
+      final r = _Rig();
+      await r.dests.run(9, StudioDest.link, title: 'Unit 1');
+      expect(r.links.shareOnlyFlags, [false]);
+      expect(r.dests.stateOf(9).note, 'vmerge_link_done'.tr);
     });
 
     testWidgets('a link on a published draft is refused in words', (t) async {

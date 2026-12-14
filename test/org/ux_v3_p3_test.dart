@@ -55,7 +55,7 @@ ApiException _personalOff() => ApiException.fromResponse(Response(
     ));
 
 Future<void> _openSheet(WidgetTester tester) async {
-  await tester.pumpWidget(_themed(const MaterialApp(home: Scaffold(body: Center(child: ContextSwitcher())))));
+  await tester.pumpWidget(_themed(const MaterialApp(home: Scaffold(body: Center(child: ContextSwitcher(keep: true))))));
   await tester.pump();
   await tester.tap(find.byKey(const ValueKey('ctx.pill')));
   await tester.pump();
@@ -140,7 +140,7 @@ void main() {
     testWidgets('personal off: no Personal, sign out instead; no exit pill', (tester) async {
       PersonalAccess.instance.bind(personalEnabled: false, role: 'student');
       AppModeController.instance.debugSet(_overview(), mode: AppMode.organization, orgId: 4);
-      await tester.pumpWidget(_themed(const MaterialApp(home: Scaffold(body: Center(child: ContextSwitcher())))));
+      await tester.pumpWidget(_themed(const MaterialApp(home: Scaffold(body: Center(child: ContextSwitcher(keep: true))))));
       await tester.pump();
       expect(find.byKey(const ValueKey('ctx.exit')), findsNothing);
       await _openSheet(tester);

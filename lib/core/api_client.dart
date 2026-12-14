@@ -642,6 +642,8 @@ class _ApiLogInterceptor extends Interceptor {
 const logSensitiveKeys = {
   'authorization',
   'x-exam-session',
+  'x-guest-pass',
+  'pass',
   'x-enc-session',
   'exam_session',
   'password',

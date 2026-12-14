@@ -139,7 +139,7 @@ class _Links implements MergeShareLinkApi {
   @override
   Future<MaterialGuestLinks> list(int draftId) async => _list();
   @override
-  Future<MaterialGuestLinks> create(int draftId, {int? expiresDays = kMergeLinkDefaultDays}) async {
+  Future<MaterialGuestLinks> create(int draftId, {int? expiresDays = kMergeLinkDefaultDays, bool shareOnly = false}) async {
     if (createError != null) throw createError!;
     made.add(expiresDays);
     final row = _linkJson(40 + made.length);
@@ -299,13 +299,21 @@ void main() {
       expect(find.textContaining('Video 2 · '), findsOneWidget);
     });
 
-    testWidgets('the Classes card with Merge videos', (t) async {
+    testWidgets('the Classes card with Merge videos and Shared videos', (t) async {
       await expectNoLayoutErrors(
           t,
           () => SingleChildScrollView(
-                child: CtSessionsCard(count: 12, onAdd: () {}, onMeetNow: () {}, onRepeating: () {}, onMerge: () {}, child: const SizedBox(height: 40)),
+                child: CtSessionsCard(
+                    count: 12, onAdd: () {}, onMeetNow: () {}, onRepeating: () {}, onMerge: () {}, onShared: () {}, child: const SizedBox(height: 40)),
               ));
       expect(find.byKey(const ValueKey('course_sessions.merge_videos')), findsNothing); // torn down
+      // «فيديوهات مُشاركة» sits in the card beside Merge (D-2332); null hides it
+      var shared = 0;
+      await t.pumpWidget(layoutHost(CtSessionsCard(count: 2, onMerge: () {}, onShared: () => shared++, child: const SizedBox()), scale: 1));
+      await t.tap(find.byKey(const ValueKey('course_sessions.shared_videos')));
+      expect(shared, 1);
+      await t.pumpWidget(layoutHost(CtSessionsCard(count: 2, onMerge: () {}, child: const SizedBox()), scale: 1));
+      expect(find.byKey(const ValueKey('course_sessions.shared_videos')), findsNothing);
     });
   });
 

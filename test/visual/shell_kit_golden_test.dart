@@ -21,6 +21,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_language_switch.dart';
+import 'package:flutter_education_app/design/app_shell.dart' show ShellHeroTools, ShellPhoneTools;
 import 'package:flutter_education_app/design/context_switcher.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/utils/top_route_observer.dart';
@@ -140,6 +141,74 @@ void main() {
       tester.view.resetDevicePixelRatio();
     }
   });
+
+  Widget menuHost({required bool wide}) {
+    final theme = ThemeConfigProvider(api: ApiClient());
+    final rtl = AppConfig.lang == 'ar';
+    return RepaintBoundary(
+      key: _shot,
+      child: MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => MyAuthProvider(storage: storage)..loadCachedUser()),
+          ChangeNotifierProvider(create: (_) => LangProvider(storage: storage)),
+        ],
+        child: ThemeConfigScope(
+          provider: theme,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: theme.materialTheme(dark: false),
+            builder: (context, w) => Directionality(textDirection: rtl ? TextDirection.rtl : TextDirection.ltr, child: w!),
+            home: Scaffold(
+              backgroundColor: theme.materialTheme(dark: false).colorScheme.surface,
+              body: Padding(
+                padding: const EdgeInsets.all(AppSpace.sm),
+                child: Align(
+                  alignment: AlignmentDirectional.topEnd,
+                  child: wide ? const SizedBox(width: 700, child: ShellHeroTools(search: false)) : const ShellPhoneTools(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('avatar menu with the space entry', (tester) async {
+    final prevLang = AppConfig.lang;
+    debugDisableShadows = false;
+    try {
+      for (final wide in const [false, true]) {
+        for (final inOrg in const [false, true]) {
+          AppConfig.lang = 'ar';
+          AppModeController.instance.debugSet({
+            'items': [
+              {'organization': _org, 'roles': ['student'], 'manage': null, 'pending': 2},
+            ],
+            'default_org_id': 4,
+            'pending_total': 2,
+          }, mode: inOrg ? AppMode.organization : AppMode.individual, orgId: inOrg ? 4 : null);
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = wide ? const Size(1360, 640) : const Size(390, 640);
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(menuHost(wide: wide));
+          await tester.pump(const Duration(milliseconds: 200));
+          await tester.tap(find.byKey(const ValueKey('app.shell.avatar')));
+          for (var i = 0; i < 4; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          expect(tester.takeException(), isNull);
+          await expectLater(find.byKey(_shot),
+              matchesGoldenFile('goldens/shell_space_menu_${wide ? 1360 : 390}_${inOrg ? 'org' : 'personal'}.png'));
+        }
+      }
+    } finally {
+      AppConfig.lang = prevLang;
+      debugDisableShadows = true;
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    }
+  });
 }
 
 class _ShellScene extends StatefulWidget {
@@ -183,9 +252,9 @@ class _HomeTab extends StatelessWidget {
         children: [
           Text(_tr('أين أنا', 'Where am I'), style: AppType.section(context)),
           AppSpace.gapSm,
-          const Align(alignment: AlignmentDirectional.centerStart, child: ContextSwitcher()),
+          const Align(alignment: AlignmentDirectional.centerStart, child: ContextSwitcher(keep: true)),
           AppSpace.gapMd,
-          const Align(alignment: AlignmentDirectional.centerStart, child: ContextSwitcher(compact: true)),
+          const Align(alignment: AlignmentDirectional.centerStart, child: ContextSwitcher(compact: true, keep: true)),
           Padding(
             padding: AppSpace.sectionHead,
             child: Text(_tr('شارات', 'Badges'), style: AppType.section(context)),

@@ -83,7 +83,8 @@ class _ParentMorePageState extends State<ParentMorePage> {
     }
     final pending = link?.pendingCount ?? 0;
     final wide = paWide(context);
-    final ride = AppHeroOverlap.defaultOverlap(context);
+    final tiles = moreTilesOn;
+    final ride = tiles ? 0.0 : AppHeroOverlap.defaultOverlap(context);
     final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
     final name = p.name.trim();
     final contact = [if (p.email.isNotEmpty) p.email, if (p.phone.isNotEmpty) p.phone];
@@ -126,6 +127,7 @@ class _ParentMorePageState extends State<ParentMorePage> {
         ]),
       ),
     );
+    if (tiles) return hero; // D-2326: the three shortcuts are the grid's filled boxes (see [_leadBoxes])
     final grape = c.kit.accent(AppAccent.grape), sky = c.kit.accent(AppAccent.sky), sun = c.kit.accent(AppAccent.sun);
     final shortcuts = <Widget>[
       _MoreShortcut(
@@ -175,6 +177,74 @@ class _ParentMorePageState extends State<ParentMorePage> {
         ),
       ),
     );
+  }
+
+  /// D-2326: link a child · book · payments as the grid's filled boxes (the old keys stay on them).
+  List<AppMoreBox> _leadBoxes(BuildContext context) {
+    ParentLinkProvider? link;
+    try {
+      link = context.watch<ParentLinkProvider>();
+    } on ProviderNotFoundException {
+      link = null;
+    }
+    final pending = link?.pendingCount ?? 0;
+    return [
+      AppMoreBox(
+        id: 'link',
+        key: const ValueKey('pa.more.link'),
+        icon: Icons.link_rounded,
+        accent: AppAccent.sky,
+        title: 'pa_link_child'.tr,
+        meta: pending > 0
+            ? countText(pending,
+                ar1: 'طلب واحد قيد المراجعة', ar2: 'طلبان قيد المراجعة', arFew: '{n} طلبات قيد المراجعة', arMany: '{n} طلبًا قيد المراجعة', en1: '1 request in review', en: '{n} requests in review')
+            : 'pa_link_sub'.tr,
+        badge: pending,
+        filled: true,
+        onTap: widget.onOpenLink,
+      ),
+      if (widget.onBook != null)
+        AppMoreBox(
+          id: 'book',
+          key: const ValueKey('pa.more.book'),
+          icon: Icons.edit_calendar_outlined,
+          accent: AppAccent.mint,
+          title: 'pa_book_for_child'.tr,
+          meta: 'pa_book_for_child_sub'.tr,
+          filled: true,
+          onTap: widget.onBook!,
+        ),
+      if (widget.onPayments != null)
+        AppMoreBox(
+          id: 'pay',
+          key: const ValueKey('pa.more.pay'),
+          icon: Icons.receipt_long_outlined,
+          accent: AppAccent.sun,
+          title: 'pa_payments'.tr,
+          meta: 'pa_payments_sub'.tr,
+          filled: true,
+          onTap: widget.onPayments!,
+        ),
+    ];
+  }
+
+  Future<void> _logout() async {
+    final ok = await Helpers.confirmDialog(context);
+    if (ok == true && mounted) await context.read<ProfileProvider>().logout(context);
+  }
+
+  Future<void> _deleteAccount() async {
+    final ok = await Helpers.confirmDialog(context, title: 'are_you_sure_to_delete_account'.tr, confirm: 'delete'.tr);
+    if (ok != true || !mounted) return;
+    final re = await askReauth(context); // current password (+ two-step code), S9
+    if (re == null || !mounted) return;
+    final p = context.read<ProfileProvider>();
+    final after = await p.deleteAccount(context, password: re.password, mfaCode: re.mfaCode);
+    if (after == null) {
+      Helpers.showMessage(p.errorMessage ?? 'generic_error'.tr, isError: true);
+      return;
+    }
+    Helpers.showMessage('your_account_will_deleted_successfully_through_14_days'.tr);
   }
 
   /// The linked children with their consent state, under the hero (null = none linked).
@@ -228,9 +298,23 @@ class _ParentMorePageState extends State<ParentMorePage> {
           ];
     }
 
+    final tiles = moreTilesOn;
     final page = AppSettingsPage(
       searchHint: 'v8_more_search_parent'.tr,
       drill: true,
+      leadBoxes: tiles ? _leadBoxes(context) : const [],
+      exitBox: tiles
+          ? AppMoreBox(
+              id: 'logout',
+              key: const ValueKey('profile.logout'),
+              icon: DirIcons.logout,
+              title: 'logout'.tr,
+              meta: 'more_box_logout_meta'.tr,
+              danger: true,
+              featureKeys: const ['profile.logout', 'profile.exit_group'],
+              onTap: _logout,
+            )
+          : null,
       bleedHeader: _bleed(context, p),
       header: _kids(context),
       groups: [
@@ -261,6 +345,16 @@ class _ParentMorePageState extends State<ParentMorePage> {
                 onTap: () => startQuickMeeting(context),
               ),
             ),
+            if (tiles)
+              AppSettingsTile(
+                key: const ValueKey('profile.delete_account'),
+                featureKey: 'profile.delete_account',
+                icon: Icons.delete_forever_rounded,
+                color: c.danger,
+                label: 'delete_account_title'.tr,
+                danger: true,
+                onTap: _deleteAccount,
+              ),
           ],
         ),
         AppSettingsGroup(
@@ -273,40 +367,16 @@ class _ParentMorePageState extends State<ParentMorePage> {
           children: settingsRows(context),
         ),
         legalSettingsGroup(context).copyWith(id: 'legal', section: 1, subtitle: 'more_cat_legal_sub'.tr), // privacy policy · terms of service (D-308)
-        AppSettingsGroup(
-          title: 'exit'.tr,
-          icon: DirIcons.exitToApp,
-          danger: true,
-          children: [
-            AppSettingsTile(
-              icon: DirIcons.logout,
-              color: c.danger,
-              label: 'logout'.tr,
-              onTap: () async {
-                final ok = await Helpers.confirmDialog(context);
-                if (ok == true && context.mounted) await context.read<ProfileProvider>().logout(context);
-              },
-            ),
-            AppSettingsTile(
-              icon: Icons.delete_forever_rounded,
-              color: c.danger,
-              label: 'delete_account_title'.tr,
-              onTap: () async {
-                final ok = await Helpers.confirmDialog(context, title: 'are_you_sure_to_delete_account'.tr, confirm: 'delete'.tr);
-                if (ok != true || !context.mounted) return;
-                final re = await askReauth(context); // current password (+ two-step code), S9
-                if (re == null || !context.mounted) return;
-                final p = context.read<ProfileProvider>();
-                final after = await p.deleteAccount(context, password: re.password, mfaCode: re.mfaCode);
-                if (after == null) {
-                  Helpers.showMessage(p.errorMessage ?? 'generic_error'.tr, isError: true);
-                  return;
-                }
-                Helpers.showMessage('your_account_will_deleted_successfully_through_14_days'.tr);
-              },
-            ),
-          ],
-        ),
+        if (!tiles)
+          AppSettingsGroup(
+            title: 'exit'.tr,
+            icon: DirIcons.exitToApp,
+            danger: true,
+            children: [
+              AppSettingsTile(icon: DirIcons.logout, color: c.danger, label: 'logout'.tr, onTap: _logout),
+              AppSettingsTile(icon: Icons.delete_forever_rounded, color: c.danger, label: 'delete_account_title'.tr, onTap: _deleteAccount),
+            ],
+          ),
       ],
     );
     return AppMoreCategoryHost(groups: () => page.groups, child: page);

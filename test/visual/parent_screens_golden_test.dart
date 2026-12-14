@@ -20,6 +20,11 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
 import 'package:flutter_education_app/design/app_shell.dart' show NotificationIcon;
 import 'package:flutter_education_app/design/calendar_entry.dart' show CalendarEntryIcon;
+import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/features/parent/pa_more_page.dart';
+import 'package:flutter_education_app/features/profile/profile_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_education_app/features/parent/parent_alerts_page.dart';
 import 'package:flutter_education_app/features/parent/parent_children_page.dart';
 import 'package:flutter_education_app/features/parent/parent_link_providers.dart';
@@ -414,6 +419,33 @@ void main() {
     final api = _api()..install();
     try {
       await _render(tester, 'parent_link', () => const _Tab(child: ParentLinkPage()));
+    } finally {
+      api.uninstall();
+    }
+  });
+
+  testWidgets('parent more', timeout: const Timeout(Duration(minutes: 40)), (tester) async {
+    final api = _api()..install();
+    try {
+      SharedPreferences.setMockInitialValues({});
+      late StorageService storage;
+      await tester.runAsync(() async {
+        storage = await StorageService.getInstance();
+        await storage.saveUser({'id': 3, 'name': 'أحمد سعد العنزي', 'gmail': 'ahmed@example.test', 'phone': '+966554127781', 'role': 'parent'});
+      });
+      final auth = MyAuthProvider(storage: storage)..loadCachedUser();
+      await _render(
+        tester,
+        'parent_more',
+        () => MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: auth),
+            ChangeNotifierProvider(create: (_) => ProfileProvider(storage: storage)),
+            ChangeNotifierProvider(create: (_) => LangProvider(storage: storage)),
+          ],
+          child: _Tab(child: ParentMorePage(onOpenLink: () {}, onBook: () {}, onPayments: () {})),
+        ),
+      );
     } finally {
       api.uninstall();
     }

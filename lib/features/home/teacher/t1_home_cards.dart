@@ -522,19 +522,17 @@ class T1ProfileReviewCard extends StatelessWidget {
 }
 
 /// "فلوسك" (Tea1Home): the head with "Earnings & payouts", then the money rows (the transfer receipts to confirm, the
-/// payout on its way).
+/// payout on its way). [bare]: the rows alone, without the card and its head (a panel that has its own title).
 class T1MoneyCard extends StatelessWidget {
-  const T1MoneyCard({super.key, required this.rows, this.onEarnings});
+  const T1MoneyCard({super.key, required this.rows, this.onEarnings, this.bare = false});
   final List<T1MoneyRow> rows;
   final VoidCallback? onEarnings;
+  final bool bare;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return T1Card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        T1CardHead(title: 't1_hm_money'.tr, link: onEarnings == null ? null : 't1_hm_earnings_link'.tr, onLink: onEarnings),
-        const SizedBox(height: AppSpace.sm),
+    final list = <Widget>[
         for (var i = 0; i < rows.length; i++) ...[
           if (i > 0) const SizedBox(height: AppSpace.xs),
           Material(
@@ -588,6 +586,13 @@ class T1MoneyCard extends StatelessWidget {
             ),
           ),
         ],
+    ];
+    if (bare) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: list);
+    return T1Card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        T1CardHead(title: 't1_hm_money'.tr, link: onEarnings == null ? null : 't1_hm_earnings_link'.tr, onLink: onEarnings),
+        const SizedBox(height: AppSpace.sm),
+        ...list,
       ]),
     );
   }

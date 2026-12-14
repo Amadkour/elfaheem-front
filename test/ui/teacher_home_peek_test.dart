@@ -9,7 +9,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/teacher_stats.dart';
 import 'package:flutter_education_app/features/home/teacher/home_screen.dart';
-import 'package:flutter_education_app/features/home/teacher/t1_home_cards.dart' show T1TodayRow;
+import 'package:flutter_education_app/features/home/teacher/t1_home_cards.dart' show T1MoneyRow, T1TodayRow;
 import 'package:flutter_education_app/features/home/teacher/teacher_home_extra.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_home_peek.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_home_shelf.dart';
@@ -81,6 +81,57 @@ void main() {
     await tester.pump();
     expect(find.byIcon(Icons.check_rounded), findsNWidgets(2));
     expect(find.text('0'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('three chips (D-2323): no overflow at 320 with text 1.3, two lines on a phone, one on a wide window', (tester) async {
+    Widget bar({int money = 3}) => Padding(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: TeacherHeroPeekBar(
+            needsCount: 1200,
+            needsUrgent: true,
+            todayCount: 3,
+            todayLive: true,
+            moneyCount: money,
+            onNeeds: () {},
+            onToday: () {},
+            onMoney: () {},
+          ),
+        );
+    await expectNoLayoutErrors(tester, () => bar());
+    await expectNoLayoutErrors(tester, () => bar(money: 0));
+    await expectNoLayoutErrors(tester, () => const Center(child: SizedBox(width: 240, child: TeacherHeroPeekBar(onNeeds: _noop, onToday: _noop, onMoney: _noop))));
+    for (final (w, lines) in const [(390.0, 2), (900.0, 1)]) {
+      await tester.pumpWidget(layoutHost(Center(child: SizedBox(width: w, child: bar()))));
+      await tester.pump();
+      double top(String k) => tester.getTopLeft(find.byKey(ValueKey('teacher_home.peek.$k'))).dy;
+      expect(top('money') > top('needs'), lines == 2, reason: '$w wide');
+      expect(top('today'), top('needs'));
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the money panel: rows, the earnings foot; a row tap closes it and calls back once', (tester) async {
+    final opened = <String>[];
+    List<T1MoneyRow> money() => [
+          T1MoneyRow(icon: Icons.receipt_long_outlined, tone: Colors.orange, title: '$longAr $longEn', subtitle: longEn, names: const ['أ ب', 'C D', 'E F', 'G H'], onTap: () => opened.add('transfers')),
+          T1MoneyRow(icon: Icons.account_balance_wallet_outlined, tone: Colors.teal, title: longAr, subtitle: '2,500', onTap: () => opened.add('payout')),
+        ];
+    await expectNoLayoutErrors(tester, () => TeacherMoneyPeek(rows: money(), onEarnings: () {}));
+    await tester.pumpWidget(layoutHost(Builder(
+      builder: (context) => Center(
+        child: TeacherHeroPeekBar(moneyCount: 3, onMoney: () => showTeacherMoneyPeek(context, rows: money(), onEarnings: () => opened.add('earnings'))),
+      ),
+    )));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('teacher_home.peek.money')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TeacherMoneyPeek), findsOneWidget);
+    expect(find.byKey(const ValueKey('teacher_home.peek.earnings')), findsOneWidget);
+    await tester.tap(find.text('$longAr $longEn'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TeacherMoneyPeek), findsNothing);
+    expect(opened, ['transfers']);
     await tester.pumpWidget(const SizedBox());
   });
 
