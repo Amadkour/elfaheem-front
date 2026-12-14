@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart';
 
 const kExamPolicyPath = '/api/v1/exam-policy';
 const kAdminExamPolicyPath = '/api/v1/admin/exam-policy';
@@ -35,6 +36,7 @@ class ExamPolicy {
     this.allowUnlimitedAttempts = true,
     this.maxQuestions = 0,
     this.allowAnswerKey = true,
+    this.proctor = ProctorPolicyPart.fallback,
   });
 
   // defaults
@@ -57,6 +59,9 @@ class ExamPolicy {
   final bool allowUnlimitedAttempts;
   final int maxQuestions;
   final bool allowAnswerKey;
+
+  /// The exam hall part (`proctoring: {defaults, limits}`): what a new exam starts with and what a teacher may do.
+  final ProctorPolicyPart proctor;
 
   static const fallback = ExamPolicy();
 
@@ -88,6 +93,7 @@ class ExamPolicy {
       allowUnlimitedAttempts: l['allow_unlimited_attempts'] != false,
       maxQuestions: _int(l['max_questions'], 0).clamp(0, 1000),
       allowAnswerKey: l['allow_answer_key'] != false,
+      proctor: ProctorPolicyPart.fromJson(j['proctoring']),
     );
   }
 
@@ -126,6 +132,7 @@ class ExamPolicy {
     bool? allowUnlimitedAttempts,
     int? maxQuestions,
     bool? allowAnswerKey,
+    ProctorPolicyPart? proctor,
   }) =>
       ExamPolicy(
         durationMinutes: durationMinutes ?? this.durationMinutes,
@@ -142,6 +149,7 @@ class ExamPolicy {
         allowUnlimitedAttempts: allowUnlimitedAttempts ?? this.allowUnlimitedAttempts,
         maxQuestions: maxQuestions ?? this.maxQuestions,
         allowAnswerKey: allowAnswerKey ?? this.allowAnswerKey,
+        proctor: proctor ?? this.proctor,
       );
 
   /// A duration the engine accepts: at most the limit (when there is one), at least a minute.
