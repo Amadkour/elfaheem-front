@@ -18,6 +18,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show asI
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
 import 'package:flutter_education_app/features/exams/exam_open_key.dart';
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_scope.dart';
 
 /// Where the exam is sat.
 enum QuickMode { online, offline }
@@ -205,8 +206,9 @@ class QuickQuestion {
 
 /// The whole quick exam: the creator's answers plus the defaults.
 class QuickExam {
-  QuickExam({required this.kind, this.courseId, this.orgId, this.scheduleSlotId, this.sessionId, String? title, this.startsAt, this.endsAt})
-      : title = title ?? quickKindTitle(kind) {
+  QuickExam({required this.kind, this.courseId, this.orgId, this.scheduleSlotId, int? sessionId, String? title, this.startsAt, this.endsAt})
+      : title = title ?? quickKindTitle(kind),
+        scope = sessionId == null ? const ExamScopeRef.course() : ExamScopeRef.session(sessionId) {
     // D-1130: a quiz (every new exam of the wizard) starts from the super admin's defaults; a midterm or a final keeps
     // its own longer time and stakes, inside the platform's limits
     final p = ExamPolicy.current;
@@ -233,8 +235,27 @@ class QuickExam {
   int? orgId;
   final int? scheduleSlotId;
 
-  /// The session this exam locks the lessons after (settings.session_id, D-197); null = no lock.
-  int? sessionId;
+  /// Where the exam belongs (settings.scope): the whole course, a lesson, a live session or a video.
+  ExamScopeRef scope;
+
+  /// A regular exam, or the course's entry exam (settings.role): it is the whole course, online.
+  ExamRole role = ExamRole.regular;
+
+  /// The certificate handed out on passing (settings.certificate_id); null = none.
+  int? certificateId;
+
+  bool get isEntry => role == ExamRole.entry;
+
+  /// "This is the course's entry exam": it covers the whole course, so the scope follows.
+  void setEntry(bool v) {
+    role = v ? ExamRole.entry : ExamRole.regular;
+    scope = scopeForRole(scope, role);
+  }
+
+  /// The session this exam locks the lessons after (settings.session_id, D-197); null = no lock. Reads and writes
+  /// [scope]: only a lesson that locks what follows counts.
+  int? get sessionId => scope.kind == ExamScopeKind.session && scope.gatesNext ? scope.sessionId : null;
+  set sessionId(int? v) => scope = v == null ? const ExamScopeRef.course() : ExamScopeRef.session(v);
 
   QuickMode? mode;
   QuickSource source = QuickSource.questions;
@@ -337,6 +358,7 @@ class QuickExam {
         // always said: an edited draft merges into what the server holds
         'show_explanations': showExplanations,
         'schedule_slot_id': ?scheduleSlotId,
+        ...examScopeSettings(scope: scope, role: role, certificateId: certificateId),
       };
     return d;
   }

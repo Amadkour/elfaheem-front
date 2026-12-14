@@ -22,6 +22,11 @@ import 'api_call_scan.dart';
 const knownMissing = <String, String>{
   // fallback for an older backend: tried only after GET /api/v1/my-enrolled-courses answers 404
   'GET /api/v1/my-enrollments': 'legacy fallback route (student_analytics_api.dart fetchMyEnrollments)',
+  'POST /api/v1/exam/attempts/{}/pulse': 'Phase B: back routes land in B1–B4',
+  'POST /api/v1/exam/exams/{}/device-check': 'Phase B: back routes land in B1–B4',
+  'POST /api/v1/exam/attempts/{}/evidence': 'Phase B: back routes land in B1–B4',
+  'GET /api/v1/exam/attempts/{}/evidence/{}': 'Phase B: back routes land in B1–B4',
+  'GET /api/v1/exam/exams/{}/proctoring/attempts': 'Phase B: back routes land in B1–B4',
 };
 
 void main() {

@@ -1058,7 +1058,8 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
 
 /// The defaults, closed until opened (under the layout harness).
 class QuickAdvancedPanel extends StatefulWidget {
-  const QuickAdvancedPanel({super.key, required this.exam, required this.onChanged, this.onFullEditor, this.sessions = const [], this.open = false, this.totalText});
+  const QuickAdvancedPanel({super.key, required this.exam, required this.onChanged, this.onFullEditor, this.sessions = const [], this.open = false, this.totalText,
+      this.lessonLock = true});
 
   /// The wizard's Settings step (Tea2Exams settings): every field in the open, two to a row, the switches over dashed
   /// rules. Closed (false): the quick builder's "Advanced" tile.
@@ -1070,6 +1071,9 @@ class QuickAdvancedPanel extends StatefulWidget {
 
   /// The course's sessions for "Lock the lessons after …" (empty hides the picker).
   final List<LockSession> sessions;
+
+  /// false: no "Tie it to a lesson" picker (the wizard asks the scope in its Where step, D-2400).
+  final bool lessonLock;
   final VoidCallback onChanged;
 
   /// Saves a draft and opens the full editor (sections, question bank, proctoring, accommodations …).
@@ -1175,7 +1179,8 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
         toggle(t('اعرض الشرح مع الإجابة الصحيحة', 'Show the explanation with the right answer'), t('للأسئلة التي كُتب لها شرح', 'For questions that have one'),
             q.showExplanations, (v) => q.showExplanations = v),
       AppSpace.gapSm,
-      SessionLockPicker(sessions: widget.sessions, selected: q.sessionId, onChanged: (v) => _set(() => q.sessionId = v)),
+      if (widget.lessonLock)
+        SessionLockPicker(sessions: widget.sessions, selected: q.sessionId, onChanged: (v) => _set(() => q.sessionId = v)),
       AppField(controller: _description, label: t('وصف (اختياري)', 'Description (optional)'), maxLines: 2, onChanged: (v) => q.description = v),
       if (widget.onFullEditor != null)
         Align(
@@ -1232,7 +1237,8 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
             const SizedBox(height: 10),
             AppField(controller: _description, label: t('وصف (اختياري)', 'Description (optional)'), maxLines: 2, onChanged: (v) => q.description = v),
             const SizedBox(height: 10),
-            SessionLockPicker(sessions: widget.sessions, selected: q.sessionId, onChanged: (v) => _set(() => q.sessionId = v)),
+            if (widget.lessonLock)
+              SessionLockPicker(sessions: widget.sessions, selected: q.sessionId, onChanged: (v) => _set(() => q.sessionId = v)),
             if (!q.isFile && q.mode != QuickMode.offline) ...[
               Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: _pool, label: t('عدد الأسئلة لكل طالب', 'Questions per student'), hint: t('فارغ = كل الأسئلة؛ أقل من ذلك يعني سحباً عشوائياً', 'Empty = all of them; fewer means a random draw'), min: 1, onChanged: (v) => _set(() => q.poolSize = v?.toInt()))),
               const SizedBox(height: 10),

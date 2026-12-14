@@ -11,6 +11,7 @@ import 'package:flutter_education_app/features/courses/category/model.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/features/courses/course_scope.dart' show CourseOrg;
 import 'package:flutter_education_app/features/courses/course_setup.dart';
+import 'package:flutter_education_app/features/courses/entry_exam/entry_exam.dart' show EntryExam;
 import 'package:flutter_education_app/core/app_time.dart' show AppTime;
 import 'package:flutter_education_app/design/app_names.dart';
 
@@ -591,6 +592,9 @@ class CourseModel with DiscountInfo {
   /// Who the course is for and where it is held (D-1314).
   final CourseSetup setup;
 
+  /// The course's entry exam (A7): null = none, or an older server.
+  final EntryExam? entryExam;
+
   /// What the price pays for: month · term · year; null = free, or an older server.
   final String? billingPeriod;
 
@@ -602,6 +606,7 @@ class CourseModel with DiscountInfo {
     this.liveToday = false,
     this.org,
     this.setup = const CourseSetup(),
+    this.entryExam,
     this.isPrivate = false,                                 // constructor
     this.showPriceHome = false,
     this.allowResubscribe = true,
@@ -746,6 +751,7 @@ class CourseModel with DiscountInfo {
     setup: CourseSetup.fromJson(j),
     billingPeriod: j['billing_period'] as String?,
     liveToday: j['is_live_today'] == true,
+    entryExam: EntryExam.tryParse(j['entry_exam']),
   );
 
   /// Builds a minimal-but-valid CourseModel from a lightweight summary card
@@ -842,6 +848,7 @@ class CourseModel with DiscountInfo {
     discountDays: discountDays,
     org: org,
     setup: setup,
+    entryExam: entryExam,
   );
 }
 
