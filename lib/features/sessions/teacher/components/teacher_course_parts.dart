@@ -38,9 +38,16 @@ class TeacherCourseDetails extends StatelessWidget {
     this.rating,
     this.onManageSchedule,
     this.onManageCertificate,
+    this.framed = true,
+    this.showWeeklySchedule = true,
   });
 
   final TeacherCourse course;
+
+  /// False inside a desk box: no outer padding / paper and no "About" title (the box says it); the weekly schedule
+  /// is [showWeeklySchedule] (the Home tab already shows it).
+  final bool framed;
+  final bool showWeeklySchedule;
 
   /// The rating widget (it loads the reviews itself; left out in layout tests).
   final Widget? rating;
@@ -52,7 +59,7 @@ class TeacherCourseDetails extends StatelessWidget {
     final c = context.colors;
     final description = ((AppConfig.lang == 'ar' ? course.descriptionAr : course.descriptionEn) ?? '').trim();
     final planned = course.expectedHours;
-    final showSchedule = course.type != 'recorded' || course.schedules.isNotEmpty;
+    final showSchedule = showWeeklySchedule && (course.type != 'recorded' || course.schedules.isNotEmpty);
     final empty = description.isEmpty &&
         course.setup.isEmpty &&
         rating == null &&
@@ -64,9 +71,8 @@ class TeacherCourseDetails extends StatelessWidget {
     final body = AppType.body(context);
 
     // ONE card, its sections split by hairlines; colour only where it means something
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xxs, kCourseGutter, AppSpace.xs),
-      child: CourseInfoGroup(
+    final group = CourseInfoGroup(
+        framed: framed,
         children: [
           if (empty)
             CourseInfoSection(
@@ -81,7 +87,12 @@ class TeacherCourseDetails extends StatelessWidget {
                 ),
               ],
             ),
-          if (description.isNotEmpty)
+          if (description.isNotEmpty && !framed)
+            Padding(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Text(description, style: body.copyWith(height: 1.7)),
+            ),
+          if (description.isNotEmpty && framed)
             CourseInfoSection(
               title: _t('عن الدورة', 'About the course'),
               icon: Icons.info_outline_rounded,
@@ -179,7 +190,11 @@ class TeacherCourseDetails extends StatelessWidget {
               ],
             ),
         ],
-      ),
+    );
+    if (!framed) return group;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xxs, kCourseGutter, AppSpace.xs),
+      child: group,
     );
   }
 }
