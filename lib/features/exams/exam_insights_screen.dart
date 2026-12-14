@@ -2,6 +2,7 @@
 // Presentational parts (`AppealCard`, `ExamAnalyticsBody`, `ScoreHistogram`) take plain values and are tested under the
 // layout harness (test/org/exam_insights_test.dart); the screens own the API calls.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart';
 import 'package:flutter_education_app/features/exams/exam_insights.dart';
 import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show loadExamStudentNames;
 import 'package:flutter_education_app/features/exams/exam_review.dart' show scoreError;
+import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show ProctorReportScreen;
 import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart' show kKeyFixFlags, keyFixCandidates, keyFixable;
 import 'package:flutter_education_app/features/exams/hub/result/key_fix_sheet.dart' show openKeyFix;
 import 'dart:typed_data';
@@ -407,8 +409,11 @@ class ScoreHistogram extends StatelessWidget {
 }
 
 class ExamAnalyticsBody extends StatelessWidget {
-  const ExamAnalyticsBody({super.key, required this.data, this.onVoid, this.onRestore, this.onFixKey});
+  const ExamAnalyticsBody({super.key, required this.data, this.onVoid, this.onRestore, this.onFixKey, this.onOpenProctor});
   final ExamAnalytics data;
+
+  /// Open one student's proctoring report (B9; null = not offered, or the exam is graded anonymously).
+  final void Function(int attemptId, String student)? onOpenProctor;
 
   /// Fix the key of a flagged choice / true-false question (D-664; null = not offered).
   final void Function(ItemStat item)? onFixKey;
@@ -490,27 +495,33 @@ class ExamAnalyticsBody extends StatelessWidget {
             text: teaDigits(t('${p['student']}: ${p['minutes']} دقيقة (الوسيط ${p['median_minutes']}) بدرجة ${p['percentage']}%',
                 '${p['student']}: ${p['minutes']} min (median ${p['median_minutes']}) with ${p['percentage']}%'))),
       for (final p in data.riskList('proctoring'))
-        _RiskRow(icon: Icons.visibility_outlined, text: teaDigits(t('${p['student']}: مؤشر المراقبة ${p['risk_score']}', '${p['student']}: proctoring risk ${p['risk_score']}'))),
+        _RiskRow(
+            icon: Icons.visibility_outlined,
+            onTap: onOpenProctor == null || p['attempt'] == null ? null : () => onOpenProctor!(asInt(p['attempt']), '${p['student']}'),
+            text: teaDigits(t('${p['student']}: مؤشر المراقبة ${p['risk_score']}', '${p['student']}: proctoring risk ${p['risk_score']}'))),
     ]);
   }
 }
 
 class _RiskRow extends StatelessWidget {
-  const _RiskRow({required this.icon, required this.text});
+  const _RiskRow({required this.icon, required this.text, this.onTap});
   final IconData icon;
   final String text;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: Row(children: [
         AppIconBox(icon: icon, tone: c.kit.warn, size: TeaRow.glyph),
         AppSpace.gapSm,
         Expanded(child: Text(text, style: AppType.body(context))),
+        if (onTap != null) const Icon(Icons.chevron_right_rounded),
       ]),
     );
+    return onTap == null ? row : InkWell(onTap: onTap, child: row);
   }
 }
 
@@ -635,7 +646,10 @@ class _ExamAnalyticsScreenState extends State<_ExamAnalyticsPage> {
               data: d,
               onVoid: (it) => _busy ? null : _void(it, restore: false),
               onRestore: (it) => _busy ? null : _void(it, restore: true),
-              onFixKey: (it) => _busy ? null : _fixKey(it)),
+              onFixKey: (it) => _busy ? null : _fixKey(it),
+              onOpenProctor: AppConfig.disableList.contains('exam.proctor.report')
+                  ? null
+                  : (aid, name) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProctorReportScreen(attemptId: aid, studentName: name)))),
       ],
     );
   }
