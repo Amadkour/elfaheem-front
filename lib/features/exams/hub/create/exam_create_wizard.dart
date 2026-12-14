@@ -58,6 +58,8 @@ import 'package:flutter_education_app/features/exams/hub/create/exam_create_logi
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_parts.dart';
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_prefs.dart';
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_sync.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_scope.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_scope_step.dart';
 import 'package:flutter_education_app/features/exams/exam_gen_api.dart' show ExamGenV2Api, GenJob, genResumableOf;
 import 'package:flutter_education_app/features/exams/hub/create/marks_exam_sheet.dart' show openMarksExamSheet;
 import 'package:flutter_education_app/features/exams/hub/create/offline_steps.dart';
@@ -159,6 +161,15 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   late bool _layoutPicked = _plan.layout != null;
   List<LockSession> _sessions = const [];
   int? _sessionsFor;
+
+  // scope / certificate pickers (PROCTOR_PLAN A5)
+  final _scopeApi = ExamScopeApi();
+  List<ScopeSession> _scopeSessions = const [];
+  List<ScopeVideo> _scopeVideos = const [];
+  List<ScopeCertificate> _certs = const [];
+  int? _scopeFor;
+  int? _videosFor;
+  bool _loadingVideos = false;
 
   // template
   List<OmrTemplateItem>? _templates;
@@ -287,6 +298,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   void _enter(CreateStep s) {
     if (s == CreateStep.layout) _ensureLayout();
     if (s == CreateStep.template && _templates == null) _loadTemplates();
+    if (s == CreateStep.where || s == CreateStep.publish) unawaited(_loadScopeLists());
     if (s == CreateStep.publish) _loadSessions();
     if (s == CreateStep.questions) unawaited(_followGen());
   }
@@ -324,6 +336,85 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     final best = recommendedPaperLayout(mix, omrOn: _omrOn);
     if (l == best) return;
     setState(() => _plan.setLayout(best));
+  }
+
+  bool get _scopeOn => !AppConfig.disableList.contains(kExamScopeFeatureKey);
+  bool get _certOn => !AppConfig.disableList.contains(kExamCertificateLinkFeatureKey);
+  bool get _entryOn => !AppConfig.disableList.contains(kCourseEntryExamFeatureKey);
+
+  /// The course's sessions and certificates for the pickers (once per course).
+  Future<void> _loadScopeLists() async {
+    final id = _plan.exam.courseId;
+    if (id == null || id == _scopeFor || !(_scopeOn || _certOn)) return;
+    _scopeFor = id;
+    final sessions = _scopeOn ? await _scopeApi.sessions(id) : const <ScopeSession>[];
+    final certs = _certOn ? await _scopeApi.certificates(id) : const <ScopeCertificate>[];
+    if (!mounted || _scopeFor != id) return;
+    setState(() {
+      _scopeSessions = sessions;
+      _certs = certs;
+    });
+  }
+
+  Future<void> _loadVideos(int sessionId) async {
+    if (sessionId == _videosFor) return;
+    _videosFor = sessionId;
+    setState(() {
+      _loadingVideos = true;
+      _scopeVideos = const [];
+    });
+    final v = await _scopeApi.videos(sessionId);
+    if (!mounted || _videosFor != sessionId) return;
+    setState(() {
+      _scopeVideos = v;
+      _loadingVideos = false;
+    });
+  }
+
+  void _setScope(ExamScopeRef s) {
+    setState(() => _plan.exam.scope = s);
+    if (s.kind == ExamScopeKind.material && s.sessionId != null) unawaited(_loadVideos(s.sessionId!));
+  }
+
+  /// The Where step: the place, then (for a course) what in it the exam is about.
+  Widget _whereBody() {
+    final where = CreateWhereBody(places: _places, selected: _plan.place, orgNames: _orgNames, onPick: (p) {
+      setState(() => _plan.setPlace(p));
+      unawaited(_loadScopeLists());
+    });
+    if (!_scopeOn || !_plan.hasCourse) return where;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      where,
+      const SizedBox(height: AppSpace.md),
+      ExamScopePicker(
+        key: const ValueKey('create.scope'),
+        scope: _plan.exam.scope,
+        sessions: _scopeSessions,
+        videos: _scopeVideos,
+        loadingVideos: _loadingVideos,
+        locked: _plan.exam.isEntry,
+        onChanged: _setScope,
+      ),
+    ]);
+  }
+
+  /// The Settings step's two extras: the certificate on passing and "this is the course's entry exam".
+  Widget _scopeExtras() {
+    final hasCourse = _plan.hasCourse;
+    final entry = _entryOn && hasCourse;
+    final cert = _certOn && hasCourse;
+    if (!entry && !cert) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (cert) ExamCertificatePicker(certificates: _certs, selected: _plan.exam.certificateId, onChanged: (v) => setState(() => _plan.exam.certificateId = v)),
+      if (entry)
+        EntryExamSwitch(
+          value: _plan.exam.isEntry,
+          enabled: !_plan.isPaper,
+          reason: _plan.isPaper ? examScopeCodeText('entry_online_only') : null,
+          onChanged: (v) => setState(() => _plan.exam.setEntry(v)),
+        ),
+      const SizedBox(height: AppSpace.sm),
+    ]);
   }
 
   Future<void> _loadSessions() async {
@@ -863,7 +954,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       };
 
   Widget _body() => switch (_step) {
-        CreateStep.where => CreateWhereBody(places: _places, selected: _plan.place, orgNames: _orgNames, onPick: (p) => setState(() => _plan.setPlace(p))),
+        CreateStep.where => _whereBody(),
         CreateStep.answer => CreateAnswerBody(
             formats: kCreateModes,
             value: _plan.answer == null ? null : createModeOf(_plan.answer!),
@@ -1255,6 +1346,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     final c = context.colors;
     final errors = publishStepErrors(_plan);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _scopeExtras(),
       CreatePublishBody(
         plan: _plan,
         onPaperPlan: (v) => setState(() {
