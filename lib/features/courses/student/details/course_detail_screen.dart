@@ -18,6 +18,7 @@ import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace, App
 import 'package:flutter_education_app/design/app_states.dart' show AppNeedsConnection;
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart' show offlineBlocked;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/exams/exam_link_parts.dart' show ExamLinksCourseCards;
 import 'package:flutter_education_app/features/store/store_shelf.dart' show CourseBookShelf;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
@@ -1158,6 +1159,7 @@ class _CoursePageState extends State<_CoursePage> {
               featureKey: 'course_hero.attendance',
               child: AttendanceCourseEntry(courseId: id, title: title, lesson: p.liveSessions.firstOrNull?.name),
             ),
+      courseExam: id == null ? null : ExamLinksCourseCards(courseId: id),
       tools: [
         if (id != null)
           SubjectTool(

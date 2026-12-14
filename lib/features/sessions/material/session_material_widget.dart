@@ -27,6 +27,8 @@ import 'package:flutter_education_app/features/exams/legacy/student/student_exam
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMapList;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show ExamEngineApi;
+import 'package:flutter_education_app/features/exams/exam_link_parts.dart' show ExamLinksOf;
+import 'package:flutter_education_app/features/exams/exam_links.dart' show ExamLinksStore;
 // the exam builder and the exam player are parts of their own on the web (2026-12-03): naming them here kept the
 // whole authoring stack in main.dart.js for every visitor; they download on the tap
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
@@ -411,6 +413,27 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
     });
   }
 
+  /// The session exam the gate button already draws (its id), so the chip does not repeat it.
+  Set<int> _gateExamIds() {
+    try {
+      final e = context.read<StudentExamProvider>().examForSession('${_session.courseId}', _session.id);
+      final id = e == null ? null : int.tryParse('${e.id}');
+      return id == null ? const {} : {id};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// The exam-links of this session that are left to draw (empty = no chip row, no gap).
+  List<int> _examLinkIds() {
+    if (widget.isTeacher || _isLocked) return const [];
+    final skip = _gateExamIds();
+    return [
+      for (final l in ExamLinksStore.instance.peek(_session.courseId).forSession(_session.id))
+        if (!skip.contains(l.examId)) l.examId,
+    ];
+  }
+
   /// The student's exam attached to this session (drives the "Start exam" action under the row).
   bool _hasStudentExam() {
     if (widget.isTeacher || _isLocked) return false;
@@ -485,6 +508,9 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
               CourseSessionAction(icon: icon, label: label, tone: color, onTap: onTap),
           callback: prov.refresh,
         ),
+      // A6: the exams the teacher tied to this lesson / live session (exam-links), besides the gate button
+      if (_examLinkIds().isNotEmpty)
+        ExamLinksOf(courseId: _session.courseId, sessionId: _session.id, skipExamIds: _gateExamIds()),
     ];
     final uploading = prov.isUploadingMaterial(_session.id);
     if (items.isEmpty && widget.footer == null && !uploading) return null;
@@ -634,14 +660,18 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
 
     if (widget.isTeacher) return _teacherRow(prov, data, materials, examGate, wide: wide);
 
-    final tile = CourseSessionTile(
-      data: data,
-      rail: widget.rail,
-      group: widget.group,
-      wide: wide,
-      onTap: _isLocked ? _showLockedMessage : (expandable ? _toggleExpanded : null),
-      trailing: expandable ? const CourseSessionChevron(open: false) : null,
-      below: _isLocked ? null : _below(prov),
+    // rebuilt when the course's exam-links arrive (one call by the course page, A6)
+    final tile = ListenableBuilder(
+      listenable: ExamLinksStore.instance,
+      builder: (_, _) => CourseSessionTile(
+        data: data,
+        rail: widget.rail,
+        group: widget.group,
+        wide: wide,
+        onTap: _isLocked ? _showLockedMessage : (expandable ? _toggleExpanded : null),
+        trailing: expandable ? const CourseSessionChevron(open: false) : null,
+        below: _isLocked ? null : _below(prov),
+      ),
     );
     return KeyedSubtree(key: ValueKey('session_row:${_session.id}'), child: tile);
   }

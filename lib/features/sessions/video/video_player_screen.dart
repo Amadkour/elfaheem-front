@@ -40,6 +40,8 @@ import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAcc
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/sessions/video/vod_player_parts.dart';
+import 'package:flutter_education_app/features/exams/exam_link_parts.dart' show openExamLink;
+import 'package:flutter_education_app/features/exams/exam_links.dart' show ExamLinksStore;
 import 'package:flutter_education_app/features/sessions/video/vod_full_chrome.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_listen.dart';
 import 'package:flutter_education_app/features/sessions/video/vod_lesson_page.dart';
@@ -740,6 +742,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     if (ended && !_wasEnded) {
       _wasEnded = true;
       _showControls(); // always reveal the replay button at the end
+      if (_nbCourseId > 0) unawaited(ExamLinksStore.instance.load(_nbCourseId)); // the exam tied to this video
       _startNextCountdown();
     } else if (!ended) {
       if (_wasEnded) _stopNextTimer();
@@ -2077,6 +2080,25 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
               ),
             ]);
           }),
+        // the exam the teacher tied to this video (exam-links, scope material), offered when it ends
+        if (finished && !_isLocked && _nbCourseId > 0)
+          ListenableBuilder(
+            listenable: ExamLinksStore.instance,
+            builder: (_, _) {
+              final link = ExamLinksStore.instance.peek(_nbCourseId).forMaterial(_current.id).firstOrNull;
+              if (link == null) return const SizedBox.shrink();
+              return Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.xxl + AppSpace.xl),
+                  child: Directionality(
+                    textDirection: appDir,
+                    child: VodExamPrompt(link: link, onOpen: () => openExamLink(context, _nbCourseId, link)),
+                  ),
+                ),
+              );
+            },
+          ),
         // Thin progress line when controls are hidden
         if (!_controlsShown && !_isLocked)
           Align(
