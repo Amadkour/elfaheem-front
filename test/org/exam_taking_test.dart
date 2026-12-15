@@ -178,6 +178,26 @@ void main() {
     expect(buf.drain().map((e) => e['kind']).toList(), ['tab_switch', 'other_app', 'copy_paste']);
   });
 
+  test('events carry their own time and an evidence photo (C4)', () {
+    final buf = EventBuffer();
+    final at = DateTime.utc(2026, 12, 15, 9, 30, 5);
+    buf.add('looking_away', meta: {'yaw': 31.5}, at: at, evidenceKey: 'ev_1');
+    buf.add('tab_switch');
+    buf.add('note', evidenceKey: '');
+    buf.addRaw({'kind': 'no_face', 'client_at': '2026-12-15T09:31:00.000Z', 'meta': {'seconds': 5.2}, 'evidence_key': 'ev_2'});
+    buf.addRaw({'kind': 'camera_off', 'meta': <String, dynamic>{}});
+    buf.addRaw({'meta': {'x': 1}}); // no kind: ignored
+    final out = buf.drain();
+    expect(out.map((e) => e['kind']).toList(), ['looking_away', 'tab_switch', 'note', 'no_face', 'camera_off']);
+    expect(out[0], {'kind': 'looking_away', 'client_at': '2026-12-15T09:30:05.000Z', 'meta': {'yaw': 31.5}, 'evidence_key': 'ev_1'});
+    expect(out[1].containsKey('evidence_key'), isFalse);
+    expect(out[1].containsKey('meta'), isFalse);
+    expect(out[2].containsKey('evidence_key'), isFalse, reason: 'an empty key is no photo');
+    expect(out[3]['client_at'], '2026-12-15T09:31:00.000Z', reason: "the event's own time, not the buffer's");
+    expect(out[3]['evidence_key'], 'ev_2');
+    expect(DateTime.tryParse('${out[4]['client_at']}'), isNotNull, reason: 'stamped when it had none');
+  });
+
   test('events and actions', () {
     final buf = EventBuffer();
     buf.add('tab_switch');
