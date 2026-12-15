@@ -1,16 +1,19 @@
-// lib/design/app_more_grid.dart — the More page as ONE grid of boxes (D-2326, D-2327).
+// lib/design/app_more_grid.dart — the More page as titled sections of equal boxes (D-2326, D-2327, R2-E).
 //
-//   AppMoreGrid(boxes: [...], exit: AppMoreBox(...))
-//       equal boxes in rows (1 column below 280 logical px, 2 below 600, 3 below 900, else 4; the width is divided
-//       by the text scale first, so large text gets fewer, wider boxes). A box whose feature key is switched off
-//       leaves no hole; [exit] (Sign out) is always the last box. Nothing visible draws nothing.
+//   AppMoreGrid(boxes: [...], sections: [AppMoreSection(title:, boxes:, rows:, countLabel:)], exit: AppMoreBox(...))
+//       [boxes] is one untitled section ahead of [sections]. Each section is its title over equal boxes in rows
+//       (1 column below 280 logical px, 2 below 600, 3 below 900, else 4; the width is divided by the text scale
+//       first, so large text gets fewer, wider boxes), or with `rows: true` ONE card of rows. A box whose feature key
+//       is switched off leaves no hole; a section with nothing visible draws nothing, its title included. [exit]
+//       (Sign out) is a full-width 56 dp danger row under everything: the only element of the page in another
+//       colour. Nothing visible draws nothing.
 //   AppMoreBox(id:, icon:, title:, meta:, badge:, badgeTab:, badgeText:, featureKeys:, filled:, danger:, onTap:)
-//       one box: a paper card with a tinted icon box, an orange count pill at the top end, a two-line title and a
-//       two-line meta. `filled` = the role's top shortcuts (the petrol brand fill with an orange glow, the accent on
-//       the icon well), `danger` = Sign out.
+//       one box: a paper card with ONE petrol icon well (primary at 10 % over the card), an orange count pill
+//       (`accent2`) at the top end, a two-line title and a two-line meta. Every box has the same decoration:
+//       `filled` (the role's top shortcuts) is drawn as paper too; the shortcuts get a section title instead of a
+//       fill. `danger` = the Sign out row.
 //   AppMoreBox.category(group, onOpen:)
-//       a settings category as a box; its colour is fixed by the category id (`AppMoreBox.accentFor`), so a category
-//       has one colour in every role. Never grape.
+//       a settings category as a box. `accentFor` stays for callers that colour something else by category id.
 //   moreTilesOn
 //       false while the kill switch `more.tiles` is off: the callers draw today's rows instead.
 library;
@@ -55,7 +58,7 @@ class AppMoreBox {
   final String? meta;
   final VoidCallback onTap;
 
-  /// The box's colour; null = [accentFor] its id and place.
+  /// Kept for callers; the box itself draws one petrol well whatever the accent (R2-E).
   final AppAccent? accent;
 
   /// A fixed count (0 = none); [badgeTab]'s live count wins while it is above zero.
@@ -70,18 +73,18 @@ class AppMoreBox {
   /// Hidden while ANY of these is in the disable list.
   final List<String> featureKeys;
 
-  /// The role's top shortcuts: the petrol brand fill (the accent colours the icon well).
+  /// The role's top shortcuts. Drawn as paper like every other box (R2-E); the caller titles their section.
   final bool filled;
 
-  /// Sign out: danger tint on the icon box, danger ink on the title.
+  /// Sign out: the full-width danger row.
   final bool danger;
 
   /// The drawn box's key; null = `more.cat.<id>` for a category box, `more.box.<id>` otherwise. Lets a caller keep
   /// an old key its tests find (`profile.logout`).
   final Key? key;
 
-  /// A box for a settings category: its icon, title, subtitle and count, the colour fixed by [g]'s id; a tap calls
-  /// [onOpen]. [index] is its place among the categories (the colour of an unknown id).
+  /// A box for a settings category: its icon, title, subtitle and count; a tap calls [onOpen]. [index] is its place
+  /// among the categories.
   static AppMoreBox category(AppSettingsGroup g, {required VoidCallback onOpen, int index = 0}) => AppMoreBox(
         id: g.id ?? 'cat$index',
         key: ValueKey('more.cat.${g.id}'),
@@ -110,11 +113,40 @@ class AppMoreBox {
   static AppAccent accentFor(String? id, int index) => _byId[id] ?? _cycle[index.abs() % _cycle.length];
 }
 
-/// The More page's grid of boxes, [exit] last.
+/// One titled part of the More grid.
+class AppMoreSection {
+  const AppMoreSection({
+    this.title,
+    required this.boxes,
+    this.rows = false,
+    this.countLabel,
+    this.titleOnHero = false,
+    this.key,
+  });
+
+  /// The section's heading; null = none.
+  final String? title;
+  final List<AppMoreBox> boxes;
+
+  /// True: one card of rows (icon, title, meta, count, chevron) instead of boxes.
+  final bool rows;
+
+  /// The pill's words for a count above zero ("3 waiting"); null = the bare count.
+  final String Function(int n)? countLabel;
+
+  /// The title sits on a hero the grid rides over (the teacher's account page): drawn in the on-hero ink.
+  final bool titleOnHero;
+
+  /// The section's key (on its column); null = none.
+  final Key? key;
+}
+
+/// The More page's sections of boxes, [exit] last (see the file header).
 class AppMoreGrid extends StatelessWidget {
-  const AppMoreGrid({super.key, required this.boxes, this.exit});
+  const AppMoreGrid({super.key, this.boxes = const [], this.sections = const [], this.exit});
 
   final List<AppMoreBox> boxes;
+  final List<AppMoreSection> sections;
   final AppMoreBox? exit;
 
   static const double _oneBelow = 280;
@@ -131,56 +163,184 @@ class AppMoreGrid extends StatelessWidget {
         builder: (context, _, _) {
           final off = AppConfig.disableList.toSet();
           bool shown(AppMoreBox b) => !b.featureKeys.any(off.contains);
-          final all = [for (final b in boxes) if (shown(b)) b, if (exit != null && shown(exit!)) exit!];
-          if (all.isEmpty) return const SizedBox.shrink();
+          final parts = [
+            for (final s in [if (boxes.isNotEmpty) AppMoreSection(boxes: boxes), ...sections])
+              (s, [for (final b in s.boxes) if (shown(b)) b]),
+          ].where((p) => p.$2.isNotEmpty).toList();
+          final ex = exit != null && shown(exit!) ? exit : null;
+          if (parts.isEmpty && ex == null) return const SizedBox.shrink();
           return LayoutBuilder(builder: (context, box) {
             final scale = MediaQuery.textScalerOf(context).scale(1);
             final cols = columnsFor(box.maxWidth / (scale <= 0 ? 1 : scale));
-            final rows = <Widget>[];
-            for (var start = 0; start < all.length; start += cols) {
-              final cells = <Widget>[];
-              for (var i = start; i < start + cols; i++) {
-                if (i > start) cells.add(const SizedBox(width: AppSpace.sm));
-                cells.add(Expanded(
-                  child: i < all.length
-                      ? AppReveal(index: i, group: 'more', child: _MoreBoxView(box: all[i], index: i))
-                      : const SizedBox.shrink(),
-                ));
-              }
-              if (rows.isNotEmpty) rows.add(const SizedBox(height: AppSpace.sm));
-              rows.add(IntrinsicHeight(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: cells),
+            final out = <Widget>[];
+            var index = 0;
+            for (final (s, visible) in parts) {
+              if (out.isNotEmpty) out.add(const SizedBox(height: AppSpace.sm));
+              final title = s.title;
+              final body = s.rows ? _rows(visible, s.countLabel) : _grid(visible, cols, index, s.countLabel);
+              index += visible.length;
+              out.add(Column(
+                key: s.key,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (title != null && title.isNotEmpty)
+                    s.titleOnHero ? _HeroTitle(title) : AppSectionTitle(title),
+                  body,
+                ],
               ));
             }
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: rows);
+            if (ex != null) {
+              if (out.isNotEmpty) out.add(const SizedBox(height: AppSpace.lg));
+              out.add(AppReveal(index: index, group: 'more', child: _MoreBoxView(box: ex)));
+            }
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: out);
           });
         },
       );
+
+  Widget _grid(List<AppMoreBox> all, int cols, int first, String Function(int)? countLabel) {
+    final rows = <Widget>[];
+    for (var start = 0; start < all.length; start += cols) {
+      final cells = <Widget>[];
+      for (var i = start; i < start + cols; i++) {
+        if (i > start) cells.add(const SizedBox(width: AppSpace.sm));
+        cells.add(Expanded(
+          child: i < all.length
+              ? AppReveal(
+                  index: first + i,
+                  group: 'more',
+                  child: _MoreBoxView(box: all[i], countLabel: countLabel),
+                )
+              : const SizedBox.shrink(),
+        ));
+      }
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: AppSpace.sm));
+      rows.add(IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: cells),
+      ));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: rows);
+  }
+
+  Widget _rows(List<AppMoreBox> all, String Function(int)? countLabel) => AppCard(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final (i, b) in all.indexed)
+            i == 0
+                ? _MoreRowView(box: b, countLabel: countLabel)
+                : AppSettingsRule(child: _MoreRowView(box: b, countLabel: countLabel)),
+        ]),
+      );
+}
+
+/// [box]'s live count (its attention tab while above zero, else its fixed badge) handed to [builder].
+Widget _withCount(AppMoreBox box, Widget Function(int count) builder) {
+  final tab = box.badgeTab;
+  if (tab == null) return builder(box.badge);
+  final svc = AttentionService.instance;
+  return ListenableSelector<int>(
+    listenable: svc,
+    select: () => svc.count(tab),
+    builder: (context, n) => builder(n > 0 ? n : box.badge),
+  );
+}
+
+/// A section title over the hero's foot: the section role in the on-hero ink, one line.
+class _HeroTitle extends StatelessWidget {
+  const _HeroTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xxs, AppSpace.xs, AppSpace.xxs, AppSpace.xs),
+        child: Text(title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppType.section(context).copyWith(color: context.colors.onHero)),
+      );
+}
+
+/// The one icon well of the More page: the brand petrol at 10 % over the card, the glyph in petrol.
+Widget _well(BuildContext context, IconData icon) {
+  final c = context.colors;
+  return Container(
+    width: AppDashSize.glyph,
+    height: AppDashSize.glyph,
+    decoration: BoxDecoration(
+      color: Color.alphaBlend(c.primary.withValues(alpha: .10), c.cardBg),
+      borderRadius: BorderRadius.circular(AppRadius.glyph),
+    ),
+    child: kitIcon(icon, size: AppIconSize.md, color: c.primary),
+  );
+}
+
+/// A box drawn as a row (a `rows: true` section): the same petrol well, the title, the meta, the pill, a chevron.
+class _MoreRowView extends StatelessWidget {
+  const _MoreRowView({required this.box, this.countLabel});
+
+  final AppMoreBox box;
+  final String Function(int)? countLabel;
+
+  @override
+  Widget build(BuildContext context) => _withCount(box, (count) {
+        final c = context.colors;
+        final pill = box.badgeText ?? (count > 0 ? (countLabel?.call(count) ?? appCountText(count)) : null);
+        final meta = box.meta;
+        final label = [box.title, ?meta, ?pill].join('، ');
+        return Semantics(
+          key: box.key ?? ValueKey('more.box.${box.id}'),
+          button: true,
+          label: appDigits(AppConfig.lang == 'ar' ? label : label.replaceAll('، ', ', ')),
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: box.onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppTouch.min),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+                child: Row(children: [
+                  _well(context, box.icon),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(box.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.row(context).copyWith(color: c.textDark)),
+                      if (meta != null && meta.isNotEmpty)
+                        Text(appDigits(meta),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.meta(context).copyWith(color: c.textMedium)),
+                    ]),
+                  ),
+                  if (pill != null) ...[const SizedBox(width: AppSpace.xs), _Pill(text: pill)],
+                  const SizedBox(width: AppSpace.xs),
+                  Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight),
+                ]),
+              ),
+            ),
+          ),
+        );
+      });
 }
 
 class _MoreBoxView extends StatelessWidget {
-  const _MoreBoxView({required this.box, required this.index});
+  const _MoreBoxView({required this.box, this.countLabel});
 
   final AppMoreBox box;
-  final int index;
+  final String Function(int)? countLabel;
 
   @override
-  Widget build(BuildContext context) {
-    final tab = box.badgeTab;
-    if (tab == null) return _draw(context, box.badge);
-    final svc = AttentionService.instance;
-    return ListenableSelector<int>(
-      listenable: svc,
-      select: () => svc.count(tab),
-      builder: (context, n) => _draw(context, n > 0 ? n : box.badge),
-    );
-  }
+  Widget build(BuildContext context) => _withCount(box, (count) => _draw(context, count));
 
   Widget _draw(BuildContext context, int count) {
-    final pill = box.badgeText ?? (count > 0 ? appCountText(count) : null);
+    final pill = box.badgeText ?? (count > 0 ? (countLabel?.call(count) ?? appCountText(count)) : null);
     final label = [box.title, ?box.meta, ?pill].join('، ');
     final key = box.key ?? ValueKey('more.box.${box.id}');
-    final body = box.filled ? _filled(context, pill) : _paper(context, pill);
+    final body = box.danger ? _exitRow(context) : _paper(context, pill);
     return Semantics(
       key: key,
       button: true,
@@ -190,123 +350,88 @@ class _MoreBoxView extends StatelessWidget {
     );
   }
 
-  Widget _content(BuildContext context,
-      {required Widget icon, required Color titleInk, required Color metaInk, String? pill}) {
-    final meta = box.meta;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        icon,
-        const SizedBox(width: AppSpace.xs),
-        Expanded(
-          child: pill == null
-              ? const SizedBox.shrink()
-              : Align(alignment: AlignmentDirectional.topEnd, child: _Pill(text: pill)),
-        ),
-      ]),
-      const SizedBox(height: AppSpace.sm),
-      Text(box.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppType.tileTitle(context).copyWith(color: titleInk, fontWeight: FontWeight.w700)),
-      if (meta != null && meta.isNotEmpty) ...[
-        const SizedBox(height: AppSpace.xxs),
-        Text(appDigits(meta),
-            maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: metaInk)),
-      ],
-    ]);
-  }
-
   Widget _paper(BuildContext context, String? pill) {
     final c = context.colors;
-    final KitTone tone;
-    final Color titleInk;
-    if (box.danger) {
-      tone = KitTone(c.danger, appToneTint(context, AppTone.danger), appToneInk(context, AppTone.danger));
-      titleInk = ensureContrast(c.danger, [c.cardBg]);
-    } else {
-      final t = c.kit.accent(box.accent ?? AppMoreBox.accentFor(box.id, index));
-      tone = KitTone(t.color, t.tint, t.ink);
-      titleInk = c.textDark;
-    }
+    final meta = box.meta;
+    final well = _well(context, box.icon);
     return AppCard(
       onTap: box.onTap,
       padding: const EdgeInsets.all(AppSpace.md),
-      child: _content(
-        context,
-        icon: AppIconBox(icon: box.icon, tone: tone),
-        titleInk: titleInk,
-        metaInk: c.textMedium,
-        pill: pill,
-      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          well,
+          const SizedBox(width: AppSpace.xs),
+          Expanded(
+            child: pill == null
+                ? const SizedBox.shrink()
+                : Align(alignment: AlignmentDirectional.topEnd, child: _Pill(text: pill)),
+          ),
+        ]),
+        const SizedBox(height: AppSpace.sm),
+        Text(box.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppType.tileTitle(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+        if (meta != null && meta.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text(appDigits(meta),
+              maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+        ],
+      ]),
     );
   }
 
-  Widget _filled(BuildContext context, String? pill) {
+  /// Sign out: a full-width 56 dp row on the danger tint with a 40 % danger border, the page's one other colour.
+  Widget _exitRow(BuildContext context) {
     final c = context.colors;
-    // the home's hand: the petrol brand fill with an orange glow; the box's accent colours only its icon well
-    // dark mode's primary is a bright teal: the fill leans to the deep petrol so light ink reads as on the hero
-    final fill = c.isDark ? Color.lerp(c.kit.deep, c.primary, .4)! : c.primary;
-    final ink = appInkOnFill(context, fill);
-    final well = c.kit.accent(box.accent ?? AppMoreBox.accentFor(box.id, index));
+    final fill = appToneTint(context, AppTone.danger);
+    final ink = ensureContrast(appToneInk(context, AppTone.danger), [fill]);
     final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
-    final card = Material(
-      color: Colors.transparent,
-      borderRadius: radius,
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [fill, Color.lerp(fill, c.kit.deep, .45)!],
+    final meta = box.meta;
+    return AppPressScale(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: radius,
+            border: Border.all(color: c.danger.withValues(alpha: .40), width: AppBorder.hairline),
           ),
-        ),
-        child: InkWell(
-          onTap: box.onTap,
-          child: Stack(children: [
-            // a soft disc in the bottom-end corner, as the home's shortcut cards
-            PositionedDirectional(
-              end: -AppSpace.xl,
-              bottom: -AppSpace.xl,
-              child: ExcludeSemantics(
-                child: Container(
-                  width: AppSpace.xxxl * 1.6,
-                  height: AppSpace.xxxl * 1.6,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(colors: [c.kit.hot.withValues(alpha: .42), c.kit.hot.withValues(alpha: 0)]),
+          child: InkWell(
+            onTap: box.onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppTouch.primary),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+                child: Row(children: [
+                  kitIcon(box.icon, size: AppIconSize.md, color: ink),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(box.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.tileTitle(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
+                      if (meta != null && meta.isNotEmpty)
+                        Text(appDigits(meta),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.meta(context).copyWith(color: ink)),
+                    ]),
                   ),
-                ),
+                ]),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpace.md),
-              child: _content(
-                context,
-                icon: Container(
-                  width: AppDashSize.glyph,
-                  height: AppDashSize.glyph,
-                  decoration: BoxDecoration(
-                    color: well.tint,
-                    borderRadius: BorderRadius.circular(AppRadius.glyph),
-                  ),
-                  child: kitIcon(box.icon, size: AppIconSize.md, color: well.ink),
-                ),
-                titleInk: ink,
-                metaInk: ink.withValues(alpha: .86),
-                pill: pill,
-              ),
-            ),
-          ]),
+          ),
         ),
       ),
     );
-    return AppPressScale(child: AppLift(hover: true, radius: radius, child: card));
   }
 }
 
-/// The count / word pill: the kit's orange with readable ink (on paper and on the petrol fill alike).
+/// The count / word pill: the accent orange (`accent2`) with readable ink.
 class _Pill extends StatelessWidget {
   const _Pill({required this.text});
 
@@ -314,10 +439,8 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final hot = c.kit.hot;
-    final fill = hot;
-    final ink = ensureContrast(appInkOnFill(context, hot), [hot]);
+    final fill = context.colors.accent2;
+    final ink = ensureContrast(appInkOnFill(context, fill), [fill]);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.hair),
       constraints: const BoxConstraints(minWidth: AppIconSize.lg),
