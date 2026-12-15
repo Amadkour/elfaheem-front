@@ -662,11 +662,12 @@ class AppSettingsPage extends StatefulWidget {
     this.drill = false,
     this.leadBoxes = const [],
     this.exitBox,
+    this.moreSections,
   });
 
   /// Drill-down mode: the body is a list of category rows (groups with an [AppSettingsGroup.id]); each opens its rows
-  /// on its own page. While `moreTilesOn` (D-2326) the list is ONE grid of boxes: [leadBoxes], the categories,
-  /// [exitBox] last. A search shows today's flat rows. Danger groups stay inline after the list (not while the grid
+  /// on its own page. While `moreTilesOn` (D-2326, R2-E) the list is ONE grid: [leadBoxes] under «الأكثر استخدامًا»,
+  /// the categories under «كل الأقسام» (or split by [moreSections]), [exitBox] last as the danger row. A search shows today's flat rows. Danger groups stay inline after the list (not while the grid
   /// has an [exitBox]). Fewer than three categories stay flat.
   final bool drill;
 
@@ -676,6 +677,10 @@ class AppSettingsPage extends StatefulWidget {
   /// D-2326, drill mode while `moreTilesOn`: the last box (Sign out). Given, the danger groups are not drawn inline
   /// (the caller has moved their rows into a category).
   final AppMoreBox? exitBox;
+
+  /// R2-E, drill mode while `moreTilesOn`: the categories split by `AppSettingsGroup.section` into titled parts
+  /// (boxes or one card of rows); null = one part. See [AppSettingsCategoryList.sections].
+  final Map<int, AppMoreCategorySection>? moreSections;
 
   final Widget? header;
 
@@ -805,6 +810,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                         onOpen: (g) => openSettingsCategory(context, g),
                         lead: widget.leadBoxes,
                         exit: widget.exitBox,
+                        sections: widget.moreSections,
                       ),
                       for (final g in groups)
                         if (g.danger ? !(moreTilesOn && widget.exitBox != null) : g.id == null) g,
