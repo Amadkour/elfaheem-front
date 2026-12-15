@@ -106,9 +106,8 @@ import '../core/display/app_fonts.dart' show AppFonts;
 import '../core/app_mode.dart' show AppModeController;
 import '../core/app_time.dart' show AppTime;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
-import 'package:flutter_education_app/features/calendar/calendar_meeting.dart' show startQuickMeeting;
 import 'home_kit.dart' show homeGreetingKey, homeNow;
-import 'quick_meeting_entry.dart' show QuickMeetingIcon;
+import 'quick_meeting_entry.dart' show QuickMeetingIcon, openMeetChoice;
 import 'kit_line_icons.dart';
 import 'context_switcher.dart' show contextSwitchVisible, leaveToPersonal, pendingElsewhere, showContextSwitcherSheet, spaceInMenu;
 import 'app_badges.dart' show AppCountBadge;
@@ -2528,7 +2527,7 @@ class _ShellMenu extends StatelessWidget {
         ..._spaceEntries(context, 'app.shell.menu'),
         if (offers(_ShellTool.meet))
           entry('meet', Icons.video_call_outlined, t('اجتماع مباشر الآن', 'Meet now'),
-              () => startQuickMeeting(context, orgId: mode.isOrg ? mode.currentOrgId : null)),
+              () => openMeetChoice(context)),
         if (offers(_ShellTool.calendar)) entry('calendar', Icons.event_outlined, 'my_calendar'.tr, () => openMyCalendar(context)),
         if (offers(_ShellTool.chat)) entry('chat', Icons.forum_outlined, 'chat_title'.tr, () => nav.pushNamed('/chat')),
         if (offers(_ShellTool.assistant))

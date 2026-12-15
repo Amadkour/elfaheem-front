@@ -676,6 +676,11 @@ const logSensitiveKeys = {
   'id_token',
   'ticket',
   'passcode',
+  // a home visit's private contact details (seats, r2): the student's phone and address, the course teacher only
+  'phone',
+  'address',
+  'landmark',
+  'contact',
   'pin',
   // the student's private choice at sign-up (hubs B4)
   'religion',

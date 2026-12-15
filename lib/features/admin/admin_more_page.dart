@@ -1,8 +1,9 @@
 // lib/features/admin/admin_more_page.dart
 //
-// The admin shell's phone "More" tab (reference AdmHome more 003, SupAccount more 107): the role's hero edge to edge
-// (the admin's avatar, "All services", one line), the search over every service, then every service group as a card
-// (its title, "N waiting" when something waits, a row per service) and the account's settings under them.
+// The admin shell's phone "More" tab (R2-E, reference AdmHome more 003, SupAccount more 107), three titled parts:
+// the role's hero edge to edge (the admin's avatar, name and role) with the search over every service riding on its
+// foot; «الخدمات» as boxes (two-line meta, «{n} بانتظارك», the groups that wait on someone first); «الحساب
+// والإعدادات» as rows in one card; then Sign out, the page's only danger element.
 //
 //   const AdminMorePage(showServices: true)    the phone's More
 //   const AdminMorePage(showServices: false)   the settings only (the web's "My account" tab keeps them under the
@@ -70,7 +71,9 @@ class _AdminMorePageState extends State<AdminMorePage> {
   Widget build(BuildContext context) {
     context.watch<LangProvider>();
     final p = context.watch<ProfileProvider>();
-    final groups = widget.showServices ? adminServiceGroups(context) : const <AdminServiceGroup>[];
+    final all = widget.showServices ? adminServiceGroups(context) : const <AdminServiceGroup>[];
+    // the groups with something waiting come first, each part keeps its own order
+    final groups = [for (final g in all) if (g.badgeTotal > 0) g, for (final g in all) if (g.badgeTotal <= 0) g];
 
     // AppSettingsPage: grouped cards, and a search field once the services push the page past 8 tiles
     final superAdmin = context.read<MyAuthProvider>().currentUser?.role == 'super-admin';
@@ -79,7 +82,16 @@ class _AdminMorePageState extends State<AdminMorePage> {
       exitBox: moreTilesOn ? adminLogoutBox(context) : null,
       searchHint: widget.showServices ? (superAdmin ? 'v8_more_search_super'.tr : 'v8_more_search_admin'.tr) : null,
       searchOnHero: widget.showServices,
-      bleedHeader: widget.showServices ? _MoreHero(name: p.name, imageUrl: p.imageUrl) : null,
+      bleedHeader: widget.showServices ? _MoreHero(name: p.name, role: p.role, imageUrl: p.imageUrl) : null,
+      moreSections: widget.showServices
+          ? {
+              0: AppMoreCategorySection(
+                title: 'r2_more_services'.tr,
+                countLabel: (n) => 'r2_more_waiting'.tr.replaceAll('{n}', '$n'),
+              ),
+              1: AppMoreCategorySection(title: 'r2_more_account_settings'.tr, rows: true),
+            }
+          : null,
       header: widget.showServices
           ? null
           : AppSettingsHeader(
@@ -228,11 +240,11 @@ AppMoreBox adminLogoutBox(BuildContext context) => AppMoreBox(
       },
     );
 
-/// The More page's hero, edge to edge on the role's gradient: the admin's avatar, "All services" and one line.
+/// The More page's hero, edge to edge on the role's gradient: the admin's avatar, name and role.
 class _MoreHero extends StatelessWidget {
-  const _MoreHero({required this.name, required this.imageUrl});
+  const _MoreHero({required this.name, required this.role, required this.imageUrl});
 
-  final String name, imageUrl;
+  final String name, role, imageUrl;
 
   @override
   Widget build(BuildContext context) => AppAreaScope.role(
@@ -240,8 +252,8 @@ class _MoreHero extends StatelessWidget {
         budget: false,
         child: AppHero(
           leading: AdminHeroAvatar(name: name.trim(), url: imageUrl),
-          title: 'a1_all_services'.tr,
-          subtitle: 'a1_all_services_d'.tr,
+          title: name.trim().isEmpty ? 'a1_all_services'.tr : name.trim(),
+          subtitle: role.isEmpty ? 'a1_all_services_d'.tr : appRoleLabel(role),
         ),
       );
 }

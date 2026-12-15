@@ -26,6 +26,8 @@
 //   • the attendance spotlight selects (type, session count) on its own.
 // ─────────────────────────────────────────────────────────────────────────
 
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show SharedCourse, SharedInfo;
+import 'package:flutter_education_app/features/exams/shared/exam_shared_parts.dart' show showSharedCoursesSheet;
 import 'dart:async' show unawaited;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
@@ -71,6 +73,9 @@ import 'package:flutter_education_app/features/courses/course_profile/course_pro
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_parts.dart' show CpArchiveTab, CpTeamTab;
 import 'package:flutter_education_app/features/courses/course_profile/t1_class_attendance.dart' show ClassAttendancePage;
 import 'package:flutter_education_app/features/courses/course_space/course_section_box.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_exams_tab.dart';
+import 'package:flutter_education_app/features/analytics/teacher/course_analytics_panel.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_create_wizard.dart' show openExamCreateWizard;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/courses/course_profile/t1_class_rules.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_page_sheets.dart';
@@ -80,7 +85,7 @@ import 'package:flutter_education_app/features/sessions/teacher/components/sessi
 import 'package:flutter_education_app/features/sessions/teacher/components/teacher_course_parts.dart';
 import 'package:flutter_education_app/features/sessions/teacher/students/course_student_screen.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
-import 'package:flutter_education_app/features/exams/exam_all.dart' show AllExam;
+import 'package:flutter_education_app/features/exams/exam_all.dart' show AllExam, kAllExamsFeatureKey;
 import 'package:flutter_education_app/features/exams/hub/hub_course.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
 
@@ -98,12 +103,14 @@ const _tabDetails = 'details';
 const _tabRules = 'rules';
 const _tabStudents = 'students';
 
-/// The desk's five tabs.
+/// The desk's seven tabs.
 const kDeskHome = kCpTabOverview;
 const kDeskSessions = _tabSessions;
 const kDeskPeople = 'people';
 const kDeskAnnouncements = kCpTabAnnouncements;
 const kDeskAbout = 'about';
+const kDeskExams = 'exams';
+const kDeskAnalytics = 'analytics';
 
 /// The About tab's boxes, in order (their ids are the old tab ids).
 const kDeskAboutBoxes = [_tabDetails, _tabRules, kCpTabTeam, 'reviews', kRoadmapTab, kCpTabArchive];
@@ -114,7 +121,7 @@ const kDeskAboutBoxes = [_tabDetails, _tabRules, kCpTabTeam, 'reviews', kRoadmap
 ({String tab, String? section}) courseDeskResolve(String? id) => switch (id) {
       kCpTabClass || _tabStudents => (tab: kDeskPeople, section: id),
       _tabRules || kCpTabTeam || kCpTabArchive || kRoadmapTab || _tabDetails || 'reviews' => (tab: kDeskAbout, section: id),
-      kDeskSessions || kDeskAnnouncements || kDeskPeople || kDeskAbout || kDeskHome => (tab: id!, section: null),
+      kDeskSessions || kDeskAnnouncements || kDeskPeople || kDeskAbout || kDeskHome || kDeskExams || kDeskAnalytics => (tab: id!, section: null),
       'lecture' || 'section' => (tab: kDeskSessions, section: null),
       'attendance' || 'certificates' => (tab: kDeskPeople, section: kCpTabClass),
       _ => (tab: kDeskHome, section: null),
@@ -265,6 +272,19 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
               urgent: hubCourseUrgent(e),
               onAction: () => runHubStep(context, e, hubNextStep(e), course: title, onDone: _loadExams),
               onOpen: () => _openExams(title),
+              sharedCount: e.shared ? e.courseCount : 0,
+              managedFrom: e.canManage ? null : '${e.raw['course_title'] ?? e.raw['course_name'] ?? ''}'.trim(),
+              onShared: e.shared
+                  ? () => showSharedCoursesSheet(
+                        context,
+                        SharedInfo(
+                          courseIds: e.courseIds,
+                          shared: true,
+                          sharedCount: e.courseCount,
+                          courses: [SharedCourse(id: _provider.course.id, title: title, home: e.courseId == _provider.course.id)],
+                        ),
+                      )
+                  : null,
             ),
         ];
 
@@ -703,7 +723,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
         onAllSessions: () => _setTab(_tabSessions),
         onNewSession: _openAddSheet,
         onEditSchedule: course.type == 'recorded' ? null : _openSchedules,
-        onOpenExams: () => _openExams(title),
+        onOpenExams: () => _setTab(kDeskExams),
         examItems: _examItems(title),
         onEditRules: p.caps.courseSettings && !p.closed ? () => _openRules() : null,
         onManageSections: p.caps.manageSection && !p.closed ? () => showCourseSectionsSheet(context, courseId: course.id, onChanged: hub.load) : null,
@@ -789,6 +809,21 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
           live: d.liveId != -1,
           builder: (_) => TeacherSessionsBody(onAdd: _openAddSheet),
         ),
+        if (!AppConfig.disableList.contains(kAllExamsFeatureKey))
+          CourseSpaceTab(
+            id: kDeskExams,
+            label: 'r2_tab_exams'.tr,
+            hint: 'r2_tab_exams_hint'.tr,
+            icon: Icons.quiz_outlined,
+            builder: (_) => Padding(
+              padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xs, kCourseGutter, 0),
+              child: CourseExamsTab(
+                items: CourseExamsTab.needsActionFirst(_examItems(title) ?? const []),
+                onNew: () => openExamCreateWizard(context, orgId: course.org?.id, courseId: course.id),
+                onOpenHub: () => _openExams(title),
+              ),
+            ),
+          ),
         CourseSpaceTab(
           id: kDeskPeople,
           label: 'cd_tab_people'.tr,
@@ -805,6 +840,17 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
             count: announcements.count,
             alert: announcements.alert,
             builder: announcements.builder,
+          ),
+        if (_dataLab && !AppConfig.disableList.contains('data_lab.entry'))
+          CourseSpaceTab(
+            id: kDeskAnalytics,
+            label: 'r2_tab_analytics'.tr,
+            hint: 'r2_tab_analytics_hint'.tr,
+            icon: Icons.insights_outlined,
+            builder: (_) => Padding(
+              padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xs, kCourseGutter, 0),
+              child: CourseAnalyticsPanel(course: course),
+            ),
           ),
         CourseSpaceTab(
           id: kDeskAbout,

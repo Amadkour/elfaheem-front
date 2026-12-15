@@ -11,10 +11,10 @@
 // The masthead is also its own widget, [CourseTeacherMasthead], for `CourseSpace.masthead` (then the hero is built
 // with `withMasthead: false` and draws the book box only).
 //
-//   phone    masthead → box [ the closed cover centred (AppBookBox.phoneCover), opening in place
+//   phone    masthead → box [ the closed cover centred (AppBookBox.phoneCover), opening one page as an overlay card
 //            → badges · draft line · title · teacher → New session (full width) → Edit · Share ]
-//   wide     masthead → box [ book (kSubjectBookWide; the room widens to the open spread, the text steps aside)
-//            | badges · draft line · title · teacher · New session · Edit · Share ]
+//   wide     masthead → box [ badges · draft line · title · teacher · New session · Edit · Share
+//            | book at the END (kSubjectBookWide); open, the spread is an overlay over the text, nothing moves ]
 //
 // No book (the fallback): the plain cover stands where the book was and the figures are the pills row under the
 // teacher line. The subtitle and the ghost buttons are no longer drawn (the «About» box holds the description, the
@@ -251,10 +251,11 @@ class CourseTeacherHero extends StatelessWidget {
   /// From this width the book stands beside the text.
   final double wideAt;
 
-  /// The wide book's width in a box whose inside is [inner] wide: the reference book (290) when the open spread
-  /// still leaves the text its minimum beside it, smaller (never under the sheet's book) when it would not.
+  /// The wide book's width in a box whose inside is [inner] wide: the reference book (290) whenever the text keeps
+  /// its minimum beside it, smaller (never under the sheet's book) when it would not. The open spread is an overlay,
+  /// so it takes no room of its own.
   static double wideBookW(double inner) =>
-      ((inner - AppSpace.lg - kSubjectBookInfoMin) / 2).clamp(kSubjectBookSheet.width, kSubjectBookWide.width).toDouble();
+      (inner - AppSpace.lg - kSubjectBookInfoMin).clamp(kSubjectBookSheet.width, kSubjectBookWide.width).toDouble();
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
@@ -372,7 +373,7 @@ class CourseTeacherHero extends StatelessWidget {
     final share = _shareIcons();
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       data.book != null
-          // the closed cover centred with «Open the book» under it; a tap opens one page in place
+          // the closed cover centred with «Open the book» under it; a tap opens one page as an overlay card
           ? CourseStaffBook(data: data.book!, width: coverW, inPlace: true)
           : Center(
               child: SizedBox(
@@ -409,11 +410,13 @@ class CourseTeacherHero extends StatelessWidget {
             ..._shareIcons(),
           ]),
         ]);
-    // the text stands centred against the book's height, so the box reads full rather than top-heavy
-    Widget row(Widget lead) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          lead,
-          const SizedBox(width: AppSpace.xl),
-          Expanded(child: text()),
+    // the text at the start, the book at the end (the rail at the start and the book frame the box); the text stands
+    // centred against the book's height, so the box reads full rather than top-heavy. The book's room never changes:
+    // the open spread is an overlay that grows from the book over the text, so nothing here moves.
+    Widget row(Widget end) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(child: KeyedSubtree(key: const ValueKey('course_hero.text'), child: text())),
+          const SizedBox(width: AppSpace.lg),
+          end,
         ]);
     if (book == null) {
       final coverW = math.min(bookW, kSubjectBookSheet.width);
@@ -425,69 +428,13 @@ class CourseTeacherHero extends StatelessWidget {
         ]),
       ));
     }
-    return _WideBookRow(book: book, bookW: bookW, row: row, foot: preview);
-  }
-}
-
-/// The wide box's row with the book: the book's room is one book wide while it is closed and widens to the open
-/// spread with the cover's turn, so the text column steps aside and the spread never lies over the text. The book is
-/// drawn over the row, at the start of that room.
-class _WideBookRow extends StatefulWidget {
-  const _WideBookRow({required this.book, required this.bookW, required this.row, this.foot});
-
-  final CourseStaffBookData book;
-  final double bookW;
-  final Widget Function(Widget lead) row;
-
-  /// Under the book (the reel's Preview pill).
-  final Widget? foot;
-
-  @override
-  State<_WideBookRow> createState() => _WideBookRowState();
-}
-
-class _WideBookRowState extends State<_WideBookRow> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final size = courseStaffBookSize(widget.bookW);
-    final foot = widget.foot;
-    final lead = TweenAnimationBuilder<double>(
-      tween: Tween(end: _open ? 2 : 1),
-      // the cover's own turn: twice the slow step, nothing under Reduce motion
-      duration: AppMotion.of(context).slow * 2,
-      curve: Curves.easeInOutCubic,
-      builder: (context, k, _) => SizedBox(
-        width: widget.bookW * k,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(height: size.height),
-          if (foot != null) ...[
-            const SizedBox(height: AppSpace.sm),
-            SizedBox(width: widget.bookW, child: Center(child: foot)),
-          ],
-        ]),
-      ),
-    );
-    return Stack(clipBehavior: Clip.none, children: [
-      widget.row(lead),
-      PositionedDirectional(
-        start: 0,
-        top: 0,
-        width: widget.bookW * 2,
-        height: size.height,
-        child: Align(
-          alignment: AlignmentDirectional.topStart,
-          child: CourseStaffBook(
-            data: widget.book,
-            width: widget.bookW,
-            onOpenChanged: (v) {
-              if (mounted && v != _open) setState(() => _open = v);
-            },
-          ),
-        ),
-      ),
-    ]);
+    return row(SizedBox(
+      width: bookW,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        CourseStaffBook(data: book, width: bookW, spreadPage: AppBookBox.spreadPageFor(inner)),
+        if (preview != null) ...[const SizedBox(height: AppSpace.sm), Center(child: preview)],
+      ]),
+    ));
   }
 }
 

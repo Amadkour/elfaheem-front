@@ -454,9 +454,10 @@ class WzSummaryRow extends StatelessWidget {
   }
 }
 
-/// One kind of program on the first step (a course, a study subject, a Quran program): a large card with its sign in
-/// a disc, the name and one line; the chosen one on the area gradient disc with a tick at the end. [onTap] null: the
-/// kind is closed (a course with students cannot become or stop being a Quran program).
+/// A choice card of the first step (the kind of program, how it is taught, where it happens): its sign in a rounded
+/// tile, the name and one line, at least two primary touch heights tall. The chosen one: a 2 px primary edge on an 8 %
+/// primary fill, with a tick at the top end. [onTap] null: the choice is closed (a course with students cannot become
+/// or stop being a Quran program).
 class WzKindCard extends StatelessWidget {
   const WzKindCard({super.key, required this.icon, required this.title, required this.subtitle, required this.selected, this.onTap});
 
@@ -465,46 +466,50 @@ class WzKindCard extends StatelessWidget {
   final bool selected;
   final VoidCallback? onTap;
 
-  /// The sign's disc.
+  /// The sign's tile.
   static const double disc = AppSpace.xxl;
+
+  /// The card's least height: two primary touch targets.
+  static const double minHeight = AppTouch.primary * 2;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final set = AppAreaScope.of(context);
     final radius = BorderRadius.circular(AppRadius.tile);
     final sign = AnimatedContainer(
       duration: AppMotion.of(context).fast,
       width: disc,
       height: disc,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: selected ? null : set.tint,
-        gradient: selected ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [set.a, set.b]) : null,
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        color: selected ? c.primary : c.primary.withValues(alpha: .08),
       ),
-      child: Icon(icon, size: AppIconSize.lg, color: selected ? c.onHero : set.ink),
+      child: Icon(icon, size: AppIconSize.lg, color: selected ? c.onHero : c.primary),
     );
-    final body = Padding(
-      padding: AppSpace.card,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          sign,
-          const Spacer(),
-          AnimatedSwitcher(
-            duration: AppMotion.of(context).fast,
-            child: Icon(
-              selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-              key: ValueKey(selected),
-              size: AppIconSize.lg,
-              color: selected ? set.a : c.kit.line,
+    final body = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: minHeight),
+      child: Padding(
+        padding: AppSpace.card,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            sign,
+            const Spacer(),
+            AnimatedSwitcher(
+              duration: AppMotion.of(context).fast,
+              child: Icon(
+                selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                key: ValueKey(selected),
+                size: AppIconSize.lg,
+                color: selected ? c.primary : c.kit.line,
+              ),
             ),
-          ),
+          ]),
+          const SizedBox(height: AppSpace.sm),
+          Text(title, style: AppType.section(context).copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: AppSpace.xxs),
+          Text(subtitle, style: AppType.meta(context)),
         ]),
-        const SizedBox(height: AppSpace.sm),
-        Text(title, style: AppType.section(context).copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(height: AppSpace.xxs),
-        Text(subtitle, style: AppType.meta(context)),
-      ]),
+      ),
     );
     return Semantics(
       button: true,
@@ -515,7 +520,11 @@ class WzKindCard extends StatelessWidget {
         opacity: onTap == null && !selected ? .5 : 1,
         child: AnimatedContainer(
           duration: AppMotion.of(context).fast,
-          decoration: wzChoice(context, selected),
+          decoration: BoxDecoration(
+            color: selected ? Color.alphaBlend(c.primary.withValues(alpha: .08), c.cardBg) : c.cardBg,
+            borderRadius: radius,
+            border: Border.all(color: selected ? c.primary : c.kit.line, width: selected ? AppBorder.focus : AppBorder.strong),
+          ),
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(borderRadius: radius, onTap: onTap, child: body),

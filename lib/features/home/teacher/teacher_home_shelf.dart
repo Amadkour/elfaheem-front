@@ -21,7 +21,7 @@ import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/features/home/student/home_hero_panels.dart';
-import 'package:flutter_education_app/features/home/student/home_sections.dart' show StudentShelfBook, StudentShelfCard;
+import 'package:flutter_education_app/features/home/student/home_sections.dart' show StudentShelfBook, StudentShelfCard, StudentShelfTone;
 import 'package:flutter_education_app/features/home/student/library_cabinet_page.dart' show libraryCabinetRoute;
 import 'package:flutter_education_app/features/home/teacher/teacher_home_extra.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_library_page.dart';
@@ -90,6 +90,7 @@ List<StudentShelfBook> teacherShelfBooks(TeacherShelf shelf, {required ValueChan
           footIcon: Icons.shopping_bag_outlined,
           footLabel: teacherShelfSales(x.sales),
           ribbon: teacherBookRibbon(x.status),
+          statusTone: x.status == 'hidden' ? StudentShelfTone.muted : StudentShelfTone.warning,
           kindAtFoot: true,
           kindLabel: 'hv2_kind_book'.tr,
           imageUrl: x.coverUrl.isEmpty ? null : x.coverUrl,
@@ -122,6 +123,7 @@ class TeacherShelfSection extends StatelessWidget {
     final store = shelf.storeEnabled ? onStore : null;
     return StudentShelfCard(
       key: const ValueKey('teacher_home.library'),
+      large: true,
       courses: courses,
       books: books,
       total: shelf.coursesTotal + shelf.booksTotal,

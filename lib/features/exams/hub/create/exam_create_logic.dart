@@ -15,6 +15,7 @@ library;
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show sharedCoursesCount;
 
 import 'package:flutter_education_app/features/exams/exam_all.dart' show NewExamPlace;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show fmtPoints;
@@ -32,7 +33,7 @@ export 'package:flutter_education_app/features/exams/hub/create/offline_flow.dar
 /// `answer` is "How": online or on paper. `publish` is the online exam's Settings; `review` is the paper exam's last step
 /// (its own settings, the versions, live in Copies). `sheets` is Copies, `identify` the student list of an exam with no
 /// course.
-enum CreateStep { where, answer, questions, layout, template, publish, sheets, identify, attributes, design, review }
+enum CreateStep { where, courses, answer, questions, layout, template, publish, sheets, identify, attributes, design, review }
 
 enum CreateType { normal, bubble }
 
@@ -72,6 +73,10 @@ class ExamCreatePlan {
 
   NewExamPlace? place;
   QuickExam exam;
+
+  /// The other courses this online exam also appears in (SHARED_EXAM_PLAN, the «الدورات» step); the home course is
+  /// [QuickExam.courseId] and is never in here.
+  Set<int> extraCourseIds = {};
 
   /// How students answer: online, or a paper format that follows [layout]; [type] and [publish] follow it.
   AnswerFormat? answer;
@@ -259,6 +264,7 @@ class ExamCreatePlan {
   void setPlace(NewExamPlace p) {
     final o = exam;
     place = p;
+    extraCourseIds = {};   // the candidates belong to the place's space
     exam = QuickExam(kind: o.kind, courseId: p.courseId, orgId: p.orgId, title: o.title, startsAt: o.startsAt, endsAt: o.endsAt)
       ..mode = o.mode
       ..source = o.source
@@ -327,6 +333,7 @@ class ExamCreatePlan {
   /// Keeps the choices consistent after any change, and the exam's own mode in step with them.
   void normalize() {
     if (isPaper && exam.isEntry) exam.setEntry(false);   // an entry exam is taken online (PROCTOR_PLAN §3.1)
+    if (isPaper || exam.isEntry || !hasCourse) extraCourseIds = {};   // only an online, non-entry course exam is shared
     exam.mode = isBubble || isPaper ? QuickMode.offline : (isElectronic ? QuickMode.online : exam.mode);
     if (isPaper) paperPlan = effectiveCopies == SheetCopies.personal && !exam.isFile ? PaperPlan.personal : PaperPlan.versions;
     if (paperPlan == PaperPlan.personal && !personalAllowed) paperPlan = PaperPlan.versions;
@@ -500,8 +507,13 @@ bool needsDesignStep(ExamCreatePlan p) => p.isPaper && !p.exam.isFile;
 /// The Answer sheet step: a paper exam, while `exam.answer_sheet` is on (off, the best fit is taken without asking).
 bool needsLayoutStep(ExamCreatePlan p) => p.isPaper && p.answerSheetOn;
 
-List<CreateStep> createSteps(ExamCreatePlan p, {required bool whereNeeded, required bool omrOn, required bool identifiersOn}) => [
+/// The «الدورات» step: a course exam that may be online, not an entry exam, with at least two courses in its space
+/// ([candidates] counts the home course; pass 0 while the switch is off).
+bool needsCoursesStep(ExamCreatePlan p, {required int candidates}) => p.hasCourse && !p.isPaper && !p.exam.isEntry && candidates >= 2;
+
+List<CreateStep> createSteps(ExamCreatePlan p, {required bool whereNeeded, required bool omrOn, required bool identifiersOn, int sharedCandidates = 0}) => [
       if (whereNeeded) CreateStep.where,
+      if (needsCoursesStep(p, candidates: sharedCandidates)) CreateStep.courses,
       CreateStep.answer,
       CreateStep.questions,
       if (!p.isPaper) CreateStep.publish,
@@ -518,6 +530,7 @@ List<CreateStep> createSteps(ExamCreatePlan p, {required bool whereNeeded, requi
 
 String createStepLabel(CreateStep s) => switch (s) {
       CreateStep.where => t('المكان', 'Where'),
+      CreateStep.courses => t('الدورات', 'Courses'),
       CreateStep.answer => t('طريقة الاختبار', 'How'),
       CreateStep.questions => t('الأسئلة', 'Questions'),
       CreateStep.layout => t('ورقة الإجابة', 'Answer sheet'),
@@ -557,6 +570,7 @@ String answerFormatHint(AnswerFormat f) => switch (f) {
 /// One line for the summary rail / the chips; null = nothing chosen yet.
 String? createStepValue(CreateStep s, ExamCreatePlan p) => switch (s) {
       CreateStep.where => p.place?.name,
+      CreateStep.courses => p.extraCourseIds.isEmpty ? null : sharedCoursesCount(p.extraCourseIds.length + 1),
       CreateStep.answer => p.answer == null ? null : answerFormatLabel(createModeOf(p.answer!)),
       CreateStep.questions => _questionsValue(p),
       CreateStep.layout => p.layout == null ? null : paperLayoutShort(p.layout!),
@@ -688,6 +702,8 @@ bool createStepReady(CreateStep s, ExamCreatePlan p, {bool identifierValid = fal
   switch (s) {
     case CreateStep.where:
       return p.place != null;
+    case CreateStep.courses:
+      return true;
     case CreateStep.answer:
       return p.answer != null;
     case CreateStep.questions:

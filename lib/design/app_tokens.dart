@@ -339,15 +339,30 @@ abstract final class AppSideTab {
   static const double compactFrom = 700;
 }
 
-/// The course desk's book box (COURSE_PROFILE_PLAN §1.5): on a phone the closed cover is [phoneShare] of the box's
-/// width, kept between [phoneMin] and [phoneMax]; wide pages use `kSubjectBookWide` (290 x 400).
+/// The course desk's book box (COURSE_PROFILE_PLAN §1.5, R2 B1): on a phone the closed cover is [phoneShare] of the
+/// box's width, kept between [phoneMin] and [phoneMax]; wide pages use `kSubjectBookWide` (290 x 400) at the box's
+/// end. Open, the wide spread is an overlay over the text whose page is half the box, kept between [spreadMinPage]
+/// and [spreadPage]; the phone's page is an overlay card as wide as the box, at most [phonePageMax] of the screen.
 abstract final class AppBookBox {
-  static const double phoneShare = 0.55;
-  static const double phoneMin = 150;
-  static const double phoneMax = 200;
+  static const double phoneShare = 0.62;
+  static const double phoneMin = 170;
+  static const double phoneMax = 230;
+
+  /// The open wide spread's page: at most [spreadPage], never under [spreadMinPage].
+  static const double spreadPage = 340;
+  static const double spreadMinPage = 290;
+
+  /// The phone's open page: at most this share of the screen's height (it scrolls inside beyond it).
+  static const double phonePageMax = 0.8;
+
+  /// The scrim under the phone's open page (over `textDark`).
+  static const double phoneScrim = 0.32;
 
   /// The phone cover's width in a box [boxW] wide.
   static double phoneCover(double boxW) => (boxW * phoneShare).clamp(phoneMin, phoneMax).toDouble();
+
+  /// The open wide spread's page width in a box whose inside is [inner] wide.
+  static double spreadPageFor(double inner) => (inner / 2).clamp(spreadMinPage, spreadPage).toDouble();
 }
 
 /// The redesign hero's metrics (KIT_SPEC §3.2).

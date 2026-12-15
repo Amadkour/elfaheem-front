@@ -6,7 +6,8 @@
 //   rail      1000 and up   start side, 240 wide: icon tile + label + one-line hint + count / live dot; the open
 //                           item is a solid primary pill with on-hero ink
 //   compact   700 – 999     start side, 88 wide: the icon above the label, the count on the icon's corner
-//   dock      under 700     bottom, equal segments 64 high + the safe area: the icon above a label that is fitted
+//   dock      under 700     bottom, equal segments 64 high (above five items: a sideways list, segments max(64, width / 5.5),
+//                           the open one scrolled into view, a fade on the end side) + the safe area: the icon above a label that is fitted
 //                           down, never cut (320 px with textScaler 1.3)
 //
 //   AppSideTabs(items:, selectedId:, onSelected:, mode:)     the tabs alone (a screen places them itself)
@@ -17,6 +18,8 @@
 // Enter / Space opens the focused one; every item carries Semantics(selected:). The live dot is the only loop and
 // goes through syncMotionLoop (HomePulseDot), so Reduce motion parks it.
 library;
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -430,7 +433,7 @@ class _LiveDot extends StatelessWidget {
 // ---------------------------------------------------------------------------------------------------------------
 // dock
 
-class _Dock extends StatelessWidget {
+class _Dock extends StatefulWidget {
   const _Dock({required this.items, required this.selectedId, required this.onSelected, required this.node});
 
   final List<AppSideTabItem> items;
@@ -438,10 +441,95 @@ class _Dock extends StatelessWidget {
   final ValueChanged<String> onSelected;
   final FocusNode Function(String id) node;
 
+  /// Above this many items the dock scrolls sideways instead of squeezing equal segments.
+  static const int fitMax = 5;
+
+  @override
+  State<_Dock> createState() => _DockState();
+}
+
+class _DockState extends State<_Dock> {
+  final ScrollController _scroll = ScrollController();
+  final Map<String, GlobalKey> _keys = {};
+
+  GlobalKey _key(String id) => _keys.putIfAbsent(id, GlobalKey.new);
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal(animate: false);
+  }
+
+  @override
+  void didUpdateWidget(_Dock old) {
+    super.didUpdateWidget(old);
+    if (old.selectedId != widget.selectedId) _reveal(animate: true);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Scroll the selected segment into view (after the frame, when it has a place).
+  void _reveal({required bool animate}) {
+    if (widget.items.length <= _Dock.fitMax) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctx = _keys[widget.selectedId]?.currentContext;
+      if (ctx == null || !ctx.mounted) return;
+      Scrollable.ensureVisible(ctx,
+          alignment: 0.5, duration: animate ? AppMotion.of(context).base : Duration.zero, curve: AppMotion.curve);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final safe = MediaQuery.paddingOf(context).bottom;
+    final items = widget.items;
+    Widget cell(AppSideTabItem i) => _DockItem(
+          item: i,
+          selected: i.id == widget.selectedId,
+          focusNode: widget.node(i.id),
+          onTap: () => widget.onSelected(i.id),
+        );
+    final Widget row;
+    if (items.length <= _Dock.fitMax) {
+      row = Row(children: [for (final i in items) Expanded(child: cell(i))]);
+    } else {
+      row = LayoutBuilder(builder: (context, box) {
+        final seg = math.max(AppSideTab.dockH, box.maxWidth / 5.5);
+        return Stack(children: [
+          SingleChildScrollView(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final i in items) SizedBox(key: _key(i.id), width: seg, child: cell(i)),
+            ]),
+          ),
+          // a fade on the end side: more tabs wait beyond it
+          PositionedDirectional(
+            top: 0,
+            bottom: 0,
+            end: 0,
+            width: AppSpace.lg,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: AlignmentDirectional.centerStart,
+                    end: AlignmentDirectional.centerEnd,
+                    colors: [c.cardBg.withValues(alpha: 0), c.cardBg],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ]);
+      });
+    }
     return Container(
       decoration: BoxDecoration(
         color: c.cardBg,
@@ -449,20 +537,7 @@ class _Dock extends StatelessWidget {
         boxShadow: AppShadow.card(context),
       ),
       padding: EdgeInsets.only(bottom: safe),
-      child: SizedBox(
-        height: AppSideTab.dockH,
-        child: Row(children: [
-          for (final i in items)
-            Expanded(
-              child: _DockItem(
-                item: i,
-                selected: i.id == selectedId,
-                focusNode: node(i.id),
-                onTap: () => onSelected(i.id),
-              ),
-            ),
-        ]),
-      ),
+      child: SizedBox(height: AppSideTab.dockH, child: row),
     );
   }
 }

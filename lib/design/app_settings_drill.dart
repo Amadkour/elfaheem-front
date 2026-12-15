@@ -1,8 +1,10 @@
 // lib/design/app_settings_drill.dart — the More page as a list of categories (D-2220).
 //
-//   AppSettingsCategoryList(groups:, onOpen:, lead:, exit:)
-//       while `moreTilesOn` (D-2326): ONE `AppMoreGrid` of boxes — the [lead] boxes, a box per category that still
-//       has a visible row (key `more.cat.<id>`, colour by id), [exit] last. With `more.tiles` off: one card per
+//   AppSettingsCategoryList(groups:, onOpen:, lead:, exit:, sections:)
+//       while `moreTilesOn` (D-2326, R2-E): ONE `AppMoreGrid` — the [lead] boxes under «الأكثر استخدامًا», a box per
+//       category that still has a visible row (key `more.cat.<id>`) under «كل الأقسام» (titles only when both
+//       parts are there), [exit] last as the danger row. [sections] instead splits the categories by
+//       `AppSettingsGroup.section` into titled parts, each as boxes or as one card of rows. With `more.tiles` off: one card per
 //       `AppSettingsGroup.section`, a row per group (icon box, title, subtitle, count pill, chevron), [lead] and
 //       [exit] ignored (the caller draws its old cards). A group whose rows are all kill-switched (or whose own
 //       switch is off) is not listed either way.
@@ -47,9 +49,30 @@ int settingsVisibleCount(AppSettingsGroup g, Set<String> off) {
   return g.children.where((w) => settingsRowVisible(w, off)).length;
 }
 
+/// How one `AppSettingsGroup.section` of categories is drawn in the More grid (R2-E).
+class AppMoreCategorySection {
+  const AppMoreCategorySection({required this.title, this.rows = false, this.countLabel});
+
+  final String title;
+
+  /// True: one card of rows; false: boxes.
+  final bool rows;
+
+  /// The pill's words for a category's count ("3 waiting"); null = the bare count.
+  final String Function(int n)? countLabel;
+}
+
 /// The category rows, in one card per section.
 class AppSettingsCategoryList extends StatelessWidget {
-  const AppSettingsCategoryList({super.key, required this.groups, required this.onOpen, this.lead = const [], this.exit});
+  const AppSettingsCategoryList({
+    super.key,
+    required this.groups,
+    required this.onOpen,
+    this.lead = const [],
+    this.exit,
+    this.sections,
+    this.leadOnHero = false,
+  });
 
   final List<AppSettingsGroup> groups;
   final void Function(AppSettingsGroup) onOpen;
@@ -60,6 +83,13 @@ class AppSettingsCategoryList extends StatelessWidget {
   /// The last box (Sign out), drawn only while `moreTilesOn`.
   final AppMoreBox? exit;
 
+  /// While `moreTilesOn`: the categories split by `AppSettingsGroup.section` into these titled parts (a section
+  /// missing here joins the last part). Null = one part «كل الأقسام».
+  final Map<int, AppMoreCategorySection>? sections;
+
+  /// The list rides over a hero (the teacher's account page): the lead's title is drawn in the on-hero ink.
+  final bool leadOnHero;
+
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
         valueListenable: AppConfig.disableListVersion,
@@ -67,9 +97,37 @@ class AppSettingsCategoryList extends StatelessWidget {
           final off = AppConfig.disableList.toSet();
           final shown = [for (final g in groups) if (settingsVisibleCount(g, off) > 0) g];
           if (moreTilesOn) {
-            return AppMoreGrid(boxes: [
-              ...lead,
-              for (final (i, g) in shown.indexed) AppMoreBox.category(g, index: i, onOpen: () => onOpen(g)),
+            AppMoreBox box(int i, AppSettingsGroup g) => AppMoreBox.category(g, index: i, onOpen: () => onOpen(g));
+            final split = this.sections;
+            final leadPart = AppMoreSection(
+              key: const ValueKey('more.section.lead'),
+              title: 'r2_more_most_used'.tr,
+              titleOnHero: leadOnHero,
+              boxes: lead,
+            );
+            if (split == null || split.isEmpty) {
+              final titled = lead.isNotEmpty;
+              return AppMoreGrid(sections: [
+                if (lead.isNotEmpty) leadPart,
+                AppMoreSection(
+                  key: const ValueKey('more.section.all'),
+                  title: titled ? 'r2_more_all_sections'.tr : null,
+                  boxes: [for (final (i, g) in shown.indexed) box(i, g)],
+                ),
+              ], exit: exit);
+            }
+            final order = split.keys.toList()..sort();
+            int part(AppSettingsGroup g) => split.containsKey(g.section) ? g.section : order.last;
+            return AppMoreGrid(sections: [
+              if (lead.isNotEmpty) leadPart,
+              for (final k in order)
+                AppMoreSection(
+                  key: ValueKey('more.section.$k'),
+                  title: split[k]!.title,
+                  rows: split[k]!.rows,
+                  countLabel: split[k]!.countLabel,
+                  boxes: [for (final (i, g) in shown.indexed) if (part(g) == k) box(i, g)],
+                ),
             ], exit: exit);
           }
           final sections = <int, List<AppSettingsGroup>>{};

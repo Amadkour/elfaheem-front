@@ -219,12 +219,15 @@ void main() {
       ),
     );
     await expectNoLayoutErrors(tester, () => body(loading: true, greeting: const TeacherGreeting(name: 'A', helpPageId: null)));
-    // a busy day (round 2, D-2320): the hero's two chips carry the counts ("Needs your attention", "Today's
-    // schedule"); no list of tasks or sessions on the page; four counts; no first steps beside them
+    // a busy day (round 2, D-2320): the hero's chip carries the to-dos ("Needs your attention"), the fourth figure
+    // today's appointments (teacher UI round 2: the Today chip left the bar); no list of tasks or sessions on the
+    // page; four counts; no first steps beside them
     await tester.pumpWidget(layoutHost(body(schedule: schedule, pending: const {'grading': 4})));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const ValueKey('teacher_home.peek.needs')), findsOneWidget);
-    expect(find.byKey(const ValueKey('teacher_home.peek.today')), findsOneWidget);
+    expect(find.byKey(const ValueKey('teacher_home.peek.today')), findsNothing);
+    expect(find.byKey(const ValueKey('teacher_home.today_card')), findsOneWidget);
+    expect(find.text('Meeting links'), findsNothing, reason: 'round 2: the meeting links left the hero');
     expect(find.byKey(const ValueKey('teacher_home.needs')), findsNothing);
     expect(find.byKey(const ValueKey('teacher_home.today')), findsNothing);
     expect(find.byKey(const ValueKey('teacher_home.enter_room')), findsNothing, reason: 'Enter the room is inside the Today panel');
@@ -236,6 +239,39 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const ValueKey('home.queue')), findsOneWidget);
     expect(find.byType(T1FirstSteps), findsOneWidget, reason: "no course yet: the three first steps");
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets("round 2: today's appointments from today[] and the Coming up card from upcoming[]", (tester) async {
+    final now = DateTime.now().toUtc();
+    String iso(DateTime t) => t.toIso8601String();
+    Map<String, dynamic> ev(String id, String source, DateTime at, {String? status}) => {
+          'id': id,
+          'source': source,
+          'title': '$longAr $longEn',
+          'subtitle': longEn,
+          'starts_at': iso(at),
+          'ends_at': iso(at.add(const Duration(hours: 1))),
+          'course_id': source == 'meeting' ? null : 1,
+          'my_status': status,
+        };
+    final x = TeacherHomeExtra.fromJson({
+      'today': [ev('session:1', 'course_session', now), ev('m:1', 'meeting', now, status: 'declined'), ev('e:1', 'exam', now)],
+      'upcoming': [
+        for (var i = 1; i <= 4; i++) ev('session:${10 + i}', i == 2 ? 'meeting' : 'course_session', now.add(Duration(days: i))),
+      ],
+    });
+    expect(x.today, hasLength(3));
+    expect(x.upcoming, hasLength(4));
+    await expectNoLayoutErrors(tester, () => body(courses: courses, extra: x));
+    await tester.pumpWidget(layoutHost(body(courses: courses, extra: x)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('teacher_home.today_card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('teacher_home.coming_up')), findsOneWidget);
+    // an empty upcoming[]: no card
+    await tester.pumpWidget(layoutHost(body(courses: courses, extra: TeacherHomeExtra.fromJson(const {'today': []}))));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const ValueKey('teacher_home.coming_up')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

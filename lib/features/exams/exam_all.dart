@@ -15,6 +15,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, asMapList, t;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show parseSharedInfo;
 
 /// The page's kill switch.
 const kAllExamsFeatureKey = 'exam.all_exams';
@@ -97,7 +98,10 @@ class AllExam {
         questionCount = asInt(raw['question_count']),
         attempts = asInt(asMap(raw['attempts'])['total']),
         durationMinutes = raw['duration_minutes'] == null ? null : asInt(raw['duration_minutes']),
-        grading = raw['grading'] is Map ? ExamGrading.fromJson(asMap(raw['grading'])) : null;
+        grading = raw['grading'] is Map ? ExamGrading.fromJson(asMap(raw['grading'])) : null,
+        courseIds = parseSharedInfo(raw).courseIds,
+        shared = parseSharedInfo(raw).shared,
+        canManage = raw['can_manage'] != false;
 
   final Map<String, dynamic> raw;
   final int id;
@@ -109,6 +113,20 @@ class AllExam {
 
   /// null = a server older than the Exam Hub: the hub then hides every flag.
   final ExamGrading? grading;
+
+  /// `[home, …extras]` (empty on an older server: then only [courseId]); [shared] = on more than one course;
+  /// [canManage] false = the person manages only a linked course, not every one (a read-only row).
+  final List<int> courseIds;
+  final bool shared, canManage;
+
+  /// How many courses in all.
+  int get courseCount => courseIds.isNotEmpty ? courseIds.length : (courseId == null ? 0 : 1);
+
+  /// Appears in course [id]: its home, or one it is linked to.
+  bool inCourse(int id) => courseId == id || courseIds.contains(id);
+
+  /// An entry exam is never shared.
+  bool get isEntry => _settings['role'] == 'entry';
 
   Map<String, dynamic> get _settings => asMap(raw['settings']);
 

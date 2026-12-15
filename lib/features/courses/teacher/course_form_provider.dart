@@ -46,6 +46,32 @@ class PendingSchedule {
   });
 }
 
+/// Kill switch of home visits (track F): off = the "I go to the student" places are not offered.
+const String kHomeVisitsFeature = 'courses.home_visits';
+
+/// Home visits are off: their own switch, or seats by request (a home visit is always a request).
+bool homeVisitsOff() => AppConfig.disableList.contains(kHomeVisitsFeature) || seatRequestsOff();
+
+/// One place's own prices (`mode_prices.center` / `.home`): yearly, six months, monthly; null or 0 = that plan is not
+/// offered there. Sent whole: the server replaces the row.
+class PlacePrice {
+  const PlacePrice({this.fees, this.priceMonthly, this.priceSixMonths});
+
+  final double? fees, priceMonthly, priceSixMonths;
+
+  /// Null for a missing / empty set (the place uses the base price).
+  static PlacePrice? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    double? n(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
+    final p = PlacePrice(fees: n(raw['fees']), priceMonthly: n(raw['price_monthly']), priceSixMonths: n(raw['price_six_months']));
+    return p.isEmpty ? null : p;
+  }
+
+  bool get isEmpty => fees == null && priceMonthly == null && priceSixMonths == null;
+
+  Map<String, dynamic> toJson() => {'fees': fees, 'price_monthly': priceMonthly, 'price_six_months': priceSixMonths};
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // CourseFormState  (immutable value object)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -178,15 +204,69 @@ class CourseFormProvider extends BaseProvider {
   bool joinByRequest = false;
   int? capacityOnline, capacityInPerson;
 
-  /// The save was stopped for want of the in-person seats (the wizard's check, or 422 `capacity_in_person_required`).
+  /// The save was stopped for want of a seat count (the wizard's check, or 422 `capacity_in_person_required` from an
+  /// older server).
   bool seatsMissing = false;
 
-  /// The teacher changed the seats block: only then an update sends its three fields.
+  /// The teacher changed the seats block: only then an update sends its fields.
   bool _seatsDirty = false;
 
-  /// By request, in person offered, and no number yet.
+  // ── Places, place prices, acceptance and weekly meetings (track F, server 0235) ─────────────────────────────
+  /// Where an in-person class happens: `center` (students come to me), `home` (I visit the student) or `both`. A
+  /// course without it (an old one) reads `center`.
+  String inPersonPlace = 'center';
+  int? capacityHome;
+
+  /// A request takes a free seat at once (a booking) instead of waiting for the teacher; never for a home visit.
+  bool seatAutoAccept = false;
+
+  /// Each weekly time of the course owns one recurring meeting (FB2). A new course starts on it (the recommended
+  /// choice); an edit keeps what the course says.
+  bool autoMeetings = true;
+  bool _autoMeetingsStored = false;
+
+  /// Per mode: the teacher chose "a set number" (true) or "no limit". In person starts on a set number (as before),
+  /// remote and home visits on no limit.
+  final Map<String, bool> seatLimited = {'online': false, 'in_person': true, 'home': false};
+
+  /// A place's own prices (`center`, `home`): null = the course's base price.
+  final Map<String, PlacePrice?> modePrices = {'center': null, 'home': null};
+
+  /// Bumped when the course's stored places / prices arrive, so fields that keep their own controllers reload.
+  int deliveryLoads = 0;
+
+  bool get inPerson => deliveryMode != 'online';
+  bool get offersCenter => inPerson && inPersonPlace != 'home';
+  bool get offersHome => inPerson && inPersonPlace != 'center';
+
+  /// The seat modes the course offers: `online`, `in_person` (the centre), `home`.
+  List<String> get offeredSeatModes => [
+        if (deliveryMode != 'in_person') 'online',
+        if (offersCenter) 'in_person',
+        if (offersHome) 'home',
+      ];
+
+  /// The places that get their own price row: every in-person place, but only when the course has more than one way
+  /// to attend (remote and in person, or the centre and home visits); one place alone is the base price.
+  List<String> get priceRowPlaces {
+    final places = [if (offersCenter) 'center', if (offersHome) 'home'];
+    return deliveryMode == 'both' || places.length > 1 ? places : const [];
+  }
+
+  /// Seats by request are on: switched on, or forced by the place (a home visit is always a request).
+  bool get seatsOn => joinByRequest || offersHome;
+
+  int? seatCapacity(String mode) => switch (mode) {
+        'in_person' => capacityInPerson,
+        'home' => capacityHome,
+        _ => capacityOnline,
+      };
+
+  /// Seats on, an in-person or home mode on "a set number", and no number yet (remote: empty = no limit).
   bool get seatsInPersonMissing =>
-      !seatRequestsOff() && joinByRequest && deliveryMode != 'online' && capacityInPerson == null;
+      !seatRequestsOff() &&
+      seatsOn &&
+      offeredSeatModes.any((m) => m != 'online' && (seatLimited[m] ?? false) && seatCapacity(m) == null);
 
   void setJoinByRequest(bool v) {
     joinByRequest = v;
@@ -198,11 +278,77 @@ class CourseFormProvider extends BaseProvider {
   void setSeatCapacity(String mode, int? seats) {
     if (mode == 'in_person') {
       capacityInPerson = seats;
+    } else if (mode == 'home') {
+      capacityHome = seats;
     } else {
       capacityOnline = seats;
     }
     _seatsDirty = true;
     notifyListeners();
+  }
+
+  /// "No limit" clears the mode's number; "a set number" waits for one.
+  void setSeatLimited(String mode, bool limited) {
+    seatLimited[mode] = limited;
+    if (!limited) {
+      if (mode == 'in_person') {
+        capacityInPerson = null;
+      } else if (mode == 'home') {
+        capacityHome = null;
+      } else {
+        capacityOnline = null;
+      }
+    }
+    _seatsDirty = true;
+    seatsMissing = false;
+    notifyListeners();
+  }
+
+  void setSeatAutoAccept(bool v) {
+    seatAutoAccept = v;
+    _seatsDirty = true;
+    notifyListeners();
+  }
+
+  void setInPersonPlace(String place) {
+    if (place == inPersonPlace) return;
+    inPersonPlace = place;
+    _seatsDirty = true;
+    _setupTouch();
+  }
+
+  /// [price] null = the base price ("Same as the base price" on).
+  void setModePrice(String place, PlacePrice? price) {
+    modePrices[place] = price;
+    _setupDirty = true;
+    notifyListeners();
+  }
+
+  void setAutoMeetings(bool v) {
+    if (v == autoMeetings) return;
+    autoMeetings = v;
+    _setupTouch();
+  }
+
+  /// The places, prices, seats and meetings of a course payload (`in_person_place`, `capacity_home`,
+  /// `seat_auto_accept`, `auto_meetings`, `mode_prices`); an older server sends none of them and the defaults stay.
+  void _applyDelivery(Map<String, dynamic> j) {
+    final place = '${j['in_person_place'] ?? ''}';
+    inPersonPlace = const ['center', 'home', 'both'].contains(place) ? place : 'center';
+    if (!_seatsDirty) {
+      final home = j['capacity_home'];
+      capacityHome = home is num ? home.toInt() : null;
+      seatAutoAccept = j['seat_auto_accept'] == true;
+      seatLimited['online'] = capacityOnline != null;
+      seatLimited['in_person'] = capacityInPerson != null || !joinByRequest;
+      seatLimited['home'] = capacityHome != null;
+    }
+    autoMeetings = _autoMeetingsStored = j['auto_meetings'] == true;
+    final prices = j['mode_prices'];
+    for (final k in const ['center', 'home']) {
+      modePrices[k] = prices is Map ? PlacePrice.fromJson(prices[k]) : null;
+    }
+    deliveryLoads++;
   }
 
   void markSeatsMissing() {
@@ -328,13 +474,35 @@ class CourseFormProvider extends BaseProvider {
       if (update || area != null) 'area_id': area?.id,
       if (update || addr != null) 'address': addr,
       'targets': [for (final t in targets) t.toJson()],
-      // seats by request: a new course sends them when it is switched on, an edit only when the block was touched
-      if (!seatRequestsOff() && (update ? _seatsDirty : joinByRequest)) ...{
-        'join_by_request': joinByRequest,
+      // where an in-person class happens and each place's own price (null = the base price; the server drops a row)
+      if (inPerson) ...{
+        'in_person_place': inPersonPlace,
+        'mode_prices': {
+          for (final k in const ['center', 'home'])
+            k: priceRowPlaces.contains(k) ? modePrices[k]?.toJson() : null,
+        },
+      },
+      'auto_meetings': autoMeetings,
+      // seats by request: a new course sends them when they are on, an edit only when the block was touched
+      if (!seatRequestsOff() && (update ? _seatsDirty : seatsOn)) ...{
+        'join_by_request': seatsOn,
         'capacity_online': deliveryMode == 'in_person' ? null : capacityOnline,
-        'capacity_in_person': inPerson ? capacityInPerson : null,
+        'capacity_in_person': offersCenter ? capacityInPerson : null,
+        'capacity_home': offersHome ? capacityHome : null,
+        'seat_auto_accept': seatAutoAccept,
       },
     };
+  }
+
+  /// The weekly times' recurring meetings follow the switch of an existing course (FB2's `sync-series`: builds the
+  /// series of the stored slots when it is turned on, ends them when it is turned off; harmless twice). Best effort.
+  /// [force]: slots were added or changed (the series follow them even when the switch itself did not move).
+  Future<void> _syncSeries(int courseId, {bool force = false}) async {
+    if (!_setupReady || (!force && autoMeetings == _autoMeetingsStored)) return;
+    try {
+      await _api.post('/api/v1/courses/$courseId/schedules/sync-series');
+      _autoMeetingsStored = autoMeetings;
+    } catch (_) {}
   }
 
   /// The platform country: the course's own, else the registration's rule (the first country the server lists, one
@@ -387,7 +555,10 @@ class CourseFormProvider extends BaseProvider {
     try {
       final r = await _api.get('/api/v1/courses/${course.id}');
       if (r is! Map<String, dynamic>) throw const FormatException('course detail');
-      if (!_setupDirty) _applySetup(CourseSetup.fromJson(r));
+      if (!_setupDirty) {
+        _applySetup(CourseSetup.fromJson(r));
+        _applyDelivery(r);
+      }
       _setupReady = true;
     } catch (_) {
       setupLoadFailed = true;
@@ -520,8 +691,19 @@ class CourseFormProvider extends BaseProvider {
     setupLoadFailed = false;
     _setupCourse = null;
     joinByRequest = false;
-    capacityOnline = capacityInPerson = null;
+    capacityOnline = capacityInPerson = capacityHome = null;
     _seatsDirty = seatsMissing = false;
+    inPersonPlace = 'center';
+    seatAutoAccept = false;
+    autoMeetings = true;
+    _autoMeetingsStored = false;
+    seatLimited
+      ..['online'] = false
+      ..['in_person'] = true
+      ..['home'] = false;
+    modePrices
+      ..['center'] = null
+      ..['home'] = null;
     notifyListeners();
     await Future.wait([_loadCategories(context), _loadOtherCourses(), _loadSetupCatalog(null), _defaultModeFromProfile()]);
   }
@@ -547,7 +729,10 @@ class CourseFormProvider extends BaseProvider {
     _listsChanged = false;
     _setupDirty = false;
     _seatsDirty = seatsMissing = false;
+    // an edit starts on the stored meetings choice (off until the course's detail says otherwise)
+    autoMeetings = _autoMeetingsStored = false;
     _pendingSchedules = [];
+    _editedSchedules.clear();
     notifyListeners();
 
     await Future.wait([
@@ -630,6 +815,22 @@ class CourseFormProvider extends BaseProvider {
 
   void removeFormTool(int index) {
     _form = _form.copyWith(tools: List.of(_form.tools)..removeAt(index));
+    _listsChanged = true;
+    notifyListeners();
+  }
+
+  /// Saved slots changed in place on this visit (id → the new values): an update sends `PUT /schedules/{id}`, which
+  /// moves the slot's recurring meeting from today on (FB2).
+  final Map<int, PendingSchedule> _editedSchedules = {};
+
+  /// Changes the saved slot at [index] in place (its id is kept, so its meeting series is split, not lost).
+  void editFormSchedule(int index, PendingSchedule v) {
+    final old = _form.schedules[index];
+    _editedSchedules[old.id] = v;
+    _form = _form.copyWith(
+      schedules: List.of(_form.schedules)
+        ..[index] = CourseSchedule(id: old.id, courseId: old.courseId, day: v.day, startTime: v.startTime, endTime: v.endTime),
+    );
     _listsChanged = true;
     notifyListeners();
   }
@@ -768,6 +969,8 @@ class CourseFormProvider extends BaseProvider {
       );
     }
 
+    if (autoMeetings && _pendingSchedules.isNotEmpty) await _syncSeries(created.id, force: true);
+
     // Step 5: re-fetch to get full populated course
     final refreshed = await _fetchCourseDetail(created.id) ?? created;
     _pendingSchedules = [];
@@ -868,6 +1071,8 @@ class CourseFormProvider extends BaseProvider {
     await Future.wait([
       if (logoFile != null) _uploadImage(logoFile, courseId: original.id),
       for (final id in removedScheduleIds) _removeSchedule(id),
+      for (final e in _editedSchedules.entries)
+        if (!removedScheduleIds.contains(e.key)) _editSchedule(e.key, e.value),
       for (final id in removedCertIds) _removeCertificate(id),
       for (final id in removedToolIds) _removeTool(id),
       for (final id in removedPrereqIds) _removePrerequisite(id),
@@ -882,6 +1087,9 @@ class CourseFormProvider extends BaseProvider {
       for (final t in newTools) _addTool(original.id, name: t),
       for (final pr in newPrereqs) _addPrerequisite(original.id, title: pr),
     ]);
+
+    await _syncSeries(original.id, force: _pendingSchedules.isNotEmpty || _editedSchedules.isNotEmpty);
+    _editedSchedules.clear();
 
     final refreshed =
         await _fetchCourseDetail(original.id) ??
@@ -1066,6 +1274,13 @@ class CourseFormProvider extends BaseProvider {
       body: {'day': day, 'start_time': startTime, 'end_time': endTime},
     ),
   );
+
+  Future<void> _editSchedule(int scheduleId, PendingSchedule s) => run(
+        () => _api.put(
+          '/api/v1/schedules/$scheduleId',
+          body: {'day': s.day, 'start_time': s.startTime, 'end_time': s.endTime},
+        ),
+      );
 
   Future<void> _removeSchedule(int scheduleId) =>
       run(() => _api.delete('/api/v1/schedules/$scheduleId'));

@@ -116,6 +116,8 @@ class _CourseFormInnerState extends State<_CourseFormInner>
       _draft.quranOffered = widget.programKind == 'quran' || p.programKind == 'quran';
       _draft.address.text = p.address;
       _draft.address.addListener(() => p.setAddress(_draft.address.text));
+      // the weekly times open on the review of a remote or mixed course (their recurring meetings are offered there)
+      if (p.deliveryMode != 'in_person') _draft.openMore.add(WizardMore.schedule);
       _fadeCtrl.forward();
     });
   }
@@ -144,6 +146,8 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     final issue = wizardFirstIssue(_draft, formProvider);
     if (issue != null) {
       if (issue == CourseWizardStep.audience) formProvider.markAudienceMissing();
+      if (issue == CourseWizardStep.basics) formProvider.markAreaMissing();
+      if (issue == CourseWizardStep.pricing && formProvider.seatsInPersonMissing) formProvider.markSeatsMissing();
       _openMoreIssue(issue);
       final text = wizardStepIssue(issue, _draft, formProvider)!;
       setState(() => _step = issue);
@@ -244,10 +248,11 @@ class _CourseFormInnerState extends State<_CourseFormInner>
           onRetry: () => _submit(publish: publish, listProvider: listProvider, formProvider: formProvider));
     } else if (formProvider.lastApiError?.code == 'course_area_required') {
       formProvider.markAreaMissing();
+      setState(() => _step = CourseWizardStep.basics);
       _showSnack(courseAreaRequiredText(), context.colors.danger);
     } else if (formProvider.lastApiError?.code == 'capacity_in_person_required') {
       formProvider.markSeatsMissing();
-      setState(() => _step = CourseWizardStep.audience);
+      setState(() => _step = CourseWizardStep.pricing);
       _showSnack(seatInPersonRequiredText(), context.colors.danger);
     } else if (formProvider.lastApiError?.code == 'subject_target_required') {
       formProvider.markAudienceMissing();
@@ -357,6 +362,12 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     final formProvider = context.read<CourseFormProvider>();
     final all = wizardSlots(formProvider);
     final initial = editIndex == null ? null : all[editIndex];
+    final saved = editIndex != null && editIndex < formProvider.form.schedules.length;
+    // a saved slot that owns a recurring meeting moves it from today on (the series' own rule): say so first
+    if (saved && formProvider.autoMeetings && formProvider.deliveryMode != 'in_person') {
+      final ok = await appConfirm(context, message: 'r2_wz_slot_from_today'.tr, confirmLabel: 'r2_wz_slot_from_today_ok'.tr);
+      if (!ok || !mounted) return;
+    }
     await showAppSheet<void>(
       context,
       (_) => T2Scope(
@@ -364,6 +375,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
           existing: [for (var i = 0; i < all.length; i++) if (i != editIndex) all[i]],
           initial: initial,
           onAdd: (day, start, end) {
+            if (saved) return formProvider.editFormSchedule(editIndex, PendingSchedule(day: day, startTime: start, endTime: end));
             if (editIndex != null) _deleteSlot(editIndex);
             formProvider.addPendingSchedule(PendingSchedule(day: day, startTime: start, endTime: end));
           },
@@ -405,6 +417,8 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     final issue = wizardStepIssue(s, _draft, p);
     if (issue != null) {
       if (s == CourseWizardStep.audience) p.markAudienceMissing();
+      if (s == CourseWizardStep.basics) p.markAreaMissing();
+      if (s == CourseWizardStep.pricing && p.seatsInPersonMissing) p.markSeatsMissing();
       _openMoreIssue(s);
       if (s != _step || fieldsOk) _showSnack(issue, context.colors.danger);
     }

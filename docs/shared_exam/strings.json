@@ -1,0 +1,58 @@
+{
+  "shx_chip": {
+    "en": "Shared exam",
+    "ar": "اختبار مشترك"
+  },
+  "shx_sheet_title": {
+    "en": "Shared across {n} courses",
+    "ar": "اختبار مشترك بين {n} دورات"
+  },
+  "shx_step": {
+    "en": "Courses",
+    "ar": "الدورات"
+  },
+  "shx_step_title": {
+    "en": "Which courses show this exam?",
+    "ar": "في أي الدورات يظهر هذا الاختبار؟"
+  },
+  "shx_step_hint": {
+    "en": "A student takes the exam once; the result counts in every course they are enrolled in.",
+    "ar": "يؤدي الطالب الاختبار مرة واحدة، وتُحتسب نتيجته في كل دورة مسجَّل فيها."
+  },
+  "shx_home_tag": {
+    "en": "Home course",
+    "ar": "الدورة الأساسية"
+  },
+  "shx_hub_row": {
+    "en": "{n} courses",
+    "ar": "{n} دورات"
+  },
+  "shx_all_courses": {
+    "en": "All courses",
+    "ar": "كل الدورات"
+  },
+  "shx_unlink_confirm": {
+    "en": "Remove the course from the exam? Its students' results are kept.",
+    "ar": "إزالة الدورة من الاختبار؟ تبقى نتائج طلابها محفوظة."
+  },
+  "shx_readonly_row": {
+    "en": "Managed from the course \"{title}\"",
+    "ar": "يُدار من دورة «{title}»"
+  },
+  "shx_entry_refusal": {
+    "en": "An entry exam cannot be shared between courses.",
+    "ar": "اختبار القبول لا يكون مشتركًا بين دورات."
+  },
+  "shx_other_courses": {
+    "en": "and other courses",
+    "ar": "ودورات أخرى"
+  },
+  "shx_search": {
+    "en": "Search courses",
+    "ar": "ابحث في الدورات"
+  },
+  "shx_all_item_analysis": {
+    "en": "All courses",
+    "ar": "لكل الدورات"
+  }
+}

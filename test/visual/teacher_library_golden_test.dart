@@ -1,6 +1,7 @@
 // VISUAL review render of the teacher's library page (L2): the grand cabinet with face-out covers, 8 + 5 and
-// 30 + 30 with long names, at 390x844 and 1360x900, ar, light, into test/visual/goldens/teacher_library_*.png.
-// Not a CI suite; compared by eye.
+// 30 + 30 with long names, at 390x844 and 1360x900, ar, light, into test/visual/goldens/teacher_library_*.png; and
+// the home's bookcase (teacher round 2, L3: large leaning spines, status stickers, kind ribbons) into
+// teacher_library_bookcase_*.png. Not a CI suite; compared by eye.
 //
 //   flutter test test/visual/teacher_library_golden_test.dart --update-goldens
 @Tags(['visual'])
@@ -93,7 +94,12 @@ Widget _page(TeacherShelf s, {int? coursesTotal, int? booksTotal}) => TeacherLib
       onStore: () {},
     );
 
-Future<void> _render(WidgetTester tester, String name, TeacherShelf s, {int? ct, int? bt}) async {
+Widget _bookcase(TeacherShelf s) => SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: TeacherShelfSection(shelf: s, onOpenCourse: (_) {}, onOpenBook: (_) {}, onNewCourse: () {}, onStore: () {}),
+    );
+
+Future<void> _render(WidgetTester tester, String name, TeacherShelf s, {int? ct, int? bt, bool bookcase = false}) async {
   AppConfig.lang = 'ar';
   AppConfig.disableList = [];
   debugDisableShadows = false;
@@ -102,7 +108,7 @@ Future<void> _render(WidgetTester tester, String name, TeacherShelf s, {int? ct,
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
       await tester.pumpWidget(const SizedBox());
-      await tester.pumpWidget(_host(_page(s, coursesTotal: ct, booksTotal: bt)));
+      await tester.pumpWidget(_host(bookcase ? _bookcase(s) : _page(s, coursesTotal: ct, booksTotal: bt)));
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
@@ -124,6 +130,16 @@ void main() {
     final l2 = File('D:/platform/_cd_strings/L2.json');
     if (l2.existsSync()) all.addAll(jsonDecode(l2.readAsStringSync()) as Map<String, dynamic>);
     translation = all;
+  });
+
+  testWidgets('bookcase', (t) {
+    final j = teacherShelfJson(courses: 8, books: 5);
+    final cs = j['courses'] as List;
+    for (var i = 0; i < cs.length; i++) {
+      (cs[i] as Map)['type'] = i % 3 == 0 ? 'live' : (i % 3 == 1 ? 'recorded' : '');
+    }
+    ((j['books'] as List)[3] as Map)['status'] = 'hidden';
+    return _render(t, 'bookcase', TeacherShelf.fromJson(j)!, bookcase: true);
   });
 
   testWidgets('8 + 5', (t) => _render(t, 'small', TeacherShelf.fromJson(teacherShelfJson(courses: 8, books: 5))!, ct: 120, bt: 45));

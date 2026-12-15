@@ -38,6 +38,9 @@ import 'package:flutter_education_app/features/exams/hub/result/exam_result_shee
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_widgets.dart';
 import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart' show KeyFixCandidate;
 import 'package:flutter_education_app/features/exams/hub/result/key_fix_sheet.dart';
+import 'package:flutter_education_app/features/exams/exam_links.dart' show loadExamLinks;
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart';
+import 'package:flutter_education_app/features/exams/shared/exam_shared_parts.dart' show ResultCourseFilter;
 import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show openProctorReport;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import '../tea_sections.dart';
@@ -77,6 +80,11 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
   bool _busy = false, _students = true, _parents = false;
   int _appeals = 0;
 
+  /// A shared exam: the linked courses (titles from the home course's exam-links) and the one the results are narrowed to.
+  List<SharedCourse> _courses = const [];
+  int? _courseFilter;
+  final _namesOf = <int>{};
+
   @override
   void initState() {
     super.initState();
@@ -91,7 +99,7 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
 
   Future<void> _load({bool silent = false}) async {
     final id = widget.page.examId;
-    final results = await Future.wait<EngineResult>([_api.exam(id), _api.attempts(id), _api.omrResults(id), _api.degrees(id), _api.analytics(id)]);
+    final results = await Future.wait<EngineResult>([_api.exam(id), _api.attempts(id, courseId: _courseFilter), _api.omrResults(id), _api.degrees(id), _api.analytics(id)]);
     if (!mounted) return;
     final ex = results[0];
     if (!ex.ok) {
@@ -104,6 +112,8 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
       final list = r.map['value'] is List ? asMapList(r.map['value']) : asMapList(r.map['items']);
       _names = {for (final s in list) asInt(s['id']): '${s['name'] ?? ''}'};
     }
+    final linked = parseSharedInfo(ex.map).courseIds;
+    if (linked.length > 1 && examSharedCoursesOn()) await _loadSharedCourses(courseId, linked, withNames: ex.map['anonymous_grading'] != true);
     final attempts = results[1], omr = results[2], degrees = results[3], analytics = results[4];
     final board = ResultsBoard.fromSources(
       exam: ex.map,
@@ -124,6 +134,35 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
       _error = attempts.ok || silent ? null : resultErrorText(attempts);
     });
     if (!board.stats.empty) await _loadAppeals();
+  }
+
+  /// The linked courses' titles (the home course's exam-links, which lists them for staff) and the students of each, so
+  /// every row has a name whichever course it is filtered to.
+  Future<void> _loadSharedCourses(int? home, List<int> linked, {required bool withNames}) async {
+    if (_courses.length != linked.length && home != null) {
+      var titles = <int, String>{};
+      try {
+        final links = await loadExamLinks(home);
+        final mine = links.items.where((l) => l.examId == widget.page.examId).firstOrNull;
+        titles = {for (final c in mine?.sharing.courses ?? const <SharedCourse>[]) c.id: c.title};
+      } catch (_) {/* the filter then names the courses by number */}
+      if (!mounted) return;
+      _courses = [for (final id in linked) SharedCourse(id: id, title: titles[id] ?? t('دورة #$id', 'Course #$id'), home: id == home)];
+    }
+    if (withNames) {
+      for (final id in linked) {
+        if (!_namesOf.add(id) || id == home && _names.isNotEmpty) continue;
+        final r = await _api.courseStudents(id);
+        final list = r.map['value'] is List ? asMapList(r.map['value']) : asMapList(r.map['items']);
+        _names = {..._names, for (final s in list) asInt(s['id']): '${s['name'] ?? ''}'};
+      }
+    }
+  }
+
+  void _filterCourse(int? id) {
+    if (id == _courseFilter) return;
+    setState(() => _courseFilter = id);
+    _load(silent: true);
   }
 
   Future<void> _loadAppeals() async {
@@ -321,7 +360,7 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
               duration: AppMotion.of(context).base,
               child: b == null
                   ? _waiting()
-                  : ResultBoardView(key: const ValueKey('result.board'), board: b, wide: wide, callbacks: cb!, students: _students, parents: _parents, busy: _busy, columnLabel: _columnLabel(b), error: _error, appeals: _appeals),
+                  : ResultBoardView(key: const ValueKey('result.board'), board: b, wide: wide, callbacks: cb!, students: _students, parents: _parents, busy: _busy, columnLabel: _columnLabel(b), error: _error, appeals: _appeals, courses: _courses, courseFilter: _courseFilter, onCourseFilter: _filterCourse),
             ),
           ),
         );
@@ -369,10 +408,18 @@ class ResultBoardView extends StatelessWidget {
     this.columnLabel,
     this.error,
     this.appeals = 0,
+    this.courses = const [],
+    this.courseFilter,
+    this.onCourseFilter,
   });
 
   /// Open appeals on this exam.
   final int appeals;
+
+  /// A shared exam's courses and the one the results are narrowed to (null = all); the filter shows only when shared.
+  final List<SharedCourse> courses;
+  final int? courseFilter;
+  final ValueChanged<int?>? onCourseFilter;
 
   final ResultsBoard board;
   final bool wide, students, parents, busy;
@@ -390,6 +437,10 @@ class ResultBoardView extends StatelessWidget {
     if (s.empty) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ?banner,
+        if (courses.length > 1 && examSharedCoursesOn() && onCourseFilter != null) ...[
+          ResultCourseFilter(key: const ValueKey('result.courseFilter'), courses: courses, selectedId: courseFilter, onSelect: onCourseFilter!),
+          SizedBox(height: teaGap(context)),
+        ],
         ResultNothingYet(isPaper: b.isPaper, inProgress: s.inProgress, onCorrect: cb.onCorrect, onImport: cb.onImport),
       ]);
     }
@@ -399,6 +450,10 @@ class ResultBoardView extends StatelessWidget {
     final sent = b.published || b.parentsTold || columnLabel != null;
     final results = <Widget>[
       ?banner,
+      if (courses.length > 1 && examSharedCoursesOn() && onCourseFilter != null) ...[
+        ResultCourseFilter(key: const ValueKey('result.courseFilter'), courses: courses, selectedId: courseFilter, onSelect: onCourseFilter!),
+        gap,
+      ],
       if (sent) ...[
         ResultStatusStrip(
           published: b.published ? b.publishedAt : null,
@@ -415,6 +470,10 @@ class ResultBoardView extends StatelessWidget {
         gap,
       ],
       if (b.hardest.isNotEmpty) ...[
+        if (courseFilter != null) ...[
+          Text(t('تحليل الأسئلة لكل الدورات', 'Question analysis is for all courses'), key: const ValueKey('result.allCoursesNote'), style: AppType.meta(context)),
+          const SizedBox(height: AppSpace.xs),
+        ],
         ResultQuestionsCard(questions: b.hardest, onAll: cb.onAllQuestions),
         gap,
       ],

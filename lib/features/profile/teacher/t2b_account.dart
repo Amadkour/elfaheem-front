@@ -367,7 +367,8 @@ class T2bAccountPage extends StatelessWidget {
   /// D-2326, while `moreTilesOn`: Sign out as the grid's last box (the old [exits] row is not drawn then).
   final AppMoreBox? exitBox;
 
-  /// A shortcut as a filled box of the More grid (the same id, icon, title, meta, badge and kill switches).
+  /// A shortcut as a box of the More grid's «الأكثر استخدامًا» part (the same id, icon, title, meta, badge and kill
+  /// switches; drawn as paper like every box, R2-E).
   static AppMoreBox boxOf(T2bShortcut s) => AppMoreBox(
         id: s.id,
         icon: s.icon,
@@ -410,6 +411,8 @@ class T2bAccountPage extends StatelessWidget {
         onOpen: onOpenCategory ?? (g) => openSettingsCategory(context, g),
         lead: tiles ? [for (final s in shortcuts) boxOf(s)] : const [],
         exit: tiles ? exitBox : null,
+        // the grid is the first thing riding over the hero: its «الأكثر استخدامًا» title sits on the hero's foot
+        leadOnHero: tiles && shortcuts.isNotEmpty,
       ),
     );
     return T2HeroPage(

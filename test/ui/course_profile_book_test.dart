@@ -111,6 +111,8 @@ Future<void> _pumpWide(WidgetTester t, Widget child) async {
 
 Future<void> _settle(WidgetTester t) async {
   await t.pump();
+  // R2 B1: the overlay's cover starts its turn on the frame after the overlay appears
+  await t.pump(const Duration(milliseconds: 50));
   await t.pump(const Duration(milliseconds: 700));
 }
 
@@ -190,25 +192,99 @@ void main() {
       expect(label.didExceedMaxLines, isFalse, reason: 'the edit button label is cut at $width wide');
     });
 
-    testWidgets('open at $width wide, the spread never lies over the title', (t) async {
-      AppConfig.lang = 'ar';
-      t.view.devicePixelRatio = 1;
-      t.view.physicalSize = Size(width, 900);
-      addTearDown(t.view.resetPhysicalSize);
-      addTearDown(t.view.resetDevicePixelRatio);
-      await t.pumpWidget(layoutHost(SingleChildScrollView(child: T2Scope(child: CourseTeacherHero(data: _hero()))), scale: 1));
-      await t.pump();
-      await t.tap(_stageLabel);
-      await _settle(t);
-      await _settle(t);
-      expect(_isOpen(t), isTrue);
-      final spread = t.getRect(find.textContaining('EGP')).expandToInclude(t.getRect(find.textContaining('ج.م')));
-      for (final e in find.text(_long).evaluate()) {
-        final title = t.getRect(find.byWidget(e.widget));
-        expect(title.overlaps(spread), isFalse, reason: 'title $title under the open book $spread');
-      }
-    });
+    for (final lang in const ['ar', 'en']) {
+      testWidgets('R2 B1 at $width wide ($lang): the book at the end, open as an overlay over the text, nothing moves',
+          (t) async {
+        AppConfig.lang = lang;
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width, 900);
+        addTearDown(t.view.resetPhysicalSize);
+        addTearDown(t.view.resetDevicePixelRatio);
+        await t.pumpWidget(layoutHost(SingleChildScrollView(child: T2Scope(child: CourseTeacherHero(data: _hero()))), scale: 1));
+        await t.pump();
+        final titleKey = find.byKey(const ValueKey('course_hero.title'));
+        final edit = find.text('تعديل الدورة');
+        final text = t.getRect(find.byKey(const ValueKey('course_hero.text')));
+        final book = t.getRect(find.byType(SubjectBookStage));
+        // the end side: left in Arabic, right in English
+        if (lang == 'ar') {
+          expect(book.right, lessThanOrEqualTo(text.left), reason: 'book $book is not at the end of $text');
+        } else {
+          expect(book.left, greaterThanOrEqualTo(text.right), reason: 'book $book is not at the end of $text');
+        }
+        expect(book.width, kSubjectBookWide.width, reason: 'the wide book is the full reference book');
+        final title0 = t.getRect(titleKey), edit0 = t.getRect(edit);
+        await t.tap(_stageLabel);
+        await _settle(t);
+        await _settle(t);
+        expect(_isOpen(t), isTrue);
+        expect(t.getRect(titleKey), title0, reason: 'the title moved when the book opened');
+        expect(t.getRect(edit), edit0, reason: 'the action row moved when the book opened');
+        final spread = t.getRect(find.byKey(const ValueKey('course_book.spread')));
+        expect(spread.overlaps(text), isTrue, reason: 'the open spread $spread does not lie over the text $text');
+        expect(spread.width, greaterThan(book.width * 2), reason: 'the open spread grows past the closed book');
+        expect(t.takeException(), isNull);
+      });
+    }
   }
+
+  Future<void> pumpOpenWide(WidgetTester t, {ScrollController? scroll}) async {
+    AppConfig.lang = 'ar';
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1360, 900);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await t.pumpWidget(layoutHost(
+      SingleChildScrollView(
+        controller: scroll,
+        child: T2Scope(child: Column(children: [CourseTeacherHero(data: _hero()), const SizedBox(height: 2000)])),
+      ),
+      scale: 1,
+    ));
+    await t.pump();
+    await t.tap(_stageLabel);
+    await _settle(t);
+    await _settle(t);
+    expect(_isOpen(t), isTrue);
+  }
+
+  testWidgets('R2 B1: Esc closes the open spread', (t) async {
+    await pumpOpenWide(t);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _settle(t);
+    expect(_isOpen(t), isFalse);
+    expect(find.byKey(const ValueKey('course_book.spread')), findsNothing);
+  });
+
+  testWidgets('R2 B1: a tap outside closes the open spread; a tap on a figure does not', (t) async {
+    await pumpOpenWide(t);
+    _studentTaps = 0;
+    await t.tap(find.byKey(const ValueKey('course_book.stat.0')));
+    await t.pump();
+    expect(_studentTaps, 1);
+    expect(_isOpen(t), isTrue);
+    await t.tapAt(const Offset(4, 880));
+    await _settle(t);
+    expect(_isOpen(t), isFalse);
+  });
+
+  testWidgets('R2 B1: the ✕ closes the open spread', (t) async {
+    await pumpOpenWide(t);
+    await t.tap(find.descendant(of: find.byKey(const ValueKey('course_book.spread')), matching: find.byIcon(Icons.close_rounded)));
+    await _settle(t);
+    expect(_isOpen(t), isFalse);
+  });
+
+  testWidgets('R2 B1: any scroll of the page closes the open spread', (t) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await pumpOpenWide(t, scroll: scroll);
+    scroll.jumpTo(40);
+    await t.pump();
+    await _settle(t);
+    expect(_isOpen(t), isFalse);
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets('the screen reader hears the title and every figure', (t) async {
     await _pumpWide(t, const CourseStaffBook(data: _book, width: 180));
@@ -263,14 +339,20 @@ void main() {
     await t.pump();
     expect(find.byKey(const ValueKey('course_book.closed')), findsOneWidget);
     expect(find.byType(SubjectBookStage), findsNothing, reason: 'the phone book never opens in a sheet');
+    final cover0 = t.getRect(find.byKey(const ValueKey('course_book.closed')));
     await t.tap(_coverButton);
     await _settle(t);
     expect(find.byKey(const ValueKey('course_book.open')), findsOneWidget);
-    expect(find.byKey(const ValueKey('course_book.closed')), findsNothing);
+    // R2 B1: the page is an overlay card; the closed cover stays where it was and nothing moves
+    expect(find.byKey(const ValueKey('course_book.closed')), findsOneWidget);
+    expect(t.getRect(find.byKey(const ValueKey('course_book.closed'))), cover0);
+    final page = t.getRect(find.byKey(const ValueKey('course_book.open')));
+    expect(page.width, moreOrLessEquals(cover0.width), reason: 'the page is as wide as the box');
+    expect(page.height, lessThanOrEqualTo(640 * .8 + .5), reason: 'the page is at most 80 % of the screen');
     expect(find.byType(BottomSheet), findsNothing);
     for (var i = 0; i < 6; i++) {
       final s = t.getSize(find.byKey(ValueKey('course_book.stat.$i')));
-      expect(s.height, greaterThanOrEqualTo(48), reason: 'tile $i is $s');
+      expect(s.height, greaterThanOrEqualTo(64), reason: 'tile $i is $s');
     }
     _studentTaps = 0;
     await t.tap(find.byKey(const ValueKey('course_book.stat.0')));
@@ -278,7 +360,14 @@ void main() {
     expect(_studentTaps, 1);
     await t.tap(find.byIcon(Icons.close_rounded));
     await _settle(t);
-    expect(find.byKey(const ValueKey('course_book.closed')), findsOneWidget);
+    expect(find.byKey(const ValueKey('course_book.open')), findsNothing);
+    // the scrim closes it too
+    await t.tap(_coverButton);
+    await _settle(t);
+    expect(find.byKey(const ValueKey('course_book.open')), findsOneWidget);
+    await t.tapAt(const Offset(4, 636));
+    await _settle(t);
+    expect(find.byKey(const ValueKey('course_book.open')), findsNothing);
   });
 
   testWidgets('the phone book: Enter and Space toggle it', (t) async {
@@ -296,6 +385,7 @@ void main() {
     expect(find.byKey(const ValueKey('course_book.open')), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.space);
     await _settle(t);
+    expect(find.byKey(const ValueKey('course_book.open')), findsNothing);
     expect(find.byKey(const ValueKey('course_book.closed')), findsOneWidget);
   });
 

@@ -303,8 +303,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(find.byType(CourseSetupLoadError), findsNothing);
-      expect(find.byType(CourseSetupSection), findsNWidgets(2), reason: 'who it is for, and where');
-      expect(find.widgetWithText(TextField, '12 Tahrir St'), findsOneWidget);
+      expect(find.byType(CourseSetupSection), findsOneWidget, reason: 'who it is for (where moved to the first step, track F)');
+      await tester.tap(find.byKey(const ValueKey('wizard.back')));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.widgetWithText(TextField, '12 Tahrir St'), findsOneWidget, reason: 'the centre address on the place question');
     });
   });
 

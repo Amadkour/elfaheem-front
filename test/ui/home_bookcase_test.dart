@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
@@ -126,18 +127,38 @@ void _grandMain() {
     expect(studentGrandFit(170, min: 112, max: 168, gap: 12).width, 168);
   });
 
-  testWidgets('grand cabinet: 30 + 30 covers fit; a draft wears its status at the head and the kind at the foot', (tester) async {
+  test('studentShelfLeans: about one in five, never the first or the last, never two side by side', () {
+    var leaning = 0;
+    for (var seed = 0; seed < 40; seed++) {
+      final row = [for (var i = 0; i < 12; i++) studentShelfLeans(i, 12, seed: seed * 31)];
+      expect(row.first || row.last, isFalse);
+      for (var i = 1; i < row.length; i++) {
+        expect(row[i] && row[i - 1], isFalse);
+      }
+      leaning += row.where((x) => x).length;
+      for (var i = 0; i < 12; i++) {
+        expect(studentShelfLeanSide(i, seed: seed).abs(), 1);
+      }
+    }
+    expect(leaning / (40 * 12), inInclusiveRange(.08, .3));
+  });
+
+  testWidgets('grand cabinet: 30 + 30 covers fit; a draft wears a sticker over its head and the kind ribbon hangs from it', (tester) async {
     await expectNoLayoutErrors(
       tester,
       () => SingleChildScrollView(child: StudentShelfWall(books: _teacher(30, 30), grand: true)),
       act: (tester) async {
         expect(find.byKey(const ValueKey('home.shelf.gilt')), findsNothing);
         final status = find.byKey(const ValueKey('home.shelf.status')).first;
-        final cover = find.ancestor(of: status, matching: find.byType(InkWell)).first;
-        final kind = find.descendant(of: cover, matching: find.byKey(const ValueKey('home.shelf.kind')));
+        final book = find.ancestor(of: status, matching: find.byType(MergeSemantics)).first;
+        final cover = find.descendant(of: book, matching: find.byType(InkWell));
+        final kind = find.descendant(of: book, matching: find.byKey(const ValueKey('home.shelf.kind')));
         expect(kind, findsOneWidget);
-        expect(tester.getTopLeft(status).dy, closeTo(tester.getTopLeft(cover).dy, .01));
-        expect(tester.getBottomLeft(kind).dy, closeTo(tester.getBottomLeft(cover).dy, .01));
+        // the sticker stands half outside the head; the ribbon hangs from the head, never at the foot
+        expect(tester.getRect(status).top, lessThan(tester.getRect(cover).top));
+        expect(tester.getRect(status).bottom, greaterThan(tester.getRect(cover).top));
+        expect(tester.getRect(kind).top, closeTo(tester.getRect(cover).top, 1.5));
+        expect(tester.getRect(kind).bottom, lessThan(tester.getRect(cover).center.dy));
         // every cover is one button of 48 or more, with the spine's spoken label
         for (final e in find.byType(InkWell).evaluate().take(8)) {
           final s = tester.getSize(find.byWidget(e.widget));
@@ -148,7 +169,7 @@ void _grandMain() {
     );
   });
 
-  testWidgets('teacher spines (kindAtFoot): status at the head, kind at the foot, no gilt lines; the student spine keeps them', (tester) async {
+  testWidgets('teacher spines (kindAtFoot): a status sticker and the kind ribbon at the head, no gilt lines; the student spine keeps them', (tester) async {
     await expectNoLayoutErrors(
       tester,
       () => SingleChildScrollView(child: StudentShelfWall(books: _teacher(30, 30))),
@@ -160,12 +181,33 @@ void _grandMain() {
     await tester.pumpWidget(layoutHost(SingleChildScrollView(child: StudentShelfWall(books: [StudentShelfBook(title: 'كتاب', onOpen: () {})]))));
     await tester.pump();
     expect(find.byKey(const ValueKey('home.shelf.gilt')), findsOneWidget);
-    // and a teacher's draft course: the status band is above the title, the kind band is the last thing at the foot
+    // and a teacher's draft course: the sticker overhangs the head, the kind ribbon hangs above the figure at the foot
     await tester.pumpWidget(layoutHost(SingleChildScrollView(child: StudentShelfWall(books: _teacher(1, 0)))));
     await tester.pump();
     final kind = find.text('hv2_kind_subject'.tr);
     final draft = find.text('مسودة');
+    final spine = tester.getRect(find.byType(InkWell).first);
+    expect(tester.getRect(find.byKey(const ValueKey('home.shelf.status'))).top, lessThan(spine.top));
     expect(tester.getTopLeft(draft).dy, lessThan(tester.getTopLeft(find.text('0')).dy));
-    expect(tester.getTopLeft(kind).dy, greaterThan(tester.getTopLeft(find.text('0')).dy));
+    expect(tester.getTopLeft(kind).dy, lessThan(tester.getTopLeft(find.text('0')).dy));
+  });
+
+  testWidgets('the large bookcase (the teacher home): 30 + 30 fit with leaning spines; a lean straightens under a pointer', (tester) async {
+    StudentShelfCard large() => StudentShelfCard(large: true, courses: _teacher(30, 0), books: _teacher(0, 30), onAll: () {}, onAdd: () {}, onStore: () {});
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: large()));
+    await tester.pumpWidget(layoutHost(MediaQuery(
+        data: const MediaQueryData(size: Size(1400, 900)), child: SingleChildScrollView(child: SizedBox(width: 1200, child: large())))));
+    await tester.pump();
+    final lean = find.byKey(const ValueKey('home.shelf.lean'));
+    expect(lean, findsWidgets);
+    final r = tester.widget<AnimatedRotation>(lean.first);
+    expect(r.turns.abs(), greaterThan(0));
+    final g = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await g.addPointer(location: tester.getCenter(lean.first));
+    await tester.pump();
+    await g.moveTo(tester.getCenter(lean.first));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AnimatedRotation>(lean.first).turns, 0);
+    await g.removePointer();
   });
 }

@@ -4,7 +4,11 @@
 // as cards (a live class first, filled), instead of the time grid. The Day view keeps the grid. Plain values: the
 // page passes the day's events and wires the taps (the layout tests pass no-ops).
 //
+// «القادمة» (R2 "C"): each day's head with its count, the rows on a time rail (a dot in the kind's colour), one
+// primary action at most, copy link and details under the row's ⋮.
+//
 //   T3DayLessons(events: calEventsOnDay(shown, day), nowUtc: …, liveKeys: …, actions: …, today: true)
+//   T3DayHead(label: 'Today, Tuesday 24', count: 3) · T3RailRow(event: e, joinable: …, onJoin: …, onCopyLink: …)
 library;
 
 import 'package:flutter/material.dart';
@@ -550,4 +554,164 @@ class T3KindFilters extends StatelessWidget {
   if (to - from < 8) from = (to - 8).clamp(0, 16);
   if (to - from < 8) to = (from + 8).clamp(8, 24);
   return (from, to);
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  «القادمة» on a time rail (R2 "C")
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// The colour of an event's dot on the rail: a live class the primary, a meeting the second accent, an exam the
+/// warning tone, anything else (a timetable class) its own kind colour.
+Color t3RailColor(ThemeConfigProvider c, CalEvent e) => switch (calCatOf(e)) {
+      CalCat.live => c.primary,
+      CalCat.meetings => c.accent2,
+      CalCat.exams => c.warning,
+      CalCat.classes => calEventColor(c, e),
+    };
+
+/// A day's head in «القادمة»: "Today, Tuesday 24" and its count as a pill.
+class T3DayHead extends StatelessWidget {
+  const T3DayHead({super.key, required this.label, required this.count, this.today = false});
+  final String label;
+  final int count;
+  final bool today;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        header: true,
+        child: Row(children: [
+          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700))),
+          if (count > 0) ...[
+            const SizedBox(width: AppSpace.sm),
+            AppStatusBadge(
+              label: appDigits(countText(count, ar1: 'موعد واحد', ar2: 'موعدان', arFew: '{n} مواعيد', arMany: '{n} موعدًا', en1: '1 event', en: '{n} events')),
+              tone: today ? AppTone.brand : AppTone.neutral,
+            ),
+          ],
+        ]),
+      );
+}
+
+/// One appointment on the time rail: the start and end, a 2 px rail with a dot in the kind's colour, then the card
+/// (title, one line, the kind). At most ONE primary action, "Enter" while its room is open; the copy-link and the
+/// details sit under the row's ⋮.
+class T3RailRow extends StatelessWidget {
+  const T3RailRow({super.key, required this.event, this.joinable = false, this.onTap, this.onJoin, this.onCopyLink});
+  final CalEvent event;
+  final bool joinable;
+  final VoidCallback? onTap, onJoin;
+
+  /// Copies the row's member link (D-2325); null: not in the menu.
+  final VoidCallback? onCopyLink;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _row(context, box.maxWidth - _timeWidth - _railWidth));
+
+  Widget _row(BuildContext context, double cardWidth) {
+    final c = context.colors;
+    final e = event;
+    // a narrow card puts "Enter" under the text, so the title keeps its room
+    final below = cardWidth / MediaQuery.textScalerOf(context).scale(1) < _enterBesideFrom;
+    final struck = e.cancelled || e.declined;
+    final muted = struck || e.ended;
+    final sub = [
+      if (e.isMeeting && e.isOwner) _tr('أنت المنظّم', 'You organize it'),
+      if ((e.subtitle ?? '').isNotEmpty) e.subtitle!,
+      if (e.online) 't5_online'.tr else if ((e.location ?? '').isNotEmpty && e.location != 'online') e.location!,
+    ].join(_comma());
+    final enter = joinable && onJoin != null && !struck
+        ? AppButton.primary(key: ValueKey('cal.join.${e.id}'), label: 'r2_sch_enter'.tr, icon: Icons.videocam_rounded, size: AppButtonSize.sm, onPressed: onJoin)
+        : null;
+    final menu = onCopyLink == null && onTap == null
+        ? null
+        : PopupMenuButton<String>(
+            key: ValueKey('cal.row.more.${e.id}'),
+            tooltip: _tr('المزيد', 'More'),
+            icon: Icon(Icons.more_vert_rounded, color: c.textMedium),
+            shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+            onSelected: (v) => v == 'copy' ? onCopyLink?.call() : onTap?.call(),
+            itemBuilder: (_) => [
+              if (onTap != null) PopupMenuItem(value: 'open', child: Text(_tr('التفاصيل', 'Details'))),
+              if (onCopyLink != null) PopupMenuItem(key: ValueKey('cal.row.copy.${e.id}'), value: 'copy', child: Text(_tr('نسخ الرابط', 'Copy the link'))),
+            ],
+          );
+    final card = Material(
+      color: e.ended ? c.kit.well : c.cardBg,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.tile), side: BorderSide(color: c.kit.line, width: AppBorder.strong)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.sm, menu == null ? AppSpace.sm : 0, AppSpace.sm),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(e.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700, decoration: struck ? TextDecoration.lineThrough : null)),
+                  if (sub.isNotEmpty) Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                  const SizedBox(height: AppSpace.xxs),
+                  T3KindTag(event: e),
+                  if (below && enter != null) ...[const SizedBox(height: AppSpace.xs), enter],
+                ]),
+              ),
+              if (!below && enter != null) ...[const SizedBox(width: AppSpace.sm), enter],
+              ?menu,
+            ]),
+        ),
+      ),
+    );
+    return Semantics(
+      container: true,
+      // the rail stands behind the row's whole height (a Stack, no intrinsic pass: the card holds a menu button)
+      child: Stack(children: [
+        PositionedDirectional(
+          start: _timeWidth,
+          top: 0,
+          bottom: 0,
+          width: _railWidth,
+          child: Stack(alignment: AlignmentDirectional.topCenter, children: [
+            Positioned.fill(child: Center(child: Container(width: AppBorder.focus, color: c.kit.line))),
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.md),
+              child: Container(
+                width: AppSpace.sm,
+                height: AppSpace.sm,
+                decoration: BoxDecoration(
+                  color: muted ? c.textLight : t3RailColor(c, e),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.cardBg, width: AppBorder.strong),
+                ),
+              ),
+            ),
+          ]),
+        ),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+            width: _timeWidth,
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpace.sm),
+              child: Align(
+                alignment: AlignmentDirectional.topStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.topStart,
+                  child: _T3Times(start: AppTime.time(e.start), end: AppTime.time(e.end)),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: _railWidth),
+          Expanded(child: Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: card)),
+        ]),
+      ]),
+    );
+  }
+
+  static const double _timeWidth = AppSpace.xxxl;
+  static const double _railWidth = AppSpace.lg;
+
+  /// From this card width (before the text scale) "Enter" stands beside the text.
+  static const double _enterBesideFrom = AppWidth.phoneMax / 2 + AppSpace.xxxl;
 }

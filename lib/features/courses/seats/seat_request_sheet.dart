@@ -16,7 +16,13 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
+import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
+import 'package:flutter_education_app/features/courses/seats/seat_contact_form.dart';
+import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
+import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 
 /// See the file header. False when the kill switch is off is never needed: the caller asks only while it is on.
@@ -63,7 +69,7 @@ class _SeatRequestSheetState extends State<_SeatRequestSheet> {
       if (!mounted) return;
       // not by request any more (the teacher or the platform switched it off), or already inside: the usual flow
       if (!plan.enabled || plan.enrolled) return Navigator.of(context).pop(true);
-      final free = [for (final m in plan.modes) if (!m.full) m.mode];
+      final free = [for (final m in plan.modes) if (!m.soldOut) m.mode];
       setState(() {
         _plan = plan;
         _mode = free.length == 1 ? free.first : (free.contains(_mode) ? _mode : null);
@@ -86,10 +92,47 @@ class _SeatRequestSheetState extends State<_SeatRequestSheet> {
     await _load(); // a refusal (the mode just filled, the request was just answered) shows the fresh state
   }
 
-  Future<void> _send() => _run(() async {
-        await widget.api.send(widget.courseId, mode: _mode!, note: _note.text);
-        showAppNotice('seat_sent_notice'.tr);
-      });
+  /// The account's own name and phone, to prefill the home-visit form (nothing when there is no signed-in user).
+  (String, String, String?) _me() {
+    try {
+      final u = Provider.of<MyAuthProvider>(context, listen: false).currentUser;
+      return (u?.name ?? '', u?.phone ?? '', u?.country);
+    } catch (_) {
+      return ('', '', null);
+    }
+  }
+
+  Future<void> _send() async {
+    final needs = _plan?.modes.any((m) => m.mode == _mode && m.needsContact) ?? false;
+    SeatContact? contact;
+    if (needs) {
+      final me = _me();
+      contact = await showSeatContactForm(context, prefillName: me.$1, prefillPhone: me.$2, country: me.$3, subtitle: widget.courseTitle);
+      if (contact == null || !mounted) return; // closed the form: nothing is sent
+    }
+    var goOn = false;
+    await _run(() async {
+      final r = await widget.api.send(widget.courseId, mode: _mode!, note: _note.text, contact: contact);
+      // taken at once (auto-accept): straight on to the course's join / payment step
+      goOn = r.accepted;
+      showAppNotice((goOn ? 'r2_seat_taken_notice' : 'seat_sent_notice').tr);
+    });
+    if (goOn && mounted) Navigator.of(context).pop(true);
+  }
+
+  /// The student edits their home-visit details while the request is open.
+  Future<void> _editContact() async {
+    final mine = _plan?.myRequest;
+    if (mine == null) return;
+    final me = _me();
+    final next = await showSeatContactForm(context,
+        initial: mine.contact, prefillName: me.$1, prefillPhone: me.$2, country: me.$3, subtitle: widget.courseTitle, editing: true);
+    if (next == null || !mounted) return;
+    await _run(() async {
+      await widget.api.updateContact(widget.courseId, next);
+      showAppNotice('r2_seat_contact_saved'.tr);
+    });
+  }
 
   Future<void> _cancel() async {
     final accepted = _plan?.myRequest?.accepted ?? false;
@@ -131,6 +174,7 @@ class _SeatRequestSheetState extends State<_SeatRequestSheet> {
       onSend: _send,
       onCancel: _cancel,
       onContinue: () => Navigator.of(context).pop(true),
+      onEditContact: _editContact,
     );
   }
 }
@@ -147,6 +191,7 @@ class SeatRequestBody extends StatelessWidget {
     required this.onSend,
     required this.onCancel,
     required this.onContinue,
+    this.onEditContact,
     this.busy = false,
   });
 
@@ -158,7 +203,16 @@ class SeatRequestBody extends StatelessWidget {
   final TextEditingController note;
   final ValueChanged<String> onMode;
   final VoidCallback onSend, onCancel, onContinue;
+
+  /// A home-visit request edits its details from the waiting / accepted states; null hides the button.
+  final VoidCallback? onEditContact;
   final bool busy;
+
+  Widget _editButton() => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+        child: AppButton.secondary(
+            key: const ValueKey('seat_request.edit_contact'), label: 'r2_seat_edit_contact'.tr, expand: true, onPressed: busy ? null : onEditContact),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -184,6 +238,9 @@ class SeatRequestBody extends StatelessWidget {
           if (mine.mode == 'in_person' && (plan.place ?? '').isNotEmpty)
             _Fact(icon: Icons.map_outlined, label: 'seat_fact_place'.tr, value: plan.place!),
           if (addr != null) _Fact(icon: Icons.home_work_outlined, label: 'seat_fact_address'.tr, value: addr),
+          if (mine.mode == 'home' && mine.contact != null)
+            _Fact(icon: Icons.home_work_outlined, label: 'seat_fact_address'.tr, value: mine.contact!.address),
+          if (mine.mode == 'home' && onEditContact != null) _editButton(),
           const SizedBox(height: AppSpace.sm),
         ],
       );
@@ -203,11 +260,15 @@ class SeatRequestBody extends StatelessWidget {
           _Fact(icon: seatModeIcon(mine.mode), label: 'seat_fact_mode'.tr, value: seatModeLabel(mine.mode)),
           if (at != null) _Fact(icon: Icons.schedule_rounded, label: 'seat_fact_sent'.tr, value: AppTime.dateTime(at)),
           if (mine.note != null) _Fact(icon: Icons.notes_rounded, label: 'seat_fact_note'.tr, value: mine.note!),
+          if (mine.mode == 'home' && mine.contact != null)
+            _Fact(icon: Icons.home_work_outlined, label: 'seat_fact_address'.tr, value: mine.contact!.address),
+          if (mine.mode == 'home' && onEditContact != null) _editButton(),
           const SizedBox(height: AppSpace.sm),
         ],
       );
     }
-    final allFull = plan.modes.isNotEmpty && plan.modes.every((m) => m.full);
+    final allFull = plan.modes.isNotEmpty && plan.modes.every((m) => m.soldOut);
+    final currency = AppCurrencyX.fromCode(plan.currency);
     final closed = mine == null
         ? null
         : switch (mine.status) {
@@ -221,7 +282,7 @@ class SeatRequestBody extends StatelessWidget {
       icon: Icons.event_seat_outlined,
       footer: AppButton.primary(
         key: const ValueKey('seat_request.send'),
-        label: 'seat_send'.tr,
+        label: (plan.modes.any((m) => m.mode == mode && m.needsContact) ? 'r2_seat_next' : 'seat_send').tr,
         expand: true,
         busy: busy,
         onPressed: busy || mode == null || allFull ? null : onSend,
@@ -239,8 +300,9 @@ class SeatRequestBody extends StatelessWidget {
             key: ValueKey('seat_request.mode.${m.mode}'),
             mode: m,
             place: plan.place,
-            selected: mode == m.mode && !m.full,
-            onTap: m.full || busy ? null : () => onMode(m.mode),
+            selected: mode == m.mode && !m.soldOut,
+            priceLabel: m.price == null ? null : (m.isFree || m.price == 0 ? 'free'.tr : coursePriceLabel(currency, m.price!)),
+            onTap: m.soldOut || busy ? null : () => onMode(m.mode),
           ),
         ],
         if (!allFull) ...[
@@ -264,20 +326,31 @@ class SeatRequestBody extends StatelessWidget {
 /// One mode as a radio card: its icon and name, one line (the place of the in-person mode), and "Full" when it has
 /// no seat left (then it cannot be picked).
 class SeatModeOption extends StatelessWidget {
-  const SeatModeOption({super.key, required this.mode, required this.selected, required this.onTap, this.place});
+  const SeatModeOption({super.key, required this.mode, required this.selected, required this.onTap, this.place, this.priceLabel});
 
   final SeatMode mode;
   final bool selected;
   final VoidCallback? onTap;
   final String? place;
 
+  /// The price in this place, already formatted; null = not sent (an older server).
+  final String? priceLabel;
+
+  static String _few(int? n) => n == null
+      ? 'r2_seat_few'.tr
+      : countText(n,
+          ar1: 'بقي مقعد واحد', ar2: 'بقي مقعدان', arFew: 'بقي {n} مقاعد', arMany: 'بقي {n} مقعدًا', en1: '1 seat left', en: '{n} seats left');
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
-    final full = mode.full;
-    final inPerson = mode.mode == 'in_person';
-    final sub = inPerson ? ((place ?? '').isNotEmpty ? place! : 'seat_mode_in_person_sub'.tr) : 'seat_mode_online_sub'.tr;
+    final full = mode.soldOut;
+    final sub = switch (mode.mode) {
+      'in_person' => (place ?? '').isNotEmpty ? place! : 'seat_mode_in_person_sub'.tr,
+      'home' => 'r2_seat_mode_home_sub'.tr,
+      _ => 'seat_mode_online_sub'.tr,
+    };
     final radius = BorderRadius.circular(AppRadius.tile);
     return Semantics(
       button: true,
@@ -302,18 +375,31 @@ class SeatModeOption extends StatelessWidget {
                   const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(seatModeLabel(mode.mode),
+                      Text(seatModeCardLabel(mode.mode),
                           style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700, color: full ? c.textMedium : null)),
                       const SizedBox(height: AppSpace.xxs),
                       Text(sub, style: AppType.meta(context)),
+                      if (priceLabel != null) ...[
+                        const SizedBox(height: AppSpace.xxs),
+                        Text(priceLabel!, style: AppType.bodyStrong(context).copyWith(color: full ? c.textMedium : c.textDark)),
+                      ],
                     ]),
                   ),
                   const SizedBox(width: AppSpace.sm),
                   if (full)
                     AppStatusBadge(label: 'seat_full'.tr, tone: AppTone.danger, dense: true)
-                  else
+                  else ...[
+                    if (mode.availability != null)
+                      Flexible(
+                        child: AppStatusBadge(
+                            label: mode.chip == 'few' ? _few(mode.left) : 'r2_seat_open'.tr,
+                            tone: mode.chip == 'few' ? AppTone.warning : AppTone.success,
+                            dense: true),
+                      ),
+                    const SizedBox(width: AppSpace.xs),
                     Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
                         size: AppIconSize.lg, color: selected ? set.a : c.kit.line),
+                  ],
                 ]),
               ),
             ),

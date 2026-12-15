@@ -6,8 +6,12 @@ import 'package:flutter_education_app/features/exams/hub/result/exam_get_result_
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_data.dart';
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_sheets.dart';
 import 'package:flutter_education_app/features/exams/hub/result/parent_grades_link.dart';
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show SharedCourse;
+import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/fake_api.dart';
 import '../ui/layout_harness.dart';
 
 Map<String, dynamic> _exam({int? course = 7, String policy = 'when_published', String? published, Map<String, dynamic> settings = const {}, bool anon = false}) => {
@@ -282,6 +286,67 @@ void main() {
     expect(parentGradesChild(two, 99), isNull);
   });
 
+  group('a shared exam (SHARED_EXAM_PLAN)', () {
+    test('the board knows the exam is on several courses; the attempts call narrows by course', () async {
+      expect(ResultsBoard.fromSources(exam: {..._exam(), 'course_ids': [7, 8]}, attempts: {'items': []}).shared, isTrue);
+      expect(ResultsBoard.fromSources(exam: _exam(), attempts: {'items': []}).shared, isFalse);
+      final api = FakeApi({
+        'GET /api/v1/exam/exams/9/attempts': (_) => {'items': []},
+      }, latency: const Duration(milliseconds: 1))..install();
+      addTearDown(api.uninstall);
+      await ApiClient().primeSession();
+      await ResultsHubApi().attempts(9);
+      await ResultsHubApi().attempts(9, courseId: 8);
+      expect([for (final c in api.calls) c.key], ['GET /api/v1/exam/exams/9/attempts', 'GET /api/v1/exam/exams/9/attempts?course_id=8']);
+    });
+
+    testWidgets('picking a course reloads the results with course_id, and "All courses" takes it off', (tester) async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+      mockRequestPlugins();
+      final asked = <Object?>[];
+      final api = FakeApi({
+        'GET /api/v1/exam/exams/9': (_) => {..._exam(), 'course_ids': [7, 8], 'shared': true},
+        'GET /api/v1/exam/exams/9/attempts': (o) {
+          asked.add(o.queryParameters['course_id']);
+          return {
+            'items': [_attempt(1, 11, 'graded', score: 18, passed: true)]
+          };
+        },
+        'GET /api/v1/courses/7/exam-links': (_) => {
+              'items': [
+                {'exam_id': 9, 'title': 'Physics midterm', 'shared': true, 'courses': [{'id': 7, 'title': 'Math'}, {'id': 8, 'title': 'Physics'}]},
+              ],
+            },
+        'GET /api/v1/courses/7/students': (_) => {'items': [{'id': 11, 'name': 'Sara'}]},
+        'GET /api/v1/courses/8/students': (_) => {'items': []},
+      }, latency: const Duration(milliseconds: 10))..install();
+      addTearDown(api.uninstall);
+      tester.view.physicalSize = const Size(1000, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(layoutHost(const ExamGetResultScreen(examId: 9, title: 'Physics midterm', courseId: 7), scale: 1, scaffold: false));
+      Future<void> frames() async {
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      await frames();
+      expect(asked, [null]);
+      expect(find.byKey(const ValueKey('result.courseFilter')), findsOneWidget);
+      await tester.tap(find.text('Physics').first);
+      await frames();
+      expect(asked.last, 8);
+      expect(find.byKey(const ValueKey('result.allCoursesNote')), findsNothing);   // no analysis block without questions
+      await tester.tap(find.text('All courses'));
+      await frames();
+      expect(asked.last, isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    });
+  });
+
   group('layout', () {
     ResultsBoard big() => ResultsBoard.fromSources(
           exam: _exam(settings: const {'data_lab_column': 'mid'}),
@@ -304,6 +369,17 @@ void main() {
     testWidgets('the whole board, phone and desktop', (tester) async {
       // `wide` follows the width, as the screen decides it
       await expectNoLayoutErrors(tester, () => LayoutBuilder(builder: (_, box) => ListView(children: [ResultBoardView(board: big(), wide: box.maxWidth >= 1000, columnLabel: 'الامتحان النصفي للفصل الدراسي', callbacks: ResultBoardCallbacks(onExport: () {}, onStudio: () {}, onImport: () {}))])));
+    });
+
+    testWidgets('a shared exam: the course filter on a full board and on an empty one', (tester) async {
+      final courses = [for (var i = 0; i < 6; i++) SharedCourse(id: i, title: 'دورة الفيزياء المتقدمة للصف الثالث الثانوي العام $i', home: i == 0)];
+      await expectNoLayoutErrors(tester, () => LayoutBuilder(builder: (_, box) => ListView(children: [ResultBoardView(board: big(), wide: box.maxWidth >= 1000, courses: courses, courseFilter: 2, onCourseFilter: (_) {})])), act: (t) async {
+        expect(find.byKey(const ValueKey('result.courseFilter')), findsOneWidget);
+      });
+      final empty = ResultsBoard.fromSources(exam: _exam(), attempts: {'items': []});
+      await expectNoLayoutErrors(tester, () => ListView(children: [ResultBoardView(board: empty, wide: false, courses: courses, courseFilter: 1, onCourseFilter: (_) {})]), act: (t) async {
+        expect(find.byKey(const ValueKey('result.courseFilter')), findsOneWidget);
+      });
     });
 
     testWidgets('nothing yet, refusals, the old server', (tester) async {
