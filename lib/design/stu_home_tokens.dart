@@ -130,6 +130,29 @@ abstract final class StuHome {
   static const addDot = 20.0;
   static const ribbonW = 66.0, ribbonTop = -10.0, ribbonStart = -12.0, ribbonTurn = -.14;
 
+  /// Teacher round 2 (A3 – A5): the teacher's bookcase stands wider, taller spines ([StudentShelfCard.large]) with
+  /// bigger titles, and about one book in five leans [leanTurn] (a face-out cover [grandLeanTurn]); each book keeps
+  /// [leanRoom] for it. A status is a sticker over the head, tilted [stickerTurn] and half outside the book (the case's
+  /// headroom grows by [stickerHeadroom]); the kind is a bookmark ribbon hanging from the head, its tail cut
+  /// [kindRibbonNotch] deep.
+  static const spineWLarge = 60.0, spineWLargePhone = 52.0;
+  static const shelfHLarge = 184.0, shelfHLargePhone = 156.0;
+  static const spineTitleMinLarge = 8.0, spineTitleMaxLarge = 20.0, spineTitleMaxLargePhone = 17.0;
+  static const leanTurn = .052, grandLeanTurn = .026, leanShare = .22;
+  static const leanRoom = 8.0, leanRoomPhone = 6.0;
+
+  /// How much of the spines' height spread the large case keeps (1 = all of it).
+  static const largeSpread = .5;
+  static const stickerH = 22.0, stickerHCover = 24.0, stickerHPhone = 20.0, stickerTurn = .14;
+  static const stickerBorder = 1.5, stickerOverhang = 10.0, stickerCoverTop = -10.0, stickerCoverStart = -8.0;
+  static const stickerHeadroom = 6.0;
+  static const kindRibbonW = 16.0, kindRibbonL = 44.0, kindRibbonWPhone = 14.0, kindRibbonLPhone = 38.0;
+
+  /// The large case's ribbon is longer, so «دورة مسجّلة» reads without a magnifier (the plan's 44 shrank it to 6 px).
+  static const kindRibbonWLarge = 18.0, kindRibbonLLarge = 56.0, kindRibbonLLargePhone = 48.0;
+  static const kindRibbonCoverW = 26.0, kindRibbonCoverL = 72.0, kindRibbonCoverWPhone = 22.0, kindRibbonCoverLPhone = 60.0;
+  static const kindRibbonNotch = 8.0, kindRibbonNotchPhone = 6.0, kindRibbonCoverEnd = 14.0, kindRibbonFold = 1.0;
+
   /// The grand cabinet (the teacher's library page): the books stand face-out, the cover to the reader and the
   /// title horizontal. A shelf holds as many covers as fit at [grandCoverMin] and stretches them to fill it, never
   /// past [grandCoverMax]; the height is the width over [grandCoverAspect]. A status rides a band across the head
@@ -244,6 +267,10 @@ abstract final class StuHomeType {
   static TextStyle spinePercent(BuildContext c) => _t(c, 8.5, _b, 1.0);
   static TextStyle slotLabel(BuildContext c) => _t(c, 10, _b, 1.1);
   static TextStyle ribbon(BuildContext c) => _t(c, 8, _b, 1.2);
+
+  /// The status sticker over a book's head and the word on the kind ribbon (both fitted down where they must).
+  static TextStyle sticker(BuildContext c) => _t(c, 11.5, _b, 1.1);
+  static TextStyle kindRibbon(BuildContext c) => _t(c, 10, _b, 1.0);
 
   /// The grand cabinet's bands (status at the head, kind at the foot) and the figure above the foot.
   static TextStyle grandBand(BuildContext c) => _t(c, 12, _b, 1.2);

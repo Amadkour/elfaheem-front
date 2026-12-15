@@ -9,6 +9,8 @@
 // Plain values in, callbacks out: no provider and no request here (the home stays ONE call).
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -136,9 +138,13 @@ class StudentShelfBook {
     this.kindAtFoot = false,
     this.kindLabel,
     this.imageUrl,
+    this.statusTone = StudentShelfTone.warning,
   });
 
   final String title;
+
+  /// The fill of the status sticker ([ribbon]): the warning colour for "Draft" / "In review", a muted grey for "Hidden".
+  final StudentShelfTone statusTone;
 
   /// The teacher's shelf: the kind band moves to the spine's foot (in place of the gilt lines) and the head carries
   /// only a status. The student's shelf keeps the kind at the head, because its foot holds the progress.
@@ -176,6 +182,19 @@ class StudentShelfBook {
   final bool subject;
   final VoidCallback onOpen;
 }
+
+/// The tone of a book's status sticker.
+enum StudentShelfTone { warning, muted }
+
+/// Whether book [index] of a shelf of [count] leans (teacher round 2, A3): about one in five, never the first or the
+/// last, never two side by side. [seed] tells the shelves apart. Pure.
+bool studentShelfLeans(int index, int count, {int seed = 0}) {
+  if (index <= 0 || index >= count - 1 || _hash(index + seed, 7) >= StuHome.leanShare) return false;
+  return !studentShelfLeans(index - 1, count, seed: seed);
+}
+
+/// Which way a leaning book [index] leans: 1 or -1. Pure.
+double studentShelfLeanSide(int index, {int seed = 0}) => _hash(index + seed, 11) < .5 ? 1 : -1;
 
 /// The word on a spine's head band: "Course" or "Book".
 String studentShelfKind(StudentShelfBook b) => b.kindLabel ?? (b.course ? (b.subject ? 'hv2_kind_subject' : 'hv2_kind_course') : 'hv2_kind_book').tr;
@@ -221,7 +240,12 @@ class StudentShelfCard extends StatefulWidget {
     this.addHint,
     this.legend,
     this.emptyLine,
+    this.large = false,
   });
+
+  /// The teacher's bookcase (teacher round 2, A3): wider, taller spines with bigger titles, and about one book in
+  /// five leaning on its neighbour (it straightens under a pointer).
+  final bool large;
 
   /// The words of the head's link, the add slot, the legend under the case and the empty case; null = the
   /// student's (the teacher's shelf names its own).
@@ -290,18 +314,26 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
           final phone = box.maxWidth < StudentContinueGrid.min;
           // the wave is the phone's; it rests under Reduce motion, behind another page and after the first tap
           syncMotionLoop(context, _wave, rest: 0, granted: phone && !_stopped && !empty);
-          final g = _CaseGeom(phone: phone);
+          final large = widget.large;
+          final g = _CaseGeom(phone: phone, large: large);
           final inner = box.maxWidth - 2 * g.side - 2 * g.innerPad;
-          double spineH(int k) => (StuHome.spineHeights[k % StuHome.spineHeights.length] / _tallest) * (g.rowH - g.headroom);
+          // a leaning book needs room for its head: every book keeps it, so the fit never depends on which ones lean
+          final room = large ? (phone ? StuHome.leanRoomPhone : StuHome.leanRoom) : 0.0;
+          // the large case keeps half the height spread, so its shortest spine still holds the ribbon, a two-line title and the figure
+          double spineH(int k) {
+            final share = StuHome.spineHeights[k % StuHome.spineHeights.length] / _tallest;
+            return (large ? 1 - (1 - share) * StuHome.largeSpread : share) * (g.rowH - g.headroom);
+          }
           final total = widget.total ?? (books.length + courses.length);
           Widget shelfRow(int r) {
             final list = r == 0 ? courses : books;
             final add = r == 0 && widget.onAdd != null;
             final game = widget.onGame != null;
             final browse = !add && list.isEmpty && r == 1 && widget.onStore != null;
-            final fit = studentShelfFit(inner,
-                spine: g.spine, gap: g.gap, slots: (add || browse ? 1 : 0) + (game ? 1 : 0)); 
+            final fit = studentShelfFit(inner - room * ((add || browse ? 1 : 0) + (game ? 1 : 0)),
+                spine: g.spine + room, gap: g.gap, slots: (add || browse ? 1 : 0) + (game ? 1 : 0));
             final n = list.length < fit ? list.length : fit;
+            double lean(int i) => large && studentShelfLeans(i, n, seed: r * 31) ? studentShelfLeanSide(i, seed: r * 31) * StuHome.leanTurn : 0;
             return SizedBox(
               height: g.rowH + g.plank,
               child: Padding(
@@ -314,6 +346,9 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
                       width: g.spine,
                       height: spineH(r * 3 + i),
                       small: phone,
+                      large: large,
+                      lean: lean(i),
+                      leanRoom: room,
                       wave: _wave,
                       index: r * 2 + i,
                       onTouch: _stop,
@@ -595,19 +630,21 @@ const Color _bookContact = Color(0x4028190A);
 
 /// The bookcase's measures: the frame, the shelves, the legs, the bookends and the books on them (logical px).
 class _CaseGeom {
-  _CaseGeom({required this.phone})
+  _CaseGeom({required this.phone, bool large = false})
       : side = phone ? 11 : 16,
         top = phone ? 11 : 16,
         plank = phone ? 9 : 13,
         leg = phone ? 16 : 24,
         ground = phone ? 6 : 8,
-        rowH = phone ? StuHome.caseRowPhone : StuHome.caseRowWide,
-        headroom = phone ? StuHome.caseHeadroomPhone : StuHome.caseHeadroomWide,
+        rowH = large
+            ? (phone ? StuHome.shelfHLargePhone : StuHome.shelfHLarge)
+            : (phone ? StuHome.caseRowPhone : StuHome.caseRowWide),
+        headroom = (phone ? StuHome.caseHeadroomPhone : StuHome.caseHeadroomWide) + (large ? StuHome.stickerHeadroom : 0),
         base = phone ? StuHome.caseBasePhone : StuHome.caseBaseWide,
         innerPad = phone ? 8 : 12,
         endW = phone ? 9 : 13,
         endH = phone ? 38 : 52,
-        spine = phone ? StuHome.spineWPhone : StuHome.spineW,
+        spine = large ? (phone ? StuHome.spineWLargePhone : StuHome.spineWLarge) : (phone ? StuHome.spineWPhone : StuHome.spineW),
         gap = phone ? StuHome.shelfGapPhone : StuHome.shelfGapWide;
 
   /// The grand cabinet's measures: [spine] is the cover's width (see [studentGrandFit]), the row is the cover's
@@ -618,8 +655,8 @@ class _CaseGeom {
         plank = phone ? StuHome.grandPlankPhone : StuHome.grandPlank,
         leg = phone ? 16 : 24,
         ground = phone ? 6 : 8,
-        headroom = phone ? StuHome.grandHeadroomPhone : StuHome.grandHeadroom,
-        rowH = cover / StuHome.grandCoverAspect + (phone ? StuHome.grandHeadroomPhone : StuHome.grandHeadroom),
+        headroom = (phone ? StuHome.grandHeadroomPhone : StuHome.grandHeadroom) + StuHome.stickerHeadroom,
+        rowH = cover / StuHome.grandCoverAspect + (phone ? StuHome.grandHeadroomPhone : StuHome.grandHeadroom) + StuHome.stickerHeadroom,
         base = phone ? StuHome.caseBasePhone : StuHome.caseBaseWide,
         innerPad = grandInnerPad(phone),
         endW = phone ? 9 : 13,
@@ -846,7 +883,9 @@ String _shelfBookLabel(StudentShelfBook book) => [
 /// One spine (home v2): the subject's colour with a bound book's side shading, two gilt lines at the head, the
 /// title in the display face turned along the spine (fitted: one line, two for a long name, never cut), and at the
 /// foot the progress, a horizontal bar under its figure. It rides the shelf's wave ([wave], phone) and lifts under a
-/// pointer; a tap stops the wave ([onTouch]) and opens the book.
+/// pointer; a tap stops the wave ([onTouch]) and opens the book. A teacher's spine ([StudentShelfBook.kindAtFoot])
+/// wears its kind as a bookmark ribbon hanging from the head and keeps only the figure at the foot; a status is a
+/// sticker over the head ([_StatusSticker]). A [lean] (radians) tilts it on its foot; it straightens under a pointer.
 class _Spine extends StatefulWidget {
   const _Spine({
     required this.book,
@@ -857,11 +896,14 @@ class _Spine extends StatefulWidget {
     required this.wave,
     required this.index,
     required this.onTouch,
+    this.large = false,
+    this.lean = 0,
+    this.leanRoom = 0,
   });
 
   final StudentShelfBook book;
-  final double gap, width, height;
-  final bool small;
+  final double gap, width, height, lean, leanRoom;
+  final bool small, large;
   final Animation<double> wave;
   final int index;
   final VoidCallback onTouch;
@@ -877,6 +919,7 @@ class _SpineState extends State<_Spine> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final book = widget.book;
+    final small = widget.small;
     final s = c.kit.subject(courseToneKeyOf(courseSubjectKeyOf(book.title), seed: book.title));
     final fill = s.tone.color;
     // the design's ink where it reads on the colour (AA), the best reading one where it does not (white on mint)
@@ -886,6 +929,12 @@ class _SpineState extends State<_Spine> {
     final motion = AppMotion.of(context);
     final foot = book.foot;
     final bar = foot == null && ((book.course && !book.saved) || book.percent > 0);
+    final ribbonL = widget.large
+        ? (small ? StuHome.kindRibbonLLargePhone : StuHome.kindRibbonLLarge)
+        : (small ? StuHome.kindRibbonLPhone : StuHome.kindRibbonL);
+    final ribbonW = widget.large
+        ? (small ? StuHome.kindRibbonWPhone : StuHome.kindRibbonWLarge)
+        : (small ? StuHome.kindRibbonWPhone : StuHome.kindRibbonW);
     void tap() {
       widget.onTouch();
       book.onOpen();
@@ -915,21 +964,18 @@ class _SpineState extends State<_Spine> {
             child: Text(studentShelfKind(book), maxLines: 1, style: StuHomeType.ribbon(context).copyWith(color: kindInk)),
           ),
         );
-    // a status (draft · in review · hidden) is its own band ABOVE the kind, in a dark ink so it never reads as the
-    // accent kind band or the slanted "Suggested" ribbon
+    // a status (draft · in review · hidden) is a sticker over the head, never a band (the "Suggested" ribbon is the
+    // slanted accent band of a store book)
     final status = book.suggested ? null : book.ribbon;
-    final statusFill = c.textDark;
-    Widget statusBand() => Container(
-          height: StuHome.spineTypeBand,
-          width: double.infinity,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.hair),
-          color: statusFill,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(status!, maxLines: 1, style: StuHomeType.ribbon(context).copyWith(color: appInkOnFill(context, statusFill))),
-          ),
-        );
+    final title = AppFitText(
+      book.title,
+      style: StuHomeType.spineTitle(context).copyWith(color: ink),
+      min: widget.large ? StuHome.spineTitleMinLarge : StuHome.spineTitleMin,
+      max: widget.large
+          ? (small ? StuHome.spineTitleMaxLargePhone : StuHome.spineTitleMaxLarge)
+          : (small ? StuHome.spineTitleMaxPhone : StuHome.spineTitleMax),
+      maxLines: 2,
+    );
     final body = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -963,24 +1009,15 @@ class _SpineState extends State<_Spine> {
               ),
               Positioned.fill(
                 child: Padding(
-                  padding: book.kindAtFoot ? StuHome.spinePad.copyWith(bottom: 0) : StuHome.spinePad,
+                  padding: StuHome.spinePad,
                   child: ExcludeSemantics(
                     child: Column(children: [
-                      if (status != null) statusBand(),
-                      if (!book.kindAtFoot) kind(),
+                      // the teacher's title starts under the kind ribbon
+                      if (book.kindAtFoot) SizedBox(height: ribbonL - StuHome.spinePad.top) else kind(),
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.all(StuHome.spineTitlePad),
-                          child: RotatedBox(
-                            quarterTurns: 1,
-                            child: AppFitText(
-                              book.title,
-                              style: StuHomeType.spineTitle(context).copyWith(color: ink),
-                              min: StuHome.spineTitleMin,
-                              max: widget.small ? StuHome.spineTitleMaxPhone : StuHome.spineTitleMax,
-                              maxLines: 2,
-                            ),
-                          ),
+                          child: RotatedBox(quarterTurns: 1, child: title),
                         ),
                       ),
                       if (foot != null) ...[
@@ -989,8 +1026,7 @@ class _SpineState extends State<_Spine> {
                           fit: BoxFit.scaleDown,
                           child: Text(foot, maxLines: 1, style: StuHomeType.spinePercent(context).copyWith(color: ink)),
                         ),
-                        const SizedBox(height: StuHome.spineFootGap),
-                        book.kindAtFoot ? kind() : band(),
+                        if (!book.kindAtFoot) ...[const SizedBox(height: StuHome.spineFootGap), band()],
                       ] else if (bar) ...[
                         if (book.course && !book.saved)
                           FittedBox(
@@ -1003,9 +1039,8 @@ class _SpineState extends State<_Spine> {
                           padding: const EdgeInsets.symmetric(horizontal: StuHome.spineBarSide),
                           child: _SpineBar(percent: book.percent, track: c.textDark.withValues(alpha: .38), color: gilt),
                         ),
-                        if (book.kindAtFoot) ...[const SizedBox(height: StuHome.spineFootGap), kind()],
-                      ] else
-                        book.kindAtFoot ? kind() : band(),
+                      ] else if (!book.kindAtFoot)
+                        band(),
                     ]),
                   ),
                 ),
@@ -1016,6 +1051,66 @@ class _SpineState extends State<_Spine> {
       ),
     );
     final label = _shelfBookLabel(book);
+    final lean = widget.lean;
+    final straight = lean == 0 || _hover || motion.off;
+    final book3d = Stack(clipBehavior: Clip.none, children: [
+      body,
+      if (book.kindAtFoot)
+        Positioned(
+          top: 0,
+          left: (widget.width - ribbonW) / 2,
+          child: ExcludeSemantics(
+            child: _KindRibbon(
+              book: book,
+              width: ribbonW,
+              length: ribbonL,
+              notch: small ? StuHome.kindRibbonNotchPhone : StuHome.kindRibbonNotch,
+              skip: status == null ? 0 : (small ? StuHome.stickerHPhone : StuHome.stickerH) / 2,
+            ),
+          ),
+        ),
+      // saved, not owned: a bookmark hanging from the head (the "Suggested" ribbon is a slanted band)
+      if (book.saved && !book.suggested)
+        PositionedDirectional(
+          top: book.kindAtFoot ? 0 : StuHome.spineTypeBand,
+          end: StuHome.savedMarkEnd,
+          child: const ExcludeSemantics(child: StudentSavedMark()),
+        ),
+      if (book.suggested)
+        PositionedDirectional(
+          top: StuHome.ribbonTop,
+          start: StuHome.ribbonStart,
+          width: StuHome.ribbonW,
+          child: ExcludeSemantics(
+            child: Transform.rotate(
+              angle: StuHome.ribbonTurn,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.hair),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.accent2,
+                  borderRadius: BorderRadius.circular(AppSpace.xxs),
+                  boxShadow: [BoxShadow(color: c.accent2.withValues(alpha: .5), offset: const Offset(0, 2), blurRadius: 6)],
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('hv2_suggested'.tr,
+                      maxLines: 1, style: StuHomeType.ribbon(context).copyWith(color: appInkOnFill(context, c.accent2))),
+                ),
+              ),
+            ),
+          ),
+        ),
+      if (status != null)
+        Positioned(
+          top: -(small ? StuHome.stickerHPhone : StuHome.stickerH) / 2,
+          left: -StuHome.stickerOverhang / 2,
+          width: widget.width + StuHome.stickerOverhang,
+          child: ExcludeSemantics(
+            child: _StatusSticker(text: status, tone: book.statusTone, height: small ? StuHome.stickerHPhone : StuHome.stickerH),
+          ),
+        ),
+    ]);
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -1026,55 +1121,133 @@ class _SpineState extends State<_Spine> {
           child: _ShelfSlot(
             gap: widget.gap,
             onTap: tap,
-            child: AnimatedBuilder(
-              animation: widget.wave,
-              builder: (context, child) {
-                final w = widget.wave;
-                final rise = w is AnimationController && w.isAnimating ? StuHome.waveRise * studentShelfWave(w.value, widget.index) : 0.0;
-                return Transform.translate(offset: Offset(0, -rise), child: child);
-              },
-              child: AnimatedSlide(
-                duration: motion.fast,
-                curve: AppMotion.curve,
-                offset: Offset(0, _hover && !motion.off ? -StuHome.hoverRise / widget.height : 0),
-                child: Stack(clipBehavior: Clip.none, children: [
-                  body,
-                  // saved, not owned: a bookmark hanging from the head (the "Suggested" ribbon is a slanted band)
-                  if (book.saved && !book.suggested)
-                    PositionedDirectional(
-                      top: StuHome.spineTypeBand * ((status != null ? 1 : 0) + (book.kindAtFoot ? 0 : 1)),
-                      end: StuHome.savedMarkEnd,
-                      child: const ExcludeSemantics(child: StudentSavedMark()),
-                    ),
-                  if (book.suggested)
-                    PositionedDirectional(
-                      top: StuHome.ribbonTop,
-                      start: StuHome.ribbonStart,
-                      width: StuHome.ribbonW,
-                      child: ExcludeSemantics(
-                        child: Transform.rotate(
-                          angle: StuHome.ribbonTurn,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: AppSpace.hair),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: c.accent2,
-                              borderRadius: BorderRadius.circular(AppSpace.xxs),
-                              boxShadow: [BoxShadow(color: c.accent2.withValues(alpha: .5), offset: const Offset(0, 2), blurRadius: 6)],
-                            ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text('hv2_suggested'.tr,
-                                  maxLines: 1, style: StuHomeType.ribbon(context).copyWith(color: appInkOnFill(context, c.accent2))),
-                            ),
-                          ),
+            child: Padding(
+              // the leaning head takes the room on its side
+              padding: EdgeInsets.only(left: lean < 0 ? widget.leanRoom : 0, right: lean > 0 ? widget.leanRoom : 0),
+              child: AnimatedBuilder(
+                animation: widget.wave,
+                builder: (context, child) {
+                  final w = widget.wave;
+                  final rise = w is AnimationController && w.isAnimating ? StuHome.waveRise * studentShelfWave(w.value, widget.index) : 0.0;
+                  return Transform.translate(offset: Offset(0, -rise), child: child);
+                },
+                child: AnimatedSlide(
+                  duration: motion.fast,
+                  curve: AppMotion.curve,
+                  offset: Offset(0, _hover && !motion.off ? -StuHome.hoverRise / widget.height : 0),
+                  child: lean == 0
+                      ? book3d
+                      : AnimatedRotation(
+                          key: const ValueKey('home.shelf.lean'),
+                          turns: straight ? 0 : lean / (2 * math.pi),
+                          alignment: Alignment.bottomCenter,
+                          duration: motion.fast,
+                          curve: AppMotion.curve,
+                          child: book3d,
                         ),
-                      ),
-                    ),
-                ]),
+                ),
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A book's status (draft · in review · hidden) as a sticker stuck over its head: a small rounded label in the
+/// warning colour (hidden: a muted grey) with a paper edge and a soft shadow, tilted ([StuHome.stickerTurn]) the
+/// reading way, half outside the book. It sits in the book's outer stack, so the book's clip never cuts it.
+class _StatusSticker extends StatelessWidget {
+  const _StatusSticker({required this.text, required this.tone, required this.height, this.cover = false});
+
+  final String text;
+  final StudentShelfTone tone;
+  final double height;
+
+  /// On a face-out cover the sticker is as wide as its word; on a spine it spans the spine.
+  final bool cover;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final fill = tone == StudentShelfTone.muted ? c.textMedium : c.warning;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Transform.rotate(
+      angle: rtl ? StuHome.stickerTurn : -StuHome.stickerTurn,
+      child: Container(
+        key: const ValueKey('home.shelf.status'),
+        height: height,
+        padding: EdgeInsets.symmetric(horizontal: cover ? AppSpace.sm : AppSpace.xxs),
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(AppSpace.xxs),
+          border: Border.all(color: c.cardBg, width: StuHome.stickerBorder),
+          boxShadow: [BoxShadow(color: c.textDark.withValues(alpha: .25), offset: const Offset(0, 2), blurRadius: 4)],
+        ),
+        child: Align(
+          widthFactor: cover ? 1 : null,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(text,
+                maxLines: 1,
+                style: (cover ? StuHomeType.grandBand(context) : StuHomeType.sticker(context)).copyWith(color: appInkOnFill(context, fill))),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The kind of a teacher's book as a bookmark ribbon hanging from its head: course on the accent, subject on the
+/// primary, book on paper; a fold line along its start edge, its tail cut in a V ([notch] deep), the word turned
+/// along it and fitted. [skip] keeps the word out from under a status sticker.
+class _KindRibbon extends StatelessWidget {
+  const _KindRibbon({required this.book, required this.width, required this.length, required this.notch, this.skip = 0, this.style});
+
+  final StudentShelfBook book;
+  final double width, length, notch, skip;
+
+  /// The word's style; null = [StuHomeType.kindRibbon] (a spine's).
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final fill = book.course ? (book.subject ? c.primary : c.accent2) : c.kit.wood.a;
+    final ink = book.course ? appInkOnFill(context, fill) : c.kit.wood.dark;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        boxShadow: [BoxShadow(color: c.textDark.withValues(alpha: .30), offset: const Offset(0, 2), blurRadius: 3, spreadRadius: -1)],
+      ),
+      child: ClipPath(
+        clipper: _BookmarkClipper(notch: notch),
+        child: Container(
+          key: const ValueKey('home.shelf.kind'),
+          width: width,
+          height: length,
+          color: fill,
+          child: Stack(children: [
+            PositionedDirectional(
+              start: 0,
+              top: 0,
+              bottom: 0,
+              width: StuHome.kindRibbonFold,
+              child: ColoredBox(color: c.textDark.withValues(alpha: .22)),
+            ),
+            Positioned.fill(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(StuHome.kindRibbonFold, skip + AppSpace.hair, 0, notch),
+                child: RotatedBox(
+                  quarterTurns: 1,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(studentShelfKind(book), maxLines: 1, style: (style ?? StuHomeType.kindRibbon(context)).copyWith(color: ink)),
+                  ),
+                ),
+              ),
+            ),
+          ]),
         ),
       ),
     );
@@ -1209,7 +1382,14 @@ class StudentShelfWall extends StatelessWidget {
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               for (var i = 0; i < n; i++)
                 if (grand)
-                  _Cover(book: books[from + i], gap: g.gap, width: g.spine, height: g.rowH - g.headroom, small: phone)
+                  _Cover(
+                    book: books[from + i],
+                    gap: g.gap,
+                    width: g.spine,
+                    height: g.rowH - g.headroom,
+                    small: phone,
+                    lean: studentShelfLeans(i, n, seed: r * 31) ? studentShelfLeanSide(i, seed: r * 31) * StuHome.grandLeanTurn : 0,
+                  )
                 else
                 _Spine(
                   book: books[from + i],
@@ -1244,10 +1424,10 @@ class StudentShelfWall extends StatelessWidget {
 /// three lines, never cut), the figure (students / sales) or the progress just above the foot, and the kind band
 /// across the foot. One button with the spine's spoken label; it lifts under a pointer.
 class _Cover extends StatefulWidget {
-  const _Cover({required this.book, required this.gap, required this.width, required this.height, required this.small});
+  const _Cover({required this.book, required this.gap, required this.width, required this.height, required this.small, this.lean = 0});
 
   final StudentShelfBook book;
-  final double gap, width, height;
+  final double gap, width, height, lean;
   final bool small;
 
   @override
@@ -1256,6 +1436,18 @@ class _Cover extends StatefulWidget {
 
 class _CoverState extends State<_Cover> {
   bool _hover = false;
+
+  /// A leaning cover (about one in five) tilts on its foot and straightens under a pointer.
+  Widget _leaning(Widget child, AppMotion motion) => widget.lean == 0
+      ? child
+      : AnimatedRotation(
+          key: const ValueKey('home.shelf.lean'),
+          turns: _hover || motion.off ? 0 : widget.lean / (2 * math.pi),
+          alignment: Alignment.bottomCenter,
+          duration: motion.fast,
+          curve: AppMotion.curve,
+          child: child,
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -1269,6 +1461,8 @@ class _CoverState extends State<_Cover> {
     final ink = hasImage ? appInkOnFill(context, c.textDark) : (passesContrast(s.fg, [fill]) ? s.fg : appInkOnFill(context, fill));
     final motion = AppMotion.of(context);
     final status = book.suggested ? 'hv2_suggested'.tr : book.ribbon;
+    final stickerH = small ? StuHome.stickerHPhone : StuHome.stickerHCover;
+    final ribbonCoverW = small ? StuHome.kindRibbonCoverWPhone : StuHome.kindRibbonCoverW;
     final foot = book.foot;
     final bar = foot == null && ((book.course && !book.saved) || book.percent > 0);
     final pad = small ? StuHome.grandCoverPadPhone : StuHome.grandCoverPad;
@@ -1329,16 +1523,18 @@ class _CoverState extends State<_Cover> {
               Positioned.fill(
                 child: ExcludeSemantics(
                   child: Column(children: [
-                    if (status != null)
-                      strip(status, small ? StuHome.grandTagBandPhone : StuHome.grandTagBand, c.textDark,
-                          appInkOnFill(context, c.textDark), const ValueKey('home.shelf.status')),
+                    // the kind ribbon hangs at the end side of the head: the title starts beside it, under the sticker
+                    SizedBox(height: status != null ? stickerH / 2 : 0),
                     Expanded(
                       child: Stack(alignment: Alignment.center, fit: StackFit.expand, children: [
                         Icon(courseSubjectIcon(courseSubjectKeyOf(book.title)),
                             size: small ? StuHome.grandGlyphPhone : StuHome.grandGlyph, color: ink.withValues(alpha: StuHome.grandGlyphAlpha)),
                         Positioned.fill(
                       child: Padding(
-                        padding: EdgeInsets.all(pad),
+                        // a teacher's cover: the title keeps clear of the kind ribbon at the end side of the head
+                        padding: book.kindAtFoot
+                            ? EdgeInsetsDirectional.fromSTEB(pad, pad, StuHome.kindRibbonCoverEnd + ribbonCoverW + AppSpace.xxs, pad)
+                            : EdgeInsets.all(pad),
                         child: AppFitText(
                           book.title,
                           style: StuHomeType.spineTitle(context).copyWith(color: ink),
@@ -1376,8 +1572,11 @@ class _CoverState extends State<_Cover> {
                           ],
                         ]),
                       ),
-                    strip(studentShelfKind(book), small ? StuHome.grandTypeBandPhone : StuHome.grandTypeBand, kindFill, kindInk,
-                        const ValueKey('home.shelf.kind')),
+                    if (!book.kindAtFoot)
+                      strip(studentShelfKind(book), small ? StuHome.grandTypeBandPhone : StuHome.grandTypeBand, kindFill, kindInk,
+                          const ValueKey('home.shelf.kind'))
+                    else
+                      SizedBox(height: pad - StuHome.grandFigureGap),
                   ]),
                 ),
               ),
@@ -1400,15 +1599,45 @@ class _CoverState extends State<_Cover> {
               duration: motion.fast,
               curve: AppMotion.curve,
               offset: Offset(0, _hover && !motion.off ? -StuHome.hoverRise / widget.height : 0),
-              child: Stack(clipBehavior: Clip.none, children: [
+              child: _leaning(Stack(clipBehavior: Clip.none, children: [
                 body,
+                if (book.kindAtFoot)
+                  PositionedDirectional(
+                    top: 0,
+                    end: StuHome.kindRibbonCoverEnd,
+                    child: ExcludeSemantics(
+                      child: _KindRibbon(
+                        book: book,
+                        width: ribbonCoverW,
+                        style: StuHomeType.grandBand(context),
+                        length: small ? StuHome.kindRibbonCoverLPhone : StuHome.kindRibbonCoverL,
+                        notch: small ? StuHome.kindRibbonNotchPhone : StuHome.kindRibbonNotch,
+                      ),
+                    ),
+                  ),
                 if (book.saved && !book.suggested)
                   PositionedDirectional(
-                    top: status != null ? (small ? StuHome.grandTagBandPhone : StuHome.grandTagBand) : 0,
+                    top: 0,
                     end: StuHome.savedMarkEnd,
                     child: const ExcludeSemantics(child: StudentSavedMark()),
                   ),
-              ]),
+                if (status != null)
+                  PositionedDirectional(
+                    top: StuHome.stickerCoverTop,
+                    start: StuHome.stickerCoverStart,
+                    child: ExcludeSemantics(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: widget.width * .7),
+                        child: _StatusSticker(
+                          text: status,
+                          tone: book.suggested ? StudentShelfTone.warning : book.statusTone,
+                          height: stickerH,
+                          cover: true,
+                        ),
+                      ),
+                    ),
+                  ),
+              ]), motion),
             ),
           ),
         ),
@@ -1450,17 +1679,20 @@ class StudentSavedMark extends StatelessWidget {
 
 /// A bookmark: a rectangle whose foot is cut in a V a third of its width deep.
 class _BookmarkClipper extends CustomClipper<Path> {
-  const _BookmarkClipper();
+  const _BookmarkClipper({this.notch});
+
+  /// How deep the V is cut; null = a third of the width.
+  final double? notch;
 
   @override
   Path getClip(Size size) => Path()
     ..moveTo(0, 0)
     ..lineTo(size.width, 0)
     ..lineTo(size.width, size.height)
-    ..lineTo(size.width / 2, size.height - size.width / 3)
+    ..lineTo(size.width / 2, size.height - (notch ?? size.width / 3))
     ..lineTo(0, size.height)
     ..close();
 
   @override
-  bool shouldReclip(_BookmarkClipper oldClipper) => false;
+  bool shouldReclip(_BookmarkClipper oldClipper) => oldClipper.notch != notch;
 }
