@@ -10,6 +10,8 @@ import 'package:flutter_education_app/features/courses/course_space/course_sessi
 import 'package:flutter_education_app/features/courses/course_space/course_staff_book.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_teacher_hero.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_teacher_sessions.dart';
+import 'package:flutter_education_app/features/courses/course_space/subject_space_parts.dart' show kSubjectBookWide;
+import 'package:flutter_education_app/design/app_kit.dart' show AppBookBox, AppSpace;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/features/sessions/material/material_guest_links_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -128,6 +130,25 @@ void main() {
       expect(find.byTooltip('المزيد'), findsOneWidget);
     });
   }
+
+  testWidgets('R2 B1: the phone cover is the bigger box share, the wide book the full reference book', (t) async {
+    AppConfig.lang = 'ar';
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await t.pumpWidget(layoutHost(SingleChildScrollView(child: T2Scope(child: CourseTeacherHero(data: _data(book: true)))), scale: 1));
+    await t.pump();
+    final box = t.getRect(find.byKey(const ValueKey('course_hero.book_box')));
+    final cover = t.getRect(find.descendant(of: find.byKey(const ValueKey('course_book.closed')), matching: find.byType(GestureDetector)).first);
+    expect(cover.width, moreOrLessEquals(AppBookBox.phoneCover(box.width - AppSpace.card.horizontal)));
+    expect(cover.width, greaterThanOrEqualTo(AppBookBox.phoneMin));
+    expect(cover.center.dx, moreOrLessEquals(box.center.dx), reason: 'the phone cover stands centred');
+    t.view.physicalSize = const Size(1400, 900);
+    await t.pumpWidget(layoutHost(SingleChildScrollView(child: T2Scope(child: CourseTeacherHero(data: _data(book: true)))), scale: 1));
+    await t.pump();
+    expect(t.getSize(find.byType(CourseStaffBook)).width, kSubjectBookWide.width);
+  });
 
   testWidgets('without a book the figures are the pills (the fallback)', (t) async {
     AppConfig.lang = 'ar';
