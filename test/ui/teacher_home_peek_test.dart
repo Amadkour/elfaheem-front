@@ -217,7 +217,15 @@ void main() {
     await tester.pumpWidget(layoutHost(body()));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const ValueKey('teacher_home.peek.needs')), findsOneWidget);
-    expect(find.byKey(const ValueKey('teacher_home.peek.today')), findsOneWidget);
+    // teacher UI round 2: the Today chip left the bar, the hero's "Today's appointments" figure opens the panel
+    expect(find.byKey(const ValueKey('teacher_home.peek.today')), findsNothing);
+    expect(find.byKey(const ValueKey('teacher_home.today_card')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('teacher_home.today_card')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TeacherTodayPeek), findsOneWidget);
+    expect(find.byKey(const ValueKey('t1_today.enter_room')), findsOneWidget);
+    await tester.pumpWidget(layoutHost(body()));
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const ValueKey('teacher_home.needs')), findsNothing);
     expect(find.byKey(const ValueKey('teacher_home.today')), findsNothing);
     AppConfig.disableList = [kTeacherHeroChipsFeatureKey];

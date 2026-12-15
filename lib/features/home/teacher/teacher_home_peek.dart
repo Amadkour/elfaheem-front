@@ -3,7 +3,8 @@
 //   TeacherHeroPeekBar      up to three solid pills on the hero that read as buttons (card fill, primary ink, a lift,
 //                           a chevron; the figures beside them are glass tiles): "Needs your attention", "Today's
 //                           schedule" and "Payment requests", each with its count (the orange badge, a check at zero;
-//                           Today wears the Live tag while a class runs). One line from 600 px, else the first two
+//                           Today wears the Live tag while a class runs; round 2: the home passes no Today callback,
+//                           the hero's "Today's appointments" card opens that panel). One line from 600 px, else the first two
 //                           share a line and the third takes the next; every chip on its own line under 300 px.
 //                           Plain values.
 //   showTeacherNeedsPeek    the side panel (a bottom sheet on phones): every to-do as a TodoHomeTile + "See all",
@@ -420,6 +421,7 @@ class TeacherTodayPeek extends StatelessWidget {
           end: r.end,
           title: r.title,
           subtitle: r.subtitle,
+          tag: r.tag,
           live: r.live,
           onTap: _go(r.onTap),
           onEnter: _go(r.onEnter),

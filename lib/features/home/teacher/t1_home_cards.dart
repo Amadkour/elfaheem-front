@@ -7,7 +7,9 @@
 //   T1TodayCard    "حصص اليوم": a time column, a coloured bar, the class; the running one is a tinted block with
 //                  "Enter the room" under it
 //   T1MoneyCard    "فلوسك": the bank-transfer receipts and the payout on its way, each a row that opens its page
-//   T1FigureCard   a wide hero figure: its glyph and label, the value, and a small picture under it
+//   T1FigureCard   a wide hero figure: its glyph and label, the value, and a small picture under it ([dense]: the
+//                  picture beside the value, the slim hero of round 2)
+//   TeacherComingUpCard  "Coming up": the next three events after today (a date tile, the title, the time, the kind)
 //   T1WeekBars     the week as bars, today in the warm accent (the "Upcoming classes" figure)
 //   T1MiniBars     the last days' new students as small bars (the "Students" figure)
 //   T1Trend        a change against last month in a green pill (the "Earnings" figure)
@@ -21,6 +23,7 @@ import 'package:flutter_education_app/config/app_config.dart' show AppConfig, Tr
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_models.dart';
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_widgets.dart';
 
@@ -40,7 +43,7 @@ class T1CountPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
       decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(AppRadius.pill)),
-      child: Text(appDigits(text), maxLines: 1, style: AppType.meta(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
+      child: Text(appDigits(text), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -170,9 +173,12 @@ class T1EdgeCard extends StatelessWidget {
 
 /// One class of today on the home.
 class T1TodayRow {
-  const T1TodayRow({required this.start, required this.end, required this.title, this.subtitle, this.live = false, this.onTap, this.onEnter, this.onEnterLongPress});
+  const T1TodayRow({required this.start, required this.end, required this.title, this.subtitle, this.tag, this.live = false, this.onTap, this.onEnter, this.onEnterLongPress});
   final String start, end, title;
   final String? subtitle;
+
+  /// The kind ("Session", "Exam", "Meeting") as a small pill beside the line; null = none.
+  final String? tag;
   final bool live;
   final VoidCallback? onTap, onEnter, onEnterLongPress;
 }
@@ -253,8 +259,15 @@ class _Lines extends StatelessWidget {
     final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(row.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark, height: 1.3)),
-      if ((row.subtitle ?? '').isNotEmpty)
-        Text(row.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
+      if ((row.subtitle ?? '').isNotEmpty || row.tag != null)
+        Row(children: [
+          if ((row.subtitle ?? '').isNotEmpty)
+            Flexible(child: Text(row.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight))),
+          if (row.tag != null) ...[
+            if ((row.subtitle ?? '').isNotEmpty) const SizedBox(width: AppSpace.xs),
+            Flexible(child: T1CountPill(text: row.tag!)),
+          ],
+        ]),
     ]);
   }
 }
@@ -602,49 +615,86 @@ class T1MoneyCard extends StatelessWidget {
 /// with its unit, then a small picture pinned to the tile's foot (bars, stars, a trend, the week). 14 px padding,
 /// 6 px between the parts, at least 128 px high.
 class T1FigureCard extends StatelessWidget {
-  const T1FigureCard({super.key, required this.icon, required this.label, required this.value, this.unit, this.footer, this.onTap});
+  const T1FigureCard({super.key, required this.icon, required this.label, required this.value, this.unit, this.footer, this.onTap, this.dense = false, this.a11y});
   final IconData icon;
   final String label, value;
   final String? unit;
   final Widget? footer;
   final VoidCallback? onTap;
 
+  /// The slim hero (round 2): no minimum height, the picture beside the value (at most [footerShare] of the tile)
+  /// instead of under it; a tile too narrow for that stacks as before.
+  final bool dense;
+
+  /// What a screen reader says instead of the parts (null = the parts as they read).
+  final String? a11y;
+
   /// `.th-stat` min-height.
   static const double minHeight = AppSpace.xl * 4;
+
+  /// The dense tile's picture takes at most this share of the width.
+  static const double footerShare = .45;
+
+  /// Under this picture width the dense tile stacks the picture under the value (five stars need about 84).
+  static const double _footerMin = AppTouch.min * 2;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(AppRadius.tile);
     const gap = AppSpace.xxs + AppSpace.hair;
-    final card = Container(
-      constraints: const BoxConstraints(minHeight: minHeight),
-      padding: const EdgeInsets.all(AppSpace.sm + AppSpace.hair),
-      decoration: BoxDecoration(color: c.heroGlass, borderRadius: radius, border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline)),
-      // the picture sits on the tile's foot (`margin-top: auto`): the min-height leaves room, spaceBetween pins it
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          Icon(icon, size: AppIconSize.sm, color: c.onHero.withValues(alpha: .9)),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .85), fontWeight: FontWeight.w600))),
-        ]),
-        const SizedBox(height: gap),
-        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(value, maxLines: 1, style: AppType.figureLarge(context).copyWith(color: c.onHero)))),
-          if (unit != null) ...[
-            const SizedBox(width: AppSpace.xxs),
-            Flexible(
-              child: Text(unit!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero.withValues(alpha: .8), fontWeight: FontWeight.w600)),
-            ),
+    final head = Row(children: [
+      Icon(icon, size: AppIconSize.sm, color: c.onHero.withValues(alpha: .9)),
+      const SizedBox(width: AppSpace.xs),
+      Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .85), fontWeight: FontWeight.w600))),
+    ]);
+    final figure = Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+      Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(value, maxLines: 1, style: AppType.figureLarge(context).copyWith(color: c.onHero)))),
+      if (unit != null) ...[
+        const SizedBox(width: AppSpace.xxs),
+        Flexible(
+          child: Text(unit!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero.withValues(alpha: .8), fontWeight: FontWeight.w600)),
+        ),
+      ],
+    ]);
+    final Widget inside;
+    if (dense) {
+      inside = LayoutBuilder(builder: (context, box) {
+        final room = box.maxWidth * footerShare;
+        final side = footer != null && room >= _footerMin;
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          head,
+          const SizedBox(height: gap),
+          if (side)
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(child: figure),
+              const SizedBox(width: AppSpace.xs),
+              ConstrainedBox(constraints: BoxConstraints(maxWidth: room), child: footer!),
+            ])
+          else ...[
+            figure,
+            if (footer != null) ...[const SizedBox(height: AppSpace.xs), footer!],
           ],
-        ]),
-        ]),
+        ]);
+      });
+    } else {
+      // the picture sits on the tile's foot (`margin-top: auto`): the min-height leaves room, spaceBetween pins it
+      inside = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [head, const SizedBox(height: gap), figure]),
         if (footer != null) ...[const SizedBox(height: AppSpace.sm), footer!],
-      ]),
+      ]);
+    }
+    final card = Container(
+      constraints: BoxConstraints(minHeight: dense ? 0 : minHeight),
+      padding: EdgeInsets.all(dense ? AppSpace.sm : AppSpace.sm + AppSpace.hair),
+      decoration: BoxDecoration(color: c.heroGlass, borderRadius: radius, border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline)),
+      child: inside,
     );
-    if (onTap == null) return Semantics(container: true, child: card);
-    return Material(type: MaterialType.transparency, child: InkWell(borderRadius: radius, onTap: onTap, child: card));
+    final Widget tile = onTap == null
+        ? card
+        : Material(type: MaterialType.transparency, child: InkWell(borderRadius: radius, onTap: onTap, child: card));
+    if (a11y != null) return Semantics(container: true, button: onTap != null, label: a11y, excludeSemantics: true, onTap: onTap, child: tile);
+    return onTap == null ? Semantics(container: true, child: tile) : tile;
   }
 }
 
@@ -809,4 +859,94 @@ class _DashedEdge extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedEdge old) => old.color != color || old.radius != radius;
+}
+
+/// One event of "Coming up" (plain values): the date tile's day name and number, the title, the time, the kind.
+class TeacherComingUpItem {
+  const TeacherComingUpItem({required this.dayName, required this.dayNumber, required this.title, required this.time, this.tag, this.onTap});
+  final String dayName, dayNumber, title, time;
+  final String? tag;
+  final VoidCallback? onTap;
+}
+
+/// "Coming up" (round 2) under the library: the next three events after today, three across on a wide window and
+/// three rows on a phone; "My schedule" in the head. Nothing is drawn without an event.
+class TeacherComingUpCard extends StatelessWidget {
+  const TeacherComingUpCard({super.key, required this.items, this.onSchedule});
+  final List<TeacherComingUpItem> items;
+  final VoidCallback? onSchedule;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    final shown = items.take(3).toList();
+    return T1Card(
+      child: Column(key: const ValueKey('teacher_home.coming_up'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        T1CardHead(title: 'r2_coming_up'.tr, link: onSchedule == null ? null : 'my_schedule'.tr, onLink: onSchedule),
+        const SizedBox(height: AppSpace.xs),
+        LayoutBuilder(builder: (context, box) {
+          if (box.maxWidth >= Breakpoints.mobile) {
+            return IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var k = 0; k < 3; k++) ...[
+                  if (k > 0) const SizedBox(width: AppSpace.sm),
+                  Expanded(child: k < shown.length ? _ComingUpTile(item: shown[k]) : const SizedBox.shrink()),
+                ],
+              ]),
+            );
+          }
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, x) in shown.indexed) ...[if (i > 0) const SizedBox(height: AppSpace.xxs), _ComingUpTile(item: x)],
+          ]);
+        }),
+      ]),
+    );
+  }
+}
+
+class _ComingUpTile extends StatelessWidget {
+  const _ComingUpTile({required this.item});
+  final TeacherComingUpItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final date = Container(
+      width: AppTouch.min,
+      height: AppTouch.min,
+      padding: const EdgeInsets.all(AppSpace.xxs),
+      decoration: BoxDecoration(color: c.kit.well, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(item.dayName, maxLines: 1, style: AppType.meta(context).copyWith(color: c.textMedium)),
+          Text(item.dayNumber, maxLines: 1, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+        ]),
+      ),
+    );
+    return InkWell(
+      onTap: item.onTap,
+      borderRadius: AppRadius.cardAll,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppTouch.min),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.xs),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ExcludeSemantics(child: date),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark, height: 1.3)),
+                const SizedBox(height: AppSpace.hair),
+                Row(children: [
+                  Flexible(child: Text(item.time, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight))),
+                  if (item.tag != null) ...[const SizedBox(width: AppSpace.xs), Flexible(child: T1CountPill(text: item.tag!))],
+                ]),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 }

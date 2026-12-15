@@ -80,10 +80,10 @@ import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/home/student/home_screen.dart' show orgModeDaySummary;
-import 'package:flutter_education_app/features/home/teacher/go_live.dart' show kQuickLiveFeatureKey;
-import 'package:flutter_education_app/features/home/teacher/go_live_sheet.dart' show GoLiveEntry;
 import 'package:flutter_education_app/features/home/teacher/queue_work_items.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_home_extra.dart';
+import 'package:flutter_education_app/features/home/teacher/teacher_today.dart';
+import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
 import 'package:flutter_education_app/features/home/teacher/teacher_home_shelf.dart';
 import 'package:flutter_education_app/features/home/student/home_hero_panels.dart' show StudentHeroPanels;
 import 'package:flutter_education_app/features/home/teacher/teacher_home_peek.dart';
@@ -107,24 +107,18 @@ import 'package:flutter_education_app/features/messaging/notification/notificati
 import 'package:flutter_education_app/features/courses/teacher/component/teacher_stats.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
-import 'package:flutter_education_app/design/quick_meeting_entry.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_fin.dart' show finMoney;
 
 // The older rating row still reaches the instructor profile through this file.
 export 'package:flutter_education_app/features/home/teacher/legacy_stats_row.dart' show StatsRow;
+// the day's pure helpers moved to teacher_today.dart (round 2); callers still import them from here
+export 'package:flutter_education_app/features/home/teacher/teacher_today.dart' show teacherSessionUtc, teacherTodaySessions;
 
 class TeacherHomeScreen extends StatefulWidget {
   const TeacherHomeScreen({super.key});
 
   @override
   State<TeacherHomeScreen> createState() => _TeacherHomeScreenState();
-}
-
-/// UTC instant of a weekly session on its scheduled date ("HH:MM" is UTC on the server).
-DateTime teacherSessionUtc(ScheduleSession s, String hhmm) {
-  final p = hhmm.split(':');
-  final d = s.scheduledDate;
-  return DateTime.utc(d.year, d.month, d.day, int.tryParse(p[0]) ?? 0, p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0);
 }
 
 int _wallMin(DateTime utc) {
@@ -262,7 +256,6 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
     final loading = provider.isLoading && !provider.loaded;
     final error = provider.hasError && !provider.loaded ? (provider.errorMessage ?? 'generic_error'.tr) : null;
     final staleError = provider.hasError && provider.loaded ? (provider.errorMessage ?? 'generic_error'.tr) : null;
-    final quickLive = !AppConfig.disableList.contains(kQuickLiveFeatureKey); // D-091
     final isOrg = AppModeController.instance.isOrg;
 
     // T1 (Tea1Home): the hero's head — the headline and the line follow the day (a room running · a calm day · a first
@@ -295,14 +288,8 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
                   : isOrg
                       ? orgModeDaySummary(MeHomeService.instance.home, AppModeController.instance, MeHomeService.instance.liveNow.length)
                       : line?.subtitle,
-              actions: [
-                // "Meet now" moved into the Go live sheet; the icon comes back when Go live is switched off
-                if (!quickLive) const QuickMeetingIcon(),
-                // every session / meeting link to copy or share (D-307): an icon on phones, a labelled button on wide
-              ],
-              secondary: AppConfig.disableList.contains(kMeetingLinksFeatureKey)
-                  ? null
-                  : T1GlassButton(icon: Icons.videocam_outlined, label: t('روابط الاجتماعات', 'Meeting links'), onTap: () => openMeetingLinks(context)),
+              // round 2: Go live, Meet now and the meeting links left the hero (the top bar's meet icon is the live entry;
+              // the links stay in the schedule's Links tab and the avatar menu)
               // the top bar carries these on desktop / tablet: drawn here on phones only (M7). (v7 shell) one set
               // for every teacher phone header: meet, calendar, messages, the bell, the avatar menu (help, refresh,
               // the switcher inside it). The inbox has no entry on the page (D-2323): the bell opens it and always
@@ -316,17 +303,6 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
               ],
               switcher: homeContextSwitcher(),
               switcherOnPhone: isOrg, // Individual mode: under the hero's chips (TeacherHomeBody.switcher)
-              // Go live is the hero's one call to action (the live red; "Back to the live" while a room of mine runs)
-              goLive: quickLive
-                  ? GoLiveEntry(
-                      block: true,
-                      courses: _sideCourses(provider),
-                      schedule: provider.schedule,
-                      loading: loading,
-                      onDone: provider.refreshSilently,
-                      onNewCourse: PersonalAccess.enabled ? _newCourse : null,
-                    )
-                  : null,
             ),
           ),
         );
@@ -442,10 +418,6 @@ String teacherDaySummary(List<ScheduleSession> schedule, Map<String, int> pendin
 
 /// The home kit's side inset (its sections, strips and cards sit 20 px in from the page's edges).
 const double _kInset = AppSpace.md + AppSpace.xxs;
-
-/// Today's sessions in the order of the day, plus one still running from another day (carried over midnight).
-List<ScheduleSession> teacherTodaySessions(List<ScheduleSession> schedule) =>
-    [...schedule.where((s) => s.isToday || s.isOngoing || s.isLive)]..sort((a, b) => a.startMin.compareTo(b.startMin));
 
 /// Today's sessions as the hero's day ribbon draws them (wall-clock minutes in the effective timezone).
 List<HomeAgendaItem> teacherDayRibbonItems(List<ScheduleSession> schedule) => [
@@ -879,8 +851,62 @@ class TeacherHomeBody extends StatelessWidget {
     // a figure whose tab is switched off stays a plain figure (no tap into a tab the shell dropped)
     final toAnalysis = teacherTabOn(3) ? () => onTab(3) : null;
     final toSchedule = teacherTabOn(2) ? () => onTab(2) : null;
-    final week = teacherWeekSessions(schedule, now: now);
     final firstTime = courses.isEmpty;
+    // round 2: "Today's appointments" (the /me/home today[], declined invitations left out; the weekly schedule on an
+    // older server) from the first start to the last end; a tap opens the Today panel
+    final dayEvents = extra?.today;
+    final day = teacherTodayFacts(dayEvents, fallback: schedule);
+    final dayValue = firstTime ? '•' : appDigits('${day.count}');
+    final daySpan = day.first == null ? 'r2_today_none'.tr : 'r2_today_span'.tr.replaceAll('{a}', AppTime.time(day.first!)).replaceAll('{b}', AppTime.time(day.last!));
+    final dayA11y = [
+      'r2_today_label'.tr,
+      day.count == 0
+          ? 'r2_today_none'.tr
+          : countText(day.count, ar1: 'موعد واحد', ar2: 'موعدان', arFew: '{n} مواعيد', arMany: '{n} موعدًا', en1: 'one appointment', en: '{n} appointments')
+              .replaceAll('{n}', appDigits('${day.count}')),
+      if (day.first != null) daySpan,
+    ].join(AppConfig.lang == 'ar' ? '، ' : ', ');
+    // the Today panel's rows: the /me/home events (a course session matched to my schedule by its session id carries
+    // Enter the room while it runs; a meeting opens the schedule), else the weekly schedule's sessions of today
+    final List<T1TodayRow> dayRows;
+    if (dayEvents != null) {
+      dayRows = [
+        for (final e in teacherTodayEvents(dayEvents))
+          () {
+            final mine = e.sessionId == null ? null : schedule.where((x) => x.sessionId == e.sessionId).firstOrNull;
+            final running = mine != null && (mine.isOngoing || mine.isLive);
+            return T1TodayRow(
+              start: AppTime.clockOf(e.start),
+              end: AppTime.clockOf(e.end),
+              title: e.title,
+              subtitle: running ? null : [AppTime.time(e.end), if ((e.subtitle ?? '').isNotEmpty) e.subtitle!].join(' · '),
+              tag: teacherEventTag(e),
+              live: running,
+              onTap: e.isMeeting || e.courseId == null ? toSchedule : () => onOpenCourseId(e.courseId!),
+              onEnter: running ? () => enterRoom(mine) : null,
+              onEnterLongPress: running ? () => openTeacherGuestLink(context, mine) : null,
+            );
+          }(),
+      ];
+    } else {
+      final live = today.where((x) => x.isOngoing || x.isLive).toList();
+      dayRows = [
+        for (final x in [...live, ...today.where((x) => !live.contains(x))])
+          T1TodayRow(
+            start: AppTime.clockOf(teacherSessionUtc(x, x.startTime)),
+            end: AppTime.clockOf(teacherSessionUtc(x, x.endTime)),
+            title: x.courseName,
+            subtitle: x.isOngoing || x.isLive
+                ? null
+                : [AppTime.time(teacherSessionUtc(x, x.endTime)), if (x.maxStudents != null) teacherStudentsText(x.maxStudents!)].join(' · '),
+            live: x.isOngoing || x.isLive,
+            onTap: () => onOpenCourseId(x.courseId),
+            onEnter: x.isOngoing || x.isLive ? () => enterRoom(x) : null,
+            onEnterLongPress: x.isOngoing || x.isLive ? () => openTeacherGuestLink(context, x) : null,
+          ),
+      ];
+    }
+    Future<void> openToday() => showTeacherTodayPeek(context, rows: dayRows, freeLine: freeDay, onSchedule: toSchedule);
     final currency = courses.isEmpty ? null : (AppConfig.lang == 'ar' ? courses.first.currency.symbol : courses.first.currency.code);
     final List<Widget> figures;
     if (wide) {
@@ -891,9 +917,9 @@ class TeacherHomeBody extends StatelessWidget {
       final ratings = courses.fold<int>(0, (a, x) => a + (x.rateSummary?.total ?? 0));
       final lastMonth = extra?.earningsLastMonth;
       final trend = earnings != null && lastMonth != null && lastMonth > 0 ? (earnings - lastMonth) / lastMonth * 100 : null;
-      final weekNow = teacherWeekStrip(schedule, now: now);
       figures = [
         T1FigureCard(
+          dense: true,
           icon: Icons.people_outline_rounded,
           label: 'home_students'.tr,
           value: firstTime && s.totalStudents == 0 ? '•' : teacherFigure(s.totalStudents),
@@ -905,6 +931,7 @@ class TeacherHomeBody extends StatelessWidget {
           onTap: toAnalysis,
         ),
         T1FigureCard(
+          dense: true,
           icon: Icons.star_outline_rounded,
           label: 'home_rating'.tr,
           value: s.overallRating > 0 ? appNumber(s.overallRating, decimals: 1) : '–',
@@ -913,6 +940,7 @@ class TeacherHomeBody extends StatelessWidget {
           onTap: toAnalysis,
         ),
         T1FigureCard(
+          dense: true,
           icon: Icons.account_balance_wallet_outlined,
           label: earnings != null || firstTime ? 't1_hm_earnings_month'.tr : 'home_t_published'.tr,
           value: earnings != null ? teacherFigure(earnings) : (firstTime ? '•' : appDigits('$published')),
@@ -923,11 +951,14 @@ class TeacherHomeBody extends StatelessWidget {
           onTap: toAnalysis,
         ),
         T1FigureCard(
-          icon: Icons.calendar_today_outlined,
-          label: 't1_hm_upcoming'.tr,
-          value: firstTime ? '•' : appDigits('$week'),
-          footer: T1WeekBars(counts: firstTime ? List.filled(7, 0) : weekNow.counts, letters: weekNow.letters, today: firstTime ? -1 : weekNow.today),
-          onTap: toSchedule,
+          key: const ValueKey('teacher_home.today_card'),
+          dense: true,
+          icon: Icons.event_available_outlined,
+          label: 'r2_today_label'.tr,
+          value: dayValue,
+          footer: T1Trend(text: daySpan),
+          a11y: dayA11y,
+          onTap: () => openToday(),
         ),
       ];
     } else {
@@ -939,7 +970,14 @@ class TeacherHomeBody extends StatelessWidget {
           label: earnings != null ? 't1_hm_earnings_month'.tr : 'home_t_published'.tr,
           onTap: toAnalysis,
         ),
-        T1Figure(value: firstTime ? '•' : appDigits('$week'), label: 't1_hm_upcoming'.tr, onTap: toSchedule),
+        T1Figure(
+          key: const ValueKey('teacher_home.today_card'),
+          value: dayValue,
+          label: 'r2_today_label'.tr,
+          sub: day.first == null ? null : '${AppTime.time(day.first!)} – ${AppTime.time(day.last!)}',
+          a11y: dayA11y,
+          onTap: () => openToday(),
+        ),
       ];
     }
 
@@ -1024,31 +1062,12 @@ class TeacherHomeBody extends StatelessWidget {
     //    `teacher_home.hero_chips` switched off. Each count is drawn once, on its chip.
     Widget heroPanels;
     if (teacherHeroChipsOn) {
-      final live = today.where((x) => x.isOngoing || x.isLive).toList();
-      final byClock = [...live, ...today.where((x) => !live.contains(x))];
-      final todayRows = [
-        for (final x in byClock)
-          T1TodayRow(
-            start: AppTime.clockOf(teacherSessionUtc(x, x.startTime)),
-            end: AppTime.clockOf(teacherSessionUtc(x, x.endTime)),
-            title: x.courseName,
-            subtitle: x.isOngoing || x.isLive
-                ? null
-                : [AppTime.time(teacherSessionUtc(x, x.endTime)), if (x.maxStudents != null) teacherStudentsText(x.maxStudents!)].join(' · '),
-            live: x.isOngoing || x.isLive,
-            onTap: () => onOpenCourseId(x.courseId),
-            onEnter: x.isOngoing || x.isLive ? () => enterRoom(x) : null,
-            onEnterLongPress: x.isOngoing || x.isLive ? () => openTeacherGuestLink(context, x) : null,
-          ),
-      ];
       // the needs chip leaves only with the to-do switched off and nothing pending (the key is teacher_todo_page's
     // kTeacherTodoFeatureKey, a deferred library)
       final needsChip = !(todoList == null && needsNoPayout == 0 && AppConfig.disableList.contains('teacher_home.todo'));
       heroPanels = TeacherHeroPeekBar(
         needsCount: todoList?.totalCount ?? needsNoPayout,
         needsUrgent: (todoList?.highCount ?? 0) > 0,
-        todayCount: today.length,
-        todayLive: live.isNotEmpty,
         moneyCount: transfers?.count ?? 0,
         onMoney: moneyRows.isEmpty ? null : () => showTeacherMoneyPeek(context, rows: moneyRows, onEarnings: hasPayout ? onOpenEarnings : null),
         onNeeds: needsChip
@@ -1062,7 +1081,7 @@ class TeacherHomeBody extends StatelessWidget {
                   caughtUpLine: caughtUpLine,
                 )
             : null,
-        onToday: () => showTeacherTodayPeek(context, rows: todayRows, freeLine: freeDay, onSchedule: toSchedule),
+        // round 2: the hero's "Today's appointments" card carries the day's count and opens this panel (D-102)
       );
     } else {
       heroPanels = StudentHeroPanels(needs: needsPanel, today: todayPanel);
@@ -1129,11 +1148,7 @@ class TeacherHomeBody extends StatelessWidget {
     final apps = extra?.onboarding ?? const <MeOnboardingItem>[];
     final needsAction = apps.isNotEmpty && homeApplicationNeedsAction(apps);
 
-    // the hero's chips (phones; the wide hero carries the meeting links beside Go live): the meeting links only —
-    // the transfers are the money card's, the courses the bookcase's
-    final chips = <Widget>[
-      if (onOpenMeetings != null) T1Chip(icon: Icons.videocam_outlined, label: t('روابط الاجتماعات', 'Meeting links'), tone: c.accent2, onTap: onOpenMeetings),
-    ];
+    // round 2: the hero carries no chips (the meeting links stay in the schedule's Links tab and the avatar menu)
 
     // a first visit: the three first steps (the course form from step two on), the body's first card
     final Widget? firstSteps = firstTime && !hasTodo && needsNoPayout == 0
@@ -1169,9 +1184,22 @@ class TeacherHomeBody extends StatelessWidget {
 
     // ONE column at every width (D-2323): the bookcase, then (chips off) the money card, then the profile review
     final gap = wide ? AppSpace.lg : AppSpace.md;
+    // "Coming up" (round 2): the next three events after today from /me/home upcoming[]; none → not drawn
+    final comingUp = [
+      for (final e in teacherComingUp(extra?.upcoming ?? const []))
+        TeacherComingUpItem(
+          dayName: AppTime.date(e.start, pattern: 'EEE'),
+          dayNumber: AppTime.date(e.start, pattern: 'd'),
+          title: e.title,
+          time: '${AppTime.time(e.start)} – ${AppTime.time(e.end)}',
+          tag: teacherEventTag(e),
+          onTap: e.isMeeting || e.courseId == null ? toSchedule : () => onOpenCourseId(e.courseId!),
+        ),
+    ];
     final blocks = <Widget>[
       ?firstSteps,
       HomeEntrance(index: 2, child: library),
+      if (comingUp.isNotEmpty) HomeEntrance(index: 3, child: TeacherComingUpCard(items: comingUp, onSchedule: toSchedule)),
       ?money,
       if (extra?.review case final TeacherProfileReview r) T1ProfileReviewCard(rejected: r.rejected, progress: r.progress, onOpen: onSetupProfile),
       if (showFeeds) const HomeAdsSlider(padding: EdgeInsets.zero),
@@ -1181,7 +1209,6 @@ class TeacherHomeBody extends StatelessWidget {
       head: greeting ?? const SizedBox.shrink(),
       stats: figures,
       panels: HomeEntrance(index: 1, child: heroPanels),
-      chips: wide ? const [] : chips,
       footer: wide ? null : switcher,
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (stale != null) ...[stale, SizedBox(height: gap)],
@@ -1201,6 +1228,13 @@ class TeacherHomeBody extends StatelessWidget {
     );
   }
 }
+
+/// The kind of a home event as its small tag reads ("Session" · "Exam" · "Meeting").
+String teacherEventTag(CalEvent e) => switch (teacherEventKind(e)) {
+      'exam' => 'r2_kind_exam'.tr,
+      'meeting' => 'r2_kind_meeting'.tr,
+      _ => 'r2_kind_session'.tr,
+    };
 
 /// A figure in full with its thousands grouped ("12,450" · "١٢٬٤٥٠"), through [appNumber].
 String teacherFigure(num n) => appNumber(n.round());

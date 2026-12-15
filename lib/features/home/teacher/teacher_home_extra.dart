@@ -7,11 +7,14 @@
 // earnings when a server sends `earnings.last_month` (absent today → the earnings figure draws no trend).
 // `shelf` (teacher home v2): my courses / study subjects and my store books for the home's bookcase; absent on an
 // older server or with `teacher_home.library` off → the home keeps its course tiles.
+// `today[]` / `upcoming[]` (round 2): the day's appointments (the hero's "Today's appointments" card) and the next
+// ones after today (the "Coming up" card); `today` is null on a server that sends neither it nor `teaching_today`.
 // An older server answers a bare 404 / 405: [teacherHomeExtraMissing] tells it apart, the tiles then stay hidden.
 library;
 
 import 'package:flutter_education_app/core/api_client.dart';
-import 'package:flutter_education_app/core/home/me_home.dart' show MeLiveRoom, MeOnboardingItem;
+import 'package:flutter_education_app/core/home/me_home.dart' show MeLiveRoom, MeOnboardingItem, meHomeEvents;
+import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_models.dart' show TodoList;
 
 class TeacherHomeExtra {
@@ -32,7 +35,16 @@ class TeacherHomeExtra {
     this.transfers,
     this.review,
     this.shelf,
+    this.today,
+    this.upcoming = const [],
   });
+
+  /// `today[]`: today's sessions, timetable slots, exams and meetings (UTC, by start); null on an older server (the
+  /// hero then counts the weekly schedule). `teaching_today[]` joins it, so a session I teach is never missed.
+  final List<CalEvent>? today;
+
+  /// `upcoming[]`: the events after today, by start; empty on an older server.
+  final List<CalEvent> upcoming;
 
   /// `shelf`: the bookcase's courses and books; null on an older server or switched off.
   final TeacherShelf? shelf;
@@ -97,6 +109,8 @@ class TeacherHomeExtra {
         transfers: transfers,
         review: review,
         shelf: shelf,
+        today: today,
+        upcoming: upcoming,
       );
 
   factory TeacherHomeExtra.fromJson(Map<String, dynamic> j) {
@@ -136,7 +150,20 @@ class TeacherHomeExtra {
       transfers: TeacherPendingTransfers.fromJson(j['pending_transfers']),
       review: TeacherProfileReview.fromJson(j['profile_review']),
       shelf: TeacherShelf.fromJson(j['shelf']),
+      today: _today(j),
+      upcoming: meHomeEvents(j['upcoming'])..sort((a, b) => a.start.compareTo(b.start)),
     );
+  }
+
+  /// `today[]` with the `teaching_today[]` events it lacks (by id), by start; null when neither is a list.
+  static List<CalEvent>? _today(Map<String, dynamic> j) {
+    if (j['today'] is! List && j['teaching_today'] is! List) return null;
+    final out = meHomeEvents(j['today']);
+    final seen = {for (final e in out) e.id};
+    for (final e in meHomeEvents(j['teaching_today'])) {
+      if (seen.add(e.id)) out.add(e);
+    }
+    return out..sort((a, b) => a.start.compareTo(b.start));
   }
 }
 

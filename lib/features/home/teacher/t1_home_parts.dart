@@ -107,12 +107,16 @@ class _Figures extends StatelessWidget {
 }
 
 /// One figure on the hero (Tea1Home): a glass tile, the value rolls in (M10), the label under it on one line that
-/// shrinks to fit (a 390 px phone shows four across).
+/// shrinks to fit (a 390 px phone shows four across); [sub], an optional third line ("9:00 – 4:30"), fits the same way.
 class T1Figure extends StatelessWidget {
-  const T1Figure({super.key, required this.value, required this.label, this.onTap});
+  const T1Figure({super.key, required this.value, required this.label, this.sub, this.onTap, this.a11y});
 
   final String value, label;
+  final String? sub;
   final VoidCallback? onTap;
+
+  /// What a screen reader says instead of the parts (null = the parts as they read).
+  final String? a11y;
 
   @override
   Widget build(BuildContext context) {
@@ -133,10 +137,13 @@ class T1Figure extends StatelessWidget {
         ),
         const SizedBox(height: AppSpace.xxs),
         FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: AppType.meta(context).copyWith(color: c.onHeroMuted))),
+        if (sub != null && sub!.isNotEmpty)
+          FittedBox(fit: BoxFit.scaleDown, child: Text(sub!, maxLines: 1, style: AppType.meta(context).copyWith(color: c.onHeroMuted))),
       ]),
     );
-    if (onTap == null) return Semantics(container: true, child: tile);
-    return Material(type: MaterialType.transparency, child: InkWell(borderRadius: radius, onTap: onTap, child: tile));
+    final Widget out = onTap == null ? tile : Material(type: MaterialType.transparency, child: InkWell(borderRadius: radius, onTap: onTap, child: tile));
+    if (a11y != null) return Semantics(container: true, button: onTap != null, label: a11y, excludeSemantics: true, onTap: onTap, child: out);
+    return onTap == null ? Semantics(container: true, child: out) : out;
   }
 }
 
