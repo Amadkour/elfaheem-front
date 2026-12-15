@@ -461,3 +461,35 @@ class CompanionHandover {
 /// the other way round) and no echo canceller can help, because neither sees the other's signal.
 bool companionSplitsAudio(Set<CompanionSource> sources) =>
     sources.contains(CompanionSource.microphone) != sources.contains(CompanionSource.speaker);
+
+// ── the rotating code (CONTRACT §2: "the sheet asks for a fresh request when it expires, so the QR rotates") ──────
+
+/// How long a sheet keeps asking for a fresh code by itself while nobody has paired yet (a new QR and code every
+/// 2 minutes); after that the sheet shows the ended state with a "New code" button.
+const Duration kCompanionRenewFor = Duration(minutes: 15);
+
+/// How long after its end time a code that still reads `pending` is replaced anyway (the server's sweep may lag).
+const Duration kCompanionExpiryGrace = Duration(seconds: 2);
+
+/// When the running code dies, from the request's `expires_in`; null when the server gave none.
+DateTime? companionCodeExpiresAt(CompanionRequest r, DateTime now) =>
+    r.expiresIn > 0 ? now.add(Duration(seconds: r.expiresIn)) : null;
+
+/// A link that nobody paired yet stopped: true when the sheet should quietly ask for a fresh one (new QR, new code)
+/// instead of showing "ended". [before] is the last status this device knew, [now] the new one (null: the server has
+/// no open row any more, which is how an expired one reads after the sweep). Only a timeout renews: a decline, a
+/// wrong number (`ended(mismatch)`) or any other end is the person's or the server's answer and is shown. Never once
+/// the phone was in ([wasLive]), after the person stopped ([closed]), or past [kCompanionRenewFor] of waiting.
+bool companionShouldRenew({
+  required CompanionStatus? before,
+  required CompanionStatus? now,
+  required Duration waited,
+  bool closed = false,
+  bool wasLive = false,
+}) {
+  if (closed || wasLive) return false;
+  const unpaired = {CompanionStatus.pending, CompanionStatus.scanned, CompanionStatus.approved};
+  if (before == null || !unpaired.contains(before)) return false;
+  if (now != null && now != CompanionStatus.expired) return false;
+  return waited < kCompanionRenewFor;
+}

@@ -135,6 +135,9 @@ class CompanionLink extends ChangeNotifier {
   String? secret;
   String? code;
 
+  /// When the running code dies (from `expires_in`); the sheet counts down to it and asks for a fresh one by itself.
+  DateTime? codeExpiresAt;
+
   /// Why the last link ended (the server's reason), until the next ask; the sheet words it.
   String? endReason;
 
@@ -161,6 +164,12 @@ class CompanionLink extends ChangeNotifier {
   bool _heardPong = false;
   Timer? _pingTimer;
   Timer? _giveBackTimer;
+
+  /// The rotating code (CONTRACT §2): when the person asked (the 15-minute clock), the timer at the code's end, and a
+  /// renewal in flight.
+  DateTime? _waitSince;
+  Timer? _expiry;
+  bool _renewing = false;
 
   /// The clock; tests may replace it.
   DateTime Function() now = DateTime.now;
@@ -224,6 +233,7 @@ class CompanionLink extends ChangeNotifier {
     _wait?.stop();
     _pingTimer?.cancel();
     _giveBackTimer?.cancel();
+    _expiry?.cancel();
     super.dispose();
   }
 
@@ -242,6 +252,7 @@ class CompanionLink extends ChangeNotifier {
       stage = waiting
           ? CompanionStage.ringing
           : (phoneConnected ? CompanionStage.active : CompanionStage.connecting);
+      if (waiting) _waitSince ??= now(); // a reload: the 15 minutes count from here
       if (waiting || r.status == CompanionStatus.approved) _startWait();
       if (stage == CompanionStage.active) _startPings();
       _sync();
@@ -321,9 +332,11 @@ class CompanionLink extends ChangeNotifier {
 
   void _clearRun() {
     _stopWait();
+    _expiry?.cancel();
     request = null;
     secret = null;
     code = null;
+    codeExpiresAt = null;
     noPhoneToPush = false;
     stage = CompanionStage.idle;
     _notify();
@@ -424,12 +437,15 @@ class CompanionLink extends ChangeNotifier {
       return;
     }
     if (!wasRinging) return;
+    if (companionShouldRenew(before: request?.status, now: status, waited: _waited, closed: onPurpose)) {
+      unawaited(_renew());
+      return;
+    }
     _clearRun();
     if (status == CompanionStatus.declined) {
       host.companionNotice(t('رفضت الطلب من هاتفك.', 'You declined on your phone.'));
     } else if (status == CompanionStatus.expired) {
-      error = t('لم يصل هاتفك في الوقت المحدد. أعد المحاولة أو امسح رمز الاستجابة.',
-          'Your phone did not answer in time. Try again or scan the QR code.');
+      endReason = 'expired'; // past the 15 minutes: the ended view with its "New code" button
       _notify();
     } else if (reason.isNotEmpty && reason != 'cancelled') {
       endReason = reason; // a wrong number, a newer request: the sheet says why
@@ -506,17 +522,77 @@ class CompanionLink extends ChangeNotifier {
     _notify();
   }
 
-  /// Ring the phone with [wanted].
-  Future<void> ask() => _call(() async {
-        final r = await _api.ask(ref, wanted, originLabel: platform.companionOriginLabel());
-        request = r;
-        secret = r.secret;
-        code = r.code;
-        endReason = null;
-        noPhoneToPush = !r.pushed;
-        stage = CompanionStage.ringing;
-        _startWait();
-      });
+  /// Ring the phone with [wanted]. The person asked: the 15 minutes of quiet renewal start again.
+  Future<void> ask() {
+    _waitSince = now();
+    return _call(_askNow);
+  }
+
+  Future<void> _askNow() async {
+    final r = await _api.ask(ref, wanted, originLabel: platform.companionOriginLabel());
+    if (_disposed) return;
+    request = r;
+    secret = r.secret;
+    code = r.code;
+    codeExpiresAt = companionCodeExpiresAt(r, now());
+    endReason = null;
+    noPhoneToPush = !r.pushed;
+    stage = CompanionStage.ringing;
+    _startWait();
+    _armExpiry();
+  }
+
+  Duration get _waited => _waitSince == null ? Duration.zero : now().difference(_waitSince!);
+
+  /// The code ran out while nobody had paired: a new QR and code with no tap, the sheet keeps waiting. A failure
+  /// shows the ended view with its "New code" button.
+  Future<void> _renew() async {
+    if (_renewing || _disposed) return;
+    _renewing = true;
+    try {
+      await _askNow();
+      error = null;
+    } on ApiException catch (e) {
+      _clearRun();
+      endReason = 'expired';
+      error = companionErrorText(e.code) ?? e.message;
+    } catch (e) {
+      log('[LIVE] companion renew: $e');
+      _clearRun();
+      endReason = 'expired';
+    } finally {
+      _renewing = false;
+      _notify();
+    }
+  }
+
+  /// A check right after the code's end: the server's answer decides; a code still `pending` past its end is dead by
+  /// the contract (120 s) and is replaced anyway.
+  void _armExpiry() {
+    _expiry?.cancel();
+    final at = codeExpiresAt;
+    if (at == null) return;
+    var wait = at.difference(now()) + kCompanionExpiryGrace;
+    if (wait.isNegative) wait = Duration.zero;
+    _expiry = Timer(wait, () async {
+      if (_disposed || stage != CompanionStage.ringing) return;
+      final id = request?.id;
+      try {
+        await _poll();
+      } catch (e) {
+        log('[LIVE] companion expiry poll: $e');
+      }
+      final r = request;
+      if (r != null && r.id == id && r.pending && stage == CompanionStage.ringing && !_renewing &&
+          companionShouldRenew(before: r.status, now: null, waited: _waited)) {
+        await _renew();
+      }
+    });
+  }
+
+  /// Tests: one poll round, as the slow poll would run it.
+  @visibleForTesting
+  Future<void> refresh() => _poll();
 
   /// The person tapped the number their (guest) phone shows; a wrong one ends the link (409 `match_wrong`).
   Future<void> approve(String match) => _call(() async {
@@ -554,13 +630,23 @@ class CompanionLink extends ChangeNotifier {
   Future<void> _poll() async {
     final r = await _api.current(ref);
     if (_disposed) return;
+    final waiting = stage == CompanionStage.ringing || stage == CompanionStage.connecting;
     if (r == null) {
-      // No pending or active row: the server ended it (expired, declined, cancelled) and the event was lost.
-      if (stage == CompanionStage.ringing || stage == CompanionStage.connecting) {
+      // No pending or active row: the server ended it (expired, declined, cancelled) and the event was lost. A code
+      // nobody used is replaced quietly.
+      if (waiting) {
+        if (!_renewing && companionShouldRenew(before: request?.status, now: null, waited: _waited)) {
+          await _renew();
+          return;
+        }
         _clearRun();
-        error = t('انتهى الطلب.', 'The request ended.');
+        endReason = 'expired';
         _notify();
       }
+      return;
+    }
+    if (waiting && r.isFinal && r.id == request?.id) {
+      _serverEnded(r.status, r.reason ?? '');
       return;
     }
     request = r;

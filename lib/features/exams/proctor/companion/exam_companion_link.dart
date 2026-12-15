@@ -97,6 +97,9 @@ class ExamCompanionSession extends ChangeNotifier implements CompanionFeed {
   /// The QR's secret and the 6-digit code of the running link (only the answer to C9 carries them).
   String? secret;
   String? code;
+
+  /// When the running code dies (from `expires_in`); the sheet counts down to it.
+  DateTime? codeExpiresAt;
   bool noPhoneToPush = false;
   bool busy = false;
   String? error;
@@ -112,6 +115,15 @@ class ExamCompanionSession extends ChangeNotifier implements CompanionFeed {
   bool _disposed = false;
   bool _wasLive = false;
   bool _connecting = false;
+
+  /// The rotating code (CONTRACT §2): when the person asked (the 15-minute clock), the timer at the code's end, and a
+  /// renewal in flight.
+  DateTime? _waitSince;
+  Timer? _expiry;
+  bool _renewing = false;
+
+  /// The clock; tests may replace it.
+  DateTime Function() now = DateTime.now;
 
   bool get wantCamera => sources.contains(CompanionSource.camera);
   bool get wantMic => sources.contains(CompanionSource.microphone);
@@ -181,8 +193,10 @@ class ExamCompanionSession extends ChangeNotifier implements CompanionFeed {
     };
   }
 
-  /// Why the link ended, worded.
-  String? get endText => state == CompanionFeedState.ended ? companionEndReasonText(request?.reason) : null;
+  /// Why the link ended, worded (an unpaired code that ran out after the 15 minutes says so).
+  String? get endText => state == CompanionFeedState.ended
+      ? companionEndReasonText(request?.status == CompanionStatus.expired ? 'expired' : request?.reason)
+      : null;
 
   void _notify() {
     if (!_disposed) notifyListeners();
@@ -207,20 +221,87 @@ class ExamCompanionSession extends ChangeNotifier implements CompanionFeed {
     }
   }
 
-  /// C9: a fresh link (a new QR and code), then the viewer room.
-  Future<void> start() => _guard(() async {
-        final l = await _api.ask(examId, sources, originLabel: platform.companionOriginLabel(), attemptId: attemptId);
-        if (_disposed) return;
-        _closed = false;
-        _wasLive = false;
-        request = l.request;
-        secret = l.request?.secret;
-        code = l.request?.code;
-        noPhoneToPush = !(l.request?.pushed ?? false);
-        if (l.viewer != null) viewer = l.viewer;
-        _startWait();
-        await _connect();
-      });
+  /// C9: a fresh link (a new QR and code), then the viewer room. The person asked: the 15 minutes of quiet renewal
+  /// start again.
+  Future<void> start() {
+    _waitSince = now();
+    return _guard(_ask);
+  }
+
+  Future<void> _ask() async {
+    final l = await _api.ask(examId, sources, originLabel: platform.companionOriginLabel(), attemptId: attemptId);
+    if (_disposed) return;
+    _closed = false;
+    _wasLive = false;
+    request = l.request;
+    secret = l.request?.secret;
+    code = l.request?.code;
+    final r = l.request;
+    codeExpiresAt = r == null ? null : companionCodeExpiresAt(r, now());
+    _armExpiry();
+    noPhoneToPush = !(l.request?.pushed ?? false);
+    if (l.viewer != null) viewer = l.viewer;
+    _startWait();
+    await _connect();
+  }
+
+  /// The code ran out while nobody had paired: a new QR and code, no tap, the sheet keeps waiting. A failure shows
+  /// the ended state with its "New code" button.
+  Future<void> _renew() async {
+    if (_renewing || _disposed || _closed) return;
+    _renewing = true;
+    try {
+      _stopWait();
+      await _disconnect();
+      await _ask();
+      error = null;
+    } on ApiException catch (e) {
+      _expired();
+      error = companionErrorText(e.code) ?? e.message;
+    } catch (e) {
+      log('[EXAM] companion renew: $e');
+      _expired();
+    } finally {
+      _renewing = false;
+      _onChange();
+    }
+  }
+
+  void _expired() {
+    final r = request;
+    if (r != null) request = _withStatus(r, CompanionStatus.expired);
+    _expiry?.cancel();
+    _stopWait();
+  }
+
+  /// A check right after the code's end: the server's answer decides; a code that still reads `pending` past its end
+  /// is dead by the contract (120 s) and is replaced anyway.
+  void _armExpiry() {
+    _expiry?.cancel();
+    final at = codeExpiresAt;
+    if (at == null) return;
+    var wait = at.difference(now()) + kCompanionExpiryGrace;
+    if (wait.isNegative) wait = Duration.zero;
+    _expiry = Timer(wait, () async {
+      if (_disposed || _closed) return;
+      final id = linkId;
+      try {
+        await _poll();
+      } catch (e) {
+        log('[EXAM] companion expiry poll: $e');
+      }
+      final r = request;
+      if (r != null && r.id == id && r.pending && !_renewing && companionShouldRenew(before: r.status, now: null, waited: _waited)) {
+        await _renew();
+      }
+    });
+  }
+
+  Duration get _waited => _waitSince == null ? Duration.zero : now().difference(_waitSince!);
+
+  /// Tests: one C10 round, as the event or the slow poll would run it.
+  @visibleForTesting
+  Future<void> refresh() => _poll();
 
   /// "Link another phone": end this link and start a new one.
   Future<void> rePair() async {
@@ -240,16 +321,28 @@ class ExamCompanionSession extends ChangeNotifier implements CompanionFeed {
   }
 
   /// C11: the person tapped the number their phone shows.
+  /// A wrong number ends the link (409 `match_wrong`, `ended(mismatch)`): the sheet says so and offers a new code, it
+  /// never renews by itself.
   Future<void> approve(String match) => _guard(() async {
         final id = linkId;
         if (id == null) return;
-        request = await _core.approve(id, match);
+        try {
+          request = await _core.approve(id, match);
+        } on ApiException catch (e) {
+          final r = request;
+          if (e.code != 'match_wrong' || r == null) rethrow;
+          request = _withStatus(r, CompanionStatus.ended, reason: 'mismatch');
+          _expiry?.cancel();
+          _stopWait();
+          _onChange();
+        }
       });
 
   /// The person stops using the phone (or the check is left): ends the link on the server.
   Future<void> end() async {
     final id = linkId;
     _closed = true;
+    _expiry?.cancel();
     _stopWait();
     await _disconnect();
     _notify();
@@ -278,6 +371,12 @@ class ExamCompanionSession extends ChangeNotifier implements CompanionFeed {
     final l = await _api.current(examId);
     if (_disposed || _closed) return;
     final r = l.request;
+    // The code ran out while nobody had paired: a fresh one, quietly (the sheet never shows "ended" for a timeout).
+    if (!_renewing && (r == null || r.id == request?.id) &&
+        companionShouldRenew(before: request?.status, now: r?.status, waited: _waited, closed: _closed, wasLive: _wasLive)) {
+      await _renew();
+      return;
+    }
     if (r == null) {
       // no open row: it ended (expired, replaced, the attempt ended) and the event was lost
       if (request != null) request = _withStatus(request!, CompanionStatus.ended);
@@ -313,13 +412,13 @@ class ExamCompanionSession extends ChangeNotifier implements CompanionFeed {
         code: code,
       );
 
-  static CompanionRequest _withStatus(CompanionRequest r, CompanionStatus s) => CompanionRequest(
+  static CompanionRequest _withStatus(CompanionRequest r, CompanionStatus s, {String? reason}) => CompanionRequest(
         id: r.id,
         status: s,
         kind: r.kind,
         refId: r.refId,
         sources: r.sources,
-        reason: r.reason,
+        reason: reason ?? r.reason,
         primaryIdentity: r.primaryIdentity,
         context: r.context,
         mode: r.mode,
@@ -467,6 +566,7 @@ class ExamCompanionSession extends ChangeNotifier implements CompanionFeed {
   @override
   void dispose() {
     _disposed = true;
+    _expiry?.cancel();
     _stopWait();
     unawaited(_disconnect());
     super.dispose();

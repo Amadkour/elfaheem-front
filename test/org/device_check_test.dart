@@ -274,6 +274,36 @@ void main() {
       expect(phoneChoiceFor(base.copyWith(camera: StepStatus.ok, mic: StepStatus.working)), (false, false));
     });
 
+    test('a microphone refused or blocked offers the phone at once, with the camera too when both fail', () {
+      for (final p in [DeviceProblem.micDenied, DeviceProblem.micBlocked, DeviceProblem.micNone]) {
+        final s = base.copyWith(camera: StepStatus.ok, mic: StepStatus.failed, micProblem: p, micTries: 1);
+        expect(phoneChoiceFor(s), (false, true), reason: p.name);
+        expect(phoneSourcesFor(s), (false, true), reason: '${p.name}: the working camera stays here');
+      }
+      // the camera is refused (never offered on its own) and the microphone too: one tap takes both from the phone
+      final both = base.copyWith(
+          camera: StepStatus.failed, cameraProblem: DeviceProblem.cameraDenied, mic: StepStatus.failed, micProblem: DeviceProblem.micDenied);
+      expect(phoneChoiceFor(both), (false, true));
+      expect(phoneSourcesFor(both), (true, true));
+      // no camera and a blocked microphone: both
+      expect(
+          phoneSourcesFor(base.copyWith(
+              camera: StepStatus.failed, cameraProblem: DeviceProblem.cameraNone, mic: StepStatus.failed, micProblem: DeviceProblem.micBlocked)),
+          (true, true));
+      // a microphone still being checked is not taken from the phone
+      expect(phoneSourcesFor(base.copyWith(camera: StepStatus.failed, cameraProblem: DeviceProblem.cameraNone, mic: StepStatus.working)), (true, false));
+      expect(phoneSourcesFor(base.copyWith(camera: StepStatus.ok, mic: StepStatus.ok)), (false, false));
+    });
+
+    test('both from the phone: the start opens once the phone link is good', () {
+      final s = base.copyWith(camera: StepStatus.ok, mic: StepStatus.ok, cameraViaPhone: true, micViaPhone: true, phoneRttMs: 90);
+      expect(s.copyWith(phoneLink: PhoneLinkHealth.waiting).canStart, isFalse);
+      expect(s.copyWith(phoneLink: PhoneLinkHealth.good).canStart, isTrue);
+      final via = deviceCheckVia(deviceCheckBody(platform: 'web', deviceId: 'web-1', cameraOk: false, micOk: false), linkId: 5, camera: true, mic: true);
+      expect(via['camera'], {'ok': true, 'via': 'companion', 'link_id': 5});
+      expect(via['mic'], {'ok': true, 'via': 'companion', 'link_id': 5});
+    });
+
     test('a phone that ended brings the choice back', () {
       final s = base.copyWith(cameraViaPhone: true, camera: StepStatus.failed, cameraProblem: DeviceProblem.cameraEnded);
       expect(phoneChoiceFor(s), (true, false));

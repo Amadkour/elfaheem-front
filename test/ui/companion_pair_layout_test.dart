@@ -39,4 +39,32 @@ void main() {
     }
     await expectNoLayoutErrors(tester, () => scroll(const PairSheetBody(state: PairState.waiting, handoff: true)));
   });
+
+  testWidgets('the code says it renews by itself and counts down to it', (tester) async {
+    final at = DateTime.now().add(const Duration(seconds: 100));
+    await expectNoLayoutErrors(
+      tester,
+      () => scroll(PairSheetBody(
+        state: PairState.waiting,
+        qrUrl: 'https://nextbrain.site/app-test/s/companion/abcdefgh',
+        code: '123456',
+        address: 'nextbrain.site/app-test/k',
+        codeExpiresAt: at,
+        onRing: () {},
+        onCancel: () {},
+      )),
+    );
+    await tester.pumpWidget(layoutHost(scroll(PairSheetBody(state: PairState.waiting, code: '123456', address: 'nextbrain.site/app-test/k', codeExpiresAt: at))));
+    expect(find.byKey(const ValueKey('companion.pair.renew')), findsOneWidget);
+    expect(find.textContaining('nextbrain.site/app-test/k'), findsOneWidget);
+    expect(find.textContaining('1:3'), findsOneWidget, reason: 'about 1:39 left');
+    await tester.pump(const Duration(seconds: 2));
+    // no end time known: the line still says it renews
+    await tester.pumpWidget(layoutHost(scroll(const PairSheetBody(state: PairState.waiting, code: '123456'))));
+    expect(find.byKey(const ValueKey('companion.pair.renew')), findsOneWidget);
+    expect(find.textContaining('nextbrain.site/k'), findsOneWidget);
+    // once a phone scanned the line goes away
+    await tester.pumpWidget(layoutHost(scroll(const PairSheetBody(state: PairState.scanned, code: '123456', choices: ['1', '2', '3']))));
+    expect(find.byKey(const ValueKey('companion.pair.renew')), findsNothing);
+  });
 }

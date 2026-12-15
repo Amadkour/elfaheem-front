@@ -594,15 +594,14 @@ class DeviceCheckBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final n = state.needs;
-    final (phoneCam, phoneMic) = phoneChoiceFor(state);
+    // the phone stands in for every sensor that failed here (camera and microphone when both fail)
+    final (phoneCam, phoneMic) = phoneSourcesFor(state);
     final usePhone = onUsePhone;
     final choice = usePhone != null && (phoneCam || phoneMic)
         ? MissingDeviceChoiceCard(
             cameraMissing: phoneCam,
             micMissing: phoneMic,
-            // the phone stands in for every sensor that is not working here
-            onUsePhone: () => usePhone(phoneCam || (n.camera && state.camera != StepStatus.ok && !state.cameraViaPhone),
-                phoneMic || (n.mic && state.mic != StepStatus.ok && !state.micViaPhone)),
+            onUsePhone: () => usePhone(phoneCam, phoneMic),
           )
         : null;
     final phonePanel = state.usesPhone
@@ -626,7 +625,7 @@ class DeviceCheckBody extends StatelessWidget {
             face: n.face ? state.face : null,
             photos: photos,
             viaPhone: state.cameraViaPhone,
-            onUsePhoneInstead: usePhone == null ? null : () => usePhone(true, n.mic && state.mic != StepStatus.ok && !state.micViaPhone),
+            onUsePhoneInstead: usePhone == null ? null : () => usePhone(true, n.mic && state.mic == StepStatus.failed && !state.micViaPhone),
           )
         : null;
     final others = <Widget>[

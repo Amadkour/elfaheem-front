@@ -127,8 +127,20 @@ bool _micWantsPhone(DeviceCheckState s) {
   if (!s.needs.mic || s.mic != StepStatus.failed) return false;
   final p = s.micProblem;
   if (s.micViaPhone) return p == DeviceProblem.micFailed;
-  if (p == DeviceProblem.micNone) return true;
-  return (p == DeviceProblem.micFailed || p == DeviceProblem.micBlocked) && s.micTries >= kPhoneOfferAfterTries;
+  // Missing, refused ("not allowed") or blocked: this computer will not give a microphone without a trip to the
+  // settings, so the phone is offered at once (plan §3.1).
+  if (p == DeviceProblem.micNone || p == DeviceProblem.micDenied || p == DeviceProblem.micBlocked) return true;
+  return p == DeviceProblem.micFailed && s.micTries >= kPhoneOfferAfterTries;
+}
+
+/// What one tap on the choice card asks the phone for: what [phoneChoiceFor] offers, plus the other sensor when it
+/// failed here too (camera and microphone when both fail), never a sensor that works or is still being checked.
+(bool, bool) phoneSourcesFor(DeviceCheckState s) {
+  final (cam, mic) = phoneChoiceFor(s);
+  if (!cam && !mic) return (false, false);
+  final camFailed = s.needs.camera && s.camera == StepStatus.failed && !s.cameraViaPhone;
+  final micFailed = s.needs.mic && s.mic == StepStatus.failed && !s.micViaPhone;
+  return (cam || camFailed, mic || micFailed);
 }
 
 /// Which sensors the choice card offers the phone for; (false, false) hides it.

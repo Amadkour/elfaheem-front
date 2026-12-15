@@ -38,7 +38,7 @@ import 'package:flutter_education_app/features/exams/proctor/proctor_words.dart'
 import 'package:flutter_education_app/features/live/companion/companion_core.dart' show CompanionSource;
 import 'package:flutter_education_app/features/live/companion/companion_pair_parts.dart';
 import 'package:flutter_education_app/features/live/companion/companion_platform.dart' show companionRunsOnPhone;
-import 'package:flutter_education_app/features/live/companion/companion_sheet.dart' show companionQrUrl;
+import 'package:flutter_education_app/features/live/companion/companion_sheet.dart' show companionQrUrl, companionTypedAddress;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 /// One-face samples in a row that make the neutral pose.
@@ -495,6 +495,8 @@ class _ExamPairSheetState extends State<ExamPairSheet> {
             state: st,
             qrUrl: p.secret == null ? null : companionQrUrl(p.secret!),
             code: p.code,
+            address: companionTypedAddress(),
+            codeExpiresAt: p.codeExpiresAt,
             phoneLabel: p.phoneLabel,
             choices: r?.choices ?? const [],
             busy: p.busy,

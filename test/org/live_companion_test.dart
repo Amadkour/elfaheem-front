@@ -2,10 +2,12 @@ import 'package:flutter_education_app/core/share/app_links.dart';
 import 'package:flutter_education_app/features/live/companion/companion_core.dart';
 import 'package:flutter_education_app/features/live/companion/companion_link.dart' as link;
 import 'package:flutter_education_app/features/live/companion/companion_link.dart' show CompanionDropKeeper, companionRequestWith;
+import 'package:flutter_education_app/features/live/companion/companion_sheet.dart' show companionSiteBase, companionTypedAddressOf;
 import 'package:flutter_education_app/features/live/companion/companion_words.dart' as words;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  _rotate();
   _v2();
   _k9();
   group('identities (D-520)', () {
@@ -228,6 +230,56 @@ void _k9() {
       expect(link.companionErrorText('match_wrong'), words.companionErrorText('match_wrong'));
       expect(link.companionErrorText('not_your_request'), isNotNull);
       expect(link.companionErrorText(null), isNull);
+    });
+  });
+}
+
+void _rotate() {
+  group('the rotating code and its address', () {
+    test('only a timeout of a code nobody used renews, for 15 minutes', () {
+      const m = Duration(minutes: 3);
+      for (final before in [CompanionStatus.pending, CompanionStatus.scanned, CompanionStatus.approved]) {
+        expect(companionShouldRenew(before: before, now: CompanionStatus.expired, waited: m), isTrue, reason: before.name);
+        expect(companionShouldRenew(before: before, now: null, waited: m), isTrue, reason: '${before.name}: the row is gone');
+      }
+      expect(companionShouldRenew(before: CompanionStatus.pending, now: CompanionStatus.pending, waited: m), isFalse);
+      expect(companionShouldRenew(before: CompanionStatus.pending, now: CompanionStatus.declined, waited: m), isFalse);
+      expect(companionShouldRenew(before: CompanionStatus.scanned, now: CompanionStatus.ended, waited: m), isFalse, reason: 'a wrong number');
+      expect(companionShouldRenew(before: CompanionStatus.ended, now: null, waited: m), isFalse);
+      expect(companionShouldRenew(before: CompanionStatus.active, now: CompanionStatus.expired, waited: m), isFalse, reason: 'paired');
+      expect(companionShouldRenew(before: CompanionStatus.pending, now: CompanionStatus.expired, waited: m, wasLive: true), isFalse);
+      expect(companionShouldRenew(before: CompanionStatus.pending, now: CompanionStatus.expired, waited: m, closed: true), isFalse);
+      expect(companionShouldRenew(before: CompanionStatus.pending, now: CompanionStatus.expired, waited: const Duration(minutes: 15)), isFalse);
+      expect(companionShouldRenew(before: null, now: null, waited: m), isFalse);
+    });
+
+    test('the code end time comes from expires_in', () {
+      final now = DateTime(2026, 12, 15, 10);
+      final r = CompanionRequest.fromJson({'id': 1, 'status': 'pending', 'expires_in': 120});
+      expect(companionCodeExpiresAt(r, now), DateTime(2026, 12, 15, 10, 2));
+      expect(companionCodeExpiresAt(CompanionRequest.fromJson({'id': 1, 'status': 'pending'}), now), isNull);
+      expect(words.pairRenewLine(const Duration(seconds: 99)), contains('1:39'));
+      expect(words.pairRenewLine(Duration.zero), isNot(contains(':')));
+    });
+
+    test('the web app builds the QR and the typed address on its own origin and base path', () {
+      String base(String origin, String path) => companionSiteBase(web: true, origin: origin, basePath: path, apiBaseUrl: 'https://nextbrain.site/api');
+      expect(base('https://nextbrain.site', '/app/'), 'https://nextbrain.site', reason: 'nginx maps /k and /s/ on production');
+      expect(base('https://nextbrain.site', '/app-test/'), 'https://nextbrain.site/app-test');
+      expect(base('http://localhost:5000', '/'), 'http://localhost:5000');
+      expect(companionTypedAddressOf(base('https://nextbrain.site', '/app/')), 'nextbrain.site/k');
+      expect(companionTypedAddressOf(base('https://nextbrain.site', '/app-test/')), 'nextbrain.site/app-test/k');
+      const qr = AppLink.companion('abcDEF_123-xy');
+      expect(qr.url(base('https://nextbrain.site', '/app-test/')), 'https://nextbrain.site/app-test/s/companion/abcDEF_123-xy');
+      expect(qr.url(base('https://nextbrain.site', '/app/')), 'https://nextbrain.site/s/companion/abcDEF_123-xy');
+    });
+
+    test('an app uses the host of its API address', () {
+      String app(String api) => companionSiteBase(web: false, origin: '', basePath: '/', apiBaseUrl: api);
+      expect(app('https://nextbrain.site/api'), 'https://nextbrain.site');
+      expect(app('http://10.0.2.2:18080/api'), 'http://10.0.2.2:18080');
+      expect(app(''), AppLink.site);
+      expect(companionTypedAddressOf(app('https://nextbrain.site/api')), 'nextbrain.site/k');
     });
   });
 }

@@ -195,6 +195,20 @@ void main() {
     expect(find.byKey(const ValueKey('companion.choice_card')), findsNothing, reason: 'in use once: try again first');
     await show(_state(brief: phoneBrief, camera: StepStatus.ok, mic: StepStatus.working));
     expect(find.byKey(const ValueKey('dc.use_phone_instead')), findsOneWidget);
+    // a refused microphone offers the phone as the microphone; refused camera and microphone: both from the phone
+    (bool, bool)? asked;
+    Future<void> showPick(DeviceCheckState s) async {
+      await tester.pumpWidget(layoutHost(DeviceCheckBody(state: s, onUsePhone: (cam, mic) => asked = (cam, mic))));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    await showPick(_state(brief: phoneBrief, camera: StepStatus.ok, mic: StepStatus.failed, micProblem: DeviceProblem.micDenied));
+    await tester.tap(find.byKey(const ValueKey('companion.choice.use_phone')));
+    expect(asked, (false, true));
+    await showPick(_state(
+        brief: phoneBrief, camera: StepStatus.failed, cameraProblem: DeviceProblem.cameraDenied, mic: StepStatus.failed, micProblem: DeviceProblem.micBlocked));
+    await tester.tap(find.byKey(const ValueKey('companion.choice.use_phone')));
+    expect(asked, (true, true));
 
     bool enabled() => tester.widget<AppButton>(find.byKey(const ValueKey('dc.start'))).onPressed != null;
     final inUse = _state(brief: phoneBrief, camera: StepStatus.ok, mic: StepStatus.ok, heard: 1, cameraViaPhone: true, rtt: 140);

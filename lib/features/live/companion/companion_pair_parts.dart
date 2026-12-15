@@ -5,6 +5,8 @@
 // provider and no Room, so the layout harness pumps every state.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -22,6 +24,7 @@ class PairSheetBody extends StatelessWidget {
     this.qrUrl,
     this.code,
     this.address = 'nextbrain.site/k',
+    this.codeExpiresAt,
     this.phoneLabel,
     this.choices = const [],
     this.handoff = false,
@@ -42,6 +45,10 @@ class PairSheetBody extends StatelessWidget {
   /// The 6 digits (shown as `123 456`).
   final String? code;
   final String address;
+
+  /// When the running code dies; the sheet asks for a fresh one by itself, and the line under the code counts down
+  /// to it. Null: the line says it renews without a time.
+  final DateTime? codeExpiresAt;
 
   /// "Safari · iPhone", once a phone scanned.
   final String? phoneLabel;
@@ -86,6 +93,7 @@ class PairSheetBody extends StatelessWidget {
         return [
           if (qrUrl != null) _QrCard(url: qrUrl!),
           if (code != null && code!.isNotEmpty) ...[const SizedBox(height: AppSpace.sm), _CodeRow(code: code!, address: address)],
+          if (qrUrl != null || (code != null && code!.isNotEmpty)) ...[const SizedBox(height: AppSpace.xxs), _RenewHint(expiresAt: codeExpiresAt)],
           const SizedBox(height: AppSpace.sm),
           _StatusRow(line: companionStatusLine(PairState.waiting), busy: true),
           if (onRing != null) ...[
@@ -261,6 +269,55 @@ class _CodeRow extends StatelessWidget {
         ]),
       ),
     );
+  }
+}
+
+/// The quiet "renews by itself in 1:42" line under the code. Its own once-a-second tick (text only, no motion), so the
+/// sheet around it never rebuilds for the clock.
+class _RenewHint extends StatefulWidget {
+  const _RenewHint({required this.expiresAt});
+  final DateTime? expiresAt;
+
+  @override
+  State<_RenewHint> createState() => _RenewHintState();
+}
+
+class _RenewHintState extends State<_RenewHint> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _arm();
+  }
+
+  @override
+  void didUpdateWidget(_RenewHint old) {
+    super.didUpdateWidget(old);
+    if (old.expiresAt != widget.expiresAt) _arm();
+  }
+
+  void _arm() {
+    _tick?.cancel();
+    _tick = widget.expiresAt == null ? null : Timer.periodic(const Duration(seconds: 1), (_) => mounted ? setState(() {}) : null);
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final at = widget.expiresAt;
+    final left = at?.difference(DateTime.now());
+    return Row(key: const ValueKey('companion.pair.renew'), mainAxisAlignment: MainAxisAlignment.center, children: [
+      Icon(Icons.autorenew_rounded, size: AppIconSize.sm, color: c.textMedium),
+      const SizedBox(width: AppSpace.xxs),
+      Flexible(child: Text(pairRenewLine(left), textAlign: TextAlign.center, style: AppType.meta(context).copyWith(color: c.textMedium))),
+    ]);
   }
 }
 

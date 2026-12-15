@@ -37,6 +37,7 @@ String companionEndReasonText(String? reason) => switch (reason) {
       'primary_left' => t('غادرت الجلسة من الجهاز الأول', 'You left from the first device'),
       'attempt_ended' => t('انتهى الاختبار', 'The exam ended'),
       'mismatch' => t('الرقم غير مطابق، أُنهي الربط', 'The number did not match, the link ended'),
+      'expired' => t('انتهت مهلة الانتظار ولم يتصل هاتف. اطلب رمزًا جديدًا', 'No phone joined in time. Ask for a new code'),
       'lost_timeout' => t('طال انقطاع الهاتف فأُنهي الربط', 'The phone stayed disconnected too long, the link ended'),
       'hard_cap' => t('بلغ الربط حدّه الأقصى من المدة', 'The link reached its maximum duration'),
       'resume_reuse' => t('استُخدم رمز الاستئناف مرة ثانية، أُنهي الربط حفاظًا على الأمان', 'The resume code was used twice, the link ended for safety'),
@@ -107,6 +108,16 @@ String pairCodeLabel() => t('الرمز', 'Code');
 String pairRingMyPhone() => t('اتصل بهاتفي', 'Call my phone');
 
 String pairNewLink() => t('رمز جديد', 'New code');
+
+/// The quiet line under the code: it changes by itself, so a person typing it knows why it moved. [left] null: no
+/// end time known; spent: the new one is on its way.
+String pairRenewLine(Duration? left) {
+  if (left == null) return t('يتجدد الرمز تلقائيًا كل دقيقتين', 'The code renews by itself every 2 minutes');
+  if (left <= Duration.zero) return t('جارٍ تجديد الرمز…', 'Renewing the code…');
+  final s = left.inSeconds;
+  final mmss = '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  return t('يتجدد الرمز تلقائيًا خلال $mmss', 'The code renews by itself in $mmss');
+}
 
 String pairScannedTitle(String? phone) => phone == null || phone.isEmpty
     ? t('مسح هاتف الرمز', 'A phone scanned the code')
