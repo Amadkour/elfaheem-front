@@ -37,7 +37,7 @@ import 'package:flutter_education_app/features/courses/course_profile/course_pro
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart' show PublicProfileScreen;
 import 'package:flutter_education_app/features/live/companion/companion_incoming.dart' show CompanionIncoming;
-import 'package:flutter_education_app/features/live/companion/companion_guest_page.dart' show CompanionGuestPage;
+import 'package:flutter_education_app/features/live/companion/companion_guest_page.dart' show CompanionGuestPage, kCompanionPhoneRoute;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredGuestRecordPage, deferredSharedRecordPage;
 
 /// The public card of a link (`GET /api/v1/public/share/{kind}/{id}`).
@@ -116,7 +116,7 @@ class _ShareLinkPageState extends State<ShareLinkPage> {
     if (_signedIn) return _openTarget();
     if (_link.kind == AppLinkKind.video) return _openTarget(); // a guest link: the player, signed in or not
     // a companion QR in a signed-out phone: the guest page (claim → number match → join), no sign-in (plan §4.2)
-    if (_link.kind == AppLinkKind.companion) return _replace(CompanionGuestPage(secret: _link.token), name: '/live/companion/guest');
+    if (_link.kind == AppLinkKind.companion) return _replace(CompanionGuestPage(secret: _link.token), name: kCompanionPhoneRoute);
     if (_link.kind == AppLinkKind.page) {
       setState(() => _loading = false);
       return;
@@ -171,7 +171,7 @@ class _ShareLinkPageState extends State<ShareLinkPage> {
           CompanionIncoming.instance.showRequest(r);
         } on ApiException catch (e) {
           if (!mounted) return;
-          if (e.code == 'not_your_request') return _replace(CompanionGuestPage(secret: secret), name: '/live/companion/guest');
+          if (e.code == 'not_your_request') return _replace(CompanionGuestPage(secret: secret), name: kCompanionPhoneRoute);
           nav.pushReplacementNamed(home);
           showAppNotice(appErrorMessage(e), error: true);
         } catch (e) {

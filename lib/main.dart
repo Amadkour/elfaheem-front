@@ -819,17 +819,18 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
       final u = Uri.tryParse(refName);
       if (u != null) unawaited(RefCapture.captureFromUri(u));
     }
+    // /k — the companion phone's code page (`nextbrain.site/k` → `/app/k`, plan §4.2): a phone browser types the 6
+    // digits and lends its camera / mic with no account. Outside _Guard: only public routes, auth: false. Before the
+    // guest live link: an older phone page left `/live/companion` in the address bar, which is not a live token.
+    final companionCode = companionCodeFromRoute(settings.name);
+    if (companionCode != null) {
+      return _fade(CompanionGuestPage(code: companionCode.isEmpty ? null : companionCode), settings);
+    }
     // /live/<token> — a live session's public guest link (web deep link, app link, QR). No account needed:
     // it resolves before login and in guest mode, on purpose outside _Guard.
     final guestToken = guestLiveTokenFromRoute(settings.name);
     if (guestToken != null) {
       return _fade(deferredGuestLivePage(guestToken), settings);
-    }
-    // /k — the companion phone's code page (`nextbrain.site/k` → `/app/k`, plan §4.2): a phone browser types the 6
-    // digits and lends its camera / mic with no account. Outside _Guard: only public routes, auth: false.
-    final companionCode = companionCodeFromRoute(settings.name);
-    if (companionCode != null) {
-      return _fade(CompanionGuestPage(code: companionCode.isEmpty ? null : companionCode), settings);
     }
     // /verify/<token> — a certificate's public verification page (the link / QR printed on it). No account needed,
     // outside _Guard: the page calls only the public verify route with auth: false.

@@ -28,16 +28,25 @@ import 'package:flutter_education_app/features/live/companion/companion_phone_pa
 import 'package:flutter_education_app/features/live/companion/companion_screen.dart';
 import 'package:flutter_education_app/features/live/companion/companion_words.dart';
 
+/// The URL of the guest phone's pages: the code page, the waiting steps AND the running phone page. A tab reload must
+/// land back here, where the kept link resumes. (The phone page was named `/live/companion` before, so the browser's
+/// address became `/app/live/companion` and a reload opened the guest LIVE page for the token "companion": the link
+/// was never resumed, the sitting counted a `companion_lost`.)
+const String kCompanionPhoneRoute = '/k';
+
 /// `/k` (the bare page: type the code), `/k?c=604213` or `/k/604213` (the code filled in): '' for the bare page, the
-/// six digits for a code, null for any other route.
+/// six digits for a code, null for any other route. `/live/companion` and `/live/companion/guest` (the names an older
+/// phone page put in the address bar) are the bare page too, so a tab still on them resumes its kept link.
 String? companionCodeFromRoute(String? name) {
   if (name == null) return null;
   final u = Uri.tryParse(name);
   if (u == null) return null;
   var p = u.path;
   if (p.length > 1 && p.endsWith('/')) p = p.substring(0, p.length - 1);
+  if (p.startsWith('/app/')) p = p.substring(4);
+  if (p == '/live/companion' || p == '/live/companion/guest') return '';
   final six = RegExp(r'^\d{6}$');
-  if (p == '/k') {
+  if (p == kCompanionPhoneRoute) {
     final c = u.queryParameters['c'] ?? u.queryParameters['code'] ?? '';
     return six.hasMatch(c) ? c : '';
   }
@@ -63,9 +72,21 @@ String companionPhoneLabel(String browser, TargetPlatform platform, {bool web = 
 // ── what survives a tab reload ────────────────────────────────────────────────────────────────────────────────
 
 class CompanionPhoneSaved {
-  const CompanionPhoneSaved({required this.id, required this.resumeToken, this.context = 'live', this.originLabel, this.photos, required this.savedAt});
+  const CompanionPhoneSaved({
+    required this.id,
+    required this.resumeToken,
+    this.context = 'live',
+    this.originLabel,
+    this.photos,
+    this.deviceId,
+    required this.savedAt,
+  });
   final int id;
   final String resumeToken;
+
+  /// The device id the link was claimed with: the server binds the resume token to it, so a reload resumes with this
+  /// one even when the browser's own id could not be read again (a fresh fallback id would be refused).
+  final String? deviceId;
   final String context;
   final String? originLabel;
 
@@ -77,10 +98,18 @@ class CompanionPhoneSaved {
   static const Duration maxAge = Duration(hours: 8);
 
   CompanionPhoneSaved withToken(String token) =>
-      CompanionPhoneSaved(id: id, resumeToken: token, context: context, originLabel: originLabel, photos: photos, savedAt: savedAt);
+      CompanionPhoneSaved(
+          id: id, resumeToken: token, context: context, originLabel: originLabel, photos: photos, deviceId: deviceId, savedAt: savedAt);
 
-  Map<String, Object?> toJson() =>
-      {'id': id, 'resume_token': resumeToken, 'context': context, 'origin_label': originLabel, 'photos': photos, 'saved_at': savedAt.toIso8601String()};
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'resume_token': resumeToken,
+        'context': context,
+        'origin_label': originLabel,
+        'photos': photos,
+        'device_id': deviceId,
+        'saved_at': savedAt.toIso8601String(),
+      };
 
   static CompanionPhoneSaved? fromJson(Object? j, {DateTime? now}) {
     if (j is! Map) return null;
@@ -95,6 +124,7 @@ class CompanionPhoneSaved {
       context: '${j['context'] ?? 'live'}',
       originLabel: j['origin_label'] is String ? j['origin_label'] as String : null,
       photos: j['photos'] is bool ? j['photos'] as bool : null,
+      deviceId: j['device_id'] is String && (j['device_id'] as String).isNotEmpty ? j['device_id'] as String : null,
       savedAt: at,
     );
   }
@@ -204,6 +234,8 @@ class _CompanionGuestPageState extends State<CompanionGuestPage> {
   Future<void> _start() async {
     await _identity();
     final saved = await widget.store.read();
+    final kept = saved?.deviceId;
+    if (kept != null && kept.isNotEmpty) _deviceId = kept; // the id the resume token is bound to
     if (saved != null && await _resume(saved)) return;
     if (widget.secret != null && widget.secret!.isNotEmpty) return _doClaim(secret: widget.secret);
     if (widget.code != null && widget.code!.isNotEmpty) return _doClaim(code: widget.code);
@@ -327,6 +359,7 @@ class _CompanionGuestPageState extends State<CompanionGuestPage> {
         context: claim.context,
         originLabel: claim.originLabel,
         photos: j.captureNote?.photos,
+        deviceId: _deviceId,
         savedAt: DateTime.now(),
       );
       if (saved.resumeToken.isNotEmpty) await widget.store.write(saved);
@@ -384,7 +417,8 @@ class _CompanionGuestPageState extends State<CompanionGuestPage> {
     _done = true;
     final n = join.captureNote;
     await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-      settings: const RouteSettings(name: '/live/companion'),
+      // the same URL as this page: a reload comes back here and resumes the kept link
+      settings: const RouteSettings(name: kCompanionPhoneRoute),
       builder: (_) => CompanionPage(
         join: join,
         backend: backend,

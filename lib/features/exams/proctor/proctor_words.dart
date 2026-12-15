@@ -15,8 +15,24 @@ String proctorKindLabel(String kind) => switch (kind) {
       'heartbeat_gap' => t('انقطاع الاتصال بالخادم', 'Lost contact with the server'),
       'second_screen' => t('شاشة ثانية متصلة', 'A second screen is connected'),
       'leave' => t('الخروج من صفحة الاختبار', 'Leaving the exam page'),
+      // companion device (K3): written by the engine from the core's answer, counted like the other kinds
+      'companion_lost' => t('انقطع اتصال هاتفك', 'Your phone lost its connection'),
+      'companion_back' => t('عاد اتصال هاتفك', 'Your phone is connected again'),
       _ => categoryLabel(kind),
     };
+
+/// The kinds the engine may count and warn on (exam_engine/models.py EVENT_KINDS minus proctoring.py NEVER_COUNTED):
+/// each one has words in [proctorKindLabel], so a warning never shows a raw code (test/exams/proctor_words_test.dart).
+const List<String> kProctorWarnKinds = [
+  'tab_switch', 'background', 'fullscreen_exit', 'copy_paste', 'screenshot', 'other_app', 'multiple_faces', 'no_face',
+  'looking_away', 'speech', 'camera_off', 'mic_off', 'other_voice', 'heartbeat_gap', 'second_screen', 'companion_lost',
+];
+
+/// [proctorKindLabel], never the raw code: a kind this app does not know yet reads as a plain proctoring warning.
+String proctorWarnLabel(String kind) {
+  final label = proctorKindLabel(kind);
+  return label == kind ? t('تنبيه من المراقبة', 'A proctoring warning') : label;
+}
 
 /// Why the attempt is locked, in words; null when there is nothing to say.
 String? proctorLockReasonText(String? reason) {
@@ -99,7 +115,7 @@ String warnRemainText(int count, int max, {ProctorConsequence consequence = Proc
 
 /// One counted warning in full: "Warning 1 of 2 — Looking away. 1 more warning, then the exam is locked".
 String warnBannerText(String category, int count, int max, {ProctorConsequence consequence = ProctorConsequence.lock}) =>
-    '${warnCountText(count, max)} — ${proctorKindLabel(category)}. ${warnRemainText(count, max, consequence: consequence)}';
+    '${warnCountText(count, max)} — ${proctorWarnLabel(category)}. ${warnRemainText(count, max, consequence: consequence)}';
 
 /// A field of the hall settings in words (the `field` of `policy_proctoring_range` / `_forced`).
 String proctorFieldLabel(String field) => switch (field) {

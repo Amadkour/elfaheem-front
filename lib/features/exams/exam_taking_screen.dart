@@ -26,7 +26,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, t, asMapList;
 import 'package:flutter_education_app/features/admin/admin_money_p8.dart' show p8SaveBytes;
 import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
-import 'package:flutter_education_app/features/exams/exam_authoring.dart' show categoryLabel;
 import 'package:flutter_education_app/features/exams/exam_consent_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_integrity.dart';
@@ -1457,7 +1456,7 @@ class ExamProgressBar extends StatelessWidget {
 String? integrityReasonText(String? category) {
   final c = (category ?? '').trim();
   if (c.isEmpty) return null;
-  final label = categoryLabel(c);
+  final label = proctorKindLabel(c); // the hall's kinds too (camera_off, companion_lost, …)
   return label == c ? null : label;
 }
 
