@@ -34,7 +34,11 @@ import 'package:flutter_education_app/features/exams/exam_result_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_media.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
+import 'package:flutter_education_app/features/exams/proctor/device_check.dart' show DeviceCheckPass;
 import 'package:flutter_education_app/features/exams/proctor/device_check_screen.dart';
+import 'package:flutter_education_app/features/exams/proctor/face/face_logic.dart' show FaceCalibration;
+import 'package:flutter_education_app/features/exams/proctor/proctor_evidence.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_session.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_api.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_camera.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_config.dart';
@@ -102,9 +106,12 @@ Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {St
       showAppNotice(examRefusalText(r.code, r.message, r.detail), error: true);
       return;
     }
-    // the sitting is full-screen: on the root navigator, above any tab bar (D-081)
+    // the sitting is full-screen: on the root navigator, above any tab bar (D-081); the device check's neutral pose
+    // and start photo go along (C4)
+    final pass = token is DeviceCheckPass ? token as DeviceCheckPass : null;
     await Navigator.of(ctx, rootNavigator: true).push(MaterialPageRoute(builder: (_) => ExamTakingScreen(examTitle: title, startReply: r.map, deviceId: deviceId,
-        examId: examId, hasPaperFile: exam['has_paper_file'] == true, paperFile: exam['paper_file'] is Map ? asMap(exam['paper_file']) : null)));
+        examId: examId, hasPaperFile: exam['has_paper_file'] == true, paperFile: exam['paper_file'] is Map ? asMap(exam['paper_file']) : null,
+        calibration: pass?.calibration, startPhoto: pass?.startPhoto)));
   }
 
   await start(context);
@@ -135,8 +142,14 @@ void closeExamSheets(BuildContext context) {
 }
 
 class ExamTakingScreen extends StatefulWidget {
-  const ExamTakingScreen({super.key, required this.examTitle, required this.startReply, required this.deviceId, this.examId, this.hasPaperFile = false, this.paperFile});
+  const ExamTakingScreen({super.key, required this.examTitle, required this.startReply, required this.deviceId, this.examId, this.hasPaperFile = false, this.paperFile,
+      this.calibration, this.startPhoto});
   final String examTitle;
+
+  /// From the device check (C4): the neutral pose for the looking-away rule, and the start photo (JPEG, in memory)
+  /// uploaded once the attempt exists when the frozen options take photos.
+  final FaceCalibration? calibration;
+  final Uint8List? startPhoto;
   final Map<String, dynamic> startReply;   // {attempt, exam_session, resumed, accommodation}
   final String deviceId;
   final int? examId;
@@ -198,6 +211,18 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   bool _lockPhotoTaken = false;
   static const _returnNoticeId = 74007;
 
+  // ── the face watch (PROCTOR_PLAN C4): camera + face rules while the frozen options use the camera ──
+  /// Null outside a camera hall, while locked and after the sitting.
+  ProctorSession? _faceWatch;
+  ProctorSessionState _faceState = const ProctorSessionState();
+  FaceCalibration? _calibration;
+
+  /// The live picture of [_faceWatch]'s camera, made once per session (a web view must not be rebuilt each frame).
+  Widget? _selfView;
+  bool _selfViewOpen = true;
+  bool _cameraRetrying = false;
+  bool _startPhotoSent = false;
+
   @override
   void initState() {
     super.initState();
@@ -229,6 +254,10 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       WidgetsBinding.instance.addPostFrameCallback((_) => _pulse());
       _fullscreenAsk = kIsWeb && _proctor.fullscreen && !ExamIntegrity.isFullscreen();
     }
+    _calibration = widget.calibration;
+    // a resumed sitting already had its start photo
+    _startPhotoSent = widget.startReply['resumed'] == true;
+    if (_proctor.usesCamera && !_locked) WidgetsBinding.instance.addPostFrameCallback((_) => _startFaceWatch());
     _restorePending();
     _protectScreen(true);
     LiveFocus.enterExam(this); // no must-acknowledge card over a live exam (D-977)
@@ -249,6 +278,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     _ticker?.cancel();
     _saver?.cancel();
     _pulser?.cancel();
+    _stopFaceWatch();
     _cancelReturnNotice();
     _integrity.stop();
     _protectScreen(false);
@@ -376,6 +406,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
           _lockReason = null;
           _lockPhotoTaken = false;
           showAppNotice(pxw('px_reopened'));
+          WidgetsBinding.instance.addPostFrameCallback((_) => _startFaceWatch());
         }
         if (p.away && p.lockIn != null && !_focused && _proctor.leave.enabled) {
           _leave = LeaveCountdown.fromServer(p.lockIn!, elapsed: ServerClock.monotonic());
@@ -390,6 +421,103 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       _pulsing = false;
     }
   }
+
+  // ── the face watch (C4) ──
+
+  /// Starts the camera + face rules for this sitting (frozen options with the camera, not locked, not finished).
+  /// Its events go into the buffer and are sent at once; what they cost is the server's answer, never this device's.
+  void _startFaceWatch() {
+    if (!mounted || _faceWatch != null || _finished || _locked || !_proctor.usesCamera) return;
+    final watch = ProctorSession(
+      config: _proctor,
+      camera: createProctorCamera(),
+      sink: _onFaceEvent,
+      evidence: _proctor.takesPhotos ? EvidenceQueue.of(_proctor, (kind, jpeg) => _uploadEvidence(kind, jpeg)) : null,
+      calibration: _calibration ?? FaceCalibration.none,
+    );
+    _faceWatch = watch;
+    _selfView = null;
+    watch.state.addListener(_onFaceState);
+    unawaited(watch.start());
+  }
+
+  /// The uploader reads the CURRENT exam session (it may be renewed during the sitting).
+  Future<String?> _uploadEvidence(String kind, Uint8List jpeg) =>
+      proctorEvidenceUploader(_proctorApi, _attemptId, session: _session, deviceId: widget.deviceId)(kind, jpeg);
+
+  void _stopFaceWatch() {
+    final watch = _faceWatch;
+    if (watch == null) return;
+    _faceWatch = null;
+    _calibration = watch.calibration;
+    watch.state.removeListener(_onFaceState);
+    _selfView = null;
+    _faceState = const ProctorSessionState();
+    // stop first, dispose after: the session sets its state to `off` at the end of stop()
+    unawaited(watch.stop().whenComplete(watch.dispose));
+  }
+
+  void _onFaceEvent(ProctorSessionEvent e) {
+    if (_finished) return;
+    _events.addRaw(e.toJson());
+    _flushEvents(); // every face kind is urgent: the server's count and warning come back in the reply
+  }
+
+  void _onFaceState() {
+    final watch = _faceWatch;
+    if (watch == null || !mounted) return;
+    final s = watch.state.value;
+    final cameraRuns = s.status == ProctorFaceStatus.running ||
+        (s.status == ProctorFaceStatus.unavailable && !(s.reason ?? '').startsWith('camera_'));
+    setState(() {
+      _faceState = s;
+      if (cameraRuns) {
+        _selfView ??= watch.camera.preview();
+      } else {
+        _selfView = null;
+      }
+    });
+    if (cameraRuns) unawaited(_sendStartPhoto(watch));
+  }
+
+  /// The ONE start photo (§2.5): the device check's frame, or one from the running camera; only when the frozen
+  /// options take photos, never on a resume. Best effort.
+  Future<void> _sendStartPhoto(ProctorSession watch) async {
+    if (_startPhotoSent || !_proctor.takesPhotos) return;
+    _startPhotoSent = true;
+    try {
+      var jpeg = widget.startPhoto;
+      for (var i = 0; i < 6 && (jpeg == null || jpeg.isEmpty); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        jpeg = await watch.camera.grabJpeg(maxSide: EvidenceQueue.maxSide);
+      }
+      if (jpeg == null || jpeg.isEmpty || jpeg.length > EvidenceQueue.maxJpegBytes || !mounted || _finished) return;
+      final key = await _uploadEvidence('start', jpeg);
+      if (key == null || !mounted || _finished) return;
+      _events.add('note', meta: {'about': 'start_photo'}, evidenceKey: key);
+      _flushEvents();
+    } catch (_) {
+      // no frame or no upload: the sitting goes on without a start photo
+    }
+  }
+
+  /// "Start the camera" after it stopped: a fresh session (the old one cannot reopen), keeping the neutral pose.
+  Future<void> _retryCamera() async {
+    if (_cameraRetrying) return;
+    setState(() => _cameraRetrying = true);
+    _stopFaceWatch();
+    await Future<void>.delayed(const Duration(milliseconds: 300)); // let the old track go before asking again
+    if (!mounted) return;
+    _startFaceWatch();
+    setState(() => _cameraRetrying = false);
+  }
+
+  PillSensor get _cameraPill => switch (_faceState.status) {
+        ProctorFaceStatus.running => PillSensor.on,
+        ProctorFaceStatus.cameraLost => PillSensor.lost,
+        ProctorFaceStatus.unavailable => (_faceState.reason ?? '').startsWith('camera_') ? PillSensor.lost : PillSensor.limited,
+        _ => PillSensor.starting,
+      };
 
   /// The hall's actions of an events or pulse reply: the leave countdown, the counted warnings, a lock.
   void _applyProctorActions(List<ProctorAction> actions) {
@@ -418,7 +546,10 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     });
     _cancelReturnNotice();
     if (_hallLock) closeExamSheets(context);
-    _takeLockPhoto();
+    // the lock photo first (from the face watch's camera when it runs), then the face watch rests until an unlock
+    unawaited(_takeLockPhoto().whenComplete(() {
+      if (mounted && _locked) setState(_stopFaceWatch);
+    }));
   }
 
   /// A lock the hall decided (the leave rule or a counted rule): drawn as the full lock screen, not the banner.
@@ -434,12 +565,18 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     _lockPhotoTaken = true;
     ProctorCamera? cam;
     try {
-      cam = createProctorCamera();
-      await cam.open();
+      final live = _faceWatch;
       Uint8List? jpeg;
+      if (live != null && _selfView != null) {
+        jpeg = await live.camera.grabJpeg(maxSide: EvidenceQueue.maxSide);
+      }
+      if (jpeg == null) {
+        cam = createProctorCamera();
+        await cam.open();
+      }
       for (var i = 0; i < 6 && jpeg == null; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 250));
-        jpeg = await cam.grabJpeg(maxSide: 480);
+        jpeg = await cam?.grabJpeg(maxSide: EvidenceQueue.maxSide);
       }
       if (jpeg == null) return;
       final up = await _proctorApi.uploadEvidence(_attemptId, kind: 'locked', jpeg: jpeg, session: _session, deviceId: widget.deviceId);
@@ -720,6 +857,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     _ticker?.cancel();
     _saver?.cancel();
     _pulser?.cancel();
+    _stopFaceWatch();
     _cancelReturnNotice();
     _integrity.stop();
     closeExamSheets(context); // the time ran out under an open sheet: the result replaces the sitting, not the sheet
@@ -738,22 +876,49 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     // overlay over everything
     final lockScreen = _hallLock || (_lockChecking && !_locked);
     final warn = _warnShown;
-    final hallNotes = lockScreen || (warn == null && !_fullscreenAsk)
+    // C4: the camera pill (dots + self view), a stopped camera with its retry, the face warnings from the server
+    final watching = _faceWatch != null && _faceState.status != ProctorFaceStatus.off;
+    final cameraLost = watching && _cameraPill == PillSensor.lost;
+    final notes = <Widget>[
+      if (watching)
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: ProctorStatusPill(
+            camera: _cameraPill,
+            selfView: _selfView,
+            expanded: _selfViewOpen,
+            onToggle: () => setState(() => _selfViewOpen = !_selfViewOpen),
+          ),
+        ),
+      if (cameraLost) CameraLostOverlay(onRetry: _retryCamera, retrying: _cameraRetrying),
+      if (warn != null && kFaceWarnCategories.contains(warn.category))
+        LookAwayWarning(
+          category: warn.category,
+          count: warn.count!,
+          max: warn.max!,
+          consequence: proctorConsequenceOf(_proctor, warn.category),
+          onClose: () => setState(() => _warnShown = null),
+        )
+      else if (warn != null)
+        ProctorWarnBanner(
+          category: warn.category,
+          count: warn.count!,
+          max: warn.max!,
+          consequence: proctorConsequenceOf(_proctor, warn.category),
+          onClose: () => setState(() => _warnShown = null),
+        ),
+      if (_fullscreenAsk) FullscreenAskBar(onEnter: _enterFullscreen),
+    ];
+    final hallNotes = lockScreen || notes.isEmpty
         ? null
-        : Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (warn != null)
-                ProctorWarnBanner(
-                  category: warn.category,
-                  count: warn.count!,
-                  max: warn.max!,
-                  consequence: proctorConsequenceOf(_proctor, warn.category),
-                  onClose: () => setState(() => _warnShown = null),
-                ),
-              if (warn != null && _fullscreenAsk) AppSpace.gapXs,
-              if (_fullscreenAsk) FullscreenAskBar(onEnter: _enterFullscreen),
-            ]),
+        // loose: the notes take what they need, at most a share of a small phone's height, and scroll past it
+        : Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = 0; i < notes.length; i++) ...[if (i > 0) AppSpace.gapXs, notes[i]],
+              ]),
+            ),
           );
     final away = _leave;
     return PopScope(

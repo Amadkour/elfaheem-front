@@ -53,6 +53,20 @@ void main() {
     expect(rep.kindCounts, {'leave': 1, 'no_face': 1});
   });
 
+  test('a purged photo and the kept-until day', () {
+    final rep = ProctorReport.fromJson({
+      'attempt_id': 7,
+      'timeline': [
+        {'id': 1, 'kind': 'no_face', 'at': '2026-12-14T10:05:00', 'has_evidence': false, 'meta': {'evidence_purged': true}},
+        {'id': 2, 'kind': 'no_face', 'at': '2026-12-14T10:05:00', 'has_evidence': true, 'evidence_name': 'a.jpg'},
+      ],
+    });
+    expect(rep.rows[0].photoReady, isFalse);
+    expect(rep.rows[0].photoPurged, isTrue);
+    expect(rep.rows[1].photoPurged, isFalse);
+    expect(rep.rows[1].photoKeptUntil, DateTime.utc(2027, 2, 12, 10, 5));
+  });
+
   test('words speak to the teacher, in both languages', () {
     expect(proctorTeacherLockReason('leave_timeout'), contains('student'));
     expect(proctorTeacherLockReason('policy:leave,no_face'), contains('Leaving the exam page'));

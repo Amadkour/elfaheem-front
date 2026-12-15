@@ -2,13 +2,16 @@
 //   - LeaveWarningOverlay: full screen while the student is away, with the SERVER's countdown;
 //   - ExamLockedScreen: the attempt is locked (or the app is asking the server whether it is), with the reason;
 //   - ProctorWarnBanner: a counted warning, "Warning 1 of 2";
-//   - FullscreenAskBar: the exam wants full screen and the page left it (web).
+//   - FullscreenAskBar: the exam wants full screen and the page left it (web);
+//   - C4: ProctorStatusPill (camera / mic dots + the self view), LookAwayWarning (a counted face warning from the
+//     server), CameraLostOverlay (the camera stopped, with a retry; never covers the paper).
 // The screen (exam_taking_screen.dart) owns the timers and the calls; nothing here decides a lock.
 // The copy says "you left the exam page", never "you opened site X": the app cannot know which site was opened.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_config.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_words.dart';
@@ -37,6 +40,22 @@ const Map<String, (String, String)> kProctorOverlayWords = {
   'px_rule_mic': ('الميكروفون يظل شغّال عشان يقيس مستوى الصوت بس، وما ينحفظ أي صوت.',
       'Your microphone stays on to measure the sound level only; no audio is saved.'),
   'px_rule_fullscreen': ('الاختبار يكون في وضع ملء الشاشة.', 'The exam is taken in full screen.'),
+  // the camera during the sitting (C4)
+  'px_cam_on': ('الكاميرا شغّالة', 'Camera on'),
+  'px_cam_limited': ('الكاميرا شغّالة بدون فحص الوجه', 'Camera on, no face check'),
+  'px_cam_lost': ('الكاميرا واقفة', 'Camera stopped'),
+  'px_cam_starting': ('نشغّل الكاميرا…', 'Starting the camera…'),
+  'px_mic_on': ('الميكروفون شغّال', 'Microphone on'),
+  'px_mic_lost': ('الميكروفون واقف', 'Microphone stopped'),
+  'px_self_hide': ('صغّر صورتك (الكاميرا تظل شغّالة)', 'Shrink your picture (the camera stays on)'),
+  'px_self_show': ('اعرض صورتك', 'Show your picture'),
+  'px_look_title': ('انظر إلى الشاشة', 'Look at the screen'),
+  'px_noface_title': ('خلك قدام الكاميرا', 'Stay in front of the camera'),
+  'px_many_title': ('لازم تكون لحالك قدام الكاميرا', 'Only you may be in view'),
+  'px_camoff_title': ('خل الكاميرا شغّالة', 'Keep your camera on'),
+  'px_cam_lost_title': ('الكاميرا وقفت', 'Your camera stopped'),
+  'px_cam_lost_body': ('شغّلها مرة ثانية عشان تكمل؛ معلمك بيوصله إنها وقفت.', 'Start it again to carry on; your teacher is told it stopped.'),
+  'px_cam_retry': ('شغّل الكاميرا', 'Start the camera'),
 };
 
 String pxw(String key) {
@@ -270,6 +289,233 @@ class FullscreenAskBar extends StatelessWidget {
           ]),
           AppButton.primary(label: pxw('px_fs_button'), icon: Icons.fullscreen_rounded, size: AppButtonSize.sm, onPressed: () async => onEnter()),
         ],
+      ),
+    );
+  }
+}
+
+// ── the camera during the sitting (PROCTOR_PLAN C4) ────────────────────────────────────────────────────────────────
+
+/// One sensor's dot on the status pill.
+enum PillSensor {
+  /// Starting up.
+  starting,
+
+  /// Running (and, for the camera, the face check runs).
+  on,
+
+  /// The camera runs but this device cannot check faces.
+  limited,
+
+  /// It stopped.
+  lost,
+}
+
+String _cameraWord(PillSensor s) => pxw(switch (s) {
+      PillSensor.starting => 'px_cam_starting',
+      PillSensor.on => 'px_cam_on',
+      PillSensor.limited => 'px_cam_limited',
+      PillSensor.lost => 'px_cam_lost',
+    });
+
+String _micWord(PillSensor s) => pxw(s == PillSensor.lost ? 'px_mic_lost' : 'px_mic_on');
+
+/// The camera / microphone dots and a small self view. The student may collapse the picture (the camera keeps
+/// running) but never switch the camera off: there is no such button.
+class ProctorStatusPill extends StatelessWidget {
+  const ProctorStatusPill({
+    super.key,
+    required this.camera,
+    this.mic,
+    this.selfView,
+    this.expanded = true,
+    this.onToggle,
+  });
+
+  final PillSensor camera;
+
+  /// Null: the sitting does not use the microphone (no dot).
+  final PillSensor? mic;
+
+  /// The live picture; null while it starts or when it stopped.
+  final Widget? selfView;
+  final bool expanded;
+  final VoidCallback? onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = c.kit;
+    Color dot(PillSensor s) => switch (s) {
+          PillSensor.on => k.ok.color,
+          PillSensor.limited || PillSensor.starting => k.warn.color,
+          PillSensor.lost => k.error.color,
+        };
+    Widget sensor(IconData icon, PillSensor s, String word) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: AppSpace.xs, height: AppSpace.xs, decoration: BoxDecoration(color: dot(s), shape: BoxShape.circle)),
+          const SizedBox(width: AppSpace.xxs),
+          Icon(icon, size: AppIconSize.sm, color: c.textMedium, semanticLabel: word),
+        ]);
+    final showView = expanded && selfView != null;
+    final label = [_cameraWord(camera), if (mic != null) _micWord(mic!)].join(' · ');
+    return Semantics(
+      container: true,
+      label: label,
+      child: Container(
+        key: const ValueKey('proctor.pill'),
+        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs, AppSpace.xxs, AppSpace.xxs, AppSpace.xxs),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          border: Border.all(color: camera == PillSensor.lost ? k.error.color : c.textMedium.withValues(alpha: 0.25)),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (showView) ...[
+            ClipRRect(
+              key: const ValueKey('proctor.pill.view'),
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              child: SizedBox(width: AppTouch.min * 2, height: AppTouch.min * 1.5, child: ColoredBox(color: k.track, child: selfView)),
+            ),
+            const SizedBox(width: AppSpace.xs),
+          ],
+          Flexible(
+            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              sensor(camera == PillSensor.lost ? Icons.videocam_off_outlined : Icons.videocam_outlined, camera, _cameraWord(camera)),
+              if (mic != null) sensor(mic == PillSensor.lost ? Icons.mic_off_outlined : Icons.mic_none_rounded, mic!, _micWord(mic!)),
+            ]),
+          ),
+          if (onToggle != null && selfView != null)
+            IconButton(
+              key: const ValueKey('proctor.pill.toggle'),
+              onPressed: onToggle,
+              tooltip: pxw(expanded ? 'px_self_hide' : 'px_self_show'),
+              icon: Icon(expanded ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded, size: AppIconSize.sm, color: c.textMedium),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The headline of a counted face warning.
+String faceWarnTitle(String category) => pxw(switch (category) {
+      'no_face' => 'px_noface_title',
+      'multiple_faces' => 'px_many_title',
+      'camera_off' => 'px_camoff_title',
+      _ => 'px_look_title',
+    });
+
+/// «تنبيه 1 من 2» / "Warning 1 of 2".
+String faceWarnCountText(int count, int max) {
+  final m = countText(max, ar1: '{n}', arFew: '{n}', en1: '{n}', en: '{n}');
+  return countText(count, ar1: 'تنبيه {n} من $m', arFew: 'تنبيه {n} من $m', en1: 'Warning {n} of $m', en: 'Warning {n} of $m');
+}
+
+/// The face categories the server counts (they get [LookAwayWarning], not the plain banner).
+const Set<String> kFaceWarnCategories = {'looking_away', 'no_face', 'multiple_faces', 'camera_off'};
+
+/// A counted face warning from the SERVER's action: «انظر إلى الشاشة — تنبيه 1 من 2» and what the next one does.
+class LookAwayWarning extends StatelessWidget {
+  const LookAwayWarning({
+    super.key,
+    required this.count,
+    required this.max,
+    this.category = 'looking_away',
+    this.consequence = ProctorConsequence.lock,
+    this.onClose,
+  });
+  final String category;
+  final int count;
+  final int max;
+  final ProctorConsequence consequence;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.colors.kit;
+    final icon = switch (category) {
+      'no_face' => Icons.face_retouching_off_rounded,
+      'multiple_faces' => Icons.groups_2_outlined,
+      'camera_off' => Icons.videocam_off_outlined,
+      _ => Icons.visibility_outlined,
+    };
+    final head = '${faceWarnTitle(category)} — ${faceWarnCountText(count, max)}';
+    final tail = warnRemainText(count, max, consequence: consequence);
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      label: '$head. $tail',
+      child: Container(
+        key: const ValueKey('proctor.look'),
+        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.xxs, AppSpace.xs),
+        decoration: BoxDecoration(color: k.warn.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
+        child: ExcludeSemantics(
+          child: Row(children: [
+            Icon(icon, size: AppIconSize.md, color: k.warn.ink),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(head, style: AppType.bodyStrong(context).copyWith(color: k.warn.ink)),
+                Text(tail, style: AppType.meta(context).copyWith(color: k.warn.ink)),
+              ]),
+            ),
+            if (onClose != null)
+              IconButton(
+                onPressed: onClose,
+                tooltip: pxw('px_close'),
+                icon: Icon(Icons.close_rounded, size: AppIconSize.sm, color: k.warn.ink),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// The camera stopped during the sitting: said plainly, with a way to start it again. It never covers the paper:
+/// the exam goes on, and only the server decides what a stopped camera means.
+class CameraLostOverlay extends StatelessWidget {
+  const CameraLostOverlay({super.key, this.onRetry, this.retrying = false});
+  final VoidCallback? onRetry;
+  final bool retrying;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.colors.kit;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        key: const ValueKey('proctor.camera_lost'),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+        decoration: BoxDecoration(color: k.error.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
+        child: Wrap(
+          spacing: AppSpace.sm,
+          runSpacing: AppSpace.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.videocam_off_outlined, size: AppIconSize.md, color: k.error.ink),
+              const SizedBox(width: AppSpace.xs),
+              Flexible(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(pxw('px_cam_lost_title'), style: AppType.bodyStrong(context).copyWith(color: k.error.ink)),
+                  Text(pxw('px_cam_lost_body'), style: AppType.meta(context).copyWith(color: k.error.ink)),
+                ]),
+              ),
+            ]),
+            if (onRetry != null)
+              AppButton.primary(
+                key: const ValueKey('proctor.camera_lost.retry'),
+                label: pxw('px_cam_retry'),
+                icon: Icons.videocam_outlined,
+                size: AppButtonSize.sm,
+                busy: retrying,
+                onPressed: retrying ? null : () async => onRetry!(),
+              ),
+          ],
+        ),
       ),
     );
   }

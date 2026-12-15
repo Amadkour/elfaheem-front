@@ -110,10 +110,76 @@ class DeviceProblemView extends StatelessWidget {
   }
 }
 
-/// The camera step: the live picture in a 4:3 frame, or what went wrong.
+/// The face part of the camera step: where it stands in one line, a quiet bar while the model loads, the honest
+/// line when this device cannot check faces, and the start photo note.
+class FaceCheckPanel extends StatelessWidget {
+  const FaceCheckPanel({super.key, required this.face, this.photos = false});
+  final FaceCheck face;
+
+  /// The exam keeps one start photo (said once the face is ready).
+  final bool photos;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = c.kit;
+    final area = AppAreaScope.of(context).tone;
+    final (IconData icon, KitTone tone, String text) = switch (face) {
+      FaceCheck.loading => (Icons.face_retouching_natural_rounded, area, dcw('dc_face_loading')),
+      FaceCheck.noFace => (Icons.face_retouching_off_rounded, k.warn, dcw('dc_face_none')),
+      FaceCheck.manyFaces => (Icons.groups_2_outlined, k.warn, dcw('dc_face_many')),
+      FaceCheck.look => (Icons.center_focus_strong_rounded, area, dcw('dc_face_look')),
+      FaceCheck.ready => (Icons.check_rounded, k.ok, dcw('dc_face_ready')),
+      FaceCheck.unavailable => (Icons.info_outline_rounded, area, dcw('dc_face_unavailable')),
+    };
+    final busy = face == FaceCheck.loading || face == FaceCheck.look;
+    return Semantics(
+      key: ValueKey('dc.face.${face.name}'),
+      container: true,
+      liveRegion: true,
+      label: '${dcw('dc_face_title')}: $text',
+      child: ExcludeSemantics(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          AppIconBox(icon: icon, tone: tone),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(text,
+                  style: AppType.body(context).copyWith(
+                      color: face == FaceCheck.ready || face == FaceCheck.noFace || face == FaceCheck.manyFaces ? tone.ink : c.textDark,
+                      height: 1.5)),
+              if (face == FaceCheck.loading) ...[
+                const SizedBox(height: AppSpace.xxs),
+                Text(dcw('dc_face_loading_sub'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+              ],
+              if (busy) ...[
+                const SizedBox(height: AppSpace.xs),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  child: LinearProgressIndicator(minHeight: AppSpace.xxs, color: area.color, backgroundColor: k.track),
+                ),
+              ],
+              if (face == FaceCheck.ready && photos) ...[
+                const SizedBox(height: AppSpace.xxs),
+                Text(dcw('dc_face_photo'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+              ],
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The camera step: the live picture in a 4:3 frame, or what went wrong; with [face], the face part below it.
 class CameraCheckCard extends StatelessWidget {
-  const CameraCheckCard({super.key, required this.status, this.preview, this.problem, this.web = false, this.onRetry, this.onSettings});
+  const CameraCheckCard(
+      {super.key, required this.status, this.preview, this.problem, this.web = false, this.onRetry, this.onSettings, this.face, this.photos = false});
   final StepStatus status;
+
+  /// The face part (null: the exam asks for no face check).
+  final FaceCheck? face;
+  final bool photos;
 
   /// The live picture (null while it starts or when it failed).
   final Widget? preview;
@@ -154,6 +220,10 @@ class CameraCheckCard extends StatelessWidget {
           const SizedBox(height: AppSpace.xs),
           Text(status == StepStatus.ok ? dcw('dc_cam_live') : dcw('dc_cam_hint'),
               style: AppType.meta(context).copyWith(color: status == StepStatus.ok ? k.ok.ink : c.textMedium)),
+          if (face != null && status == StepStatus.ok) ...[
+            const SizedBox(height: AppSpace.sm),
+            FaceCheckPanel(face: face!, photos: photos),
+          ],
         ],
       ]),
     );
@@ -410,6 +480,8 @@ class DeviceCheckBody extends StatelessWidget {
             web: web,
             onRetry: onRetryCamera,
             onSettings: onSettings,
+            face: n.face ? state.face : null,
+            photos: photos,
           )
         : null;
     final others = <Widget>[

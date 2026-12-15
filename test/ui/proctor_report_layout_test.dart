@@ -1,4 +1,7 @@
 // The proctoring report in every state (B9): no overflow at 320 and 1400 wide, Arabic and English, text at 130 %.
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_report.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_report_parts.dart';
@@ -30,6 +33,8 @@ ProctorReport _report({String state = 'locked'}) => ProctorReport.fromJson({
       ],
     });
 
+final Uint8List _png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+
 void main() {
   for (final f in ProctorFilter.values) {
     testWidgets('list ${f.name}', (tester) async {
@@ -51,6 +56,23 @@ void main() {
   });
   testWidgets('photo failed', (tester) async {
     await expectNoLayoutErrors(tester, () => const ProctorPhotoThumb(bytes: null));
+  });
+  testWidgets('photo loaded', (tester) async {
+    await expectNoLayoutErrors(tester, () => ProctorPhotoThumb(bytes: _png));
+  });
+  testWidgets('photo purged', (tester) async {
+    await expectNoLayoutErrors(tester, () => const ProctorPhotoPurged());
+  });
+  testWidgets('report with a purged photo and a loaded one', (tester) async {
+    final r = ProctorReport.fromJson({
+      'attempt_id': 1,
+      'state': 'locked',
+      'timeline': [
+        {'id': 1, 'kind': 'no_face', 'at': '2026-12-14T10:05:00', 'meta': {'evidence_purged': true}},
+        {'id': 2, 'kind': 'no_face', 'at': '2026-12-14T10:06:00', 'has_evidence': true, 'evidence_name': 'a.jpg'},
+      ],
+    });
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: ProctorReportBody(report: r, studentName: 'Sara', photo: (_) => ProctorPhotoThumb(bytes: _png))));
   });
   testWidgets('reason sheet', (tester) async {
     await expectNoLayoutErrors(tester, () => const ProctorReasonSheet(title: 'فتح الاختبار', hint: 'مثال', confirmLabel: 'فتح'));

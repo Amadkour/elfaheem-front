@@ -4,7 +4,16 @@
 // Steps: permissions -> camera -> microphone -> (web) full screen. An accommodation exemption from the server
 // removes its step, so a student who may not use a camera is never asked for one. "Start" stays off until every
 // required step is OK.
+//
+// The face (PROCTOR_PLAN C4) is part of the camera step, not a step of its own: once the picture runs, exactly one
+// face, "look at the screen" -> the neutral pose (calibration) -> the start photo when the exam takes photos. A
+// device whose face check cannot run (phones today, a model that did not load) is told so honestly and is NOT
+// held back: the sitting sends `proctoring_unavailable` and the teacher sees it.
+import 'dart:typed_data';
+
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/exams/proctor/face/face_logic.dart' show FaceCalibration;
+import 'package:flutter_education_app/features/exams/proctor/proctor_api.dart' show DeviceCheckToken;
 import 'package:flutter_education_app/features/exams/proctor/proctor_camera.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_config.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_mic.dart';
@@ -15,19 +24,26 @@ enum StepStatus { waiting, working, ok, failed, skipped }
 
 /// What the exam asks of this device (from `proctoring_brief`, minus what the server exempted).
 class DeviceNeeds {
-  const DeviceNeeds({this.camera = false, this.mic = false, this.fullscreen = false});
+  const DeviceNeeds({this.camera = false, this.mic = false, this.fullscreen = false, this.face = false});
 
   final bool camera;
   final bool mic;
   final bool fullscreen;
 
+  /// The camera step also checks the face (one face, the neutral pose); only with [camera].
+  final bool face;
+
   /// [exempt]: the sensors the server excuses this student from (`camera`, `mic`, `fullscreen`). Full screen is a
-  /// browser step only: a phone never asks for it.
-  factory DeviceNeeds.of(ProctorBrief brief, {Set<String> exempt = const {}, bool web = false}) => DeviceNeeds(
-        camera: brief.camera && !exempt.contains('camera'),
-        mic: brief.mic && !exempt.contains('mic'),
-        fullscreen: web && brief.fullscreen && !exempt.contains('fullscreen'),
-      );
+  /// browser step only: a phone never asks for it. [face]: run the face part of the camera step.
+  factory DeviceNeeds.of(ProctorBrief brief, {Set<String> exempt = const {}, bool web = false, bool face = false}) {
+    final camera = brief.camera && !exempt.contains('camera');
+    return DeviceNeeds(
+      camera: camera,
+      mic: brief.mic && !exempt.contains('mic'),
+      fullscreen: web && brief.fullscreen && !exempt.contains('fullscreen'),
+      face: face && camera,
+    );
+  }
 
   bool get any => camera || mic || fullscreen;
 
@@ -111,6 +127,48 @@ class MicHold {
   }
 }
 
+/// The face part of the camera step.
+enum FaceCheck {
+  /// The face model is loading (a ~6 MB download the first time on the web).
+  loading,
+
+  /// The picture shows no face.
+  noFace,
+
+  /// The picture shows two faces or more.
+  manyFaces,
+
+  /// Exactly one face: "look at the screen" while the neutral pose is measured.
+  look,
+
+  /// One face and the neutral pose: passed.
+  ready,
+
+  /// No face check on this device (phones today) or the model did not load: told honestly, never blocking.
+  unavailable,
+}
+
+/// The face part of the camera step from one detection's face count (before the pose is taken).
+FaceCheck faceCheckOf(int faces) => faces <= 0 ? FaceCheck.noFace : (faces == 1 ? FaceCheck.look : FaceCheck.manyFaces);
+
+/// The face part lets "start" on: passed, or honestly not available here.
+bool facePasses(FaceCheck f) => f == FaceCheck.ready || f == FaceCheck.unavailable;
+
+/// What the device check hands back: the server's token (the old return shape, so every caller keeps working) plus
+/// the neutral pose for the sitting's looking-away rule and the start photo (JPEG) to upload once the attempt exists.
+class DeviceCheckPass extends DeviceCheckToken {
+  DeviceCheckPass(super.token, {required super.expiresIn, super.receivedAt, this.calibration, this.startPhoto, this.faceUnavailable = false});
+
+  /// Null: no face check ran (or it was not available).
+  final FaceCalibration? calibration;
+
+  /// The start photo; null when the exam takes no photos or no frame came.
+  final Uint8List? startPhoto;
+
+  /// The device cannot check faces (the sitting will say `proctoring_unavailable` itself).
+  final bool faceUnavailable;
+}
+
 /// The whole check as plain values (what the body draws and what "start" reads).
 class DeviceCheckState {
   const DeviceCheckState({
@@ -125,6 +183,8 @@ class DeviceCheckState {
     this.heardProgress = 0,
     this.sending = false,
     this.serverMissing = const [],
+    this.face = FaceCheck.loading,
+    this.faces,
   });
 
   final DeviceNeeds needs;
@@ -141,6 +201,10 @@ class DeviceCheckState {
   /// `device_check_failed.missing` from the server (`camera`, `mic`, `face`).
   final List<String> serverMissing;
 
+  /// The face part of the camera step (only read when [DeviceNeeds.face]) and the last face count seen.
+  final FaceCheck face;
+  final int? faces;
+
   DeviceCheckState copyWith({
     StepStatus? camera,
     StepStatus? mic,
@@ -152,6 +216,8 @@ class DeviceCheckState {
     double? heardProgress,
     bool? sending,
     List<String>? serverMissing,
+    FaceCheck? face,
+    Object? faces = _keep,
   }) =>
       DeviceCheckState(
         needs: needs,
@@ -165,6 +231,8 @@ class DeviceCheckState {
         heardProgress: heardProgress ?? this.heardProgress,
         sending: sending ?? this.sending,
         serverMissing: serverMissing ?? this.serverMissing,
+        face: face ?? this.face,
+        faces: identical(faces, _keep) ? this.faces : faces as int?,
       );
 
   static const Object _keep = Object();
@@ -202,22 +270,27 @@ class DeviceCheckState {
       if (s == DeviceStep.permissions) continue; // decided by the sensors themselves
       if (statusOf(s) != StepStatus.ok) return false;
     }
-    return true;
+    return faceDone;
   }
+
+  /// The face part passed, is not available here (never blocking), or is not asked.
+  bool get faceDone => !needs.face || facePasses(face);
 
   bool get canStart => allPassed && !sending;
 
-  /// What is still missing, as the server names it (`camera`, `mic`): the steps not OK.
+  /// What is still missing, as the server names it (`camera`, `mic`, `face`): the steps not OK.
   List<String> get missing => [
         if (needs.camera && camera != StepStatus.ok) 'camera',
+        if (needs.camera && camera == StepStatus.ok && !faceDone) 'face',
         if (needs.mic && mic != StepStatus.ok) 'mic',
       ];
 
-  /// The first step not yet OK (the one to work on), or null when all passed.
+  /// The first step not yet OK (the one to work on), or null when all passed; the camera while its face part waits.
   DeviceStep? get current {
     for (final s in needs.steps) {
       if (s == DeviceStep.permissions) continue;
       if (statusOf(s) != StepStatus.ok) return s;
+      if (s == DeviceStep.camera && !faceDone) return s;
     }
     return null;
   }
@@ -290,6 +363,17 @@ const Map<String, (String, String)> kDeviceCheckWords = {
   'dc_not_audio': ('ما ينحفظ أي صوت: نقيس مستواه بس على جهازك.', 'No audio is saved: only its level is measured on your device.'),
   'dc_not_video': ('ما ينسجّل لك فيديو.', 'No video of you is recorded.'),
   'dc_not_screen': ('ما ينحفظ محتوى شاشتك ولا اللي تفتحه برّا الاختبار.', 'Your screen and what you open outside the exam are not saved.'),
+  // the face part of the camera step (C4)
+  'dc_face_title': ('فحص الوجه', 'Face check'),
+  'dc_face_loading': ('نجهّز فحص الوجه…', 'Preparing the face check…'),
+  'dc_face_loading_sub': ('ينزل مرة وحدة وممكن ياخذ لحظات.', 'It downloads once and may take a moment.'),
+  'dc_face_none': ('ما نشوف وجهك. اجلس قدام الكاميرا في مكان فيه إضاءة.', 'We cannot see your face. Sit in front of the camera in good light.'),
+  'dc_face_many': ('نشوف أكثر من وجه. لازم تكون لحالك قدام الكاميرا.', 'We see more than one face. Only you may be in view.'),
+  'dc_face_look': ('طالع الشاشة لحظة…', 'Look at the screen for a moment…'),
+  'dc_face_ready': ('وجهك باين وجاهز', 'Your face is in view and ready'),
+  'dc_face_unavailable': ('فحص الوجه مو متاح على هذا الجهاز؛ الاختبار يكمل ومعلمك بيوصله خبر.',
+      'Face checking is not available on this device; the exam continues and your teacher is told.'),
+  'dc_face_photo': ('بنحفظ صورة وحدة في البداية، ما يشوفها إلا معلم الاختبار.', 'One start photo is kept, seen only by the exam teacher.'),
 };
 
 String dcw(String key) {

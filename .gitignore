@@ -106,6 +106,9 @@ tools/runner/runner.env
 !.agents/skills/xcode-project-setup/
 test/visual/redesign/goldens/
 
+# Proctor face detector files: fetched by scripts/proctor/fetch_mediapipe.sh, never committed
+web/proctor/mp/
+
 # Alfaheem (A-008): reference screenshots and the playwright install of tool/redesign/ref_shots.mjs
 docs/redesign/ref/
 tool/redesign/node_modules/
