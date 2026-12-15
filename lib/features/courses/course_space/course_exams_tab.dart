@@ -81,7 +81,7 @@ class CourseExamsTab extends StatelessWidget {
             onAction: onNew,
           )
         else
-          CourseExamsCard(exams: null, staff: true, items: needsActionFirst(items)),
+          CourseExamsCard(exams: null, staff: true, bare: true, items: needsActionFirst(items)),
       ],
     );
   }

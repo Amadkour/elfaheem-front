@@ -1187,7 +1187,7 @@ class _WeekRow extends StatelessWidget {
 // ═════════════════════════════════════════════════════════════════════════════
 
 class CourseExamsCard extends StatelessWidget {
-  const CourseExamsCard({super.key, required this.exams, required this.staff, this.onOpen, this.items});
+  const CourseExamsCard({super.key, required this.exams, required this.staff, this.onOpen, this.items, this.bare = false});
 
   final CoursePageExams? exams;
   final bool staff;
@@ -1195,6 +1195,9 @@ class CourseExamsCard extends StatelessWidget {
 
   /// Staff (Tea1Course): every exam of the course with its next step; null or empty → the summary below.
   final List<CourseExamItem>? items;
+
+  /// The rows only, with no card and no title (the Exams tab draws its own head); applies to the staff list.
+  final bool bare;
 
   @override
   Widget build(BuildContext context) {
@@ -1211,6 +1214,17 @@ class CourseExamsCard extends StatelessWidget {
           ];
     final list = items;
     if (staff && list != null && list.isNotEmpty) {
+      if (bare) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, x) in list.indexed) ...[
+              if (i > 0) const SizedBox(height: AppSpace.sm),
+              _ExamRow(item: x),
+            ],
+          ],
+        );
+      }
       return AppSectionCard(
         title: _t('الاختبارات', 'Exams'),
         actions: open,
