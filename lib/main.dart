@@ -92,6 +92,7 @@ import 'package:flutter_education_app/features/payments/subscription/subscriptio
 import 'package:flutter_education_app/features/courses/student/details/course_detail_screen.dart';
 import 'features/org/orgs_unavailable_gate.dart';
 import 'package:flutter_education_app/features/live/companion/companion_incoming.dart';
+import 'package:flutter_education_app/features/live/companion/companion_guest_page.dart' show CompanionGuestPage, companionCodeFromRoute;
 import 'package:flutter_education_app/features/courses/student/details/course_link_loader.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart' show PublicProfileScreen;
 import 'core/share/app_links.dart';
@@ -578,7 +579,7 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
   }
 
   bool _isLink(String r) =>
-      guestLiveTokenFromRoute(r) != null || certVerifyTokenFromRoute(r) != null || isCertVerifyHomeRoute(r) ||
+      guestLiveTokenFromRoute(r) != null || companionCodeFromRoute(r) != null || certVerifyTokenFromRoute(r) != null || isCertVerifyHomeRoute(r) ||
       exportLinkTokenFromRoute(r) != null ||
       DeepLinkService.parse(r) != null || DeepLinkService.parseProfile(r) != null || AppLink.parse(r) != null ||
       const {'link.org_join', 'link.org_invitation', 'link.onboard'}.contains(AppRoutes.match(r)?.id) ||
@@ -823,6 +824,12 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
     final guestToken = guestLiveTokenFromRoute(settings.name);
     if (guestToken != null) {
       return _fade(deferredGuestLivePage(guestToken), settings);
+    }
+    // /k — the companion phone's code page (`nextbrain.site/k` → `/app/k`, plan §4.2): a phone browser types the 6
+    // digits and lends its camera / mic with no account. Outside _Guard: only public routes, auth: false.
+    final companionCode = companionCodeFromRoute(settings.name);
+    if (companionCode != null) {
+      return _fade(CompanionGuestPage(code: companionCode.isEmpty ? null : companionCode), settings);
     }
     // /verify/<token> — a certificate's public verification page (the link / QR printed on it). No account needed,
     // outside _Guard: the page calls only the public verify route with auth: false.

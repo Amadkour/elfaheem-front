@@ -18,7 +18,6 @@ library;
 import 'package:flutter_education_app/features/guest/sa_hero_page.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_area.dart' show AppArea;
-import 'dart:async' show unawaited;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -38,6 +37,7 @@ import 'package:flutter_education_app/features/courses/course_profile/course_pro
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart' show PublicProfileScreen;
 import 'package:flutter_education_app/features/live/companion/companion_incoming.dart' show CompanionIncoming;
+import 'package:flutter_education_app/features/live/companion/companion_guest_page.dart' show CompanionGuestPage;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredGuestRecordPage, deferredSharedRecordPage;
 
 /// The public card of a link (`GET /api/v1/public/share/{kind}/{id}`).
@@ -115,7 +115,9 @@ class _ShareLinkPageState extends State<ShareLinkPage> {
     });
     if (_signedIn) return _openTarget();
     if (_link.kind == AppLinkKind.video) return _openTarget(); // a guest link: the player, signed in or not
-    if (_link.kind == AppLinkKind.page || _link.kind == AppLinkKind.companion) {
+    // a companion QR in a signed-out phone: the guest page (claim → number match → join), no sign-in (plan §4.2)
+    if (_link.kind == AppLinkKind.companion) return _replace(CompanionGuestPage(secret: _link.token), name: '/live/companion/guest');
+    if (_link.kind == AppLinkKind.page) {
       setState(() => _loading = false);
       return;
     }
@@ -159,11 +161,24 @@ class _ShareLinkPageState extends State<ShareLinkPage> {
       case AppLinkKind.video: // main.dart's router opens a video guest link itself; kept for a direct push
         return _replace(deferredGuestRecordPage(_link.token ?? '', video: true), name: '/s/video');
       case AppLinkKind.companion:
+        // the same account: the call-style prompt over the home; another account's QR: the guest page, which pairs by
+        // number matching and never signs this phone in or out
         final secret = _link.token ?? '';
-        nav.pushReplacementNamed(home);
-        unawaited(CompanionIncoming.instance.openFromLink(secret).catchError((Object e) {
+        try {
+          final r = await CompanionIncoming.instance.lookup(secret);
+          if (!mounted) return;
+          nav.pushReplacementNamed(home);
+          CompanionIncoming.instance.showRequest(r);
+        } on ApiException catch (e) {
+          if (!mounted) return;
+          if (e.code == 'not_your_request') return _replace(CompanionGuestPage(secret: secret), name: '/live/companion/guest');
+          nav.pushReplacementNamed(home);
           showAppNotice(appErrorMessage(e), error: true);
-        }));
+        } catch (e) {
+          if (!mounted) return;
+          nav.pushReplacementNamed(home);
+          showAppNotice(appErrorMessage(e), error: true);
+        }
         return;
       case AppLinkKind.page:
         final pid = _link.pageId ?? '';
