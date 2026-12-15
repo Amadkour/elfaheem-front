@@ -18,6 +18,9 @@ class _FakeCamera implements ProctorCamera {
   final ProctorCameraIssue? openIssue;
   bool opened = false;
   bool disposed = false;
+
+  @override
+  Object? get webVideo => null;
   int grabs = 0;
 
   @override
