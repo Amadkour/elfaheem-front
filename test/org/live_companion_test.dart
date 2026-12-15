@@ -1,9 +1,13 @@
 import 'package:flutter_education_app/core/share/app_links.dart';
 import 'package:flutter_education_app/features/live/companion/companion_core.dart';
+import 'package:flutter_education_app/features/live/companion/companion_link.dart' as link;
+import 'package:flutter_education_app/features/live/companion/companion_link.dart' show CompanionDropKeeper, companionRequestWith;
+import 'package:flutter_education_app/features/live/companion/companion_words.dart' as words;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   _v2();
+  _k9();
   group('identities (D-520)', () {
     test('a companion belongs to its person', () {
       expect(isCompanionIdentity('companion:meet_12'), isTrue);
@@ -162,6 +166,68 @@ void _v2() {
       expect(companionBeatNumber(companionFromPacket(companionPongPacket(7)), 'pong'), 7);
       expect(companionBeatNumber(companionFromPacket(companionPacket({'t': 'ping'})), 'ping'), isNull);
       expect(companionBeatNumber(null, 'ping'), isNull);
+    });
+  });
+}
+
+/// K9 (plan §4.4): a lost phone keeps the handover 20 s, then this device takes its devices back, and hands them over
+/// again when the phone returns.
+void _k9() {
+  group('a lost phone (K9)', () {
+    final t0 = DateTime(2026, 12, 15, 10);
+
+    test('keeps the handover for 20 s, then releases, then re-takes when the phone is back', () {
+      final k = CompanionDropKeeper();
+      final take = k.present(phoneHasMic: true, phoneHasCam: true, phoneSpeaker: false, webMicOn: true, webCamOn: true);
+      expect((take.webMic, take.webCam), (false, false));
+
+      k.lost(t0);
+      expect(k.isLost, isTrue);
+      expect(k.tick(t0.add(const Duration(seconds: 5))), isNull);
+      expect(k.tick(t0.add(const Duration(seconds: 20))), isNull, reason: 'exactly 20 s still waits');
+      expect(k.handover.micHeld && k.handover.camHeld, isTrue, reason: 'this device stays off while the phone reconnects');
+      k.lost(t0.add(const Duration(seconds: 10))); // a second drop report does not restart the clock
+
+      final back = k.tick(t0.add(const Duration(seconds: 21)))!;
+      expect((back.webMic, back.webCam), (true, true));
+      expect(k.gaveBack, isTrue);
+      expect(k.tick(t0.add(const Duration(seconds: 40))), isNull, reason: 'once');
+
+      // The phone returns: this device's mic and camera (on again) are handed over once more.
+      final again = k.present(phoneHasMic: true, phoneHasCam: true, phoneSpeaker: false, webMicOn: true, webCamOn: true);
+      expect((again.webMic, again.webCam), (false, false));
+      expect(k.isLost || k.gaveBack, isFalse);
+    });
+
+    test('a phone back within 20 s changes nothing; an end releases at once', () {
+      final k = CompanionDropKeeper();
+      k.present(phoneHasMic: true, phoneHasCam: false, phoneSpeaker: true, webMicOn: true, webCamOn: false);
+      k.lost(t0);
+      expect(k.present(phoneHasMic: true, phoneHasCam: false, phoneSpeaker: true, webMicOn: false, webCamOn: false).isEmpty, isTrue);
+      k.lost(t0.add(const Duration(minutes: 1)));
+      final end = k.end();
+      expect(end.webMic, isTrue);
+      expect(end.roomAudioMuted, isFalse);
+      expect(k.isLost, isFalse);
+      expect(k.tick(t0.add(const Duration(minutes: 5))), isNull);
+    });
+
+    test('an event update keeps what it does not carry', () {
+      final r = CompanionRequest.fromJson({
+        'id': 3, 'status': 'pending', 'kind': 'meeting', 'ref_id': 4, 'sources': ['camera'], 'code': '123456', 'mode': 'companion',
+      });
+      final s = companionRequestWith(r, status: CompanionStatus.scanned, phoneLabel: 'Safari · iPhone', choices: ['47', '12', '85']);
+      expect(s.scanned, isTrue);
+      expect(s.choices, ['47', '12', '85']);
+      expect(s.code, '123456');
+      expect(s.sources, {CompanionSource.camera});
+      expect(s.ref.isMeeting, isTrue);
+    });
+
+    test('one table of server codes: the link re-exports the words file', () {
+      expect(link.companionErrorText('match_wrong'), words.companionErrorText('match_wrong'));
+      expect(link.companionErrorText('not_your_request'), isNotNull);
+      expect(link.companionErrorText(null), isNull);
     });
   });
 }

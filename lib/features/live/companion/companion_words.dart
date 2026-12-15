@@ -5,6 +5,8 @@
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/live/companion/companion_core.dart';
 import 'package:flutter_education_app/features/live/companion/companion_health.dart';
+import 'package:flutter_education_app/features/live/live_room.dart' show LiveRoomKind;
+import 'package:flutter_education_app/features/live/live_room_words.dart' show liveT;
 
 String companionStatusText(CompanionStatus s) => switch (s) {
       CompanionStatus.pending => t('بانتظار الهاتف', 'Waiting for the phone'),
@@ -51,6 +53,7 @@ String? companionErrorText(String? code) => switch (code) {
       'companion_not_scanned' => t('لم يمسح أي هاتف الرمز بعد', 'No phone has scanned the code yet'),
       'companion_not_active' => t('الهاتف غير متصل', 'The phone is not connected'),
       'not_origin_device' => t('وافق من الجهاز الذي طلب الربط فقط', 'Approve from the device that asked'),
+      'not_your_request' => t('هذا الطلب ليس لحسابك', 'This request is not for your account'),
       'not_companion_device' => t('هذا الهاتف ليس الهاتف المربوط', 'This is not the linked phone'),
       'match_wrong' => t('الرقم غير مطابق، أُنهي الربط', 'The number did not match, the link ended'),
       'same_device' => t('افتح الرابط على هاتف آخر', 'Open the link on another phone'),
@@ -198,3 +201,46 @@ String companionPhoneEndText(String? reason) => switch (reason) {
       'join_failed' => CompanionPhoneWords.joinFailed,
       _ => companionErrorText(reason) ?? companionEndReasonText(reason),
     };
+String pairLostGiveBackLine(bool gaveBack) => gaveBack
+    ? t('عاد الميكروفون والكاميرا إلى هذا الجهاز، ويعودان إلى الهاتف حين يتصل.', 'This device has its microphone and camera back; they move to the phone when it returns.')
+    : t('يبقى الميكروفون والكاميرا على الهاتف ٢٠ ثانية بانتظار عودته.', 'The phone keeps the microphone and camera for 20 seconds while it comes back.');
+
+// ── the tile and the capture chip (K9, plan §3.5, §3.6) ──
+
+/// The tooltip of the phone mark on a person's tile.
+String companionTileTip({required bool camera, required bool mic}) => camera && mic
+    ? t('الكاميرا والميكروفون من الهاتف', 'Camera and microphone from the phone')
+    : camera
+        ? t('الكاميرا من الهاتف', 'Camera from the phone')
+        : t('الميكروفون من الهاتف', 'Microphone from the phone');
+
+/// «الكاميرا تعمل · الميكروفون يعمل»: only what is on.
+String captureChipText({required bool cam, required bool mic}) => [
+      if (cam) t('الكاميرا تعمل', 'Camera on'),
+      if (mic) t('الميكروفون يعمل', 'Microphone on'),
+    ].join(' · ');
+
+String capturePanelTitle() => t('ما الذي نسجّله؟', 'What do we record?');
+
+String captureCameraRow(bool on) => on ? t('الكاميرا تعمل', 'Camera on') : t('الكاميرا متوقفة', 'Camera off');
+
+String captureMicRow(bool on) => on ? t('الميكروفون يعمل', 'Microphone on') : t('الميكروفون متوقف', 'Microphone off');
+
+/// Where a sensor comes from.
+String captureSourceText(bool phone) => phone ? t('من هاتفك', 'from your phone') : t('من هذا الجهاز', 'from this device');
+
+/// The room's line (plan §3.6), built from its real state: recording now or not.
+String captureMeetingLine({required bool recording, LiveRoomKind? kind}) => recording
+    ? liveT(kind,
+        ar: 'هذه الحصة تُسجَّل الآن.',
+        en: 'This session is being recorded now.',
+        meetingAr: 'هذا الاجتماع يُسجَّل الآن.',
+        meetingEn: 'This meeting is being recorded now.')
+    : t('يراك ويسمعك المشاركون مباشرة. لا يُحفظ شيء.', 'The others see and hear you live. Nothing is saved.');
+
+/// The exam's line (plan §3.6), built from the frozen settings: [photos] is the sitting's capture of photos.
+String captureExamLine({required bool photos}) => photos
+    ? t('لا نسجّل فيديو ولا صوتًا. تُحفظ صورة واحدة عند البدء، ثم صورة فقط عند الاشتباه في مخالفة أو عند قفل الاختبار.',
+        'We record no video and no sound. One photo is kept at the start, then a photo only when cheating is suspected or the exam locks.')
+    : t('لا تُحفظ أي صورة ولا صوت ولا فيديو في هذا الاختبار. تُقرأ الكاميرا على جهازك فقط.',
+        'No photo, sound or video is kept in this exam. The camera is read on your device only.');

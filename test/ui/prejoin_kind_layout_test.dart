@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/features/live/companion/device_choice_parts.dart';
 import 'package:flutter_education_app/features/live/live_room.dart';
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show LivePlanDeclined;
 import 'package:flutter_education_app/features/live/room/prejoin.dart';
@@ -30,6 +31,10 @@ Widget _layout({
   String title = 'Weekly sync with the design team — a long name that has to wrap',
   VoidCallback? onJoin,
   bool busy = false,
+  Widget? phoneSlot,
+  PreJoinIssue? issue,
+  List<PreJoinDevice> mics = _mics,
+  List<PreJoinDevice> cams = _cams,
 }) =>
     PreJoinLayout(
       title: title,
@@ -44,15 +49,17 @@ Widget _layout({
       camOn: false,
       onToggleMic: () {},
       onToggleCam: () {},
-      mics: _mics,
-      cams: _cams,
-      selectedMic: 'm1',
-      selectedCam: 'c1',
+      mics: mics,
+      cams: cams,
+      selectedMic: mics.isEmpty ? null : 'm1',
+      selectedCam: cams.isEmpty ? null : 'c1',
       onMicChanged: (_) {},
       onCamChanged: (_) {},
       busy: busy,
       onJoin: onJoin ?? () {},
       onBack: () {},
+      phoneSlot: phoneSlot,
+      issue: issue,
     );
 
 /// Every visible string of the tree.
@@ -188,5 +195,46 @@ void main() {
     expect(starts, 1);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  test('K9: what the device lacks for the phone offer', () {
+    expect(preJoinMissingDevices(known: false, issue: null, cams: 0, mics: 0), isNull, reason: 'still reading the devices');
+    expect(preJoinMissingDevices(known: true, issue: null, cams: 1, mics: 1), isNull);
+    expect(preJoinMissingDevices(known: true, issue: null, cams: 0, mics: 2), (camera: true, mic: false));
+    expect(preJoinMissingDevices(known: true, issue: null, cams: 1, mics: 0), (camera: false, mic: true));
+    expect(preJoinMissingDevices(known: true, issue: PreJoinIssue.permissionDenied, cams: 1, mics: 1), (camera: true, mic: true));
+  });
+
+  testWidgets('K9: a device without a camera shows the phone offer, in meeting words', (tester) async {
+    var picked = 0;
+    await expectNoLayoutErrors(
+      tester,
+      () => _layout(
+        kind: LiveRoomKind.meeting,
+        cams: const [],
+        phoneSlot: MissingDeviceChoiceCard(cameraMissing: true, micMissing: false, exam: false, onUsePhone: () => picked++),
+      ),
+      act: (t) async {
+        expect(find.byKey(const ValueKey('companion.choice_card')), findsOneWidget);
+        await t.ensureVisible(find.byKey(const ValueKey('companion.choice.use_phone')));
+        await t.pump();
+        await t.tap(find.byKey(const ValueKey('companion.choice.use_phone')));
+        final ar = AppConfig.lang == 'ar';
+        for (final s in _texts(t)) {
+          expect(ar ? _sessionAr.hasMatch(s) : _sessionEn.hasMatch(s), isFalse, reason: 'session wording: "$s"');
+        }
+      },
+    );
+    expect(picked, greaterThan(0));
+    await expectNoLayoutErrors(
+      tester,
+      () => _layout(
+        kind: LiveRoomKind.session,
+        cams: const [],
+        mics: const [],
+        issue: PreJoinIssue.permissionDenied,
+        phoneSlot: MissingDeviceChoiceCard(cameraMissing: true, micMissing: true, exam: false, onUsePhone: () {}),
+      ),
+    );
   });
 }

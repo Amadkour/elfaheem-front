@@ -23,6 +23,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:livekit_client/livekit_client.dart';
 
+import 'package:flutter_education_app/features/live/companion/companion_words.dart' show companionTileTip;
 import 'package:flutter_education_app/features/live/room/widgets/live_palette.dart';
 import 'package:flutter_education_app/features/live/room/widgets/live_video_view.dart';
 import 'package:flutter_education_app/features/live/room/widgets/no_video.dart';
@@ -56,6 +57,8 @@ class ParticipantTileLayout extends StatelessWidget {
     this.child,
     this.overlay,
     this.stats,
+    this.phoneCam = false,
+    this.phoneMic = false,
   });
 
   final String name;
@@ -83,6 +86,10 @@ class ParticipantTileLayout extends StatelessWidget {
 
   /// The stats card (debug), shown under the top edge.
   final Widget? stats;
+
+  /// D-520: the person's camera / microphone comes from their phone: a small phone mark top-start (plan §3.5).
+  final bool phoneCam;
+  final bool phoneMic;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -136,6 +143,12 @@ class ParticipantTileLayout extends StatelessWidget {
                 ),
                 if (overlay != null && !compact)
                   PositionedDirectional(top: 6, end: 6, child: overlay!),
+                if (phoneCam || phoneMic)
+                  PositionedDirectional(
+                    top: compact ? 4 : 8,
+                    start: compact ? 4 : 8,
+                    child: _PhoneMark(camera: phoneCam, mic: phoneMic, compact: compact),
+                  ),
                 if (stats != null)
                   PositionedDirectional(top: compact ? 6 : 52, end: 8, child: stats!),
                 Align(
@@ -158,6 +171,35 @@ class ParticipantTileLayout extends StatelessWidget {
           );
         },
       );
+}
+
+/// The phone mark of a tile fed by the person's phone, with its tooltip («الكاميرا من الهاتف»).
+class _PhoneMark extends StatelessWidget {
+  const _PhoneMark({required this.camera, required this.mic, required this.compact});
+  final bool camera;
+  final bool mic;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final tip = companionTileTip(camera: camera, mic: mic);
+    return Tooltip(
+      message: tip,
+      child: Semantics(
+        label: tip,
+        child: Container(
+          key: const ValueKey('participant.phone_mark'),
+          padding: EdgeInsets.all(compact ? 2 : 4),
+          decoration: BoxDecoration(
+            color: LivePalette.shade(0.55),
+            shape: BoxShape.circle,
+            border: Border.all(color: LivePalette.glassBorder.withValues(alpha: 0.3)),
+          ),
+          child: Icon(Icons.smartphone_rounded, size: compact ? 12 : 14, color: LivePalette.textHigh),
+        ),
+      ),
+    );
+  }
 }
 
 /// Best-effort photo URL from `Participant.metadata` (JSON): `image_url`, `avatar`, `photo`,
@@ -355,6 +397,8 @@ abstract class _ParticipantWidgetState<T extends ParticipantWidget>
     final video = phoneVideo is VideoTrack && phoneCam?.muted != true ? phoneVideo : activeVideoTrack;
     final camOn = video != null && !video.muted;
     return ParticipantTileLayout(
+      phoneCam: !isScreenShare && phoneVideo is VideoTrack && phoneCam?.muted == false,
+      phoneMic: !isScreenShare && phoneMic != null && phoneMic.muted == false,
       name: name,
       imageUrl: photoUrl,
       isSpeaking: p.isSpeaking || (phone?.isSpeaking ?? false),

@@ -37,6 +37,21 @@ typedef PreJoinDevice = (String id, String label);
 /// Why the devices are not usable (shown as a banner with a retry).
 enum PreJoinIssue { permissionDenied, noDevices }
 
+/// D-520 / plan §3.4: what this device lacks for the "use your phone" offer — no camera or no microphone found, or
+/// the permission is blocked (both, then). Null while the devices are still being read, or when nothing is missing.
+({bool camera, bool mic})? preJoinMissingDevices({
+  required bool known,
+  required PreJoinIssue? issue,
+  required int cams,
+  required int mics,
+}) {
+  if (!known) return null;
+  final blocked = issue == PreJoinIssue.permissionDenied;
+  final camera = blocked || cams == 0;
+  final mic = blocked || mics == 0;
+  return camera || mic ? (camera: camera, mic: mic) : null;
+}
+
 /// Width from which the two-column layout is used.
 const double kPreJoinWideBreakpoint = 860;
 
