@@ -68,3 +68,83 @@ String? companionErrorText(String? code) => switch (code) {
       'companion_ended' => t('انتهى ربط الهاتف', 'The phone link ended'),
       _ => null,
     };
+
+// ── K8: the phone page v2 and the signed-out guest page (plan §3.2, §3.6, §4.2, §4.4) ─────────────────────────────
+
+abstract final class CompanionPhoneWords {
+  // the guest page: code → number → join
+  static String get title => t('استخدم هاتفك', 'Use your phone');
+  static String get codeTitle => t('أدخل الرمز الظاهر على جهازك الآخر', 'Enter the code shown on your other device');
+  static String get codeLabel => t('الرمز المكوّن من 6 أرقام', 'The 6-digit code');
+  static String get codeHint => t('مثال: 604213', 'For example: 604213');
+  static String get codeWrong => t('اكتب 6 أرقام', 'Type 6 digits');
+  static String get codeNext => t('متابعة', 'Continue');
+  static String get noSignIn => t('لا تحتاج إلى تسجيل الدخول على هذا الهاتف.', 'You do not need to sign in on this phone.');
+  static String get claiming => t('جارٍ فتح الربط…', 'Opening the link…');
+  static String get resuming => t('جارٍ استئناف الربط…', 'Resuming the link…');
+  static String get matchTitle => t('اختر هذا الرقم على جهازك الآخر', 'Pick this number on your other device');
+  static String matchFrom(String origin) => t('ينتظر $origin أن تختار الرقم نفسه.', '$origin is waiting for you to pick the same number.');
+  static String get matchWhy => t('هكذا نتأكد أن هذا الهاتف هاتفك أنت.', 'This is how we make sure this phone is yours.');
+  static String secondsLeft(int s) => t('يبقى $s ث', '$s s left');
+  static String get approved => t('تمت الموافقة، جارٍ الاتصال…', 'Approved, connecting…');
+  static String get cancel => t('إلغاء', 'Cancel');
+  static String get tryAgain => t('أدخل رمزًا آخر', 'Enter another code');
+  static String get failedTitle => t('تعذّر ربط الهاتف', 'Could not link the phone');
+  static String get network => t('تعذّر الوصول إلى الخادم. تحقّق من الإنترنت وحاول مرة أخرى.', 'Could not reach the server. Check the internet and try again.');
+  static String get handoffLater =>
+      t('فتح الاختبار أو الاجتماع على هذا الهاتف يحتاج إلى تحديث قادم. استخدم الهاتف كاميرا أو ميكروفون الآن.',
+          'Opening the exam or meeting on this phone needs an upcoming update. Use the phone as a camera or microphone for now.');
+
+  // the phone page: link, ticks, dim screen, end
+  static String get otherAway => t('جهازك الآخر غير متصل الآن، ننتظر عودته…', 'Your other device is offline right now, waiting for it…');
+  static String get otherQuiet => t('جهازك الآخر لا يردّ، ننتظر…', 'Your other device is not answering, waiting…');
+  static String get keepOpen => t('أبقِ هذه الصفحة مفتوحة والشاشة مضاءة.', 'Keep this page open and the screen on.');
+  static String get placement => t('ضع الهاتف بجوار الشاشة بحيث يظهر وجهك', 'Place the phone beside the screen so your face shows');
+  static String get tickCamera => t('الصورة تصل', 'Picture is sent');
+  static String get tickMic => t('الميكروفون يعمل', 'Microphone works');
+  static String get tickLink => t('الاتصال جيد', 'Link is good');
+  static String get dimTap => t('المس الشاشة لإظهار الصفحة', 'Touch the screen to show the page');
+  static String get dimSaver => t('وضع توفير البطارية', 'Battery saver');
+  static String get endedTitle => t('انتهى ربط الهاتف', 'The phone link ended');
+  static String get closeHint => t('يمكنك إغلاق هذه الصفحة.', 'You can close this page.');
+  static String get examEnded => t('انتهى الاختبار. يمكنك إغلاق هذه الصفحة', 'The exam ended. You can close this page');
+  static String get youLeft => t('أوقفت استخدام هذا الهاتف.', 'You stopped using this phone.');
+  static String get stoppedOnOther => t('أوقفت استخدام الهاتف من جهازك الآخر.', 'You stopped using this phone from your other device.');
+  static String get expired => t('انتهت مهلة الربط قبل اكتماله.', 'The link expired before it was completed.');
+  static String get declined => t('رُفض الربط.', 'The link was declined.');
+  static String get joinFailed => t('تعذّر الانضمام إلى جلستك.', 'Could not join your session.');
+
+  // the capture chip and its panel (§3.6)
+  static String get cameraOn => t('الكاميرا تعمل', 'Camera on');
+  static String get micOn => t('الميكروفون يعمل', 'Mic on');
+  static String get cameraOff => t('الكاميرا متوقفة', 'Camera off');
+  static String get micOff => t('الميكروفون متوقف', 'Mic off');
+  static String get examPhotosOn =>
+      t('لا نسجّل فيديو ولا صوتًا. تُحفظ صورة واحدة عند البدء، ثم صورة فقط عند الاشتباه في مخالفة أو عند قفل الاختبار.',
+          'We record no video and no sound. One photo is kept at the start, then a photo only when cheating is suspected or the exam is locked.');
+  static String get examPhotosOff =>
+      t('لا تُحفظ أي صورة ولا صوت ولا فيديو في هذا الاختبار. تُقرأ الكاميرا على جهازك فقط.',
+          'No photo, sound or video is kept in this exam. The camera is read on your device only.');
+  static String get examUnknown =>
+      t('لا نسجّل إلا عند الاشتباه في غشّ أو في الحالات الحرجة. اسأل معلّمك عن التفاصيل.',
+          'We only capture on suspected cheating or critical cases. Ask your teacher for the details.');
+  static String get meetingLive => t('يراك ويسمعك المشاركون مباشرة. لا يُحفظ شيء.', 'The participants see and hear you live. Nothing is saved.');
+  static String get meetingRecording => t('هذا الاجتماع يُسجَّل الآن.', 'This meeting is being recorded now.');
+  static String get sessionRecording => t('هذه الحصة تُسجَّل الآن.', 'This session is being recorded now.');
+  static String get panelTitle => t('ما الذي نسجّله؟', 'What do we record?');
+  static String get panelOpen => t('اعرف ما الذي نسجّله', 'See what we record');
+  static String get panelSource => t('مصدر الكاميرا', 'Camera');
+  static String get panelPhone => t('هذا الهاتف', 'This phone');
+  static String get panelClose => t('حسنًا', 'OK');
+}
+
+/// The end screen's sentence for a reason of CONTRACT §1, plus the phone's own `expired` / `declined`.
+String companionPhoneEndText(String? reason) => switch (reason) {
+      'attempt_ended' => CompanionPhoneWords.examEnded,
+      'phone' => CompanionPhoneWords.youLeft,
+      'web' || 'user' || 'cancelled' => CompanionPhoneWords.stoppedOnOther,
+      'expired' => CompanionPhoneWords.expired,
+      'declined' => CompanionPhoneWords.declined,
+      'join_failed' => CompanionPhoneWords.joinFailed,
+      _ => companionErrorText(reason) ?? companionEndReasonText(reason),
+    };

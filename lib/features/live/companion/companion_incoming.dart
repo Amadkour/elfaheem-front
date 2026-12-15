@@ -17,9 +17,11 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/live/live_events_client.dart';
+import 'package:flutter_education_app/core/share/app_links.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/main.dart' show navigatorKey;
 import 'package:flutter_education_app/utils/live_events.dart';
+import 'package:flutter_education_app/utils/widget/app_navigator.dart' show AppNavigator;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/live/live_room_host.dart' show LiveRoomHost;
@@ -89,10 +91,18 @@ class CompanionIncoming with WidgetsBindingObserver {
   }
 
   /// A request arrived through its QR link.
-  Future<void> openFromLink(String secret) async {
-    final r = await _api.bySecret(secret);
+  Future<void> openFromLink(String secret) async => showRequest(await lookup(secret));
+
+  /// The request behind a QR link's secret (C4). Throws 403 `not_your_request` when it is someone else's: then the
+  /// phone joins as a guest instead (CompanionGuestPage, number matching).
+  Future<CompanionRequest> lookup(String secret) => _api.bySecret(secret);
+
+  /// Rings [r] when it still waits; else says why it cannot (another phone scanned it, it ended).
+  void showRequest(CompanionRequest r) {
     if (r.pending) {
       _show(r);
+    } else if (r.scanned) {
+      showAppNotice(t('مسح جهاز آخر هذا الرمز، أنشئ رمزًا جديدًا.', 'Another device scanned this code, make a new one.'), error: true);
     } else {
       showAppNotice(t('انتهى هذا الطلب.', 'This request has ended.'), error: true);
     }
@@ -192,9 +202,12 @@ class _IncomingPageState extends State<_IncomingPage> {
       if (allowed.length != widget.request.sources.length) {
         await _api.setSources(widget.request.id, allowed);
       }
-      final join = await _api.accept(widget.request.id);
+      // v2: a handoff row answers with where to go and no LiveKit token (CONTRACT C5): the target opens itself
+      final raw = await ApiClient().post('/api/v1/me/live-companion/${widget.request.id}/accept');
       if (!mounted) return;
       _timer?.cancel();
+      if (raw is Map && raw['handoff'] is Map) return _openHandoff(raw['handoff'] as Map);
+      final join = CompanionJoin.fromJson(raw is Map ? raw : const {});
       await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
         settings: const RouteSettings(name: '/live/companion'),
         builder: (_) => CompanionPage(join: join),
@@ -205,6 +218,22 @@ class _IncomingPageState extends State<_IncomingPage> {
       log('[LIVE] companion accept: $e');
       _close(notice: t('تعذّر الاتصال. حاول مرة أخرى.', 'Could not connect. Try again.'));
     }
+  }
+
+  /// "Open it on my phone" (choice A): the exam's start flow or the room's page, on this signed-in phone.
+  void _openHandoff(Map h) {
+    int? id(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
+    final where = '${h['context'] ?? 'live'}';
+    Navigator.of(context).pop();
+    if (where == 'exam') {
+      final examId = id(h['exam_id']) ?? id(h['ref_id']);
+      unawaited(AppNavigator.openModule('exam', targetId: examId, data: {'exam_id': ?examId, 'kind': 'exam_open'}));
+      return;
+    }
+    final ref = id(h['ref_id']);
+    if (ref == null) return;
+    final link = '${h['kind']}' == 'meeting' ? AppLink.meeting(ref) : AppLink.session(ref);
+    unawaited(navigatorKey.currentState?.pushNamed(link.route));
   }
 
   Future<void> _decline() async {
