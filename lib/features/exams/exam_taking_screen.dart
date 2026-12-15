@@ -26,7 +26,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, t, asMapList;
 import 'package:flutter_education_app/features/admin/admin_money_p8.dart' show p8SaveBytes;
 import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
-import 'package:flutter_education_app/features/exams/exam_authoring.dart' show categoryLabel;
 import 'package:flutter_education_app/features/exams/exam_consent_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_integrity.dart';
@@ -34,6 +33,10 @@ import 'package:flutter_education_app/features/exams/exam_result_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_media.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
+import 'package:flutter_education_app/features/exams/proctor/capture_info_sheet.dart';
+import 'package:flutter_education_app/features/exams/proctor/companion/companion_camera.dart';
+import 'package:flutter_education_app/features/exams/proctor/companion/exam_companion.dart';
+import 'package:flutter_education_app/features/exams/proctor/companion/exam_companion_link.dart';
 import 'package:flutter_education_app/features/exams/proctor/device_check.dart' show DeviceCheckPass;
 import 'package:flutter_education_app/features/exams/proctor/device_check_screen.dart';
 import 'package:flutter_education_app/features/exams/proctor/face/face_logic.dart' show FaceCalibration;
@@ -45,6 +48,7 @@ import 'package:flutter_education_app/features/exams/proctor/proctor_config.dart
 import 'package:flutter_education_app/features/exams/proctor/proctor_logic.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_overlays.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_words.dart';
+import 'package:flutter_education_app/features/live/companion/companion_core.dart' show CompanionStatus;
 import 'package:flutter_education_app/features/messaging/notification/notification_service.dart';
 import 'package:flutter_education_app/features/exams/stu_exam_parts.dart';
 import 'package:flutter_education_app/features/exams/stu_exam_sit.dart';
@@ -72,13 +76,30 @@ Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {St
     return token != null && ctx.mounted;
   }
 
+  // the phone of the check (choice B): its link goes with the start, and ends when the start does not reach a sitting
+  DeviceCheckPass? passOf() => token is DeviceCheckPass ? token as DeviceCheckPass : null;
+  final dropped = <Object>{};
+  void dropPhone() {
+    final phone = passOf()?.companion;
+    if (phone is ExamCompanionSession && dropped.add(phone)) unawaited(phone.end().whenComplete(phone.dispose));
+  }
+
   Future<void> start(BuildContext ctx, {bool rechecked = false}) async {
     if (brief.deviceCheck && !(token?.validAt(DateTime.now()) ?? false)) {
+      dropPhone(); // an expired check's phone: the new check pairs again
       if (!await check(ctx, brief)) return;
     }
-    final r = await api.start(examId, platform: platform, deviceId: deviceId, passcode: passcode, deviceCheck: token?.token);
-    if (!ctx.mounted) return;
+    final pass0 = passOf();
+    final extra = pass0 != null && pass0.viaCompanion
+        ? companionStartExtras(linkId: pass0.companionLinkId, v2Engine: true) // the engine took `via: companion`: it is v2
+        : const <String, dynamic>{};
+    final r = await api.start(examId, platform: platform, deviceId: deviceId, passcode: passcode, deviceCheck: token?.token, extra: extra);
+    if (!ctx.mounted) {
+      dropPhone();
+      return;
+    }
     if (!r.ok) {
+      if (r.code != 'consent_required') dropPhone(); // the consent's round trip reuses this check and its phone
       if (r.code == 'device_check_required' && !rechecked) {
         final b = brief.deviceCheck ? brief : await proctorBriefFor(api, examId);
         if (!ctx.mounted) return;
@@ -108,10 +129,15 @@ Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {St
     }
     // the sitting is full-screen: on the root navigator, above any tab bar (D-081); the device check's neutral pose
     // and start photo go along (C4)
-    final pass = token is DeviceCheckPass ? token as DeviceCheckPass : null;
+    final pass = passOf();
+    final phone = pass != null && pass.viaCompanion ? pass.companion : null;
     await Navigator.of(ctx, rootNavigator: true).push(MaterialPageRoute(builder: (_) => ExamTakingScreen(examTitle: title, startReply: r.map, deviceId: deviceId,
         examId: examId, hasPaperFile: exam['has_paper_file'] == true, paperFile: exam['paper_file'] is Map ? asMap(exam['paper_file']) : null,
-        calibration: pass?.calibration, startPhoto: pass?.startPhoto)));
+        calibration: pass?.calibration, startPhoto: pass?.startPhoto,
+        companion: phone, cameraViaCompanion: phone != null && pass!.cameraViaCompanion, micViaCompanion: phone != null && pass!.micViaCompanion)));
+    // the sitting owns (and ends) the link from here; an unused one ends now
+    if (phone == null) dropPhone();
+    token = null;
   }
 
   await start(context);
@@ -143,8 +169,14 @@ void closeExamSheets(BuildContext context) {
 
 class ExamTakingScreen extends StatefulWidget {
   const ExamTakingScreen({super.key, required this.examTitle, required this.startReply, required this.deviceId, this.examId, this.hasPaperFile = false, this.paperFile,
-      this.calibration, this.startPhoto});
+      this.calibration, this.startPhoto, this.companion, this.cameraViaCompanion = false, this.micViaCompanion = false});
   final String examTitle;
+
+  /// Choice B: the phone's still-open link from the device check (an `ExamCompanionSession`); the sitting builds its
+  /// camera on it, follows its losses and ends it when the sitting closes. Null: this device's own sensors.
+  final CompanionFeed? companion;
+  final bool cameraViaCompanion;
+  final bool micViaCompanion;
 
   /// From the device check (C4): the neutral pose for the looking-away rule, and the start photo (JPEG, in memory)
   /// uploaded once the attempt exists when the frozen options take photos.
@@ -223,6 +255,16 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   bool _cameraRetrying = false;
   bool _startPhotoSent = false;
 
+  // ── the phone as the camera / microphone (companion K11) ──
+  CompanionFeed? _companion;
+
+  /// The engine's word on the phone from the last pulse, and when it came (its `grace_left` counts from there).
+  /// Null: no pulse answered yet, or the last one failed (then no countdown is shown, and nothing is counted here).
+  PulseCompanion? _companionPulse;
+  final Stopwatch _companionPulseAge = Stopwatch();
+  CompanionFeedState _companionSeen = CompanionFeedState.live;
+  bool _rePairing = false;
+
   @override
   void initState() {
     super.initState();
@@ -255,6 +297,13 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       _fullscreenAsk = kIsWeb && _proctor.fullscreen && !ExamIntegrity.isFullscreen();
     }
     _calibration = widget.calibration;
+    _companion = widget.companion;
+    final phone = _companion;
+    if (phone is ExamCompanionSession) phone.attemptId = _attemptId;
+    if (phone != null) {
+      _companionSeen = phone.state;
+      phone.addListener(_onCompanion);
+    }
     // a resumed sitting already had its start photo
     _startPhotoSent = widget.startReply['resumed'] == true;
     if (_proctor.usesCamera && !_locked) WidgetsBinding.instance.addPostFrameCallback((_) => _startFaceWatch());
@@ -279,6 +328,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     _saver?.cancel();
     _pulser?.cancel();
     _stopFaceWatch();
+    _endCompanion();
     _cancelReturnNotice();
     _integrity.stop();
     _protectScreen(false);
@@ -380,7 +430,13 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     try {
       final r = await _proctorApi.pulse(_attemptId, focused: _focused, session: _session, deviceId: widget.deviceId);
       if (!mounted || _finished) return;
+      // the phone: the server's word, or none at all after a failed beat (never a local penalty either way)
+      _companionPulse = r.ok ? PulseCompanion.fromPulse(r.map) : null;
+      _companionPulseAge
+        ..reset()
+        ..start();
       if (!r.ok) {
+        if (_companion != null) setState(() {});
         switch (r.code) {
           case 'attempt_locked':
             _lockedByServer('${r.detail['reason'] ?? ''}');
@@ -430,7 +486,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     if (!mounted || _faceWatch != null || _finished || _locked || !_proctor.usesCamera) return;
     final watch = ProctorSession(
       config: _proctor,
-      camera: createProctorCamera(),
+      camera: _newCamera(),
       sink: _onFaceEvent,
       evidence: _proctor.takesPhotos ? EvidenceQueue.of(_proctor, (kind, jpeg) => _uploadEvidence(kind, jpeg)) : null,
       calibration: _calibration ?? FaceCalibration.none,
@@ -515,9 +571,118 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   PillSensor get _cameraPill => switch (_faceState.status) {
         ProctorFaceStatus.running => PillSensor.on,
         ProctorFaceStatus.cameraLost => PillSensor.lost,
+        ProctorFaceStatus.reconnecting => PillSensor.reconnecting,
         ProctorFaceStatus.unavailable => (_faceState.reason ?? '').startsWith('camera_') ? PillSensor.lost : PillSensor.limited,
         _ => PillSensor.starting,
       };
+
+  // ── the phone as the camera / microphone (companion plan §3.2 steps 4–8) ──
+
+  bool get _cameraViaPhone => _companion != null && widget.cameraViaCompanion;
+  bool get _micViaPhone => _companion != null && widget.micViaCompanion;
+
+  /// The sitting's camera: the phone's picture (choice B) or this device's own.
+  ProctorCamera _newCamera() {
+    final phone = _companion;
+    return _cameraViaPhone && phone != null ? CompanionProctorCamera(phone) : createProctorCamera();
+  }
+
+  /// The phone's microphone dot (only when the phone is the microphone: this device's own is not listened to).
+  PillSensor? get _micPill {
+    final phone = _companion;
+    if (!_micViaPhone || phone == null) return null;
+    return switch (phone.state) {
+      CompanionFeedState.live => phone.audio != null ? PillSensor.on : PillSensor.starting,
+      CompanionFeedState.lost => PillSensor.reconnecting,
+      CompanionFeedState.ended => PillSensor.lost,
+      CompanionFeedState.waiting => _rePairing ? PillSensor.lost : PillSensor.starting,
+    };
+  }
+
+  /// The phone dropped (soft), by what this device sees or by the server's last word.
+  bool get _companionLost {
+    final phone = _companion;
+    if (phone == null || _companionEnded) return false;
+    return phone.state == CompanionFeedState.lost || (_companionPulse?.lost ?? false);
+  }
+
+  /// The link ended for good (or a new one is being paired).
+  bool get _companionEnded {
+    final phone = _companion;
+    if (phone == null) return false;
+    return phone.state == CompanionFeedState.ended || _companionPulse?.status == CompanionStatus.ended || _rePairing;
+  }
+
+  /// The server's grace left now: its last `grace_left`, minus the time since that reply; null without one.
+  int? get _companionGraceLeft {
+    final p = _companionPulse;
+    if (p == null || !p.lost) return null;
+    final left = p.graceLeft - _companionPulseAge.elapsed.inSeconds;
+    return left < 0 ? 0 : left;
+  }
+
+  void _onCompanion() {
+    final phone = _companion;
+    if (phone == null || !mounted || _finished) return;
+    final now = phone.state;
+    final was = _companionSeen;
+    _companionSeen = now;
+    if (now == was) {
+      setState(() {});
+      return;
+    }
+    if (now == CompanionFeedState.lost || now == CompanionFeedState.ended) {
+      unawaited(_pulse()); // the server's grace, at once rather than at the next beat
+    } else if (now == CompanionFeedState.live) {
+      if (_rePairing) {
+        unawaited(_attachNewPhone());
+      } else if (was == CompanionFeedState.lost) {
+        _companionPulse = null;
+        showAppNotice(companionBackText());
+      }
+    }
+    setState(() {});
+  }
+
+  /// «اربط هاتفًا آخر»: a new link for this attempt, the pairing sheet, then E4 once its picture / sound arrive.
+  Future<void> _rePair() async {
+    final phone = _companion;
+    if (phone is! ExamCompanionSession || _rePairing) return;
+    setState(() => _rePairing = true);
+    unawaited(phone.rePair());
+    await showAppSheet<void>(context, (_) => ExamPairSheet(session: phone));
+    // closed before a phone came in: the button stays, the paper goes on
+    if (mounted && _rePairing && phone.state != CompanionFeedState.live) setState(() => _rePairing = false);
+  }
+
+  /// E4: the engine checks the new link and swaps it in; the face watch starts over on the new picture.
+  Future<void> _attachNewPhone() async {
+    final phone = _companion;
+    final id = phone is ExamCompanionSession ? phone.linkId : null;
+    if (id == null) return;
+    final r = await ExamCompanionEngine().attach(_attemptId, id, session: _session, deviceId: widget.deviceId);
+    if (!mounted) return;
+    setState(() => _rePairing = false);
+    if (!r.ok) {
+      showAppNotice(r.code == 'companion_not_connected' ? companionReconnectingTitle() : engineFailText(r), error: true);
+      return;
+    }
+    _companionPulse = null;
+    showAppNotice(companionBackText());
+    if (_cameraViaPhone && !_locked) {
+      _stopFaceWatch();
+      _startFaceWatch();
+    }
+  }
+
+  /// The sitting closed: the phone's link ends with it (the phone page says the exam is over).
+  void _endCompanion() {
+    final phone = _companion;
+    _companion = null;
+    if (phone == null) return;
+    phone.removeListener(_onCompanion);
+    if (phone is ExamCompanionSession) unawaited(phone.end().whenComplete(phone.dispose));
+  }
 
   /// The hall's actions of an events or pulse reply: the leave countdown, the counted warnings, a lock.
   void _applyProctorActions(List<ProctorAction> actions) {
@@ -571,7 +736,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
         jpeg = await live.camera.grabJpeg(maxSide: EvidenceQueue.maxSide);
       }
       if (jpeg == null) {
-        cam = createProctorCamera();
+        cam = _newCamera();
         await cam.open();
       }
       for (var i = 0; i < 6 && jpeg == null; i++) {
@@ -858,6 +1023,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     _saver?.cancel();
     _pulser?.cancel();
     _stopFaceWatch();
+    _endCompanion();
     _cancelReturnNotice();
     _integrity.stop();
     closeExamSheets(context); // the time ran out under an open sheet: the result replaces the sitting, not the sheet
@@ -877,18 +1043,40 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     final lockScreen = _hallLock || (_lockChecking && !_locked);
     final warn = _warnShown;
     // C4: the camera pill (dots + self view), a stopped camera with its retry, the face warnings from the server
+    // K11: the pill is ALWAYS on while a sensor is in use (camera and / or the phone's microphone), even before the
+    // camera runs and after it stopped, with where each comes from and what is kept; a tap says it all
     final watching = _faceWatch != null && _faceState.status != ProctorFaceStatus.off;
-    final cameraLost = watching && _cameraPill == PillSensor.lost;
+    final camPill = _proctor.usesCamera ? (watching ? _cameraPill : (_locked ? PillSensor.lost : PillSensor.starting)) : null;
+    final micPill = _micPill;
+    final phoneEnded = _companionEnded;
+    final phoneLost = _companionLost;
+    final cameraLost = watching && _cameraPill == PillSensor.lost && !(_cameraViaPhone && phoneEnded);
+    final capture = _proctor.capture;
+    final pillLine = capturePillLine(known: capture.known, photos: capture.photos, videoOrAudio: capture.videoStored || capture.audioStored);
     final notes = <Widget>[
-      if (watching)
+      if ((camPill != null || micPill != null) && !_finished)
         Align(
           alignment: AlignmentDirectional.centerEnd,
           child: ProctorStatusPill(
-            camera: _cameraPill,
+            camera: camPill,
+            mic: micPill,
+            cameraFromPhone: _cameraViaPhone,
+            micFromPhone: _micViaPhone,
+            line: pillLine,
             selfView: _selfView,
             expanded: _selfViewOpen,
             onToggle: () => setState(() => _selfViewOpen = !_selfViewOpen),
+            onInfo: () => showCaptureInfoSheet(context,
+                facts: capture, camera: camPill, mic: micPill, cameraFromPhone: _cameraViaPhone, micFromPhone: _micViaPhone),
           ),
+        ),
+      if (phoneEnded || phoneLost)
+        CompanionLostOverlay(
+          ended: phoneEnded,
+          graceLeft: phoneEnded ? null : _companionGraceLeft,
+          graceTotal: _proctor.companion?.graceSeconds ?? 0,
+          onRePair: _companion is ExamCompanionSession ? _rePair : null,
+          rePairing: _rePairing,
         ),
       if (cameraLost) CameraLostOverlay(onRetry: _retryCamera, retrying: _cameraRetrying),
       if (warn != null && kFaceWarnCategories.contains(warn.category))
@@ -1268,7 +1456,7 @@ class ExamProgressBar extends StatelessWidget {
 String? integrityReasonText(String? category) {
   final c = (category ?? '').trim();
   if (c.isEmpty) return null;
-  final label = categoryLabel(c);
+  final label = proctorKindLabel(c); // the hall's kinds too (camera_off, companion_lost, …)
   return label == c ? null : label;
 }
 

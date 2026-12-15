@@ -22,6 +22,8 @@ import 'api_call_scan.dart';
 const knownMissing = <String, String>{
   // fallback for an older backend: tried only after GET /api/v1/my-enrolled-courses answers 404
   'GET /api/v1/my-enrollments': 'legacy fallback route (student_analytics_api.dart fetchMyEnrollments)',
+  // companion E5 (../back/docs/companion/CONTRACT.md): the engine route ships in wave 3 (K14); the client is ready
+  'POST /api/v1/exam/attempts/{}/handoff': 'companion handoff, engine route K14 not built yet (exam_companion.dart)',
 };
 
 void main() {

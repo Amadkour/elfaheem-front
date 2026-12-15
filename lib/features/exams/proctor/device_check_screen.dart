@@ -7,14 +7,24 @@
 // row give the neutral pose (calibration), then one start photo (kept in memory). The pop is a
 // [DeviceCheckPass] (a [DeviceCheckToken], so the old callers keep working) carrying both to the sitting. A probe
 // that cannot run here (phones today) or a model that does not load shows the honest line and never blocks start.
+//
+// The phone (COMPANION K10, choice B): on a computer whose camera / microphone cannot work, the choice card opens the
+// pairing sheet over an [ExamCompanionSession]; once the phone's tracks arrive the steps switch to
+// [CompanionProctorCamera] / [CompanionProctorMic] and run as before (face, hold), "start" also waits for a good link,
+// the body says `via: companion` with the link id, and the pass carries the still-open link to the sitting.
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, setEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show engineFailText;
+import 'package:flutter_education_app/features/exams/proctor/companion/companion_camera.dart';
+import 'package:flutter_education_app/features/exams/proctor/companion/companion_mic.dart';
+import 'package:flutter_education_app/features/exams/proctor/companion/exam_companion.dart' show deviceCheckReason, deviceCheckVia;
+import 'package:flutter_education_app/features/exams/proctor/companion/exam_companion_link.dart';
 import 'package:flutter_education_app/features/exams/proctor/device_check.dart';
 import 'package:flutter_education_app/features/exams/proctor/device_check_parts.dart';
 import 'package:flutter_education_app/features/exams/proctor/face/face_logic.dart';
@@ -25,6 +35,10 @@ import 'package:flutter_education_app/features/exams/proctor/proctor_config.dart
 import 'package:flutter_education_app/features/exams/proctor/proctor_evidence.dart' show EvidenceQueue;
 import 'package:flutter_education_app/features/exams/proctor/proctor_mic.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_words.dart' show proctorCodeText;
+import 'package:flutter_education_app/features/live/companion/companion_core.dart' show CompanionSource;
+import 'package:flutter_education_app/features/live/companion/companion_pair_parts.dart';
+import 'package:flutter_education_app/features/live/companion/companion_platform.dart' show companionRunsOnPhone;
+import 'package:flutter_education_app/features/live/companion/companion_sheet.dart' show companionQrUrl, companionTypedAddress;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 /// One-face samples in a row that make the neutral pose.
@@ -42,6 +56,8 @@ class DeviceCheckScreen extends StatefulWidget {
     this.cameraFactory,
     this.micFactory,
     this.probeFactory,
+    this.companionFactory,
+    this.phoneOffered,
   });
 
   final int examId;
@@ -61,6 +77,10 @@ class DeviceCheckScreen extends StatefulWidget {
   final ProctorCamera Function()? cameraFactory;
   final ProctorMic Function()? micFactory;
   final FaceProbe Function()? probeFactory;
+  final ExamCompanionSession Function(Set<CompanionSource> sources)? companionFactory;
+
+  /// Tests: force the phone offer on / off (the app decides from the brief, the device and the kill switch).
+  final bool? phoneOffered;
 
   /// Opens the check; resolves with the token (a [DeviceCheckPass] with the calibration and the start photo), or
   /// null when the student went back.
@@ -84,6 +104,16 @@ class _DeviceCheckScreenState extends State<DeviceCheckScreen> {
   StreamSubscription<MicSample>? _micSub;
   MicHold _hold = MicHold();
   bool _disposed = false;
+
+  // the phone (choice B)
+  late final bool _phoneOffered =
+      widget.phoneOffered ?? phoneOfferedFor(widget.brief, onPhone: companionRunsOnPhone(), disabled: AppConfig.disableList);
+  ExamCompanionSession? _phone;
+  bool _handedOver = false;
+  bool _switchingCam = false;
+  bool _switchingMic = false;
+  // the link the camera / microphone currently run on (null: this device's own)
+  ExamCompanionSession? _camOn, _micOn;
 
   // the face part
   FaceProbe? _probe;
@@ -111,12 +141,26 @@ class _DeviceCheckScreenState extends State<DeviceCheckScreen> {
 
   // ── the camera ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-  Future<void> _startCamera() async {
+  Future<void> _retryCamera() {
+    final p = _phone;
+    return _s.cameraViaPhone && p != null && p.state != CompanionFeedState.ended ? _startCamera(phone: p) : _startCamera();
+  }
+
+  /// This device's camera, or with [phone] the phone's picture.
+  Future<void> _startCamera({ExamCompanionSession? phone}) async {
     await _stopFace();
     await _camera?.dispose();
     _camera = null;
-    _set((s) => s.copyWith(camera: StepStatus.working, cameraProblem: null, serverMissing: const [], face: FaceCheck.loading, faces: null));
-    final cam = (widget.cameraFactory ?? createProctorCamera)();
+    final viaPhone = phone != null;
+    _camOn = phone;
+    _set((s) => s.copyWith(
+        camera: StepStatus.working,
+        cameraProblem: null,
+        serverMissing: const [],
+        face: FaceCheck.loading,
+        faces: null,
+        cameraViaPhone: viaPhone));
+    final ProctorCamera cam = phone != null ? CompanionProctorCamera(phone) : (widget.cameraFactory ?? createProctorCamera)();
     _camera = cam;
     try {
       await cam.open();
@@ -128,9 +172,15 @@ class _DeviceCheckScreenState extends State<DeviceCheckScreen> {
       _set((s) => s.copyWith(camera: StepStatus.ok));
       if (_needs.face) unawaited(_startFace(cam));
     } on ProctorCameraException catch (e) {
-      _set((s) => s.copyWith(camera: StepStatus.failed, cameraProblem: cameraProblemOf(e.issue)));
+      _set((s) => s.copyWith(
+          camera: StepStatus.failed,
+          cameraProblem: viaPhone ? DeviceProblem.cameraEnded : cameraProblemOf(e.issue),
+          cameraTries: viaPhone ? s.cameraTries : s.cameraTries + 1));
     } catch (_) {
-      _set((s) => s.copyWith(camera: StepStatus.failed, cameraProblem: DeviceProblem.cameraInUse));
+      _set((s) => s.copyWith(
+          camera: StepStatus.failed,
+          cameraProblem: viaPhone ? DeviceProblem.cameraEnded : DeviceProblem.cameraInUse,
+          cameraTries: viaPhone ? s.cameraTries : s.cameraTries + 1));
     }
   }
 
@@ -202,12 +252,20 @@ class _DeviceCheckScreenState extends State<DeviceCheckScreen> {
 
   // ── the microphone ──────────────────────────────────────────────────────────────────────────────────────────────
 
-  Future<void> _startMic() async {
+  Future<void> _retryMic() {
+    final p = _phone;
+    return _s.micViaPhone && p != null && p.state != CompanionFeedState.ended ? _startMic(phone: p) : _startMic();
+  }
+
+  /// This device's microphone, or with [phone] the phone's.
+  Future<void> _startMic({ExamCompanionSession? phone}) async {
     await _micSub?.cancel();
     await _mic?.stop();
     _hold = MicHold();
-    _set((s) => s.copyWith(mic: StepStatus.working, micProblem: null, level: 0, heardProgress: 0, serverMissing: const []));
-    final mic = (widget.micFactory ?? ProctorMic.new)();
+    final viaPhone = phone != null;
+    _micOn = phone;
+    _set((s) => s.copyWith(mic: StepStatus.working, micProblem: null, level: 0, heardProgress: 0, serverMissing: const [], micViaPhone: viaPhone));
+    final ProctorMic mic = phone != null ? CompanionProctorMic(phone) : (widget.micFactory ?? ProctorMic.new)();
     _mic = mic;
     try {
       final stream = await mic.start();
@@ -217,10 +275,82 @@ class _DeviceCheckScreenState extends State<DeviceCheckScreen> {
         _set((s) => s.copyWith(level: m.level, heardProgress: _hold.progress, mic: passed ? StepStatus.ok : s.mic));
       }, onError: (Object _) => _set((s) => s.copyWith(mic: StepStatus.failed, micProblem: DeviceProblem.micFailed)));
     } on ProctorMicException catch (e) {
-      _set((s) => s.copyWith(mic: StepStatus.failed, micProblem: micProblemOf(e.issue)));
+      _set((s) => s.copyWith(
+          mic: StepStatus.failed,
+          micProblem: viaPhone ? DeviceProblem.micFailed : micProblemOf(e.issue),
+          micTries: viaPhone ? s.micTries : s.micTries + 1));
     } catch (_) {
-      _set((s) => s.copyWith(mic: StepStatus.failed, micProblem: DeviceProblem.micFailed));
+      _set((s) => s.copyWith(mic: StepStatus.failed, micProblem: DeviceProblem.micFailed, micTries: viaPhone ? s.micTries : s.micTries + 1));
     }
+  }
+
+  // ── the phone (choice B) ────────────────────────────────────────────────────────────────────────────────────────
+
+  /// The choice card / the quiet link: pair a phone for [camera] and / or [mic], then show the pairing sheet.
+  Future<void> _usePhone(bool camera, bool mic) async {
+    if (!camera && !mic) return;
+    final sources = {if (camera) CompanionSource.camera, if (mic) CompanionSource.microphone};
+    var phone = _phone;
+    if (phone != null && setEquals(phone.sources, sources) && phone.state != CompanionFeedState.ended) {
+      if (phone.state != CompanionFeedState.live) unawaited(phone.rePair());
+    } else {
+      await _dropPhone();
+      phone = (widget.companionFactory ?? (s) => ExamCompanionSession(examId: widget.examId, sources: s))(sources);
+      _phone = phone;
+      phone.addListener(_onPhone);
+      unawaited(phone.start());
+    }
+    await _showPairSheet(phone);
+  }
+
+  Future<void> _showPairSheet(ExamCompanionSession phone) async {
+    if (!mounted) return;
+    await showAppSheet<void>(context, (_) => ExamPairSheet(session: phone));
+    // closed before the phone ever got in: nothing to keep
+    if (_phone == phone && !_s.usesPhone && phone.state != CompanionFeedState.live) await _dropPhone();
+  }
+
+  void _onPhone() {
+    final p = _phone;
+    if (p == null || _disposed || _handedOver) return;
+    _set((s) => s.copyWith(phoneLink: p.linkHealth, phoneRttMs: p.rttMs));
+    if (p.state != CompanionFeedState.live) return;
+    if (p.wantCamera && _needs.camera && _camOn != p && !_switchingCam) {
+      _switchingCam = true;
+      unawaited(_startCamera(phone: p).whenComplete(() => _switchingCam = false));
+    }
+    if (p.wantMic && _needs.mic && _micOn != p && !_switchingMic) {
+      _switchingMic = true;
+      unawaited(_startMic(phone: p).whenComplete(() => _switchingMic = false));
+    }
+  }
+
+  /// "Link another phone": a new link on the same sheet; the steps follow the new phone once it is in.
+  Future<void> _anotherPhone() async {
+    final p = _phone;
+    if (p == null) return;
+    unawaited(p.rePair());
+    await _showPairSheet(p);
+  }
+
+  /// "Stop using my phone": back to this device's own sensors (which may offer the phone again).
+  Future<void> _stopPhone() async {
+    final cam = _s.cameraViaPhone, mic = _s.micViaPhone;
+    await _dropPhone();
+    _set((s) => s.copyWith(cameraViaPhone: false, micViaPhone: false, phoneLink: PhoneLinkHealth.waiting, phoneRttMs: null));
+    if (cam && _needs.camera) await _startCamera();
+    if (mic && _needs.mic) await _startMic();
+  }
+
+  Future<void> _dropPhone() async {
+    final p = _phone;
+    _phone = null;
+    if (p == null) return;
+    p.removeListener(_onPhone);
+    try {
+      await p.end();
+    } catch (_) {}
+    p.dispose();
   }
 
   // ── full screen (a click is required: the browser refuses it otherwise) ─────────────────────────────────────────
@@ -240,9 +370,7 @@ class _DeviceCheckScreenState extends State<DeviceCheckScreen> {
     _set((s) => s.copyWith(sending: true, serverMissing: const []));
     final id = await DeviceIdService.instance.id();
     final faceRan = _needs.face && _s.face == FaceCheck.ready;
-    final r = await _api.deviceCheck(
-      widget.examId,
-      deviceCheckBody(
+    var body = deviceCheckBody(
         platform: kIsWeb ? 'web' : 'mobile',
         deviceId: id,
         cameraOk: !_needs.camera || _s.camera == StepStatus.ok,
@@ -251,8 +379,12 @@ class _DeviceCheckScreenState extends State<DeviceCheckScreen> {
         faceOk: faceRan ? true : null,
         faceCount: faceRan ? _s.faces : null,
         fullscreen: _needs.fullscreen ? _s.fullscreen == StepStatus.ok : null,
-      ),
-    );
+      );
+    final phone = _phone;
+    final linkId = phone?.linkId;
+    final viaPhone = _s.usesPhone && phone != null && linkId != null;
+    if (viaPhone) body = deviceCheckVia(body, linkId: linkId, camera: _s.cameraViaPhone, mic: _s.micViaPhone);
+    final r = await _api.deviceCheck(widget.examId, body);
     if (_disposed || !mounted) return;
     final reply = DeviceCheckReply.of(r);
     if (reply.ok) {
@@ -262,7 +394,16 @@ class _DeviceCheckScreenState extends State<DeviceCheckScreen> {
         calibration: _calibration,
         startPhoto: _startPhoto,
         faceUnavailable: _needs.face && _s.face == FaceCheck.unavailable,
+        companion: viaPhone ? phone : null,
+        companionLinkId: viaPhone ? linkId : null,
+        cameraViaCompanion: viaPhone && _s.cameraViaPhone,
+        micViaCompanion: viaPhone && _s.micViaPhone,
       );
+      if (viaPhone) {
+        // the sitting owns the link from here: the room stays up
+        _handedOver = true;
+        phone.removeListener(_onPhone);
+      }
       await _release();
       if (mounted) Navigator.of(context).pop(token);
       return;
@@ -271,10 +412,15 @@ class _DeviceCheckScreenState extends State<DeviceCheckScreen> {
           sending: false,
           serverMissing: reply.missing,
           camera: reply.missing.contains('camera') ? StepStatus.failed : s.camera,
-          cameraProblem: reply.missing.contains('camera') ? (s.cameraProblem ?? DeviceProblem.cameraInUse) : s.cameraProblem,
+          cameraProblem: reply.missing.contains('camera') ? (s.cameraProblem ?? (s.cameraViaPhone ? DeviceProblem.cameraEnded : DeviceProblem.cameraInUse)) : s.cameraProblem,
           mic: reply.missing.contains('mic') ? StepStatus.failed : s.mic,
           micProblem: reply.missing.contains('mic') ? (s.micProblem ?? DeviceProblem.micFailed) : s.micProblem,
         ));
+    if (deviceCheckReason(r) == 'companion_not_connected') {
+      _set((s) => s.copyWith(phoneLink: PhoneLinkHealth.lost));
+      showAppNotice(dcw('dc_phone_not_connected'), error: true);
+      return;
+    }
     showAppNotice(proctorCodeText(r.code, r.detail) ?? engineFailText(r), error: true);
   }
 
@@ -293,6 +439,7 @@ class _DeviceCheckScreenState extends State<DeviceCheckScreen> {
     _micSub?.cancel();
     _mic?.stop();
     _camera?.dispose();
+    if (!_handedOver) unawaited(_dropPhone());
     super.dispose();
   }
 
@@ -305,12 +452,61 @@ class _DeviceCheckScreenState extends State<DeviceCheckScreen> {
           cameraPreview: _s.camera == StepStatus.ok || _s.camera == StepStatus.working ? _camera?.preview() : null,
           web: kIsWeb,
           photos: widget.photos,
-          onRetryCamera: _startCamera,
-          onRetryMic: _startMic,
+          onRetryCamera: _retryCamera,
+          onRetryMic: _retryMic,
           onSettings: kIsWeb ? null : () => proctorOpenSettings(),
           onEnterFullscreen: _enterFullscreen,
           onStart: _start,
           onBack: () => Navigator.of(context).maybePop(),
+          onUsePhone: _phoneOffered ? (cam, mic) => unawaited(_usePhone(cam, mic)) : null,
+          onStopPhone: _stopPhone,
+          onAnotherPhone: _anotherPhone,
         ),
+      );
+}
+
+/// The pairing sheet over the link: QR and code, the number match, then it closes itself once the phone's picture /
+/// sound arrive (the device check's steps take over).
+class ExamPairSheet extends StatefulWidget {
+  const ExamPairSheet({super.key, required this.session});
+  final ExamCompanionSession session;
+
+  @override
+  State<ExamPairSheet> createState() => _ExamPairSheetState();
+}
+
+class _ExamPairSheetState extends State<ExamPairSheet> {
+  bool _closing = false;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: widget.session,
+        builder: (context, _) {
+          final p = widget.session;
+          final st = p.pairState;
+          if (st == PairState.active && !_closing) {
+            _closing = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) Navigator.of(context).maybePop();
+            });
+          }
+          final r = p.request;
+          return PairSheetBody(
+            state: st,
+            qrUrl: p.secret == null ? null : companionQrUrl(p.secret!),
+            code: p.code,
+            address: companionTypedAddress(),
+            codeExpiresAt: p.codeExpiresAt,
+            phoneLabel: p.phoneLabel,
+            choices: r?.choices ?? const [],
+            busy: p.busy,
+            error: p.error,
+            endReason: p.endText,
+            onPick: p.approve,
+            onRing: p.noPhoneToPush ? null : p.rePair,
+            onNewLink: p.rePair,
+            onCancel: () => Navigator.of(context).maybePop(),
+          );
+        },
       );
 }

@@ -7,6 +7,7 @@
 // did not ask for); a number it left out takes the §2.4 default.
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asMap;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show parseEngineUtc;
+import 'package:flutter_education_app/features/exams/proctor/capture_facts.dart';
 
 /// Rates the measured spikes fixed (docs/proctor/SPIKES.md on spike/proctor-web §S1 and spike/proctor-mic §S3).
 abstract final class ProctorRates {
@@ -130,6 +131,25 @@ class ProctorEvidence {
   }
 }
 
+/// `options.companion` (CONTRACT §4.6): may the phone be the camera, and what a long loss costs.
+class ProctorCompanionOptions {
+  const ProctorCompanionOptions({this.allowed = false, this.graceSeconds = 20, this.max = 3, this.consequence = ProctorConsequence.flag});
+  final bool allowed;
+  final int graceSeconds;
+  final int max;
+  final ProctorConsequence consequence;
+
+  factory ProctorCompanionOptions.fromJson(dynamic json) {
+    final m = asMap(json);
+    return ProctorCompanionOptions(
+      allowed: _bool(m['allowed']),
+      graceSeconds: _int(m['grace_seconds'], 20).clamp(10, 60),
+      max: _int(m['max'], 3),
+      consequence: ProctorConsequence.parse(m['consequence'], fallback: ProctorConsequence.flag),
+    );
+  }
+}
+
 /// `attempt.proctoring`: the frozen options + the live part.
 class ProctorConfig {
   const ProctorConfig({
@@ -142,6 +162,8 @@ class ProctorConfig {
     this.look = const ProctorLook(),
     this.audio = const ProctorAudio(),
     this.evidence = const ProctorEvidence(),
+    this.capture = CaptureFacts.unknown,
+    this.companion,
     this.warnEach = false,
     this.pulseSeconds = ProctorRates.pulseSeconds,
     this.awaySince,
@@ -164,6 +186,12 @@ class ProctorConfig {
   final ProctorLook look;
   final ProctorAudio audio;
   final ProctorEvidence evidence;
+
+  /// What the sitting keeps (`capture`); [CaptureFacts.unknown] from an older engine.
+  final CaptureFacts capture;
+
+  /// The companion options; null from an older engine (so the start never sends `companion_link_id`).
+  final ProctorCompanionOptions? companion;
 
   /// Every counted event under its limit comes back as a warn action with `count` / `max`.
   final bool warnEach;
@@ -193,6 +221,8 @@ class ProctorConfig {
       look: ProctorLook.fromJson(m['look']),
       audio: ProctorAudio.fromJson(m['audio']),
       evidence: ProctorEvidence.fromJson(m['evidence']),
+      capture: CaptureFacts.fromJson(m['capture']),
+      companion: m['companion'] is Map ? ProctorCompanionOptions.fromJson(m['companion']) : null,
       warnEach: _bool(m['warn_each']),
       pulseSeconds: pulse < 1 ? ProctorRates.pulseSeconds : pulse,
       awaySince: parseEngineUtc(m['away_since']),
@@ -223,7 +253,15 @@ class ProctorConfig {
 
 /// `proctoring_brief` of a `GET /student/exams` item: what the sitting will need, before it starts.
 class ProctorBrief {
-  const ProctorBrief({this.deviceCheck = false, this.camera = false, this.mic = false, this.fullscreen = false});
+  const ProctorBrief({
+    this.deviceCheck = false,
+    this.camera = false,
+    this.mic = false,
+    this.fullscreen = false,
+    this.companion = false,
+    this.handoff = false,
+    this.companionKnown = false,
+  });
 
   static const none = ProctorBrief();
 
@@ -231,6 +269,11 @@ class ProctorBrief {
   final bool camera;
   final bool mic;
   final bool fullscreen;
+
+  /// The exam lets the phone be the camera / take the exam; [companionKnown]: the engine reported it at all.
+  final bool companion;
+  final bool handoff;
+  final bool companionKnown;
 
   /// Reads `item['proctoring_brief']`; missing (an older engine) is [none].
   factory ProctorBrief.fromJson(dynamic json) {
@@ -241,6 +284,9 @@ class ProctorBrief {
       camera: _bool(m['camera']),
       mic: _bool(m['mic']),
       fullscreen: _bool(m['fullscreen']),
+      companion: _bool(m['companion']),
+      handoff: _bool(m['handoff']),
+      companionKnown: m.containsKey('companion'),
     );
   }
 

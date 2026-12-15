@@ -3,6 +3,11 @@
 // The person's side of a companion phone (D-520): asks for the phone, watches it arrive and leave in the LiveKit
 // room, and hands this device's microphone, camera and sound over and back (`CompanionHandover`). RoomPage owns one and
 // feeds it the room's events; the sheet (companion_sheet.dart) and the bar read it.
+//
+// v2 (plan §4.4, CONTRACT §1): a guest phone that scanned the code waits for this device to pick the matching number
+// (`approve`); a phone that drops is `lost`, NOT ended: this device keeps the handover (its own mic and camera stay
+// off) for 20 s while the phone reconnects, then takes them back (`CompanionDropKeeper`), and hands them over again
+// when the phone returns. The two devices ping each other on the data topic (`CompanionHealth`): `linkLevel`.
 library;
 
 import 'dart:async';
@@ -18,7 +23,12 @@ import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/live/live_room.dart' show LiveRoomRef;
 import 'package:flutter_education_app/features/live/companion/companion_core.dart';
+import 'package:flutter_education_app/features/live/companion/companion_health.dart';
 import 'package:flutter_education_app/features/live/companion/companion_platform.dart' as platform;
+import 'package:flutter_education_app/features/live/companion/companion_words.dart';
+
+// The one bilingual table of the server's codes lives in companion_words.dart; older imports of this file keep working.
+export 'package:flutter_education_app/features/live/companion/companion_words.dart' show companionErrorText;
 
 /// What RoomPage lends the link: this device's mic and camera, and the way to say something on screen.
 abstract class CompanionHost {
@@ -29,7 +39,83 @@ abstract class CompanionHost {
   void companionNotice(String text, {bool error = false});
 }
 
-enum CompanionStage { idle, ringing, connecting, active }
+/// `ringing` covers pending and scanned (the request's status tells which); `connecting` is approved / accepted;
+/// `lost` is a phone that dropped and may come back.
+enum CompanionStage { idle, ringing, connecting, active, lost }
+
+/// [r] with some fields changed (the server's event carries only a few).
+CompanionRequest companionRequestWith(CompanionRequest r,
+        {CompanionStatus? status, Set<CompanionSource>? sources, String? phoneLabel, List<String>? choices}) =>
+    CompanionRequest(
+      id: r.id,
+      status: status ?? r.status,
+      kind: r.kind,
+      refId: r.refId,
+      sources: sources ?? r.sources,
+      title: r.title,
+      originLabel: r.originLabel,
+      expiresIn: r.expiresIn,
+      reason: r.reason,
+      primaryIdentity: r.primaryIdentity,
+      secret: r.secret,
+      pushed: r.pushed,
+      context: r.context,
+      mode: r.mode,
+      phoneLabel: phoneLabel ?? r.phoneLabel,
+      joinMethod: r.joinMethod,
+      choices: choices ?? r.choices,
+      drops: r.drops,
+      code: r.code,
+    );
+
+/// The handover through a drop (plan §4.4), pure so the 20 s rule is testable: while the phone is present the handover
+/// follows what it provides; a drop changes nothing on this device; past [CompanionTimings.meetingGiveBack] the devices
+/// come back once; the phone's return hands them over again (the next [present]).
+class CompanionDropKeeper {
+  CompanionDropKeeper({CompanionHandover? handover}) : handover = handover ?? CompanionHandover();
+
+  final CompanionHandover handover;
+  DateTime? _lostAt;
+  bool _gaveBack = false;
+
+  bool get isLost => _lostAt != null;
+
+  /// The devices already came back during this drop.
+  bool get gaveBack => _gaveBack;
+
+  Duration lostFor(DateTime now) => _lostAt == null ? Duration.zero : now.difference(_lostAt!);
+
+  /// The phone is in the room (or nothing runs): the handover follows it.
+  CompanionActions present({
+    required bool phoneHasMic,
+    required bool phoneHasCam,
+    required bool phoneSpeaker,
+    required bool webMicOn,
+    required bool webCamOn,
+  }) {
+    _lostAt = null;
+    _gaveBack = false;
+    return handover.sync(
+        phoneHasMic: phoneHasMic, phoneHasCam: phoneHasCam, phoneSpeaker: phoneSpeaker, webMicOn: webMicOn, webCamOn: webCamOn);
+  }
+
+  /// The phone dropped: nothing changes on this device yet.
+  void lost(DateTime now) => _lostAt ??= now;
+
+  /// While lost: the give-back, once, when it is due; null otherwise.
+  CompanionActions? tick(DateTime now) {
+    if (_lostAt == null || _gaveBack || !companionGiveBackDue(lostFor(now))) return null;
+    _gaveBack = true;
+    return handover.release();
+  }
+
+  /// The link ended: everything comes back now.
+  CompanionActions end() {
+    _lostAt = null;
+    _gaveBack = false;
+    return handover.release();
+  }
+}
 
 class CompanionLink extends ChangeNotifier {
   CompanionLink({required this.room, required this.ref, required this.host, CompanionApi? api})
@@ -45,8 +131,26 @@ class CompanionLink extends ChangeNotifier {
   Set<CompanionSource> wanted = const {CompanionSource.camera};
   String? error;
 
-  /// The QR link's secret of the running request.
+  /// The QR link's secret and 6-digit code of the running request (only the ask's answer carries them).
   String? secret;
+  String? code;
+
+  /// When the running code dies (from `expires_in`); the sheet counts down to it and asks for a fresh one by itself.
+  DateTime? codeExpiresAt;
+
+  /// Why the last link ended (the server's reason), until the next ask; the sheet words it.
+  String? endReason;
+
+  /// The phone is lost and this device already took its mic and camera back.
+  bool get gaveBack => _keeper.gaveBack;
+
+  /// How well the two devices hear each other while the phone is in. A phone page that never answers a ping (an
+  /// older one) reads as good: only a phone that answered once can go weak.
+  CompanionLinkLevel get linkLevel {
+    if (stage == CompanionStage.lost) return CompanionLinkLevel.lost;
+    if (stage != CompanionStage.active || !_heardPong) return CompanionLinkLevel.good;
+    return _health.level;
+  }
   bool noPhoneToPush = false;
   bool busy = false;
 
@@ -55,7 +159,20 @@ class CompanionLink extends ChangeNotifier {
   EventsListener<RoomEvent>? _listener;
   StreamSubscription<LiveEvent>? _events;
   EventOrPoll? _wait;
-  final CompanionHandover _handover = CompanionHandover();
+  final CompanionDropKeeper _keeper = CompanionDropKeeper();
+  final CompanionHealth _health = CompanionHealth();
+  bool _heardPong = false;
+  Timer? _pingTimer;
+  Timer? _giveBackTimer;
+
+  /// The rotating code (CONTRACT §2): when the person asked (the 15-minute clock), the timer at the code's end, and a
+  /// renewal in flight.
+  DateTime? _waitSince;
+  Timer? _expiry;
+  bool _renewing = false;
+
+  /// The clock; tests may replace it.
+  DateTime Function() now = DateTime.now;
 
   String? get _myIdentity => room.localParticipant?.identity;
 
@@ -100,7 +217,10 @@ class CompanionLink extends ChangeNotifier {
         _applyPlayback();
       })
       ..on<TrackMutedEvent>((e) => _changed(e.participant))
-      ..on<TrackUnmutedEvent>((e) => _changed(e.participant));
+      ..on<TrackUnmutedEvent>((e) => _changed(e.participant))
+      ..on<DataReceivedEvent>(_onData)
+      ..on<RoomReconnectingEvent>((_) => _mediaReconnecting(true))
+      ..on<RoomReconnectedEvent>((_) => _mediaReconnecting(false));
     _events = LiveEvents.instance.listen({LiveEvents.liveCompanionState}, _onServerEvent);
     unawaited(_restore());
   }
@@ -111,6 +231,9 @@ class CompanionLink extends ChangeNotifier {
     unawaited(_listener?.dispose());
     _events?.cancel();
     _wait?.stop();
+    _pingTimer?.cancel();
+    _giveBackTimer?.cancel();
+    _expiry?.cancel();
     super.dispose();
   }
 
@@ -125,8 +248,13 @@ class CompanionLink extends ChangeNotifier {
       if (r == null || _disposed) return;
       request = r;
       wanted = r.sources.isEmpty ? wanted : r.sources;
-      stage = r.pending ? CompanionStage.ringing : CompanionStage.connecting;
-      if (r.pending) _startWait();
+      final waiting = r.pending || r.scanned;
+      stage = waiting
+          ? CompanionStage.ringing
+          : (phoneConnected ? CompanionStage.active : CompanionStage.connecting);
+      if (waiting) _waitSince ??= now(); // a reload: the 15 minutes count from here
+      if (waiting || r.status == CompanionStatus.approved) _startWait();
+      if (stage == CompanionStage.active) _startPings();
       _sync();
     } catch (e) {
       log('[LIVE] companion restore: $e');
@@ -141,91 +269,191 @@ class CompanionLink extends ChangeNotifier {
   void _onParticipant(RemoteParticipant p) {
     if (p.identity != companionIdentityFor(_myIdentity ?? '')) return;
     _stopWait();
+    final wasLost = stage == CompanionStage.lost;
     stage = CompanionStage.active;
     error = null;
+    endReason = null;
+    _giveBackTimer?.cancel();
+    _startPings();
     _sync();
     _applyPlayback();
     _notify();
-    host.companionNotice(t('هاتفك متصل', 'Your phone is connected'));
+    host.companionNotice(wasLost ? t('عاد هاتفك', 'Your phone is back') : t('هاتفك متصل', 'Your phone is connected'));
   }
 
-  /// The phone left the room. A phone that was active and left on its own (battery, network, killed) is a drop: this
-  /// device takes everything back and says so. Ended by the person, or by the room, says less.
+  /// The phone left the room. Ended by the person: everything comes back. On its own (battery, network, killed): a
+  /// drop, `lost` — the handover stays for 20 s while the phone reconnects (the server keeps the row `lost`).
   void _onParticipantGone(RemoteParticipant p) {
     if (p.identity != companionIdentityFor(_myIdentity ?? '')) return;
-    final wasActive = stage == CompanionStage.active || stage == CompanionStage.connecting;
+    _stopPings();
+    final wasActive = stage == CompanionStage.active;
     final endedOnPurpose = _endedByPerson;
     _endedByPerson = false;
-    final id = request?.id;
-    _clearRun();
-    _sync();
-    if (wasActive && !endedOnPurpose) {
-      host.companionNotice(
-          t('انقطع هاتفك. عاد الميكروفون والكاميرا إلى هذا الجهاز.',
-              'Your phone disconnected. This device is back on its own microphone and camera.'),
-          error: true);
-      if (id != null) unawaited(_api.end(id, reason: 'phone_left').then((_) {}, onError: (_) {}));
+    if (wasActive && !endedOnPurpose && request != null) {
+      _enterLost();
+      return;
     }
+    _finishRun();
+  }
+
+  /// The phone dropped: say so, keep the handover, start the give-back clock.
+  void _enterLost() {
+    stage = CompanionStage.lost;
+    _keeper.lost(now());
+    _giveBackTimer?.cancel();
+    final left = CompanionTimings.meetingGiveBack - _keeper.lostFor(now());
+    _giveBackTimer = Timer((left.isNegative ? Duration.zero : left) + const Duration(milliseconds: 500), _giveBackDue);
+    _notify();
+    host.companionNotice(
+        t('انقطع اتصال هاتفك. نحاول إعادته، ويبقى الميكروفون والكاميرا عليه ٢٠ ثانية.',
+            'Your phone lost its connection. We are bringing it back; it keeps the microphone and camera for 20 s.'),
+        error: true);
+  }
+
+  void _giveBackDue() {
+    if (_disposed) return;
+    final a = _keeper.tick(now());
+    if (a == null) return;
+    _apply(a);
+    host.companionNotice(t('عاد الميكروفون والكاميرا إلى هذا الجهاز حتى يعود هاتفك.',
+        'This device is back on its own microphone and camera until your phone returns.'));
+    _notify();
+  }
+
+  /// The run is over: everything comes back, the view goes idle.
+  void _finishRun({String? reason}) {
+    _giveBackTimer?.cancel();
+    _stopPings();
+    _apply(_keeper.end());
+    _clearRun();
+    if (reason != null) endReason = reason;
+    _notify();
   }
 
   void _clearRun() {
     _stopWait();
+    _expiry?.cancel();
     request = null;
     secret = null;
+    code = null;
+    codeExpiresAt = null;
     noPhoneToPush = false;
     stage = CompanionStage.idle;
     _notify();
+  }
+
+  // ── health: the device-to-device pings (plan §4.4) ──────────────────────────────────────────────────────
+
+  void _startPings() {
+    _pingTimer?.cancel();
+    _health.reset();
+    _heardPong = false;
+    _pingTimer = Timer.periodic(CompanionTimings.pingEvery, (_) => _ping());
+  }
+
+  void _stopPings() {
+    _pingTimer?.cancel();
+    _pingTimer = null;
+  }
+
+  void _ping() {
+    if (_disposed || stage != CompanionStage.active) return;
+    final before = linkLevel;
+    _sendBytes(companionPingPacket(_health.nextPing()), reliable: false);
+    if (linkLevel != before) _notify();
+  }
+
+  void _mediaReconnecting(bool v) {
+    _health.mediaReconnecting(v);
+    _notify();
+  }
+
+  void _onData(DataReceivedEvent e) {
+    final from = e.participant;
+    if (e.topic != kCompanionTopic || from == null || from.identity != phone?.identity) return;
+    final m = companionFromPacket(e.data);
+    final ping = companionBeatNumber(m, 'ping');
+    if (ping != null) {
+      _sendBytes(companionPongPacket(ping), reliable: false);
+      return;
+    }
+    final pong = companionBeatNumber(m, 'pong');
+    if (pong != null) {
+      final before = linkLevel;
+      _heardPong = true;
+      _health.pong(pong);
+      if (linkLevel != before) _notify();
+    }
   }
 
   void _onServerEvent(LiveEvent e) {
     final r = request;
     if (r == null || '${e.data['id']}' != '${r.id}') return;
     final status = CompanionStatus.parse(e.data['status']);
-    if (status == CompanionStatus.active) {
-      final sources = CompanionSource.parseAll(e.data['sources']);
-      if (sources.isNotEmpty) request = _withSources(r, sources);
-      if (stage == CompanionStage.ringing) stage = CompanionStage.connecting;
-      _sync();
-      _notify();
-    } else if (status != CompanionStatus.pending && status != CompanionStatus.none) {
-      _serverEnded(status, '${e.data['reason'] ?? ''}');
+    final sources = CompanionSource.parseAll(e.data['sources']);
+    final label = '${e.data['phone_label'] ?? ''}'.trim();
+    final choices = e.data['choices'];
+    switch (status) {
+      case CompanionStatus.scanned:
+        request = companionRequestWith(r,
+            status: status,
+            phoneLabel: label.isEmpty ? null : label,
+            choices: choices is List ? [for (final c in choices) '$c'] : null);
+        _notify();
+      case CompanionStatus.approved || CompanionStatus.active:
+        request = companionRequestWith(r, status: status, sources: sources.isEmpty ? null : sources);
+        if (stage == CompanionStage.ringing) stage = CompanionStage.connecting;
+        _sync();
+        _notify();
+      case CompanionStatus.lost:
+        request = companionRequestWith(r, status: status);
+        if (stage == CompanionStage.active && !phoneConnected) {
+          _stopPings();
+          _enterLost();
+        } else {
+          _health.serverSaysLost(true);
+          _notify();
+        }
+      case CompanionStatus.declined || CompanionStatus.expired || CompanionStatus.ended:
+        _serverEnded(status, '${e.data['reason'] ?? ''}');
+      case CompanionStatus.pending || CompanionStatus.none:
+        break;
     }
   }
 
-  CompanionRequest _withSources(CompanionRequest r, Set<CompanionSource> s) => CompanionRequest(
-      id: r.id,
-      status: r.status,
-      kind: r.kind,
-      refId: r.refId,
-      sources: s,
-      title: r.title,
-      originLabel: r.originLabel,
-      expiresIn: r.expiresIn,
-      primaryIdentity: r.primaryIdentity);
-
   void _serverEnded(CompanionStatus status, String reason) {
     final wasRinging = stage == CompanionStage.ringing || stage == CompanionStage.connecting;
-    if (!wasRinging) return; // an active phone reports its own leaving through the room
+    final running = stage == CompanionStage.active || stage == CompanionStage.lost;
+    final onPurpose = _endedByPerson;
+    if (running) {
+      // The row ended while the phone was in (or lost): everything comes back now.
+      _endedByPerson = false;
+      _finishRun(reason: reason.isEmpty ? 'ended' : reason);
+      if (!onPurpose && reason != 'web' && reason != 'user') {
+        host.companionNotice(
+            '${companionEndReasonText(reason)}. ${t('عاد الميكروفون والكاميرا إلى هذا الجهاز.', 'This device is back on its own microphone and camera.')}',
+            error: true);
+      }
+      return;
+    }
+    if (!wasRinging) return;
+    if (companionShouldRenew(before: request?.status, now: status, waited: _waited, closed: onPurpose)) {
+      unawaited(_renew());
+      return;
+    }
     _clearRun();
     if (status == CompanionStatus.declined) {
       host.companionNotice(t('رفضت الطلب من هاتفك.', 'You declined on your phone.'));
     } else if (status == CompanionStatus.expired) {
-      error = t('لم يصل هاتفك في الوقت المحدد. أعد المحاولة أو امسح رمز الاستجابة.',
-          'Your phone did not answer in time. Try again or scan the QR code.');
+      endReason = 'expired'; // past the 15 minutes: the ended view with its "New code" button
+      _notify();
+    } else if (reason.isNotEmpty && reason != 'cancelled') {
+      endReason = reason; // a wrong number, a newer request: the sheet says why
       _notify();
     }
   }
 
-  void _sync() {
-    final me = room.localParticipant;
-    if (me == null || _disposed) return;
-    final actions = _handover.sync(
-      phoneHasMic: phoneIsMic,
-      phoneHasCam: phoneIsCamera,
-      phoneSpeaker: phoneIsSpeaker,
-      webMicOn: host.webMicOn,
-      webCamOn: host.webCamOn,
-    );
+  void _apply(CompanionActions actions) {
     if (actions.webMic != null) {
       unawaited(host.setWebMic(actions.webMic!).catchError((Object e) => log('[LIVE] companion mic: $e')));
     }
@@ -233,6 +461,20 @@ class CompanionLink extends ChangeNotifier {
       unawaited(host.setWebCam(actions.webCam!).catchError((Object e) => log('[LIVE] companion cam: $e')));
     }
     if (actions.roomAudioMuted != null) _applyPlayback();
+  }
+
+  void _sync() {
+    final me = room.localParticipant;
+    if (me == null || _disposed) return;
+    // A lost phone keeps the handover (its tracks are gone, the person's choice is not): the keeper's clock decides.
+    if (stage == CompanionStage.lost) return _notify();
+    _apply(_keeper.present(
+      phoneHasMic: phoneIsMic,
+      phoneHasCam: phoneIsCamera,
+      phoneSpeaker: phoneIsSpeaker,
+      webMicOn: host.webMicOn,
+      webCamOn: host.webCamOn,
+    ));
     _notify();
   }
 
@@ -261,7 +503,11 @@ class CompanionLink extends ChangeNotifier {
     try {
       await fn();
     } on ApiException catch (e) {
-      error = (e.code != null ? companionErrorText(e.code!) : null) ?? e.message;
+      error = companionErrorText(e.code) ?? e.message;
+      if (e.code == 'match_wrong') {
+        _clearRun();
+        endReason = 'mismatch';
+      }
     } catch (e) {
       error = t('تعذّر ذلك. حاول مرة أخرى.', 'That did not work. Try again.');
       log('[LIVE] companion: $e');
@@ -276,15 +522,94 @@ class CompanionLink extends ChangeNotifier {
     _notify();
   }
 
-  /// Ring the phone with [wanted].
-  Future<void> ask() => _call(() async {
-        final r = await _api.ask(ref, wanted, originLabel: platform.companionOriginLabel());
-        request = r;
-        secret = r.secret;
-        noPhoneToPush = !r.pushed;
-        stage = CompanionStage.ringing;
-        _startWait();
+  /// Ring the phone with [wanted]. The person asked: the 15 minutes of quiet renewal start again.
+  Future<void> ask() {
+    _waitSince = now();
+    return _call(_askNow);
+  }
+
+  Future<void> _askNow() async {
+    final r = await _api.ask(ref, wanted, originLabel: platform.companionOriginLabel());
+    if (_disposed) return;
+    request = r;
+    secret = r.secret;
+    code = r.code;
+    codeExpiresAt = companionCodeExpiresAt(r, now());
+    endReason = null;
+    noPhoneToPush = !r.pushed;
+    stage = CompanionStage.ringing;
+    _startWait();
+    _armExpiry();
+  }
+
+  Duration get _waited => _waitSince == null ? Duration.zero : now().difference(_waitSince!);
+
+  /// The code ran out while nobody had paired: a new QR and code with no tap, the sheet keeps waiting. A failure
+  /// shows the ended view with its "New code" button.
+  Future<void> _renew() async {
+    if (_renewing || _disposed) return;
+    _renewing = true;
+    try {
+      await _askNow();
+      error = null;
+    } on ApiException catch (e) {
+      _clearRun();
+      endReason = 'expired';
+      error = companionErrorText(e.code) ?? e.message;
+    } catch (e) {
+      log('[LIVE] companion renew: $e');
+      _clearRun();
+      endReason = 'expired';
+    } finally {
+      _renewing = false;
+      _notify();
+    }
+  }
+
+  /// A check right after the code's end: the server's answer decides; a code still `pending` past its end is dead by
+  /// the contract (120 s) and is replaced anyway.
+  void _armExpiry() {
+    _expiry?.cancel();
+    final at = codeExpiresAt;
+    if (at == null) return;
+    var wait = at.difference(now()) + kCompanionExpiryGrace;
+    if (wait.isNegative) wait = Duration.zero;
+    _expiry = Timer(wait, () async {
+      if (_disposed || stage != CompanionStage.ringing) return;
+      final id = request?.id;
+      try {
+        await _poll();
+      } catch (e) {
+        log('[LIVE] companion expiry poll: $e');
+      }
+      final r = request;
+      if (r != null && r.id == id && r.pending && stage == CompanionStage.ringing && !_renewing &&
+          companionShouldRenew(before: r.status, now: null, waited: _waited)) {
+        await _renew();
+      }
+    });
+  }
+
+  /// Tests: one poll round, as the slow poll would run it.
+  @visibleForTesting
+  Future<void> refresh() => _poll();
+
+  /// The person tapped the number their (guest) phone shows; a wrong one ends the link (409 `match_wrong`).
+  Future<void> approve(String match) => _call(() async {
+        final r = request;
+        if (r == null) return;
+        final updated = await _api.approve(r.id, match);
+        if (request?.id != r.id) return;
+        request = companionRequestWith(r, status: updated.status == CompanionStatus.none ? CompanionStatus.approved : updated.status);
+        if (stage == CompanionStage.ringing) stage = CompanionStage.connecting;
       });
+
+  /// The sheet closed on an ended link: the next open starts from the chooser.
+  void clearEnded() {
+    if (endReason == null) return;
+    endReason = null;
+    _notify();
+  }
 
   void _startWait() {
     _stopWait();
@@ -305,17 +630,27 @@ class CompanionLink extends ChangeNotifier {
   Future<void> _poll() async {
     final r = await _api.current(ref);
     if (_disposed) return;
+    final waiting = stage == CompanionStage.ringing || stage == CompanionStage.connecting;
     if (r == null) {
-      // No pending or active row: the server ended it (expired, declined, cancelled) and the event was lost.
-      if (stage == CompanionStage.ringing) {
+      // No pending or active row: the server ended it (expired, declined, cancelled) and the event was lost. A code
+      // nobody used is replaced quietly.
+      if (waiting) {
+        if (!_renewing && companionShouldRenew(before: request?.status, now: null, waited: _waited)) {
+          await _renew();
+          return;
+        }
         _clearRun();
-        error = t('انتهى الطلب.', 'The request ended.');
+        endReason = 'expired';
         _notify();
       }
       return;
     }
-    request = _withSources(r, r.sources);
-    if (r.active && stage == CompanionStage.ringing) stage = CompanionStage.connecting;
+    if (waiting && r.isFinal && r.id == request?.id) {
+      _serverEnded(r.status, r.reason ?? '');
+      return;
+    }
+    request = r;
+    if ((r.active || r.status == CompanionStatus.approved) && stage == CompanionStage.ringing) stage = CompanionStage.connecting;
     _notify();
   }
 
@@ -333,6 +668,10 @@ class CompanionLink extends ChangeNotifier {
         _endedByPerson = true;
         _send({'t': 'bye'});
         await _api.end(id, reason: 'web');
+        if (stage != CompanionStage.idle && !phoneConnected) {
+          _endedByPerson = false;
+          _finishRun(); // a lost phone sends no leave of its own
+        }
       });
 
   /// Change what the running phone provides. The server's rights change first, then the phone is told.
@@ -341,7 +680,7 @@ class CompanionLink extends ChangeNotifier {
         wanted = s;
         if (r == null) return;
         final updated = await _api.setSources(r.id, s);
-        request = _withSources(updated, updated.sources);
+        request = updated;
         _send({
           't': 'sources',
           'sources': [for (final x in updated.sources) x.wire]
@@ -349,12 +688,14 @@ class CompanionLink extends ChangeNotifier {
         _sync();
       });
 
-  void _send(Map<String, Object?> m) {
+  void _send(Map<String, Object?> m) => _sendBytes(companionPacket(m));
+
+  void _sendBytes(List<int> bytes, {bool reliable = true}) {
     final me = room.localParticipant;
     final to = phone?.identity;
     if (me == null || to == null) return;
     unawaited(me
-        .publishData(companionPacket(m), reliable: true, destinationIdentities: [to], topic: kCompanionTopic)
+        .publishData(bytes, reliable: reliable, destinationIdentities: [to], topic: kCompanionTopic)
         .catchError((Object e) => log('[LIVE] companion send: $e')));
   }
 
@@ -372,17 +713,3 @@ class CompanionLink extends ChangeNotifier {
     }
   }
 }
-
-/// Bilingual text for the server's codes.
-String? companionErrorText(String code) => switch (code) {
-      'not_in_room' => t('انضم إلى الجلسة أولًا.', 'Join the session first.'),
-      'same_device' => t('افتح الطلب من هاتفك، لا من هذا الجهاز.', 'Open this on your phone, not on this device.'),
-      'companion_expired' => t('انتهت مهلة الطلب.', 'The request expired.'),
-      'companion_not_pending' => t('تمت الإجابة على هذا الطلب.', 'This request was already answered.'),
-      'participant_removed' => t('أزالك المضيف من هذه الغرفة.', 'The host removed you from this room.'),
-      'source_not_allowed' => t('المضيف لم يسمح بهذا الجهاز الآن.', 'The host has not allowed this device right now.'),
-      'not_your_request' => t('هذا الطلب ليس لحسابك.', 'This request is not for your account.'),
-      'feature_disabled' => t('هذه الميزة متوقفة حاليًا.', 'This feature is switched off right now.'),
-      'live_not_started' => t('انتهت هذه الجلسة.', 'This session has ended.'),
-      _ => null,
-    };

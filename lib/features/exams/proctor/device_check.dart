@@ -9,9 +9,16 @@
 // face, "look at the screen" -> the neutral pose (calibration) -> the start photo when the exam takes photos. A
 // device whose face check cannot run (phones today, a model that did not load) is told so honestly and is NOT
 // held back: the sitting sends `proctoring_unavailable` and the teacher sees it.
+//
+// The phone (COMPANION plan §3.1, §3.2): on a computer, a camera or microphone that cannot work here (none, an
+// insecure page, or in use / blocked twice) offers the phone instead. Once the phone is the camera / microphone the
+// step passes on the phone's picture / sound, and "start" also waits for a good link to it (round trip under 800 ms).
 import 'dart:typed_data';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/exams/proctor/companion/companion_camera.dart' show CompanionFeed;
+import 'package:flutter_education_app/features/exams/proctor/companion/exam_companion.dart' show engineHasCompanion;
+import 'package:flutter_education_app/features/exams/proctor/companion/exam_companion_link.dart' show PhoneLinkHealth;
 import 'package:flutter_education_app/features/exams/proctor/face/face_logic.dart' show FaceCalibration;
 import 'package:flutter_education_app/features/exams/proctor/proctor_api.dart' show DeviceCheckToken;
 import 'package:flutter_education_app/features/exams/proctor/proctor_camera.dart';
@@ -95,6 +102,50 @@ bool problemNeedsSettings(DeviceProblem p) => p == DeviceProblem.cameraBlocked |
 /// A problem trying again cannot fix on this device.
 bool problemIsFinal(DeviceProblem p) => p == DeviceProblem.cameraNone || p == DeviceProblem.cameraInsecure || p == DeviceProblem.micNone;
 
+// ── the phone instead (choice B) ──────────────────────────────────────────────────────────────────────────────────
+
+/// The kill switch of the phone in the exam hall.
+const String kExamCompanionFeatureKey = 'exam.proctor.companion';
+
+/// Offer the phone at all: a computer (never a phone), an engine that knows the companion, an exam that allows it and
+/// the switch on.
+bool phoneOfferedFor(ProctorBrief brief, {required bool onPhone, List<String> disabled = const []}) =>
+    !onPhone && engineHasCompanion(brief: brief) && brief.companion && !disabled.contains(kExamCompanionFeatureKey);
+
+/// Tries of the same sensor that end in a problem the phone can stand in for after the second time.
+const int kPhoneOfferAfterTries = 2;
+
+bool _cameraWantsPhone(DeviceCheckState s) {
+  if (!s.needs.camera || s.camera != StepStatus.failed) return false;
+  final p = s.cameraProblem;
+  if (s.cameraViaPhone) return p == DeviceProblem.cameraEnded;
+  if (p == DeviceProblem.cameraNone || p == DeviceProblem.cameraInsecure) return true;
+  return (p == DeviceProblem.cameraInUse || p == DeviceProblem.cameraBlocked) && s.cameraTries >= kPhoneOfferAfterTries;
+}
+
+bool _micWantsPhone(DeviceCheckState s) {
+  if (!s.needs.mic || s.mic != StepStatus.failed) return false;
+  final p = s.micProblem;
+  if (s.micViaPhone) return p == DeviceProblem.micFailed;
+  // Missing, refused ("not allowed") or blocked: this computer will not give a microphone without a trip to the
+  // settings, so the phone is offered at once (plan §3.1).
+  if (p == DeviceProblem.micNone || p == DeviceProblem.micDenied || p == DeviceProblem.micBlocked) return true;
+  return p == DeviceProblem.micFailed && s.micTries >= kPhoneOfferAfterTries;
+}
+
+/// What one tap on the choice card asks the phone for: what [phoneChoiceFor] offers, plus the other sensor when it
+/// failed here too (camera and microphone when both fail), never a sensor that works or is still being checked.
+(bool, bool) phoneSourcesFor(DeviceCheckState s) {
+  final (cam, mic) = phoneChoiceFor(s);
+  if (!cam && !mic) return (false, false);
+  final camFailed = s.needs.camera && s.camera == StepStatus.failed && !s.cameraViaPhone;
+  final micFailed = s.needs.mic && s.mic == StepStatus.failed && !s.micViaPhone;
+  return (cam || camFailed, mic || micFailed);
+}
+
+/// Which sensors the choice card offers the phone for; (false, false) hides it.
+(bool, bool) phoneChoiceFor(DeviceCheckState s) => (_cameraWantsPhone(s), _micWantsPhone(s));
+
 /// The microphone step: the level must stay above [floorDb] for [holdMs] in total while the student reads the
 /// sentence. Latched: once passed it stays passed.
 class MicHold {
@@ -157,7 +208,16 @@ bool facePasses(FaceCheck f) => f == FaceCheck.ready || f == FaceCheck.unavailab
 /// What the device check hands back: the server's token (the old return shape, so every caller keeps working) plus
 /// the neutral pose for the sitting's looking-away rule and the start photo (JPEG) to upload once the attempt exists.
 class DeviceCheckPass extends DeviceCheckToken {
-  DeviceCheckPass(super.token, {required super.expiresIn, super.receivedAt, this.calibration, this.startPhoto, this.faceUnavailable = false});
+  DeviceCheckPass(super.token,
+      {required super.expiresIn,
+      super.receivedAt,
+      this.calibration,
+      this.startPhoto,
+      this.faceUnavailable = false,
+      this.companion,
+      this.companionLinkId,
+      this.cameraViaCompanion = false,
+      this.micViaCompanion = false});
 
   /// Null: no face check ran (or it was not available).
   final FaceCalibration? calibration;
@@ -167,6 +227,15 @@ class DeviceCheckPass extends DeviceCheckToken {
 
   /// The device cannot check faces (the sitting will say `proctoring_unavailable` itself).
   final bool faceUnavailable;
+
+  /// The phone's link, still open (an `ExamCompanionSession`): the sitting builds its camera / microphone on it,
+  /// sends [companionLinkId] at the start and ends it when the sitting ends. Null: this device's own sensors.
+  final CompanionFeed? companion;
+  final int? companionLinkId;
+  final bool cameraViaCompanion;
+  final bool micViaCompanion;
+
+  bool get viaCompanion => companion != null && companionLinkId != null && (cameraViaCompanion || micViaCompanion);
 }
 
 /// The whole check as plain values (what the body draws and what "start" reads).
@@ -185,6 +254,12 @@ class DeviceCheckState {
     this.serverMissing = const [],
     this.face = FaceCheck.loading,
     this.faces,
+    this.cameraTries = 0,
+    this.micTries = 0,
+    this.cameraViaPhone = false,
+    this.micViaPhone = false,
+    this.phoneLink = PhoneLinkHealth.waiting,
+    this.phoneRttMs,
   });
 
   final DeviceNeeds needs;
@@ -205,6 +280,19 @@ class DeviceCheckState {
   final FaceCheck face;
   final int? faces;
 
+  /// How many times this device's camera / microphone failed (the choice card waits for the second in-use / blocked).
+  final int cameraTries, micTries;
+
+  /// The phone is the camera / microphone, and how its link stands.
+  final bool cameraViaPhone, micViaPhone;
+  final PhoneLinkHealth phoneLink;
+  final int? phoneRttMs;
+
+  bool get usesPhone => cameraViaPhone || micViaPhone;
+
+  /// The phone's link lets "start" on (nothing to wait for when the phone is not used).
+  bool get phoneReady => !usesPhone || phoneLink == PhoneLinkHealth.good;
+
   DeviceCheckState copyWith({
     StepStatus? camera,
     StepStatus? mic,
@@ -218,6 +306,12 @@ class DeviceCheckState {
     List<String>? serverMissing,
     FaceCheck? face,
     Object? faces = _keep,
+    int? cameraTries,
+    int? micTries,
+    bool? cameraViaPhone,
+    bool? micViaPhone,
+    PhoneLinkHealth? phoneLink,
+    Object? phoneRttMs = _keep,
   }) =>
       DeviceCheckState(
         needs: needs,
@@ -233,6 +327,12 @@ class DeviceCheckState {
         serverMissing: serverMissing ?? this.serverMissing,
         face: face ?? this.face,
         faces: identical(faces, _keep) ? this.faces : faces as int?,
+        cameraTries: cameraTries ?? this.cameraTries,
+        micTries: micTries ?? this.micTries,
+        cameraViaPhone: cameraViaPhone ?? this.cameraViaPhone,
+        micViaPhone: micViaPhone ?? this.micViaPhone,
+        phoneLink: phoneLink ?? this.phoneLink,
+        phoneRttMs: identical(phoneRttMs, _keep) ? this.phoneRttMs : phoneRttMs as int?,
       );
 
   static const Object _keep = Object();
@@ -270,7 +370,7 @@ class DeviceCheckState {
       if (s == DeviceStep.permissions) continue; // decided by the sensors themselves
       if (statusOf(s) != StepStatus.ok) return false;
     }
-    return faceDone;
+    return faceDone && phoneReady;
   }
 
   /// The face part passed, is not available here (never blocking), or is not asked.
@@ -374,6 +474,23 @@ const Map<String, (String, String)> kDeviceCheckWords = {
   'dc_face_unavailable': ('فحص الوجه غير متاح على هذا الجهاز؛ يستمر الاختبار ويُبلَّغ معلمك بذلك.',
       'Face checking is not available on this device; the exam continues and your teacher is told.'),
   'dc_face_photo': ('ستُحفظ صورة بداية واحدة يراها معلم الاختبار فقط.', 'One start photo is kept, seen only by the exam teacher.'),
+  // the phone instead (COMPANION K10)
+  'dc_use_phone_instead': ('استخدم هاتفك بدلًا من ذلك', 'Use your phone instead'),
+  'dc_phone_title': ('هاتفك', 'Your phone'),
+  'dc_phone_cam': ('الكاميرا: هاتفك', 'Camera: your phone'),
+  'dc_phone_mic': ('الميكروفون: هاتفك', 'Microphone: your phone'),
+  'dc_phone_place': ('ضع الهاتف بجوار الشاشة بحيث يظهر وجهك.', 'Stand the phone next to the screen so your face is in view.'),
+  'dc_phone_waiting': ('جارٍ التحقق من الاتصال بهاتفك…', 'Checking the connection to your phone…'),
+  'dc_phone_good': ('الاتصال بهاتفك جيد', 'The connection to your phone is good'),
+  'dc_phone_slow': ('الاتصال بهاتفك بطيء. قرّب الهاتف والجهاز من الراوتر أو استخدم شبكة أفضل.',
+      'The connection to your phone is slow. Move both closer to the router or use a better network.'),
+  'dc_phone_lost': ('جارٍ إعادة الاتصال بهاتفك… أبقِ صفحة الهاتف مفتوحة.', 'Reconnecting to your phone… Keep the page open on the phone.'),
+  'dc_phone_ended': ('انتهى ربط هاتفك. اربطه من جديد للمتابعة.', 'The link to your phone ended. Link it again to carry on.'),
+  'dc_phone_rtt': ('زمن الاستجابة', 'Round trip'),
+  'dc_phone_stop': ('إيقاف استخدام الهاتف', 'Stop using my phone'),
+  'dc_phone_another': ('اربط هاتفًا آخر', 'Link another phone'),
+  'dc_phone_not_connected': ('لم يعد هاتفك متصلًا بالاختبار. تأكد أن صفحة الهاتف مفتوحة ثم أعد المحاولة.',
+      'Your phone is no longer connected to the exam. Make sure the page is open on the phone, then try again.'),
 };
 
 String dcw(String key) {

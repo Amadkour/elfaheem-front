@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_education_app/features/exams/proctor/companion/companion_camera.dart';
 import 'package:flutter_education_app/features/exams/proctor/face/face_logic.dart';
 import 'package:flutter_education_app/features/exams/proctor/face/face_probe.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_camera.dart';
@@ -45,6 +46,28 @@ class _FakeCamera implements ProctorCamera {
   Future<void> dispose() async => disposed = true;
 
   void end() => onEnded?.call();
+}
+
+/// The phone's link as the camera sees it (companion K11).
+class _FakeFeed extends ChangeNotifier implements CompanionFeed {
+  CompanionFeedState _state = CompanionFeedState.live;
+  final Object _track = Object();
+
+  @override
+  CompanionFeedState get state => _state;
+  set state(CompanionFeedState v) {
+    _state = v;
+    notifyListeners();
+  }
+
+  @override
+  CompanionMedia? get video => _state == CompanionFeedState.live ? CompanionMedia(track: _track) : null;
+
+  @override
+  CompanionMedia? get audio => null;
+
+  @override
+  double get audioLevel => 0;
 }
 
 final _t0 = DateTime.utc(2026, 12, 15, 9);
@@ -224,5 +247,79 @@ void main() {
       ..add(FaceSample(faces: 2, at: _t0, yaw: 0, pitch: 0));
     expect(await f2, isNull);
     await two.close();
+  });
+  // ── companion K11: the phone as the camera ──
+
+  group('the phone as the camera', () {
+    late _FakeFeed feed;
+    late FakeFaceProbe probe;
+    late ProctorSession session;
+    late List<ProctorSessionEvent> events;
+    var i = 0;
+
+    Future<void> push(double seconds, {int faces = 1}) async {
+      for (var k = 0; k < (seconds * 2).round(); k++) {
+        probe.push(FaceSample(faces: faces, at: _t0.add(Duration(milliseconds: 500 * i++)), yaw: faces == 0 ? null : 0, pitch: faces == 0 ? null : 0));
+      }
+      await pumpEventQueue();
+    }
+
+    setUp(() async {
+      feed = _FakeFeed();
+      probe = FakeFaceProbe();
+      events = [];
+      final cfg = _config(photos: false);
+      session = ProctorSession(
+        config: cfg,
+        camera: CompanionProctorCamera(feed, backend: FakeCompanionFrameBackend()),
+        probe: probe,
+        sink: events.add,
+      );
+      await session.start();
+    });
+
+    tearDown(() async {
+      await session.stop();
+      session.dispose();
+    });
+
+    test('a soft loss pauses the face rules: no no_face, however long, and the state says reconnecting', () async {
+      expect(session.viaCompanion, isTrue);
+      expect(session.state.value.status, ProctorFaceStatus.running);
+      await push(1);
+      feed.state = CompanionFeedState.lost;
+      await pumpEventQueue();
+      expect(session.state.value.status, ProctorFaceStatus.reconnecting);
+      // a frozen or black picture while the phone is away
+      await push(10, faces: 0);
+      expect(events, isEmpty);
+      feed.state = CompanionFeedState.live;
+      await pumpEventQueue();
+      expect(session.state.value.status, ProctorFaceStatus.running);
+      // back: the rules start over (the pause never adds up), and still count a real absence afterwards
+      await push(1, faces: 0);
+      expect(events, isEmpty);
+      await push(4, faces: 0);
+      expect(events.map((e) => e.kind), contains(FaceEvent.noFace));
+    });
+
+    test('the link ending stops the rules with no camera_off: the server counts the phone itself', () async {
+      feed.state = CompanionFeedState.ended;
+      await pumpEventQueue();
+      await push(6, faces: 0);
+      expect(events, isEmpty);
+      expect(session.state.value.status, ProctorFaceStatus.cameraLost);
+    });
+  });
+
+  test('softLoss pauses the rules on a built-in camera too, and nothing is sent meanwhile', () async {
+    final r = _Rig();
+    await r.session.start();
+    expect(r.session.viaCompanion, isFalse);
+    r.session.softLoss(true);
+    await r.push(6, faces: 0);
+    expect(r.events, isEmpty);
+    r.session.softLoss(false);
+    expect(r.session.state.value.status, ProctorFaceStatus.running);
   });
 }

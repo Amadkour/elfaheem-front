@@ -43,6 +43,7 @@ import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/live/companion/companion_words.dart' show captureChipText;
 import 'package:flutter_education_app/features/live/live_rec_signal.dart' show LiveRemoteRecState;
 import 'package:flutter_education_app/features/live/live_time_limit.dart' show LiveLimitTone, LiveTimeLimit;
 
@@ -159,6 +160,17 @@ class LiveTopLimit {
   final VoidCallback? onUpgrade;
 }
 
+/// The always-visible capture chip (plan §3.6): «الكاميرا تعمل · الميكروفون يعمل» while a sensor of this person is on
+/// (on this device or their phone); [onTap] opens "What do we record?".
+class LiveTopCapture {
+  const LiveTopCapture({required this.camOn, required this.micOn, this.onTap});
+  final bool camOn;
+  final bool micOn;
+  final VoidCallback? onTap;
+
+  bool get shown => camOn || micOn;
+}
+
 /// The whiteboard's header, carried by the top row while a board fills the stage (D-108): the board draws no bar
 /// of its own, so the page and the recording share ONE line. A null callback hides that control.
 class LiveTopBoard {
@@ -231,7 +243,11 @@ class LiveTopRow extends StatelessWidget {
     this.onWaiting,
     this.classroom = false,
     this.title,
+    this.capture,
   });
+
+  /// The capture chip; null (or nothing on) hides it.
+  final LiveTopCapture? capture;
 
   /// Tea1Live's order, over the room's frame: live · recording (with its pause / stop beside it) · lock | the class's
   /// name · people · waiting. Everything the design does not draw (board options, Stop presenting, Full view,
@@ -381,6 +397,14 @@ class LiveTopRow extends StatelessWidget {
               _MenuEntry('live_room.top_more.locked', Icons.lock_rounded, t('الغرفة مقفلة', 'Room locked'),
                   onTap: onLocked, color: LivePalette.warning),
             ],
+          ),
+        if (capture != null && capture!.shown)
+          _Item(
+            'capture',
+            _CaptureChip(capture: capture!, compact: compact),
+            fallback: compact ? null : _CaptureChip(capture: capture!, compact: true),
+            foldAt: 40,
+            pinned: true,
           ),
         if (netLowered && !second)
           _Item(
@@ -1565,6 +1589,29 @@ class _NetChip extends StatelessWidget {
         ink: color,
         border: color.withValues(alpha: 0.55),
         tooltip: tip(recovering),
+      ),
+    );
+  }
+}
+
+class _CaptureChip extends StatelessWidget {
+  const _CaptureChip({required this.capture, required this.compact});
+  final LiveTopCapture capture;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = captureChipText(cam: capture.camOn, mic: capture.micOn);
+    return Semantics(
+      liveRegion: true,
+      child: _TopChip(
+        key: const ValueKey('live_room.capture'),
+        icon: capture.camOn ? Icons.videocam_rounded : Icons.mic_rounded,
+        label: compact ? null : text,
+        dense: compact,
+        ink: LivePalette.success,
+        tooltip: text,
+        onTap: capture.onTap,
       ),
     );
   }

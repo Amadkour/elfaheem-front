@@ -106,7 +106,10 @@ Map<String, Widget Function()> get _states => {
             ),
             onFocus: _noop,
             onMinimize: _noop,
+            capture: const LiveTopCapture(camOn: true, micOn: true, onTap: _noop),
           )),
+      'capture chip (K9): camera and mic on': () => _room(const LiveTopRow(
+            onInfo: _noop, liveFor: Duration(minutes: 3), capture: LiveTopCapture(camOn: true, micOn: true, onTap: _noop))),
       'full view (focused)': () => _room(LiveTopRow(
             onInfo: _noop,
             liveFor: const Duration(minutes: 12),
