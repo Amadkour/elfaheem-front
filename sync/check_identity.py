@@ -163,6 +163,24 @@ def translation_override_keys(bad: list[str]) -> None:
             bad.append(f'assets/translation.json: {key}: the Saudi override is not applied (run sync/apply_identity.py)')
 
 
+def inline_override_entries(bad: list[str]) -> None:
+    """A-012: every inline Saudi override must be applied, and one whose NextBrain literal is gone is dead."""
+    import json
+    src = ROOT / 'sync' / 'inline_strings_alfaheem.json'
+    if not src.exists():
+        return
+    for rel, pairs in json.loads(src.read_text(encoding='utf-8')).items():
+        if rel.startswith('_'):
+            continue
+        p = ROOT / rel
+        text = p.read_text(encoding='utf-8') if p.exists() else ''
+        for nb, alf in pairs.items():
+            if "'" + nb + "'" in text:
+                bad.append(f'{rel}: the Saudi override for {nb!r} is not applied (run sync/apply_identity.py)')
+            elif "'" + alf + "'" not in text:
+                bad.append(f'sync/inline_strings_alfaheem.json: {rel}: {nb!r}: NextBrain no longer has this text')
+
+
 def main() -> int:
     rules = allow_rules()
     used = [0] * len(rules)
@@ -195,6 +213,7 @@ def main() -> int:
     firebase_files(bad)
     kit_leftovers(bad)
     translation_override_keys(bad)
+    inline_override_entries(bad)
     bad.extend(missing_hooks(_read_lf))
     bad.extend(landing_leftovers(_read_lf, all_files))
     keep, brand = listed('keep_paths.txt'), listed('brand_assets.txt')

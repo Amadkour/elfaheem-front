@@ -14,6 +14,8 @@ import 'package:flutter_education_app/features/exams/exam_all.dart' show NewExam
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show OmrTemplateItem, versionsBubbleText;
 import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dart' show SetupChoiceTile;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_logic.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart' show ProctorLimits;
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings_form.dart' show ProctorPresetCards;
 import '../tea_sections.dart';
 
 /// From this width the summary is a rail beside the step.
@@ -616,6 +618,9 @@ class CreatePublishBody extends StatelessWidget {
     required this.onShuffleQuestions,
     required this.onShuffleOptions,
     required this.electronicDetail,
+    this.proctorPreset,
+    this.onProctorPreset,
+    this.proctorLimits = ProctorLimits.fallback,
   });
   final ExamCreatePlan plan;
   final ValueChanged<PaperPlan> onPaperPlan;
@@ -624,6 +629,11 @@ class CreatePublishBody extends StatelessWidget {
 
   /// The timing and the rules (the quick builder's panel).
   final Widget electronicDetail;
+
+  /// The exam hall preset (PROCTOR_PLAN B8): three cards only; a null [onProctorPreset] hides them.
+  final String? proctorPreset;
+  final ValueChanged<String>? onProctorPreset;
+  final ProctorLimits proctorLimits;
 
   @override
   Widget build(BuildContext context) {
@@ -646,6 +656,15 @@ class CreatePublishBody extends StatelessWidget {
         ),
         const SizedBox(height: AppSpace.sm),
         electronicDetail,
+        if (onProctorPreset != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text(t('قاعة الاختبار', 'Exam hall'), style: AppType.section(context)),
+          _gap,
+          KeyedSubtree(
+            key: const ValueKey('create.proctor'),
+            child: ProctorPresetCards(value: proctorPreset ?? 'off', onPick: proctorLimits.teacherCanChange ? onProctorPreset : null),
+          ),
+        ],
       ],
       if (p.isPaper) ...[
         Text(t('كيف تُطبع الأوراق؟', 'How is it printed?'), style: AppType.section(context)),

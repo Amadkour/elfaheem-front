@@ -15,6 +15,8 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/features/admin/admin_exam_policy_page.dart' show ExamMethod, examMethodIcon;
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings_form.dart';
 
 import '../admin/admin_common.dart' show asMap, asMapList, t;
 import 'org_v3.dart';
@@ -92,6 +94,8 @@ class OrgExamPolicyBody extends StatelessWidget {
     required this.onLimits,
     required this.onMethod,
     this.busy = false,
+    this.proctorLimits,
+    this.onProctorLimits,
   });
 
   final ExamPolicy platform;
@@ -100,6 +104,10 @@ class OrgExamPolicyBody extends StatelessWidget {
   final ValueChanged<OrgExamLimits> onLimits;
   final void Function(OrgExamMethod m, bool on) onMethod;
   final bool busy;
+
+  /// The exam hall limits this organization applies (the platform's tightened); null hides the section.
+  final ProctorLimits? proctorLimits;
+  final ValueChanged<ProctorLimits>? onProctorLimits;
 
   @override
   Widget build(BuildContext context) {
@@ -155,6 +163,16 @@ class OrgExamPolicyBody extends StatelessWidget {
           ),
         ]),
       ),
+      if (proctorLimits != null) ...[
+        AppSpace.gapLg,
+        AppSectionCard(
+          key: const ValueKey('proctor.org'),
+          title: t('قاعة الاختبار في مؤسستك', 'The exam hall in your organization'),
+          subtitle: t('تضيّق مؤسستك ما يفعله المعلم ولا توسّعه. تُحفظ صور الأدلة ${proctorLimits!.retentionDays} يومًا كحد أقصى.',
+              'You can only tighten what teachers may do. Evidence photos are kept ${proctorLimits!.retentionDays} days at most.'),
+          child: ProctorLimitsForm(limits: proctorLimits!, ceiling: p.proctor.limits, onChanged: onProctorLimits ?? (_) {}),
+        ),
+      ],
       AppSpace.gapLg,
       AppSectionCard(
         title: t('طرق الاختبارات في مؤسستك', 'Exam methods in your organization'),
@@ -222,6 +240,7 @@ class _LimitRow extends StatelessWidget {
 String orgExamPolicyError(String? code) => switch (code) {
       'policy_looser_than_platform' => t('لا يمكن لمؤسستك تخفيف حدود المنصة', 'Your organization can only tighten the platform limits'),
       'bad_policy_value' => t('قيمة غير صالحة', 'A value is not valid'),
+      _ when proctorPolicyCodeText(code) != null => proctorPolicyCodeText(code)!,
       _ => t('تعذّر الحفظ', 'Could not save'),
     };
 
@@ -239,13 +258,15 @@ class _OrgExamPolicyPageState extends State<OrgExamPolicyPage> {
   ExamPolicy? _platform;
   OrgExamLimits _saved = const OrgExamLimits();
   OrgExamLimits _limits = const OrgExamLimits();
+  ProctorLimits _procSaved = ProctorLimits.fallback;
+  ProctorLimits _proc = ProctorLimits.fallback;
   List<OrgExamMethod> _methods = const [];
   bool _busy = false;
   bool _failed = false;
 
   String get _path => '/api/v1/org/orgs/${widget.orgId}/exam-policy';
 
-  bool get _dirty => '${_saved.toJson()}' != '${_limits.toJson()}';
+  bool get _dirty => '${_saved.toJson()}' != '${_limits.toJson()}' || '${_procSaved.toJson()}' != '${_proc.toJson()}';
 
   @override
   void initState() {
@@ -257,6 +278,8 @@ class _OrgExamPolicyPageState extends State<OrgExamPolicyPage> {
     _platform = ExamPolicy.fromJson(asMap(m['platform']));
     _saved = OrgExamLimits.fromJson(asMap(asMap(m['org'])['limits']));
     _limits = _saved;
+    _procSaved = _ownProctor(m, _platform!.proctor.limits);
+    _proc = _procSaved;
     _methods = [for (final x in asMapList(m['methods'])) OrgExamMethod.from(x)];
   }
 
@@ -267,6 +290,12 @@ class _OrgExamPolicyPageState extends State<OrgExamPolicyPage> {
       _failed = !r.ok;
       if (r.ok) _take(r.map);
     });
+  }
+
+  /// The platform's limits with this organization's own (tighter) values on top.
+  static ProctorLimits _ownProctor(Map<String, dynamic> m, ProctorLimits platform) {
+    final own = asMap(asMap(asMap(m['org'])['proctoring'])['limits']);
+    return ProctorLimits.fromJson({...platform.toJson(), ...own});
   }
 
   List<String> _offKeys(List<OrgExamMethod> ms) => [for (final m in ms) if (!m.on && !m.inheritedOff) m.method.key];
@@ -312,6 +341,8 @@ class _OrgExamPolicyPageState extends State<OrgExamPolicyPage> {
         busy: _busy,
         onLimits: (l) => setState(() => _limits = l),
         onMethod: _method,
+        proctorLimits: _proc,
+        onProctorLimits: (l) => setState(() => _proc = l),
       ),
       AppSpace.gapLg,
       Align(
@@ -319,7 +350,7 @@ class _OrgExamPolicyPageState extends State<OrgExamPolicyPage> {
         child: AppButton.primary(
           label: t('حفظ الحدود', 'Save limits'),
           icon: Icons.check_rounded,
-          onPressed: _dirty && !_busy ? () => _put({'limits': _limits.toJson()}) : null,
+          onPressed: _dirty && !_busy ? () => _put({'limits': _limits.toJson(), 'proctoring': {'limits': _proc.tighterThan(p.proctor.limits)}}) : null,
         ),
       ),
     ]);

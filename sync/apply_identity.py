@@ -10,6 +10,7 @@ Idempotent: running it twice changes nothing. Ordered:
   5. one-off blocks: certificate pins, App Links fingerprints, Firebase web worker + firebase.json (Alfaheem's
      project, read from the kept lib/firebase_options.dart), the iOS Firebase URL schemes and the web-push VAPID key
      (FIREBASE_* in sync/identity.env, A-006), splash and launcher settings, CLAUDE.md note;
+  5c. inline string overrides: sync/inline_strings_alfaheem.json over Arabic literals in Dart files (A-012);
   5b. string overrides: sync/translation_alfaheem.json over assets/translation.json (Saudi wording, S2);
   6. the redesign kit palette (A-008): Alfaheem's values from sync/kit_palette_alfaheem.py into
      tool/redesign/kit_palette.json, lib/config/theme/kit_palette_defaults.dart and lib/config/theme/app_theme.dart.
@@ -304,6 +305,25 @@ def translation_overrides() -> None:
             entry[lang] = o[lang]
         lines[i] = f'  "{key}": ' + json.dumps(entry, ensure_ascii=False) + (',' if comma else '')
     write(p, nl.join(lines), old)
+
+
+def inline_overrides() -> None:
+    """A-012: Saudi wording for Arabic literals that live in Dart code, not in assets/translation.json (the proctor
+    screens' t(ar, en) maps and word tables). sync/inline_strings_alfaheem.json maps, per file, the exact NextBrain
+    literal to Alfaheem's; every single-quoted occurrence is rewritten (idempotent). A NextBrain rewording leaves the
+    entry dead, which sync/check_identity.py reports."""
+    src = ROOT / 'sync' / 'inline_strings_alfaheem.json'
+    if not src.exists():
+        return
+    for rel, pairs in json.loads(src.read_text(encoding='utf-8')).items():
+        if rel.startswith('_'):
+            continue
+
+        def fix(text: str, pairs=pairs) -> str:
+            for nb, alf in pairs.items():
+                text = text.replace("'" + nb + "'", "'" + alf + "'")
+            return text
+        edit(rel, fix)
 
 
 def move_kotlin() -> None:
@@ -666,6 +686,7 @@ def gitignore(text: str) -> str:
 def main() -> int:
     generic_pass()
     translation_overrides()
+    inline_overrides()
     move_kotlin()
     edit('lib/core/cert_pin.dart', cert_pins)
     edit('test/auth/cert_pin_test.dart', cert_pin_test)

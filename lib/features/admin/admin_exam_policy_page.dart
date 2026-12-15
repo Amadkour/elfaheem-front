@@ -24,6 +24,8 @@ import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appN
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings_form.dart';
 
 import '../org/org_v3.dart';
 import 'admin_common.dart' show asMapList, t;
@@ -159,6 +161,18 @@ class ExamPolicyBody extends StatelessWidget {
               onChanged: (v) => onChanged(p.copyWith(highStakes: v)),
             ),
           ]),
+          SupPanel(
+            key: const ValueKey('proctor.defaults'),
+            title: t('قاعة الاختبار: ما يبدأ به الاختبار الجديد', 'Exam hall: what a new exam starts with'),
+            gap: AppSpace.xs,
+            children: [
+              ProctorSettingsForm(
+                options: p.proctor.defaults,
+                limits: p.proctor.limits.copyWith(teacherCanChange: true),
+                onChanged: (o) => onChanged(p.copyWith(proctor: p.proctor.copyWith(defaults: o))),
+              ),
+            ],
+          ),
         ]);
       case 1:
         return SupGrid(children: [
@@ -178,6 +192,23 @@ class ExamPolicyBody extends StatelessWidget {
               onChanged: (v) => onChanged(fitPolicyDefaults(p.copyWith(allowAnswerKey: v))),
             ),
           ]),
+          SupPanel(
+            key: const ValueKey('proctor.limits'),
+            title: t('قاعة الاختبار: ما يملكه المعلم', 'Exam hall: what teachers may do'),
+            gap: AppSpace.xs,
+            children: [
+              AppBanner(
+                icon: Icons.policy_rounded,
+                text: t('تُحفظ صور الأدلة ${p.proctor.limits.retentionDays} يومًا ثم تُحذف تلقائيًا. تضيّق المؤسسة هذه الحدود ولا توسّعها.',
+                    'Evidence photos are kept ${p.proctor.limits.retentionDays} days, then deleted automatically. An organization can only tighten these limits.'),
+              ),
+              AppSpace.gapSm,
+              ProctorLimitsForm(
+                limits: p.proctor.limits,
+                onChanged: (l) => onChanged(p.copyWith(proctor: p.proctor.copyWith(limits: l).fit())),
+              ),
+            ],
+          ),
         ]);
       default:
         final groups = [
@@ -308,12 +339,14 @@ ExamPolicy fitPolicyDefaults(ExamPolicy p) => p.copyWith(
       durationMinutes: p.clampDuration(p.durationMinutes),
       maxAttempts: p.clampAttempts(p.maxAttempts),
       resultsView: p.resultsView == 'answers_key' && !p.allowAnswerKey ? 'answers' : p.resultsView,
+      proctor: p.proctor.fit(),
     );
 
 /// The 422 codes of a save, in words.
 String examPolicySaveError(String? code) => switch (code) {
       'policy_default_outside_limit' => t('قيمة افتراضية خارج حدود المنصة', 'A default is outside the platform limits'),
       'bad_policy_value' => t('قيمة غير صالحة', 'A value is not valid'),
+      _ when proctorPolicyCodeText(code) != null => proctorPolicyCodeText(code)!,
       _ => t('تعذّر الحفظ', 'Could not save'),
     };
 
@@ -345,7 +378,8 @@ class _AdminExamPolicyPageState extends State<AdminExamPolicyPage> {
     if (a == null || b == null) return 0;
     final x = {...a.defaultsJson(), for (final e in a.limitsJson().entries) 'limit.${e.key}': e.value};
     final y = {...b.defaultsJson(), for (final e in b.limitsJson().entries) 'limit.${e.key}': e.value};
-    return y.entries.where((e) => '${x[e.key]}' != '${e.value}').length;
+    final proc = '${a.proctor.toJson()}' != '${b.proctor.toJson()}' ? 1 : 0;
+    return proc + y.entries.where((e) => '${x[e.key]}' != '${e.value}').length;
   }
 
   bool get _dirty => _changes > 0;
@@ -377,7 +411,7 @@ class _AdminExamPolicyPageState extends State<AdminExamPolicyPage> {
     final d = _draft;
     if (d == null) return;
     setState(() => _saving = true);
-    final r = await orgCall(() => ApiClient().put(kAdminExamPolicyPath, body: {'defaults': d.defaultsJson(), 'limits': d.limitsJson()}),
+    final r = await orgCall(() => ApiClient().put(kAdminExamPolicyPath, body: {'defaults': d.defaultsJson(), 'limits': d.limitsJson(), 'proctoring': d.proctor.toJson()}),
         quiet: true);
     if (!mounted) return;
     setState(() {

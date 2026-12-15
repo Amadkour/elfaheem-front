@@ -38,6 +38,7 @@ import 'package:flutter_education_app/features/exams/hub/result/exam_result_shee
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_widgets.dart';
 import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart' show KeyFixCandidate;
 import 'package:flutter_education_app/features/exams/hub/result/key_fix_sheet.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show openProctorReport;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import '../tea_sections.dart';
 
@@ -296,7 +297,15 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
       key: const ValueKey('exam.hub.result'),
       appBar: AppHeader(
         title: t('النتائج', 'Results'),
-        actions: [AppRefreshAction(onRefresh: () => _load())],
+        actions: [
+          if (!AppConfig.disableList.contains('exam.proctor.report'))
+            IconButton(
+                key: const ValueKey('result.proctorReport'),
+                onPressed: () => openProctorReport(context, examId: widget.page.examId, examTitle: widget.page.title),
+                icon: const Icon(Icons.visibility_outlined),
+                tooltip: t('تقرير المراقبة', 'Proctoring report')),
+          AppRefreshAction(onRefresh: () => _load()),
+        ],
       ),
       child: LayoutBuilder(builder: (context, box) {
         final wide = box.maxWidth >= Breakpoints.desktop;

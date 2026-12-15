@@ -29,6 +29,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asMapList, t;
 import 'package:flutter_education_app/features/rag/rag_learning.dart' show LearningApi, kRagLearningFeatureKey;
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart' show kProctorPresets;
 import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/exam_all_screen.dart' show staffOrgs;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
@@ -199,7 +200,21 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   @override
   void initState() {
     super.initState();
+    _seedProctor();
     _load();
+  }
+
+  /// A new exam starts from the platform's (or the organization's) hall defaults; a platform that never chose one gives
+  /// `off`, and then the wizard proposes `standard` (device check + leave lock, owner decision 12). Custom defaults, or
+  /// a teacher who may not change the hall, keep what the server seeds (nothing is sent).
+  bool get _hallOn => !AppConfig.disableList.contains('exam.proctor');
+
+  void _seedProctor() {
+    if (_plan.proctorPreset != null || !_hallOn) return;
+    final part = ExamPolicy.current.proctor;
+    final d = part.defaults.preset;
+    if (!part.limits.teacherCanChange || !kProctorPresets.contains(d)) return;
+    _plan.proctorPreset = d == 'off' ? 'standard' : d;
   }
 
   @override
@@ -1357,6 +1372,9 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
         onShuffleQuestions: (v) => setState(() => _plan.shuffleQuestions = v),
         onShuffleOptions: (v) => setState(() => _plan.shuffleOptions = v),
         electronicDetail: QuickAdvancedPanel(open: true, totalText: marksCountText(_plan.totalPoints), exam: _plan.exam, sessions: _sessions, lessonLock: !_scopeOn, onChanged: () => setState(() {}), onFullEditor: _busy ? null : _openEditor),
+        proctorPreset: _plan.proctorPreset ?? ExamPolicy.current.proctor.defaults.preset,
+        onProctorPreset: _hallOn ? (v) => setState(() => _plan.proctorPreset = v) : null,
+        proctorLimits: ExamPolicy.current.proctor.limits,
       ),
       if (errors.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),

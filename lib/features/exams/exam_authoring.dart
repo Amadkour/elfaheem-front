@@ -16,6 +16,7 @@ import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show resultsViews;
 import 'package:flutter_education_app/features/exams/exam_media.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText;
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart';
 import 'package:flutter_education_app/features/exams/hub/create/exam_scope.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 
@@ -1000,6 +1001,11 @@ class ProctoringDraft {
   bool autoReject = false;
   bool calibration = false;
 
+  /// The exam hall options (PROCTOR_PLAN 2.4) and what limits them; null while the engine sends none (an older one): the
+  /// form stays hidden and the rules below work as before.
+  ProctorOptions? options;
+  ProctorLimits limits = ProctorLimits.fallback;
+
   static ProctoringDraft fromJson(Map<String, dynamic>? j) {
     final d = ProctoringDraft();
     if (j == null) return d;
@@ -1010,6 +1016,10 @@ class ProctoringDraft {
       ..screen = m['screen'] == true
       ..autoReject = j['auto_reject'] == true
       ..calibration = j['calibration'] == true;
+    if (j['options'] is Map) {
+      d.options = ProctorOptions.fromJson(j['options']);
+      d.limits = ProctorLimits.fromJson(asMap(asMap(j['effective'])['limits']));
+    }
     if (j['rules'] is List) d.rules = [for (final r in asMapList(j['rules'])) ProctorRule('${r['category']}', asInt(r['max']), '${r['consequence']}')];
     return d;
   }
@@ -1019,6 +1029,7 @@ class ProctoringDraft {
         'rules': [for (final r in rules) r.toJson()],
         'auto_reject': autoReject,
         'calibration': calibration,
+        if (options != null && limits.teacherCanChange) 'options': options!.toBody(),
       };
 
   List<String> get unusedCategories => [for (final c in proctorCategories) if (!rules.any((r) => r.category == c)) c];

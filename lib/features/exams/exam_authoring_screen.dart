@@ -22,6 +22,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show asD
 import 'package:flutter_education_app/features/admin/admin_money_p8.dart' show p8SaveBytes;
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings_form.dart';
 import 'package:flutter_education_app/features/exams/exam_forms_import.dart';
 import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart' show ResultsViewField;
 import 'package:flutter_education_app/features/exams/exam_media.dart';
@@ -1523,6 +1524,7 @@ class _ProctoringPolicyFormState extends State<ProctoringPolicyForm> {
   String? _error;
   bool _busy = false;
   ProctoringDraft get p => widget.draft;
+  bool _advanced = false;
 
   Future<void> _save() async {
     final codes = p.validate();
@@ -1557,6 +1559,21 @@ class _ProctoringPolicyFormState extends State<ProctoringPolicyForm> {
             text: teaDigits(t('نص الإقرار الحالي لا يذكر: ${undeclared.map(sensorLabel).join('، ')} — لن تُسجَّل هذه المراقبة حتى يُحدَّث النص',
                 'The active consent text does not declare: ${undeclared.map(sensorLabel).join(', ')} — that monitoring is ignored until the text is updated'))),
       ],
+      if (p.options != null) ...[
+        AppSectionTitle(t('قاعة الاختبار', 'Exam hall'), subtitle: p.limits.summary),
+        ProctorSettingsForm(
+          key: ValueKey('proctor.options.${p.options!.preset}'),
+          options: p.options!,
+          limits: p.limits,
+          onChanged: (o) => setState(() => p.options = o),
+        ),
+        AppButton.link(
+          key: const ValueKey('proctor.advanced'),
+          label: _advanced ? t('إخفاء الخيارات المتقدمة', 'Hide advanced') : t('خيارات متقدمة: القواعد والعدّادات', 'Advanced: rules and counters'),
+          onPressed: () => setState(() => _advanced = !_advanced),
+        ),
+      ],
+      if (p.options == null || _advanced) ...[
       AppSectionTitle(t('ما يُراقَب', 'What is monitored')),
       AppSwitchTile(title: t('الكاميرا (الوجه والنظر)', 'Camera (face and gaze)'), icon: Icons.videocam_outlined, value: p.camera,
           onChanged: (v) => setState(() => p.camera = v)),
@@ -1616,6 +1633,7 @@ class _ProctoringPolicyFormState extends State<ProctoringPolicyForm> {
           value: p.autoReject, onChanged: (v) => setState(() => p.autoReject = v)),
       AppSwitchTile(
           title: t('معايرة الكاميرا قبل البدء', 'Camera calibration before starting'), value: p.calibration, onChanged: (v) => setState(() => p.calibration = v)),
+      ],
     ], tail: [
       if (_codes.isNotEmpty || _error != null) _errorsBanner(context, _codes, extra: _error),
       AppPrimaryButton(label: t('حفظ سياسة المراقبة', 'Save the proctoring policy'), icon: Icons.save_rounded, busy: _busy, onPressed: _save),

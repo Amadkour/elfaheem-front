@@ -254,6 +254,7 @@ class AppNavigator {
       case 'exam_notice': // an appeal / results published / batch or session done (D-247): the screen it points at
       case 'omr_batch': // scan batch done (data.module)
       case 'mark_session': // grade-review session done
+      case 'exam_proctor': // the exam hall locked a sitting (PROCTOR_PLAN BZ)
       case 'exam_appeal':
       case 'exam_result':
       case 'exam_results':

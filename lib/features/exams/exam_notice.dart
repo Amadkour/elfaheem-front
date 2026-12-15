@@ -2,23 +2,31 @@
 // event `exam_notice` (LiveEvents.examNotice). A tap lands here through AppNavigator (module `exam_notice`, or a push
 // whose data has `type: exam_notice`). Kinds: appeal_created (→ the exam's managers: the appeals queue),
 // appeal_decided and results_published (→ the student: their result), batch_done (scan batch finished) and
-// mark_session_done (a grade-review session finished) — those two are hooks the agents who own those screens fill.
+// mark_session_done (a grade-review session finished) — those two are hooks the agents who own those screens fill —
+// and attempt_locked (module `exam_proctor`, → the exam's managers: the exam hall locked a sitting; opens the exam's
+// proctoring list with that attempt's report on top, PROCTOR_PLAN BZ).
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, t;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_insights_screen.dart' show ExamAppealsScreen;
 import 'package:flutter_education_app/features/exams/exam_result_screen.dart' show ExamResultScreen;
 import 'package:flutter_education_app/features/exams/exam_results_screen.dart' show ExamResultsScreen;
+import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show loadExamStudentNames;
+import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show ProctorAttemptsScreen, ProctorReportScreen;
 import 'package:flutter_education_app/features/exams/marks/review/grade_review_entry.dart' show openMarkSessionFromNotice;
 import 'package:flutter_education_app/features/exams/paper/scan/omr_batch_notice.dart' as batch_notice;
 
 /// What an `exam_notice` (push data, live event fields or a notification target) points at.
 class ExamNotice {
-  ExamNotice({required this.kind, this.examId, this.attemptId, this.sessionId, this.batchId, this.courseId, this.orgId, this.title = ''});
+  ExamNotice({required this.kind, this.examId, this.attemptId, this.studentId, this.sessionId, this.batchId, this.courseId, this.orgId, this.title = ''});
   final String kind;
   final int? examId;
   final int? attemptId;
+  final int? studentId;
   final int? sessionId;
   final int? batchId;
   final int? courseId;
@@ -42,12 +50,14 @@ class ExamNotice {
             'exam_result' || 'exam_results' => 'results_published',
             'exam_batch' || 'omr_batch' => 'batch_done',
             'exam_mark_session' || 'mark_session' => 'mark_session_done',
+            'exam_proctor' => 'attempt_locked',
             _ => '',
           };
     return ExamNotice(
       kind: kind,
       examId: n('exam_id') ?? n('target_id'),
       attemptId: n('attempt_id'),
+      studentId: n('student_id'),
       sessionId: n('session_id'),
       batchId: n('batch_id'),
       courseId: n('course_id'),
@@ -58,7 +68,7 @@ class ExamNotice {
 }
 
 /// Where a notice leads, as a name the tests can check.
-enum ExamNoticeTarget { appeals, studentResult, batchDone, markSession, none }
+enum ExamNoticeTarget { appeals, studentResult, batchDone, markSession, proctorReport, none }
 
 /// [teacher]: the legacy kind `appeal` (no created / decided) goes to the queue for a manager, the result for a student.
 ExamNoticeTarget examNoticeTarget(ExamNotice n, {bool teacher = false}) {
@@ -69,6 +79,7 @@ ExamNoticeTarget examNoticeTarget(ExamNotice n, {bool teacher = false}) {
     'appeal_decided' || 'results_published' => ExamNoticeTarget.studentResult,
     'batch_done' => ExamNoticeTarget.batchDone,
     'mark_session_done' => ExamNoticeTarget.markSession,
+    'attempt_locked' || 'exam_proctor' => ExamNoticeTarget.proctorReport,
     _ => ExamNoticeTarget.none,
   };
 }
@@ -88,6 +99,20 @@ Future<void> _openResults(NavigatorState nav, ExamNotice n) async {
   await nav.push(MaterialPageRoute(
       settings: const RouteSettings(name: '/exam-results'),
       builder: (_) => ExamResultsScreen(examId: n.examId!, examTitle: n.title.isEmpty ? t('الاختبار', 'Exam') : n.title, courseId: n.courseId)));
+}
+
+/// A sitting was locked in the exam hall → the exam's proctoring list, with that attempt's report on top.
+Future<void> _openProctor(NavigatorState nav, ExamNotice n) async {
+  final title = n.title.isEmpty ? t('الاختبار', 'Exam') : n.title;
+  final list = nav.push(MaterialPageRoute<void>(
+      settings: const RouteSettings(name: '/exam-proctoring'), builder: (_) => ProctorAttemptsScreen(examId: n.examId!, examTitle: title)));
+  if (n.attemptId == null) return list;
+  unawaited(list);
+  final names = <int, String>{};
+  if (n.studentId != null) await loadExamStudentNames(n.examId!, {n.studentId!}, names);
+  await nav.push(MaterialPageRoute<void>(
+      settings: const RouteSettings(name: '/exam-proctoring-report'),
+      builder: (_) => ProctorReportScreen(attemptId: n.attemptId!, studentName: names[n.studentId] ?? t('الطالب', 'The student'))));
 }
 
 /// The student's own result: by attempt when the notice names it, else the exam in their list (its latest result).
@@ -127,6 +152,9 @@ Future<bool> openExamNotice(NavigatorState nav, ExamNotice n, {bool teacher = fa
       await examNoticeBatchDone(nav, n);
     case ExamNoticeTarget.markSession:
       await examNoticeMarkSession(nav, n);
+    case ExamNoticeTarget.proctorReport:
+      if (AppConfig.disableList.contains('exam.proctor.report')) return false;
+      await _openProctor(nav, n);
     case ExamNoticeTarget.none:
       return false;
   }

@@ -12,8 +12,8 @@ String proctorKindLabel(String kind) => switch (kind) {
       'camera_off' => t('توقّف الكاميرا', 'Camera turned off'),
       'mic_off' => t('توقّف الميكروفون', 'Microphone turned off'),
       'other_voice' => t('صوت شخص آخر', 'Another voice'),
-      'heartbeat_gap' => t('انقطاع الاتصال بالخادم', 'Lost contact with the server'),
-      'second_screen' => t('شاشة ثانية متصلة', 'A second screen is connected'),
+      'heartbeat_gap' => t('انقطع الاتصال بالخادم', 'Lost contact with the server'),
+      'second_screen' => t('فيه شاشة ثانية متصلة', 'A second screen is connected'),
       'leave' => t('الخروج من صفحة الاختبار', 'Leaving the exam page'),
       _ => categoryLabel(kind),
     };
@@ -22,7 +22,7 @@ String proctorKindLabel(String kind) => switch (kind) {
 String? proctorLockReasonText(String? reason) {
   final r = (reason ?? '').trim();
   if (r.isEmpty) return null;
-  if (r == 'leave_timeout') return t('غبت عن صفحة الاختبار أطول من المسموح', 'You stayed away from the exam page too long');
+  if (r == 'leave_timeout') return t('غبت عن صفحة الاختبار أكثر من المسموح', 'You stayed away from the exam page too long');
   if (r.startsWith('policy:')) {
     final cats = r.substring('policy:'.length).split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
     if (cats.isEmpty) return t('تجاوزت حدود قواعد الاختبار', 'You went over the exam rules');
@@ -34,22 +34,22 @@ String? proctorLockReasonText(String? reason) {
 }
 
 /// The lock screen's title.
-String proctorLockedTitle() => t('أُقفل الاختبار', 'The exam is locked');
+String proctorLockedTitle() => t('انقفل الاختبار', 'The exam is locked');
 
 /// The lock screen's line under the reason.
 String proctorLockedBody() =>
-    t('لا يستطيع إعادة فتحه إلا معلمك. ما حفظته من إجابات محفوظ.', 'Only your teacher can reopen it. Your saved answers are kept.');
+    t('ما يقدر يفتحه من جديد إلا معلّمك. إجاباتك اللي حفظتها محفوظة.', 'Only your teacher can reopen it. Your saved answers are kept.');
 
 /// The lock screen while the app is still asking the server (the countdown reached 0).
-String proctorCheckingLock() => t('جارٍ التحقق من حالة الاختبار…', 'Checking the exam with the server…');
+String proctorCheckingLock() => t('نتحقق من حالة الاختبار…', 'Checking the exam with the server…');
 
 /// The leave warning: "You left the exam page. Return within {n} seconds or …".
 String leaveWarningText(int seconds, {ProctorConsequence consequence = ProctorConsequence.lock}) {
   final n = seconds < 0 ? 0 : seconds;
   final (arThen, enThen) = switch (consequence) {
     ProctorConsequence.lock => ('وإلا سيُقفل الاختبار', 'or the exam will be locked'),
-    ProctorConsequence.flag => ('وإلا سيُبلَّغ معلمك', 'or your teacher will be told'),
-    ProctorConsequence.warn => ('وإلا ستُسجَّل مخالفة', 'or it will be recorded'),
+    ProctorConsequence.flag => ('وإلا بيوصل الخبر لمعلّمك', 'or your teacher will be told'),
+    ProctorConsequence.warn => ('وإلا بتنسجّل عليك مخالفة', 'or it will be recorded'),
   };
   const ar = 'خرجت من صفحة الاختبار.';
   const en = 'You left the exam page.';
@@ -81,8 +81,8 @@ String warnRemainText(int count, int max, {ProctorConsequence consequence = Proc
   final left = max - count;
   final (arThen, enThen) = switch (consequence) {
     ProctorConsequence.lock => ('يُقفل الاختبار', 'the exam is locked'),
-    ProctorConsequence.flag => ('يُبلَّغ معلمك', 'your teacher is told'),
-    ProctorConsequence.warn => ('تُسجَّل مخالفة', 'it is recorded'),
+    ProctorConsequence.flag => ('يوصل الخبر لمعلّمك', 'your teacher is told'),
+    ProctorConsequence.warn => ('تنسجّل مخالفة', 'it is recorded'),
   };
   return countText(
     left < 0 ? 0 : left,
@@ -144,14 +144,14 @@ String? proctorCodeText(String? code, [Map<String, dynamic>? detail]) {
     case 'leave_timeout':
       return proctorLockReasonText('leave_timeout');
     case 'device_check_required':
-      return t('افحص الكاميرا والميكروفون قبل بدء الاختبار', 'Check your camera and microphone before the exam starts');
+      return t('افحص الكاميرا والميكروفون قبل ما تبدأ الاختبار', 'Check your camera and microphone before the exam starts');
     case 'device_check_failed':
       final missing = [for (final s in (d['missing'] is List ? d['missing'] as List : const [])) proctorSensorLabel('$s')];
-      if (missing.isEmpty) return t('لم يكتمل فحص الجهاز — أعد المحاولة', 'The device check did not pass — try again');
+      if (missing.isEmpty) return t('فحص الجهاز ما كمل — جرّب مرة ثانية', 'The device check did not pass — try again');
       final list = missing.join(t(' و', ', '));
       return t('لم يكتمل فحص الجهاز: يلزم $list', 'The device check did not pass: it needs $list');
     case 'policy_proctoring_locked':
-      return t('إعدادات المراقبة تحددها المنصة ولا يمكن تغييرها هنا', 'The proctoring settings are set by the platform and cannot be changed here');
+      return t('إعدادات المراقبة تحددها المنصة وما تقدر تغيّرها هنا', 'The proctoring settings are set by the platform and cannot be changed here');
     case 'policy_proctoring_range':
       final field = proctorFieldLabel('${d['field'] ?? ''}');
       final min = _numText(d['min']), max = _numText(d['max']);
@@ -159,17 +159,17 @@ String? proctorCodeText(String? code, [Map<String, dynamic>? detail]) {
       return t('قيمة «$field» يجب أن تكون بين $min و$max', '"$field" must be between $min and $max');
     case 'policy_proctoring_forced':
       final field = proctorFieldLabel('${d['field'] ?? ''}');
-      return t('«$field» إلزامي في المنصة ولا يمكن إيقافه', '"$field" is required by the platform and cannot be turned off');
+      return t('«$field» إلزامي في المنصة وما ينفع توقفه', '"$field" is required by the platform and cannot be turned off');
     case 'evidence_too_large':
       return t('الصورة أكبر من المسموح', 'The photo is too large');
     case 'bad_evidence_type':
-      return t('نوع الصورة غير مقبول', 'This photo type is not accepted');
+      return t('نوع الصورة مو مقبول', 'This photo type is not accepted');
     case 'evidence_limit':
-      return t('بلغ عدد صور الإثبات الحد المسموح', 'The evidence photo limit is reached');
+      return t('وصلت صور الإثبات للحد المسموح', 'The evidence photo limit is reached');
     case 'event_not_consented':
-      return t('الإقرار المقبول لا يسمح بهذا التسجيل', 'The accepted consent text does not allow this recording');
+      return t('الإقرار اللي وافقت عليه ما يسمح بهالتسجيل', 'The accepted consent text does not allow this recording');
     case 'feature_disabled':
-      return t('هذه الميزة متوقفة حاليًا', 'This feature is switched off');
+      return t('هالميزة موقفة حاليًا', 'This feature is switched off');
     case 'attempt_locked':
       return proctorLockedTitle();
   }

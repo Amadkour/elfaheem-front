@@ -6,6 +6,7 @@
 // one is shown next to its crop.
 import 'dart:typed_data';
 
+import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show openProctorReport;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -692,6 +693,8 @@ class _ExamReviewScreenState extends State<_ExamReviewPage> {
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => OfflineExamPanel(examId: widget.page.examId, title: widget.page.examTitle))).then((_) => _load());
               case 'memory':
                 _memory();
+              case 'proctor':
+                openProctorReport(context, examId: widget.page.examId, examTitle: widget.page.examTitle);
             }
           },
           itemBuilder: (_) => [
@@ -701,6 +704,8 @@ class _ExamReviewScreenState extends State<_ExamReviewPage> {
             _menuItem('policy', Icons.tune_rounded, t('سياسة التصحيح', 'Grading policy')),
             _menuItem('offline', Icons.offline_pin_rounded, t('الاختبار دون اتصال', 'Offline sitting')),
             _menuItem('memory', Icons.psychology_alt_outlined, t('ذاكرة الإجابات', 'Answer memory'), key: const ValueKey('review.memoryMenu')),
+            if (!AppConfig.disableList.contains('exam.proctor.report'))
+              _menuItem('proctor', Icons.visibility_outlined, t('تقرير المراقبة', 'Proctoring report'), key: const ValueKey('review.proctorReport')),
           ],
         ),
       ]),

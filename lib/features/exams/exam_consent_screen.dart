@@ -13,6 +13,8 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show asM
 import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_integrity.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_config.dart' show ProctorBrief;
+import 'package:flutter_education_app/features/exams/proctor/proctor_overlays.dart' show proctorHallRules;
 import 'package:flutter_education_app/features/exams/exam_taking.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 
@@ -206,7 +208,8 @@ class _ExamConsentScreenState extends State<ExamConsentScreen> {
                   body: '${consent['body'] ?? ''}',
                   version: (consent['version'] as num?)?.toInt() ?? 1,
                   requires: asMap(consent['requires']),
-                  capabilities: ExamIntegrity.capabilities(),
+                  // the exam hall's rules join the honest list (B7): what the sitting will do, before it starts
+                  capabilities: [...ExamIntegrity.capabilities(), ...proctorHallRules(ProctorBrief.fromItem(widget.exam))],
                   accepted: consent['accepted'] == true,
                   busy: _busy,
                   onAccept: _accept,
