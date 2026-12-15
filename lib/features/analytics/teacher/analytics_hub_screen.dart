@@ -26,36 +26,21 @@ import 'package:flutter_education_app/features/analytics/analytics_summary.dart'
 import 'package:flutter_education_app/features/analytics/analytics_summary_ui.dart';
 import 'package:flutter_education_app/features/analytics/analytics_ui.dart';
 import 'package:flutter_education_app/features/analytics/student/student_analytics_profile_screen.dart';
-import 'package:flutter_education_app/features/analytics/student/analytics_editorial.dart';
 import 'package:flutter_education_app/features/analytics/student/student_analytics_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/teacher_courses_provider.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_api.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_models.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/features/attendance/analysis/teacher/teacher_attendance_screen.dart';
-import 'package:flutter_education_app/features/analytics/teacher/flags/teacher_read_flags_screen.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase, AppPressScale, AppReveal;
+import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase, AppReveal;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import 'package:flutter_education_app/features/analytics/teacher/course_analytics_panel.dart';
 
-String _courseTitle(TeacherCourse c) => (AppConfig.lang == 'ar' ? c.titleAr : c.titleEn) ?? c.titleAr ?? c.titleEn ?? '';
-
-/// Class snapshot of one course (from /data-lab/overview).
-class _Snapshot {
-  _Snapshot(this.j);
-
-  final Map<String, dynamic> j;
-
-  bool get enabled => j['enabled'] != false;
-  double? n(String k) => dlNum(j[k]);
-  int get atRisk => (j['at_risk'] as num?)?.toInt() ?? 0;
-  int get published => (j['published_columns'] as num?)?.toInt() ?? 0;
-  List<Map<String, dynamic>> get risk => dlList(j['at_risk_preview']);
-}
 
 class _OverviewStore extends ChangeNotifier {
   final _api = DataLabApi();
-  Map<int, _Snapshot> byCourse = {};
+  Map<int, AnCourseSnapshot> byCourse = {};
   bool loading = false, failed = false;
   String _sig = '';
 
@@ -71,7 +56,7 @@ class _OverviewStore extends ChangeNotifier {
     notifyListeners();
     try {
       final r = await _api.overview(courseIds: ids);
-      byCourse = {for (final x in dlList(r['items'])) (x['course_id'] as num).toInt(): _Snapshot(x)};
+      byCourse = {for (final x in dlList(r['items'])) (x['course_id'] as num).toInt(): AnCourseSnapshot(x)};
       failed = false;
     } catch (_) {
       failed = true; // the hub still works: the courses just have no figures
@@ -83,11 +68,11 @@ class _OverviewStore extends ChangeNotifier {
 }
 
 /// A course + its class snapshot as plain numbers for the summary.
-AnCourseFacts _facts(TeacherCourse c, _Snapshot? s) {
+AnCourseFacts _facts(TeacherCourse c, AnCourseSnapshot? s) {
   final on = s != null && s.enabled;
   return AnCourseFacts(
     id: c.id,
-    title: _courseTitle(c),
+    title: anCourseTitle(c),
     progress: on ? s.n('progress') : null,
     attendance: on ? s.n('attendance') : null,
     exams: on ? s.n('exam_avg') : null,
@@ -111,6 +96,8 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
   bool get wantKeepAlive => true;
 
   final _store = _OverviewStore();
+  final _scopeCtrl = TextEditingController();
+  String _scope = '';
   AnMetric _metric = AnMetric.progress;
 
   @override
@@ -132,7 +119,49 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
     _store
       ..removeListener(_onStore)
       ..dispose();
+    _scopeCtrl.dispose();
     super.dispose();
+  }
+
+  bool _inScope(TeacherCourse c) {
+    final q = _scope.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return [c.titleAr, c.titleEn, c.descriptionAr, c.descriptionEn].any((t) => t?.toLowerCase().contains(q) ?? false);
+  }
+
+  /// The course-scope search under the hero: it narrows the week's insights, the class bars and the people who need
+  /// follow-up to the courses that match; the hero's totals stay global.
+  Widget _scopeCard(int shown, int total) {
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AppSearchField(
+          key: const ValueKey('analytics_hub.scope'),
+          controller: _scopeCtrl,
+          hint: 'r2_an_scope_hint'.tr,
+          debounce: Duration.zero,
+          onChanged: (v) => setState(() => _scope = v),
+        ),
+        if (_scope.trim().isNotEmpty) ...[
+          AppSpace.gapXs,
+          Row(children: [
+            Expanded(
+              child: Text(
+                anFmt('r2_an_scope_showing', {'n': shown, 'total': total}, 'Showing {n} of {total} courses'),
+                style: AppType.meta(context),
+              ),
+            ),
+            AppButton.ghost(
+              label: 'r2_an_scope_all'.tr,
+              size: AppButtonSize.sm,
+              onPressed: () => setState(() {
+                _scope = '';
+                _scopeCtrl.clear();
+              }),
+            ),
+          ]),
+        ],
+      ]),
+    );
   }
 
   void _push(Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
@@ -157,7 +186,7 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
 
   /// The course's tools in a sheet (the same four shortcuts as its full card).
   void _openTools(TeacherCourse course) {
-    final title = _courseTitle(course);
+    final title = anCourseTitle(course);
     final s = _store.byCourse[course.id];
     showAppSheet<void>(context, (ctx) {
       void go(Widget w) {
@@ -168,7 +197,7 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
       return AppSheetContent(
         title: title,
         children: [
-          _CourseTools(
+          CourseTools(
             course: course,
             snapshot: s,
             stacked: true,
@@ -182,7 +211,7 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
   VoidCallback? _insightAction(AnInsight i) {
     final course = _course(i.courseId);
     if (course == null) return null;
-    final title = _courseTitle(course);
+    final title = anCourseTitle(course);
     return switch (i.target) {
       AnTarget.attendance => () => _push(TeacherAttendanceScreen(courseId: course.id, courseTitle: title)),
       AnTarget.exams => () => _push(deferredTeacherExamHub(courseId: course.id, courseTitle: title, orgId: course.org?.id)),
@@ -267,7 +296,15 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
     );
   }
 
-  List<Widget> _summary(List<TeacherCourse> all, List<AnCourseFacts> facts) {
+  List<Widget> _summary(List<TeacherCourse> allCourses, List<AnCourseFacts> allFacts) {
+    // the course-scope search narrows everything below the hero
+    final all = [for (final x in allCourses) if (_inScope(x)) x];
+    final ids = {for (final x in all) x.id};
+    final facts = [for (final x in allFacts) if (ids.contains(x.id)) x];
+    final scopeCard = ParentComponent(featureKey: 'analytics_hub.scope', child: _scopeCard(all.length, allCourses.length));
+    if (all.isEmpty) {
+      return [scopeCard, AppCard(child: AppEmpty(icon: Icons.search_off_rounded, title: 'no_search_results'.tr))];
+    }
     final metrics = anAvailableMetrics(facts);
     final metric = metrics.contains(_metric) ? _metric : (metrics.isEmpty ? AnMetric.progress : metrics.first);
 
@@ -308,13 +345,14 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
                 ),
             ],
             onShowAll: _openAll,
-            showAllLabel: anFmt('an2_all_courses', {'n': all.length}, 'All courses ({n})'),
+            showAllLabel: anFmt('an2_all_courses', {'n': allCourses.length}, 'All courses ({n})'),
           );
 
     // students who need attention, across every course — worst first
-    final titles = {for (final x in all) x.id: _courseTitle(x)};
+    final titles = {for (final x in all) x.id: anCourseTitle(x)};
     final people = <(int, Map<String, dynamic>)>[
       for (final e in _store.byCourse.entries)
+        if (ids.contains(e.key))
         for (final s in e.value.risk) (e.key, s),
     ]..sort((a, b) => (anAverage([dlNum(a.$2['attendance']), dlNum(a.$2['exam_avg'])]) ?? 100)
         .compareTo(anAverage([dlNum(b.$2['attendance']), dlNum(b.$2['exam_avg'])]) ?? 100));
@@ -338,6 +376,7 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
           );
 
     return [
+      scopeCard,
       forYou,
       T2Columns(start: [?classes], end: [?attention]),
     ];
@@ -760,7 +799,7 @@ class _AllClassesPageState extends State<_AllClassesPage> {
                     itemBuilder: (_, i) => AppReveal(
                       index: i,
                       group: 'an_all_classes',
-                      child: _CourseAnalyticsCard(
+                      child: CourseAnalyticsCard(
                         course: list[i],
                         snapshot: store.byCourse[list[i].id],
                         loading: store.loading && store.byCourse.isEmpty,
@@ -840,305 +879,3 @@ class _AttentionToggle extends StatelessWidget {
   }
 }
 
-// ── Course card ──────────────────────────────────────────────────────────────
-
-class _CourseAnalyticsCard extends StatelessWidget {
-  const _CourseAnalyticsCard({required this.course, required this.snapshot, required this.loading});
-
-  final TeacherCourse course;
-  final _Snapshot? snapshot;
-  final bool loading;
-
-  /// The width of a metric's label column (the bars line up under each other).
-  static const double _metricLabel = 104;
-
-  /// The width of a metric's figure column.
-  static const double _metricFigure = 48;
-
-  /// The pass-rate ring beside the title.
-  static const double _ring = 56;
-  static const double _ringStroke = 5;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final title = _courseTitle(course);
-    final s = snapshot;
-    final hasNumbers = s != null && s.enabled && (s.n('progress') != null || s.n('attendance') != null || s.n('exam_avg') != null);
-    final risk = s?.atRisk ?? 0;
-
-    Widget metric(String label, double? v, IconData icon) => Padding(
-      padding: const EdgeInsets.only(top: AppSpace.xs),
-      child: Row(children: [
-        Icon(icon, size: AppIconSize.xs, color: c.textLight),
-        const SizedBox(width: AppSpace.xs),
-        SizedBox(
-          width: _metricLabel,
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-        ),
-        Expanded(child: AnBar(value: v, height: AppSpace.xs - 2)),
-        SizedBox(
-          width: _metricFigure,
-          child: Text(
-            anPct(v),
-            textAlign: TextAlign.end,
-            style: AppType.row(context).copyWith(
-              fontWeight: FontWeight.w600,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-      ]),
-    );
-
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // ── title: the course's mark, its name, who is in it ──
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.md, AppSpace.sm, AppSpace.xs),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            AnalyticsCourseMark(courseId: course.id),
-            AppSpace.gapSm,
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
-                const SizedBox(height: AppSpace.xxs),
-                Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, children: [
-                  AnalyticsFact(icon: Icons.people_rounded, text: anStudentsWord(course.studentsCount)),
-                  AnalyticsFact(icon: Icons.video_library_outlined, text: anSessionsWord(course.sessionsCount)),
-                ]),
-                if (risk > 0) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  AppStatusBadge(
-                    label: anFmt('ta_risk_n', {'n': risk}, '{n} need attention'),
-                    tone: AppTone.warning,
-                    icon: Icons.volunteer_activism_rounded,
-                  ),
-                ],
-              ]),
-            ),
-            if (hasNumbers && s.n('exam_pass_rate') != null) ...[
-              AppSpace.gapXs,
-              Tooltip(
-                message: anTr('ta_pass_rate', 'Students passing on exam average'),
-                child: AnRing(value: s.n('exam_pass_rate'), size: _ring, stroke: _ringStroke),
-              ),
-            ],
-          ]),
-        ),
-        // ── class snapshot ──
-        if (loading)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.xxs),
-            child: AppShimmer(
-              child: Column(children: [
-                for (var i = 0; i < 3; i++)
-                  const Padding(
-                    padding: EdgeInsets.only(top: AppSpace.sm),
-                    child: AppSkeletonBox(height: AppSpace.xs),
-                  ),
-              ]),
-            ),
-          )
-        else if (hasNumbers)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.xxs),
-            child: Column(children: [
-              metric(anTr('ta_class_progress', 'Class progress'), s.n('progress'), Icons.route_rounded),
-              metric('attendance_rate'.tr, s.n('attendance'), Icons.event_available_rounded),
-              metric('sa_avg_score'.tr, s.n('exam_avg'), Icons.bar_chart_rounded),
-            ]),
-          ),
-        // ── the course's tools ──
-        Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.sm),
-          child: _CourseTools(
-            course: course,
-            snapshot: s,
-            open: (w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w)),
-          ),
-        ),
-      ]),
-    );
-  }
-}
-
-/// The four shortcuts of a course: Data Lab (the primary one, solid emerald) and Attendance · Exams · Read flags as
-/// quiet wells. [stacked] puts every row on its own line (the sheet); otherwise Attendance and Exams share one.
-class _CourseTools extends StatelessWidget {
-  const _CourseTools({required this.course, required this.snapshot, required this.open, this.stacked = false});
-
-  final TeacherCourse course;
-  final _Snapshot? snapshot;
-  final ValueChanged<Widget> open;
-  final bool stacked;
-
-  /// From this width Attendance and Exams sit side by side.
-  static const double _pairFrom = 480;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final title = _courseTitle(course);
-    final s = snapshot;
-    final attendance = ParentComponent(
-      featureKey: 'analytics_hub.attendance',
-      child: _ToolRow(
-        icon: Icons.fact_check_rounded,
-        label: 'analytics_btn_attendance'.tr,
-        sublabel: 'analytics_btn_attendance_sub'.tr,
-        color: c.success,
-        onTap: () => open(TeacherAttendanceScreen(courseId: course.id, courseTitle: title)),
-      ),
-    );
-    final exams = ParentComponent(
-      featureKey: 'analytics_hub.exams',
-      child: _ToolRow(
-        icon: Icons.quiz_rounded,
-        label: 'analytics_btn_exams'.tr,
-        sublabel: 'analytics_btn_exams_sub'.tr,
-        color: c.primary,
-        onTap: () => open(deferredTeacherExamHub(courseId: course.id, courseTitle: title, orgId: course.org?.id)),
-      ),
-    );
-    // Attendance and Exams share a line only where both names fit (a phone stacks them)
-    return LayoutBuilder(builder: (context, box) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (s == null || s.enabled) ...[
-        ParentComponent(
-          featureKey: 'analytics_hub.data_lab',
-          child: _DataLabButton(
-            published: s?.published ?? 0,
-            onTap: () => open(deferredDataLab(courseId: course.id, courseTitle: title)),
-          ),
-        ),
-        AppSpace.gapXs,
-      ],
-      if (stacked || box.maxWidth < _pairFrom) ...[
-        attendance,
-        AppSpace.gapXs,
-        exams,
-      ] else
-        Row(children: [
-          Expanded(child: attendance),
-          AppSpace.gapXs,
-          Expanded(child: exams),
-        ]),
-      AppSpace.gapXs,
-      ParentComponent(
-        featureKey: 'analytics_hub.read_flags',
-        child: _ToolRow(
-          icon: Icons.flag_rounded,
-          label: 'tflag_btn'.tr,
-          sublabel: 'tflag_btn_sub'.tr,
-          color: c.danger,
-          onTap: () => open(TeacherReadFlagsScreen(courseId: course.id, courseTitle: title)),
-        ),
-      ),
-    ]));
-  }
-}
-
-/// Data Lab, the course's primary tool: solid emerald with the on-hero ink (the primary action, never a gradient).
-class _DataLabButton extends StatelessWidget {
-  const _DataLabButton({required this.published, required this.onTap});
-
-  final int published;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return AppPressScale(
-      child: Material(
-        color: c.primary,
-        borderRadius: AppRadius.controlAll,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppTouch.primary),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.xs),
-              child: Row(children: [
-                Container(
-                  width: AppTouch.min - AppSpace.sm,
-                  height: AppTouch.min - AppSpace.sm,
-                  decoration: BoxDecoration(color: c.heroGlass, borderRadius: AppRadius.chipAll),
-                  child: Icon(Icons.science_rounded, color: c.onHero, size: AppIconSize.md),
-                ),
-                AppSpace.gapSm,
-                Expanded(
-                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('dl_title'.tr,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
-                    Text(
-                      published > 0
-                          ? anFmt('ta_dl_published', {'n': published}, '{n} columns shared with students')
-                          : anTr('ta_dl_sub', 'Grades, formulas, imports and certificates — in one sheet'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppType.meta(context).copyWith(color: c.onHeroMuted),
-                    ),
-                  ]),
-                ),
-                AppSpace.gapXs,
-                Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.onHeroMuted),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A secondary tool: a quiet well (the input tone, no border) with a tinted icon, the name in ink and one line.
-class _ToolRow extends StatelessWidget {
-  final IconData icon;
-  final String label, sublabel;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _ToolRow({required this.icon, required this.label, required this.sublabel, required this.color, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final tint = appTintOn(context, color, surface: c.inputBg);
-    return AppPressScale(
-      child: Material(
-        color: c.inputBg,
-        borderRadius: AppRadius.controlAll,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppTouch.primary),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.xs, AppSpace.xs),
-              child: Row(children: [
-                Container(
-                  width: AppTouch.min - AppSpace.sm,
-                  height: AppTouch.min - AppSpace.sm,
-                  decoration: BoxDecoration(color: tint, borderRadius: AppRadius.chipAll),
-                  child: Icon(icon, color: appInkOn(context, color, tint), size: AppIconSize.md),
-                ),
-                AppSpace.gapSm,
-                Expanded(
-                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-                    Text(sublabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                  ]),
-                ),
-                Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
