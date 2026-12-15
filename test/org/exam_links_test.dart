@@ -37,6 +37,26 @@ void main() {
     ExamLinksStore.instance.reset();
   });
 
+  test('shared items: the count, the courses the person may see, and the switch hides the chip', () {
+    final links = ExamLinks.parse({
+      'items': [
+        {..._item(1, 'course'), 'shared': true, 'shared_count': 3, 'home': true, 'courses': [{'id': 7, 'title': 'Math'}, {'id': 8, 'title': 'Physics'}]},
+        _item(2, 'course'),
+      ],
+    });
+    final a = links.items[0], b = links.items[1];
+    expect(a.sharing.shared, isTrue);
+    expect(a.sharing.total, 3);
+    expect([for (final c in a.sharing.courses) c.title], ['Math', 'Physics']);
+    expect(a.sharing.hidden, 1);   // a student sees only their own courses, plus the count
+    expect(a.showShared, isTrue);
+    expect(b.sharing.shared, isFalse);
+    expect(b.showShared, isFalse);
+    AppConfig.disableList = ['exam.shared_courses'];
+    addTearDown(() => AppConfig.disableList = []);
+    expect(a.showShared, isFalse);
+  });
+
   test('parses the frozen payload', () {
     final links = ExamLinks.parse({
       'items': [

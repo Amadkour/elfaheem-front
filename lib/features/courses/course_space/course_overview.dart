@@ -24,6 +24,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_page_models.dart';
 import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart' show ClColumns, ClDashRule, ClLink;
+import 'package:flutter_education_app/features/exams/shared/exam_shared_parts.dart' show SharedExamChip;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
@@ -57,7 +58,7 @@ class CourseApptRow {
 /// One exam of the staff Exams card (Tea1Course "الاختبارات"): its name, the hub's one sentence and its ONE next step
 /// (the course screen maps the Exam Hub's list into it; `exams/hub/hub_course.dart`).
 class CourseExamItem {
-  const CourseExamItem({required this.id, required this.title, required this.status, this.action, this.urgent = false, this.onAction, this.onOpen});
+  const CourseExamItem({required this.id, required this.title, required this.status, this.action, this.urgent = false, this.onAction, this.onOpen, this.sharedCount = 0, this.managedFrom, this.onShared});
 
   final int id;
   final String title, status;
@@ -68,6 +69,16 @@ class CourseExamItem {
   /// The teacher owes it (grading): the row's button is the filled one.
   final bool urgent;
   final VoidCallback? onAction, onOpen;
+
+  /// Courses the exam is on when it is shared (more than 1 draws the chip «اختبار مشترك»).
+  final int sharedCount;
+
+  /// Set when the person cannot manage the exam from this course: the row is read-only and says where it is managed
+  /// (the home course's title; an empty string = the title is unknown).
+  final String? managedFrom;
+
+  /// The chip's tap (the courses drawer).
+  final VoidCallback? onShared;
 }
 
 /// What the Overview's buttons do (null = the button is not drawn).
@@ -1322,7 +1333,8 @@ class _ExamRow extends StatelessWidget {
     final c = context.colors;
     final x = item;
     final set = AppAreaScope.of(context);
-    final button = x.action == null || x.onAction == null
+    final readOnly = x.managedFrom != null;
+    final button = readOnly || x.action == null || x.onAction == null
         ? null
         : (x.urgent
             ? AppButton.primary(label: x.action!, onPressed: x.onAction, size: AppButtonSize.sm)
@@ -1332,7 +1344,7 @@ class _ExamRow extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card), side: BorderSide(color: c.kit.line)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: x.onOpen,
+        onTap: readOnly ? null : x.onOpen,
         child: LayoutBuilder(builder: (context, box) {
           final width = box.maxWidth;
           return Padding(
@@ -1352,7 +1364,20 @@ class _ExamRow extends StatelessWidget {
                     children: [
                       Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
                       const SizedBox(height: AppSpace.xxs),
-                      Text(x.status, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
+                      Text(
+                        readOnly
+                            ? (x.managedFrom!.isEmpty
+                                ? _t('يُدار من دورة أخرى', 'Managed from another course')
+                                : _t('يُدار من دورة «${x.managedFrom}»', 'Managed from the course "${x.managedFrom}"'))
+                            : x.status,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.meta(context).copyWith(color: c.textLight),
+                      ),
+                      if (x.sharedCount > 1) ...[
+                        const SizedBox(height: AppSpace.xs),
+                        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [SharedExamChip(onTap: x.onShared)]),
+                      ],
                     ],
                   ),
                 ),

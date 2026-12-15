@@ -2534,6 +2534,7 @@
   "PUT /api/v1/exam/bubble/runs/{exam_id:int}/people/{pid:int}",
   "PUT /api/v1/exam/exams/{exam_id:int}",
   "PUT /api/v1/exam/exams/{exam_id:int}/attributes/{key}",
+  "PUT /api/v1/exam/exams/{exam_id:int}/courses",
   "PUT /api/v1/exam/exams/{exam_id:int}/forms",
   "PUT /api/v1/exam/exams/{exam_id:int}/grading",
   "PUT /api/v1/exam/exams/{exam_id:int}/identifiers/values",

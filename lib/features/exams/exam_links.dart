@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, asMapList, t;
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show SharedInfo, examSharedCoursesOn, parseSharedInfo;
 
 /// Where the student stands on one exam (`my.state`).
 enum ExamLinkState { notTaken, pending, passed, failed }
@@ -32,6 +33,7 @@ class ExamLink {
     this.attempts = 0,
     this.bestPercentage,
     this.state = ExamLinkState.notTaken,
+    this.sharing = const SharedInfo(),
   });
 
   final int examId;
@@ -54,6 +56,13 @@ class ExamLink {
   final int attempts;
   final num? bestPercentage;
   final ExamLinkState state;
+
+  /// One exam on several courses (`shared`, `shared_count`, `courses` of the item): staff get every linked course, a
+  /// student only their own plus the count.
+  final SharedInfo sharing;
+
+  /// The «اختبار مشترك» chip shows (the switch is on).
+  bool get showShared => sharing.shared && examSharedCoursesOn();
 
   bool get isEntry => role == 'entry';
 
@@ -88,6 +97,7 @@ class ExamLink {
       attempts: my == null ? 0 : asInt(my['attempts']),
       bestPercentage: my == null ? null : (my['best_percentage'] is num ? my['best_percentage'] as num : num.tryParse('${my['best_percentage'] ?? ''}')),
       state: my == null ? ExamLinkState.notTaken : examLinkStateOf(my['state']),
+      sharing: parseSharedInfo(j),
     );
   }
 }

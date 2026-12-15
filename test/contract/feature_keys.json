@@ -223,6 +223,7 @@
  "exam.results.import",
  "exam.results_view",
  "exam.scope",
+ "exam.shared_courses",
  "exam_frozen",
  "exam_frozen.meta",
  "exam_frozen.score",

@@ -18,6 +18,7 @@ import 'package:flutter_education_app/features/exams/exam_insights.dart';
 import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart';
 import 'package:flutter_education_app/features/exams/exam_quick.dart' show ResultRow;
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart';
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show parseSharedInfo;
 
 const kResultsDataLabKey = 'exam.results.datalab';
 const kResultsImportKey = 'exam.results.import';
@@ -161,7 +162,12 @@ class ResultsBoard {
     this.omr,
     this.questionCount = 0,
     this.passingPercent = 50,
+    this.courseIds = const [],
   });
+
+  /// `[home, …extras]` of a shared exam (empty or one id: not shared): the results can be filtered by course.
+  final List<int> courseIds;
+  bool get shared => courseIds.length > 1;
 
   final int examId;
   final String title;
@@ -300,6 +306,7 @@ class ResultsBoard {
       omr: o,
       questionCount: view.questionCount,
       passingPercent: d.passingPercent,
+      courseIds: parseSharedInfo(exam).courseIds,
     );
   }
 }
@@ -591,7 +598,9 @@ class ResultsHubApi {
   static const base = ExamEngineApi.base;
 
   Future<EngineResult> exam(int id) => engineCall(() => _api.get('$base/exams/$id'));
-  Future<EngineResult> attempts(int id) => engineCall(() => _api.get('$base/exams/$id/attempts'));
+  /// [courseId]: only that course's students (a shared exam, SHARED_EXAM_PLAN §3); null = every course.
+  Future<EngineResult> attempts(int id, {int? courseId}) =>
+      engineCall(() => _api.get('$base/exams/$id/attempts', queryParams: courseId == null ? null : {'course_id': courseId}));
   Future<EngineResult> omrResults(int id) => engineCall(() => _api.get('$base/exams/$id/omr/results', queryParams: {'include': 'questions'}));
   Future<EngineResult> degrees(int id) => engineCall(() => _api.get('$base/exams/$id/degrees'));
   Future<EngineResult> analytics(int id) => engineCall(() => _api.get('$base/exams/$id/analytics'));

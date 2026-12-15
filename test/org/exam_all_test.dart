@@ -8,6 +8,9 @@ import 'package:flutter_education_app/features/exams/exam_all_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_forms_import.dart';
 import 'package:flutter_education_app/features/exams/exam_quick.dart';
 import 'package:flutter_education_app/features/exams/exam_quick_screen.dart';
+import 'package:flutter_education_app/features/exams/hub/hub_course.dart' show loadCourseExams;
+import 'package:flutter_education_app/features/exams/hub/hub_widgets.dart' show HubExamTile;
+import 'package:flutter_education_app/features/exams/shared/exam_courses_drawer.dart' show examCoursesMenuOn, sharedCandidatesFor;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -85,6 +88,65 @@ void main() {
       expect(allExamMenu(d.exams.first), contains(AllExamAction.publish));
       expect(allExamMenu(d.exams[2]), isNot(contains(AllExamAction.paper)), reason: 'an uploaded exam file has no printable paper');
       expect(allExamMainAction(d.exams[1]), AllExamAction.results);
+    });
+  });
+
+  group('shared exams (SHARED_EXAM_PLAN)', () {
+    test('an exam dict says which courses it is on, whether it is shared and whether this person manages all of them', () {
+      final plain = AllExam(_exam(1, 'A', course: 10));
+      expect(plain.courseIds, isEmpty);
+      expect((plain.shared, plain.canManage, plain.courseCount), (false, true, 1));
+      expect(plain.inCourse(10), isTrue);
+      expect(plain.inCourse(11), isFalse);
+      final shared = AllExam({..._exam(2, 'B', course: 10), 'course_ids': [10, 11, 12], 'shared': true, 'can_manage': false});
+      expect(shared.courseIds, [10, 11, 12]);
+      expect((shared.shared, shared.canManage, shared.courseCount), (true, false, 3));
+      expect(shared.inCourse(12), isTrue);
+      expect(AllExam(_exam(3, 'C', course: 10, settings: {'role': 'entry'})).isEntry, isTrue);
+    });
+
+    test('the course page keeps the exams linked to the course, not only those homed in it', () async {
+      await ApiClient().primeSession();
+      final api = FakeApi({
+        'GET /api/v1/exam/exams/mine': (o) => {
+              'items': [
+                {..._exam(1, 'Own', course: 10), 'course_ids': [10], 'shared': false},
+                {..._exam(2, 'Linked', course: 20), 'course_ids': [20, 10], 'shared': true, 'can_manage': false},
+                _exam(3, 'Other', course: 30),
+              ],
+            },
+      }, latency: const Duration(milliseconds: 1))..install();
+      addTearDown(api.uninstall);
+      final list = await loadCourseExams(10);
+      expect([for (final e in list!) e.id]..sort(), [1, 2]);
+    });
+  });
+
+  group('the shared exam on the hub row', () {
+    final shared = AllExam({..._exam(2, 'Shared', status: 'published', course: 10), 'course_ids': [10, 11, 12], 'shared': true});
+
+    test('the menu offers «الدورات» to an online exam this person manages, with a course to add or links to remove', () {
+      expect(examCoursesMenuOn(shared, 3), isTrue);
+      expect(examCoursesMenuOn(AllExam(_exam(1, 'A', course: 10)), 1), isFalse);   // a lone course
+      expect(examCoursesMenuOn(AllExam(_exam(1, 'A', course: 10)), 2), isTrue);
+      expect(examCoursesMenuOn(AllExam({..._exam(1, 'A', course: 10), 'can_manage': false}), 2), isFalse);
+      expect(examCoursesMenuOn(AllExam(_exam(1, 'A', course: 10, settings: {'role': 'entry'})), 2), isFalse);
+      expect(examCoursesMenuOn(AllExam(_exam(1, 'A', course: 10, settings: {'mode': 'offline'})), 2), isFalse);
+      expect(examCoursesMenuOn(AllExam(_exam(1, 'A', course: null)), 2), isFalse);
+      AppConfig.disableList = ['exam.shared_courses'];
+      addTearDown(() => AppConfig.disableList = []);
+      expect(examCoursesMenuOn(shared, 3), isFalse);
+    });
+
+    test('the candidates are the courses of the exam\'s own space, home first', () {
+      final c = sharedCandidatesFor(AllExam(_exam(1, 'A', org: 5, course: 20)), {10: 'Math', 20: 'Physics', 30: 'Chem'}, {10: null, 20: 5, 30: 5});
+      expect([for (final x in c) (x.id, x.home)], [(20, true), (30, false)]);
+    });
+
+    testWidgets('the row shows the count badge and the menu, at phone and desktop widths', (tester) async {
+      await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: HubExamTile(exam: shared, course: 'A very long course name that keeps going well past the width', onAction: (_) {}, onCourses: () {})), act: (t) async {
+        expect(find.byKey(const ValueKey('exam.hub.shared.2')), findsOneWidget);
+      });
     });
   });
 
