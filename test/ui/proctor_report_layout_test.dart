@@ -12,7 +12,8 @@ import 'layout_harness.dart';
 
 final _items = parseProctorAttempts({
   'items': [
-    {'attempt_id': 2, 'student_id': 102, 'state': 'locked', 'risk_score': 12, 'lock_reason': 'leave_timeout', 'needs_review': true, 'photos': 3, 'counts': {'leave': 3, 'no_face': 2}},
+    {'attempt_id': 2, 'student_id': 102, 'state': 'locked', 'risk_score': 12, 'lock_reason': 'leave_timeout', 'needs_review': true, 'photos': 3, 'counts': {'leave': 3, 'no_face': 2},
+      'companion': {'used': true, 'sources': ['camera'], 'drops': 2, 'phone_label': 'Safari · iPhone'}, 'handoffs': 1},
     {'attempt_id': 3, 'student_id': 103, 'attempt_no': 2, 'state': 'in_progress', 'risk_score': 0, 'photos': 0, 'counts': {}},
   ]
 });
@@ -26,10 +27,16 @@ ProctorReport _report({String state = 'locked'}) => ProctorReport.fromJson({
       'lock_reason': 'policy:leave,no_face',
       'student': {'id': 102},
       'proctoring': ProctorOptions.preset('strict').toJson(),
+      'companion': {'used': true, 'sources': ['camera', 'mic'], 'drops': 2, 'phone_label': 'Chrome · Android'},
+      'handoffs': 1,
       'timeline': [
         {'id': 1, 'kind': 'leave', 'at': '2026-12-14T10:00:00', 'consequence': 'warn'},
         {'id': 2, 'kind': 'no_face', 'at': '2026-12-14T10:05:00', 'has_evidence': true, 'evidence_name': 'a.jpg', 'consequence': 'lock'},
-        {'id': 3, 'kind': 'note', 'at': '2026-12-14T10:09:00', 'meta': {'unlocked': true, 'reason': 'انقطع الاتصال عن الطالب أثناء الاختبار'}},
+        {'id': 3, 'kind': 'companion_lost', 'at': '2026-12-14T10:06:00', 'counted': true, 'meta': {'seconds': 25, 'grace_seconds': 20}, 'consequence': 'flag'},
+        {'id': 4, 'kind': 'note', 'at': '2026-12-14T10:07:00', 'meta': {'companion_back': true, 'seconds': 40}},
+        {'id': 5, 'kind': 'companion_lost', 'at': '2026-12-14T10:08:00', 'meta': {'ended': true, 'reason': 'closed'}},
+        {'id': 6, 'kind': 'note', 'at': '2026-12-14T10:08:30', 'meta': {'companion_unknown': true}},
+        {'id': 7, 'kind': 'note', 'at': '2026-12-14T10:09:00', 'meta': {'unlocked': true, 'reason': 'انقطع الاتصال عن الطالب أثناء الاختبار'}},
       ],
     });
 
