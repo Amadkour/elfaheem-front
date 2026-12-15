@@ -8,19 +8,30 @@
 // ribbon across the cover's head. Plain values only, no provider and no request of its own: the screen hands over
 // the numbers its header already holds.
 //
-//   wide      the book stands at the start of the header; a resting mouse opens it (it closes when the mouse leaves
-//             the spread), a tap holds it open or closes it, Enter / Space toggle it. The open spread fills the stage
-//             toward the end, over the text beside it.
+//   wide      the book stands at the END of the header (R2 B1) and its room never changes. A resting mouse opens
+//             it, a tap or Enter / Space opens it and holds it. Open, the book is an OVERLAY (OverlayPortal, anchored
+//             to the book's end edge by a CompositedTransformFollower): it grows to [CourseStaffBook.spreadPage] and
+//             the cover turns toward the start, so the spread lies over the text and nothing below moves. It
+//             closes when the mouse leaves a spread the mouse opened, on a tap outside, Esc, its ✕, a second tap or
+//             Enter, or any scroll of the page.
 //   compact   the small book beside the title: a tap, Enter or Space opens the spread in a sheet.
-//   inPlace   the phone's book box (option A): the closed cover stands centred at [CourseStaffBook.width] with
-//             «افتح الكتاب» under it; a tap, Enter or Space folds the cover to a slim strip (title · ✕) and one
-//             paper page unfolds at its natural height: the figures in two columns, then the classes done.
+//   inPlace   the phone's book box: the closed cover stands centred at [CourseStaffBook.width] with «افتح الكتاب»
+//             under it; a tap, Enter or Space opens one paper page as an overlay card as wide as the box, anchored
+//             at the cover's top (kept on screen, at most AppBookBox.phonePageMax of its height, scrolling inside),
+//             over a scrim: a strip (title · ✕), the figures in two columns, then the classes done. The layout under
+//             it never moves.
 //
-// Motion: the stage's own cover turn (twice the slow step), the in-place page's size change (the slow step);
-// nothing under Reduce motion.
+// Motion: the stage's own cover turn and the spread's growth (twice the slow step), the phone page's fade (the slow
+// step); nothing under Reduce motion.
 library;
 
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui show lerpDouble;
+
+import 'package:flutter/gestures.dart' show PointerDeviceKind, PointerEnterEvent;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter/services.dart';
 
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
@@ -108,6 +119,9 @@ class CourseStaffBookData {
       ].join('. '));
 }
 
+/// The phone card's figure tile: at least 64 dp tall.
+const double _kPhoneTileMin = AppTouch.min + AppSpace.md;
+
 /// The closed book's size for a width.
 Size courseStaffBookSize(double width) => subjectBookSize(width);
 
@@ -119,11 +133,16 @@ class CourseStaffBook extends StatefulWidget {
     this.compact = false,
     this.inPlace = false,
     this.startOpen = false,
+    this.spreadPage,
     this.onOpenChanged,
   });
 
-  /// The book starts to open or to close (the hero widens the book's room with it).
+  /// The book starts to open or to close.
   final ValueChanged<bool>? onOpenChanged;
+
+  /// Wide: the open spread's page width (the book grows to it as it opens, `AppBookBox.spreadPageFor`); null = the
+  /// closed [width].
+  final double? spreadPage;
 
   final CourseStaffBookData data;
 
@@ -144,13 +163,64 @@ class CourseStaffBook extends StatefulWidget {
   State<CourseStaffBook> createState() => _CourseStaffBookState();
 }
 
-class _CourseStaffBookState extends State<CourseStaffBook> {
-  late bool _open = widget.startOpen && (widget.inPlace || !widget.compact);
+class _CourseStaffBookState extends State<CourseStaffBook> with SingleTickerProviderStateMixin {
+  final OverlayPortalController _portal = OverlayPortalController();
+  final LayerLink _link = LayerLink();
+
+  /// 0 closed → 1 open: the wide spread's growth and shadow, the phone page's fade and scrim.
+  late final AnimationController _grow = AnimationController(vsync: this, value: _startsOpen ? 1 : 0);
+
+  /// Wanted open (the overlay is showing or opening) · the overlay stage's cover · held by a tap or a key (the mouse
+  /// leaving does not close it) · the keyboard's ring.
+  late bool _open = _startsOpen;
+  late bool _stageOpen = _startsOpen;
+  late bool _held = _startsOpen;
   bool _focused = false;
+  Timer? _hoverTimer;
+  final List<ScrollPosition> _scrolls = [];
+
+  /// The phone: the closed book's rect in the overlay, and the screen it was measured on.
+  Rect? _anchor;
+  Size? _screen;
 
   CourseStaffBookData get d => widget.data;
 
   bool get _sheet => widget.compact && !widget.inPlace;
+
+  bool get _startsOpen => widget.startOpen && !_sheet;
+
+  Duration get _turnTime => AppMotion.of(context).slow * (widget.inPlace ? 1 : 2);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_startsOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_open) return;
+        if (widget.inPlace) _measure();
+        _portal.show();
+        _watch();
+        setState(() {});
+      });
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // the phone's page stands where the book was measured: a new screen size closes it
+    final screen = MediaQuery.maybeSizeOf(context);
+    if (widget.inPlace && _open && _screen != null && screen != _screen) _closeSoon();
+    _screen = screen;
+  }
+
+  @override
+  void dispose() {
+    _hoverTimer?.cancel();
+    _unwatch();
+    _grow.dispose();
+    super.dispose();
+  }
 
   Widget _book(SubjectBookFace face, Size size) {
     if (face == SubjectBookFace.inside) return CourseFiguresPage(data: d, size: size);
@@ -170,14 +240,114 @@ class _CourseStaffBookState extends State<CourseStaffBook> {
     return Stack(clipBehavior: Clip.none, children: [book, _DraftRibbon(size: size)]);
   }
 
+  // ── open and close ─────────────────────────────────────────────────────────
+
   void _toggle() {
     if (_sheet) {
       _openSheet();
       return;
     }
-    setState(() => _open = !_open);
-    // the stage tells its own turns; in place the page swaps at once
-    if (widget.inPlace) widget.onOpenChanged?.call(_open);
+    if (_open) {
+      _close();
+    } else {
+      _openBook(held: true);
+    }
+  }
+
+  /// A tap on the open spread: a spread the mouse opened is held open, a held one closes.
+  void _spreadTap() {
+    if (_held) {
+      _close();
+    } else {
+      setState(() => _held = true);
+    }
+  }
+
+  void _openBook({required bool held}) {
+    _hoverTimer?.cancel();
+    if (_open) {
+      if (held && !_held) setState(() => _held = true);
+      return;
+    }
+    if (widget.inPlace) _measure();
+    setState(() {
+      _open = true;
+      _held = held;
+      // the overlay's stage is built closed, then turns its cover on the next frame
+      _stageOpen = widget.inPlace;
+    });
+    _portal.show();
+    _grow.animateTo(1, duration: _turnTime);
+    if (!widget.inPlace) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _open && !_stageOpen) setState(() => _stageOpen = true);
+      });
+    }
+    _watch();
+    widget.onOpenChanged?.call(true);
+  }
+
+  void _close() {
+    if (!_open) return;
+    _hoverTimer?.cancel();
+    setState(() {
+      _open = false;
+      _stageOpen = false;
+      _held = false;
+    });
+    _unwatch();
+    widget.onOpenChanged?.call(false);
+    _grow.animateBack(0, duration: _turnTime).whenCompleteOrCancel(() {
+      if (mounted && !_open && _portal.isShowing) setState(_portal.hide);
+    });
+  }
+
+  /// [_close] from a listener that may run inside a frame (a scroll position, a new screen size).
+  void _closeSoon() {
+    if (WidgetsBinding.instance.schedulerPhase != SchedulerPhase.persistentCallbacks) {
+      _close();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _close();
+    });
+  }
+
+  // ── what closes an open book: Esc, any scroll of the page ──────────────────
+
+  void _watch() {
+    _unwatch();
+    HardwareKeyboard.instance.addHandler(_onKey);
+    var s = context.findAncestorStateOfType<ScrollableState>();
+    while (s != null) {
+      s.position.addListener(_closeSoon);
+      _scrolls.add(s.position);
+      s = s.context.findAncestorStateOfType<ScrollableState>();
+    }
+  }
+
+  void _unwatch() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    for (final p in _scrolls) {
+      p.removeListener(_closeSoon);
+    }
+    _scrolls.clear();
+  }
+
+  bool _onKey(KeyEvent e) {
+    if (!_open || e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.escape) return false;
+    _close();
+    return true;
+  }
+
+  // ── a mouse on the closed wide book ────────────────────────────────────────
+
+  void _enter(PointerEnterEvent e) {
+    if (e.kind == PointerDeviceKind.touch || _open) return;
+    _hoverTimer?.cancel();
+    _hoverTimer = Timer(kSubjectBookHoverIntent, () {
+      if (mounted && !_open) _openBook(held: false);
+    });
   }
 
   void _openSheet() => showAppSheet<void>(
@@ -188,28 +358,171 @@ class _CourseStaffBookState extends State<CourseStaffBook> {
         ),
       );
 
+  /// The phone: where the closed book stands in the overlay.
+  void _measure() {
+    final box = context.findRenderObject();
+    final overlay = Overlay.maybeOf(context)?.context.findRenderObject();
+    if (box is! RenderBox || overlay is! RenderBox || !box.hasSize || !box.attached) return;
+    _anchor = MatrixUtils.transformRect(box.getTransformTo(overlay), Offset.zero & box.size);
+  }
+
+  // ── the overlays ───────────────────────────────────────────────────────────
+
+  /// The wide spread: two pages, the figures where the closed book stands and the cover's back toward the start,
+  /// over the text; it grows from the closed size to [CourseStaffBook.spreadPage].
+  Widget _spreadOverlay(BuildContext context) {
+    final size = courseStaffBookSize(widget.width);
+    final grown = math.max(widget.spreadPage ?? widget.width, widget.width) / widget.width;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final endTop = rtl ? Alignment.topLeft : Alignment.topRight;
+    final t = CurvedAnimation(parent: _grow, curve: Curves.easeInOutCubic);
+    final settle = CurvedAnimation(parent: _grow, curve: const Interval(.5, 1));
+    final spread = SizedBox(
+      key: const ValueKey('course_book.spread'),
+      width: size.width * 2,
+      height: size.height,
+      child: Stack(clipBehavior: Clip.none, children: [
+        // the dialog-level shadow under the whole spread, once the cover's back lies flat
+        Positioned.fill(
+          child: IgnorePointer(
+            child: FadeTransition(
+              opacity: settle,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
+                  boxShadow: AppElevation.of(context, 4),
+                ),
+              ),
+            ),
+          ),
+        ),
+        // the cover's back lies outside the stage's own box: a tap there is the spread's, never the text's below
+        Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _spreadTap)),
+        PositionedDirectional(
+          end: 0,
+          top: 0,
+          width: size.width,
+          height: size.height,
+          // the stage's floor shadow widens past the end edge: keep it under the spread
+          child: ClipRRect(
+            clipper: _SpreadClip(rtl: rtl),
+            child: SubjectBookStage(
+              open: _stageOpen,
+              onToggle: _spreadTap,
+              closed: size,
+              hint: false,
+              followScroll: false,
+              semanticsLabel: d.spoken,
+              book: _book,
+            ),
+          ),
+        ),
+        // the ✕ on the cover's back, at the spread's outer corner
+        PositionedDirectional(
+          start: AppSpace.xxs,
+          top: AppSpace.xxs,
+          child: FadeTransition(
+            opacity: settle,
+            child: AppIconButton(icon: Icons.close_rounded, tooltip: 'sb_subj_close_book'.tr, onPressed: _close),
+          ),
+        ),
+      ]),
+    );
+    return Align(
+      alignment: Alignment.topLeft,
+      child: CompositedTransformFollower(
+        link: _link,
+        showWhenUnlinked: false,
+        targetAnchor: endTop,
+        followerAnchor: endTop,
+        child: AnimatedBuilder(
+          animation: t,
+          builder: (context, child) =>
+              Transform.scale(scale: ui.lerpDouble(1, grown, t.value)!, alignment: endTop, child: child),
+          child: TapRegion(
+            onTapOutside: (_) => _close(),
+            child: MouseRegion(
+              onExit: (e) {
+                if (e.kind != PointerDeviceKind.touch && !_held) _closeSoon();
+              },
+              child: Material(type: MaterialType.transparency, child: spread),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The phone: a scrim, and one page as wide as the box from the cover's top.
+  Widget _pageOverlay(BuildContext context) {
+    final c = context.colors;
+    final anchor = _anchor;
+    final fade = CurvedAnimation(parent: _grow, curve: AppEase.out);
+    return SizedBox.expand(
+      child: Stack(children: [
+        Positioned.fill(
+          child: FadeTransition(
+            opacity: fade,
+            child: Semantics(
+              button: true,
+              label: 'sb_subj_close_book'.tr,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _close,
+                child: ColoredBox(color: c.textDark.withValues(alpha: AppBookBox.phoneScrim)),
+              ),
+            ),
+          ),
+        ),
+        if (anchor != null)
+          Positioned.fill(
+            child: CustomSingleChildLayout(
+              delegate: _PageAt(anchor: anchor, pad: MediaQuery.paddingOf(context)),
+              child: FadeTransition(
+                opacity: fade,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: .96, end: 1).animate(fade),
+                  alignment: Alignment.topCenter,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: _PhonePage(data: d, onClose: _close),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final size = courseStaffBookSize(widget.width);
+    final showing = _portal.isShowing;
     final Widget body;
     if (widget.inPlace) {
-      body = _InPlaceBook(data: d, open: _open, size: size, onToggle: _toggle, cover: (s) => _book(SubjectBookFace.cover, s));
+      // the closed cover never leaves the layout: the open page is the overlay's
+      body = _InPlaceBook(data: d, size: size, onToggle: _toggle, cover: (s) => _book(SubjectBookFace.cover, s));
     } else {
-      final stage = SubjectBookStage(
-        open: _open,
-        onToggle: _toggle,
-        closed: size,
-        hint: false,
-        opensToEnd: !widget.compact,
-        auto: !widget.compact,
-        followScroll: false,
-        semanticsLabel: d.spoken,
-        onShownChanged: widget.onOpenChanged,
-        book: _book,
-      );
+      final Widget closed = showing
+          // the overlay's spread covers this room while it is open or closing
+          ? SizedBox.fromSize(size: size)
+          : MouseRegion(
+              onEnter: _sheet ? null : _enter,
+              onExit: (_) => _hoverTimer?.cancel(),
+              child: SubjectBookStage(
+                open: false,
+                onToggle: _toggle,
+                closed: size,
+                hint: false,
+                followScroll: false,
+                semanticsLabel: d.spoken,
+                book: _book,
+              ),
+            );
       body = Stack(clipBehavior: Clip.none, children: [
-        stage,
+        CompositedTransformTarget(link: _link, child: closed),
         // the keyboard's ring around the closed book
         if (_focused)
           PositionedDirectional(
@@ -228,32 +541,84 @@ class _CourseStaffBookState extends State<CourseStaffBook> {
           ),
       ]);
     }
-    return FocusableActionDetector(
-      shortcuts: const {
-        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-        SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
-        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
-      },
-      actions: {
-        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
-          _toggle();
-          return null;
-        }),
-      },
-      onShowFocusHighlight: (v) => setState(() => _focused = v),
-      mouseCursor: SystemMouseCursors.click,
-      child: widget.inPlace && _focused
-          ? DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadius.tile),
-                border: Border.all(color: c.primary, width: AppBorder.focus),
-              ),
-              child: body,
-            )
-          : body,
+    return OverlayPortal(
+      controller: _portal,
+      overlayChildBuilder: widget.inPlace ? _pageOverlay : _spreadOverlay,
+      child: FocusableActionDetector(
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+          SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+        },
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+            _toggle();
+            return null;
+          }),
+        },
+        onShowFocusHighlight: (v) => setState(() => _focused = v),
+        mouseCursor: SystemMouseCursors.click,
+        child: widget.inPlace && _focused
+            ? DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
+                  border: Border.all(color: c.primary, width: AppBorder.focus),
+                ),
+                child: body,
+              )
+            : body,
+      ),
     );
   }
+}
+
+/// The overlay stage's clip: the stage itself and the cover's back beside it toward the start. The stage's floor
+/// shadow (under and past the end edge) is left out: the spread's own dialog-level shadow gives the depth.
+class _SpreadClip extends CustomClipper<RRect> {
+  const _SpreadClip({required this.rtl});
+
+  final bool rtl;
+
+  @override
+  RRect getClip(Size size) => RRect.fromRectAndRadius(
+      Rect.fromLTRB(rtl ? 0 : -size.width, 0, rtl ? size.width * 2 : size.width, size.height),
+      const Radius.circular(AppRadius.tile));
+
+  @override
+  bool shouldReclip(_SpreadClip old) => old.rtl != rtl;
+}
+
+/// The phone page's place: from the closed book's top, as wide as its box, kept on screen and at most
+/// [AppBookBox.phonePageMax] of its height.
+class _PageAt extends SingleChildLayoutDelegate {
+  const _PageAt({required this.anchor, required this.pad});
+
+  final Rect anchor;
+  final EdgeInsets pad;
+
+  double _top(Size size) => pad.top + AppSpace.md;
+
+  double _bottom(Size size) => size.height - pad.bottom - AppSpace.md;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final h = constraints.maxHeight;
+    final room = math.min(h * AppBookBox.phonePageMax, _bottom(constraints.biggest) - _top(constraints.biggest));
+    final w = math.min(anchor.width, constraints.maxWidth);
+    return BoxConstraints(minWidth: w, maxWidth: w, maxHeight: math.max(0, room));
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final top = _top(size);
+    final y = anchor.top.clamp(top, math.max(top, _bottom(size) - childSize.height)).toDouble();
+    final x = anchor.left.clamp(0, math.max(0, size.width - childSize.width)).toDouble();
+    return Offset(x, y);
+  }
+
+  @override
+  bool shouldRelayout(_PageAt old) => old.anchor != anchor || old.pad != pad;
 }
 
 /// «مسودة» across the cover's head, under the gold bookmark ribbon.
@@ -385,8 +750,9 @@ class CourseFigureTile extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           child: Text(appDigits(stat.value),
               maxLines: 1,
-              style: (fixed ? AppType.figureLarge(context) : AppType.figure(context))
-                  .copyWith(color: stat.warn ? c.danger : ink)),
+              // the wide page: a headline figure; the phone card: a section-size one (R2 B1)
+              style: (fixed ? AppType.headline(context) : AppType.section(context)).copyWith(
+                  color: stat.warn ? c.danger : ink, fontFeatures: const [FontFeature.tabularFigures()])),
         ),
         Text(appDigits(stat.label),
             maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600)),
@@ -417,7 +783,8 @@ class CourseFigureTile extends StatelessWidget {
         : content;
     final tile = Container(
       key: ValueKey('course_book.stat.$index'),
-      constraints: BoxConstraints(minHeight: AppTouch.min / SubjectBookScale.of(context)),
+      // the phone card's tiles stand at least 64 dp; a fixed page's rows share its height
+      constraints: BoxConstraints(minHeight: (fixed ? AppTouch.min : _kPhoneTileMin) / SubjectBookScale.of(context)),
       padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(
         color: fill,
@@ -440,13 +807,12 @@ class CourseFigureTile extends StatelessWidget {
   }
 }
 
-/// The phone's book: the closed cover centred with «افتح الكتاب» under it, or, open, the cover folded to a strip
-/// over one paper page at its natural height.
+/// The phone's closed book: the cover centred with «افتح الكتاب» under it. It never leaves the layout: the open page
+/// is an overlay card ([_PhonePage]).
 class _InPlaceBook extends StatelessWidget {
-  const _InPlaceBook({required this.data, required this.open, required this.size, required this.onToggle, required this.cover});
+  const _InPlaceBook({required this.data, required this.size, required this.onToggle, required this.cover});
 
   final CourseStaffBookData data;
-  final bool open;
   final Size size;
   final VoidCallback onToggle;
   final Widget Function(Size size) cover;
@@ -461,7 +827,8 @@ class _InPlaceBook extends StatelessWidget {
     );
   }
 
-  Widget _closed(BuildContext context) {
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     return Column(
       key: const ValueKey('course_book.closed'),
@@ -505,6 +872,15 @@ class _InPlaceBook extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The phone's open page, an overlay card: the folded cover as a strip (title · ✕), then the figures in two columns
+/// and the classes done; it scrolls inside when the screen is short.
+class _PhonePage extends StatelessWidget {
+  const _PhonePage({required this.data, required this.onClose});
+
+  final CourseStaffBookData data;
+  final VoidCallback onClose;
 
   Widget _strip(BuildContext context) {
     final s = subjectColors(context, data.subject);
@@ -515,7 +891,7 @@ class _InPlaceBook extends StatelessWidget {
       label: '${appDigits(data.title)}. ${'sb_subj_close_book'.tr}',
       excludeSemantics: true,
       child: InkWell(
-        onTap: onToggle,
+        onTap: onClose,
         child: Container(
           constraints: const BoxConstraints(minHeight: AppTouch.min),
           padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.xxs),
@@ -550,83 +926,65 @@ class _InPlaceBook extends StatelessWidget {
     );
   }
 
-  Widget _open(BuildContext context) {
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     final shown = data.stats.take(6).toList();
     const gap = AppSpace.xs;
     final radius = BorderRadius.circular(AppRadius.tile);
     return Container(
       key: const ValueKey('course_book.open'),
-      decoration: BoxDecoration(color: c.kit.warmTone.tint, borderRadius: radius, boxShadow: AppShadow.card(context)),
+      decoration: BoxDecoration(color: c.kit.warmTone.tint, borderRadius: radius, boxShadow: AppElevation.of(context, 4)),
       clipBehavior: Clip.antiAlias,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _strip(context),
-          Padding(
-            padding: const EdgeInsets.all(AppSpace.md),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('cp1_book_figures'.tr,
-                    style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
-                const SizedBox(height: gap),
-                for (var r = 0; r * 2 < shown.length; r++) ...[
-                  if (r > 0) const SizedBox(height: gap),
-                  IntrinsicHeight(
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      for (var k = 0; k < 2; k++) ...[
-                        if (k > 0) const SizedBox(width: gap),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('cp1_book_figures'.tr,
+                      style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: gap),
+                  for (var r = 0; r * 2 < shown.length; r++) ...[
+                    if (r > 0) const SizedBox(height: gap),
+                    IntrinsicHeight(
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        for (var k = 0; k < 2; k++) ...[
+                          if (k > 0) const SizedBox(width: gap),
+                          Expanded(
+                            child: r * 2 + k < shown.length
+                                ? CourseFigureTile(stat: shown[r * 2 + k], index: r * 2 + k)
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ]),
+                    ),
+                  ],
+                  if (data.progress != null) ...[
+                    const SizedBox(height: AppSpace.md),
+                    Row(children: [
+                      AppProgressRing(value: data.progress!, size: AppDashSize.ringSm),
+                      const SizedBox(width: AppSpace.sm),
+                      if (data.progressLabel != null)
                         Expanded(
-                          child: r * 2 + k < shown.length
-                              ? CourseFigureTile(stat: shown[r * 2 + k], index: r * 2 + k)
-                              : const SizedBox.shrink(),
+                          child: Text(appDigits(data.progressLabel!),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
                         ),
-                      ],
                     ]),
-                  ),
+                  ],
                 ],
-                if (data.progress != null) ...[
-                  const SizedBox(height: AppSpace.md),
-                  Row(children: [
-                    AppProgressRing(value: data.progress!, size: AppDashSize.ringSm),
-                    const SizedBox(width: AppSpace.sm),
-                    if (data.progressLabel != null)
-                      Expanded(
-                        child: Text(appDigits(data.progressLabel!),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
-                      ),
-                  ]),
-                ],
-              ],
+              ),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final motion = AppMotion.of(context);
-    return AnimatedSize(
-      duration: motion.slow,
-      curve: AppEase.out,
-      alignment: Alignment.topCenter,
-      child: AnimatedSwitcher(
-        duration: motion.slow,
-        switchInCurve: AppEase.out,
-        switchOutCurve: AppEase.out,
-        layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
-        transitionBuilder: (child, a) => FadeTransition(
-          opacity: a,
-          child: SizeTransition(sizeFactor: a, alignment: Alignment.topCenter, child: child),
-        ),
-        child: open ? _open(context) : _closed(context),
       ),
     );
   }
