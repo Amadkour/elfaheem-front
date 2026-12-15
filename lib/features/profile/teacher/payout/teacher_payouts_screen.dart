@@ -10,10 +10,11 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/admin/admin_common.dart'
-    show asStr, confirm, dir, money, shortDate, toast, trp;
+    show asStr, confirm, dir, money, shortDate, t, toast, trp;
 import 'package:flutter_education_app/features/admin/admin_models.dart';
 import 'package:flutter_education_app/features/admin/receipt_viewer.dart';
 import 'package:flutter_education_app/features/profile/teacher/payout/teacher_earnings_chart.dart';
@@ -23,7 +24,7 @@ import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:provider/provider.dart';
 
 /// An amount with the payout currency's mark when the server sent a currency ("8,420.50 ج.م"); none = the number.
-String _money(num v, String? code) => money(v, code == null ? null : currencySymbolFor(code));
+String _money(num v, String? code) => appDigits(money(v, code == null ? null : currencySymbolFor(code)));
 
 class TeacherPayoutsScreen extends StatelessWidget {
   const TeacherPayoutsScreen({super.key});
@@ -85,13 +86,13 @@ class TeacherPayoutsView extends StatelessWidget {
       final request = AppButton.hot(
         key: const ValueKey('teacher_payouts.request'),
         label: 't2_pay_request'.tr,
-        icon: Icons.payments_outlined,
+        glyph: 'money',
         onPressed: canRequest ? () => _requestSheet(context, p) : null,
       );
-      final statement = _GlassButton(
+      final statement = AppButton.onHero(
         key: const ValueKey('teacher_payouts.statement'),
         label: 't2_pay_statement'.tr,
-        icon: Icons.download_rounded,
+        glyph: 'download',
         onPressed: p.earnings.isEmpty ? null : () => _statement(context, p),
       );
       // the three running totals side by side on every width (the reference's one row)
@@ -150,47 +151,6 @@ class TeacherPayoutsView extends StatelessWidget {
         onRefresh: p.load,
         hero: hero,
         children: body,
-      ),
-    );
-  }
-}
-
-/// A quiet button on the hero: the glass fill and edge, the on-hero ink (the reference's "Statement").
-class _GlassButton extends StatelessWidget {
-  const _GlassButton({super.key, required this.label, required this.icon, required this.onPressed});
-
-  final String label;
-  final IconData icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final ink = onPressed == null ? c.onHeroMuted : c.onHero;
-    final radius = BorderRadius.circular(AppRadius.pill);
-    return Semantics(
-      button: true,
-      enabled: onPressed != null,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onPressed,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: AppTouch.min),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.ml),
-            decoration: BoxDecoration(
-              color: c.heroGlass,
-              borderRadius: radius,
-              border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: AppIconSize.sm, color: ink),
-              const SizedBox(width: AppSpace.xs),
-              Text(label, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
-            ]),
-          ),
-        ),
       ),
     );
   }
@@ -287,7 +247,7 @@ class _AccountsCard extends StatelessWidget {
           key: const ValueKey('teacher_payouts.add_account'),
           size: AppButtonSize.sm,
           label: 't2_pay_add'.tr,
-          icon: Icons.add_rounded,
+          glyph: 'addline',
           onPressed: p.allowed ? () => _accountSheet(context, p) : null,
         ),
         child: p.accounts.isEmpty
@@ -336,7 +296,7 @@ class _HowCard extends StatelessWidget {
                 height: AppSpace.lg,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: c.heroGlass, shape: BoxShape.circle),
-                child: Text('${i + 1}', style: AppType.overline(context).copyWith(color: c.onHero)),
+                child: Text(appDigits('${i + 1}'), style: AppType.overline(context).copyWith(color: c.onHero)),
               ),
               const SizedBox(width: AppSpace.sm),
               Expanded(child: Text(steps[i], style: AppType.label(context).copyWith(color: c.onHero))),
@@ -561,7 +521,7 @@ void _statement(BuildContext context, TeacherPayoutProvider p) {
 // ═════════════════════════════════════════════════════════════════════════════
 
 Future<void> _requestSheet(BuildContext context, TeacherPayoutProvider p) {
-  return showAppSheet<void>(context, (ctx) => ChangeNotifierProvider.value(value: p, child: const _RequestForm()));
+  return showAppSheet<void>(context, (ctx) => ChangeNotifierProvider.value(value: p, child: const T2Scope(child: _RequestForm())));
 }
 
 /// The request form: the available amount, the amount with quick picks, the account (one tile each), a note.
@@ -603,7 +563,7 @@ class _RequestFormState extends State<_RequestForm> {
       toast('invalid_amount_error'.tr, error: true);
       return;
     }
-    if (v < p.minAmount || v > p.available) {
+    if (v < p.minAmount || v > p.ceiling) {
       toast('admin_amount_is_outside_the_allowed_range'.tr, error: true);
       return;
     }
@@ -620,21 +580,31 @@ class _RequestFormState extends State<_RequestForm> {
     final c = context.colors;
     final ok = c.kit.ok;
     final acct = p.accounts.firstWhere((a) => a.id == _accountId, orElse: () => p.accounts.first);
-    final picks = [for (final q in _quick) if (q <= p.available && q >= p.minAmount) q];
+    final picks = [for (final q in _quick) if (q <= p.ceiling && q >= p.minAmount) q];
     final cur = acct.currency ?? p.currency;
     return AppSheetContent(
       title: 't2_pay_request'.tr,
       icon: Icons.payments_outlined,
       tone: AppTone.success,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.md),
-          decoration: BoxDecoration(color: ok.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
-          child: Row(children: [
-            Expanded(child: Text('admin_available_to_withdraw'.tr, style: AppType.label(context).copyWith(color: ok.ink))),
-            Text(_money(p.available, cur), style: AppType.figure(context).copyWith(color: ok.ink)),
-          ]),
-        ),
+        // the balance on a solid success band, as the reference's (ink on fill)
+        Builder(builder: (context) {
+          final onOk = c.onHero;
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.md),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: [Color.lerp(ok.color, c.kit.deep, .15)!, Color.lerp(ok.color, c.kit.deep, .4)!]),
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+            ),
+            child: Row(children: [
+              Expanded(child: Text('admin_available_to_withdraw'.tr, style: AppType.label(context).copyWith(color: onOk))),
+              Text(_money(p.available, cur), style: AppType.figure(context).copyWith(color: onOk)),
+            ]),
+          );
+        }),
         const SizedBox(height: AppSpace.md),
         // the amount as typed with the currency mark at the field's end (Tea2Money withdraw), no steppers
         AppField(
@@ -647,20 +617,23 @@ class _RequestFormState extends State<_RequestForm> {
               ? null
               : Center(widthFactor: 1, child: Text(currencySymbolFor(cur), style: AppType.meta(context))),
           onChanged: (_) => setState(() {}),
-          helper: trp('t2_pay_range', {'min': _money(p.minAmount, cur)}),
+          helper: p.ceiling < p.available
+              ? t('الحد الأدنى ${_money(p.minAmount, cur)}، والحد الأقصى للطلب الواحد ${_money(p.ceiling, cur)}',
+                  'At least ${_money(p.minAmount, cur)}, at most ${_money(p.ceiling, cur)} in one request')
+              : trp('t2_pay_range', {'min': _money(p.minAmount, cur)}),
         ),
         const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final q in picks)
             AppChip(
-              label: money(q),
+              label: appDigits(money(q)),
               selected: _amount.text == _plain(q),
               onTap: () => setState(() => _amount.text = _plain(q)),
             ),
           AppChip(
             label: 't2_pay_all'.tr,
-            selected: _amount.text == _plain(p.available),
-            onTap: () => setState(() => _amount.text = _plain(p.available)),
+            selected: _amount.text == _plain(p.ceiling),
+            onTap: () => setState(() => _amount.text = _plain(p.ceiling)),
           ),
         ]),
         const SizedBox(height: AppSpace.md),
@@ -698,17 +671,16 @@ class _RequestFormState extends State<_RequestForm> {
             ),
           ]),
         ),
-        const SizedBox(height: AppSpace.md),
-        _SheetFooter(
-          primary: AppButton.primary(
-            label: 'admin_send_request'.tr,
-            icon: Icons.send_rounded,
-            busy: _busy,
-            expand: true,
-            onPressed: () => _send(p, acct),
-          ),
-        ),
       ],
+      footer: _SheetFooter(
+        primary: AppButton.primary(
+          label: 'admin_send_request'.tr,
+          glyph: 'send',
+          busy: _busy,
+          expand: true,
+          onPressed: () => _send(p, acct),
+        ),
+      ),
     );
   }
 }
@@ -740,7 +712,7 @@ Future<void> _accountSheet(BuildContext context, TeacherPayoutProvider p, {Payou
     return Future.value();
   }
   return showAppSheet<void>(
-      context, (ctx) => ChangeNotifierProvider.value(value: p, child: _AccountForm(existing: existing)));
+      context, (ctx) => ChangeNotifierProvider.value(value: p, child: T2Scope(child: _AccountForm(existing: existing))));
 }
 
 /// The label of a payout field the server names.
@@ -981,11 +953,13 @@ class _AccountFormState extends State<_AccountForm> {
               style: AppType.meta(context),
             ),
           ),
-        ..._fields(p),
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.sm),
-          child: AppField(controller: _label, label: 'admin_nickname_optional'.tr),
-        ),
+        // the last field (SWIFT) and the short name share a row (addacc)
+        ..._fields(p).take(_fields(p).length - 1),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: _fields(p).last),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(child: AppField(controller: _label, label: 'admin_nickname_optional'.tr)),
+        ]),
         if (widget.existing == null)
           AppSwitchTile(
             padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
@@ -993,11 +967,10 @@ class _AccountFormState extends State<_AccountForm> {
             value: _makeDefault,
             onChanged: (v) => setState(() => _makeDefault = v),
           ),
-        const SizedBox(height: AppSpace.sm),
-        _SheetFooter(
-          primary: AppButton.primary(label: 't2_pay_save_account'.tr, busy: _busy, expand: true, onPressed: () => _save(p)),
-        ),
       ],
+      footer: _SheetFooter(
+        primary: AppButton.primary(label: 't2_pay_save_account'.tr, busy: _busy, expand: true, onPressed: () => _save(p)),
+      ),
     );
   }
 }

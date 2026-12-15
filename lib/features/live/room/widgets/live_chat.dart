@@ -14,6 +14,7 @@ library;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:uuid/uuid.dart';
@@ -190,7 +191,11 @@ class LiveChatPanel extends StatefulWidget {
     this.onClose,
     this.canClear = false,
     this.inputController,
+    this.inCard = false,
   });
+
+  /// Under the side card's tabs: no header and no surface of its own ("Clear chat" is a small line).
+  final bool inCard;
 
   final LiveChatController controller;
   final String senderName;
@@ -266,9 +271,21 @@ class _LiveChatPanelState extends State<LiveChatPanel> {
   Widget build(BuildContext context) {
     final msgs = widget.controller.messages;
     return Material(
-      color: LivePalette.surfaceHi,
+      color: widget.inCard ? Colors.transparent : LivePalette.surfaceHi,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // Header
+        if (widget.inCard && widget.canClear && msgs.isNotEmpty)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              key: const ValueKey('live_chat.clear'),
+              style: TextButton.styleFrom(foregroundColor: _textMid, textStyle: AppType.meta(context)),
+              onPressed: widget.controller.clear,
+              icon: const Icon(Icons.delete_sweep_outlined, size: AppIconSize.sm),
+              label: Text('lr_clear_chat'.tr),
+            ),
+          ),
+        if (!widget.inCard)
         Container(
           key: const ValueKey('live_chat.header'),
           padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 8, 12),

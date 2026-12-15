@@ -18,6 +18,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
@@ -25,6 +26,7 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/export/export_studio_api.dart';
 import 'package:flutter_education_app/design/export/export_studio_model.dart';
 import 'package:flutter_education_app/design/export/table_export_model.dart' show tx;
+import 'package:flutter_education_app/features/admin/adm_frame.dart' show AdmSquare;
 import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRoleAny;
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_f.dart' show SupListRow;
@@ -51,7 +53,7 @@ IconData exportAudienceIcon(String audience) => audience == 'me' ? Icons.person_
 String exportDaysLabel(int n) {
   if (n == 1) return tx('exs_days_1', '1 day', 'يوم واحد');
   if (n == 2) return tx('exs_days_2', '2 days', 'يومان');
-  return (n <= 10 ? tx('exs_days_few', '{n} days', '{n} أيام') : tx('exs_days_many', '{n} days', '{n} يومًا')).replaceAll('{n}', '$n');
+  return (n <= 10 ? tx('exs_days_few', '{n} days', '{n} أيام') : tx('exs_days_many', '{n} days', '{n} يومًا')).replaceAll('{n}', appNumber(n));
 }
 
 /// Revoked · Expired · Expires today · Expires in N days.
@@ -239,7 +241,7 @@ class ExportLinksPageState extends State<ExportLinksPage> {
               ),
             AppSpace.gapSm,
             Text(
-              tx('a2f_links_note', 'A link is shown once, when it is made. It lasts at most {d}.', 'الرابط يظهر مرة وحدة وقت الإنشاء. أقصى صلاحية {d}.')
+              tx('a2f_links_note', 'A link is shown once, when it is made. It lasts at most {d}.', 'يظهر الرابط مرة واحدة عند الإنشاء. أقصى صلاحية {d}.')
                   .replaceAll('{d}', exportDaysLabel(kExportLinkDays.last)),
               style: AppType.meta(context),
             ),
@@ -322,11 +324,15 @@ class ExportLinkCard extends StatelessWidget {
           title: (l.fileName ?? '').isEmpty ? tx('exs_link_file', 'File', 'ملف') : l.fileName!,
           meta: [exportAudienceLabel(l.audience), exportLinkStateText(l, nowUtc), downloads].join('، '),
           end: Row(mainAxisSize: MainAxisSize.min, children: [
-            AppStatusBadge(label: state, tone: tone),
-            if (active && link != null && onCopy != null)
-              AppIconButton(icon: Icons.copy_rounded, tooltip: tx('exs_link_copy', 'Copy link', 'نسخ الرابط'), onPressed: onCopy),
-            if (active && onRevoke != null)
-              AppIconButton(icon: Icons.link_off_rounded, tooltip: tx('exs_revoke', 'Revoke', 'إلغاء الرابط'), busy: busy, onPressed: onRevoke),
+            AppStatusBadge(label: state, tone: tone, dense: true),
+            if (active && link != null && onCopy != null) ...[
+              AppSpace.gapXs,
+              AdmSquare(icon: Icons.copy_rounded, label: tx('exs_link_copy', 'Copy link', 'نسخ الرابط'), onTap: onCopy),
+            ],
+            if (active && onRevoke != null) ...[
+              AppSpace.gapXs,
+              AdmSquare(icon: Icons.link_off_rounded, label: tx('exs_revoke', 'Revoke', 'إلغاء الرابط'), danger: true, onTap: busy ? null : onRevoke),
+            ],
           ]),
         ),
         if (active && link != null) ...[

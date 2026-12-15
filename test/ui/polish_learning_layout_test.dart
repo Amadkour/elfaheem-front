@@ -38,43 +38,38 @@ void main() {
     const longAr = 'مقدمة شاملة في هندسة البرمجيات وتصميم الأنظمة الموزعة للمبتدئين والمحترفين';
     const longEn = 'A complete introduction to software engineering and distributed systems design';
 
-    testWidgets('exam hero: back + refresh glass buttons, stats, pill, ring', (tester) async {
+    testWidgets('teacher exam pieces: stats, ring, chips, tile', (tester) async {
       await expectNoLayoutErrors(
         tester,
-        () => SingleChildScrollView(
-          child: ExamHero(
-            child: Column(children: [
-              ExamHeroBar(
-                title: '$longAr $longEn',
-                subtitle: longEn,
-                actions: const [GlassIcon(icon: Icons.refresh_rounded, tooltip: 'refresh')],
-              ),
-              const SizedBox(height: 16),
-              const Row(children: [
-                HeroStat(icon: Icons.quiz_rounded, color: Colors.amber, value: '128', label: longAr),
-                SizedBox(width: 10),
-                HeroStat(icon: Icons.timer_rounded, color: Colors.amber, value: '90%', label: longEn),
-                SizedBox(width: 10),
-                HeroStat(icon: Icons.star_rounded, color: Colors.amber, value: '12/40', label: longAr),
-              ]),
-              const SizedBox(height: 12),
-              const HeroPill(icon: Icons.school_rounded, text: '$longAr $longEn'),
-              const SizedBox(height: 12),
-              const ExamRing(value: 72, size: 96),
+        () => const SingleChildScrollView(
+          child: Column(children: [
+            Row(children: [
+              HeroStat(icon: Icons.quiz_rounded, color: Colors.amber, value: '128', label: longAr),
+              SizedBox(width: 10),
+              HeroStat(icon: Icons.timer_rounded, color: Colors.amber, value: '90%', label: longEn),
+              SizedBox(width: 10),
+              HeroStat(icon: Icons.star_rounded, color: Colors.amber, value: '12/40', label: longAr),
             ]),
-          ),
+            ExamRing(value: 72, size: 96, color: Colors.teal),
+            ExamCard(child: ExamBar(pct: 40, color: Colors.teal)),
+            Wrap(children: [
+              ExamChip(Icons.timer_outlined, longAr, Colors.teal),
+              ExamBadge('$longAr $longEn', Colors.orange),
+              ExamBadge(longEn, Colors.teal, filled: true),
+              IconTile(Icons.quiz_rounded, Colors.teal),
+            ]),
+          ]),
         ),
       );
     });
 
-    testWidgets('exam empty / error / banner states', (tester) async {
+    testWidgets('exam empty / error states', (tester) async {
       await expectNoLayoutErrors(
         tester,
         () => SingleChildScrollView(
           child: Column(children: [
             const ExamEmpty(icon: Icons.quiz_outlined, text: '$longAr $longEn'),
             ExamError(message: '$longAr $longEn', retryLabel: 'retry', onRetry: () {}),
-            const ExamBanner(icon: Icons.info_outline_rounded, color: Colors.orange, text: '$longAr $longEn'),
           ]),
         ),
       );

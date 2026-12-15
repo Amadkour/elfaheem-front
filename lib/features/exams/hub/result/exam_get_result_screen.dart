@@ -25,6 +25,8 @@ import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_grade_log_screen.dart' show ExamGradeLogScreen;
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show PublishOutcome, ReviewPending;
 import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart' show PublishBlockedSheet, PublishChoice;
+import 'package:flutter_education_app/features/exams/exam_insights.dart' show ExamInsightsApi;
+import 'package:flutter_education_app/features/exams/exam_insights_screen.dart' show ExamAppealsScreen;
 import 'package:flutter_education_app/features/exams/exam_results_screen.dart' show AttemptAnswersSheet, ExamResultsScreen;
 import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ExamReviewScreen;
 import 'package:flutter_education_app/features/exams/paper/review/omr_results_parts.dart' show OmrQuestionStatsView;
@@ -36,13 +38,15 @@ import 'package:flutter_education_app/features/exams/hub/result/exam_result_shee
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_widgets.dart';
 import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart' show KeyFixCandidate;
 import 'package:flutter_education_app/features/exams/hub/result/key_fix_sheet.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show openProctorReport;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import '../tea_sections.dart';
 
 Future<void> openExamGetResult(BuildContext context, {required int examId, required String title, int? courseId}) async {
   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamGetResultScreen(examId: examId, title: title, courseId: courseId)));
 }
 
-class ExamGetResultScreen extends StatefulWidget {
+class ExamGetResultScreen extends StatelessWidget {
   const ExamGetResultScreen({super.key, required this.examId, required this.title, this.courseId, this.api});
   final int examId;
   final String title;
@@ -50,11 +54,20 @@ class ExamGetResultScreen extends StatefulWidget {
   final ResultsHubApi? api;
 
   @override
-  State<ExamGetResultScreen> createState() => _ExamGetResultScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _ExamGetResultPage(this));
 }
 
-class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
-  late final ResultsHubApi _api = widget.api ?? ResultsHubApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ExamGetResultPage extends StatefulWidget {
+  const _ExamGetResultPage(this.page);
+  final ExamGetResultScreen page;
+
+  @override
+  State<_ExamGetResultPage> createState() => _ExamGetResultScreenState();
+}
+
+class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
+  late final ResultsHubApi _api = widget.page.api ?? ResultsHubApi();
   final _authoring = ExamAuthoringApi();
   EventOrPoll? _watch;
   ResultsBoard? _board;
@@ -62,6 +75,7 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
   Map<int, String> _names = const {};
   String? _error;
   bool _busy = false, _students = true, _parents = false;
+  int _appeals = 0;
 
   @override
   void initState() {
@@ -76,7 +90,7 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
   }
 
   Future<void> _load({bool silent = false}) async {
-    final id = widget.examId;
+    final id = widget.page.examId;
     final results = await Future.wait<EngineResult>([_api.exam(id), _api.attempts(id), _api.omrResults(id), _api.degrees(id), _api.analytics(id)]);
     if (!mounted) return;
     final ex = results[0];
@@ -84,7 +98,7 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
       if (!silent) setState(() => _error = resultErrorText(ex));
       return;
     }
-    final courseId = ex.map['course_id'] == null ? widget.courseId : asInt(ex.map['course_id']);
+    final courseId = ex.map['course_id'] == null ? widget.page.courseId : asInt(ex.map['course_id']);
     if (_names.isEmpty && courseId != null && ex.map['anonymous_grading'] != true) {
       final r = await _api.courseStudents(courseId);
       final list = r.map['value'] is List ? asMapList(r.map['value']) : asMapList(r.map['items']);
@@ -109,6 +123,12 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
       _board = board;
       _error = attempts.ok || silent ? null : resultErrorText(attempts);
     });
+    if (!board.stats.empty) await _loadAppeals();
+  }
+
+  Future<void> _loadAppeals() async {
+    final r = await ExamInsightsApi().examAppeals(widget.page.examId);
+    if (mounted && r.ok) setState(() => _appeals = asMapList(r.map['items']).length);
   }
 
   Future<void> _loadColumns(int courseId) async {
@@ -125,15 +145,15 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
     if (mounted) _load(silent: true);
   }
 
-  void _openScans() => _push(OmrReviewPage(examId: widget.examId));
-  void _openAnswers() => _push(ExamReviewScreen(examId: widget.examId, examTitle: widget.title));
+  void _openScans() => _push(OmrReviewPage(examId: widget.page.examId));
+  void _openAnswers() => _push(ExamReviewScreen(examId: widget.page.examId, examTitle: widget.page.title));
 
   Future<void> _publish({bool gradedOnly = false}) async {
     final b = _board;
     if (b == null) return;
     final telling = _parents && !b.parentsTold;
     setState(() => _busy = true);
-    final r = await _api.publish(widget.examId, gradedOnly: gradedOnly, notifyParents: telling);
+    final r = await _api.publish(widget.page.examId, gradedOnly: gradedOnly, notifyParents: telling);
     if (!mounted) return;
     setState(() => _busy = false);
     final pending = ReviewPending.from(r);
@@ -168,7 +188,7 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
         confirmLabel: t('إلغاء النشر', 'Unpublish'));
     if (!ok || !mounted) return;
     setState(() => _busy = true);
-    final r = await _api.unpublish(widget.examId);
+    final r = await _api.unpublish(widget.page.examId);
     if (!mounted) return;
     setState(() => _busy = false);
     if (!r.ok) {
@@ -190,19 +210,19 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
   }
 
   Future<void> _import() async {
-    if (await openHubDegreesImport(context, examId: widget.examId, title: widget.title) && mounted) {
+    if (await openHubDegreesImport(context, examId: widget.page.examId, title: widget.page.title) && mounted) {
       await _load(silent: true);
     }
   }
 
   void _openAttempt(ResultEntry e) {
-    showAppSheet<void>(context, mode: AppSheetMode.side, (_) => AttemptAnswersSheet(attemptId: e.attemptId!, title: e.name, api: _authoring, examId: widget.examId, examTitle: widget.title)).then((_) {
+    showAppSheet<void>(context, mode: AppSheetMode.side, (_) => AttemptAnswersSheet(attemptId: e.attemptId!, title: e.name, api: _authoring, examId: widget.page.examId, examTitle: widget.page.title)).then((_) {
       if (mounted) _load(silent: true);
     });
   }
 
   Future<void> _fixKey(KeyFixCandidate q) async {
-    if (await openKeyFix(context, examId: widget.examId, question: q) && mounted) await _load(silent: true);
+    if (await openKeyFix(context, examId: widget.page.examId, question: q) && mounted) await _load(silent: true);
   }
 
   void _showAllQuestions() {
@@ -221,7 +241,7 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
     final b = _board;
     if (b == null) return;
     final export = bilingualExport(() => examHubResultsExport(b));
-    export.brandColor ??= (context.colors.primary.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
+    export.brandColor ??= (AppAreaScope.of(context).ink.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
     if (!await loadDeferredShown('export_flow', export_flow.loadLibrary)) return;
     if (!await loadDeferredShown('export_layout', export_layout.loadLibrary) || !mounted) return;
     if (export_layout.exportLayoutEnabled) {
@@ -250,15 +270,16 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
         onExport: _export,
         onStudio: AppConfig.disableList.contains(kResultsStudioKey) ? null : _openStudio,
         onCorrect: () async {
-          await openExamCorrection(context, examId: widget.examId, title: widget.title, courseId: b.courseId);
+          await openExamCorrection(context, examId: widget.page.examId, title: widget.page.title, courseId: b.courseId);
           if (mounted) _load(silent: true);
         },
         onImport: !b.hubServer || AppConfig.disableList.contains(kResultsImportKey) ? null : _import,
         onOpenAttempt: _openAttempt,
         onAllQuestions: b.omr == null || b.omr!.questions.isEmpty ? null : _showAllQuestions,
-        onAttempts: () => _push(ExamResultsScreen(examId: widget.examId, examTitle: widget.title, courseId: b.courseId)),
-        onGradeLog: () => _push(ExamGradeLogScreen(examId: widget.examId, examTitle: widget.title)),
+        onAttempts: () => _push(ExamResultsScreen(examId: widget.page.examId, examTitle: widget.page.title, courseId: b.courseId)),
+        onGradeLog: () => _push(ExamGradeLogScreen(examId: widget.page.examId, examTitle: widget.page.title)),
         onFixKey: _fixKey,
+        onAppeals: () => _push(ExamAppealsScreen(examId: widget.page.examId, examTitle: widget.page.title)),
       );
 
   Widget _waiting() {
@@ -276,7 +297,15 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
       key: const ValueKey('exam.hub.result'),
       appBar: AppHeader(
         title: t('النتائج', 'Results'),
-        actions: [AppRefreshAction(onRefresh: () => _load())],
+        actions: [
+          if (!AppConfig.disableList.contains('exam.proctor.report'))
+            IconButton(
+                key: const ValueKey('result.proctorReport'),
+                onPressed: () => openProctorReport(context, examId: widget.page.examId, examTitle: widget.page.title),
+                icon: const Icon(Icons.visibility_outlined),
+                tooltip: t('تقرير المراقبة', 'Proctoring report')),
+          AppRefreshAction(onRefresh: () => _load()),
+        ],
       ),
       child: LayoutBuilder(builder: (context, box) {
         final wide = box.maxWidth >= Breakpoints.desktop;
@@ -284,7 +313,7 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
         return AppRefresh(
           onRefresh: () => _load(),
           child: ResultPage(
-            title: widget.title,
+            title: widget.page.title,
             board: b,
             onExport: cb?.onExport,
             onGradeLog: cb?.onGradeLog,
@@ -292,7 +321,7 @@ class _ExamGetResultScreenState extends State<ExamGetResultScreen> {
               duration: AppMotion.of(context).base,
               child: b == null
                   ? _waiting()
-                  : ResultBoardView(key: const ValueKey('result.board'), board: b, wide: wide, callbacks: cb!, students: _students, parents: _parents, busy: _busy, columnLabel: _columnLabel(b), error: _error),
+                  : ResultBoardView(key: const ValueKey('result.board'), board: b, wide: wide, callbacks: cb!, students: _students, parents: _parents, busy: _busy, columnLabel: _columnLabel(b), error: _error, appeals: _appeals),
             ),
           ),
         );
@@ -319,9 +348,10 @@ class ResultBoardCallbacks {
     this.onAttempts,
     this.onGradeLog,
     this.onFixKey,
+    this.onAppeals,
   });
   final ValueChanged<KeyFixCandidate>? onFixKey;
-  final VoidCallback? onScans, onAnswers, onPublish, onDataLab, onExport, onStudio, onCorrect, onImport, onAllQuestions, onAttempts, onGradeLog;
+  final VoidCallback? onScans, onAnswers, onPublish, onDataLab, onExport, onStudio, onCorrect, onImport, onAllQuestions, onAttempts, onGradeLog, onAppeals;
   final ValueChanged<bool>? onStudents, onParents;
   final ValueChanged<ResultEntry>? onOpenAttempt;
 }
@@ -338,7 +368,11 @@ class ResultBoardView extends StatelessWidget {
     this.busy = false,
     this.columnLabel,
     this.error,
+    this.appeals = 0,
   });
+
+  /// Open appeals on this exam.
+  final int appeals;
 
   final ResultsBoard board;
   final bool wide, students, parents, busy;
@@ -352,14 +386,14 @@ class ResultBoardView extends StatelessWidget {
     final b = board;
     final s = b.stats;
     final cb = callbacks;
-    final banner = error == null ? null : AppBanner(icon: Icons.error_outline_rounded, color: context.colors.danger, text: error!);
+    final banner = error == null ? null : TeaBanner(icon: Icons.error_outline_rounded, color: context.colors.danger, text: error!);
     if (s.empty) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ?banner,
         ResultNothingYet(isPaper: b.isPaper, inProgress: s.inProgress, onCorrect: cb.onCorrect, onImport: cb.onImport),
       ]);
     }
-    const gap = SizedBox(height: AppSpace.md);
+    final gap = SizedBox(height: teaGap(context));
     // Tea2Exams results: the bars and the questions in the main column; publish, what is still open and the tools in
     // the rail; the students under the results
     final sent = b.published || b.parentsTold || columnLabel != null;
@@ -385,21 +419,22 @@ class ResultBoardView extends StatelessWidget {
         gap,
       ],
     ];
-    final open = s.partial || b.keyChecks.isNotEmpty;
+    final open = s.partial || b.keyChecks.isNotEmpty || appeals > 0;
     final actions = <Widget>[
-      ResultPublishPanel(board: b, students: b.published || students, parents: parents, onStudents: cb.onStudents, onParents: cb.onParents, onPublish: cb.onPublish, busy: busy, primary: !s.partial),
+      ResultPublishPanel(board: b, students: b.published || students, parents: parents, onParents: cb.onParents, onPublish: cb.onPublish, busy: busy),
       if (open) ...[
         gap,
-        ResultStillOpenCard(students: s.openStudents, scanItems: s.openScanItems, keyChecks: b.keyChecks, onScans: cb.onScans, onAnswers: cb.onAnswers, onFixKey: cb.onFixKey),
+        ResultStillOpenCard(students: s.openStudents, scanItems: s.openScanItems, appeals: appeals, keyChecks: b.keyChecks, onScans: cb.onScans, onAnswers: cb.onAnswers, onAppeals: cb.onAppeals, onFixKey: cb.onFixKey),
       ],
       gap,
-      ResultToolsCard(lab: _lab, column: columnLabel, onDataLab: cb.onDataLab, onImport: cb.onImport, onAttempts: cb.onAttempts, onStudio: cb.onStudio, enabled: !s.empty),
+      ResultToolsCard(lab: _lab, column: columnLabel, onDataLab: cb.onDataLab, onImport: cb.onImport, onAttempts: cb.onAttempts, onStudio: cb.onStudio,
+          onUnpublish: b.published && b.publishable && !b.onlyImported && cb.onStudents != null && !busy ? () => cb.onStudents!(false) : null, enabled: !s.empty),
     ];
     final list = ResultStudentsCard(entries: s.entries, anonymous: b.anonymous, wide: wide, onOpen: cb.onOpenAttempt);
     if (wide) {
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...results, list])),
-        const SizedBox(width: AppSpace.md),
+        SizedBox(width: teaGap(context)),
         SizedBox(width: _railWidth, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: actions)),
       ]);
     }
@@ -423,17 +458,15 @@ class ResultPage extends StatelessWidget {
     final b = board;
     final ready = b != null && !b.stats.empty;
     return T2HeroScroll(
-      hero: AppHero(
+      hero: TeaHero(
         kicker: t('النتائج', 'Results'),
         title: title,
         subtitle: b == null ? null : resultHeroLine(b),
         stats: ready ? resultHeroStats(b.stats) : const [],
-        statsOnPhone: true,
-        actions: [
-          if (ready && onExport != null)
-            AppButton.secondary(key: const ValueKey('result.export.file'), label: t('تصدير', 'Export'), icon: Icons.file_download_outlined, onPressed: onExport),
-          if (b != null && onGradeLog != null)
-            AppButton.secondary(key: const ValueKey('result.gradeLog'), label: t('سجل الدرجات', 'Grade log'), icon: Icons.history_rounded, onPressed: onGradeLog),
+        phoneGhosts: true,
+        ghosts: [
+          if (ready && onExport != null) TeaGlass(key: const ValueKey('result.export.file'), label: t('تصدير', 'Export'), icon: Icons.file_download_outlined, onTap: onExport),
+          if (b != null && onGradeLog != null) TeaGlass(key: const ValueKey('result.gradeLog'), label: t('سجل الدرجات', 'Grade log'), icon: Icons.history_rounded, onTap: onGradeLog),
         ],
       ),
       children: [content],
@@ -442,7 +475,7 @@ class ResultPage extends StatelessWidget {
 }
 
 /// The actions rail beside the results on a desktop.
-const _railWidth = 360.0;
+const _railWidth = 340.0;
 
 String _policyShort(String p) => switch (p) {
       'after_submit' => t('تظهر بعد التسليم', 'Shown after submitting'),

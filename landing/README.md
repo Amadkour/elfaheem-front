@@ -32,15 +32,22 @@ page fetches them in the browser and shows "—" until they arrive.
 | `/ar/download/`, `/en/download/` | the downloads page (`src/components/DownloadPage.astro` + `src/scripts/download.ts`): reads `/releases/releases.json` (the manifest the app reads, D-137) in the browser, recommends this device's file, lists version / size / date / SHA-256 per file, "coming soon" for a platform with no entry, an "unavailable" state when the manifest cannot be read; install guides are static HTML |
 | `/sitemap.xml`, `/robots.txt`, `/og.png`, icons | `public/` |
 | `/app/…` | the Flutter web build (login, explore, register, start/institution) |
-| `/api/api/v1/public/landing/{stats,options,match,highlights}` | backend, same origin, plain `fetch`, 4 s timeout, fails soft. On another host (Firebase Hosting) set `PUBLIC_LANDING_API_BASE=https://nextbrain.site` at build time (absolute origin, no trailing slash) so every landing call goes there; `/app/...` links stay relative |
+| `/api/api/v1/public/landing/{stats,options,match,highlights,teachers,content}` | backend, same origin, plain `fetch`, 4 s timeout, fails soft. On another host (Firebase Hosting) set `PUBLIC_LANDING_API_BASE=https://nextbrain.site` at build time (absolute origin, no trailing slash) so every landing call goes there; `/app/...` links stay relative |
 
 ## Where content lives
 
-- Text: `src/i18n/personas.ts` (the main page `persona.all` and the three persona pages, Egyptian Arabic + English, `enP` typed against `arP`); `src/i18n/ar.ts` / `en.ts` keep the site title, description and the root chooser.
+- Text: `src/i18n/personas.ts` (the main page `persona.all` and the three persona pages, polite standard Arabic + English, `enP` typed against `arP`); `src/i18n/ar.ts` / `en.ts` keep the site title, description and the root chooser.
 - Site origin, app path, API prefix: `src/config.ts`. The sitemap is `public/sitemap.xml` (edit by hand if a URL is added).
 - Colors: ONE file, `src/styles/brand.css` (the theme defaults and the brand kit `--k-*`: hero field, buttons, accents, the always-light mock-ups), over which `src/theme/ActiveTheme.astro` paints the live theme (D-949, defaults in `src/theme/theme-default.json`). Logo: `src/assets/logo_mark.png` + the icons in `public/` (`npm run assets`). A downstream product swaps exactly these files (plus the name strings). Logical properties only, so one stylesheet serves RTL and LTR.
 - Fonts are self-hosted through `@fontsource` (IBM Plex Sans Arabic on `/ar/`, Inter on `/en/`), no third-party request.
 - Showcase, numbers, finder, grade / demand pickers, subjects marquee, reviews: `src/scripts/persona.ts` (every call through `src/scripts/api.ts`: 4 s timeout, fails soft, 429 back-off).
+
+## The super admin's landing editor
+
+`/ar/` and `/en/` read `GET /public/landing/content` (`src/content/landing-content.js`, inlined): the hero's title, text,
+button and where it leads, the order of `numbers, teachers, subjects, reviews, faq, app` and which of them show. The
+page is held back for at most 1.2 s while it asks, so no other words flash; on a failure the last known content, else
+the built-in words, show. An untouched server default keeps the page's own words and order.
 
 ## Testimonials
 

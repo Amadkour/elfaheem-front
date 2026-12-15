@@ -106,9 +106,9 @@ void main() {
     expect(nudgePreview('Hi {name}, back to {course}!', name: 'Basel Idle', course: 'Physics'), 'Hi Basel, back to Physics!');
 
     AppConfig.lang = 'ar';
-    expect(riskText(const StudentRisk(code: 'no_activity', days: 12)), 'لا نشاط منذ 12 يومًا');
+    expect(riskText(const StudentRisk(code: 'no_activity', days: 12)), 'لا نشاط منذ ١٢ يومًا');
     expect(riskText(const StudentRisk(code: 'no_activity', days: 2)), 'لا نشاط منذ يومين');
-    expect(agoText(now.subtract(const Duration(hours: 3)), now), 'منذ 3 ساعات');
+    expect(agoText(now.subtract(const Duration(hours: 3)), now), 'منذ ٣ ساعات');
     expect(nudgeTemplate(), contains('{name}'));
     expect(nudgeTemplate(), contains('{course}'));
   });

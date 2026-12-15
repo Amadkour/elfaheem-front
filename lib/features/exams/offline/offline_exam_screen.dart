@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppBreathe, AppInkCheck, AppReveal;
@@ -23,6 +24,8 @@ import 'package:flutter_education_app/features/exams/exam_integrity.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' show ExamNavBar, ExamProgressBar, ExamQuestionCard, ExamQuestionSwap, ExamTimerChip;
+import 'package:flutter_education_app/features/exams/stu_exam_sit.dart' show ExamSitBar;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_core.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_relay.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_service.dart';
@@ -135,15 +138,15 @@ Future<NearbyExam?> _fetchNearby(BuildContext context, {int? examId, String? exp
     builder: (ctx) {
       if (dialog == null && !finished) dialog = ctx;       // the builder may run again: remember the first context only
       if (finished) WidgetsBinding.instance.addPostFrameCallback((_) => ctx.mounted ? Navigator.of(ctx).pop() : null);
-      return AlertDialog(
-        content: ValueListenableBuilder<double?>(
-          valueListenable: progress,
-          builder: (_, v, _) => Column(mainAxisSize: MainAxisSize.min, children: [
-            LinearProgressIndicator(value: v),
-            const SizedBox(height: 14),
-            Text(v == null ? t('البحث عن جهاز قريب لديه الاختبار…', 'Looking for a nearby phone that has the exam…') : t('جارٍ الاستلام…', 'Receiving…'),
-                textAlign: TextAlign.center),
-          ]),
+      return Dialog(
+        backgroundColor: ctx.colors.cardBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sheet)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: AppWidth.form.max * .65),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.lg),
+            child: ValueListenableBuilder<double?>(valueListenable: progress, builder: (_, v, _) => NearbyExamSearch(progress: v)),
+          ),
         ),
       );
     },
@@ -161,6 +164,26 @@ Future<NearbyExam?> _fetchNearby(BuildContext context, {int? examId, String? exp
   close();
   if (r.code != null && r.code != 'no_key' && context.mounted) appToast(offlineCodeText(r.code), error: r.package == null);
   return r;
+}
+
+/// What the search for a nearby phone shows: looking (no [progress] yet), then receiving.
+class NearbyExamSearch extends StatelessWidget {
+  const NearbyExamSearch({super.key, this.progress});
+
+  final double? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      const AppIconBox(icon: Icons.phonelink_ring_rounded, size: AppTouch.primary),
+      AppSpace.gapMd,
+      Text(progress == null ? t('البحث عن جهاز قريب لديه الاختبار…', 'Looking for a nearby phone that has the exam…') : t('جارٍ الاستلام…', 'Receiving…'),
+          textAlign: TextAlign.center, style: AppType.bodyStrong(context)),
+      AppSpace.gapMd,
+      LinearProgressIndicator(value: progress, minHeight: AppSpace.xs, borderRadius: BorderRadius.circular(AppRadius.pill), color: c.primary, backgroundColor: c.kit.track),
+    ]);
+  }
 }
 
 // ═══════════════════════════════════════════ the list ════════════════════════════════════════════════════════
@@ -201,7 +224,7 @@ class OfflineExamCard extends StatelessWidget {
         if (durationMinutes != null)
           countText(durationMinutes!,
               ar1: 'دقيقة واحدة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 min', en: '{n} min'),
-        t('ينحل بدون نت', 'Solved offline'),
+        t('يُحلّ بدون إنترنت', 'Solved offline'),
       ],
       foot: offlineStageText(stage, hasKey: hasKey),
       footTone: tone,
@@ -268,8 +291,8 @@ class _OfflineExamsListState extends State<OfflineExamsList> {
     final rows = _rows;
     if (rows == null) return const AppListSkeleton(items: 2);
     final children = [
-      AppSectionTitle(t('اختبارات بدون نت', 'Offline exams'),
-          subtitle: t('تنحل بدون نت وتنرسل لما يرجع', 'Solved without internet, sent when it is back')),
+      AppSectionTitle(t('اختبارات بدون إنترنت', 'Offline exams'),
+          subtitle: t('تُحَلّ دون اتصال وتُرسَل عند عودته', 'Solved without internet, sent when it is back')),
       if (rows.isEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.sm),
@@ -450,9 +473,9 @@ class _OfflineExamTakingScreenState extends State<OfflineExamTakingScreen> {
       },
       child: AppAreaScope(area: AppArea.exam, child: BasePage(
         key: const ValueKey('exam.offline'),
-        appBar: AppHeader(
+        appBar: ExamSitBar(
           title: widget.package.title,
-          compact: true,
+          subtitle: q == null ? null : appDigits(t('${_index + 1} من ${all.length}', '${_index + 1} of ${all.length}')),
           actions: [ExamTimerChip(remainingSeconds: _left, timed: widget.package.durationMinutes != null || widget.package.endsAt != null)],
         ),
         child: q == null
@@ -520,7 +543,10 @@ class OfflineStepsView extends StatelessWidget {
         OfflineStage.submitted => 3,
       };
 
-  static const double _box = AppDashSize.disc;
+  static const double _box = 60;
+
+  /// From this card width the steps stand side by side.
+  static const double _rowFrom = 480;
 
   @override
   Widget build(BuildContext context) {
@@ -530,13 +556,37 @@ class OfflineStepsView extends StatelessWidget {
     final at = reached(stage);
     final rejected = stage == OfflineStage.rejected;
     final steps = <(IconData, String, String?)>[
-      (Icons.download_rounded, t('نزّلناه على جوالك', 'It is on your phone'), downloadedAt == null ? null : AppTime.date(downloadedAt!)),
-      (Icons.lock_open_rounded, opensAt == null ? t('تحلّه ولو ما فيه نت', 'You solve it without internet') : t('يفتح ${AppTime.dateTime(opensAt!)}', 'Opens ${AppTime.dateTime(opensAt!)}'),
-          opensAt == null ? null : t('تحلّه ولو ما فيه نت', 'You solve it without internet')),
-      (Icons.send_rounded, t('نرسل إجاباتك', 'We send your answers'), t('أول ما يرجع النت', 'As soon as the internet is back')),
+      (Icons.download_rounded, t('حُفظ على هاتفك', 'It is on your phone'), downloadedAt == null ? null : AppTime.date(downloadedAt!)),
+      (Icons.lock_open_rounded, opensAt == null ? t('تحلّه حتى دون اتصال بالإنترنت', 'You solve it without internet') : t('يفتح ${stuWhen(opensAt!, time: true)}', 'Opens ${stuWhen(opensAt!, time: true)}'),
+          opensAt == null ? null : t('تحلّه حتى دون اتصال بالإنترنت', 'You solve it without internet')),
+      (Icons.send_rounded, t('نُرسل إجاباتك', 'We send your answers'), t('فور عودة الاتصال', 'As soon as the internet is back')),
     ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (var i = 0; i < steps.length; i++)
+    return LayoutBuilder(builder: (context, box) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // `.ex-path`: the three steps side by side on a wide card
+      if (box.maxWidth >= _rowFrom)
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = 0; i < steps.length; i++)
+            Expanded(
+              child: Column(children: [
+                Row(children: [
+                  Expanded(child: i == 0 ? const SizedBox.shrink() : Container(height: AppSpace.xxs, color: i <= at ? k.ok.color : k.track)),
+                  _StepDisc(icon: steps[i].$1, done: i < at, current: i == at, failed: rejected && i == at),
+                  Expanded(child: i == steps.length - 1 ? const SizedBox.shrink() : Container(height: AppSpace.xxs, color: i < at ? k.ok.color : k.track)),
+                ]),
+                AppSpace.gapXs,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                  child: Column(children: [
+                    Text(steps[i].$2,
+                        textAlign: TextAlign.center,
+                        style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700, color: i == at ? set.ink : c.textDark)),
+                    if (steps[i].$3 != null) Text(steps[i].$3!, textAlign: TextAlign.center, style: AppType.meta(context)),
+                  ]),
+                ),
+              ]),
+            ),
+        ])
+      else for (var i = 0; i < steps.length; i++)
         IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SizedBox(
@@ -558,7 +608,7 @@ class OfflineStepsView extends StatelessWidget {
                 padding: EdgeInsets.only(top: AppSpace.sm, bottom: i < steps.length - 1 ? AppSpace.md : 0),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(steps[i].$2,
-                      style: AppType.tileTitle(context).copyWith(color: i == at ? set.ink : (i < at ? c.textDark : c.textMedium))),
+                      style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700, color: i == at ? set.ink : c.textDark)),
                   if (steps[i].$3 != null) Text(steps[i].$3!, style: AppType.meta(context)),
                 ]),
               ),
@@ -571,7 +621,7 @@ class OfflineStepsView extends StatelessWidget {
           child: AppBanner(icon: rejected ? Icons.error_outline_rounded : Icons.info_outline_rounded,
               color: rejected ? c.danger : c.warning, text: offlineCodeText(code)),
         ),
-    ]);
+    ]));
   }
 }
 
@@ -630,17 +680,17 @@ class _OfflinePage extends StatelessWidget {
       wipe: false,
       title: title,
       subtitle: examTitle,
-      kicker: t('اختبار بدون نت', 'Offline exam'),
+      kicker: t('اختبار بدون إنترنت', 'Offline exam'),
       kickerPill: true,
     );
     return ExamPageWidth(
-      width: AppWidth.form,
+      width: AppWidth.wide,
       builder: (side) => ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
         AppHeroOverlap(
           hero: hero,
           body: Padding(
             padding: EdgeInsets.symmetric(horizontal: side),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            child: StuTwoColumns(side: below, main: [
               AppCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   steps,
@@ -648,14 +698,14 @@ class _OfflinePage extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(AppSpace.md),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [set.tint, context.colors.cardBg]),
+                      gradient: LinearGradient(
+                          begin: AlignmentDirectional.topEnd, end: AlignmentDirectional.bottomStart, stops: const [0, .7], colors: [set.tint, context.colors.cardBg]),
                       borderRadius: BorderRadius.circular(AppRadius.cardWide),
                     ),
                     child: panel,
                   ),
                 ]),
               ),
-              for (final w in below) ...[AppSpace.gapMd, w],
             ]),
           ),
         ),
@@ -679,9 +729,9 @@ class OfflineExamReadyScreen extends StatelessWidget {
       area: AppArea.exam,
       child: BasePage(
         key: const ValueKey('exam.offline.ready'),
-        appBar: AppHeader(title: t('اختبار بدون نت', 'Offline exam')),
+        appBar: AppHeader(title: t('اختبار بدون إنترنت', 'Offline exam')),
         child: _OfflinePage(
-          title: t('اختبارك نازل على جوالك', 'Your exam is on your phone'),
+          title: t('اختبارك محفوظ على هاتفك', 'Your exam is on your phone'),
           examTitle: title,
           steps: OfflineStepsView(stage: OfflineStage.downloaded, opensAt: opensAt),
           panel: Column(children: [
@@ -692,9 +742,9 @@ class OfflineExamReadyScreen extends StatelessWidget {
           below: [
             AppCard(
               title: t('قبل الموعد', 'Before the time'),
-              child: AppRules(items: [
-                (icon: Icons.battery_charging_full_rounded, text: t('اشحن جوالك', 'Charge your phone')),
-                (icon: Icons.wifi_rounded, text: t('افتح التطبيق مرة بالنت', 'Open the app once online')),
+              child: StuRules(items: [
+                (icon: Icons.battery_charging_full_rounded, text: t('اشحن هاتفك', 'Charge your phone')),
+                (icon: Icons.wifi_rounded, text: t('افتح التطبيق مرة وأنت متصل بالإنترنت', 'Open the app once online')),
                 (icon: Icons.delete_outline_rounded, text: t('لا تحذف التطبيق', "Don't delete the app")),
               ]),
             ),
@@ -756,26 +806,32 @@ class _OfflineExamStatusScreenState extends State<OfflineExamStatusScreen> {
   Widget build(BuildContext context) {
     final stage = _s.stage;
     final title = switch (stage) {
-      OfflineStage.submitted => t('وصلت للمعلم', 'It reached the teacher'),
-      OfflineStage.waitingToSync => t('خلّصت! ننتظر النت بس', 'Done! Just waiting for the internet'),
+      OfflineStage.submitted => t('وصلت إلى المعلم', 'It reached the teacher'),
+      OfflineStage.waitingToSync => t('أنهيت الاختبار، وننتظر الاتصال فقط', 'Done! Just waiting for the internet'),
       _ => offlineStageText(stage),
     };
     final Widget panel = switch (stage) {
       OfflineStage.submitted => Column(children: [
-          AppInkCheck(size: AppDashSize.disc, color: context.colors.kit.ok.color),
+          Container(
+            width: AppDashSize.disc + AppSpace.xl,
+            height: AppDashSize.disc + AppSpace.xl,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: context.colors.kit.ok.tint, shape: BoxShape.circle),
+            child: AppInkCheck(size: AppDashSize.disc + AppSpace.xxs, color: context.colors.kit.ok.color),
+          ),
           AppSpace.gapSm,
-          Text(t('إجاباتك وصلت للمعلم', 'Your answers reached the teacher'), textAlign: TextAlign.center, style: AppType.section(context)),
+          Text(t('إجاباتك وصلت إلى المعلم', 'Your answers reached the teacher'), textAlign: TextAlign.center, style: AppType.section(context)),
           if (_s.finishedAt != null) Text(AppTime.dateTime(_s.finishedAt!), style: AppType.meta(context)),
           AppSpace.gapMd,
-          AppButton.primary(label: t('ارجع لاختباراتي', 'Back to my exams'), onPressed: () => Navigator.maybePop(context)),
+          AppButton.primary(label: t('العودة إلى اختباراتي', 'Back to my exams'), onPressed: () => Navigator.maybePop(context)),
         ]),
       OfflineStage.waitingToSync => Column(children: [
-          Text(t('إجاباتك محفوظة على جوالك', 'Your answers are saved on your phone'), textAlign: TextAlign.center, style: AppType.section(context)),
+          Text(t('إجاباتك محفوظة على هاتفك', 'Your answers are saved on your phone'), textAlign: TextAlign.center, style: AppType.section(context)),
           AppSpace.gapXs,
-          Text(t('أول ما يرجع النت نرسلها لحالها', 'We send them by themselves as soon as the internet is back'),
+          Text(t('نرسلها تلقائيًا فور عودة الاتصال', 'We send them by themselves as soon as the internet is back'),
               textAlign: TextAlign.center, style: AppType.meta(context)),
           AppSpace.gapMd,
-          AppButton.primary(label: t('جرّب ترسلها الحين', 'Try sending them now'), icon: Icons.refresh_rounded,
+          AppButton.primary(label: t('جرّب إرسالها الآن', 'Try sending them now'), icon: Icons.refresh_rounded,
               busy: _busy == 'send', onPressed: _busy == null ? _send : null),
         ]),
       _ => Text(offlineStageText(stage), textAlign: TextAlign.center, style: AppType.section(context)),
@@ -784,7 +840,7 @@ class _OfflineExamStatusScreenState extends State<OfflineExamStatusScreen> {
       area: AppArea.exam,
       child: BasePage(
         key: const ValueKey('exam.offline.status'),
-        appBar: AppHeader(title: t('اختبار بدون نت', 'Offline exam')),
+        appBar: AppHeader(title: t('اختبار بدون إنترنت', 'Offline exam')),
         child: _OfflinePage(
           title: title,
           examTitle: widget.title,

@@ -27,6 +27,7 @@ import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/certificate_manager_provider.dart';
 import 'package:flutter_education_app/features/certificates/designer/certificate_designer_screen.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
+import 'package:flutter_education_app/design/app_buttons.dart' show AppButton;
 import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 
@@ -461,12 +462,11 @@ class _TemplatePane extends StatelessWidget {
                 ),
             ]),
           ),
-          ElevatedButton.icon(
+          AppButton.primary(
+            expand: true,
             onPressed: onOpenDesigner,
-            icon: const Icon(Icons.design_services_rounded, size: 16),
-            label: Text((designName == null ? 'cert_design_certificate_btn' : 'cert_edit_design_btn').tr,
-                style: TextStyle(fontFamily: AppFonts.family, fontSize: 12)),
-            style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(42)),
+            icon: Icons.design_services_rounded,
+            label: (designName == null ? 'cert_design_certificate_btn' : 'cert_edit_design_btn').tr,
           ),
           TextButton.icon(
             onPressed: onOpenDesignLibrary,

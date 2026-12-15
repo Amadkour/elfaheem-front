@@ -243,6 +243,19 @@ void main() {
     });
   });
 
+  test('DashboardItem: titleKey changes the drawn name, not the tab id', () {
+    AppConfig.lang = 'ar';
+    translation.addAll({
+      'stu_more_title': {'ar': 'المزيد', 'en': 'More'},
+      'my_profile': {'ar': 'حسابي', 'en': 'My account'},
+    });
+    final more = DashboardItem(Icons.grid_view_outlined, Icons.grid_view_rounded, 'my_profile', null, const SizedBox(), titleKey: 'stu_more_title');
+    expect(more.title, 'المزيد');
+    expect(more.tabId, 'my_profile');
+    final plain = DashboardItem(Icons.person_outline, Icons.person, 'my_profile', null, const SizedBox());
+    expect(plain.title, 'حسابي');
+  });
+
   testWidgets('layout: the shells with a pushed page, both languages, phone and desktop', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final storage = await StorageService.getInstance();

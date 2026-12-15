@@ -53,8 +53,8 @@ String storeText(String ar, String en) {
   return a.trim().isNotEmpty ? a : b;
 }
 
-/// The item kinds (`ebook | summary | notes | other`).
-const storeKinds = ['ebook', 'summary', 'notes', 'other'];
+/// The item kinds (`ebook | summary | revision | booklet | reference | exams | notes | other`).
+const storeKinds = ['ebook', 'summary', 'revision', 'booklet', 'reference', 'exams', 'notes', 'other'];
 
 class StorePrice {
   const StorePrice({
@@ -90,6 +90,14 @@ class StorePrice {
       '${vatPercent == vatPercent.roundToDouble() ? vatPercent.toStringAsFixed(0) : vatPercent.toStringAsFixed(2)} %';
 }
 
+/// One line of an item's table of contents: its title, the page it starts on, and whether the preview shows it.
+class StoreChapter {
+  const StoreChapter({required this.title, this.page, this.inPreview = false});
+  final String title;
+  final int? page;
+  final bool inPreview;
+}
+
 class StoreItem {
   const StoreItem({
     required this.id,
@@ -111,6 +119,12 @@ class StoreItem {
     this.fileName = '',
     this.fileSize = 0,
     this.previewUrl,
+    this.ownerName = '',
+    this.subjectName = '',
+    this.gradeName = '',
+    this.previewPages,
+    this.updatedAt,
+    this.contents = const [],
   });
 
   factory StoreItem.fromJson(Map<String, dynamic> j) => StoreItem(
@@ -133,7 +147,23 @@ class StoreItem {
         fileName: _str(j['file_name']),
         fileSize: _intOrNull(j['file_size']) ?? 0,
         previewUrl: _str(j['preview_url']).isEmpty ? null : _str(j['preview_url']),
+        ownerName: _str(j['owner_name']),
+        subjectName: _str(j['subject_name']),
+        gradeName: _str(j['grade_name']),
+        previewPages: _intOrNull(j['preview_pages']),
+        updatedAt: _date(j['updated_at']),
+        contents: [
+          for (final e in _maps(j['contents']))
+            if (_str(e['title']).isNotEmpty) StoreChapter(title: _str(e['title']), page: _intOrNull(e['page']), inPreview: e['in_preview'] == true),
+        ],
       );
+
+  /// The teacher who wrote it, its subject and grade by name, the preview's length, the last change and the table of
+  /// contents: each is drawn only when the server sends it.
+  final String ownerName, subjectName, gradeName;
+  final int? previewPages;
+  final DateTime? updatedAt;
+  final List<StoreChapter> contents;
 
   final int id;
   final String kind, titleAr, titleEn, coverUrl;
@@ -396,7 +426,11 @@ class StoreLibraryItem {
     this.orderId,
     this.grantedAt,
     this.lastDownloadAt,
+    this.ownerName = '',
   });
+
+  /// The teacher who wrote it ('' when the server does not say).
+  final String ownerName;
 
   factory StoreLibraryItem.fromJson(Map<String, dynamic> j) => StoreLibraryItem(
         itemId: _intOrNull(j['item_id']) ?? 0,
@@ -411,6 +445,7 @@ class StoreLibraryItem {
         orderId: _intOrNull(j['order_id']),
         grantedAt: _date(j['granted_at']),
         lastDownloadAt: _date(j['last_download_at']),
+        ownerName: _str(j['owner_name']),
       );
 
   /// An entry of /me/home's `library` block (D-1925: `id`, kind, titles, cover_url, file_name, pages).

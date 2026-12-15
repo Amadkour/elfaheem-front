@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_flow.dart';
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,7 +66,7 @@ void main() {
     expect(find.text('Check the key'), findsOneWidget);
     AppConfig.lang = 'ar';
     await tester.pumpWidget(layoutHost(BubbleKeyReadBanner(read: read, onCheck: () {}), scale: 1.0));
-    expect(find.textContaining('100 سؤالًا'), findsOneWidget);
+    expect(find.textContaining(appDigits('100 سؤالًا')), findsOneWidget);
     expect(find.text('مراجعة المفتاح'), findsOneWidget);
   });
 }

@@ -18,6 +18,8 @@
 //   actions          → AppButton.primary / secondary / tonal / ghost / danger · AppIconButton
 //   KPIs             → AppKpiGrid(AppKpiCard …, one highlight: true)   status → AppStatusBadge(tone:)
 //   tabs             → AppTabs / AppUnderlineTabs      side panel    → showAppDrawer · dialog → showAppDialog
+//   desk page tabs   → AppSideTabsFrame(items: [AppSideTabItem(…)], …) (rail ≥ 1000 · compact ≥ 700 · bottom dock;
+//                      the page width picks it; app_side_tabs.dart)
 //   load / error     → AppStateView / AppErrorState (appErrorMessage(e), never '$e') · AppUnsavedGuard on forms
 //   page header      → AppHeader (Scaffold / BasePage appBar: gradient, collapses by itself) · AppBackButton
 //   big intro card   → AppHero(+ AppHeroStat)        section title → AppSectionTitle
@@ -94,6 +96,7 @@ export 'app_gradients.dart';
 export 'app_buttons.dart';
 export 'app_badges.dart';
 export 'app_area.dart';
+export 'app_names.dart';
 export 'app_subject_colors.dart';
 export 'app_tiles.dart';
 export 'app_chips.dart';
@@ -120,9 +123,11 @@ export 'app_switch.dart';
 export 'app_refresh.dart';
 export 'app_logo_loader.dart';
 export 'app_shell.dart';
+export 'app_side_tabs.dart';
 export 'app_charts.dart';
 export 'app_dashboard_kit.dart';
 export 'app_settings.dart';
+export 'app_more_grid.dart';
 export 'app_keyboard.dart' show EnterSubmits;
 export 'attention_badge.dart';
 export '../core/attention/attention_service.dart' show AttentionService, AttentionTabs, AttentionItem;
@@ -177,12 +182,14 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget Function(BuildContext) b
 /// mark on top, the message centred in the body role, and two equal buttons: Cancel, then Confirm — the danger fill
 /// when [danger]. Resolves true only on Confirm.
 Future<bool> appConfirm(BuildContext context, {required String message, bool danger = false, String? confirmLabel}) async {
+  final scoped = AppAreaScope.keeper(context);
   final r = await showDialog<bool>(
     context: context,
     barrierColor: appScrimColor(context),
-    builder: (ctx) => Directionality(
-      textDirection: admin.dir,
-      child: AppConfirmDialog(message: message, danger: danger, confirmLabel: confirmLabel),
+    builder: (ctx) => scoped(Directionality(
+        textDirection: admin.dir,
+        child: AppConfirmDialog(message: message, danger: danger, confirmLabel: confirmLabel),
+      ),
     ),
   );
   return r ?? false;
@@ -271,7 +278,7 @@ class AppConfirmDialog extends StatelessWidget {
                       AppSpace.gapSm,
                       Expanded(
                         child: danger
-                            ? AppButton.danger(
+                            ? AppButton.dangerFilled(
                                 key: const ValueKey('app.confirm.ok'),
                                 label: confirm,
                                 expand: true,
@@ -371,6 +378,15 @@ class AppCard extends StatelessWidget {
     return AppAsyncTap(onTap: onTap, busy: busy, builder: (b, run) => _card(context, b, run));
   }
 
+  /// The action on the card's end edge (`.k-ch`: space-between), whatever room its share of the row leaves.
+  static Widget _headAction(Widget a) {
+    if (a is Flexible && a.fit == FlexFit.tight) return a;
+    return Flexible(
+      flex: a is Flexible ? a.flex : 1,
+      child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: a is Flexible ? a.child : a),
+    );
+  }
+
   Widget _card(BuildContext context, bool busy, VoidCallback? tap) {
     final c = context.colors;
     final kit = c.kit;
@@ -395,7 +411,7 @@ class AppCard extends StatelessWidget {
           else
             const Spacer(),
           // Flexible: a long action shrinks on a 320 px phone instead of overflowing; a short one keeps its size.
-          if (action != null) ...[AppSpace.gapSm, action is Flexible ? action! : Flexible(child: action!)],
+          if (action != null) ...[AppSpace.gapSm, _headAction(action!)],
         ]),
         const SizedBox(height: StuHome.cardInnerGap),
         child,

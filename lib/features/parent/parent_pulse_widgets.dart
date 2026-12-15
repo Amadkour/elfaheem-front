@@ -36,7 +36,11 @@ import 'parent_pulse.dart';
 
 String _fmt(String key, Map<String, Object?> params) {
   var t = key.tr;
-  params.forEach((k, v) => t = t.replaceAll('{$k}', '${v ?? ''}'));
+  // a number goes through appNumber (Arabic-Indic in Arabic, R2-G); text is placed as it is
+  params.forEach((k, v) {
+    if (v is num) t = t.replaceAll('{$k}%', appPercent(v)); // the sign follows the digits
+    t = t.replaceAll('{$k}', v is num ? appNumber(v) : '${v ?? ''}');
+  });
   return t;
 }
 
@@ -56,7 +60,7 @@ int _n(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 
 String _course(Map<String, dynamic> p) => pulseName('${p['course_ar'] ?? ''}', '${p['course_en'] ?? ''}');
 
-String _pct(num v) => appDigits('${v.round()}%');
+String _pct(num v) => appPercent(v.round());
 
 /// One finding as a sentence about [childName].
 String parentInsightText(PulseInsight i, String childName) {
@@ -82,7 +86,7 @@ String parentInsightText(PulseInsight i, String childName) {
       return _fmt('pp_ins_homework_soon', {'homework': _homework(_n(p['count']))});
     case 'exam_soon':
       final at = parentUtc(p['at']);
-      return _fmt('pp_ins_exam_soon', {'title': p['title'] ?? '', 'at': at == null ? '' : AppTime.dateTime(at)});
+      return _fmt('pp_ins_exam_soon', {'title': p['title'] ?? '', 'at': at == null ? '' : AppTime.date(at, pattern: 'EEEE d MMM')});
     case 'open_alerts':
       return _fmt('pp_ins_open_alerts', {'count': _n(p['count'])});
     case 'above_class':
@@ -308,12 +312,13 @@ class ParentPulseHero extends StatelessWidget {
     final report = AppButton.hot(
       key: const ValueKey('pa.today.report'),
       label: 'pa_full_report'.tr,
-      icon: Icons.bar_chart_rounded,
+      glyph: 'chart',
       expand: !wide,
       onPressed: onOpenReport,
     );
     final cta = wide
-        ? Row(mainAxisSize: MainAxisSize.min, children: [if (msg != null) ...[msg, const SizedBox(width: AppSpace.sm)], report])
+        // `.td-cta`: the glass button and the hot one, 10 px apart
+        ? Row(mainAxisSize: MainAxisSize.min, children: [if (msg != null) ...[msg, const SizedBox(width: AppSpace.xs + AppSpace.xxs / 2)], report])
         // side by side on a phone (Pa2), one under the other where the two labels no longer fit (320 px, large text)
         : LayoutBuilder(builder: (context, box) {
             final scale = MediaQuery.textScalerOf(context).scale(1);
@@ -377,7 +382,7 @@ class ParentInsightsCard extends StatelessWidget {
       title: 'pa_needs_title'.tr,
       action: insights.isEmpty ? null : Flexible(flex: 0, child: AppStatusBadge(label: appDigits('${insights.length}'), tone: AppTone.warning)),
       child: insights.isEmpty
-          ? AppTile(icon: Icons.check_rounded, tone: context.colors.kit.ok, title: 'pa_all_clear'.tr)
+          ? AppTile(glyph: 'tick', tone: context.colors.kit.ok, title: 'pa_all_clear'.tr)
           : PaStack(gap: AppSpace.sm, children: [
               for (final i in insights)
                 _InsightTile(
@@ -417,7 +422,7 @@ class _InsightTile extends StatelessWidget {
       child: LayoutBuilder(builder: (context, box) {
         final inline = box.maxWidth >= Breakpoints.mobile * .6;
         return Row(crossAxisAlignment: inline ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
-          AppIconBox(icon: _insightIcon(insight), tone: parentInsightTone(context, insight)),
+          paIconBox(_insightIcon(insight), tone: parentInsightTone(context, insight)),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: inline || button == null
@@ -466,6 +471,8 @@ class ParentWeekCard extends StatelessWidget {
           ? Text('pp_week_empty'.tr, style: AppType.body(context))
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final (i, g) in groups.entries.indexed) ...[
+                // `.k-sc-row`: a dashed rule under every row but the last
+                if (i > 0) PaDashedRule(color: context.colors.kit.line),
                 Padding(
                   padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpace.sm, bottom: AppSpace.xxs),
                   child: Text(g.key, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: set.ink)),
@@ -693,6 +700,7 @@ class ParentPathCard extends StatelessWidget {
           tone: id == null ? null : paKidTone(context, id),
           label: of,
           semanticLabel: of,
+          labelStyle: AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w700),
         ),
         const SizedBox(width: AppSpace.md),
         Expanded(
@@ -833,7 +841,7 @@ class _SubjectRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
       child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        AppIconBox(icon: parentSubjectIcon(s.name), tone: tone),
+        paIconBox(parentSubjectIcon(s.name), tone: tone),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

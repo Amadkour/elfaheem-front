@@ -12,6 +12,7 @@ import 'package:flutter_education_app/core/home/me_home.dart';
 import 'package:flutter_education_app/features/courses/roadmap/journey_page.dart';
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart';
 import 'package:flutter_education_app/features/home/student/home_journey.dart';
+import 'package:flutter_education_app/features/home/student/home_roadmap.dart';
 import 'package:flutter_education_app/features/home/student/home_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -69,7 +70,7 @@ void main() {
       child: StudentHomeBody(data: StudentHomeData(home: home, now: DateTime.utc(2026, 10, 31, 9)), onTab: (_) {}, onOpenJourney: () {}),
     )));
     await t.pump();
-    expect(find.byType(HomeJourneyCard), findsOneWidget);
+    expect(find.byType(HomeRoadmapCard), findsOneWidget);
     expect(homeJourney(home.journey), isNotNull);
     expect(roadmapOrgAccount('student'), isFalse, reason: 'membership alone no longer hides the roadmap');
   });
@@ -86,7 +87,7 @@ void main() {
     expect(roadmapOrgAccount('student'), isTrue);
   });
 
-  testWidgets('no clear interest yet (the server sends no block): no card — the one "no data" reason', (t) async {
+  testWidgets('no clear interest yet (the server sends no block): no journey card; the road is drawn only with a course of mine', (t) async {
     await t.pumpWidget(layoutHost(_slot(null)));
     expect(find.byType(HomeJourneyCard), findsNothing);
     // a block without a next step is no card either
@@ -96,7 +97,14 @@ void main() {
       child: StudentHomeBody(data: StudentHomeData(home: home, now: DateTime.utc(2026, 10, 31, 9)), onTab: (_) {}),
     )));
     await t.pump();
-    expect(find.byType(HomeJourneyCard), findsNothing);
+    // round 6: a road with no real station (no journey, no course of mine) is not drawn at all
+    expect(find.byType(HomeRoadmapCard), findsNothing);
+    final withCourse = MeHome.fromJson({..._home(), 'courses_progress': [{'course_id': 7, 'name_ar': 'جبر', 'name_en': 'Algebra', 'progress': 20}]}..remove('journey'));
+    await t.pumpWidget(layoutHost(SingleChildScrollView(
+      child: StudentHomeBody(data: StudentHomeData(home: withCourse, now: DateTime.utc(2026, 10, 31, 9)), onTab: (_) {}),
+    )));
+    await t.pump();
+    expect(find.byType(HomeRoadmapCard), findsOneWidget, reason: 'the road of the courses I study');
   });
 
   test('an organization login or a switch off: no card', () {
@@ -138,7 +146,8 @@ void main() {
     await t.ensureVisible(find.byKey(const ValueKey('home_journey.continue')));
     await t.tap(find.byKey(const ValueKey('home_journey.continue')));
     expect(opened, homeJourney(home.journey)!.next.id);
-    await t.tap(find.text(homeJourney(home.journey)!.title));
+    await t.ensureVisible(find.byKey(const ValueKey('home.road.all')));
+    await t.tap(find.byKey(const ValueKey('home.road.all')));
     expect(path, 1);
   });
 
@@ -151,10 +160,20 @@ void main() {
       child: StudentHomeBody(data: StudentHomeData(home: home, now: DateTime.utc(2026, 10, 31, 9)), onTab: (_) {}, onPickInterests: () => picked++),
     )));
     await t.pump();
-    expect(find.byType(HomeJourneyInvite), findsOneWidget);
-    await t.ensureVisible(find.byKey(const ValueKey('home_journey.pick')));
-    await t.tap(find.byKey(const ValueKey('home_journey.pick')));
+    // home v2: the invitation is a chip of "Needs your attention"; with no course of mine there is no road (round 6)
+    expect(find.byType(HomeJourneyInvite), findsNothing);
+    expect(find.byType(HomeRoadmapCard), findsNothing);
+    expect([for (final n in studentNudgesOf(home, onInterests: () => picked++)) n.id], ['path']);
+    studentNudgesOf(home, onInterests: () => picked++).single.onTap();
     expect(picked, 1);
+    final blank = homeStarterJourney(const []);
+    expect((blank.steps.length, blank.next.id), (3, -1));
+    final mine = homeStarterJourney(const [(7, 'أ', 'A', 100.0), (8, 'ب', 'B', 20.0), (9, 'ج', 'C', 0.0)]);
+    expect((mine.next.id, mine.done, mine.steps.first.done), (8, 1, true));
+    // one course is not a road yet: two stations follow it; finished, the student stands on the first of them
+    final one = homeStarterJourney(const [(7, 'أ', 'A', 10.0)]);
+    expect((one.steps.length, one.next.id, one.steps.last.id), (3, 7, -2));
+    expect(homeStarterJourney(const [(7, 'أ', 'A', 100.0)]).next.id, -1);
     // recommendations off, Organization mode, or no hint: nothing
     AppConfig.disableList = [kRoadmapRecsKey];
     expect(homeJourneyInvite(home.journeyHint), isFalse);

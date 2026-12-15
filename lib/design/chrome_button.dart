@@ -252,7 +252,7 @@ class ChromeIconButton extends StatelessWidget {
     if (icon == Icons.forum_rounded) return 'chat';
     if (icon == Icons.notifications_rounded) return 'bell';
     if (icon == Icons.auto_awesome_rounded) return 'ai';
-    return null;
+    return kitLineGlyphForIcon(icon);
   }
 
   /// The count's smallest size.

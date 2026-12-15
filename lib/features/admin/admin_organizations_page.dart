@@ -10,8 +10,6 @@ import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/primary_button.dart';
 import 'package:provider/provider.dart';
 
@@ -668,12 +666,11 @@ Future<void> _createOrgAdmin(BuildContext context) async {
                 if (r is Map) {
                   Navigator.pop(ctx);
                   if (r['generated_password'] != null && context.mounted) {
-                    await showDialog<void>(
-                      context: context,
-                      builder: (_) => AlertDialog(
-                        title: Text(t('بيانات الدخول (تظهر مرة واحدة)', 'Login details (shown once)')),
-                        content: SelectableText('${r['email']}\n${r['generated_password']}', textDirection: TextDirection.ltr),
-                      ),
+                    await showAppDialog<void>(
+                      context,
+                      title: t('بيانات الدخول (تظهر مرة واحدة)', 'Login details (shown once)'),
+                      icon: Icons.key_rounded,
+                      body: SelectableText('${r['email']}\n${r['generated_password']}', textDirection: TextDirection.ltr),
                     );
                   } else {
                     toast(t('الحساب موجود وجاهز', 'The account exists and is ready'));
@@ -700,23 +697,22 @@ class AdminOrgAdminsPage extends StatelessWidget {
       child: Builder(builder: (context) {
         final p = context.watch<OrgPaged>();
         final c = context.colors;
-        return BasePage(
-          useWebCard: true,
-          width: AppWidth.wide,
-          appBar: ScreenAppBar(title: t('مديرو المؤسسات', 'Organization admins'), actions: [
-            AppAsyncTap(
-              onTap: () async {
+        return SupPage(
+          title: t('مديرو المؤسسات', 'Organization admins'),
+          kicker: t('المؤسسات', 'Organizations'),
+          headline: t('الحسابات التي تدير المؤسسات', 'The accounts that run the organizations'),
+          line: t('أنشئ حساب مدير مؤسسة أو أدِر حسابًا قائمًا.', 'Create an organization admin or manage an existing one.'),
+          actions: [
+            AppButton.hot(
+              label: t('حساب جديد', 'New account'),
+              icon: Icons.person_add_alt_1_rounded,
+              onPressed: () async {
                 await _createOrgAdmin(context);
                 p.refresh();
               },
-              builder: (busy, run) => IconButton(
-                tooltip: t('حساب جديد', 'New account'),
-                onPressed: run,
-                icon: busy ? const AppBusySpinner() : const Icon(Icons.person_add_alt_1_rounded),
-              ),
             ),
-          ]),
-          child: Column(children: [
+          ],
+          body: Column(children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxs),
               child: SearchBox(hint: t('الاسم أو البريد أو الهاتف', 'Name, e-mail or phone'), onChanged: p.setSearch),
@@ -775,12 +771,11 @@ Future<void> _manageOrgAdmin(BuildContext context, Map<String, dynamic> row) asy
   final url = '$_base/org-admins/${row['id']}';
   await showAdminSheet<void>(context, (ctx) => StatefulBuilder(builder: (ctx, set) {
         final c = ctx.colors;
-        Future<void> showPassword(String pwd) => showDialog<void>(
-              context: ctx,
-              builder: (_) => AlertDialog(
-                title: Text(t('كلمة المرور الجديدة (تظهر مرة واحدة)', 'New password (shown once)')),
-                content: SelectableText(pwd, textDirection: TextDirection.ltr),
-              ),
+        Future<void> showPassword(String pwd) => showAppDialog<void>(
+              ctx,
+              title: t('كلمة المرور الجديدة (تظهر مرة واحدة)', 'New password (shown once)'),
+              icon: Icons.key_rounded,
+              body: SelectableText(pwd, textDirection: TextDirection.ltr),
             );
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xxs, AppSpace.lg, AppSpace.lg),
@@ -824,21 +819,19 @@ Future<void> _manageOrgAdmin(BuildContext context, Map<String, dynamic> row) asy
                   onTap: () async {
                     // type a password, or leave it empty to generate a strong one — they are signed out everywhere
                     final pwd = TextEditingController();
-                    final go = await showDialog<bool>(
-                      context: ctx,
-                      builder: (dc) => AlertDialog(
-                        scrollable: true,
-                        title: Text(t('كلمة مرور جديدة', 'New password')),
-                        content: Column(mainAxisSize: MainAxisSize.min, children: [
-                          AppPasswordField(controller: pwd, label: t('اكتبها أو اتركها فارغة لتوليد واحدة قوية', 'Type it, or leave empty to generate a strong one'),
-                              required: false, showStrength: true, minLength: 8),
-                          Text(t('سيُسجَّل خروجه من كل الأجهزة.', 'They will be signed out on every device.'), style: AppType.meta(context)),
-                        ]),
-                        actions: [
-                          TextButton(onPressed: () => Navigator.pop(dc, false), child: Text(t('إلغاء', 'Cancel'))),
-                          FilledButton(onPressed: () => Navigator.pop(dc, true), child: Text(t('حفظ', 'Save'))),
-                        ],
-                      ),
+                    final go = await showAppDialog<bool>(
+                      ctx,
+                      title: t('كلمة مرور جديدة', 'New password'),
+                      icon: Icons.key_rounded,
+                      body: Column(mainAxisSize: MainAxisSize.min, children: [
+                        AppPasswordField(controller: pwd, label: t('اكتبها أو اتركها فارغة لتوليد واحدة قوية', 'Type it, or leave empty to generate a strong one'),
+                            required: false, showStrength: true, minLength: 8),
+                        Text(t('سيُسجَّل خروجه من كل الأجهزة.', 'They will be signed out on every device.'), style: AppType.meta(context)),
+                      ]),
+                      actions: [
+                        Builder(builder: (dc) => TextButton(onPressed: () => Navigator.pop(dc, false), child: Text(t('إلغاء', 'Cancel')))),
+                        Builder(builder: (dc) => FilledButton(onPressed: () => Navigator.pop(dc, true), child: Text(t('حفظ', 'Save')))),
+                      ],
                     );
                     if (go != true) return;
                     final r = await OrgApi.i.post('$url/reset-password', {if (pwd.text.isNotEmpty) 'password': pwd.text});
@@ -945,7 +938,7 @@ Future<void> _billingSheet(BuildContext context, int orgId, String orgName) asyn
                     SizedBox(
                       width: 110,
                       child: TextField(
-                        controller: prices['${p['code']}'],
+                        inputFormatters: const [AppLatinDigits()], controller: AppDigitsController.maybe(prices['${p['code']}']),
                         enabled: chosen.containsKey('${p['code']}'),
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         textDirection: TextDirection.ltr,

@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asMapList, t;
 import 'package:flutter_education_app/features/exams/marks/mark_templates_api.dart';
 import 'package:flutter_education_app/features/exams/marks/templates/mark_template_common.dart';
 import 'package:flutter_education_app/features/exams/marks/templates/mark_template_editor.dart';
 import 'package:flutter_education_app/features/exams/marks/templates/mark_template_new.dart';
+import '../../hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// Opens the template library. With [pick] a tap on a card closes it and returns that template; otherwise a tap edits
 /// it and the result is null. [orgId] null = the teacher's personal space; [kind] filters (and fixes the kind of a new one).
@@ -21,7 +21,7 @@ Future<MarkTemplate?> openMarkTemplates(BuildContext context, {int? orgId, Strin
       builder: (_) => MarkTemplatesPage(orgId: orgId, kind: kind, pick: pick),
     ));
 
-class MarkTemplatesPage extends StatefulWidget {
+class MarkTemplatesPage extends StatelessWidget {
   const MarkTemplatesPage({super.key, this.orgId, this.kind, this.pick = false, this.api, this.picker});
   static const routeName = '/exam/mark-templates';
 
@@ -32,17 +32,26 @@ class MarkTemplatesPage extends StatefulWidget {
   final MarkImagePicker? picker;
 
   @override
-  State<MarkTemplatesPage> createState() => _MarkTemplatesPageState();
+  Widget build(BuildContext context) => T2Scope(child: _MarkTemplatesView(this));
 }
 
-class _MarkTemplatesPageState extends State<MarkTemplatesPage> {
-  late final MarkTemplatesApi _api = widget.api ?? MarkTemplatesApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _MarkTemplatesView extends StatefulWidget {
+  const _MarkTemplatesView(this.page);
+  final MarkTemplatesPage page;
+
+  @override
+  State<_MarkTemplatesView> createState() => _MarkTemplatesPageState();
+}
+
+class _MarkTemplatesPageState extends State<_MarkTemplatesView> {
+  late final MarkTemplatesApi _api = widget.page.api ?? MarkTemplatesApi();
   List<MarkTemplate>? _items;
   String? _error;
   bool _loading = true;
   MarkKind? _filter;
 
-  MarkKind? get _fixedKind => MarkKind.parse(widget.kind);
+  MarkKind? get _fixedKind => MarkKind.parse(widget.page.kind);
 
   @override
   void initState() {
@@ -56,7 +65,7 @@ class _MarkTemplatesPageState extends State<MarkTemplatesPage> {
       _loading = _items == null;
       _error = null;
     });
-    final r = await _api.list(orgId: widget.orgId, kind: widget.kind);
+    final r = await _api.list(orgId: widget.page.orgId, kind: widget.page.kind);
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -69,17 +78,17 @@ class _MarkTemplatesPageState extends State<MarkTemplatesPage> {
   }
 
   Future<void> _new() async {
-    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => MarkTemplateNewPage(orgId: widget.orgId, kind: _fixedKind, api: _api, picker: widget.picker)));
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => MarkTemplateNewPage(orgId: widget.page.orgId, kind: _fixedKind, api: _api, picker: widget.page.picker)));
     if (mounted) _load();
   }
 
   Future<void> _edit(MarkTemplate tpl) async {
-    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => MarkTemplateEditorPage(api: _api, picker: widget.picker, orgId: widget.orgId, template: tpl)));
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => MarkTemplateEditorPage(api: _api, picker: widget.page.picker, orgId: widget.page.orgId, template: tpl)));
     if (mounted) _load();
   }
 
   Future<void> _retire(MarkTemplate tpl) async {
-    final ok = await appConfirm(context, message: t('حذف القالب "${tpl.name}"؟ الجلسات التي استخدمته تبقى كما هي.', 'Delete the template "${tpl.name}"? Sessions that used it are not changed.'), danger: true, confirmLabel: t('حذف', 'Delete'));
+    final ok = await appConfirm(context, message: teaDigits(t('حذف القالب "${tpl.name}"؟ الجلسات التي استخدمته تبقى كما هي.', 'Delete the template "${tpl.name}"? Sessions that used it are not changed.')), danger: true, confirmLabel: t('حذف', 'Delete'));
     if (!ok || !mounted) return;
     final r = await _api.retire(tpl.id);
     if (!mounted) return;
@@ -93,64 +102,59 @@ class _MarkTemplatesPageState extends State<MarkTemplatesPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BasePage(
-      key: const ValueKey(kMarkTemplatesFeatureKey),
-      appBar: ScreenAppBar(
-        title: widget.pick ? t('اختيار قالب ورقة', 'Choose a sheet template') : t('قوالب أوراقي', 'My sheet templates'),
-        actions: [AppRefreshAction(onRefresh: _load)],
-      ),
-      floatingActionButton: _items == null ? null : FloatingActionButton.extended(onPressed: _new, icon: const Icon(Icons.add_rounded), label: Text(t('قالب جديد', 'New template'))),
-      child: _body(context),
-    );
-  }
-
-  Widget _body(BuildContext context) {
-    if (_loading) return const AppListSkeleton(items: 4);
-    if (_items == null) {
-      return AppEmpty(icon: Icons.error_outline_rounded, title: _error ?? t('تعذّر التحميل', 'Could not load'), actionLabel: t('إعادة المحاولة', 'Try again'), onAction: _load);
-    }
-    final shown = [for (final x in _items!) if (_filter == null || x.kind == _filter) x];
-    return AppRefresh(
+    final items = _items;
+    final shown = [for (final x in items ?? const <MarkTemplate>[]) if (_filter == null || x.kind == _filter) x];
+    final filters = <MarkKind?>[null, ...MarkKind.values];
+    return TeaPage(
+      pageKey: const ValueKey(kMarkTemplatesFeatureKey),
+      bar: widget.page.pick ? t('اختيار قالب ورقة', 'Choose a sheet template') : t('قوالب أوراقي', 'My sheet templates'),
+      barActions: [AppRefreshAction(onRefresh: _load)],
+      kicker: t('أوراقي', 'My sheets'),
+      title: widget.page.pick ? t('اختيار قالب ورقة', 'Choose a sheet template') : t('قوالب أوراقي', 'My sheet templates'),
+      subtitle: widget.page.orgId == null
+          ? t('قوالبك الشخصية: لا يراها غيرك.', 'Your personal templates: only you see them.')
+          : t('قوالب المؤسسة: يراها كل معلمي المؤسسة.', 'The organization\'s templates: every teacher of the organization sees them.'),
+      primary: items == null ? null : AppButton.onHero(label: t('قالب جديد', 'New template'), icon: Icons.add_rounded, onPressed: _new),
+      tabs: _fixedKind != null
+          ? null
+          : AppTabs(
+              onHero: true,
+              narrow: true,
+              index: filters.indexOf(_filter),
+              onChanged: (i) => setState(() => _filter = filters[i]),
+              items: [for (final k in filters) AppTabItem(k == null ? t('الكل', 'All') : k.label)],
+            ),
+      width: AppWidth.content,
       onRefresh: _load,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppTouch.primary + AppSpace.xxl),
-        children: [
-          Text(
-            widget.orgId == null
-                ? t('قوالبك الشخصية: لا يراها غيرك.', 'Your personal templates: only you see them.')
-                : t('قوالب المؤسسة: يراها كل معلمي المؤسسة.', 'The organization\'s templates: every teacher of the organization sees them.'),
-            style: AppType.meta(context),
-          ),
-          AppSpace.gapSm,
-          if (_fixedKind == null)
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              AppChoiceChip(label: t('الكل', 'All'), selected: _filter == null, onTap: () => setState(() => _filter = null)),
-              for (final k in MarkKind.values) AppChoiceChip(label: k.label, selected: _filter == k, onTap: () => setState(() => _filter = k)),
-            ]),
-          AppSpace.gapSm,
-          if (shown.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
+      children: [
+        if (_loading)
+          const AppCard(child: AppListSkeleton(items: 4, padding: EdgeInsets.zero))
+        else if (items == null)
+          AppCard(
               child: AppEmpty(
-                icon: Icons.description_outlined,
-                title: t('لا توجد قوالب بعد', 'No templates yet'),
-                message: t('صوّر ورقة فارغة وسنقترح عليك أماكن الحقول.', 'Photograph a blank sheet and we propose where the fields are.'),
-                actionLabel: t('قالب جديد', 'New template'),
-                onAction: _new,
+                  icon: Icons.error_outline_rounded, title: _error ?? t('تعذّر التحميل', 'Could not load'), actionLabel: t('إعادة المحاولة', 'Try again'), onAction: _load))
+        else if (shown.isEmpty)
+          AppCard(
+            child: AppEmpty(
+              icon: Icons.description_outlined,
+              title: t('لا توجد قوالب بعد', 'No templates yet'),
+              message: t('صوّر ورقة فارغة وسنقترح عليك أماكن الحقول.', 'Photograph a blank sheet and we propose where the fields are.'),
+              actionLabel: t('قالب جديد', 'New template'),
+              onAction: _new,
+            ),
+          )
+        else
+          for (final (i, x) in shown.indexed)
+            AppReveal(
+              index: i,
+              group: 'mark.templates',
+              child: MarkTemplateCard(
+                item: x,
+                onTap: () => widget.page.pick ? Navigator.of(context).pop(x) : _edit(x),
+                onDelete: widget.page.pick ? null : () => _retire(x),
               ),
-            )
-          else
-            for (final (i, x) in shown.indexed)
-              AppReveal(index: i, group: 'mark.templates', child: Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                child: MarkTemplateCard(
-                  item: x,
-                  onTap: () => widget.pick ? Navigator.of(context).pop(x) : _edit(x),
-                  onDelete: widget.pick ? null : () => _retire(x),
-                ),
-              )),
-        ],
-      ),
+            ),
+      ],
     );
   }
 }
@@ -175,10 +179,10 @@ class MarkTemplateCard extends StatelessWidget {
             Text(item.name, style: AppType.section(context), maxLines: 2, overflow: TextOverflow.ellipsis),
             AppSpace.gapXs,
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-              if (item.kind != null) AppBadgePill(item.kind!.label),
-              AppBadgePill(t('${item.fieldsCount} حقول', '${item.fieldsCount} fields'), color: c.textMedium),
-              if (item.totalMax != null) AppBadgePill(t('المجموع ${numText(item.totalMax!)}', 'Total ${numText(item.totalMax!)}'), color: appInk(context, c.warning)),
-              AppBadgePill(t('الإصدار ${item.version}', 'Version ${item.version}'), color: c.textMedium),
+              if (item.kind != null) TeaBadge(item.kind!.label),
+              TeaBadge(t('${item.fieldsCount} حقول', '${item.fieldsCount} fields'), color: c.textMedium),
+              if (item.totalMax != null) TeaBadge(t('المجموع ${numText(item.totalMax!)}', 'Total ${numText(item.totalMax!)}'), color: appInk(context, c.warning)),
+              TeaBadge(t('الإصدار ${item.version}', 'Version ${item.version}'), color: c.textMedium),
             ]),
             AppSpace.gapXs,
             Text(
@@ -216,12 +220,6 @@ class _KindTile extends StatelessWidget {
       MarkKind.cover => AppBlockTone.emerald,
       null => AppBlockTone.paper,
     });
-    return Container(
-      width: AppTouch.min,
-      height: AppTouch.min,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: b.surface, borderRadius: AppRadius.controlAll),
-      child: Icon(kindIcon(kind), color: b.ink, size: AppIconSize.lg),
-    );
+    return AppIconBox(icon: kindIcon(kind), tone: KitTone(b.ink, b.surface, b.ink), size: AppTouch.min);
   }
 }

@@ -47,6 +47,12 @@ class TeacherPayoutProvider extends AdminBase {
   String? error;
   bool allowed = false;
   double minAmount = 0;
+
+  /// The most one request may ask for; 0 = no cap.
+  double maxAmount = 0;
+
+  /// What one request can take now: the balance, inside the cap.
+  double get ceiling => maxAmount > 0 && maxAmount < available ? maxAmount : available;
   List<PayoutMethodInfo> methods = [];
   List<PayoutAccount> accounts = [];
   Map<String, dynamic> summary = {};
@@ -75,6 +81,7 @@ class TeacherPayoutProvider extends AdminBase {
     if (st is Map) {
       allowed = asBool(st['allowed']);
       minAmount = asDouble(st['min_amount']);
+      maxAmount = asDouble(st['max_amount']);
       methods = asMapList(st['methods']).map(PayoutMethodInfo.new).toList();
       accounts = asMapList(st['accounts']).map(PayoutAccount.new).toList();
       summary = asMap(st['summary']);

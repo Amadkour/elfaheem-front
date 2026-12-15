@@ -1,0 +1,38 @@
+{
+  "p5x_sec_interests": {
+    "en": "Picked for your interests",
+    "ar": "مختارة لاهتماماتك"
+  },
+  "p5x_sec_grade": {
+    "en": "For your grade",
+    "ar": "لصفّك الدراسي"
+  },
+  "p5x_sec_next": {
+    "en": "Get ready for next year",
+    "ar": "استعدّ للصف القادم"
+  },
+  "p5x_books": {
+    "en": "Books",
+    "ar": "كتب"
+  },
+  "p5x_all_courses": {
+    "en": "All courses",
+    "ar": "جميع الدورات"
+  },
+  "p5x_all_courses_sub": {
+    "en": "The whole catalogue, by subject",
+    "ar": "الدليل كاملًا حسب المادة"
+  },
+  "p5x_prompt_title": {
+    "en": "Suggestions that suit you",
+    "ar": "اقتراحات تناسبك"
+  },
+  "p5x_prompt_body": {
+    "en": "Add your grade and your interests, and we will show you the courses and books for your grade and the next one.",
+    "ar": "أضف صفّك الدراسي واهتماماتك، لنعرض لك الدورات والكتب المناسبة لصفّك وللصف الذي يليه."
+  },
+  "p5x_prompt_action": {
+    "en": "Complete my study details",
+    "ar": "أكمل بياناتي الدراسية"
+  }
+}

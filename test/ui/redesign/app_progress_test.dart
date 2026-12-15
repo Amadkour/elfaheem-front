@@ -25,7 +25,7 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('.*')), findsWidgets);
     final ring = tester.widget<AppInkRing>(find.byType(AppInkRing));
     expect(ring.value, 1.0);
-    final s = tester.getSemantics(find.byType(AppProgressRing));
+    final s = tester.getSemantics(find.descendant(of: find.byType(AppProgressRing), matching: find.byType(Text))); // the node is the centre
     expect(s.value, anyOf('100%', '١٠٠٪'));
   });
 

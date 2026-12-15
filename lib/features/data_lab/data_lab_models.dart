@@ -567,7 +567,12 @@ class DlCourseBlock {
     this.reviewFlags = 0,
     this.readFlags = 0,
     required this.columns,
+    this.parent = const {},
   });
+
+  /// What only a parent's read carries, all optional (`homework`, `enrolled_at`, `ends_at`,
+  /// `sessions_left`, `delivery`).
+  final Map<String, dynamic> parent;
 
   final int courseId;
   final String title;
@@ -599,6 +604,7 @@ class DlCourseBlock {
       reviewFlags: (fl['review'] as num?)?.toInt() ?? 0,
       readFlags: (fl['read'] as num?)?.toInt() ?? 0,
       columns: dlList(j['columns']).map(DlProfileColumn.fromJson).toList(),
+      parent: dlMap(j['parent']),
     );
   }
 }
@@ -616,7 +622,11 @@ class DlProfile {
     this.reviewFlags = 0,
     this.readFlags = 0,
     required this.courses,
+    this.withdrawn = const [],
   });
+
+  /// The courses the student left (`name`, `left_at`, `reason`); a parent's read only, empty = none or not sent.
+  final List<Map<String, dynamic>> withdrawn;
 
   final int studentId;
   final String name;
@@ -640,6 +650,7 @@ class DlProfile {
       reviewFlags: (o['review_flags'] as num?)?.toInt() ?? 0,
       readFlags: (o['read_flags'] as num?)?.toInt() ?? 0,
       courses: dlList(j['courses']).map(DlCourseBlock.fromJson).toList(),
+      withdrawn: dlList(j['withdrawn']).map((e) => dlMap(e)).toList(),
     );
   }
 }

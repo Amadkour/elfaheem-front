@@ -1,20 +1,21 @@
 // VISUAL review renders of the redesigned T1 course page (Tea1Course: overview, draft, sessions, the new-session
-// sheet, add material, captions, guest link, the upload bar, the session menu): 390x844 and 1360x900, Arabic and
-// English, light, CAST demo data (test/support/redesign/t1_course_fakes.dart). Compared by eye with
+// sheet, add material, captions, guest link, the upload bar, the session menu): 390x844 and 1360x900, Arabic,
+// light, CAST demo data (test/support/redesign/t1_course_fakes.dart). Compared by eye with
 // D:/platform/redesign-ref/ref/teacher/026..034_*.png. Not a CI suite.
 //
 //   flutter test test/visual/redesign/t1/t1_course_golden_test.dart --update-goldens [--plain-name sessions]
 @Tags(['visual'])
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show showAppSheet;
+import 'package:flutter_education_app/features/home/student/models.dart' show TeacherSessionItem;
 import 'package:flutter_education_app/features/guest/guest_live_api.dart';
 import 'package:flutter_education_app/features/sessions/teacher/components/guest_link_sheet.dart';
-import 'package:flutter_education_app/features/sessions/teacher/components/session_options_sheet.dart';
 import 'package:flutter_education_app/features/upload/upload_progress_footer.dart';
 import 'package:flutter_education_app/features/upload/upload_task.dart';
 import 'package:flutter_education_app/features/sessions/material/components/add_material_sheet.dart';
@@ -34,9 +35,9 @@ void main() {
   late StorageService storage;
   setUp(() async => storage = await kitGoldenSetUp());
 
-  Future<void> render(WidgetTester tester, String name, Widget Function() build, {bool draft = false, Future<void> Function(WidgetTester)? act}) async {
+  Future<void> render(WidgetTester tester, String name, Widget Function() build, {bool draft = false, bool root = false, Future<void> Function(WidgetTester)? act}) async {
     await t2SetUp(t1Api(draft: draft));
-    await kitRender(tester, 't1/course_$name', build, storage: storage, modes: const [false], scaffold: false, act: act);
+    await kitRender(tester, 't1/course_$name', build, storage: storage, langs: const ['ar'], modes: const [false], scaffold: false, act: act, root: root, grow: !root);
   }
 
   Widget page({bool draft = false, String? tab}) => ChangeNotifierProvider(
@@ -46,9 +47,136 @@ void main() {
 
   testWidgets('t1 course overview', (t) => render(t, 'overview', () => page()));
   testWidgets('t1 course draft', (t) => render(t, 'draft', () => page(draft: true), draft: true));
-  testWidgets('t1 course sessions', (t) => render(t, 'sessions', () => page(tab: 'sessions')));
-  sheetTests();
+  testWidgets('t1 course sessions', (t) => render(t, 'sessions', () => page(tab: 'sessions'), act: (t) async {
+        final row = find.text('المتتابعات الهندسية').last;
+        await t.ensureVisible(row);
+        await t.tap(row);
+      }));
+  testWidgets('t1 course options', (t) => render(t, 'options', () => page(tab: 'sessions'), root: true, act: (t) async {
+        final menu = find.byKey(const ValueKey('session_menu.102'));
+        await t.ensureVisible(menu);
+        await t.pump();
+        await t.tap(menu);
+      }));
+
+  BuildContext on(WidgetTester t) => t.element(find.byType(TeacherSessionsScreen));
+  Widget sessions() => page(tab: 'sessions');
+
+  testWidgets('t1 course sform', (t) => render(t, 'sform', sessions, root: true, act: (t) async {
+        unawaited(showSessionFormSheet(
+          on(t),
+          draft: TeacherSessionItem.fromJson({
+            'id': 0,
+            'course_id': 41,
+            'name': 'المتتابعات الهندسية',
+            'description': 'الحد العام ومجموع متتابعة هندسية منتهية، مع تطبيقات من أسئلة الامتحان.',
+            'type': 'live',
+            'scheduled_at': '2026-11-24T17:30:00',
+            'duration_minutes': 50,
+            'record_enabled': true,
+            'order': 3,
+          }),
+        ));
+      }));
+
+  testWidgets('t1 course material', (t) => render(t, 'material', sessions, root: true, act: (t) async {
+        final context = on(t);
+        unawaited(showAddMaterialSheet(context, sessionId: 102, preview: (name: 'شرائح المتتابعات الهندسية.pdf', size: 4404019)));
+        await t.pumpAndSettle();
+        await t.enterText(find.byType(TextField).first, 'شرائح الفصل الثالث');
+      }));
+
+  testWidgets('t1 course captions', (t) => render(t, 'captions', sessions, root: true, act: (t) async {
+        unawaited(showMaterialCaptionsSheet(
+          on(t),
+          sessionId: 102,
+          materialId: 1,
+          title: 'شرح المتتابعات الحسابية',
+          subtitle: 'فيديو، ٤٢:١٠، الحصة ٣',
+          state: MaterialCaptionsState.ready,
+          captionsUrl: 'https://nextbrain.site/c.vtt',
+          loadCues: (_) async => const [
+            (from: Duration(minutes: 12, seconds: 4), to: Duration(minutes: 12, seconds: 9), text: 'ونلاحظ الآن أن الفرق بين أي حدّين متتاليين ثابت…'),
+            (from: Duration(minutes: 12, seconds: 9), to: Duration(minutes: 12, seconds: 15), text: 'هذا الفرق نسمّيه أساس المتتابعة ونرمز له بالرمز د.'),
+          ],
+          onUpload: () {},
+          onGenerate: () {},
+          onRemove: () {},
+          api: _GuestLinksFake(),
+        ));
+      }));
+
+  testWidgets('t1 course guest', (t) => render(t, 'guest', sessions, root: true, act: (t) async {
+        unawaited(showAppSheet<void>(on(t), (_) => _guest()));
+      }));
+
+  testWidgets('t1 course uploads', (t) {
+    UploadTask task(String name, int sent, UploadStatus st) => UploadTask(
+          sessionId: 100,
+          fileName: name,
+          cancelToken: CancelToken(),
+          dio: Dio(),
+          path: '/x',
+          endpoint: '/x',
+          fields: const {},
+        )
+          ..sentBytes = sent
+          ..totalBytes = 100
+          ..canRetry = st == UploadStatus.failed
+          ..status = st;
+    return render(
+      t,
+      'uploads',
+      () => Column(children: [
+        Expanded(child: sessions()),
+        UploadProgressFooterView(
+          tasks: [
+            task('ملخص الوحدة الثالثة.pdf', 100, UploadStatus.success),
+            task('شرح الدوال الأسية.mp4', 64, UploadStatus.uploading),
+            task('حل تمارين الوحدة.jpg', 38, UploadStatus.failed),
+          ],
+          expanded: true,
+          overallProgress: 0.67,
+          activeCount: 1,
+          onToggle: () {},
+          onCancel: (_) {},
+          onRetry: (_) {},
+          onDismiss: (_) {},
+        ),
+      ]),
+      root: true,
+    );
+  });
 }
+
+Widget _guest() => GuestLinkBody(
+      loading: false,
+      busy: false,
+      error: null,
+      subtitle: 'المتتابعات الهندسية، اليوم ٧:٣٠ م',
+      link: const GuestLink(url: 'https://nextbrain.site/g/ra3-7KQ2x', token: 'ra3', canPublish: false, maxGuests: 10, guestsJoined: 2, hasPin: true),
+      canPublish: false,
+      maxGuestsController: TextEditingController(text: '10'),
+      pinController: TextEditingController(),
+      showQr: false,
+      joins: [
+        GuestJoinRecord(identity: 'g1', name: 'خالد منصور (ولي أمر كريم)', joinedAt: DateTime.utc(2026, 11, 24, 17, 34)),
+        GuestJoinRecord(identity: 'g2', name: 'أ. عبد الرحمن (مشرف)', joinedAt: DateTime.utc(2026, 11, 24, 17, 40)),
+      ],
+      joinsTotal: 2,
+      onRetry: () {},
+      onCanPublishChanged: (_) {},
+      onCreate: () {},
+      onCopy: () {},
+      onShare: () {},
+      onToggleQr: () {},
+      onEditPin: () {},
+      onSaveSettings: () {},
+      onRemovePin: () {},
+      onRotate: () {},
+      onRevoke: () {},
+      onRefreshJoins: () {},
+    );
 
 class _GuestLinksFake implements MaterialGuestLinksApi {
   static final _links = MaterialGuestLinks(links: [
@@ -56,10 +184,11 @@ class _GuestLinksFake implements MaterialGuestLinksApi {
       id: 1,
       token: 'a',
       link: 'https://nextbrain.site/v/7K2xQ9mP',
-      expiresAt: DateTime.utc(2026, 12, 2),
+      expiresAt: DateTime.now().toUtc().add(const Duration(days: 5, hours: 1)),
       views: 12,
       openedAt: DateTime.utc(2026, 11, 26),
     ),
+    const MaterialGuestLink(id: 2, token: 'b', link: 'https://nextbrain.site/v/p4Lm8Ab1'),
   ]);
 
   @override
@@ -70,157 +199,4 @@ class _GuestLinksFake implements MaterialGuestLinksApi {
 
   @override
   Future<MaterialGuestLinks> revoke(int sessionId, int materialId, int linkId) async => _links;
-}
-
-/// A sheet's content on a dimmed page, as the bottom sheet shows it (the Navigator's overlay is outside the shot).
-Widget _sheet(Widget child) => Builder(builder: (context) {
-      final c = context.colors;
-      return ColoredBox(
-        color: c.textDark.withValues(alpha: 0.45),
-        child: Align(
-          alignment: AlignmentDirectional.bottomCenter,
-          child: Material(
-            color: c.cardBg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
-            clipBehavior: Clip.antiAlias,
-            child: child,
-          ),
-        ),
-      );
-    });
-
-/// The sheets of the course page.
-void sheetTests() {
-  late StorageService storage;
-  setUp(() async => storage = await kitGoldenSetUp());
-
-  Future<void> render(WidgetTester tester, String name, Widget Function() build) async {
-    await t2SetUp(t1Api());
-    await kitRender(tester, 't1/course_$name', () => _sheet(build()), storage: storage, modes: const [false], scaffold: false, grow: false);
-  }
-
-  Widget withProvider(Widget Function(TeacherCourseScreenProvider p) b) {
-    final p = TeacherCourseScreenProvider(initialCourse: t1Course());
-    return ChangeNotifierProvider.value(value: p, child: b(p));
-  }
-
-  testWidgets('t1 course sform', (t) => render(t, 'sform', () => withProvider((p) => SessionFormSheet(provider: p, existing: null))));
-  testWidgets('t1 course material', (t) => render(t, 'material', () => withProvider((p) => const AddMaterialSheet(sessionId: 100, isWide: false))));
-  testWidgets(
-    't1 course captions',
-    (t) => render(
-      t,
-      'captions',
-      () => Padding(
-        padding: const EdgeInsets.all(AppSpace.lg),
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            MaterialCaptionsPanel(state: MaterialCaptionsState.ready, onUpload: () {}, onGenerate: () {}, onRemove: () {}),
-            const SizedBox(height: AppSpace.md),
-            MaterialGuestLinksBody(links: _GuestLinksFake._links.links, onExpiry: (_) {}, onCreate: () {}, onCopy: (_) {}, onRevoke: (_) {}),
-          ]),
-        ),
-      ),
-    ),
-  );
-
-  testWidgets(
-    't1 course guest',
-    (t) => render(
-      t,
-      'guest',
-      () => SingleChildScrollView(
-        child: GuestLinkBody(
-          loading: false,
-          busy: false,
-          error: null,
-          link: const GuestLink(
-            url: 'https://nextbrain.site/g/ra3-7KQ2x',
-            token: 'ra3',
-            canPublish: true,
-            maxGuests: 10,
-            guestsJoined: 2,
-            hasPin: true,
-          ),
-          canPublish: true,
-          maxGuestsController: TextEditingController(text: '10'),
-          pinController: TextEditingController(),
-          editing: true,
-          showQr: false,
-          joinsOpen: true,
-          joins: [GuestJoinRecord(identity: 'g1', name: 'خالد الحربي', joinedAt: DateTime.utc(2026, 11, 24, 16, 34), ipMasked: '41.33.0.xx')],
-          joinsTotal: 2,
-          onRetry: () {},
-          onCanPublishChanged: (_) {},
-          onCreate: () {},
-          onCopy: () {},
-          onShare: () {},
-          onToggleQr: () {},
-          onToggleSettings: () {},
-          onSaveSettings: () {},
-          onRemovePin: () {},
-          onRotate: () {},
-          onRevoke: () {},
-          onToggleJoins: () {},
-          onRefreshJoins: () {},
-        ),
-      ),
-    ),
-  );
-
-  testWidgets(
-    't1 course options',
-    (t) => render(
-      t,
-      'options',
-      () => SessionOptionsBody(
-        title: 'المتتابعات الهندسية',
-        onPick: (_) {},
-        options: const [
-          SessionOption(id: 'live', icon: Icons.videocam_rounded, label: 'ابدأ البث', good: true),
-          SessionOption(id: 'guest', icon: Icons.link_rounded, label: 'رابط الضيوف'),
-          SessionOption(id: 'attendance', icon: Icons.how_to_reg_rounded, label: 'الحضور'),
-          SessionOption(id: 'exams', icon: Icons.quiz_outlined, label: 'الامتحانات'),
-          SessionOption(id: 'material', icon: Icons.attach_file_rounded, label: 'إضافة مرفق'),
-          SessionOption(id: 'edit', icon: Icons.tune_rounded, label: 'تعديل الحصة'),
-          SessionOption(id: 'delete', icon: Icons.delete_outline_rounded, label: 'حذف الحصة', danger: true),
-        ],
-      ),
-    ),
-  );
-
-  testWidgets('t1 course uploads', (t) {
-    UploadTask task(String name, int sent, int total, UploadStatus st) => UploadTask(
-          sessionId: 100,
-          fileName: name,
-          cancelToken: CancelToken(),
-          dio: Dio(),
-          path: '/x',
-          endpoint: '/x',
-          fields: const {},
-        )
-          ..sentBytes = sent
-          ..totalBytes = total
-          ..status = st;
-    return render(
-      t,
-      'uploads',
-      () => Align(
-        alignment: AlignmentDirectional.bottomCenter,
-        child: UploadProgressFooterView(
-          tasks: [
-            task('شرائح المتتابعات الهندسية.pdf', 62, 100, UploadStatus.uploading),
-            task('حل المسائل.mp4', 30, 100, UploadStatus.uploading),
-          ],
-          expanded: true,
-          overallProgress: 0.46,
-          activeCount: 2,
-          onToggle: () {},
-          onCancel: (_) {},
-          onRetry: (_) {},
-          onDismiss: (_) {},
-        ),
-      ),
-    );
-  });
 }

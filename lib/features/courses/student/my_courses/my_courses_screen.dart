@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_education_app/features/home/student/home_provider.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
@@ -201,10 +202,10 @@ class MyCoursesHead extends StatelessWidget {
     final title = going == 0
         ? 'sa_my_hero_none'.tr
         : countText(going,
-            ar1: 'عندك دورة شغّالة',
-            ar2: 'عندك دورتين شغّالة',
-            arFew: 'عندك {n} دورات شغّالة',
-            arMany: 'عندك {n} دورة شغّالة',
+            ar1: 's7r_my_going_1'.tr,
+            ar2: 's7r_my_going_2'.tr,
+            arFew: 's7r_my_going_few'.tr,
+            arMany: 's7r_my_going_many'.tr,
             en1: 'You have 1 course going',
             en: 'You have {n} courses going');
     // a wide window: the figures under the title and "Browse new courses" at the end (Stu1Discover web)
@@ -216,16 +217,16 @@ class MyCoursesHead extends StatelessWidget {
       kicker: 'sa_my_kicker'.tr,
       title: title,
       stats: [
-        AppHeroStat(icon: Icons.menu_book_rounded, value: '$going', label: 'sa_my_stat_going'.tr),
-        AppHeroStat(icon: Icons.check_rounded, value: '${p.completedCount}', label: 'sa_my_stat_done'.tr),
-        AppHeroStat(icon: Icons.bar_chart_rounded, value: '$avg%', label: 'sa_my_stat_avg'.tr),
-        if (today != null) AppHeroStat(icon: Icons.sensors_rounded, value: '$today', label: 'sa_stat_today'.tr),
+        AppHeroStat(icon: Icons.menu_book_rounded, value: appNumber(going), label: 'sa_my_stat_going'.tr),
+        AppHeroStat(icon: Icons.check_rounded, value: appNumber(p.completedCount), label: 'sa_my_stat_done'.tr),
+        AppHeroStat(icon: Icons.bar_chart_rounded, value: appPercent(avg), label: 'sa_my_stat_avg'.tr),
+        if (today != null) AppHeroStat(icon: Icons.sensors_rounded, value: appNumber(today), label: 'sa_stat_today'.tr),
       ],
       trailing: onBrowse == null
           ? null
           : Align(
               alignment: AlignmentDirectional.bottomEnd,
-              child: _HeroGlassButton(icon: Icons.search_rounded, label: 'sa_my_browse'.tr, onTap: onBrowse!),
+              child: AppButton.onHero(icon: Icons.search_rounded, label: 'sa_my_browse'.tr, onPressed: onBrowse),
             ),
     );
     if (pick == null) return hero;
@@ -269,8 +270,8 @@ class MyCoursesContinueCard extends StatelessWidget {
     final total = course.materialsTotal > 0 ? course.materialsTotal : course.sessionsCount;
     final at = (course.materialsCompleted + 1).clamp(1, total < 1 ? 1 : total);
     final line = total > 0
-        ? 'sa_my_lesson_of'.tr.replaceAll('{n}', '$at').replaceAll('{t}', '$total')
-        : 'sa_my_progress_line'.tr.replaceAll('{n}', '${course.progress}');
+        ? 'sa_my_lesson_of'.tr.replaceAll('{n}', appNumber(at)).replaceAll('{t}', appNumber(total))
+        : 'sa_my_progress_line'.tr.replaceAll('{n}', appNumber(course.progress));
     final head = next == null || next.isEmpty ? title : '${_subjectOf(title)}: $next';
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text('sa_home_cont_card'.tr, style: AppType.label(context).copyWith(color: s.tone.ink, fontWeight: FontWeight.w700)),
@@ -557,36 +558,6 @@ class _DashedRim extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedRim old) => old.color != color || old.radius != radius;
-}
-
-/// A glass button on the hero ("Browse new courses").
-class _HeroGlassButton extends StatelessWidget {
-  const _HeroGlassButton({required this.icon, required this.label, required this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return TextButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: AppIconSize.md),
-      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      style: TextButton.styleFrom(
-        minimumSize: const Size(AppTouch.min, AppTouch.min),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.ml),
-        foregroundColor: c.onHero,
-        backgroundColor: c.heroGlass,
-        textStyle: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          side: BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline),
-        ),
-      ),
-    );
-  }
 }
 
 /// The organization's own catalogue (its courses the student has not joined yet).

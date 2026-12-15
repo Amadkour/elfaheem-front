@@ -13,6 +13,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/hub/create/answer_sheet_plan.dart';
+import '../tea_sections.dart';
 
 const _gap = SizedBox(height: AppSpace.xs);
 
@@ -71,25 +72,25 @@ class PeopleFileBody extends StatelessWidget {
     final c = context.colors;
     final u = upload;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppBanner(
+      TeaBanner(
         icon: Icons.table_rows_outlined,
         text: t('ملف CSV أو Excel: عمود للاسم وعمود للرقم (أو الأول الاسم والثاني الرقم). حتى 2000 طالب.',
             'A CSV or Excel file: a name column and a number column (or name first, number second). Up to 2000 students.'),
       ),
       const SizedBox(height: AppSpace.sm),
       if (u != null && u.total > 0)
-        AppCard(
+        TeaBox(
           key: const ValueKey('people.done'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Icon(Icons.check_circle_rounded, color: c.success, size: AppIconSize.md),
               const SizedBox(width: AppSpace.xs),
-              Expanded(child: Text(t('في القائمة ${studentsCountText(u.total)}', '${studentsCountText(u.total)} on the list'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600))),
+              Expanded(child: Text(teaDigits(t('في القائمة ${studentsCountText(u.total)}', '${studentsCountText(u.total)} on the list')), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600))),
             ]),
             if (u.added > 0 || u.updated > 0)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpace.xxs),
-                child: Text(t('أُضيف ${u.added} · حُدّث ${u.updated}', '${u.added} added · ${u.updated} updated'), style: AppType.meta(context)),
+                child: Text(teaDigits(t('أُضيف ${u.added} · حُدّث ${u.updated}', '${u.added} added · ${u.updated} updated')), style: AppType.meta(context)),
               ),
             if (u.names.isNotEmpty)
               Padding(
@@ -108,7 +109,7 @@ class PeopleFileBody extends StatelessWidget {
         ),
       if (error != null) ...[
         const SizedBox(height: AppSpace.xs),
-        AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+        TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
       ],
       const SizedBox(height: AppSpace.sm),
       Align(
@@ -227,7 +228,7 @@ class AnswerSheetPrintCard extends StatelessWidget {
       ],
       if (error != null) ...[
         const SizedBox(height: AppSpace.xs),
-        AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
+        TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: error!),
       ],
       const SizedBox(height: AppSpace.xs),
       Align(

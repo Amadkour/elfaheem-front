@@ -3,6 +3,7 @@
 // across views, detail requested, a failing weekly-appointments load never failing the page, the error state,
 // filters, an invitation answered from the agenda.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/features/calendar/calendar_api.dart';
@@ -12,6 +13,10 @@ import 'package:flutter_education_app/features/calendar/schedule_logic.dart';
 import 'package:flutter_education_app/features/calendar/schedule_page.dart';
 import 'package:flutter_education_app/features/calendar/schedule_parts.dart';
 import 'package:flutter_education_app/features/calendar/schedule_store.dart';
+import 'package:flutter_education_app/features/calendar/schedule_links.dart' show SchLinkButton;
+import 'package:flutter_education_app/features/live/meeting_links.dart';
+import 'package:flutter_education_app/features/live/meeting_links_view.dart' show MeetingLinksView;
+import 'package:flutter_education_app/features/payments/points/points_api.dart' show LivePlan;
 import 'package:flutter_education_app/features/calendar/student_schedule_parts.dart' show StuSchRow;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -328,17 +333,46 @@ void main() {
       expect(find.text('Could not load your schedule'), findsNothing);
     });
 
-    testWidgets('a student opens on the list on a phone, the week on a wide screen, and keeps their own choice', (tester) async {
-      SchedulePage page() => SchedulePage(api: _Api(), store: CalendarStore(), now: _now, liveKeys: const {}, role: 'student', weeklyGet: (_) async => {'all_courses': []});
-      await _pumpPage(tester, page());
-      expect(find.byType(StuSchRow), findsWidgets);
-      await tester.pumpWidget(const SizedBox());
-      await _pumpPage(tester, page(), size: const Size(1400, 900));
-      expect(find.byType(StuSchRow), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-      SharedPreferences.setMockInitialValues({calViewPrefKey: calViewEncode(CalView.agenda, null)});
-      await _pumpPage(tester, page(), size: const Size(1400, 900));
-      expect(find.byType(StuSchRow), findsWidgets);
+    for (final size in const [Size(390, 844), Size(1400, 900)]) {
+      for (final initial in const [null, CalView.month]) {
+        testWidgets('a student always gets the list (${size.width.toInt()}, ${initial?.name ?? 'stored week'})', (tester) async {
+          SharedPreferences.setMockInitialValues({calViewPrefKey: 'week|week'});
+          await _pumpPage(
+            tester,
+            SchedulePage(api: _Api(), store: CalendarStore(), now: _now, liveKeys: const {}, role: 'student', initialView: initial, weeklyGet: (_) async => {'all_courses': []}),
+            size: size,
+          );
+          expect(find.byType(StuSchRow), findsWidgets);
+          expect(find.byType(CalTimeGrid), findsNothing);
+          expect(find.byType(CalMonthPicker), findsNothing);
+          expect(find.byKey(const ValueKey('cal.tab.calendar')), findsNothing);
+          final prefs = await SharedPreferences.getInstance();
+          expect(prefs.getString(calViewPrefKey), 'week|week', reason: 'a student never writes the stored view');
+        });
+      }
+    }
+
+    testWidgets("a student's show more is one wider feed call", (tester) async {
+      final api = _Api();
+      await _pumpPage(tester, SchedulePage(api: api, store: CalendarStore(), now: _now, liveKeys: const {}, role: 'student', weeklyGet: (_) async => {'all_courses': []}));
+      expect(api.feeds.length, 1);
+      await tester.dragUntilVisible(find.byKey(const ValueKey('cal.agenda.more')), find.byType(ListView).first, const Offset(0, -200));
+      await tester.ensureVisible(find.byKey(const ValueKey('cal.agenda.more')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('cal.agenda.more')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(api.feeds.length, 2);
+    });
+
+    testWidgets('a class that is on has its Join on the hero', (tester) async {
+      await _pumpPage(tester, SchedulePage(api: _Api(), store: CalendarStore(), now: _now, liveKeys: const {'session:5'}, role: 'student', weeklyGet: (_) async => {'all_courses': []}));
+      expect(find.byKey(const ValueKey('stu.sch.next')), findsNothing);
+      expect(find.byKey(const ValueKey('stu.sch.next.action')), findsOneWidget);
+    });
+
+    testWidgets("a student keeps 'New meeting'", (tester) async {
+      await _pumpPage(tester, SchedulePage(api: _Api(), store: CalendarStore(), now: _now, liveKeys: const {}, role: 'student', weeklyGet: (_) async => {'all_courses': []}));
+      expect(find.byKey(const ValueKey('cal.new_meeting')), findsOneWidget);
     });
 
     testWidgets('weekly appointments of a personal course join the agenda', (tester) async {
@@ -367,8 +401,7 @@ void main() {
           },
         ),
       );
-      await tester.dragUntilVisible(find.text('Business English'), find.byType(ListView).first, const Offset(0, -200));
-      expect(find.text('Business English'), findsWidgets);
+            expect(find.text('Business English'), findsWidgets);
     });
 
     testWidgets('a failed feed shows the error with a retry, never a spinner', (tester) async {
@@ -452,4 +485,134 @@ void main() {
       expect(find.byKey(const ValueKey('cal.view.week')), findsOneWidget);
     });
   });
+
+  // D-2325: the links inside «جدولي» — the pill / tab, ONE GET only once Links is opened, the rows' copy button, the
+  // two switches
+  group('links', () {
+    String? clip;
+    setUp(() {
+      clip = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') clip = (call.arguments as Map)['text'] as String?;
+        return null;
+      });
+    });
+    tearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    SchedulePage page(_LinksApi links, {String? role, bool initialLinks = false, _Api? api}) => SchedulePage(
+          api: api ?? _Api(),
+          store: CalendarStore(),
+          now: _now,
+          liveKeys: const {},
+          initialView: CalView.agenda,
+          role: role,
+          weeklyGet: (_) async => {'all_courses': []},
+          initialLinks: initialLinks,
+          linksApi: links,
+          linksPlan: () async => const LivePlan(dailyFreeMinutes: 30, dailyFreeLeft: 12),
+        );
+
+    for (final role in ['teacher', 'student', null]) {
+      testWidgets('${role ?? 'others'}: Links loads only when opened, with no second feed call', (tester) async {
+        final links = _LinksApi(), api = _Api();
+        await _pumpPage(tester, page(links, role: role, api: api), size: const Size(1360, 900));
+        expect(links.calls, 0);
+        expect(find.byType(MeetingLinksView), findsNothing);
+        final feeds = api.feeds.length;
+        if (role == null) {
+          await tester.ensureVisible(find.text('sch_tab_links'));
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.tap(find.text('sch_tab_links'));
+        } else {
+          await tester.tap(find.byKey(const ValueKey('cal.tab.links')));
+        }
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.byType(MeetingLinksView), findsOneWidget);
+        expect(links.calls, 1);
+        expect(api.feeds.length, feeds);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final role in ['teacher', 'student', null]) {
+      testWidgets('${role ?? 'others'}: a coming online row copies its member link', (tester) async {
+        await _pumpPage(tester, page(_LinksApi(), role: role));
+        expect(find.byType(SchLinkButton), findsWidgets);
+        final button = role == 'teacher'
+            ? find.descendant(of: find.byKey(const ValueKey('t3.row.meeting:9')), matching: find.byType(SchLinkButton))
+            : find.byType(SchLinkButton).first;
+        await tester.ensureVisible(button);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(button);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(clip, matches(RegExp(r'^https://.+/s/(meeting/9|session/5)$')));
+        await tester.pump(const Duration(seconds: 4));
+      });
+    }
+
+    for (final role in ['teacher', 'student', null]) {
+      testWidgets('${role ?? 'others'}: schedule.links_tab off: no Links pill or tab, no row button', (tester) async {
+        AppConfig.disableList = ['schedule.links_tab'];
+        await _pumpPage(tester, page(_LinksApi(), role: role));
+        expect(find.byKey(const ValueKey('cal.tab.links')), findsNothing);
+        expect(find.text('sch_tab_links'), findsNothing);
+        expect(find.byType(SchLinkButton), findsNothing);
+      });
+    }
+
+    testWidgets('live.meeting_links off: no Links either', (tester) async {
+      AppConfig.disableList = ['live.meeting_links'];
+      await _pumpPage(tester, page(_LinksApi(), role: 'teacher'));
+      expect(find.byKey(const ValueKey('cal.tab.links')), findsNothing);
+      expect(find.byType(SchLinkButton), findsNothing);
+    });
+
+    testWidgets('the teacher picks another pill and leaves Links; Meet now is the hero\'s filled button there', (tester) async {
+      await _pumpPage(tester, page(_LinksApi(), role: 'teacher', initialLinks: true));
+      expect(find.byType(MeetingLinksView), findsOneWidget);
+      expect(find.byKey(const ValueKey('links.meet_now')), findsOneWidget);
+      expect(find.byKey(const ValueKey('cal.new_meeting')), findsNothing);
+      await tester.ensureVisible(find.byKey(const ValueKey('cal.tab.list')));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const ValueKey('cal.tab.list')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(MeetingLinksView), findsNothing);
+      expect(find.byKey(const ValueKey('cal.new_meeting')), findsOneWidget);
+    });
+
+    for (final role in ['teacher', 'student', null]) {
+      testWidgets('${role ?? 'others'}: the page on Links lays out at every size', (tester) async {
+        await expectNoLayoutErrors(tester, () => page(_LinksApi(), role: role, initialLinks: true), frames: 6);
+      });
+      testWidgets('${role ?? 'others'}: the list with its link buttons lays out at every size', (tester) async {
+        await expectNoLayoutErrors(tester, () => page(_LinksApi(), role: role), frames: 6);
+      });
+    }
+  });
+}
+
+class _LinksApi extends MeetingLinksApi {
+  int calls = 0;
+
+  @override
+  Future<MeetingLinksData> load() async {
+    calls++;
+    final now = DateTime.now().toUtc();
+    MeetingLinkItem item(int id, MeetingLinkStatus status) => MeetingLinkItem(
+          kind: 'meeting',
+          refId: id,
+          title: '$_longAr $_longEn',
+          subtitle: _longEn,
+          status: status,
+          appLink: 'https://nextbrain.site/s/meeting/$id',
+          startsAt: now.add(Duration(minutes: status == MeetingLinkStatus.live ? -10 : 90)),
+          endsAt: now.add(const Duration(minutes: 150)),
+          isHost: id.isOdd,
+          myStatus: id.isOdd ? 'owner' : 'accepted',
+          guest: id.isOdd ? MeetingGuestLink(url: 'https://nextbrain.site/live/g$id', hasPin: true, direct: true, guestsJoined: 3, active: true) : null,
+        );
+    return MeetingLinksData([item(1, MeetingLinkStatus.live), item(2, MeetingLinkStatus.scheduled), item(3, MeetingLinkStatus.scheduled)]);
+  }
 }

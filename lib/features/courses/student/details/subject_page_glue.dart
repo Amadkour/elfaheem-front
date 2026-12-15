@@ -13,7 +13,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_header.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppAreaScope;
+import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppArea;
 import 'package:flutter_education_app/features/certificates/student/my_certificates_screen.dart';
@@ -210,6 +210,9 @@ Future<void> pushSubjectLessonsPage(
   required List<SubjectStep> Function(BuildContext context) steps,
   required int Function() done,
   required int Function() total,
+  Widget? attendance,
+  Widget? courseExam,
+  List<SubjectTool> tools = const [],
 }) {
   final p = context.read<CourseDetailProvider>();
   return Navigator.of(context).push(MaterialPageRoute<void>(
@@ -229,6 +232,9 @@ Future<void> pushSubjectLessonsPage(
             onNearEnd: prov.hasMoreSessions ? prov.loadMoreSessions : null,
             onBack: () => Navigator.of(ctx).maybePop(),
             onRefresh: prov.refresh,
+            attendance: attendance,
+            courseExam: courseExam,
+            tools: tools,
           ),
         ),
       ),
@@ -236,27 +242,55 @@ Future<void> pushSubjectLessonsPage(
   ));
 }
 
-/// One of the course's other tabs (exams, announcements, progress, the archive, the path, about …) as its own page.
-Future<void> pushSubjectTabPage(BuildContext context, CourseSpaceTab tab) =>
+/// One of the course's other tabs (exams, announcements, progress, the archive, the path, about …) as its own page:
+/// the learn area's hero (the course name over the tab's name) with the tab's body under it.
+Future<void> pushSubjectTabPage(BuildContext context, CourseSpaceTab tab, {String? course}) =>
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => subjectProviders(context, _SubjectTabPage(tab: tab)),
+      builder: (_) => subjectProviders(context, SubjectTabPage(tab: tab, course: course)),
     ));
 
-class _SubjectTabPage extends StatelessWidget {
-  const _SubjectTabPage({required this.tab});
+class SubjectTabPage extends StatelessWidget {
+  const SubjectTabPage({required this.tab, this.course});
 
   final CourseSpaceTab tab;
+  final String? course;
 
   @override
   Widget build(BuildContext context) => AppAreaScope(
         area: AppArea.learn,
-        child: Scaffold(
-          backgroundColor: context.colors.background,
-          appBar: AppHeader(title: tab.label),
-          body: SafeArea(
-            top: false,
-            child: SingleChildScrollView(child: Builder(builder: tab.builder)),
-          ),
-        ),
+        child: Builder(builder: (context) {
+          final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
+          return Scaffold(
+            backgroundColor: context.colors.background,
+            body: Column(children: [
+              AppHeader(title: tab.label),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: AppHeroOverlap(
+                    overlap: 0,
+                    hero: AppHero(
+                      kicker: course == null || course!.isEmpty ? null : course,
+                      title: tab.label,
+                      overlap: false,
+                      wipe: false,
+                    ),
+                    body: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(gutter, AppSpace.md, gutter, AppSpace.xl),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: AppWidth.reading.max),
+                            child: Builder(builder: tab.builder),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ]),
+          );
+        }),
       );
 }

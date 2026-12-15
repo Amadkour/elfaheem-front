@@ -70,6 +70,27 @@ List<String> certCustomKeysOf(LayoutDocument doc) {
   return out;
 }
 
+/// A variable's short code, as its chip shows it ("{الطالب}"); the key itself for a person's own variable.
+String certFieldCode(String lang, LayoutElement e) {
+  if (e.kind == 'qr') return 'QR';
+  final ar = lang == 'ar';
+  final key = e.bind?.field ?? _tokens.firstMatch(e.value ?? '')?.group(1) ?? '';
+  return switch (key) {
+    'student_name' => ar ? 'الطالب' : 'student',
+    'course_name' => ar ? 'الدورة' : 'course',
+    'certificate_title' => ar ? 'العنوان' : 'title',
+    'teacher_name' => ar ? 'المدرّس' : 'teacher',
+    'date' => ar ? 'التاريخ' : 'date',
+    'serial' => ar ? 'الرقم' : 'serial',
+    'grade' => ar ? 'الدرجة' : 'grade',
+    'org_name' => ar ? 'المؤسسة' : 'organization',
+    _ => key,
+  };
+}
+
+/// The Variables tab's order: who, what, how well, when, the number and the check first.
+const kCertFieldOrder = ['student_name', 'course_name', 'grade', 'date', 'serial', 'qr', 'certificate_title', 'teacher_name', 'org_name'];
+
 /// The fields the properties panel offers for a bound element, in [lang].
 List<LayoutFieldOption> certFieldOptions(String lang, List<String> custom) => [
       for (final p in kCertPlaceholders) (key: p.key, label: p.label(lang), numeric: false),

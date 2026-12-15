@@ -13,12 +13,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/fake_api.dart';
 import 'layout_harness.dart';
+
+/// Lets the hub's requests and their time limits end.
+Future<void> _end(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 40));
+}
 
 void main() {
   late StorageService storage;
 
   setUp(() async {
+    final api = FakeApi(const {}, latency: Duration.zero)..install(); // the hub asks for its figures
+    addTearDown(api.uninstall);
     SharedPreferences.setMockInitialValues({});
     storage = await StorageService.getInstance();
     AppConfig.lang = 'ar';
@@ -46,6 +55,7 @@ void main() {
     }
     AppConfig.lang = 'en';
     expect(mfaEntryLabel(), 'Two-step verification');
+    await _end(tester);
   });
 
   testWidgets('the tile opens the MFA page', (tester) async {

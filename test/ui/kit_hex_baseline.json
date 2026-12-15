@@ -1,9 +1,8 @@
 {
   "_about": "Colour literals per lib/design file (tool/kit_rules.dart, KIT_SPEC 7.2); may only go down.",
   "files": {
-    "lib/design/app_image_background.dart": 20,
-    "lib/design/app_image_cropper.dart": 3,
-    "lib/design/boot_splash.dart": 8,
+    "lib/design/app_image_background.dart": 18,
+    "lib/design/app_image_cropper.dart": 2,
     "lib/design/export/export_watermark_png.dart": 1,
     "lib/design/export_hub/export_designer.dart": 6,
     "lib/design/export_hub/export_flow_parts.dart": 18,

@@ -25,6 +25,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_autograde.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult;
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText;
+import 'hub/tea_sections.dart';
 
 /// The colour role of a point state: covered = success, partial = warning tint of success, missing = warning,
 /// contradicted = danger.
@@ -58,9 +59,9 @@ class AutoTierLine extends StatelessWidget {
     final kind = _kindText(a.kind);
     return Column(key: const ValueKey('auto.tier'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        AppBadgePill('${t('حسمها', 'Decided by')}: ${autoTierText(a.tier)}', color: a.decided ? c.success : c.warning,
+        TeaBadge('${t('حسمها', 'Decided by')}: ${autoTierText(a.tier)}', color: a.decided ? c.success : c.warning,
             icon: a.tier == 'memory' ? Icons.history_rounded : Icons.auto_awesome_rounded),
-        if (kind.isNotEmpty) AppBadgePill(kind, color: c.textMedium, icon: Icons.short_text_rounded),
+        if (kind.isNotEmpty) TeaBadge(kind, color: c.textMedium, icon: Icons.short_text_rounded),
       ]),
       if (hint.isNotEmpty) ...[
         const SizedBox(height: AppSpace.xxs),
@@ -157,8 +158,8 @@ class AutoPointsList extends StatelessWidget {
         Text(t('الكلمات المفتاحية', 'Keywords'), style: AppType.label(context)),
         const SizedBox(height: AppSpace.xxs),
         Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
-          for (final k in a.found) AppBadgePill(k, color: c.success, icon: Icons.check_rounded),
-          for (final k in a.missing) AppBadgePill(k, color: c.warning, icon: Icons.remove_rounded),
+          for (final k in a.found) TeaBadge(k, color: c.success, icon: Icons.check_rounded),
+          for (final k in a.missing) TeaBadge(k, color: c.warning, icon: Icons.remove_rounded),
         ]),
       ],
     ]);
@@ -197,7 +198,7 @@ class Nb2CharsView extends StatelessWidget {
                 ),
                 child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text(ch.ch.isEmpty ? '·' : ch.ch, style: appText(16, w: FontWeight.w800, c: c.textDark)),
-                  if (ch.low && (ch.alt ?? '').isNotEmpty) Text('${t('أو', 'or')} ${ch.alt}', style: appText(10.5, c: appInk(context, c.warning))),
+                  if (ch.low && (ch.alt ?? '').isNotEmpty) Text(teaDigits('${t('أو', 'or')} ${ch.alt}'), style: appText(10.5, c: appInk(context, c.warning))),
                 ]),
               ),
             ),
@@ -319,10 +320,10 @@ class AnswerMemoryList extends StatelessWidget {
             AutoDirText(m.text.isEmpty ? '—' : m.text, style: AppType.bodyStrong(context)),
             const SizedBox(height: AppSpace.xxs),
             Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              AppBadgePill(answerMemoryVerdictText(m.verdict),
+              TeaBadge(answerMemoryVerdictText(m.verdict),
                   color: switch (m.verdict) { 'right' => c.success, 'wrong' => c.danger, _ => c.warning }),
-              AppBadgePill(m.decisions == 1 ? t('قرار واحد', '1 decision') : t('${m.decisions} قرارات', '${m.decisions} decisions'), color: c.textMedium),
-              if (m.conflict) AppBadgePill(t('قرارات متعارضة', 'Conflicting decisions'), color: c.danger, icon: Icons.warning_amber_rounded),
+              TeaBadge(m.decisions == 1 ? t('قرار واحد', '1 decision') : t('${m.decisions} قرارات', '${m.decisions} decisions'), color: c.textMedium),
+              if (m.conflict) TeaBadge(t('قرارات متعارضة', 'Conflicting decisions'), color: c.danger, icon: Icons.warning_amber_rounded),
             ]),
             const SizedBox(height: AppSpace.xxs),
             Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.xs, children: [
@@ -434,7 +435,7 @@ class _AnswerMemorySheetState extends State<AnswerMemorySheet> {
           const SizedBox(height: AppSpace.sm),
         ],
         if (_error != null)
-          AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: context.colors.danger)
+          TeaBanner(icon: Icons.error_outline_rounded, text: _error!, color: context.colors.danger)
         else if (items == null)
           const AppListSkeleton(items: 3, withAvatar: false, padding: EdgeInsets.zero)
         else

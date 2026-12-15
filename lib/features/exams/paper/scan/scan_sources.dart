@@ -31,6 +31,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/paper/scan/scan_files.dart';
 import 'package:flutter_education_app/features/exams/paper/scan/scan_folder_io.dart' if (dart.library.js_interop) 'package:flutter_education_app/features/exams/paper/scan/scan_folder_web.dart' as folders;
 import 'package:flutter_education_app/features/exams/paper/scan/scan_prepare.dart';
+import 'package:flutter_education_app/features/exams/hub/tea_sections.dart';
 
 enum ScanSource { camera, gallery, files, folder }
 
@@ -305,30 +306,6 @@ class _SourceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return AppCard(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppTouch.min),
-        child: Row(children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(color: c.primaryTint, borderRadius: BorderRadius.circular(AppRadius.chip)),
-            child: Icon(icon, color: appInk(context, c.primary)),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: appText(14.5, w: FontWeight.w700, c: c.textDark)),
-              const SizedBox(height: 2),
-              Text(subtitle, style: appText(12.5, c: c.textMedium, h: 1.3)),
-            ]),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          Icon(Icons.chevron_right_rounded, color: c.textMedium),
-        ]),
-      ),
-    );
+    return TeaOption(inline: true, muted: false, check: false, icon: icon, title: title, hint: subtitle, selected: false, onTap: onTap, trailing: Icon(Icons.chevron_right_rounded, color: context.colors.textMedium));
   }
 }

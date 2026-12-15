@@ -1,0 +1,90 @@
+[
+ {
+  "section": "GET /api/v1/legal/consents/religion — public",
+  "body": {
+   "kind": "religion",
+   "country": "EG",
+   "version": "EG-2026-12-draft1",
+   "status": "draft",
+   "values": [
+    "muslim",
+    "christian",
+    "other",
+    "prefer_not"
+   ],
+   "value_labels": {
+    "muslim": {
+     "ar": "مسلم",
+     "en": "Muslim"
+    },
+    "christian": {
+     "…": "…"
+    },
+    "other": {
+     "…": "…"
+    },
+    "prefer_not": {
+     "…": "…"
+    }
+   },
+   "law": {
+    "ar": "…",
+    "en": "…"
+   },
+   "title": {
+    "ar": "…",
+    "en": "…"
+   },
+   "intro": {
+    "ar": "…",
+    "en": "…"
+   },
+   "points": [
+    {
+     "ar": "…",
+     "en": "…"
+    }
+   ],
+   "accept": {
+    "ar": "…",
+    "en": "…"
+   },
+   "decline": {
+    "ar": "…",
+    "en": "…"
+   },
+   "withdraw": {
+    "ar": "…",
+    "en": "…"
+   }
+  }
+ },
+ {
+  "section": "GET /api/v1/me/private/religion — the student's own token",
+  "body": {
+   "asked": true,
+   "value": "muslim",
+   "values": [
+    "muslim",
+    "christian",
+    "other",
+    "prefer_not"
+   ],
+   "updated_at": "2026-12-08T10:00:00",
+   "consent": {
+    "version": "EG-2026-12-draft1",
+    "country": "EG",
+    "given_at": "2026-12-08T10:00:00"
+   },
+   "consent_version": "EG-2026-12-draft1"
+  }
+ },
+ {
+  "section": "Sign-up: POST /api/v1/auth/register",
+  "body": {
+   "…": "…",
+   "religion": "muslim",
+   "religion_consent_version": "EG-2026-12-draft1"
+  }
+ }
+]

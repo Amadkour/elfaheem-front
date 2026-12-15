@@ -12,6 +12,7 @@ import 'package:flutter_education_app/features/games/game_play_page.dart';
 import 'package:flutter_education_app/features/games/games_models.dart';
 import 'package:flutter_education_app/features/games/games_progress.dart';
 import 'package:flutter_education_app/features/games/games_tab.dart';
+import 'package:flutter_education_app/features/parent/pa_child_tabs.dart' show ParentGamesSummaryView;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
@@ -76,6 +77,32 @@ void main() {
     await expectNoLayoutErrors(
       tester,
       () => GamesBrowseView(filters: CourseFilters(country: 'EG', stageId: cat.stages.first.id), onFilters: (_) {}, items: const []),
+    );
+  });
+
+  testWidgets('browse embedded in the hub (quick games tiles)', (tester) async {
+    final items = [
+      _game(1, 'quiz', const {}),
+      _game(2, 'match', const {}, progress: const GameProgress(gameId: 2, bestScore: 5, stars: 2, plays: 3)),
+      _game(3, 'order', const {}),
+      _game(4, 'memory', const {}),
+      _game(5, 'quiz', const {}),
+    ];
+    await expectNoLayoutErrors(
+      tester,
+      () => SingleChildScrollView(
+        child: GamesBrowseView(
+          filters: CourseFilters(country: 'EG', stageId: cat.stages.first.id, subjectId: 1),
+          edu: edu,
+          onFilters: (_) {},
+          items: items,
+          rewards: true,
+          onEngine: (_) {},
+          difficulty: 'easy',
+          onDifficulty: (_) {},
+          onCategory: (_) {},
+        ).embed(),
+      ),
     );
   });
 

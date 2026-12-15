@@ -29,6 +29,7 @@ import 'package:flutter_education_app/design/app_shell.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/courses/student/details/components/app_responsive.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppPageHeader;
+import 'package:flutter_education_app/design/app_more_grid.dart' show moreTilesOn;
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_navigator.dart';
 import 'package:flutter_education_app/design/app_keyboard.dart' show AppCommandPaletteScope;
@@ -207,7 +208,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       String label,
       int i,
       Widget page,
+      String glyph,
     ) => DashboardItem(o, a, label, () => _refreshTab(i), page,
+        glyph: glyph, // the kit line icons of AdmHome's nav
         attentionKeys: i == 0 ? const [AttentionTabs.home] : const [],
         // the sidebar's headings (AdmHome): the day-to-day lists, then the hubs, then the account
         section: i == 0 ? null : 'shell_section_daily');
@@ -219,6 +222,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'admin_overview_2',
         0,
         overview,
+        'home',
       ),
       data(
         Icons.school_outlined,
@@ -226,6 +230,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'admin_students',
         1,
         students,
+        'users',
       ),
       data(
         Icons.auto_stories_outlined,
@@ -233,6 +238,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'courses',
         2,
         courses,
+        'courses',
       ),
       data(
         Icons.co_present_outlined,
@@ -240,6 +246,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'teachers',
         3,
         teachers,
+        'teacher',
       ),
     ];
 
@@ -260,7 +267,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           titleKey: _moreLabel,
           child: AdminMorePage(),
         ),
-        attentionKeys: const [AttentionTabs.adminFinance, AttentionTabs.adminSupport, AttentionTabs.adminUsers, AttentionTabs.adminApprovals],
+        attentionKeys: const [AttentionTabs.adminFinance, AttentionTabs.adminSupport, AttentionTabs.adminUsers, AttentionTabs.adminApprovals,
+          AttentionTabs.adminLearning],
+        glyph: 'grid',
       ),
     ];
 
@@ -277,11 +286,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: AdminServicesHub(groupId: groupId, onRefresh: _refreshBadges),
           ),
           section: 'shell_section_hubs',
+          glyph: switch (groupId) {
+            'people' => 'people',
+            'approvals' => 'exam',
+            'finance' => 'wallet',
+            'learning' => 'layers',
+            'support' => 'shield',
+            _ => 'sliders',
+          },
           attentionKeys: switch (groupId) {
             'finance' => const [AttentionTabs.adminFinance],
             'people' => const [AttentionTabs.adminUsers],
             'approvals' => const [AttentionTabs.adminUsers, AttentionTabs.adminFinance, AttentionTabs.adminApprovals],
             'support' => const [AttentionTabs.adminSupport],
+            'learning' => const [AttentionTabs.adminLearning],
             _ => const [],
           },
         );
@@ -328,15 +346,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'config',
       ),
       DashboardItem(
-        Icons.person_outline_rounded,
-        Icons.person_rounded,
+        moreTilesOn ? Icons.grid_view_outlined : Icons.person_outline_rounded,
+        moreTilesOn ? Icons.grid_view_rounded : Icons.person_rounded,
         'admin_my_account',
         null,
-        const _AdminTab(
-          titleKey: 'admin_my_account',
-          child: AdminProfilePage(asTab: true),
+        _AdminTab(
+          titleKey: moreTilesOn ? 'more' : 'admin_my_account',
+          child: const AdminProfilePage(asTab: true),
         ),
+        titleKey: moreTilesOn ? 'more' : null,
         section: 'shell_section_account',
+        glyph: moreTilesOn ? 'grid' : 'profile',
       ),
     ];
 

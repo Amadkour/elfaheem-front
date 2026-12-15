@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_reel_field.dart';
+import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart' show WizardMore;
 import 'package:flutter_education_app/features/home/student/models.dart' show CourseStatus;
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:image_picker/image_picker.dart';
@@ -18,6 +19,8 @@ class CourseFormDraft extends ChangeNotifier {
   CourseFormDraft(this.course) {
     final c = course;
     isPrivate = c?.isPrivate ?? false;
+    // a new course shows its price on the home (the teacher can turn it off); an edit keeps what the course says
+    showPriceHome = c?.showPriceHome ?? true;
     reelCtrl = CourseReelController(courseId: c?.id);
     if (c != null) reelCtrl.loadExisting(); // the stored reel, so it can be watched, replaced or removed
 
@@ -47,6 +50,15 @@ class CourseFormDraft extends ChangeNotifier {
   bool get isEdit => course != null;
 
   late bool isPrivate;
+
+  /// `show_price_home`: the price seal rides the course's card on the student home (the course's page always shows it).
+  late bool showPriceHome;
+
+  /// The Quran program is one of the kinds offered: the Quran hub opened the form, or the course is one.
+  bool quranOffered = false;
+
+  /// The review's folded cards that are open.
+  final Set<WizardMore> openMore = {};
   final accessCode = TextEditingController();
   final address = TextEditingController(); // the in-person address (D-1314)
   late final TextEditingController titleAr, titleEn, descAr, descEn;
@@ -72,6 +84,9 @@ class CourseFormDraft extends ChangeNotifier {
 
   /// Edit-mode publish/draft status, and the course's content status (in_progress / completed).
   late bool isPublished;
+
+  /// Create mode: publish with the last step's button (off: it is kept as a draft).
+  bool publishNew = true;
   bool statusLoading = false;
   late CourseStatus progressStatus;
   bool progressStatusLoading = false;
@@ -99,6 +114,10 @@ class CourseFormDraft extends ChangeNotifier {
     final oldDays = c.discountDays;
     return titleAr.text.trim() != (c.titleAr ?? '') ||
         titleEn.text.trim() != (c.titleEn ?? '') ||
+        descAr.text.trim() != (c.descriptionAr ?? '').trim() ||
+        descEn.text.trim() != (c.descriptionEn ?? '').trim() ||
+        isPrivate != c.isPrivate ||
+        showPriceHome != c.showPriceHome ||
         newPrice != oldYearly ||
         newMonthly != c.priceMonthly ||
         newSixMonths != c.priceSixMonths ||

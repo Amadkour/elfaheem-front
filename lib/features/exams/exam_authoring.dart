@@ -16,6 +16,9 @@ import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show resultsViews;
 import 'package:flutter_education_app/features/exams/exam_media.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText;
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_scope.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 
 // ── vocabularies (exam_engine/models.py) ────────────────────────────────────────────────────────────────────────
 
@@ -295,6 +298,19 @@ class QuestionDraft {
   bool? tfCorrect;
   // fill blank: each blank's accepted answers, comma separated as typed
   List<TextItem> blanks = [];
+
+  /// The word bank of a completion (`body.bank`): the student picks from the first answer of each blank and these extra
+  /// words (comma separated).
+  bool bankOn = false;
+  String bankExtra = '';
+
+  List<String> get wordBank {
+    final out = <String>[];
+    for (final w in [for (final b in blanks) ?splitList(b.text).firstOrNull, ...splitList(bankExtra)]) {
+      if (!out.contains(w)) out.add(w);
+    }
+    return out;
+  }
   String blankPartial = 'per_blank';
   // matching
   List<MatchPair> pairs = [];
@@ -386,7 +402,11 @@ class QuestionDraft {
         ];
         if (d.blanks.isEmpty) d.blanks = [TextItem()];
         d.blankPartial = '${ans['partial'] ?? 'per_blank'}';
-        knownBody.add('blanks_count');
+        final words = [for (final w in (body['bank'] as List?) ?? const []) '$w'];
+        d.bankOn = words.isNotEmpty;
+        final firsts = {for (final b in d.blanks) ?splitList(b.text).firstOrNull};
+        d.bankExtra = words.where((w) => !firsts.contains(w)).join(', ');
+        knownBody.addAll({'blanks_count', 'bank'});
         knownAnswer.addAll({'blanks', 'partial'});
       case 'matching':
         final key = asMap(ans['pairs']);
@@ -434,6 +454,8 @@ class QuestionDraft {
       case 'mcq_single':
       case 'mcq_multi':
         b['options'] = [for (final o in options) {'id': o.id, 'text': o.text.trim()}];
+      case 'fill_blank':
+        if (bankOn) b['bank'] = wordBank;
       case 'matching':
         final lefts = [for (final p in pairs) p.left.trim()];
         final rights = <String>[];
@@ -519,6 +541,7 @@ class QuestionDraft {
         if (tfCorrect == null) out.add('bad_answer_key');
       case 'fill_blank':
         if (blanks.isEmpty || blanks.any((b) => splitList(b.text).isEmpty)) out.add('blank_answer_required');
+        if (bankOn && (wordBank.length < 2 || wordBank.length > 20 || wordBank.any((w) => w.length > 60))) out.add('bad_word_bank');
       case 'matching':
         final lefts = pairs.map((p) => p.left.trim()).toList();
         if (pairs.length < 2) out.add('pairs_required');
@@ -618,8 +641,25 @@ class ExamDraft {
   /// comes after that session. null = no lock.
   int? sessionId;
 
+  /// Where the exam belongs (`settings.scope`, D-2400). [setScope] keeps [sessionId] in step (a gating lesson only);
+  /// the legacy lock picker writes [sessionId] alone and the scope is then sent as it was loaded.
+  ExamScopeRef scope = const ExamScopeRef.course();
+  bool _scopeTouched = false;
+
+  void setScope(ExamScopeRef v) {
+    scope = v;
+    _scopeTouched = true;
+    sessionId = v.gatesNext ? v.sessionId : null;
+  }
+
+  /// "This is the course's entry exam" (`settings.role`, set by the wizard): its scope is the whole course.
+  bool get isEntry => settings['role'] == 'entry';
+
   /// What students see once published (`settings.results_view`): score · answers · answers_key.
   String resultsView = 'score';
+
+  /// The question's explanation beside the right answer (`settings.show_explanations`; only with `answers_key`).
+  bool showExplanations = false;
   DateTime? resultsPublishedAt;
 
   /// Every settings key as loaded (grading policy, granted retries …): a settings save never wipes them.
@@ -654,12 +694,18 @@ class ExamDraft {
       ..appealsPerAttempt = asInt(ap['per_attempt'], 5)
       ..independentReviewer = ap['independent_reviewer'] == true
       ..sessionId = s['session_id'] == null ? null : asInt(s['session_id'])
+      ..scope = ExamScopeRef.fromSettings(s)
       ..resultsView = resultsViews.contains(s['results_view']) ? '${s['results_view']}' : 'score'
+      ..showExplanations = s['show_explanations'] == true
       ..resultsPublishedAt = parseEngineUtc(e['results_published_at'])
       ..settings = s;
   }
 
-  ExamDraft copy() => ExamDraft.fromJson(toJsonForCopy())..passcode = passcode;
+  ExamDraft copy() {
+    final d = ExamDraft.fromJson(toJsonForCopy())..passcode = passcode;
+    if (_scopeTouched) d.setScope(scope);
+    return d;
+  }
 
   Map<String, dynamic> toJsonForCopy() => {
         'id': id, 'org_id': orgId, 'course_id': courseId, 'version': version, 'status': status, 'title': title,
@@ -674,7 +720,13 @@ class ExamDraft {
         'passing_percent': passingPercent,
         'show_per_question': showPerQuestion,
         if (sessionId != null) 'session_id': sessionId else if (settings.containsKey('session_id')) 'session_id': null,
+        if (_scopeTouched)
+          'scope': scopeForRole(scope, isEntry ? ExamRole.entry : ExamRole.regular).toJson()
+        // the legacy lock picker moved the lesson of an exam that has a scope: the scope follows, else it would win
+        else if (settings.containsKey('scope') && sessionId != (scope.gatesNext ? scope.sessionId : null))
+          'scope': (sessionId == null ? const ExamScopeRef.course() : ExamScopeRef.session(sessionId!)).toJson(),
         if (resultsView != 'score' || settings.containsKey('results_view')) 'results_view': resultsView,
+        if (showExplanations || settings.containsKey('show_explanations')) 'show_explanations': showExplanations,
         'appeals': {
           ...asMap(settings['appeals']),
           'enabled': appealsEnabled,
@@ -949,6 +1001,11 @@ class ProctoringDraft {
   bool autoReject = false;
   bool calibration = false;
 
+  /// The exam hall options (PROCTOR_PLAN 2.4) and what limits them; null while the engine sends none (an older one): the
+  /// form stays hidden and the rules below work as before.
+  ProctorOptions? options;
+  ProctorLimits limits = ProctorLimits.fallback;
+
   static ProctoringDraft fromJson(Map<String, dynamic>? j) {
     final d = ProctoringDraft();
     if (j == null) return d;
@@ -959,6 +1016,10 @@ class ProctoringDraft {
       ..screen = m['screen'] == true
       ..autoReject = j['auto_reject'] == true
       ..calibration = j['calibration'] == true;
+    if (j['options'] is Map) {
+      d.options = ProctorOptions.fromJson(j['options']);
+      d.limits = ProctorLimits.fromJson(asMap(asMap(j['effective'])['limits']));
+    }
     if (j['rules'] is List) d.rules = [for (final r in asMapList(j['rules'])) ProctorRule('${r['category']}', asInt(r['max']), '${r['consequence']}')];
     return d;
   }
@@ -968,6 +1029,7 @@ class ProctoringDraft {
         'rules': [for (final r in rules) r.toJson()],
         'auto_reject': autoReject,
         'calibration': calibration,
+        if (options != null && limits.teacherCanChange) 'options': options!.toBody(),
       };
 
   List<String> get unusedCategories => [for (final c in proctorCategories) if (!rules.any((r) => r.category == c)) c];
@@ -1062,6 +1124,7 @@ String authoringCodeText(String code) => switch (code) {
       'duplicate_options' => t('معرّفات الخيارات مكررة', 'Option ids are repeated'),
       'option_text_required' => t('اكتب نص كل خيار', 'Write the text of every option'),
       'bad_answer_key' => t('حدد الإجابة الصحيحة', 'Mark the correct answer'),
+      'bad_word_bank' => t('بنك الكلمات من كلمتين إلى ${appNumber(20)} كلمة مختلفة، وفيه إجابة كل فراغ', 'The word bank holds 2 to 20 different words, with the answer of every blank'),
       'blank_answer_required' => t('كل فراغ يحتاج إجابة مقبولة واحدة على الأقل', 'Every blank needs at least one accepted answer'),
       'pairs_required' => t('زوجان على الأقل للمطابقة', 'At least two pairs to match'),
       'pair_incomplete' => t('أكمل طرفي كل زوج', 'Fill both sides of every pair'),
@@ -1125,7 +1188,7 @@ String authoringCodeText(String code) => switch (code) {
       'accommodation_not_found' => t('التيسير غير موجود', 'The accommodation was not found'),
       'forbidden' => t('ليس لديك صلاحية على هذا', 'You do not have permission for this'),
       'engine_unavailable' => t('خدمة الاختبارات الجديدة غير متاحة بعد على الخادم', 'The exam service is not available on the server yet'),
-      _ => mediaCodeText(code) ?? examCodeText(code),
+      _ => examScopeCodeText(code) ?? mediaCodeText(code) ?? examCodeText(code),
     };
 
 /// The text to show for a failed call: the mapped code, else the server's message.

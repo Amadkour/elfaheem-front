@@ -109,6 +109,8 @@ Map<String, String> _codeTexts() => {
       'feature_not_org_manageable': t('هذه الميزة لا تُدار من المؤسسة', 'This feature isn\'t managed by organizations'),
       'feature_locked_by_parent': t('أوقفتها المؤسسة الأم — تُدار من هناك', 'Switched off by the parent organization — managed there'),
       'bad_timezone': t('منطقة زمنية غير معروفة', 'Unknown timezone'),
+      'bad_maps_web_key': t('مفتاح الخرائط غير صالح', 'This Maps key is not valid'),
+      'bad_map_center': t('مركز الخريطة غير صالح: خط العرض، خط الطول، التقريب', 'The map centre is not valid: latitude, longitude, zoom'),
       // organization review / access
       'org_not_approved': t('هذه المؤسسة غير متاحة الآن — بانتظار اعتماد المنصة أو موقوفة أو محذوفة', 'This organization is not available now — it is waiting for approval, suspended or deleted'),
       'org_forbidden': t('لا تملك صلاحية لهذا الإجراء في هذه المؤسسة', 'You don\'t have the right to do this in this organization'),
@@ -343,7 +345,7 @@ Map<String, String> _codeTexts() => {
       'foreign_reference': t('العنصر المحدد لا يتبع هذه المؤسسة', 'The selected item does not belong to this organization'),
       'cannot_add_user': t('لا يمكن إضافة هذا المستخدم إلى المؤسسة', 'This user can\'t be added to the organization'),
       'same_admin': t('هذا الشخص هو مدير المؤسسة الحالي بالفعل', 'This person is already the organization\'s administrator'),
-      'course_not_in_org': t('هذا الكورس لا يتبع المؤسسة', 'This course does not belong to the organization'),
+      'course_not_in_org': t('هذه الدورة لا تتبع المؤسسة', 'This course does not belong to the organization'),
       'insecure_url': t('الرابط يجب أن يبدأ بـ https', 'The link must start with https'),
       'parent_only': t('هذا الإجراء لأولياء الأمور فقط', 'This action is for parent accounts only'),
       'org_deleted': t('حُذفت هذه المؤسسة', 'This organization has been deleted'),
@@ -360,7 +362,7 @@ Map<String, String> _codeTexts() => {
       'template_unknown': t('هذا القالب غير موجود — حدّث الصفحة', 'This template does not exist — refresh the page'),
       'request_type_unknown': t('نوع طلب غير معروف لهذا القالب — حدّث الصفحة', 'An unknown request type for this template — refresh the page'),
       'template_name_required': t('اكتب اسم القسم العلمي', 'Name the academic department'),
-      'org_course_ad': t('لا يمكن الإعلان عن كورس تابع لمؤسسة', 'An ad can\'t open an organization course'),
+      'org_course_ad': t('لا يمكن الإعلان عن دورة تابعة لمؤسسة', 'An ad can\'t open an organization course'),
       // Institutions v2 phase 1 (D-980 – D-984, org_unit_rules.dart): every unit has a head; core units stay
       'head_required': t('الرئيس مطلوب. عيّن شخصاً، أو اجعل نفسك الرئيس.', 'A head is required. Assign someone, or make yourself the head.'),
       'dept_core': t('إدارة أساسية: يمكن تغيير اسمها ولا يمكن حذفها', 'Core department: can be renamed, not removed'),

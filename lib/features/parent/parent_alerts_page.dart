@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
 import 'package:provider/provider.dart';
 
@@ -51,6 +52,7 @@ IconData _typeIcon(String t) {
     case 'inactive_long':
       return Icons.pause_circle_outline_rounded;
     case 'course_expiring':
+    case 'subscription_ending':
       return Icons.hourglass_bottom_rounded;
     default:
       return Icons.bookmark_outline_rounded; // weak_backlog
@@ -64,12 +66,12 @@ String _ago(dynamic iso) {
   final diff = DateTime.now().toUtc().difference(d);
   if (diff.isNegative) {
     final h = (-diff.inMinutes / 60).ceil();
-    return h < 24 ? plFmt('pl_in_hours', {'n': h}) : plFmt('pl_in_days', {'n': (h / 24).ceil()});
+    return h < 24 ? appDigits(plFmt('pl_in_hours', {'n': h})) : appDigits(plFmt('pl_in_days', {'n': (h / 24).ceil()}));
   }
   if (diff.inMinutes < 60) return 'pl_just_now'.tr;
-  if (diff.inHours < 24) return plFmt('pl_hours_ago', {'n': diff.inHours});
+  if (diff.inHours < 24) return countText(diff.inHours, ar1: 'قبل ساعة', ar2: 'قبل ساعتين', arFew: 'قبل {n} ساعات', arMany: 'قبل {n} ساعة', en1: '1 hour ago', en: '{n} hours ago');
   if (diff.inDays == 1) return 'pl_yesterday'.tr;
-  return plFmt('pl_days_ago', {'n': diff.inDays});
+  return countText(diff.inDays, ar1: 'قبل يوم', ar2: 'قبل يومين', arFew: 'قبل {n} أيام', arMany: 'قبل {n} يومًا', en1: '1 day ago', en: '{n} days ago');
 }
 
 class ParentAlertsPage extends StatefulWidget {
@@ -80,6 +82,8 @@ class ParentAlertsPage extends StatefulWidget {
 }
 
 class _ParentAlertsPageState extends State<ParentAlertsPage> {
+  static const double _tabsWidth = 244;
+
   @override
   void initState() {
     super.initState();
@@ -144,12 +148,12 @@ class _ParentAlertsPageState extends State<ParentAlertsPage> {
           const SizedBox(width: AppSpace.xs),
           expand
               ? Expanded(child: Text('pa_show_dismissed'.tr, style: AppType.row(context)))
-              : Flexible(child: Text('pa_show_dismissed'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
+              : Flexible(child: Text('pa_show_dismissed'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w700))),
         ]);
     final readAll = AppButton.secondary(
       key: const ValueKey('pa.alerts.read_all'),
       label: 'pa_mark_all_read'.tr,
-      icon: Icons.done_rounded,
+      glyph: 'tick',
       size: AppButtonSize.sm,
       onPressed: unread == 0 ? null : p.readAll,
     );
@@ -157,20 +161,21 @@ class _ParentAlertsPageState extends State<ParentAlertsPage> {
     final controls = LayoutBuilder(builder: (context, box) {
       if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= Breakpoints.mobile) {
         return Row(children: [
-          Expanded(flex: 2, child: tabs),
+          SizedBox(width: _tabsWidth, child: tabs),
           const SizedBox(width: AppSpace.md),
-          const Spacer(),
-          Flexible(flex: 2, child: dismissed(expand: false)),
+          Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: dismissed(expand: false))),
           const SizedBox(width: AppSpace.sm),
-          Flexible(flex: 2, child: Align(alignment: AlignmentDirectional.centerEnd, child: readAll)),
+          readAll,
         ]);
       }
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         tabs,
         const SizedBox(height: AppSpace.sm),
-        dismissed(),
-        const SizedBox(height: AppSpace.xs),
-        Align(alignment: AlignmentDirectional.centerStart, child: readAll),
+        // side by side like the design; under each other when the words need it
+        Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          dismissed(expand: false),
+          readAll,
+        ]),
       ]);
     });
 
@@ -183,7 +188,7 @@ class _ParentAlertsPageState extends State<ParentAlertsPage> {
                 ? Padding(
                     padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
                     child: Column(children: [
-                      AppIconBox(icon: Icons.check_rounded, size: AppDashSize.disc, tone: kit.ok),
+                      AppIconBox(glyph: 'tick', size: AppDashSize.disc, tone: kit.ok),
                       const SizedBox(height: AppSpace.sm),
                       Text(p.items.isEmpty || p.priority.isEmpty ? 'pa_alerts_empty'.tr : 'pl_alerts_empty_filter'.tr,
                           textAlign: TextAlign.center, style: AppType.section(context)),
@@ -213,11 +218,11 @@ class _ParentAlertsPageState extends State<ParentAlertsPage> {
         final group = list.where((a) => a['priority'] == k).toList();
         if (group.isEmpty) continue;
         out.add(Padding(
-          padding: const EdgeInsets.only(top: AppSpace.lg, bottom: AppSpace.sm),
+          padding: EdgeInsets.only(top: out.isEmpty ? AppSpace.md : AppSpace.xs, bottom: AppSpace.sm),
           child: Row(children: [
             Icon(Icons.circle, size: AppSpace.sm, color: _prioTone(context, k).color),
             const SizedBox(width: AppSpace.xs),
-            Flexible(child: Text('pl_prio_$k'.tr, style: AppType.section(context), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Flexible(child: Text('pl_prio_$k'.tr, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis)),
             const SizedBox(width: AppSpace.xs),
             Text(appDigits('${group.length}'), style: AppType.meta(context)),
           ]),
@@ -246,8 +251,11 @@ class _AlertCard extends StatelessWidget {
         params[base] = (plIsAr ? params['${base}_ar'] : params['${base}_en']) ?? params['${base}_en'] ?? '';
       }
     }
-    return plFmt('pl_alert_text_${alert['type']}', params);
+    return appDigits(plFmt('pl_alert_text_${alert['type']}', params));
   }
+
+  /// Everything under the title starts where the title does.
+  static Widget _under(Widget child) => Padding(padding: const EdgeInsetsDirectional.only(start: AppDashSize.glyph + AppSpace.sm), child: child);
 
   @override
   Widget build(BuildContext context) {
@@ -265,59 +273,62 @@ class _AlertCard extends StatelessWidget {
     final card = Container(
       padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
-        gradient: unread ? LinearGradient(colors: [c.cardBg, set.tint]) : null,
-        color: unread ? null : c.kit.well,
+        gradient: unread
+            ? LinearGradient(
+                begin: AlignmentDirectional.centerStart,
+                end: AlignmentDirectional.centerEnd,
+                colors: [Color.lerp(c.cardBg, set.tint, .5)!, c.cardBg],
+                stops: const [0, .5],
+              )
+            : null,
+        color: unread ? null : c.cardBg,
         borderRadius: BorderRadius.circular(AppRadius.tile),
-        border: Border.all(color: unread ? Color.lerp(set.tint, set.a, .3)! : c.kit.line, width: AppBorder.strong),
+        border: Border.all(color: unread ? Color.lerp(c.kit.line, set.a, .25)! : c.kit.line, width: AppBorder.hairline),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AppIconBox(icon: _typeIcon('${alert['type']}'), tone: tone),
+        Row(children: [
+          paIconBox(_typeIcon('${alert['type']}'), tone: tone),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Flexible(
-                  child: Text('pl_alert_title_${alert['type']}'.tr,
-                      style: AppType.tileTitle(context).copyWith(fontWeight: unread ? FontWeight.w700 : FontWeight.w500)),
-                ),
                 if (unread) ...[
-                  const SizedBox(width: AppSpace.xs),
                   Icon(Icons.circle, size: AppSpace.xs, color: set.a, semanticLabel: 'pa_unread'.tr),
+                  const SizedBox(width: AppSpace.xs),
                 ],
+                Flexible(child: Text('pl_alert_title_${alert['type']}'.tr, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700))),
               ]),
-              const SizedBox(height: AppSpace.xxs),
-              Text(_text(), style: AppType.body(context).copyWith(color: c.textMedium)),
             ]),
           ),
-          AppIconButton(
+          _AlertAct(
             icon: unread ? Icons.done_rounded : Icons.mark_email_unread_outlined,
             tooltip: unread ? 'pl_mark_read'.tr : 'pl_mark_unread'.tr,
             onPressed: () => p.setStatus([key], unread ? 'read' : 'unread'),
           ),
           if (!dismissed)
-            AppIconButton(icon: Icons.close_rounded, tooltip: 'pl_dismiss'.tr, onPressed: () => p.setStatus([key], 'dismissed')),
+            _AlertAct(icon: Icons.close_rounded, tooltip: 'pl_dismiss'.tr, onPressed: () => p.setStatus([key], 'dismissed')),
         ]),
-        const SizedBox(height: AppSpace.sm),
+        _under(Text(_text(), style: AppType.body(context).copyWith(color: c.textMedium))),
+        const SizedBox(height: AppSpace.xs),
         // the child · when · priority, and View the report: at the end of that row on a wide card, under it on a phone
-        LayoutBuilder(builder: (context, box) {
+        _under(LayoutBuilder(builder: (context, box) {
           final wide = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= Breakpoints.mobile * .7;
           final meta = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            AppChip(label: '${child['name']}'.split(' ').first, leading: PaKidAvatar(id: childId, name: '${child['name']}'), selected: false),
+            _KidTag(id: childId, name: '${child['name']}'),
             Text(_ago(alert['at']), style: AppType.meta(context)),
             if (showPriority) AppStatusBadge(label: 'pl_prio_$prio'.tr, tone: prio == 'high' ? AppTone.danger : (prio == 'medium' ? AppTone.warning : AppTone.success)),
           ]);
           final report = AppButton.secondary(
             label: 'pa_view_report'.tr,
             expand: !wide,
-            size: wide ? AppButtonSize.sm : AppButtonSize.md,
+            size: AppButtonSize.sm,
             onPressed: () => paPush<void>(context, ParentChildReportScreen(studentId: childId, studentName: '${child['name']}')),
           );
           if (wide) {
             return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: meta), const SizedBox(width: AppSpace.sm), report]);
           }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [meta, const SizedBox(height: AppSpace.sm), report]);
-        }),
+        })),
       ]),
     );
 
@@ -332,6 +343,66 @@ class _AlertCard extends StatelessWidget {
         },
         child: Opacity(opacity: dismissed ? .5 : 1, child: card),
       ),
+    );
+  }
+}
+
+/// A round quiet action on an alert (Pa2Alerts `.al-act`): 32 on the well, 48 to touch.
+class _AlertAct extends StatelessWidget {
+  const _AlertAct({required this.icon, required this.tooltip, required this.onPressed});
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: Semantics(
+          button: true,
+          label: tooltip,
+          child: InkResponse(
+            radius: AppTouch.min / 2,
+            onTap: onPressed,
+            child: SizedBox(
+              width: AppTouch.min - AppSpace.xs,
+              height: AppTouch.min,
+              child: Center(
+                child: Container(
+                  width: AppSpace.xl,
+                  height: AppSpace.xl,
+                  decoration: BoxDecoration(color: context.colors.kit.well, shape: BoxShape.circle),
+                  child: Icon(icon, size: AppIconSize.sm, color: context.colors.textDark),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// The child an alert is about: initial and first name in the child's own tone.
+class _KidTag extends StatelessWidget {
+  const _KidTag({required this.id, required this.name});
+
+  final int id;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = paKidTone(context, id);
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xxs, AppBorder.focus, AppSpace.xs + AppBorder.focus, AppBorder.focus),
+      decoration: BoxDecoration(
+        color: tone.tint,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: tone.color, width: AppBorder.hairline),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        PaKidAvatar(id: id, name: name, size: AppSpace.lg - AppBorder.focus),
+        const SizedBox(width: AppSpace.xxs + AppBorder.focus),
+        Text(name.split(' ').first, style: AppType.label(context).copyWith(color: context.colors.textDark, fontWeight: FontWeight.w700)),
+      ]),
     );
   }
 }

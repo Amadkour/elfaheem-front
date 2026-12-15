@@ -9,6 +9,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/analytics/analytics_summary.dart';
 import 'package:flutter_education_app/features/analytics/analytics_ui.dart' show anFmt, anPct;
@@ -46,8 +47,8 @@ void main() {
       final live = anLiveProgress(courses);
       final hub = StudentAnalyticsProvider();
       expect(anPct(anBlockProgress(block, live)), anPct(hub.progressOf(courses.single)));
-      expect(anPct(anBlockProgress(block, live)), '89%');
-      expect(anPct(anProfileProgress(profile.courses, live, overall: profile.progress)), '89%');
+      expect(anPct(anBlockProgress(block, live)), appDigits('89%'));
+      expect(anPct(anProfileProgress(profile.courses, live, overall: profile.progress)), appDigits('89%'));
       // a teacher (no live figures) keeps the profile's own
       expect(anProfileProgress(profile.courses, const {}, overall: profile.progress), 100);
     });
@@ -96,11 +97,11 @@ void main() {
 
   group('L2 counts read with the right noun form', () {
     test('Arabic', () {
-      expect(anFmt('an2_sessions_of', {'a': 4, 'sessions': anSessionsWord(4)}), '4 من 4 جلسات');
-      expect(anFmt('an2_you_attended_of', {'a': 4, 'sessions': anSessionsWord(4)}), 'حضرت 4 من 4 جلسات حتى الآن');
-      expect(anFmt('sa_ins_att_excellent', {'present': 11, 'sessions': anSessionsWord(11)}), contains('من 11 جلسة'));
+      expect(anFmt('an2_sessions_of', {'a': 4, 'sessions': anSessionsWord(4)}), appDigits('4 من 4 جلسات'));
+      expect(anFmt('an2_you_attended_of', {'a': 4, 'sessions': anSessionsWord(4)}), appDigits('حضرت 4 من 4 جلسات حتى الآن'));
+      expect(anFmt('sa_ins_att_excellent', {'present': 11, 'sessions': anSessionsWord(11)}), contains(appDigits('من 11 جلسة')));
       expect(anFmt('sa_ins_att_fair', {'sessions': anSessionsWord(1)}), contains('فاتتك جلسة واحدة'));
-      expect(anFmt('sa_ins_exam_some', {'passed': 1, 'exams': anExamsWord(3), 'failed': 2}), 'اجتزت 1 من 3 اختبارات، ولم تجتز 2.');
+      expect(anFmt('sa_ins_exam_some', {'passed': 1, 'exams': anExamsWord(3), 'failed': 2}), appDigits('اجتزت 1 من 3 اختبارات، ولم تجتز 2.'));
       expect(anCoursesCount(1), 'مقرر واحد');
       expect(anCoursesCount(4), '4 مقررات');
     });

@@ -8,17 +8,22 @@
 //   VerifyWayButton      brand-coloured call-to-action (Telegram / WhatsApp)
 //   VerifyWayStatusPill  "waiting for your confirmation" indicator
 // ─────────────────────────────────────────────────────────────────────────────
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_charts.dart' show appInk;
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase, AppPressScale;
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
 import 'package:flutter/services.dart';
+
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
 import 'auth_provider.dart';
 import '../../design/app_tokens.dart';
-import 'auth_widgets.dart' show AuthMark;
+import 'auth_shell.dart' show authGap, kAuthWideBreakpoint;
+import 'auth_widgets.dart' show AuthLink, AuthLinks, AuthMark;
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  Model
@@ -50,17 +55,12 @@ extension VerifyWayX on VerifyWay {
         VerifyWay.sms => Icons.sms_rounded,
       };
 
-  Color get brand => switch (this) {
-        VerifyWay.email => const Color(0xFF4F6BED),
+  /// A messaging app's own colour; null = our own channel (e-mail, SMS), which wears the theme's primary.
+  Color? get brand => switch (this) {
         VerifyWay.telegram => const Color(0xFF229ED9),
         VerifyWay.whatsapp => const Color(0xFF25D366),
-        VerifyWay.sms => const Color(0xFFF59E0B),
+        VerifyWay.email || VerifyWay.sms => null,
       };
-
-  Color get brandDark {
-    final hsl = HSLColor.fromColor(brand);
-    return hsl.withLightness((hsl.lightness - 0.09).clamp(0.0, 1.0)).toColor();
-  }
 
   String get titleKey => switch (this) {
         VerifyWay.email => 'verify_way_email',
@@ -105,10 +105,7 @@ List<VerifyWay> verifyWaysForChannels(MyAuthProvider a, Iterable<String> channel
 
 /// The colour a way wears in the UI: our own channels (e-mail, SMS) take the theme's primary, the messaging apps
 /// keep their brand hue so the person recognises them.
-Color _wayTone(BuildContext context, VerifyWay way) => switch (way) {
-      VerifyWay.email || VerifyWay.sms => context.colors.primary,
-      _ => way.brand,
-    };
+Color _wayTone(BuildContext context, VerifyWay way) => way.brand ?? context.colors.primary;
 
 /// [_wayTone] as readable ink on the card / canvas (AA in both modes).
 Color _wayInk(BuildContext context, VerifyWay way) => appInk(context, _wayTone(context, way));
@@ -162,11 +159,8 @@ class _BrandBadge extends StatelessWidget {
         color: selected ? _wayFill(context, way) : Color.alphaBlend(tone.withValues(alpha: c.isDark ? 0.20 : 0.12), c.cardBg),
         borderRadius: AppRadius.controlAll,
       ),
-      child: Icon(
-        way.icon,
-        size: AppIconSize.md,
-        color: selected ? c.onHero : _wayInk(context, way),
-      ),
+      alignment: Alignment.center,
+      child: _wayMark(way, AppIconSize.md, selected ? c.onHero : _wayInk(context, way)),
     );
   }
 }
@@ -453,42 +447,30 @@ class VerifyWaySwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs, bottom: AppSpace.xs),
-          child: Text('verify_way_switch_title'.tr, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600)),
-        ),
-        // the kit's pill track: the input surface, the chosen way a solid pill
-        Container(
-          padding: const EdgeInsets.all(AppSpace.xxs),
-          decoration: BoxDecoration(
-            color: c.inputBg,
-            borderRadius: AppRadius.cardAll,
-            border: Border.all(color: c.divider, width: AppBorder.hairline),
-          ),
-          child: Row(
-            children: [
-              for (var i = 0; i < ways.length; i++) ...[
-                if (i > 0) const SizedBox(width: AppSpace.xxs),
-                Expanded(
-                  child: _SwitchItem(
-                    way: ways[i],
-                    selected: ways[i] == selected,
-                    done: verified.contains(ways[i]),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      onChanged(ways[i]);
-                    },
-                  ),
+    // the design's segmented control (`.a1-seg`): words only on a quiet track, the chosen one on paper
+    return Semantics(
+      container: true,
+      label: 'verify_way_switch_title'.tr,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+        decoration: BoxDecoration(color: context.colors.kit.track, borderRadius: BorderRadius.circular(AppRadius.pill)),
+        child: Row(
+          children: [
+            for (final w in ways)
+              Expanded(
+                child: _SwitchItem(
+                  way: w,
+                  selected: w == selected,
+                  done: verified.contains(w),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onChanged(w);
+                  },
                 ),
-              ],
-            ],
-          ),
+              ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -509,46 +491,44 @@ class _SwitchItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final fg = selected ? c.onHero : (done ? appInk(context, c.success) : c.textMedium);
-    final radius = BorderRadius.circular(AppRadius.card - AppSpace.xxs);
-    return AnimatedContainer(
-      duration: AppMotion.of(context).base,
-      curve: AppEase.out,
-      height: AppTouch.primary + AppSpace.xs,
-      decoration: BoxDecoration(
-        color: selected ? _wayFill(context, way) : Colors.transparent,
+    final fg = done ? appInk(context, c.success) : (selected ? c.textDark : c.textMedium);
+    final radius = BorderRadius.circular(AppRadius.pill);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
         borderRadius: radius,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: (selected || done) ? null : onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs, vertical: AppSpace.xxs),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedSwitcher(
-                  duration: AppMotion.of(context).base,
-                  child: Icon(
-                    done ? Icons.check_circle_rounded : way.icon,
-                    key: ValueKey(done),
-                    size: AppIconSize.md,
-                    color: fg,
+        onTap: (selected || done) ? null : onTap,
+        // 48 to tap, the pill 38 inside it
+        child: SizedBox(
+          height: AppTouch.min,
+          child: Center(
+            child: AnimatedContainer(
+              duration: AppMotion.of(context).base,
+              curve: AppEase.out,
+              height: AppTouch.min - AppSpace.xs - AppSpace.hair,
+              width: double.infinity,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+              decoration: BoxDecoration(
+                color: selected ? c.cardBg : c.cardBg.withValues(alpha: 0),
+                borderRadius: radius,
+                boxShadow: selected ? AppShadow.card(context) : const [],
+              ),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (done) ...[
+                  Icon(Icons.check_rounded, size: AppIconSize.xs, color: fg),
+                  const SizedBox(width: AppSpace.hair),
+                ],
+                Flexible(
+                  child: Text(
+                    way.titleKey.tr,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.label(context).copyWith(fontSize: 13.5, fontWeight: FontWeight.w700, color: fg),
                   ),
                 ),
-                const SizedBox(height: AppSpace.xxs),
-                Text(
-                  way.titleKey.tr,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.meta(context).copyWith(
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: fg,
-                  ),
-                ),
-              ],
+              ]),
             ),
           ),
         ),
@@ -578,7 +558,7 @@ class VerifyWayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final radius = AppRadius.controlAll;
+    final radius = BorderRadius.circular(AppRadius.pill);
     return AppPressScale(
       scale: 0.97,
       child: Material(
@@ -588,24 +568,22 @@ class VerifyWayButton extends StatelessWidget {
           borderRadius: radius,
           onTap: onPressed,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppTouch.primary),
+            constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.xxs, minWidth: double.infinity),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.sm),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(way.icon, color: c.onHero, size: AppIconSize.md),
+                  _wayMark(way, AppIconSize.md, c.onHero),
                   const SizedBox(width: AppSpace.xs),
                   Flexible(
                     child: Text(
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppType.bodyStrong(context).copyWith(color: c.onHero, fontSize: 15),
+                      style: AppType.bodyStrong(context).copyWith(color: c.onHero, fontSize: 15, fontWeight: FontWeight.w700),
                     ),
                   ),
-                  const SizedBox(width: AppSpace.xs),
-                  Icon(Icons.open_in_new_rounded, color: c.onHero, size: AppIconSize.sm),
                 ],
               ),
             ),
@@ -616,6 +594,7 @@ class VerifyWayButton extends StatelessWidget {
   }
 }
 
+/// "Waiting for your message…": the live dot and the words, centred, no box.
 class VerifyWayStatusPill extends StatelessWidget {
   const VerifyWayStatusPill({super.key, required this.way, required this.label});
 
@@ -625,34 +604,108 @@ class VerifyWayStatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-        decoration: BoxDecoration(
-          color: c.cardBg,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: c.divider, width: AppBorder.hairline),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: AppIconSize.xs,
-              height: AppIconSize.xs,
-              child: CircularProgressIndicator(strokeWidth: 2, color: _wayInk(context, way)),
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: AppSpace.xs + AppSpace.hair,
+            height: AppSpace.xs + AppSpace.hair,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _wayTone(context, way),
+              boxShadow: [BoxShadow(color: _wayTone(context, way).withValues(alpha: .2), spreadRadius: AppSpace.xxs)],
             ),
-            const SizedBox(width: AppSpace.xs),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: AppType.label(context).copyWith(fontWeight: FontWeight.w600),
-              ),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.label(context).copyWith(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.textMedium),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// Goldens and tests draw the laptop's QR on a machine that is not the web.
+@visibleForTesting
+bool? debugVerifyQr;
+
+/// The messaging way (Stu1Auth verify `way=link`), centred: on a phone the app's tile, what to do and its button; on a
+/// laptop's browser the QR code to scan instead, with "open it here" and "copy the link" under it.
+class VerifyLinkPanel extends StatelessWidget {
+  const VerifyLinkPanel({super.key, required this.way, required this.onOpen, this.url, this.onCopy});
+
+  final VerifyWay way;
+  final VoidCallback onOpen;
+
+  /// The link the QR carries; null = no QR.
+  final String? url;
+  final VoidCallback? onCopy;
+
+  static const double _tile = 76, _qr = 168;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final telegram = way == VerifyWay.telegram;
+    final qr = url != null && (debugVerifyQr ?? kIsWeb) && MediaQuery.sizeOf(context).width >= kAuthWideBreakpoint;
+    final gap = SizedBox(height: authGap(context));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: qr
+              ? Container(
+                  clipBehavior: Clip.antiAlias,
+                  // QR codes need a light background, also in dark mode
+                  decoration: BoxDecoration(
+                    color: c.onHero,
+                    borderRadius: BorderRadius.circular(AppRadius.tile),
+                    border: Border.all(color: c.kit.line, width: AppBorder.strong),
+                  ),
+                  child: QrImageView(data: url!, size: _qr, padding: const EdgeInsets.all(AppSpace.sm), backgroundColor: c.onHero),
+                )
+              : Container(
+                  width: _tile,
+                  height: _tile,
+                  decoration: BoxDecoration(
+                    color: _wayFill(context, way),
+                    borderRadius: BorderRadius.circular(AppRadius.cardWide + AppSpace.hair),
+                  ),
+                  alignment: Alignment.center,
+                  child: _wayMark(way, AppIconSize.hero, c.onHero),
+                ),
+        ),
+        gap,
+        Text(
+          (qr ? 'su_verify_scan' : (telegram ? 'su_verify_tg' : 'su_verify_wa')).tr,
+          textAlign: TextAlign.center,
+          style: AppType.heading(context, optical: 16, sans: 16),
+        ),
+        const SizedBox(height: AppSpace.xxs),
+        Text(
+          '${(telegram ? 'phone_link_tg_steps' : 'phone_link_wa_steps').tr} ${'phone_link_same_number'.tr}',
+          textAlign: TextAlign.center,
+          style: AppType.body(context).copyWith(color: c.textMedium, height: 1.6),
+        ),
+        gap,
+        if (qr)
+          AuthLinks(links: [
+            AuthLink(label: (telegram ? 'phone_link_telegram' : 'phone_link_whatsapp').tr, onTap: onOpen),
+            if (onCopy != null) AuthLink(label: 'phone_link_copy'.tr, onTap: onCopy),
+          ])
+        else
+          VerifyWayButton(way: way, label: (telegram ? 'su_verify_open_tg' : 'su_verify_open_wa').tr, onPressed: onOpen),
+        gap,
+        VerifyWayStatusPill(way: way, label: 'su_verify_waiting'.tr),
+      ],
     );
   }
 }
@@ -698,7 +751,7 @@ class VerifyWayHero extends StatelessWidget {
             color: c.cardBg,
             border: Border.all(color: c.divider, width: AppBorder.hairline),
           ),
-          child: Icon(way.icon, color: _wayInk(context, way), size: size * 0.4),
+          child: Center(child: _wayMark(way, size * 0.4, _wayInk(context, way))),
         ),
       ),
     );
@@ -725,7 +778,7 @@ class VerifyDestinationChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(way.icon, size: AppIconSize.sm, color: _wayInk(context, way)),
+          _wayMark(way, AppIconSize.sm, _wayInk(context, way)),
           const SizedBox(width: AppSpace.xs),
           Flexible(
             child: Text(
@@ -824,3 +877,7 @@ class VerifyStepTracker extends StatelessWidget {
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: items);
   }
 }
+
+/// The way's mark: WhatsApp has its own glyph in the kit, the others a Material icon.
+Widget _wayMark(VerifyWay way, double size, Color color) =>
+    way == VerifyWay.whatsapp ? KitLineIcon('whatsapp', color: color, size: size) : Icon(way.icon, size: size, color: color);

@@ -1,0 +1,202 @@
+// The device check's pure rules (PROCTOR_PLAN B6): which steps an exam needs, exemptions, the microphone hold, "start"
+// and the missing list, the problems mapped from the platform's refusals, the PCM level maths.
+import 'dart:typed_data';
+
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/exams/proctor/device_check.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_camera.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_config.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_mic.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _brief = ProctorBrief(deviceCheck: true, camera: true, mic: true, fullscreen: true);
+
+void main() {
+  setUp(() => AppConfig.lang = 'ar');
+
+  group('needs', () {
+    test('a browser asks for all three, a phone never for full screen', () {
+      expect(DeviceNeeds.of(_brief, web: true).steps, [DeviceStep.permissions, DeviceStep.camera, DeviceStep.mic, DeviceStep.fullscreen]);
+      expect(DeviceNeeds.of(_brief).steps, [DeviceStep.permissions, DeviceStep.camera, DeviceStep.mic]);
+    });
+
+    test('an exemption removes its step; none left means nothing to pass', () {
+      final n = DeviceNeeds.of(_brief, exempt: {'camera'}, web: true);
+      expect(n.camera, isFalse);
+      expect(n.steps, [DeviceStep.permissions, DeviceStep.mic, DeviceStep.fullscreen]);
+      final none = DeviceNeeds.of(_brief, exempt: {'camera', 'mic', 'fullscreen'}, web: true);
+      expect(none.any, isFalse);
+      expect(DeviceCheckState(needs: none).canStart, isTrue);
+    });
+
+    test('an older engine (no brief) needs nothing', () {
+      expect(DeviceNeeds.of(ProctorBrief.none).any, isFalse);
+    });
+  });
+
+  group('state', () {
+    final needs = DeviceNeeds.of(_brief, web: true);
+
+    test('start waits for every required step', () {
+      var s = DeviceCheckState(needs: needs);
+      expect(s.canStart, isFalse);
+      expect(s.missing, ['camera', 'mic']);
+      s = s.copyWith(camera: StepStatus.ok, mic: StepStatus.ok);
+      expect(s.allPassed, isFalse, reason: 'full screen still missing');
+      expect(s.current, DeviceStep.fullscreen);
+      s = s.copyWith(fullscreen: StepStatus.ok);
+      expect(s.canStart, isTrue);
+      expect(s.current, isNull);
+      expect(s.copyWith(sending: true).canStart, isFalse);
+    });
+
+    test('a step the exam does not need reads as skipped', () {
+      final s = DeviceCheckState(needs: DeviceNeeds.of(_brief, exempt: {'mic'}));
+      expect(s.statusOf(DeviceStep.mic), StepStatus.skipped);
+      expect(s.statusOf(DeviceStep.fullscreen), StepStatus.skipped);
+      expect(s.missing, ['camera']);
+    });
+
+    test('permissions: waiting, working, ok, failed', () {
+      final base = DeviceCheckState(needs: DeviceNeeds.of(_brief));
+      expect(base.permissions, StepStatus.waiting);
+      expect(base.copyWith(camera: StepStatus.working).permissions, StepStatus.working);
+      expect(base.copyWith(camera: StepStatus.ok, mic: StepStatus.working).permissions, StepStatus.working);
+      expect(base.copyWith(camera: StepStatus.ok, mic: StepStatus.ok).permissions, StepStatus.ok);
+      expect(base.copyWith(camera: StepStatus.failed, cameraProblem: DeviceProblem.cameraBlocked).permissions, StepStatus.failed);
+      // a camera that is merely busy is not a permission problem
+      expect(base.copyWith(camera: StepStatus.failed, cameraProblem: DeviceProblem.cameraInUse, mic: StepStatus.ok).permissions, StepStatus.ok);
+    });
+
+    test('copyWith can clear a problem', () {
+      final s = DeviceCheckState(needs: needs).copyWith(cameraProblem: DeviceProblem.cameraNone);
+      expect(s.cameraProblem, DeviceProblem.cameraNone);
+      expect(s.copyWith(cameraProblem: null).cameraProblem, isNull);
+      expect(s.copyWith(level: 0.5).cameraProblem, DeviceProblem.cameraNone);
+    });
+  });
+
+  group('MicHold', () {
+    test('passes after one second above the floor, in total', () {
+      final h = MicHold();
+      var t = DateTime(2026, 1, 1);
+      h.add(-30, t);
+      for (var i = 0; i < 9; i++) {
+        t = t.add(const Duration(milliseconds: 100));
+        expect(h.add(-30, t), isFalse);
+      }
+      t = t.add(const Duration(milliseconds: 100));
+      expect(h.add(-30, t), isTrue);
+      expect(h.passed, isTrue);
+      expect(h.progress, 1);
+    });
+
+    test('a quiet room never passes; a pause does not undo what was heard', () {
+      final quiet = MicHold();
+      var t = DateTime(2026, 1, 1);
+      for (var i = 0; i < 100; i++) {
+        t = t.add(const Duration(milliseconds: 50));
+        quiet.add(-70, t);
+      }
+      expect(quiet.passed, isFalse);
+      expect(quiet.progress, 0);
+
+      final h = MicHold();
+      t = DateTime(2026, 1, 1);
+      h.add(-30, t);
+      for (var i = 0; i < 6; i++) {
+        t = t.add(const Duration(milliseconds: 100));
+        h.add(-30, t);
+      }
+      t = t.add(const Duration(milliseconds: 100));
+      h.add(-80, t);
+      expect(h.progress, closeTo(0.6, 0.01));
+      for (var i = 0; i < 5; i++) {
+        t = t.add(const Duration(milliseconds: 100));
+        h.add(-30, t);
+      }
+      expect(h.passed, isTrue);
+    });
+
+    test('a long gap between samples counts at most 250 ms', () {
+      final h = MicHold();
+      final t = DateTime(2026, 1, 1);
+      h.add(-30, t);
+      h.add(-30, t.add(const Duration(seconds: 30)));
+      expect(h.passed, isFalse);
+    });
+
+    test('peak level is kept for the server', () {
+      final h = MicHold();
+      final t = DateTime(2026, 1, 1);
+      h.add(-50, t);
+      h.add(-22, t.add(const Duration(milliseconds: 50)));
+      h.add(-40, t.add(const Duration(milliseconds: 100)));
+      expect(h.peakDb, -22);
+    });
+  });
+
+  group('problems', () {
+    test('platform refusals map to a plain problem with a fix', () {
+      expect(cameraProblemOf(ProctorCameraIssue.noCamera), DeviceProblem.cameraNone);
+      expect(cameraProblemOf(ProctorCameraIssue.unsupported), DeviceProblem.cameraInsecure);
+      expect(cameraProblemOf(ProctorCameraIssue.inUse), DeviceProblem.cameraInUse);
+      expect(micProblemOf(ProctorMicIssue.blocked), DeviceProblem.micBlocked);
+      expect(problemNeedsSettings(DeviceProblem.cameraBlocked), isTrue);
+      expect(problemNeedsSettings(DeviceProblem.cameraDenied), isFalse);
+      expect(problemIsFinal(DeviceProblem.cameraNone), isTrue);
+      expect(problemIsFinal(DeviceProblem.cameraInUse), isFalse);
+    });
+
+    test('every problem has words in both languages, and a blocked one differs by web / app', () {
+      for (final lang in ['ar', 'en']) {
+        AppConfig.lang = lang;
+        for (final p in DeviceProblem.values) {
+          final (title, fix) = deviceProblemText(p, web: false);
+          expect(title, isNotEmpty);
+          expect(fix, isNotEmpty);
+          expect(title.startsWith('dc_'), isFalse, reason: '$p has no text');
+        }
+        expect(deviceProblemText(DeviceProblem.cameraBlocked, web: true).$2, isNot(deviceProblemText(DeviceProblem.cameraBlocked, web: false).$2));
+      }
+    });
+
+    test('every word has both languages', () {
+      for (final e in kDeviceCheckWords.entries) {
+        expect(e.value.$1.trim(), isNotEmpty, reason: e.key);
+        expect(e.value.$2.trim(), isNotEmpty, reason: e.key);
+      }
+    });
+  });
+
+  group('pcm and frames', () {
+    test('silence is -90 dB, a full-scale wave about 0 dB, half scale about -6 dB', () {
+      expect(pcm16Db(Uint8List(0)), -90);
+      expect(pcm16Db(Uint8List(64)), -90);
+      Uint8List wave(int v) {
+        final d = ByteData(200);
+        for (var i = 0; i < 100; i++) {
+          d.setInt16(i * 2, i.isEven ? v : -v, Endian.little);
+        }
+        return d.buffer.asUint8List();
+      }
+
+      expect(pcm16Db(wave(32767)), closeTo(0, 0.1));
+      expect(pcm16Db(wave(16384)), closeTo(-6, 0.1));
+    });
+
+    test('the level maps -60..0 dB onto 0..1', () {
+      expect(dbToLevel(-90), 0);
+      expect(dbToLevel(-60), 0);
+      expect(dbToLevel(-30), 0.5);
+      expect(dbToLevel(0), 1);
+      expect(dbToLevel(6), 1);
+    });
+
+    test('a frame is scaled to the long side and never up', () {
+      expect(proctorFrameSize(640, 480, 480), (480, 360));
+      expect(proctorFrameSize(480, 640, 480), (360, 480));
+      expect(proctorFrameSize(320, 240, 480), (320, 240));
+    });
+  });
+}

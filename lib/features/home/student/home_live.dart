@@ -26,6 +26,7 @@ import 'package:flutter_education_app/features/calendar/calendar_meeting.dart' s
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/courses/student/details/course_live_join.dart';
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
+import 'package:flutter_education_app/design/app_names.dart';
 
 /// The feature key that hides a course session's live entries.
 const kLiveSessionsFeatureKey = 'live_sessions';
@@ -113,8 +114,8 @@ class HomeLiveNow extends StatelessWidget {
 
 /// The host's initial without a title ("أ. ماجد الشهري" → "م", "Dr. Mona" → "M").
 String studentHostInitial(String? name) {
-  final words = (name ?? '').trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty && !w.endsWith('.')).toList();
-  return words.isEmpty ? '' : words.first.characters.first.toUpperCase();
+  final n = (name ?? '').withoutTitle;
+  return n.isEmpty ? '' : n.characters.first.toUpperCase();
 }
 
 /// The student home's live banner (StuHome .sh-live): per room "Live, for 12 minutes" in the tag, the title, "with

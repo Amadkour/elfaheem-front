@@ -3,7 +3,8 @@
 //   StudentHomeTopBar   phone only: the dark top band (the mark, "Home", the shell's icons as glass chips)
 //   StudentHomeHero     the area hero: the greeting kicker, ONE line that says what matters now (a live class, the
 //                       course to pick up, or a free day) with its squiggled word; on a wide window the day's line,
-//                       the four figures as glass stats and a countdown to the next class
+//                       the four figures as glass stats and a countdown to the next class; under them (every width)
+//                       [panels]: "Needs your attention" and "Today" as glass panels (v11 P5, home_hero_panels.dart)
 //   StudentContinueCard "Pick up where you left off": up to three courses as tiles (subject glyph, the next lesson,
 //                       a progress ring) and a row of small figures (courses · progress · finished)
 //   studentHeroLine()   the hero's line from plain values (tested)
@@ -12,7 +13,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/design/app_fold_head.dart' show AppFieldPaint;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_time.dart';
@@ -28,6 +28,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppOdometer;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
+import 'package:flutter_education_app/features/guest/guest_home_parts.dart' show GuestBook, GuestBookTrio;
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
 import 'package:flutter_education_app/design/kit_line_icons.dart';
@@ -74,7 +75,7 @@ class StudentHomeTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return AppFieldPaint(
+    return AppHeroBarFollow(
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: StuHome.topBarPhone),
         child: Padding(
@@ -123,8 +124,10 @@ class StudentHomeHero extends StatelessWidget {
     this.daySummary,
     this.now,
     this.guest = false,
+    this.guestBooks = const [],
     this.onTab,
     this.surface = true,
+    this.panels,
   });
 
   final String name;
@@ -138,7 +141,13 @@ class StudentHomeHero extends StatelessWidget {
   final String? daySummary;
   final DateTime? now;
   final bool guest;
+
+  /// A guest's hero books (wide): the first subjects' colours and names, from the public catalogue.
+  final List<GuestBook> guestBooks;
   final ValueChanged<String>? onTab;
+
+  /// Under the figures, on every width (StudentHeroPanels): the day's two glass panels; null = none.
+  final Widget? panels;
 
   /// The next class or exam within two days (a countdown on a wide window).
   static CalEvent? nextEvent(MeHome? home, DateTime nowUtc) {
@@ -205,18 +214,14 @@ class StudentHomeHero extends StatelessWidget {
       title: line.title,
       squiggle: line.squiggle,
       // the phone's hero stays two lines (the 5-second rules): the day's line and the figures are the wide window's
-      subtitle: wide ? daySummary : null,
+      subtitle: guest ? (wide ? 'sa_home_guest_sub'.tr : null) : (wide ? daySummary : null),
       surface: surface,
-      // the figures sit under the title row on the full width (the countdown beside the title only)
-      bottom: !wide || stats.isEmpty
-          ? null
-          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (var i = 0; i < stats.length; i++) ...[
-                if (i > 0) const SizedBox(width: StuHome.statGap),
-                Expanded(child: stats[i]),
-              ],
-            ]),
-      trailing: next == null
+      // the figures sit under the title row on the full width (the countdown beside the title only), the day's
+      // panels under them
+      bottom: _bottom(wide ? stats : const []),
+      trailing: guest
+          ? (wide && guestBooks.isNotEmpty ? GuestBookTrio(books: guestBooks) : null)
+          : next == null
           ? null
           : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text((exam ? 'sa_home_exam_closes_in' : 'sa_home_next_in').tr,
@@ -227,6 +232,23 @@ class StudentHomeHero extends StatelessWidget {
               AppCountdown(until: next.start, onHero: true),
             ]),
     );
+  }
+
+  Widget? _bottom(List<Widget> stats) {
+    final figures = stats.isEmpty
+        ? null
+        : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var i = 0; i < stats.length; i++) ...[
+              if (i > 0) const SizedBox(width: StuHome.statGap),
+              Expanded(child: stats[i]),
+            ],
+          ]);
+    if (figures == null || panels == null) return figures ?? panels;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      figures,
+      const SizedBox(height: StuHome.statGap),
+      panels!,
+    ]);
   }
 
   static bool _on(String tab) => !AppConfig.disableList.contains('student_tab_$tab');

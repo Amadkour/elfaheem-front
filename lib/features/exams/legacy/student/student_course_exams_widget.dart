@@ -1,16 +1,17 @@
-import 'package:flutter_education_app/core/app_time.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton;
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/features/profile/passcode/passcode_screen.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/exam_tr.dart';
-import 'package:flutter_education_app/features/exams/legacy/student/exam_ui.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_api.dart';
 import 'package:flutter_education_app/features/exams/engine_exams_section.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferredShown;
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_detail_screen.dart' deferred as exam_detail;
+import 'package:flutter_education_app/features/exams/legacy/student/student_exam_list_screen.dart' show ScExamStage, StudentExamCard, scExamStageOf;
 import 'package:flutter_education_app/features/exams/legacy/student/student_exam_provider.dart';
 
 /// Opens [exam] the same way the course exam list does: passcode sheet first
@@ -167,248 +168,82 @@ class _StudentCourseExamsWidgetState extends State<StudentCourseExamsWidget> {
   int _engineExams = 0;                  // shown by the Exam Engine section above: then no "no exams" line below
 
   @override
-  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
-        // Exam Engine exams of the course (Phase 5, D-018); renders nothing while the engine is not deployed
-        EngineExamsSection(
-          courseId: int.tryParse(widget.courseId),
-          onCount: (n) {
-            if (mounted && n != _engineExams) setState(() => _engineExams = n);
-          },
+  void initState() {
+    super.initState();
+    // the page opens on its own: when no session card asked for the list before, it asks itself (it used to wait on
+    // its skeleton for ever)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final prov = context.read<StudentExamProvider>();
+      if (!prov.courseExamsLoadedFor(widget.courseId) && !prov.loadingCourseExamsFor(widget.courseId)) {
+        prov.loadCourseExams(widget.courseId);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => AppAreaScope(
+        area: AppArea.exam,
+        child: AppWidthBox(
+          width: AppWidth.content,
+          gutters: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              // Exam Engine exams of the course (Phase 5, D-018); renders nothing while the engine is not deployed
+              EngineExamsSection(
+                courseId: int.tryParse(widget.courseId),
+                onCount: (n) {
+                  if (mounted && n != _engineExams) setState(() => _engineExams = n);
+                },
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+                child: Builder(builder: _legacy),
+              ),
+            ]),
+          ),
         ),
-        _legacy(context),
-      ]);
+      );
 
   Widget _legacy(BuildContext context) {
-    final c = context.colors;
     final prov = context.watch<StudentExamProvider>();
     final loading = prov.loadingCourseExamsFor(widget.courseId);
     final error = prov.courseExamsErrorFor(widget.courseId);
     final exams = prov.courseExamsFor(widget.courseId);
     final loaded = prov.courseExamsLoadedFor(widget.courseId);
 
-    // Show the spinner on the very first frame too (before the post-frame
+    // Show the skeleton on the very first frame too (before the post-frame
     // load starts) so "no exams yet" never flashes.
-    if (loading || (!loaded && error == null)) {
-      return const AppListSkeleton(items: 3);
-    }
+    if (loading || (!loaded && error == null)) return const AppLoadingState(items: 3);
 
-    if (error != null) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-        child: ExamBanner(
-            icon: Icons.error_outline_rounded, color: context.colors.danger, text: error),
-      ).withRetry(
-        label: tx('exam_redo'),
-        onTap: () => prov.loadCourseExams(widget.courseId),
-      );
-    }
+    if (error != null) return AppCard(child: AppErrorState(message: error, onRetry: () => prov.loadCourseExams(widget.courseId)));
 
     if (exams.isEmpty) {
       if (_engineExams > 0) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-        child: ExamCard(
-          padding: const EdgeInsets.all(16),
-          child: Row(children: [
-            IconTile(Icons.quiz_outlined, c.primary, size: 40),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(tx('exam_no_exams_course'),
-                  style: examT(13, c: c.textMedium)),
-            ),
-          ]),
-        ),
-      );
+      return AppCard(child: AppEmpty(icon: Icons.quiz_outlined, title: tx('exam_no_exams_course')));
     }
 
     final done = exams.where((e) => e.isSubmitted).length;
+    final set = AppAreaScope.of(context);
+    final firstOngoing = exams.indexWhere((e) => scExamStageOf(e, DateTime.now()) == ScExamStage.open && e.answeredCount > 0);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // ── Section header ────────────────────────────────────────────────
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-          child: Row(children: [
-            Icon(Icons.quiz_rounded, size: 19, color: c.primary),
-            const SizedBox(width: 8),
-            Text(tx('exam_exams'),
-                style: examT(15, w: FontWeight.w800, c: c.textDark)),
-            const Spacer(),
-            ExamBadge(tx('exam_n_exams', {'n': exams.length}), c.primary),
-          ]),
-        ),
-        if (exams.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: ExamBar(
-                pct: done * 100 / exams.length, color: c.success, height: 5),
+    return AppCard(
+      title: _engineExams > 0 ? t('اختبارات أخرى', 'More exams') : tx('exam_exams'),
+      action: Text(appDigits(t('أنهيت $done من ${exams.length}', '$done of ${exams.length} done')), style: AppType.meta(context)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AppProgressBar(value: done * 100 / exams.length, color: set.a),
+        const SizedBox(height: AppSpace.md),
+        for (final (i, exam) in exams.indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpace.sm),
+          StudentExamCard(
+            exam: exam,
+            showCourse: false,
+            forward: i == firstOngoing,
+            onOpen: () => openStudentExam(context, prov, exam, widget.callback),
           ),
-
-        // ── Exam tiles ────────────────────────────────────────────────────
-        ...exams.map((exam) => _CourseExamTile(
-          exam: exam,
-          onTap: exam.isFrozen
-              ? null
-              : () => openStudentExam(context, prov, exam, widget.callback),
-        )),
-
-        const SizedBox(height: 8),
-      ],
+        ],
+      ]),
     );
   }
-}
-
-extension _RetryPad on Widget {
-  /// Adds a small retry link under an error banner.
-  Widget withRetry({required String label, required VoidCallback onTap}) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        this,
-        TextButton(
-          onPressed: onTap,
-          child: Text(label, style: examT(12.5, w: FontWeight.w700)),
-        ),
-      ]);
-}
-
-// ── Compact exam tile for course profile ─────────────────────────────────────
-
-class _CourseExamTile extends StatelessWidget {
-  final StudentExamListItem exam;
-  final VoidCallback? onTap;
-
-  const _CourseExamTile({required this.exam, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final isDone = exam.isSubmitted;
-    final isFrozen = exam.isFrozen;
-
-    final Color accent;
-    if (isFrozen && !isDone) {
-      accent = context.colors.primary;
-    } else if (isDone) {
-      accent = exam.passed == true ? c.success : context.colors.danger;
-    } else {
-      accent = c.primary;
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-      child: Opacity(
-        opacity: isFrozen && !isDone ? 0.75 : 1.0,
-        child: ExamCard(
-          onTap: onTap,
-          borderColor: accent.withValues(alpha: 0.22),
-          padding: const EdgeInsets.all(14),
-          child: Row(children: [
-            IconTile(
-              isFrozen && !isDone
-                  ? Icons.lock_clock_rounded
-                  : isDone
-                  ? Icons.check_circle_rounded
-                  : Icons.quiz_rounded,
-              accent,
-              size: 44,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(exam.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: examT(14, w: FontWeight.w800, c: c.textDark)),
-                    const SizedBox(height: 6),
-                    _MetaRow(exam: exam, accent: accent),
-                  ]),
-            ),
-            const SizedBox(width: 8),
-            if (isDone && exam.percentage != null)
-              ExamRing(
-                value: exam.percentage!,
-                size: 46,
-                stroke: 4.5,
-                color: accent,
-                track: accent.withValues(alpha: 0.14),
-                center: Text('${exam.percentage!.toStringAsFixed(0)}%',
-                    style: examT(11, w: FontWeight.w900, c: accent)),
-              )
-            else
-              Icon(
-                isFrozen
-                    ? Icons.lock_rounded
-                    : Icons.arrow_forward_ios_rounded,
-                size: 14,
-                color: c.textMedium.withValues(alpha: 0.6),
-              ),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _MetaRow extends StatelessWidget {
-  final StudentExamListItem exam;
-  final Color accent;
-
-  const _MetaRow({required this.exam, required this.accent});
-
-  @override
-  Widget build(BuildContext context) {
-    final parts = <Widget>[];
-
-    parts.add(_Meta(Icons.timer_outlined,
-        tx('exam_minutes_short', {'n': exam.duration ?? 0}), context.colors.success));
-    parts.add(_Meta(Icons.help_outline_rounded,
-        tx('exam_questions_short', {'n': exam.questionCount}), accent));
-
-    if (exam.maxSubmissions != null && exam.maxSubmissions! > 0) {
-      parts.add(_Meta(
-          Icons.repeat_rounded,
-          exam.isFrozen && !exam.isSubmitted
-              ? tx('exam_attempts_zero', {'max': exam.maxSubmissions})
-              : tx('exam_attempts_of',
-              {'used': exam.submissionCount, 'max': exam.maxSubmissions}),
-          exam.isSubmissionsFrozen ? context.colors.danger : context.colors.purple));
-    }
-
-    if (exam.endDate != null) {
-      final diff = exam.endDate!.difference(DateTime.now());
-      final String label;
-      final Color color;
-      if (exam.isDeadlineFrozen) {
-        label = tx('exam_deadline_ended');
-        color = context.colors.danger;
-      } else if (diff.inHours < 24) {
-        label = tx('exam_ends_in_h', {'h': diff.inHours});
-        color = diff.inHours < 3 ? context.colors.danger : context.colors.warning;
-      } else {
-        label = AppTime.date(exam.endDate!, pattern: 'd/M');
-        color = context.colors.primary;
-      }
-      parts.add(_Meta(Icons.hourglass_bottom_rounded, label, color));
-    }
-
-    return Wrap(spacing: 10, runSpacing: 4, children: parts);
-  }
-}
-
-class _Meta extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  const _Meta(this.icon, this.label, this.color);
-
-  @override
-  Widget build(BuildContext context) =>
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 13, color: color),
-        const SizedBox(width: 4),
-        Text(label, style: examT(11, c: context.colors.textMedium)),
-      ]);
 }

@@ -6,23 +6,26 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
+import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
 import 'package:flutter_education_app/features/analytics/analytics_summary.dart';
+import 'package:flutter_education_app/features/analytics/analytics_summary_ui.dart';
 import 'package:flutter_education_app/features/analytics/analytics_ui.dart';
-import 'package:flutter_education_app/features/analytics/student/analytics_editorial.dart';
 import 'package:flutter_education_app/features/analytics/student/student_analytics_profile_screen.dart';
 import 'package:flutter_education_app/features/analytics/teacher/flags/teacher_read_flags_screen.dart';
 import 'package:flutter_education_app/features/attendance/analysis/teacher/teacher_attendance_screen.dart';
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf, courseToneKeyOf;
 import 'package:flutter_education_app/features/data_lab/data_lab_api.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_models.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
-import 'package:flutter_education_app/utils/widget/parent_component.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 String anCourseTitle(TeacherCourse c) => (AppConfig.lang == 'ar' ? c.titleAr : c.titleEn) ?? c.titleAr ?? c.titleEn ?? '';
 
-/// Class snapshot of one course (one item of GET /data-lab/overview).
+/// Class snapshot of one course (from /data-lab/overview).
 class AnCourseSnapshot {
   AnCourseSnapshot(this.j);
 
@@ -37,6 +40,8 @@ class AnCourseSnapshot {
 
 // ── Course card ──────────────────────────────────────────────────────────────
 
+/// One course (Tea2Analysis `.ta-course`): its subject's mark, the name and who is in it, the three figures, the four
+/// tools two by two; a course with students to follow is edged warm.
 class CourseAnalyticsCard extends StatelessWidget {
   const CourseAnalyticsCard({super.key, required this.course, required this.snapshot, required this.loading});
 
@@ -44,123 +49,80 @@ class CourseAnalyticsCard extends StatelessWidget {
   final AnCourseSnapshot? snapshot;
   final bool loading;
 
-  /// The width of a metric's label column (the bars line up under each other).
-  static const double _metricLabel = 104;
-
-  /// The width of a metric's figure column.
-  static const double _metricFigure = 48;
-
-  /// The pass-rate ring beside the title.
-  static const double _ring = 56;
-  static const double _ringStroke = 5;
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final kit = c.kit;
     final title = anCourseTitle(course);
     final s = snapshot;
-    final hasNumbers = s != null && s.enabled && (s.n('progress') != null || s.n('attendance') != null || s.n('exam_avg') != null);
+    final on = s != null && s.enabled;
     final risk = s?.atRisk ?? 0;
-
-    Widget metric(String label, double? v, IconData icon) => Padding(
-      padding: const EdgeInsets.only(top: AppSpace.xs),
-      child: Row(children: [
-        Icon(icon, size: AppIconSize.xs, color: c.textLight),
-        const SizedBox(width: AppSpace.xs),
-        SizedBox(
-          width: _metricLabel,
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-        ),
-        Expanded(child: AnBar(value: v, height: AppSpace.xs - 2)),
-        SizedBox(
-          width: _metricFigure,
-          child: Text(
-            anPct(v),
-            textAlign: TextAlign.end,
-            style: AppType.row(context).copyWith(
-              fontWeight: FontWeight.w600,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-      ]),
-    );
-
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // ── title: the course's mark, its name, who is in it ──
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.md, AppSpace.sm, AppSpace.xs),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            AnalyticsCourseMark(courseId: course.id),
-            AppSpace.gapSm,
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
-                const SizedBox(height: AppSpace.xxs),
-                Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, children: [
-                  AnalyticsFact(icon: Icons.people_rounded, text: anStudentsWord(course.studentsCount)),
-                  AnalyticsFact(icon: Icons.video_library_outlined, text: anSessionsWord(course.sessionsCount)),
-                ]),
-                if (risk > 0) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  AppStatusBadge(
-                    label: anFmt('ta_risk_n', {'n': risk}, '{n} need attention'),
-                    tone: AppTone.warning,
-                    icon: Icons.volunteer_activism_rounded,
-                  ),
-                ],
-              ]),
-            ),
-            if (hasNumbers && s.n('exam_pass_rate') != null) ...[
-              AppSpace.gapXs,
-              Tooltip(
-                message: anTr('ta_pass_rate', 'Students passing on exam average'),
-                child: AnRing(value: s.n('exam_pass_rate'), size: _ring, stroke: _ringStroke),
-              ),
-            ],
-          ]),
-        ),
-        // ── class snapshot ──
-        if (loading)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.xxs),
-            child: AppShimmer(
-              child: Column(children: [
-                for (var i = 0; i < 3; i++)
-                  const Padding(
-                    padding: EdgeInsets.only(top: AppSpace.sm),
-                    child: AppSkeletonBox(height: AppSpace.xs),
-                  ),
-              ]),
-            ),
-          )
-        else if (hasNumbers)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.xxs),
-            child: Column(children: [
-              metric(anTr('ta_class_progress', 'Class progress'), s.n('progress'), Icons.route_rounded),
-              metric('attendance_rate'.tr, s.n('attendance'), Icons.event_available_rounded),
-              metric('sa_avg_score'.tr, s.n('exam_avg'), Icons.bar_chart_rounded),
+    final subject = courseSubjectKeyOf(title, subject: course.category?.nameEn);
+    final tone = kit.subject(courseToneKeyOf(subject, seed: title)).tone;
+    Widget figure(String label, double? v) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+            decoration: BoxDecoration(color: kit.well, borderRadius: AppRadius.chipAll),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(appDigits(anPct(v)), maxLines: 1, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             ]),
           ),
-        // ── the course's tools ──
-        Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.sm),
-          child: CourseTools(
-            course: course,
-            snapshot: s,
-            open: (w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w)),
+        );
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(
+        gradient: risk > 0
+            ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.alphaBlend(kit.warn.tint.withValues(alpha: .4), c.cardBg), c.cardBg])
+            : null,
+        color: risk > 0 ? null : c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: risk > 0 ? Color.lerp(kit.line, kit.warn.color, .5)! : kit.line, width: AppBorder.strong),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: AppTouch.min - AppSpace.xxs,
+            height: AppTouch.min - AppSpace.xxs,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(begin: AlignmentDirectional.topEnd, end: AlignmentDirectional.bottomStart, colors: [tone.color, Color.lerp(tone.color, tone.ink, .35)!]),
+              borderRadius: AppRadius.chipAll,
+            ),
+            child: Icon(courseSubjectIcon(subject), color: c.onHero, size: AppIconSize.md),
           ),
-        ),
+          AppSpace.gapSm,
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+              Text(appDigits([anStudentsWord(course.studentsCount), anSessionsWord(course.sessionsCount)].join(AppConfig.lang == 'ar' ? '، ' : ', ')),
+                  style: AppType.meta(context)),
+              if (risk > 0) ...[
+                const SizedBox(height: AppSpace.xxs),
+                AppStatusBadge(label: appDigits(anFmt('ta_risk_n', {'n': risk}, '{n} need attention')), tone: AppTone.warning),
+              ],
+            ]),
+          ),
+        ]),
+        AppSpace.gapSm,
+        if (loading)
+          const AppShimmer(child: AppSkeletonBox(height: AppSpace.xxl))
+        else if (on)
+          Row(children: [
+            figure(anMetricLabel(AnMetric.progress), s.n('progress')),
+            AppSpace.gapXs,
+            figure(anMetricLabel(AnMetric.attendance), s.n('attendance')),
+            AppSpace.gapXs,
+            figure(anMetricLabel(AnMetric.exams), s.n('exam_avg')),
+          ]),
+        AppSpace.gapSm,
+        CourseTools(course: course, snapshot: s, open: (w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w))),
       ]),
     );
   }
 }
 
-/// The four shortcuts of a course: Data Lab (the primary one, solid emerald) and Attendance · Exams · Read flags as
-/// quiet wells. [stacked] puts every row on its own line (the sheet); otherwise Attendance and Exams share one.
+/// The four shortcuts of a course two by two: Data Lab (the primary one, filled green), Attendance, Exams and the hard
+/// questions. [stacked] puts every one on its own line (the sheet).
 class CourseTools extends StatelessWidget {
   const CourseTools({super.key, required this.course, required this.snapshot, required this.open, this.stacked = false});
 
@@ -169,166 +131,91 @@ class CourseTools extends StatelessWidget {
   final ValueChanged<Widget> open;
   final bool stacked;
 
-  /// From this width Attendance and Exams sit side by side.
-  static const double _pairFrom = 480;
-
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final title = anCourseTitle(course);
     final s = snapshot;
-    final attendance = ParentComponent(
-      featureKey: 'analytics_hub.attendance',
-      child: _ToolRow(
-        icon: Icons.fact_check_rounded,
-        label: 'analytics_btn_attendance'.tr,
-        sublabel: 'analytics_btn_attendance_sub'.tr,
-        color: c.success,
-        onTap: () => open(TeacherAttendanceScreen(courseId: course.id, courseTitle: title)),
-      ),
-    );
-    final exams = ParentComponent(
-      featureKey: 'analytics_hub.exams',
-      child: _ToolRow(
-        icon: Icons.quiz_rounded,
-        label: 'analytics_btn_exams'.tr,
-        sublabel: 'analytics_btn_exams_sub'.tr,
-        color: c.primary,
-        onTap: () => open(deferredTeacherExamHub(courseId: course.id, courseTitle: title, orgId: course.org?.id)),
-      ),
-    );
-    // Attendance and Exams share a line only where both names fit (a phone stacks them)
-    return LayoutBuilder(builder: (context, box) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (s == null || s.enabled) ...[
-        ParentComponent(
-          featureKey: 'analytics_hub.data_lab',
-          child: _DataLabButton(
-            published: s?.published ?? 0,
-            onTap: () => open(deferredDataLab(courseId: course.id, courseTitle: title)),
-          ),
+    final off = AppConfig.disableList;
+    final tools = <Widget>[
+      if ((s == null || s.enabled) && !off.contains('analytics_hub.data_lab'))
+        _Tool(
+          icon: Icons.table_chart_outlined,
+          label: 'dl_title'.tr,
+          sub: (s?.published ?? 0) > 0
+              ? appDigits(anFmt('ta_dl_published', {'n': s!.published}, '{n} columns shared with students'))
+              : (AppConfig.lang == 'ar' ? 'كل درجات الطلاب' : 'Every mark'),
+          primary: true,
+          onTap: () => open(deferredDataLab(courseId: course.id, courseTitle: title)),
         ),
-        AppSpace.gapXs,
-      ],
-      if (stacked || box.maxWidth < _pairFrom) ...[
-        attendance,
-        AppSpace.gapXs,
-        exams,
-      ] else
-        Row(children: [
-          Expanded(child: attendance),
-          AppSpace.gapXs,
-          Expanded(child: exams),
-        ]),
-      AppSpace.gapXs,
-      ParentComponent(
-        featureKey: 'analytics_hub.read_flags',
-        child: _ToolRow(
-          icon: Icons.flag_rounded,
+      if (!off.contains('analytics_hub.attendance'))
+        _Tool(
+          icon: Icons.check_rounded,
+          label: 'analytics_btn_attendance'.tr,
+          sub: 'analytics_btn_attendance_sub'.tr,
+          onTap: () => open(TeacherAttendanceScreen(courseId: course.id, courseTitle: title)),
+        ),
+      if (!off.contains('analytics_hub.exams'))
+        _Tool(
+          icon: Icons.fact_check_outlined,
+          label: 'analytics_btn_exams'.tr,
+          sub: 'analytics_btn_exams_sub'.tr,
+          onTap: () => open(deferredTeacherExamHub(courseId: course.id, courseTitle: title, orgId: course.org?.id)),
+        ),
+      if (!off.contains('analytics_hub.read_flags'))
+        _Tool(
+          icon: Icons.flag_outlined,
           label: 'tflag_btn'.tr,
-          sublabel: 'tflag_btn_sub'.tr,
-          color: c.danger,
+          sub: 'tflag_btn_sub'.tr,
           onTap: () => open(TeacherReadFlagsScreen(courseId: course.id, courseTitle: title)),
         ),
-      ),
-    ]));
+    ];
+    if (stacked) return T2TileGrid(maxColumns: 1, children: tools);
+    // plain rows of two: the card itself sits in a grid that measures it (no LayoutBuilder here)
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < tools.length; i += 2) ...[
+        if (i > 0) const SizedBox(height: AppSpace.xs),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: tools[i]),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(child: i + 1 < tools.length ? tools[i + 1] : const SizedBox.shrink()),
+        ]),
+      ],
+    ]);
   }
 }
 
-/// Data Lab, the course's primary tool: solid emerald with the on-hero ink (the primary action, never a gradient).
-class _DataLabButton extends StatelessWidget {
-  const _DataLabButton({required this.published, required this.onTap});
+class _Tool extends StatelessWidget {
+  const _Tool({required this.icon, required this.label, required this.sub, required this.onTap, this.primary = false});
 
-  final int published;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return AppPressScale(
-      child: Material(
-        color: c.primary,
-        borderRadius: AppRadius.controlAll,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppTouch.primary),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.xs),
-              child: Row(children: [
-                Container(
-                  width: AppTouch.min - AppSpace.sm,
-                  height: AppTouch.min - AppSpace.sm,
-                  decoration: BoxDecoration(color: c.heroGlass, borderRadius: AppRadius.chipAll),
-                  child: Icon(Icons.science_rounded, color: c.onHero, size: AppIconSize.md),
-                ),
-                AppSpace.gapSm,
-                Expanded(
-                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('dl_title'.tr,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
-                    Text(
-                      published > 0
-                          ? anFmt('ta_dl_published', {'n': published}, '{n} columns shared with students')
-                          : anTr('ta_dl_sub', 'Grades, formulas, imports and certificates — in one sheet'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppType.meta(context).copyWith(color: c.onHeroMuted),
-                    ),
-                  ]),
-                ),
-                AppSpace.gapXs,
-                Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.onHeroMuted),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A secondary tool: a quiet well (the input tone, no border) with a tinted icon, the name in ink and one line.
-class _ToolRow extends StatelessWidget {
   final IconData icon;
-  final String label, sublabel;
-  final Color color;
+  final String label, sub;
   final VoidCallback onTap;
-
-  const _ToolRow({required this.icon, required this.label, required this.sublabel, required this.color, required this.onTap});
+  final bool primary;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tint = appTintOn(context, color, surface: c.inputBg);
+    final ok = ensureContrast(c.kit.ok.color, [c.onHero]);
     return AppPressScale(
       child: Material(
-        color: c.inputBg,
-        borderRadius: AppRadius.controlAll,
+        color: primary ? ok : c.cardBg,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.chipAll, side: BorderSide(color: primary ? ok : c.kit.line, width: AppBorder.strong)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppTouch.primary),
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
             child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.xs, AppSpace.xs),
+              padding: const EdgeInsets.all(AppSpace.xs),
               child: Row(children: [
-                Container(
-                  width: AppTouch.min - AppSpace.sm,
-                  height: AppTouch.min - AppSpace.sm,
-                  decoration: BoxDecoration(color: tint, borderRadius: AppRadius.chipAll),
-                  child: Icon(icon, color: appInkOn(context, color, tint), size: AppIconSize.md),
-                ),
-                AppSpace.gapSm,
+                Icon(icon, size: AppIconSize.sm, color: primary ? c.onHero : c.textMedium),
+                const SizedBox(width: AppSpace.xs),
                 Expanded(
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-                    Text(sublabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: primary ? c.onHero : null)),
+                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: primary ? c.onHero : null)),
                   ]),
                 ),
-                Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight),
               ]),
             ),
           ),

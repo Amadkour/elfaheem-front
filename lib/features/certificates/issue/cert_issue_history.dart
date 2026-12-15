@@ -22,6 +22,7 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_saver_io.dart' if (dart.library.html) 'package:flutter_education_app/features/data_lab/data_lab_saver_web.dart' as saver;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/features/certificates/cert_hub.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_actions.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_api.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_logic.dart';
@@ -80,6 +81,7 @@ class _CertIssueHistoryPageState extends State<CertIssueHistoryPage> {
           ..addAll(r.items);
         _total = r.total;
         _page = 1;
+        _openId ??= r.items.firstOrNull?.id; // a wide window opens the newest batch
         _loading = false;
       });
     } catch (e) {
@@ -126,12 +128,7 @@ class _CertIssueHistoryPageState extends State<CertIssueHistoryPage> {
         child: SafeArea(
           // the redesign (Tea2Certs history): the log's band on the teacher's hero, the batches under it
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AppHero(
-              wipe: false,
-              kicker: 't2_cert_kicker'.tr,
-              title: 'ci_history'.tr,
-              stats: _total > 0 ? [AppHeroStat(value: '$_total', label: 't2_certh_batches'.tr)] : const [],
-            ),
+            CertHubHero(tab: CertHubTab.history, orgId: widget.orgId, title: 'ci_history'.tr, subtitle: 't7_hist_sub'.tr),
             Expanded(child: LayoutBuilder(builder: (context, box) {
             final wide = box.maxWidth >= 960;
             final list = CertBatchList(
@@ -156,16 +153,21 @@ class _CertIssueHistoryPageState extends State<CertIssueHistoryPage> {
               },
             );
             if (!wide) return list;
+            Widget pane(Widget child) => AppCard(padding: EdgeInsets.zero, child: ClipRRect(borderRadius: BorderRadius.circular(AppRadius.card), child: child));
             final open = _items.where((b) => b.id == _openId).firstOrNull;
-            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(width: 400, child: list),
-              VerticalDivider(width: 1, color: c.divider),
+            // the batches first, the open one beside them, each in its own card (Tea2Certs history)
+            return Padding(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SizedBox(width: AppWidth.control, child: pane(list)),
+              const SizedBox(width: AppSpace.md),
               Expanded(
-                child: open == null
+                child: pane(open == null
                     ? Center(child: AppEmpty(icon: Icons.touch_app_outlined, title: 'ci_pick_batch'.tr))
-                    : CertBatchView(key: ValueKey(open.id), batchId: open.id, initial: open, api: _api, onChanged: _updated),
+                    : CertBatchView(key: ValueKey(open.id), batchId: open.id, initial: open, api: _api, onChanged: _updated)),
               ),
-            ]);
+            ]),
+            );
           })),
           ]),
         ),

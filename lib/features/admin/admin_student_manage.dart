@@ -575,18 +575,14 @@ Future<String?> _resubscribeDialog(BuildContext context) => showDialog<String>(
       context: context,
       builder: (ctx) => Directionality(
         textDirection: dir,
-        child: SimpleDialog(
-          title: Text('admin_allow_resubscribe'.tr, style: AppType.section(ctx)),
-          children: [
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, 'allow_payment'),
-              child: Text('admin_resubscribe_allow_payment'.tr, style: AppType.body(ctx)),
-            ),
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, 'reopen'),
-              child: Text('admin_resubscribe_reopen'.tr, style: AppType.body(ctx)),
-            ),
-          ],
+        child: AppAlertDialog(
+          title: Text('admin_allow_resubscribe'.tr),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            AppButton.secondary(label: 'admin_resubscribe_allow_payment'.tr, expand: true, onPressed: () => Navigator.pop(ctx, 'allow_payment')),
+            AppSpace.gapXs,
+            AppButton.secondary(label: 'admin_resubscribe_reopen'.tr, expand: true, onPressed: () => Navigator.pop(ctx, 'reopen')),
+          ]),
+          actions: [AppButton.ghost(label: 'cancel'.tr, onPressed: () => Navigator.pop(ctx))],
         ),
       ),
     );

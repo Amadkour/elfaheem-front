@@ -538,7 +538,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.byKey(const ValueKey('v5.book.shelf')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('store.shelf.4')));
+      await tester.tap(find.textContaining('Arabic grammar').first); // a spine of the bookcase
       expect(opened, 4);
 
       CourseBookmarksStore.instance

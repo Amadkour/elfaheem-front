@@ -25,6 +25,7 @@ import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart'
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/core/edu/edu_countries.dart';
 import 'package:flutter_education_app/features/courses/course_setup.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PendingSchedule  — a locally-added weekly appointment for a course that
@@ -168,19 +169,77 @@ class CourseFormProvider extends BaseProvider {
   /// online | in_person | both.
   String deliveryMode = 'online';
 
-  /// course | quran (D-1343). Sent with every create / update; the server refuses a CHANGE once the course has
-  /// students (409 `program_kind_locked`), so the form locks the picker then ([programKindLocked]).
+  /// course | subject | quran (D-1343, home v2). Sent with every create / update; once the course has students the
+  /// server refuses a change TO or FROM quran (409 `program_kind_locked`), so the form locks those then
+  /// ([programKindLocked]); course <-> subject stays free.
   String programKind = 'course';
 
-  /// An edit of a course that already has students: the program type cannot change.
+  // ── Seats by request (server 0227, lib/features/courses/seats/) ───────────
+  bool joinByRequest = false;
+  int? capacityOnline, capacityInPerson;
+
+  /// The save was stopped for want of the in-person seats (the wizard's check, or 422 `capacity_in_person_required`).
+  bool seatsMissing = false;
+
+  /// The teacher changed the seats block: only then an update sends its three fields.
+  bool _seatsDirty = false;
+
+  /// By request, in person offered, and no number yet.
+  bool get seatsInPersonMissing =>
+      !seatRequestsOff() && joinByRequest && deliveryMode != 'online' && capacityInPerson == null;
+
+  void setJoinByRequest(bool v) {
+    joinByRequest = v;
+    _seatsDirty = true;
+    seatsMissing = false;
+    notifyListeners();
+  }
+
+  void setSeatCapacity(String mode, int? seats) {
+    if (mode == 'in_person') {
+      capacityInPerson = seats;
+    } else {
+      capacityOnline = seats;
+    }
+    _seatsDirty = true;
+    notifyListeners();
+  }
+
+  void markSeatsMissing() {
+    seatsMissing = true;
+    notifyListeners();
+  }
+
+  /// A new course starts on the modes of my teacher profile (remote, in person or both). Best effort: no profile,
+  /// a failed call or a choice the teacher already made leaves the form as it is.
+  Future<void> _defaultModeFromProfile() async {
+    if (seatRequestsOff()) return;
+    try {
+      final r = await _api.get('/api/v1/me/teacher-profile');
+      final d = r is Map ? [for (final x in (r['delivery'] as List? ?? const [])) '$x'] : const <String>[];
+      final mode = d.contains('offline') ? (d.contains('online') ? 'both' : 'in_person') : null;
+      if (mode == null || _setupDirty || _setupCourse != null || deliveryMode != 'online') return;
+      deliveryMode = mode;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// An edit of a course that already has students: a change to or from a Quran program is refused.
   bool get programKindLocked => (_setupCourse?.studentsCount ?? 0) > 0;
 
   void setProgramKind(String kind) {
-    final k = kind == 'quran' ? 'quran' : 'course';
-    if (programKindLocked || k == programKind) return;
+    final k = courseProgramKind(kind);
+    if (k == programKind) return;
+    if (programKindLocked && (k == 'quran' || programKind == 'quran')) return;
     programKind = k;
     _setupTouch();
   }
+
+  /// A study subject with no grade chosen: the save was stopped (the targets picker says so, [markAudienceMissing]).
+  bool subjectTargetMissing = false;
+
+  /// The subject rule of the audience step: a study subject serves at least one grade.
+  bool get subjectTargetsValid => subjectTargetsOk(programKind, targets);
 
   EduArea? area1, area2;
   String address = '';
@@ -204,6 +263,7 @@ class CourseFormProvider extends BaseProvider {
   void _setupTouch() {
     _setupDirty = true;
     areaMissing = false;
+    subjectTargetMissing = false;
     notifyListeners();
   }
 
@@ -242,6 +302,14 @@ class CourseFormProvider extends BaseProvider {
     notifyListeners();
   }
 
+  /// The audience step stopped the save: flags what is missing (the area, a subject's grade); each line shows only
+  /// while its own rule fails.
+  void markAudienceMissing() {
+    areaMissing = true;
+    subjectTargetMissing = !subjectTargetsValid;
+    notifyListeners();
+  }
+
   @visibleForTesting
   Map<String, dynamic> setupBodyForTest({bool update = false}) => _setupBody(update: update);
 
@@ -260,6 +328,12 @@ class CourseFormProvider extends BaseProvider {
       if (update || area != null) 'area_id': area?.id,
       if (update || addr != null) 'address': addr,
       'targets': [for (final t in targets) t.toJson()],
+      // seats by request: a new course sends them when it is switched on, an edit only when the block was touched
+      if (!seatRequestsOff() && (update ? _seatsDirty : joinByRequest)) ...{
+        'join_by_request': joinByRequest,
+        'capacity_online': deliveryMode == 'in_person' ? null : capacityOnline,
+        'capacity_in_person': inPerson ? capacityInPerson : null,
+      },
     };
   }
 
@@ -282,6 +356,11 @@ class CourseFormProvider extends BaseProvider {
     subjectId = s.subject?.id;
     deliveryMode = s.deliveryMode;
     programKind = s.programKind;
+    if (!_seatsDirty) {
+      joinByRequest = s.joinByRequest;
+      capacityOnline = s.capacityOnline;
+      capacityInPerson = s.capacityInPerson;
+    }
     countryCode = s.countryCode ?? countryCode;
     final a = s.area;
     if (a == null) {
@@ -432,15 +511,19 @@ class CourseFormProvider extends BaseProvider {
     targets = [];
     subjectId = null;
     deliveryMode = 'online';
-    this.programKind = programKind == 'quran' ? 'quran' : 'course';
+    this.programKind = courseProgramKind(programKind);
+    subjectTargetMissing = false;
     area1 = area2 = null;
     address = '';
     _setupReady = true;
     _setupDirty = false;
     setupLoadFailed = false;
     _setupCourse = null;
+    joinByRequest = false;
+    capacityOnline = capacityInPerson = null;
+    _seatsDirty = seatsMissing = false;
     notifyListeners();
-    await Future.wait([_loadCategories(context), _loadOtherCourses(), _loadSetupCatalog(null)]);
+    await Future.wait([_loadCategories(context), _loadOtherCourses(), _loadSetupCatalog(null), _defaultModeFromProfile()]);
   }
 
   /// Call once from initState when opening in UPDATE mode.
@@ -463,6 +546,7 @@ class CourseFormProvider extends BaseProvider {
     tags = [...course.tags];
     _listsChanged = false;
     _setupDirty = false;
+    _seatsDirty = seatsMissing = false;
     _pendingSchedules = [];
     notifyListeners();
 
@@ -606,6 +690,7 @@ class CourseFormProvider extends BaseProvider {
     String? certificateTemplateTitle,
     XFile? certificateTemplateFile,
     bool publish = false,
+    bool? showPriceHome, // `show_price_home` (server 0229): the price on the student home's card
   }) async {
     final result = await run(
           () => _api.post(
@@ -621,6 +706,7 @@ class CourseFormProvider extends BaseProvider {
       'is_private': isPrivate,
       if (isPrivate && (accessCode ?? '').trim().isNotEmpty)
       'access_code': accessCode!.trim(),
+      'show_price_home': ?showPriceHome,
       'fees': fees,
       'price_monthly': ?priceMonthly,
       'price_six_months': ?priceSixMonths,
@@ -709,6 +795,7 @@ class CourseFormProvider extends BaseProvider {
         double? discountPercentage,
         bool clearDiscount = false,
         int? discountDays,
+        bool? showPriceHome,
       }) async {
     final patchResult = await run(
           () => _api.put(
@@ -723,6 +810,7 @@ class CourseFormProvider extends BaseProvider {
       'is_private': isPrivate,
       if (isPrivate && (accessCode ?? '').trim().isNotEmpty)
       'access_code': accessCode!.trim(),
+      'show_price_home': ?showPriceHome,
       'fees': ?fees,
       'price_monthly': priceMonthly,
       'price_six_months': priceSixMonths,

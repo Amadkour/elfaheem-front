@@ -247,6 +247,7 @@ class LayoutCanvasEditor extends StatefulWidget {
     this.onHandleGone,
     this.onWantsProperties,
     this.backdrop,
+    this.selectionBuilder,
     this.pageShadow,
     this.canvasPadding = AppSpace.md,
   });
@@ -262,6 +263,9 @@ class LayoutCanvasEditor extends StatefulWidget {
 
   /// The colour behind the page and the page's shadow; null = the engine's.
   final Color? backdrop;
+
+  /// The host's small bar over the selection ([canvasOnly] hosts; see [StudioCanvas.selectionBuilder]).
+  final WidgetBuilder? selectionBuilder;
   final List<BoxShadow>? pageShadow;
   final double canvasPadding;
 
@@ -393,7 +397,8 @@ class _LayoutCanvasEditorState extends State<LayoutCanvasEditor> {
     super.dispose();
   }
 
-  void _add(LayoutAddOption o) {
+  /// [at]: the page point it was dropped on (its middle); null = its usual place.
+  void _add(LayoutAddOption o, {Offset? at}) {
     final e = o.build(widget.newId());
     e.w = e.w.clamp(2, widget.width).toDouble();
     e.h = e.h.clamp(.5, widget.height).toDouble();
@@ -403,6 +408,10 @@ class _LayoutCanvasEditorState extends State<LayoutCanvasEditor> {
     if (o.centered) {
       e.x = (widget.width - e.w) / 2;
       e.y = (widget.height - e.h) / 2;
+    }
+    if (at != null) {
+      e.x = (at.dx - e.w / 2).clamp(0, widget.width - e.w).toDouble();
+      e.y = at.dy - e.h / 2;
     }
     e.y = e.y.clamp(0, widget.height - e.h).toDouble();
     _ctl.record('add', () => o.toBack ? widget.elements.insert(0, e) : widget.elements.add(e));
@@ -558,6 +567,10 @@ class _LayoutCanvasEditorState extends State<LayoutCanvasEditor> {
       padding: widget.canvasPadding,
       backdrop: widget.backdrop,
       pageShadow: widget.pageShadow,
+      selectionBuilder: widget.canvasOnly ? widget.selectionBuilder : null,
+      onDrop: widget.canvasOnly ? (data, at) {
+        if (data is LayoutAddOption) _add(data, at: at);
+      } : null,
       onItemDoubleTap: _doubleTap,
       inlineText: _inlineText,
       inlineStyle: _inlineStyle,

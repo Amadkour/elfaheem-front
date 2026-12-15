@@ -1,11 +1,6 @@
-// lib/features/home/student/home_sections.dart — the student home's side cards (StuHome?screen=home, v7).
+// lib/features/home/student/home_sections.dart — the student home's cards (StuHome?screen=home, v7).
 //
-//   StudentNeedsCard   "Needs your attention": the count in a peach tag, then ONE row per thing that waits for me
-//                      (/me/home attention items of the Home tab): a tinted glyph by kind (an exam, a task, a
-//                      message), the title, when it is due, and ONE outlined verb (Start · Hand in · Read · Open);
-//                      dashed rules between rows. Nothing waiting: the caught-up line.
-//   StudentTodayCard   "Today": one row per event — the start time over its length, a bar in the subject's colour,
-//                      the title over "with … , remote", and a tag (Done · Live · Exam); a free day is one line.
+//   ("Needs your attention" and "Today" moved into the hero as glass panels: home_hero_panels.dart, v11 P5)
 //   StudentShelfCard   "My library": the books I own as spines in a two-shelf bookcase (studentShelfPlan: 1-3 on the
 //                      top shelf, else split, "+N" when full; each row closed by a bookend), by the design's
 //                      rhythm, each opening the book; "Store" at the head.
@@ -18,13 +13,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/home/me_home.dart';
-import 'package:flutter_education_app/design/kit_line_icons.dart';
+import 'package:flutter_education_app/design/app_contrast.dart' show passesContrast;
+import 'package:flutter_education_app/design/app_dashed.dart';
+import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
+import 'package:flutter_education_app/design/app_fit_text.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
-import 'package:flutter_education_app/features/calendar/calendar_models.dart' show CalEvent;
-import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf, courseToneKeyOf;
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf, courseToneKeyOf;
+import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
 /// One row of "Needs your attention" (plain values).
 class StudentTodo {
@@ -61,9 +60,6 @@ List<StudentTodo> studentTodoRows(MeHome home) {
   }
   return out;
 }
-
-/// The count tag's tilt (-3 deg, at rest).
-const double _tilt = -0.05235987755982989;
 
 /// The card's head: the title, then a link or a count at the end.
 class _Head extends StatelessWidget {
@@ -123,446 +119,217 @@ class _Link extends StatelessWidget {
   }
 }
 
-/// A dashed rule between rows (StuHome: 1 px dashed, the kit line).
-class _DashedRule extends StatelessWidget {
-  const _DashedRule();
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-        size: const Size(double.infinity, AppBorder.hairline),
-        painter: _DashPainter(context.colors.kit.line),
-      );
-}
-
-class _DashPainter extends CustomPainter {
-  _DashPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = color
-      ..strokeWidth = AppBorder.hairline;
-    for (var x = 0.0; x < size.width; x += AppSpace.xs) {
-      canvas.drawLine(Offset(x, 0), Offset(x + AppSpace.xxs, 0), p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashPainter old) => old.color != color;
-}
-
-/// "Needs your attention" (see the file header). [count] is the badge number (every waiting thing, also those
-/// without a row); [onOpen] opens one row; [onOpenAll] opens the whole list (a count without rows).
-class StudentNeedsCard extends StatelessWidget {
-  const StudentNeedsCard({
-    super.key,
-    required this.items,
-    required this.count,
-    this.onOpen,
-    this.onOpenAll,
-    this.empty,
-    this.max = 3,
-  });
-
-  final List<StudentTodo> items;
-  final int count;
-  final ValueChanged<StudentTodo>? onOpen;
-  final VoidCallback? onOpenAll;
-
-  /// Drawn when nothing waits (the caught-up line).
-  final Widget? empty;
-  final int max;
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = items.take(max).toList();
-    final rest = count - shown.length;
-    return AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        _Head(
-          title: 'home_needs_you'.tr,
-          trailing: count <= 0
-              ? null
-              : Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: Transform.rotate(angle: _tilt, child: _Tag(label: appDigits('$count'), tone: context.colors.kit.warmTone)),
-                ),
-        ),
-        const SizedBox(height: StuHome.cardInnerGap),
-        if (count <= 0 && shown.isEmpty)
-          ?empty
-        else ...[
-          for (var i = 0; i < shown.length; i++) ...[
-            if (i > 0) const _DashedRule(),
-            _TodoRow(item: shown[i], onTap: onOpen == null ? null : () => onOpen!(shown[i])),
-          ],
-          // what has no row of its own (counted on the server, listed in the attention sheet)
-          if (rest > 0 && onOpenAll != null) ...[
-            if (shown.isNotEmpty) const _DashedRule(),
-            _TodoRow(
-              item: StudentTodo(
-                kind: 'other',
-                title: shown.isEmpty ? 'home_todo'.tr : 'sa_home_todo_more'.tr.replaceAll('{n}', appDigits('$rest')),
-              ),
-              verb: 'sa_home_todo_open'.tr,
-              onTap: onOpenAll,
-            ),
-          ],
-        ],
-      ]),
-    );
-  }
-}
-
-class _TodoRow extends StatelessWidget {
-  const _TodoRow({required this.item, this.onTap, this.verb});
-
-  final StudentTodo item;
-  final VoidCallback? onTap;
-  final String? verb;
-
-  @override
-  Widget build(BuildContext context) {
-    final kit = context.colors.kit;
-    final (String glyph, KitTone tone, String key) = switch (item.kind) {
-      'exam' => ('exam', kit.accent(AppAccent.grape), 'sa_home_todo_start'),
-      'task' => ('task', kit.warmTone, 'sa_home_todo_hand_in'),
-      'chat' => ('chat', kit.accent(AppAccent.pink), 'sa_home_todo_read'),
-      _ => ('exam', kit.accent(AppAccent.sky), 'sa_home_todo_open'),
-    };
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: StuHome.rowPadV),
-      child: Row(children: [
-        ExcludeSemantics(
-          child: Container(
-            width: StuHome.todoGlyph,
-            height: StuHome.todoGlyph,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(StuHome.todoGlyphRadius)),
-            child: KitLineIcon(glyph, size: StuHome.todoGlyphIcon, color: tone.ink),
-          ),
-        ),
-        const SizedBox(width: StuHome.rowGap),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(item.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: StuHomeType.todoTitle(context).copyWith(color: context.colors.textDark)),
-            if (item.subtitle != null)
-              Text(item.subtitle!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: StuHomeType.meta(context).copyWith(color: context.colors.textMedium)),
-          ]),
-        ),
-        if (onTap != null) ...[
-          const SizedBox(width: AppSpace.xs),
-          _VerbButton(label: verb ?? key.tr, onTap: onTap!),
-        ],
-      ]),
-    );
-  }
-}
-
-/// The row's one outlined verb (StuHome .k-verb): h 38, white, 1.5 line border, the area ink.
-class _VerbButton extends StatelessWidget {
-  const _VerbButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(StuHome.verbRadius),
-      side: BorderSide(color: c.kit.line, width: StuHome.ccBorder),
-    );
-    return Semantics(
-      button: true,
-      label: label,
-      child: Material(
-        color: c.cardBg,
-        shape: shape,
-        child: InkWell(
-          customBorder: shape,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: StuHome.verbH, minWidth: StuHome.verbMinW),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: StuHome.verbPadH),
-              child: Center(
-                widthFactor: 1,
-                child: ExcludeSemantics(
-                  child: Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: StuHomeType.verb(context).copyWith(color: AppAreaScope.of(context).ink)),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// "Today" (see the file header). [courseName] names an event's course (my courses), so a row reads "Mathematics"
-/// rather than a lesson's title; [now] is UTC.
-class StudentTodayCard extends StatelessWidget {
-  const StudentTodayCard({
-    super.key,
-    required this.events,
-    required this.now,
-    this.courseName,
-    this.freeLine,
-    this.onOpen,
-    this.onSchedule,
-  });
-
-  final List<CalEvent> events;
-  final DateTime now;
-  final String? Function(int courseId)? courseName;
-
-  /// A free day's one line ("No classes today · Next: …").
-  final String? freeLine;
-  final ValueChanged<CalEvent>? onOpen;
-  final VoidCallback? onSchedule;
-
-  @override
-  Widget build(BuildContext context) {
-    final day = events.where((e) => !e.declined).toList()..sort((a, b) => a.start.compareTo(b.start));
-    return _headCard(
-      context,
-      link: onSchedule != null,
-      head: _Head(
-        title: 'home_today'.tr,
-        trailing: onSchedule == null
-            ? null
-            : Align(alignment: AlignmentDirectional.centerEnd, child: _Link(label: 'my_schedule'.tr, onTap: onSchedule!)),
-      ),
-      body: [
-        if (day.isEmpty)
-          Text(freeLine ?? 'home_no_classes_today'.tr, style: AppType.meta(context))
-        else
-          for (var i = 0; i < day.length; i++) ...[
-            if (i > 0) const _DashedRule(),
-            _AgendaRow(
-              event: day[i],
-              now: now,
-              course: day[i].courseId == null ? null : courseName?.call(day[i].courseId!),
-              onTap: onOpen == null ? null : () => onOpen!(day[i]),
-            ),
-          ],
-      ],
-    );
-  }
-}
-
-class _AgendaRow extends StatelessWidget {
-  const _AgendaRow({required this.event, required this.now, this.course, this.onTap});
-
-  final CalEvent event;
-  final DateTime now;
-  final String? course;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final e = event;
-    final exam = e.source == 'exam';
-    final running = !e.start.isAfter(now) && e.end.isAfter(now);
-    final over = !e.end.isAfter(now);
-    final title = exam || course == null || course!.trim().isEmpty ? e.title : course!;
-    // the line under the title: who teaches (a timetable slot) or the lesson, then where (remote / in person)
-    final who = [e.title, e.subtitle ?? '']
-        .map((x) => x.trim())
-        .firstWhere((x) => x.isNotEmpty && x != title, orElse: () => '');
-    final sep = AppConfig.lang == 'ar' ? '، ' : ', ';
-    final where = switch (e.mode) {
-      'online' => 'sa_home_mode_online'.tr,
-      'offline' || 'in_person' => 'sa_home_mode_in_person'.tr,
-      _ => '',
-    };
-    final line = [
-      if (who.isNotEmpty) e.source == 'timetable' ? 'home_live_with'.tr.replaceAll('{name}', who) : who,
-      if (where.isNotEmpty) where,
-    ].join(sep);
-    final minutes = e.end.difference(e.start).inMinutes;
-    final second = !exam && minutes > 0
-        ? 'sa_home_minutes'.tr.replaceAll('{n}', appDigits('$minutes'))
-        : AppTime.toZone(e.start).hour >= 12
-            ? 'time_part_pm'.tr
-            : 'time_part_am'.tr;
-    final subject = c.kit.subject(courseSubjectKeyOf(course ?? e.title)).tone;
-    final Widget? tag = running && !exam
-        ? _Tag(label: 'sa_home_tag_live'.tr, tone: c.kit.live)
-        : exam
-            ? _Tag(label: 'sa_home_tag_exam'.tr, tone: c.kit.accent(AppAccent.sun))
-            : over
-                ? _Tag(label: 'sa_home_tag_done'.tr, tone: c.kit.accent(AppAccent.sky))
-                : null;
-    final row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: StuHome.rowPadV),
-      child: IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // the time over its length (a class) or the day-part word (an exam closing)
-          SizedBox(
-            width: StuHome.agendaTimeW,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(AppTime.clockOf(e.start),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: StuHomeType.agendaTime(context).copyWith(color: c.textDark)),
-              if (second.isNotEmpty)
-                Text(second,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: StuHomeType.agendaLen(context).copyWith(color: c.textMedium)),
-            ]),
-          ),
-          const SizedBox(width: StuHome.rowGap),
-          Container(
-            width: StuHome.agendaBarW,
-            decoration: BoxDecoration(color: subject.color, borderRadius: BorderRadius.circular(StuHome.agendaBarRadius)),
-          ),
-          const SizedBox(width: StuHome.rowGap),
-          Expanded(
-            flex: 5,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: StuHomeType.agendaTitle(context).copyWith(color: c.textDark)),
-              if (line.isNotEmpty)
-                Text(line,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: StuHomeType.agendaSub(context).copyWith(color: c.textMedium)),
-            ]),
-          ),
-          if (tag != null) ...[const SizedBox(width: AppSpace.xs), Flexible(flex: 2, child: Center(child: tag))],
-        ]),
-      ),
-    );
-    if (onTap == null) return row;
-    return Semantics(
-      button: true,
-      child: InkWell(borderRadius: BorderRadius.circular(AppRadius.control), onTap: onTap, child: row),
-    );
-  }
-}
-
-/// A row's small tag (StuHome .k-tag): the tone's tint and ink, the word only (it is never the colour alone).
-class _Tag extends StatelessWidget {
-  const _Tag({required this.label, required this.tone});
-
-  final String label;
-  final KitTone tone;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        height: StuHome.tagH,
-        constraints: const BoxConstraints(minWidth: StuHome.tagH),
-        padding: const EdgeInsets.symmetric(horizontal: StuHome.tagPadH),
-        decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(StuHome.tagRadius)),
-        child: Center(
-            widthFactor: 1,
-            child: Text(label,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: tone.ink))),
-      );
-}
-
 /// One book on the student home's shelf (plain values).
 class StudentShelfBook {
-  const StudentShelfBook({required this.title, required this.onOpen, this.percent = 0});
+  const StudentShelfBook({
+    required this.title,
+    required this.onOpen,
+    this.percent = 0,
+    this.course = false,
+    this.suggested = false,
+    this.saved = false,
+    this.subject = false,
+    this.foot,
+    this.footIcon,
+    this.footLabel,
+    this.ribbon,
+    this.kindAtFoot = false,
+    this.kindLabel,
+    this.imageUrl,
+  });
 
   final String title;
 
-  /// Progress 0..100 (0 when unknown): the bar on the spine, drawn only above 0.
+  /// The teacher's shelf: the kind band moves to the spine's foot (in place of the gilt lines) and the head carries
+  /// only a status. The student's shelf keeps the kind at the head, because its foot holds the progress.
+  final bool kindAtFoot;
+
+  /// The word on the kind band in place of "Course" / "Subject" / "Book" (e.g. "Live course"); null = the default.
+  final String? kindLabel;
+
+  /// A cover picture, drawn only by the grand cabinet's face-out covers; null = the subject's colour.
+  final String? imageUrl;
+
+  /// A short figure at the spine's foot in place of the progress (the teacher's shelf: students, sales), with
+  /// [footIcon] above it; [footLabel] is what a screen reader says for it (the figure in words). Null = progress.
+  final String? foot;
+  final IconData? footIcon;
+  final String? footLabel;
+
+  /// The slanted band across the spine's head with this word ("Draft"); null = none ([suggested] draws its own).
+  final String? ribbon;
+
+  /// Progress 0..100. A course always shows its bar and figure; a store book shows the bar only above 0.
   final int percent;
+
+  /// A course I am enrolled in (top shelf) rather than a store book (bottom shelf).
+  final bool course;
+
+  /// Not mine yet: the "Suggested" ribbon across the top of the spine.
+  final bool suggested;
+
+  /// Saved to "My library" without owning or attending it (home v2): a bookmark hangs from the spine's head, and a
+  /// saved course shows no progress (it has none).
+  final bool saved;
+
+  /// A study subject (a course with `program_kind = 'subject'`): the head band says "Subject".
+  final bool subject;
   final VoidCallback onOpen;
 }
 
-/// How [count] books stand on the two shelves of a case that holds [perShelf] a shelf (pure, the rule of the shelf):
-///   * 1 - 3 books stand together on the top shelf (a few books split in two read as a half-empty case); the bottom
-///     shelf then holds the "add a book" slot that leads to the store;
-///   * up to two full shelves: the top shelf takes the odd one, both rows start at the start edge;
-///   * more than fit: both shelves full, the last place of the bottom shelf is a "+N" spine for the rest.
-/// Every row with books is closed by a wooden bookend with its last book leaning on it.
-({int top, int bottom, int more}) studentShelfPlan(int count, int perShelf) {
-  final cap = perShelf < 1 ? 1 : perShelf;
-  if (count <= 0) return (top: 0, bottom: 0, more: 0);
-  if (count <= 3 && count <= cap) return (top: count, bottom: 0, more: 0);
-  if (count <= 2 * cap) {
-    final top = (count + 1) ~/ 2;
-    return (top: top, bottom: count - top, more: 0);
-  }
-  return (top: cap, bottom: cap - 1, more: count - (2 * cap - 1));
+/// The word on a spine's head band: "Course" or "Book".
+String studentShelfKind(StudentShelfBook b) => b.kindLabel ?? (b.course ? (b.subject ? 'hv2_kind_subject' : 'hv2_kind_course') : 'hv2_kind_book').tr;
+
+/// How many shelves a case of [count] books needs when [fit] stand on one: never fewer than [min], as many as it
+/// takes above that. Pure.
+int studentShelfRows(int count, int fit, {int min = 2}) {
+  final need = count <= 0 ? 0 : ((count - 1) ~/ (fit < 1 ? 1 : fit)) + 1;
+  return need < min ? min : need;
 }
 
-/// "My library" (see the file header): the books as spines in a two-shelf bookcase; [onStore] opens the store.
-class StudentShelfCard extends StatelessWidget {
-  const StudentShelfCard({super.key, required this.books, this.onStore, this.onAll});
+/// How many spines stand on a shelf [width] wide (the inside of the case) once the slots at its end took their
+/// place: [slots] places as wide as a spine (the "add" slot, the game). Pure; at least one.
+int studentShelfFit(double width, {required double spine, required double gap, int slots = 0}) {
+  final left = width - slots * (spine + gap);
+  return ((left + gap) / (spine + gap)).floor().clamp(1, 99);
+}
 
-  final List<StudentShelfBook> books;
+/// How high the wave lifts book [index] at [t] (0..1 of one period): 0..1, each book [StuHome.waveLag] of a period
+/// behind the one before it. Pure.
+double studentShelfWave(double t, int index) {
+  final x = (t - index * StuHome.waveLag) * 6.283185307179586;
+  return .5 - .5 * _sine(x + 1.5707963267948966);
+}
+
+/// "My library" (see the file header): a whole bookcase, never a shelf alone. The top shelf holds my courses (the
+/// name and the progress on the spine), the bottom shelf my store books; each shelf ends with a game, the top one
+/// has an empty dashed place after its last course ("Add a course" → the suggested courses). What does not fit is
+/// behind "Show all" on the base board. On a phone the spines rise and fall one after the other like a slow wave
+/// until the first tap; with a pointer a spine lifts under it. Reduce motion: neither.
+class StudentShelfCard extends StatefulWidget {
+  const StudentShelfCard({
+    super.key,
+    required this.books,
+    this.courses = const [],
+    this.total,
+    this.onStore,
+    this.onAll,
+    this.onAdd,
+    this.onGame,
+    this.storeLabel,
+    this.addLabel,
+    this.addHint,
+    this.legend,
+    this.emptyLine,
+  });
+
+  /// The words of the head's link, the add slot, the legend under the case and the empty case; null = the
+  /// student's (the teacher's shelf names its own).
+  final String? storeLabel, addLabel, addHint, emptyLine;
+  final List<String>? legend;
+
+  /// The store books (bottom shelf) and the courses (top shelf).
+  final List<StudentShelfBook> books, courses;
+
+  /// How many things the library holds in all (the figure on "Show all"); the two lists' length when not given.
+  final int? total;
   final VoidCallback? onStore;
 
-  /// "All my library" (the "+N" spine; the store when not given).
+  /// "Show all" (the whole library, both kinds).
   final VoidCallback? onAll;
+
+  /// The empty place after the last course: the courses suggested to add.
+  final VoidCallback? onAdd;
+
+  /// The game at the end of each shelf.
+  final VoidCallback? onGame;
+
+  @override
+  State<StudentShelfCard> createState() => _StudentShelfCardState();
+}
+
+class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerProviderStateMixin {
+  late final AnimationController _wave = AnimationController(vsync: this, duration: StuHome.wavePeriod);
+  bool _stopped = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AppFonts.ensureSpine().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _wave.dispose();
+    super.dispose();
+  }
+
+  void _stop() {
+    if (_stopped) return;
+    setState(() => _stopped = true);
+  }
 
   @override
   Widget build(BuildContext context) {
     final wood = context.colors.kit.wood;
+    final books = widget.books, courses = widget.courses;
+    final empty = books.isEmpty && courses.isEmpty;
     return _headCard(
       context,
-      link: onStore != null,
+      link: widget.onStore != null,
       head: _Head(
         title: 'sd_h_library'.tr,
-        trailing: onStore == null
+        trailing: widget.onStore == null
             ? null
-            : Align(alignment: AlignmentDirectional.centerEnd, child: _Link(label: 'sa_home_store'.tr, onTap: onStore!)),
+            : Align(alignment: AlignmentDirectional.centerEnd, child: _Link(label: widget.storeLabel ?? 'sa_home_store'.tr, onTap: widget.onStore!)),
       ),
       body: [
         LayoutBuilder(builder: (context, box) {
           final phone = box.maxWidth < StudentContinueGrid.min;
+          // the wave is the phone's; it rests under Reduce motion, behind another page and after the first tap
+          syncMotionLoop(context, _wave, rest: 0, granted: phone && !_stopped && !empty);
           final g = _CaseGeom(phone: phone);
-          final lean = g.endH * _leanTan;
-          // the case spans the card; a shelf holds what fits before its bookend
-          final usable = box.maxWidth - 2 * g.side - 2 * g.innerPad - g.endW - lean;
-          final perShelf = ((usable + g.gap) / (g.spine + g.gap)).floor().clamp(1, 99);
-          final plan = studentShelfPlan(books.length, perShelf);
-          final more = onAll ?? onStore;
+          final inner = box.maxWidth - 2 * g.side - 2 * g.innerPad;
           double spineH(int k) => (StuHome.spineHeights[k % StuHome.spineHeights.length] / _tallest) * (g.rowH - g.headroom);
+          final total = widget.total ?? (books.length + courses.length);
           Widget shelfRow(int r) {
-            final from = r == 0 ? 0 : plan.top;
-            final n = r == 0 ? plan.top : plan.bottom;
-            final items = <Widget>[
-              for (var i = 0; i < n; i++)
-                _Spine(book: books[from + i], width: g.spine, height: spineH(from + i), small: phone),
-              if (r == 1 && plan.more > 0)
-                _MoreSpine(count: plan.more, width: g.spine, height: spineH(from + n), small: phone, onTap: more),
-            ];
+            final list = r == 0 ? courses : books;
+            final add = r == 0 && widget.onAdd != null;
+            final game = widget.onGame != null;
+            final browse = !add && list.isEmpty && r == 1 && widget.onStore != null;
+            final fit = studentShelfFit(inner,
+                spine: g.spine, gap: g.gap, slots: (add || browse ? 1 : 0) + (game ? 1 : 0)); 
+            final n = list.length < fit ? list.length : fit;
             return SizedBox(
               height: g.rowH + g.plank,
               child: Padding(
-                padding: EdgeInsets.only(bottom: g.plank, left: g.innerPad, right: g.innerPad),
+                padding: EdgeInsetsDirectional.only(bottom: g.plank, start: g.innerPad - g.gap, end: g.innerPad),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  if (items.isEmpty) ...[
-                    if (r == 1 && onStore != null) _AddSlot(width: g.spine, height: spineH(4), onTap: onStore!),
-                  ] else ...[
-                    for (var i = 0; i < items.length; i++) ...[
-                      if (i > 0) SizedBox(width: g.gap),
-                      if (i == items.length - 1) _Leaning(child: items[i]) else items[i],
-                    ],
-                    SizedBox(width: lean),
-                    _Bookend(width: g.endW, height: g.endH, wood: wood),
-                  ],
+                  for (var i = 0; i < n; i++)
+                    _Spine(
+                      book: list[i],
+                      gap: g.gap,
+                      width: g.spine,
+                      height: spineH(r * 3 + i),
+                      small: phone,
+                      wave: _wave,
+                      index: r * 2 + i,
+                      onTouch: _stop,
+                    ),
+                  if (add)
+                    _AddSlot(
+                        gap: g.gap,
+                        width: g.spine,
+                        height: spineH(7),
+                        onTap: widget.onAdd!,
+                        label: widget.addLabel ?? 'hv2_add_course'.tr,
+                        hint: widget.addHint ?? 'hv2_add_course_hint'.tr)
+                  else if (n == 0 && r == 1 && widget.onStore != null)
+                    _AddSlot(gap: g.gap, width: g.spine, height: spineH(4), onTap: widget.onStore!, hint: 'sa_home_shelf_browse'.tr),
+                  const Spacer(),
+                  if (game) _GameSlot(width: g.spine, onTap: widget.onGame!),
                 ]),
               ),
             );
@@ -572,49 +339,255 @@ class StudentShelfCard extends StatelessWidget {
             painter: _BookcasePainter(g: g, wood: wood),
             child: Padding(
               padding: EdgeInsets.fromLTRB(g.side, g.top, g.side, g.leg + g.ground),
-              // no book yet: the empty case says so and leads to the store (StuHome always shows the shelf)
-              child: books.isEmpty
-                  ? SizedBox(
-                      height: 2 * (g.rowH + g.plank),
-                      child: Center(
-                        child: Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: AppSpace.sm,
-                          runSpacing: AppSpace.xs,
-                          children: [
-                            Text('sa_home_shelf_empty'.tr,
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppType.body(context).copyWith(color: wood.dark)),
-                            if (onStore != null)
-                              AppButton.secondary(
-                                key: const ValueKey('home.library.browse'),
-                                label: 'sa_home_shelf_browse'.tr,
-                                icon: Icons.storefront_rounded,
-                                size: AppButtonSize.sm,
-                                onPressed: onStore,
-                              ),
-                          ],
-                        ),
+              // nothing yet: the empty case says so and leads to the store (the home always shows the whole case)
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (empty)
+                  SizedBox(
+                    height: 2 * (g.rowH + g.plank),
+                    child: Center(
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpace.sm,
+                        runSpacing: AppSpace.xs,
+                        children: [
+                          Text(widget.emptyLine ?? 'sa_home_shelf_empty'.tr,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppType.body(context).copyWith(color: wood.dark)),
+                          if (widget.onStore != null)
+                            AppButton.secondary(
+                              key: const ValueKey('home.library.browse'),
+                              label: 'sa_home_shelf_browse'.tr,
+                              icon: Icons.storefront_rounded,
+                              size: AppButtonSize.sm,
+                              onPressed: widget.onStore,
+                            ),
+                        ],
                       ),
-                    )
-                  : Column(mainAxisSize: MainAxisSize.min, children: [shelfRow(0), shelfRow(1)]),
+                    ),
+                  )
+                else ...[
+                  shelfRow(0),
+                  shelfRow(1),
+                ],
+                SizedBox(
+                  height: g.base,
+                  child: widget.onAll == null || empty
+                      ? null
+                      : Center(child: _ShowAll(count: total, wood: wood, onTap: widget.onAll!)),
+                ),
+              ]),
             ),
           );
         }),
+        if (!empty) ...[
+          const SizedBox(height: AppSpace.xs),
+          Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.hair, children: [
+            for (final line in widget.legend ?? ['hv2_shelf_courses'.tr, 'hv2_shelf_books'.tr])
+              Text(line, style: StuHomeType.meta(context).copyWith(color: context.colors.textMedium)),
+          ]),
+        ],
       ],
     );
   }
 }
 
+/// "Show all" on the case's base board: a small round brass knob with a keyhole, the count beside it; the target
+/// around it is a full 48. It opens the cabinet (the whole library).
+class _ShowAll extends StatelessWidget {
+  const _ShowAll({required this.count, required this.wood, required this.onTap});
+
+  final int count;
+  final _Wood wood;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    // the count in brackets: a middle dot next to Arabic-Indic digits reads as a zero
+    final label = '${'hv2_show_all'.tr} (${appDigits('$count')})';
+    const d = StuHome.caseKnob;
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: label,
+        child: InkWell(
+          key: const ValueKey('home.library.all'),
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min, minWidth: AppTouch.min),
+            child: ExcludeSemantics(
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const SizedBox(width: AppSpace.xs),
+                Container(
+                  width: d,
+                  height: d,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    // brass lit from the top start: a bright spot, the metal, a dark rim
+                    gradient: RadialGradient(
+                      center: const Alignment(-.35, -.45),
+                      radius: .95,
+                      colors: [wood.a, wood.light, Color.lerp(wood.light, wood.dark, .55)!],
+                      stops: const [0, .45, 1],
+                    ),
+                    border: Border.all(color: wood.dark.withValues(alpha: .65)),
+                    boxShadow: [
+                      BoxShadow(color: wood.dark.withValues(alpha: .55), offset: const Offset(0, 2), blurRadius: 3),
+                    ],
+                  ),
+                  child: Icon(Icons.key_rounded, size: AppIconSize.sm, color: wood.dark),
+                ),
+                const SizedBox(width: AppSpace.xxs),
+                Text(appDigits('$count'), maxLines: 1, style: StuHomeType.slotLabel(context).copyWith(color: wood.a)),
+                const SizedBox(width: AppSpace.xs),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The game at the end of a shelf: an ornament standing on the plank, a game pad on a small turned stand (drawn,
+/// shaded from the top, with its shadow on the wood). The target is a full 48 wide.
+class _GameSlot extends StatelessWidget {
+  const _GameSlot({required this.width, required this.onTap});
+
+  final double width;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final wood = c.kit.wood;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        label: 'hv2_game_hint'.tr,
+        child: Tooltip(
+          message: 'hv2_game_hint'.tr,
+          excludeFromSemantics: true,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: const ValueKey('home.library.game'),
+              borderRadius: BorderRadius.circular(StuHome.gameSlotRadius),
+              onTap: onTap,
+              child: SizedBox(
+                width: width < StuHome.gameOrnamentW ? StuHome.gameOrnamentW : width,
+                height: StuHome.gameOrnamentH,
+                child: ExcludeSemantics(
+                  child: CustomPaint(
+                    painter: _GameOrnamentPainter(
+                      body: c.kit.hot,
+                      deep: Color.alphaBlend(c.textDark.withValues(alpha: .34), c.kit.hot),
+                      light: Color.alphaBlend(c.cardBg.withValues(alpha: .40), c.kit.hot),
+                      ink: c.kit.hotFg,
+                      stand: Color.lerp(wood.dark, wood.edge, .3)!,
+                      standLight: wood.light,
+                      shadow: wood.dark.withValues(alpha: .40),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GameOrnamentPainter extends CustomPainter {
+  _GameOrnamentPainter({
+    required this.body,
+    required this.deep,
+    required this.light,
+    required this.ink,
+    required this.stand,
+    required this.standLight,
+    required this.shadow,
+  });
+
+  final Color body, deep, light, ink, stand, standLight, shadow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height, cx = w / 2;
+    final fill = Paint()..isAntiAlias = true;
+    // the shadow on the plank
+    canvas.drawOval(
+        Rect.fromCenter(center: Offset(cx, h - 1.5), width: w * .62, height: 5),
+        Paint()
+          ..color = shadow
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5));
+    // the stand: a foot, a turned stem, a small cup under the pad
+    final wood = Paint()
+      ..isAntiAlias = true
+      ..shader = LinearGradient(colors: [standLight, stand, stand]).createShader(Rect.fromLTWH(cx - w * .24, 0, w * .48, h));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(cx - w * .24, h - 7, cx + w * .24, h - 1.5), const Radius.circular(2.5)), wood);
+    canvas.drawPath(
+        Path()
+          ..moveTo(cx - w * .13, h - 7)
+          ..quadraticBezierTo(cx - w * .03, h - 13, cx - w * .055, h - 21)
+          ..lineTo(cx + w * .055, h - 21)
+          ..quadraticBezierTo(cx + w * .03, h - 13, cx + w * .13, h - 7)
+          ..close(),
+        wood);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(cx - w * .15, h - 24, cx + w * .15, h - 20), const Radius.circular(2)), wood);
+    // the pad: a rounded body with two grips, tilted a little as an ornament is
+    canvas.save();
+    canvas.translate(cx, h - 37);
+    canvas.rotate(-.10);
+    final pw = w * .96, ph = h * .40;
+    final pad = Path()
+      ..moveTo(-pw * .30, -ph * .50)
+      ..lineTo(pw * .30, -ph * .50)
+      ..cubicTo(pw * .50, -ph * .50, pw * .56, ph * .20, pw * .48, ph * .52)
+      ..cubicTo(pw * .42, ph * .70, pw * .30, ph * .56, pw * .20, ph * .22)
+      ..lineTo(-pw * .20, ph * .22)
+      ..cubicTo(-pw * .30, ph * .56, -pw * .42, ph * .70, -pw * .48, ph * .52)
+      ..cubicTo(-pw * .56, ph * .20, -pw * .50, -ph * .50, -pw * .30, -ph * .50)
+      ..close();
+    canvas.drawPath(pad.shift(const Offset(0, 2)), fill..color = deep);
+    canvas.drawPath(
+        pad,
+        Paint()
+          ..isAntiAlias = true
+          ..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [light, body, deep], stops: const [0, .5, 1])
+              .createShader(Rect.fromLTWH(-pw / 2, -ph / 2, pw, ph * 1.2)));
+    // the cross on one side, two buttons on the other
+    final k = ph * .13;
+    final cross = Offset(-pw * .25, -ph * .10);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: cross, width: k * 3.2, height: k * 1.1), Radius.circular(k * .3)), fill..color = ink);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: cross, width: k * 1.1, height: k * 3.2), Radius.circular(k * .3)), fill..color = ink);
+    canvas.drawCircle(Offset(pw * .20, -ph * .02), k * .8, fill..color = ink);
+    canvas.drawCircle(Offset(pw * .32, -ph * .22), k * .8, fill..color = ink);
+    // the light along the top edge
+    canvas.drawLine(
+        Offset(-pw * .26, -ph * .40),
+        Offset(pw * .10, -ph * .40),
+        Paint()
+          ..isAntiAlias = true
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 1.6
+          ..color = light.withValues(alpha: .9));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_GameOrnamentPainter old) => old.body != body || old.stand != stand || old.ink != ink || old.shadow != shadow;
+}
+
 /// The tallest spine of the design's rhythm (the scale of the bookcase rows).
 const double _tallest = 124;
-
-/// The last book of a row leans 7 degrees on its bookend (tan 7 deg: the gap that lets its top touch the bookend).
-const double _leanAngle = 0.12217304763960307;
-const double _leanTan = 0.1227845609029046;
 
 /// The design's spine shadow (0 3 6, brown 18 %) and the contact shadow on the plank (0 2 3, brown 25 %).
 const Color _bookShadow = Color(0x2E28190A);
@@ -628,16 +601,46 @@ class _CaseGeom {
         plank = phone ? 9 : 13,
         leg = phone ? 16 : 24,
         ground = phone ? 6 : 8,
-        rowH = phone ? 88 : 110,
-        headroom = phone ? 6 : 8,
-        innerPad = phone ? 6 : 12,
+        rowH = phone ? StuHome.caseRowPhone : StuHome.caseRowWide,
+        headroom = phone ? StuHome.caseHeadroomPhone : StuHome.caseHeadroomWide,
+        base = phone ? StuHome.caseBasePhone : StuHome.caseBaseWide,
+        innerPad = phone ? 8 : 12,
         endW = phone ? 9 : 13,
         endH = phone ? 38 : 52,
         spine = phone ? StuHome.spineWPhone : StuHome.spineW,
         gap = phone ? StuHome.shelfGapPhone : StuHome.shelfGapWide;
 
+  /// The grand cabinet's measures: [spine] is the cover's width (see [studentGrandFit]), the row is the cover's
+  /// height over the headroom.
+  _CaseGeom.grand({required this.phone, required double cover})
+      : side = phone ? StuHome.grandSidePhone : StuHome.grandSide,
+        top = phone ? StuHome.grandSidePhone : StuHome.grandSide,
+        plank = phone ? StuHome.grandPlankPhone : StuHome.grandPlank,
+        leg = phone ? 16 : 24,
+        ground = phone ? 6 : 8,
+        headroom = phone ? StuHome.grandHeadroomPhone : StuHome.grandHeadroom,
+        rowH = cover / StuHome.grandCoverAspect + (phone ? StuHome.grandHeadroomPhone : StuHome.grandHeadroom),
+        base = phone ? StuHome.caseBasePhone : StuHome.caseBaseWide,
+        innerPad = grandInnerPad(phone),
+        endW = phone ? 9 : 13,
+        endH = phone ? 38 : 52,
+        spine = cover,
+        gap = grandGap(phone);
+
+  static double grandSide(bool phone) => phone ? StuHome.grandSidePhone : StuHome.grandSide;
+  static double grandInnerPad(bool phone) => phone ? StuHome.grandInnerPadPhone : StuHome.grandInnerPad;
+  static double grandGap(bool phone) => phone ? StuHome.grandGapPhone : StuHome.grandGap;
+
   final bool phone;
-  final double side, top, plank, leg, ground, rowH, headroom, innerPad, endW, endH, spine, gap;
+  final double side, top, plank, leg, ground, rowH, headroom, base, innerPad, endW, endH, spine, gap;
+}
+
+/// The grand cabinet's shelf: as many covers as stand at [min] wide on a shelf [inner] wide, stretched so the
+/// shelf never ends in a ragged gap, never past [max]. Pure.
+({int fit, double width}) studentGrandFit(double inner, {required double min, required double max, required double gap}) {
+  final fit = studentShelfFit(inner, spine: min, gap: gap);
+  final w = (inner - (fit - 1) * gap) / fit;
+  return (fit: fit, width: w > max ? max : w);
 }
 
 typedef _Wood = ({Color a, Color b, Color edge, Color light, Color dark});
@@ -691,10 +694,13 @@ void _woodGrain(Canvas c, Rect r, int seed, _Wood wood, {bool vertical = false})
 /// with the books' shadow on them, and a burnt-brown frame with straight, crisp edges and the same wood grain inside
 /// every board.
 class _BookcasePainter extends CustomPainter {
-  _BookcasePainter({required this.g, required this.wood});
+  _BookcasePainter({required this.g, required this.wood, this.rows = 2});
 
   final _CaseGeom g;
   final _Wood wood;
+
+  /// How many shelves the case holds (the home's is two; the cabinet's grows with the library).
+  final int rows;
 
   void _board(Canvas c, Rect r, int seed, Color base, {bool vertical = false}) {
     final shade = Color.lerp(base, wood.dark, .1 * _hash(seed, 77))!;
@@ -758,7 +764,7 @@ class _BookcasePainter extends CustomPainter {
     }
 
     // the back: warm beige, faint vertical boards
-    final back = Rect.fromLTRB(g.side, g.top, w - g.side, body);
+    final back = Rect.fromLTRB(g.side, g.top, w - g.side, body - g.base);
     c.drawRect(
         back,
         Paint()
@@ -775,16 +781,17 @@ class _BookcasePainter extends CustomPainter {
     _fade(c, Rect.fromLTWH(back.left, back.top, back.width, 16), Alignment.topCenter, Alignment.bottomCenter, .28);
 
     // the planks: the books' soft shadow on the back just above each, the plank, and its drop shadow below
-    for (var r = 0; r < 2; r++) {
+    for (var r = 0; r < rows; r++) {
       final y = g.top + (r + 1) * (g.rowH + g.plank) - g.plank;
       _fade(c, Rect.fromLTWH(g.side, y - 9, innerW, 9), Alignment.bottomCenter, Alignment.topCenter, .2);
       _board(c, Rect.fromLTWH(g.side, y, innerW, g.plank), 11 + r * 7, plankBase);
-      if (r == 0) _fade(c, Rect.fromLTWH(g.side, y + g.plank, innerW, 8), Alignment.topCenter, Alignment.bottomCenter, .3);
+      if (r < rows - 1) _fade(c, Rect.fromLTWH(g.side, y + g.plank, innerW, 8), Alignment.topCenter, Alignment.bottomCenter, .3);
     }
 
     // the frame: top, bottom, both sides (the sides run over the ends of the boards)
     _board(c, Rect.fromLTWH(0, 0, w, g.top), 1, frame);
-    _board(c, Rect.fromLTWH(0, body - g.plank, w, g.plank + 2), 2, frame);
+    // the base board carries "Show all": the bottom plank and the board under it are one piece of the frame
+    _board(c, Rect.fromLTWH(0, body - g.base - g.plank, w, g.base + g.plank), 2, frame);
     _board(c, Rect.fromLTWH(0, 0, g.side, body), 3, frame, vertical: true);
     _board(c, Rect.fromLTWH(w - g.side, 0, g.side, body), 4, frame, vertical: true);
     // one crisp outline on pixel centres
@@ -797,7 +804,7 @@ class _BookcasePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BookcasePainter old) => old.g.phone != g.phone || old.wood != wood;
+  bool shouldRepaint(_BookcasePainter old) => old.g.phone != g.phone || old.wood != wood || old.rows != rows;
 }
 
 /// The width under which the home's cards take their phone shapes (rows, short shelf).
@@ -805,90 +812,130 @@ abstract final class StudentContinueGrid {
   static const double min = 560;
 }
 
-/// The last book of a row: tilted 7 degrees toward the end, on its bottom end corner, resting on the bookend.
-class _Leaning extends StatelessWidget {
-  const _Leaning({required this.child});
+/// One place on a shelf: the [gap] before a spine belongs to it, so the touch target is wider than the spine. The
+/// ink stays on the spine; both read as one button.
+class _ShelfSlot extends StatelessWidget {
+  const _ShelfSlot({required this.gap, required this.onTap, required this.child});
 
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Transform.rotate(
-      angle: rtl ? -_leanAngle : _leanAngle,
-      alignment: AlignmentDirectional.bottomEnd,
-      child: child,
-    );
-  }
-}
-
-/// A wooden bookend closing a row: a grained block with a lit top, standing in its own contact shadow.
-class _Bookend extends StatelessWidget {
-  const _Bookend({required this.width, required this.height, required this.wood});
-
-  final double width, height;
-  final _Wood wood;
-
-  @override
-  Widget build(BuildContext context) =>
-      ExcludeSemantics(child: CustomPaint(size: Size(width, height), painter: _BookendPainter(wood, Directionality.of(context))));
-}
-
-class _BookendPainter extends CustomPainter {
-  _BookendPainter(this.wood, this.dir);
-
-  final _Wood wood;
-  final TextDirection dir;
-
-  @override
-  void paint(Canvas c, Size size) {
-    final r = Offset.zero & size;
-    // a bookend's quarter-round top, the curve on the side away from the books
-    final rtl = TextDirection.rtl == dir;
-    final round = Radius.circular(size.width * .8);
-    final shape = RRect.fromRectAndCorners(r,
-        topLeft: rtl ? round : const Radius.circular(2), topRight: rtl ? const Radius.circular(2) : round);
-    c.drawRRect(
-        shape.shift(const Offset(0, 2)),
-        Paint()
-          ..color = _bookContact
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5));
-    final base = Color.lerp(wood.dark, wood.edge, .4)!;
-    c.drawRRect(
-        shape,
-        Paint()
-          ..shader = LinearGradient(colors: [Color.lerp(base, wood.light, .2)!, base, Color.lerp(base, wood.dark, .3)!])
-              .createShader(r));
-    c.save();
-    c.clipRRect(shape);
-    _woodGrain(c, r.deflate(1), 41, wood, vertical: true);
-    c.drawRect(Rect.fromLTWH(0, 0, size.width, 2), Paint()..color = wood.light.withValues(alpha: .45));
-    c.restore();
-  }
-
-  @override
-  bool shouldRepaint(_BookendPainter old) => old.wood != wood || old.dir != dir;
-}
-
-/// The spine's shared dress: the design's shadow plus the contact shadow on the plank, the 3 px strip on the
-/// physical right (CSS inset -3px 0, the same in both directions) and a 2 px lighter cap.
-class _SpineShell extends StatelessWidget {
-  const _SpineShell({required this.fill, required this.width, required this.height, required this.onTap, required this.child});
-
-  final Color fill;
-  final double width, height;
+  final double gap;
   final VoidCallback? onTap;
   final Widget child;
 
   @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: onTap,
+        child: Padding(padding: EdgeInsetsDirectional.only(start: gap), child: child),
+      );
+}
+
+/// What a screen reader says for a book on a shelf (a spine or a face-out cover: the same words).
+String _shelfBookLabel(StudentShelfBook book) => [
+      book.title,
+      studentShelfKind(book),
+      if (book.suggested) 'hv2_suggested'.tr,
+      ?book.ribbon,
+      if (book.saved) 'hv2_saved'.tr,
+      if (book.foot != null)
+        book.footLabel ?? book.foot!
+      else if (book.course && !book.saved)
+        '${appDigits('${book.percent}')}% ${'hv2_done_percent'.tr}',
+    ].join(', ');
+
+/// One spine (home v2): the subject's colour with a bound book's side shading, two gilt lines at the head, the
+/// title in the display face turned along the spine (fitted: one line, two for a long name, never cut), and at the
+/// foot the progress, a horizontal bar under its figure. It rides the shelf's wave ([wave], phone) and lifts under a
+/// pointer; a tap stops the wave ([onTouch]) and opens the book.
+class _Spine extends StatefulWidget {
+  const _Spine({
+    required this.book,
+    required this.gap,
+    required this.width,
+    required this.height,
+    required this.small,
+    required this.wave,
+    required this.index,
+    required this.onTouch,
+  });
+
+  final StudentShelfBook book;
+  final double gap, width, height;
+  final bool small;
+  final Animation<double> wave;
+  final int index;
+  final VoidCallback onTouch;
+
+  @override
+  State<_Spine> createState() => _SpineState();
+}
+
+class _SpineState extends State<_Spine> {
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final book = widget.book;
+    final s = c.kit.subject(courseToneKeyOf(courseSubjectKeyOf(book.title), seed: book.title));
+    final fill = s.tone.color;
+    // the design's ink where it reads on the colour (AA), the best reading one where it does not (white on mint)
+    final ink = passesContrast(s.fg, [fill]) ? s.fg : appInkOnFill(context, fill);
+    final gilt = Color.lerp(c.kit.wood.light, ink, .25)!;
     final radius = StuHome.spineRadius;
-    return DecoratedBox(
+    final motion = AppMotion.of(context);
+    final foot = book.foot;
+    final bar = foot == null && ((book.course && !book.saved) || book.percent > 0);
+    void tap() {
+      widget.onTouch();
+      book.onOpen();
+    }
+
+    Widget band() => Container(
+          key: const ValueKey('home.shelf.gilt'),
+          height: StuHome.spineBand,
+          decoration: BoxDecoration(
+            border: Border.symmetric(horizontal: BorderSide(color: gilt.withValues(alpha: .85), width: StuHome.spineBandLine)),
+          ),
+        );
+    // the kind across the head, the spine's whole width: "Course" on the accent, "Book" on paper
+    final kindFill = book.course ? c.accent2 : c.kit.wood.a;
+    final kindInk = book.course ? appInkOnFill(context, c.accent2) : c.kit.wood.dark;
+    Widget kind() => Container(
+          height: StuHome.spineTypeBand,
+          width: double.infinity,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.hair),
+          decoration: BoxDecoration(
+            color: kindFill,
+            boxShadow: [BoxShadow(color: c.textDark.withValues(alpha: .28), offset: const Offset(0, 1), blurRadius: 1.5)],
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(studentShelfKind(book), maxLines: 1, style: StuHomeType.ribbon(context).copyWith(color: kindInk)),
+          ),
+        );
+    // a status (draft · in review · hidden) is its own band ABOVE the kind, in a dark ink so it never reads as the
+    // accent kind band or the slanted "Suggested" ribbon
+    final status = book.suggested ? null : book.ribbon;
+    final statusFill = c.textDark;
+    Widget statusBand() => Container(
+          height: StuHome.spineTypeBand,
+          width: double.infinity,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.hair),
+          color: statusFill,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(status!, maxLines: 1, style: StuHomeType.ribbon(context).copyWith(color: appInkOnFill(context, statusFill))),
+          ),
+        );
+    final body = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: const [
-          BoxShadow(color: _bookShadow, offset: Offset(0, 3), blurRadius: 6),
-          BoxShadow(color: _bookContact, offset: Offset(0, 2), blurRadius: 3),
+        boxShadow: [
+          BoxShadow(color: _bookShadow, offset: Offset(0, _hover ? 10 : 3), blurRadius: _hover ? 14 : 6),
+          const BoxShadow(color: _bookContact, offset: Offset(0, 2), blurRadius: 3),
         ],
       ),
       child: Material(
@@ -896,27 +943,137 @@ class _SpineShell extends StatelessWidget {
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onTap,
+          onTap: tap,
           child: SizedBox(
-            width: width,
-            height: height,
+            width: widget.width,
+            height: widget.height,
             child: Stack(children: [
-              Positioned(
-                top: 0,
-                bottom: 0,
-                right: 0,
-                width: StuHome.spineStrip,
-                child: const ColoredBox(color: Color(0x1F000000)),
+              // a bound book's side: dark at both edges, a soft light a quarter in
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(stops: const [0, .22, .45, 1], colors: [
+                      c.textDark.withValues(alpha: .30),
+                      c.onHero.withValues(alpha: .16),
+                      c.onHero.withValues(alpha: 0),
+                      c.textDark.withValues(alpha: .20),
+                    ]),
+                  ),
+                ),
               ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 2,
-                child: ColoredBox(color: Color.lerp(fill, context.colors.onHero, .3)!),
+              Positioned.fill(
+                child: Padding(
+                  padding: book.kindAtFoot ? StuHome.spinePad.copyWith(bottom: 0) : StuHome.spinePad,
+                  child: ExcludeSemantics(
+                    child: Column(children: [
+                      if (status != null) statusBand(),
+                      if (!book.kindAtFoot) kind(),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.all(StuHome.spineTitlePad),
+                          child: RotatedBox(
+                            quarterTurns: 1,
+                            child: AppFitText(
+                              book.title,
+                              style: StuHomeType.spineTitle(context).copyWith(color: ink),
+                              min: StuHome.spineTitleMin,
+                              max: widget.small ? StuHome.spineTitleMaxPhone : StuHome.spineTitleMax,
+                              maxLines: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (foot != null) ...[
+                        if (book.footIcon != null) Icon(book.footIcon, size: AppIconSize.xs, color: ink),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(foot, maxLines: 1, style: StuHomeType.spinePercent(context).copyWith(color: ink)),
+                        ),
+                        const SizedBox(height: StuHome.spineFootGap),
+                        book.kindAtFoot ? kind() : band(),
+                      ] else if (bar) ...[
+                        if (book.course && !book.saved)
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('${appDigits('${book.percent}')}%',
+                                maxLines: 1, style: StuHomeType.spinePercent(context).copyWith(color: ink)),
+                          ),
+                        const SizedBox(height: StuHome.spineFootGap),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: StuHome.spineBarSide),
+                          child: _SpineBar(percent: book.percent, track: c.textDark.withValues(alpha: .38), color: gilt),
+                        ),
+                        if (book.kindAtFoot) ...[const SizedBox(height: StuHome.spineFootGap), kind()],
+                      ] else
+                        book.kindAtFoot ? kind() : band(),
+                    ]),
+                  ),
+                ),
               ),
-              child,
             ]),
+          ),
+        ),
+      ),
+    );
+    final label = _shelfBookLabel(book);
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        label: label,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: _ShelfSlot(
+            gap: widget.gap,
+            onTap: tap,
+            child: AnimatedBuilder(
+              animation: widget.wave,
+              builder: (context, child) {
+                final w = widget.wave;
+                final rise = w is AnimationController && w.isAnimating ? StuHome.waveRise * studentShelfWave(w.value, widget.index) : 0.0;
+                return Transform.translate(offset: Offset(0, -rise), child: child);
+              },
+              child: AnimatedSlide(
+                duration: motion.fast,
+                curve: AppMotion.curve,
+                offset: Offset(0, _hover && !motion.off ? -StuHome.hoverRise / widget.height : 0),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  body,
+                  // saved, not owned: a bookmark hanging from the head (the "Suggested" ribbon is a slanted band)
+                  if (book.saved && !book.suggested)
+                    PositionedDirectional(
+                      top: StuHome.spineTypeBand * ((status != null ? 1 : 0) + (book.kindAtFoot ? 0 : 1)),
+                      end: StuHome.savedMarkEnd,
+                      child: const ExcludeSemantics(child: StudentSavedMark()),
+                    ),
+                  if (book.suggested)
+                    PositionedDirectional(
+                      top: StuHome.ribbonTop,
+                      start: StuHome.ribbonStart,
+                      width: StuHome.ribbonW,
+                      child: ExcludeSemantics(
+                        child: Transform.rotate(
+                          angle: StuHome.ribbonTurn,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: AppSpace.hair),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: c.accent2,
+                              borderRadius: BorderRadius.circular(AppSpace.xxs),
+                              boxShadow: [BoxShadow(color: c.accent2.withValues(alpha: .5), offset: const Offset(0, 2), blurRadius: 6)],
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text('hv2_suggested'.tr,
+                                  maxLines: 1, style: StuHomeType.ribbon(context).copyWith(color: appInkOnFill(context, c.accent2))),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
           ),
         ),
       ),
@@ -924,159 +1081,83 @@ class _SpineShell extends StatelessWidget {
   }
 }
 
-class _Spine extends StatelessWidget {
-  const _Spine({required this.book, required this.width, required this.height, required this.small});
+/// An empty place on a shelf: a dashed outline with a "+" (and, with [label], the words along the spine).
+class _AddSlot extends StatelessWidget {
+  const _AddSlot({required this.gap, required this.width, required this.height, required this.onTap, required this.hint, this.label});
 
-  final StudentShelfBook book;
-  final double width, height;
-  final bool small;
+  final double gap, width, height;
+  final VoidCallback onTap;
+  final String hint;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final s = c.kit.subject(courseToneKeyOf(courseSubjectKeyOf(book.title), seed: book.title));
-    return Semantics(
-      button: true,
-      label: book.title,
-      child: _SpineShell(
-        fill: s.tone.color,
-        width: width,
-        height: height,
-        onTap: book.onOpen,
-        child: Padding(
-          padding: StuHome.spinePad,
-          child: ExcludeSemantics(
-            child: Column(children: [
-              // the title in the subject's ink on its colour (the design's --sub-fg)
-              Expanded(
-                child: RotatedBox(
-                  quarterTurns: 1,
-                  child: Text(book.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.fade,
-                      softWrap: false,
-                      textAlign: TextAlign.center,
-                      style: (small ? StuHomeType.spinePhone(context) : StuHomeType.spine(context)).copyWith(color: s.fg)),
-                ),
-              ),
-              if (book.percent > 0)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: StuHome.spineBarSide),
-                  child: _SpineBar(percent: book.percent, color: c.onHero),
-                ),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The last place of a full case: "+N" on a plain wood spine, opening the whole library.
-class _MoreSpine extends StatelessWidget {
-  const _MoreSpine({required this.count, required this.width, required this.height, required this.small, this.onTap});
-
-  final int count;
-  final double width, height;
-  final bool small;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final wood = context.colors.kit.wood;
-    final label = '+${appDigits('$count')}';
-    return Semantics(
-      button: onTap != null,
-      label: '${'more'.tr} $label',
-      child: _SpineShell(
-        fill: Color.lerp(wood.edge, wood.dark, .25)!,
-        width: width,
-        height: height,
-        onTap: onTap,
-        child: ExcludeSemantics(
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label,
-                  maxLines: 1,
-                  style: (small ? StuHomeType.spinePhone(context) : StuHomeType.spine(context)).copyWith(color: wood.a)),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// An empty bottom shelf's one place: a dashed outline with a "+", leading to the store.
-class _AddSlot extends StatelessWidget {
-  const _AddSlot({required this.width, required this.height, required this.onTap});
-
-  final double width, height;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final wood = context.colors.kit.wood;
+    final wood = c.kit.wood;
     final radius = StuHome.spineRadius;
-    return Semantics(
+    final ink = AppAreaScope.of(context).ink;
+    return MergeSemantics(child: Semantics(
       button: true,
-      label: 'sa_home_shelf_browse'.tr,
-      child: Material(
+      label: label == null ? hint : '$label, $hint',
+      child: _ShelfSlot(gap: gap, onTap: onTap, child: Material(
         type: MaterialType.transparency,
         child: InkWell(
+          key: label == null ? null : const ValueKey('home.library.add'),
           borderRadius: radius,
           onTap: onTap,
-          child: CustomPaint(
-            painter: _DashedSlotPainter(wood.edge),
+          child: AppDashedBox(
+            color: wood.dark.withValues(alpha: .7),
+            fill: wood.a.withValues(alpha: .45),
+            radius: radius,
             child: SizedBox(
               width: width,
               height: height,
-              child: ExcludeSemantics(child: Icon(Icons.add_rounded, size: width * .5, color: wood.edge)),
+              child: ExcludeSemantics(
+                child: Padding(
+                  padding: StuHome.spinePad,
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Container(
+                      width: StuHome.addDot,
+                      height: StuHome.addDot,
+                      decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
+                      child: Icon(Icons.add_rounded, size: AppIconSize.sm, color: appInkOnFill(context, ink)),
+                    ),
+                    if (label != null) ...[
+                      const SizedBox(height: AppSpace.xxs),
+                      Flexible(
+                        child: RotatedBox(
+                          quarterTurns: 1,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(label!, maxLines: 1, style: StuHomeType.slotLabel(context).copyWith(color: wood.dark)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ]),
+                ),
+              ),
             ),
           ),
         ),
-      ),
-    );
+      )),
+    ));
   }
 }
 
-class _DashedSlotPainter extends CustomPainter {
-  _DashedSlotPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas c, Size size) {
-    final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(.75), const Radius.circular(4)));
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = color.withValues(alpha: .7);
-    for (final m in path.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 7) {
-        c.drawPath(m.extractPath(d, d + 4), p);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedSlotPainter old) => old.color != color;
-}
-
-/// The spine's progress: a 4 px track in white at 40 %, filled to [percent] in white (the design's, on every colour).
+/// The spine's progress: a 4 px track in the title's ink at 40 %, filled to [percent] (white where the design's white reads, D-2251).
 class _SpineBar extends StatelessWidget {
-  const _SpineBar({required this.percent, required this.color});
+  const _SpineBar({required this.percent, required this.color, required this.track});
 
   final int percent;
-  final Color color;
+  final Color color, track;
 
   @override
   Widget build(BuildContext context) {
     final r = BorderRadius.circular(StuHome.spineBarRadius);
     return Container(
       height: StuHome.spineBarH,
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.4), borderRadius: r),
+      decoration: BoxDecoration(color: track, borderRadius: r),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: FractionallySizedBox(
@@ -1086,4 +1167,300 @@ class _SpineBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Every book of [books] in ONE case (the cabinet behind the knob): at least two shelves, and as many more as the
+/// books take, so the case grows with the library. The same wood and spines as [StudentShelfCard], no slots and no
+/// wave. [grand] (the teacher's library page): the books stand face-out ([_Cover]), the title horizontal, in a
+/// larger case, and each shelf's covers stretch to fill it ([studentGrandFit]).
+class StudentShelfWall extends StatelessWidget {
+  const StudentShelfWall({super.key, required this.books, this.grand = false});
+
+  final List<StudentShelfBook> books;
+  final bool grand;
+
+  @override
+  Widget build(BuildContext context) {
+    final wood = context.colors.kit.wood;
+    return LayoutBuilder(builder: (context, box) {
+      final phone = box.maxWidth < StudentContinueGrid.min;
+      final _CaseGeom g;
+      final int fit;
+      if (grand) {
+        final inner = box.maxWidth - 2 * _CaseGeom.grandSide(phone) - 2 * _CaseGeom.grandInnerPad(phone);
+        final f = studentGrandFit(inner,
+            min: phone ? StuHome.grandCoverMinPhone : StuHome.grandCoverMin,
+            max: phone ? StuHome.grandCoverMaxPhone : StuHome.grandCoverMax,
+            gap: _CaseGeom.grandGap(phone));
+        g = _CaseGeom.grand(phone: phone, cover: f.width);
+        fit = f.fit;
+      } else {
+        g = _CaseGeom(phone: phone);
+        fit = studentShelfFit(box.maxWidth - 2 * g.side - 2 * g.innerPad, spine: g.spine, gap: g.gap);
+      }
+      double spineH(int k) => (StuHome.spineHeights[k % StuHome.spineHeights.length] / _tallest) * (g.rowH - g.headroom);
+      Widget row(int r) {
+        final from = r * fit;
+        final n = from >= books.length ? 0 : (books.length - from < fit ? books.length - from : fit);
+        return SizedBox(
+          height: g.rowH + g.plank,
+          child: Padding(
+            padding: EdgeInsetsDirectional.only(bottom: g.plank, start: g.innerPad - g.gap, end: g.innerPad),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (var i = 0; i < n; i++)
+                if (grand)
+                  _Cover(book: books[from + i], gap: g.gap, width: g.spine, height: g.rowH - g.headroom, small: phone)
+                else
+                _Spine(
+                  book: books[from + i],
+                  gap: g.gap,
+                  width: g.spine,
+                  height: spineH(from + i),
+                  small: phone,
+                  wave: const AlwaysStoppedAnimation(0),
+                  index: i,
+                  onTouch: () {},
+                ),
+            ]),
+          ),
+        );
+      }
+
+      final rows = studentShelfRows(books.length, fit);
+      // the cabinet's base board is a plain plinth (nothing stands on it)
+      return CustomPaint(
+        painter: _BookcasePainter(g: g, wood: wood, rows: rows),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(g.side, g.top, g.side, g.leg + g.ground),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [for (var r = 0; r < rows; r++) row(r), SizedBox(height: g.base)]),
+        ),
+      );
+    });
+  }
+}
+
+/// One book of the grand cabinet, face-out: the subject's colour (or [StudentShelfBook.imageUrl] under a dark
+/// veil), a status band across the head (a published book has a clean head), the title horizontal (fitted, up to
+/// three lines, never cut), the figure (students / sales) or the progress just above the foot, and the kind band
+/// across the foot. One button with the spine's spoken label; it lifts under a pointer.
+class _Cover extends StatefulWidget {
+  const _Cover({required this.book, required this.gap, required this.width, required this.height, required this.small});
+
+  final StudentShelfBook book;
+  final double gap, width, height;
+  final bool small;
+
+  @override
+  State<_Cover> createState() => _CoverState();
+}
+
+class _CoverState extends State<_Cover> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final book = widget.book;
+    final small = widget.small;
+    final s = c.kit.subject(courseToneKeyOf(courseSubjectKeyOf(book.title), seed: book.title));
+    final image = book.imageUrl;
+    final hasImage = image != null && image.isNotEmpty;
+    final fill = hasImage ? c.textDark : s.tone.color;
+    final ink = hasImage ? appInkOnFill(context, c.textDark) : (passesContrast(s.fg, [fill]) ? s.fg : appInkOnFill(context, fill));
+    final motion = AppMotion.of(context);
+    final status = book.suggested ? 'hv2_suggested'.tr : book.ribbon;
+    final foot = book.foot;
+    final bar = foot == null && ((book.course && !book.saved) || book.percent > 0);
+    final pad = small ? StuHome.grandCoverPadPhone : StuHome.grandCoverPad;
+    final kindFill = book.course ? c.accent2 : c.kit.wood.a;
+    final kindInk = book.course ? appInkOnFill(context, c.accent2) : c.kit.wood.dark;
+    Widget strip(String text, double height, Color bg, Color fg, Key key) => Container(
+          key: key,
+          height: height,
+          width: double.infinity,
+          alignment: Alignment.center,
+          padding: EdgeInsets.symmetric(horizontal: pad),
+          color: bg,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(text, maxLines: 1, style: StuHomeType.grandBand(context).copyWith(color: fg)),
+          ),
+        );
+    final body = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: StuHome.spineRadius,
+        boxShadow: [
+          BoxShadow(color: _bookShadow, offset: Offset(0, _hover ? 10 : 3), blurRadius: _hover ? 14 : 6),
+          const BoxShadow(color: _bookContact, offset: Offset(0, 2), blurRadius: 3),
+        ],
+      ),
+      child: Material(
+        color: fill,
+        borderRadius: StuHome.spineRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: book.onOpen,
+          child: SizedBox(
+            width: widget.width,
+            height: widget.height,
+            child: Stack(children: [
+              if (hasImage) ...[
+                Positioned.fill(child: AppNetworkImage(url: image, fit: BoxFit.cover, fallback: const SizedBox.shrink())),
+                Positioned.fill(child: ColoredBox(color: c.textDark.withValues(alpha: .55))),
+              ],
+              // the binding along the start edge and a soft light across the board
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.centerStart,
+                      end: AlignmentDirectional.centerEnd,
+                      stops: const [0, .06, .3, 1],
+                      colors: [
+                        c.textDark.withValues(alpha: .30),
+                        c.onHero.withValues(alpha: .12),
+                        c.onHero.withValues(alpha: 0),
+                        c.textDark.withValues(alpha: .12),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: ExcludeSemantics(
+                  child: Column(children: [
+                    if (status != null)
+                      strip(status, small ? StuHome.grandTagBandPhone : StuHome.grandTagBand, c.textDark,
+                          appInkOnFill(context, c.textDark), const ValueKey('home.shelf.status')),
+                    Expanded(
+                      child: Stack(alignment: Alignment.center, fit: StackFit.expand, children: [
+                        Icon(courseSubjectIcon(courseSubjectKeyOf(book.title)),
+                            size: small ? StuHome.grandGlyphPhone : StuHome.grandGlyph, color: ink.withValues(alpha: StuHome.grandGlyphAlpha)),
+                        Positioned.fill(
+                      child: Padding(
+                        padding: EdgeInsets.all(pad),
+                        child: AppFitText(
+                          book.title,
+                          style: StuHomeType.spineTitle(context).copyWith(color: ink),
+                          min: small ? StuHome.grandTitleMinPhone : StuHome.grandTitleMin,
+                          max: small ? StuHome.grandTitleMaxPhone : StuHome.grandTitleMax,
+                          maxLines: StuHome.grandTitleLines,
+                        ),
+                      ),
+                        ),
+                      ]),
+                    ),
+                    if (foot != null)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(pad, 0, pad, StuHome.grandFigureGap),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            if (book.footIcon != null) ...[
+                              Icon(book.footIcon, size: AppIconSize.sm, color: ink),
+                              const SizedBox(width: StuHome.grandFigureGap),
+                            ],
+                            Text(foot, maxLines: 1, style: StuHomeType.grandFigure(context).copyWith(color: ink)),
+                          ]),
+                        ),
+                      )
+                    else if (bar)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(pad, 0, pad, StuHome.grandFigureGap),
+                        child: Row(children: [
+                          Expanded(child: _SpineBar(percent: book.percent, track: c.textDark.withValues(alpha: .38), color: ink)),
+                          if (book.course && !book.saved) ...[
+                            const SizedBox(width: StuHome.grandFigureGap),
+                            Text('${appDigits('${book.percent}')}%',
+                                maxLines: 1, style: StuHomeType.grandFigure(context).copyWith(color: ink)),
+                          ],
+                        ]),
+                      ),
+                    strip(studentShelfKind(book), small ? StuHome.grandTypeBandPhone : StuHome.grandTypeBand, kindFill, kindInk,
+                        const ValueKey('home.shelf.kind')),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        label: _shelfBookLabel(book),
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: _ShelfSlot(
+            gap: widget.gap,
+            onTap: book.onOpen,
+            child: AnimatedSlide(
+              duration: motion.fast,
+              curve: AppMotion.curve,
+              offset: Offset(0, _hover && !motion.off ? -StuHome.hoverRise / widget.height : 0),
+              child: Stack(clipBehavior: Clip.none, children: [
+                body,
+                if (book.saved && !book.suggested)
+                  PositionedDirectional(
+                    top: status != null ? (small ? StuHome.grandTagBandPhone : StuHome.grandTagBand) : 0,
+                    end: StuHome.savedMarkEnd,
+                    child: const ExcludeSemantics(child: StudentSavedMark()),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The "Saved" mark of a spine (home v2): a small bookmark ribbon in the primary colour, its tail cut in a V, with a
+/// soft shadow on the spine. Unlike the "Suggested" ribbon (a slanted accent band with a word) it carries no text.
+class StudentSavedMark extends StatelessWidget {
+  const StudentSavedMark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        boxShadow: [BoxShadow(color: c.textDark.withValues(alpha: .30), offset: const Offset(0, 2), blurRadius: 3, spreadRadius: -1)],
+      ),
+      child: ClipPath(
+        clipper: const _BookmarkClipper(),
+        child: Container(
+          key: const ValueKey('home.shelf.saved'),
+          width: StuHome.savedMarkW,
+          height: StuHome.savedMarkH,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.centerStart,
+              end: AlignmentDirectional.centerEnd,
+              colors: [c.primary, Color.alphaBlend(c.textDark.withValues(alpha: .22), c.primary)],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A bookmark: a rectangle whose foot is cut in a V a third of its width deep.
+class _BookmarkClipper extends CustomClipper<Path> {
+  const _BookmarkClipper();
+
+  @override
+  Path getClip(Size size) => Path()
+    ..moveTo(0, 0)
+    ..lineTo(size.width, 0)
+    ..lineTo(size.width, size.height)
+    ..lineTo(size.width / 2, size.height - size.width / 3)
+    ..lineTo(0, size.height)
+    ..close();
+
+  @override
+  bool shouldReclip(_BookmarkClipper oldClipper) => false;
 }

@@ -136,6 +136,12 @@ void main() {
       expect(of('results_published'), ExamNoticeTarget.studentResult);
       expect(of('batch_done'), ExamNoticeTarget.batchDone);
       expect(of('mark_session_done'), ExamNoticeTarget.markSession);
+      expect(of('attempt_locked'), ExamNoticeTarget.proctorReport);
+      expect(of('attempt_locked', exam: null), ExamNoticeTarget.none);
+      final locked = ExamNotice.parse({'data': {'module': 'exam_proctor', 'exam_id': 4, 'attempt_id': 8, 'student_id': 12}});
+      expect(locked.kind, 'attempt_locked');
+      expect(locked.attemptId, 8);
+      expect(locked.studentId, 12);
       expect(of('something_new'), ExamNoticeTarget.none);
       expect(of('appeal_created', exam: null), ExamNoticeTarget.none);
     });

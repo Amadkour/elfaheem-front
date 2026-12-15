@@ -608,7 +608,6 @@ Widget _teacherHome({bool free = false}) => SingleChildScrollView(
         onOpenCourseId: (_) {},
         onNewCourse: () {},
         onOpenEarnings: () {},
-        onOpenInbox: () {},
         showFeeds: false,
       ),
       ])),

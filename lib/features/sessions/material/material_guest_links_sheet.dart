@@ -9,26 +9,44 @@
 // Kill switch `materials.guest_link` (the caller hides the option; the server refuses a create too).
 library;
 
+import 'package:dio/dio.dart' show Dio, Options, ResponseType;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart' show WebVTTCaptionFile;
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show AppAccent;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_share_sheet.dart' show showAppShareSheet;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/features/sessions/material/material_guest_links_api.dart';
 
 Future<void> showMaterialGuestLinksSheet(BuildContext context,
-        {required int sessionId, required int materialId, required String title, MaterialGuestLinksApi? api}) =>
+        {required int sessionId, required int materialId, required String title, MaterialGuestLinksApi? api, VoidCallback? onManage}) =>
     showAppSheet<void>(
         context,
-        (_) => _MaterialGuestLinksSheet(
-            sessionId: sessionId, materialId: materialId, title: title, api: api ?? RemoteMaterialGuestLinksApi()));
+        (sheet) => _MaterialGuestLinksSheet(
+            sessionId: sessionId,
+            materialId: materialId,
+            title: title,
+            api: api ?? RemoteMaterialGuestLinksApi(),
+            // the foot row closes the sheet first, then opens the course's «فيديوهات مُشاركة» (D-2332)
+            onManage: onManage == null
+                ? null
+                : () {
+                    Navigator.of(sheet).pop();
+                    onManage();
+                  }));
 
 class _MaterialGuestLinksSheet extends StatefulWidget {
-  const _MaterialGuestLinksSheet({required this.sessionId, required this.materialId, required this.title, required this.api, this.captions, this.subtitle});
+  const _MaterialGuestLinksSheet({required this.sessionId, required this.materialId, required this.title, required this.api, this.captions, this.subtitle, this.onManage});
   final int sessionId, materialId;
   final String title;
   final String? subtitle;
@@ -36,6 +54,9 @@ class _MaterialGuestLinksSheet extends StatefulWidget {
   /// Captions on top of the sharing (the video's CC button); null: the sharing alone.
   final Widget? captions;
   final MaterialGuestLinksApi api;
+
+  /// The foot row: the course's «فيديوهات مُشاركة»; null hides it.
+  final VoidCallback? onManage;
 
   @override
   State<_MaterialGuestLinksSheet> createState() => _MaterialGuestLinksSheetState();
@@ -108,7 +129,6 @@ class _MaterialGuestLinksSheetState extends State<_MaterialGuestLinksSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final share = !AppConfig.disableList.contains('materials.guest_link');
     final body = _loading
         ? const AppListSkeleton(items: 2)
@@ -122,89 +142,193 @@ class _MaterialGuestLinksSheetState extends State<_MaterialGuestLinksSheet> {
             onCopy: _copy,
             onShare: kIsWeb ? null : _share,
             onRevoke: _revoke,
+            onManage: widget.onManage,
           );
-    return AppSheetContent(
-      tone: AppTone.brand,
-      icon: widget.captions == null ? Icons.public_rounded : Icons.smart_display_rounded,
-      title: widget.captions == null ? t('مشاركة مع ضيوف', 'Share with guests') : widget.title,
-      subtitle: widget.captions == null ? widget.title : widget.subtitle,
-      children: [
-        ?widget.captions,
-        if (widget.captions != null && share) ...[
-          const SizedBox(height: AppSpace.md),
-          Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
-          const SizedBox(height: AppSpace.md),
-          Row(children: [
-            Icon(Icons.link_rounded, size: AppIconSize.md, color: c.textDark),
-            const SizedBox(width: AppSpace.xs),
-            Expanded(child: Text(t('مشاركة مع ضيوف', 'Share with guests'), style: AppType.section(context))),
-          ]),
-          const SizedBox(height: AppSpace.sm),
+    return T2Scope(
+      child: ClSheet(
+        title: widget.captions == null ? t('مشاركة مع ضيوف', 'Share with guests') : widget.title,
+        subtitle: widget.captions == null ? widget.title : widget.subtitle,
+        footer: const [],
+        children: [
+          ?widget.captions,
+          if (widget.captions != null && share) ...[
+            AppSpace.gapMd,
+            const ClDashRule(),
+            AppSpace.gapMd,
+            MaterialSheetHead(icon: Icons.link_rounded, title: t('مشاركة مع ضيوف', 'Share with guests')),
+            AppSpace.gapXs,
+          ],
+          if (widget.captions == null || share) body,
         ],
-        if (widget.captions == null || share) body,
-      ],
+      ),
     );
   }
+}
+
+/// A part's title in the video's sheet: the icon, the name, and what stands at the end.
+class MaterialSheetHead extends StatelessWidget {
+  const MaterialSheetHead({super.key, required this.icon, required this.title, this.trailing});
+
+  final IconData icon;
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Icon(icon, size: AppIconSize.md, color: context.colors.textDark),
+        AppSpace.gapXs,
+        Expanded(child: Text(title, style: AppType.section(context))),
+        ?trailing,
+      ]);
 }
 
 /// Where a video's captions stand.
 enum MaterialCaptionsState { none, pending, failed, ready }
 
-/// The captions part of the video's sheet (Tea1Course "captions and sharing"): a state chip, the actions (upload a
-/// .vtt, generate automatically, delete) and one note about the automatic job. Plain values.
+/// One line of a captions file.
+typedef MaterialCue = ({Duration from, Duration to, String text});
+
+/// The first lines of a captions file (WebVTT), fetched the way the player does. Throws when it can't be read.
+Future<List<MaterialCue>> loadMaterialCues(String url, {int count = 2}) async {
+  final headers = kIsWeb ? const <String, String>{} : await DeviceIdService.instance.headers();
+  final r = await Dio().get<String>(url, options: Options(responseType: ResponseType.plain, headers: headers));
+  return [for (final c in WebVTTCaptionFile(r.data ?? '').captions.take(count)) (from: c.start, to: c.end, text: c.text)];
+}
+
+/// The captions part of the video's sheet (Tea1Course "captions"): a state chip, the file's first lines, the actions
+/// (upload a .vtt, generate automatically, delete) and one note about the automatic job. Plain values.
 class MaterialCaptionsPanel extends StatelessWidget {
-  const MaterialCaptionsPanel({super.key, required this.state, this.onUpload, this.onGenerate, this.onRemove});
+  const MaterialCaptionsPanel({super.key, required this.state, this.cues = const [], this.onUpload, this.onGenerate, this.onRemove});
 
   final MaterialCaptionsState state;
+  final List<MaterialCue> cues;
   final VoidCallback? onUpload, onGenerate, onRemove;
+
+  /// Below this width (at text size 1) the three actions wrap.
+  static const double _rowFrom = 330;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final (label, tone) = switch (state) {
-      MaterialCaptionsState.ready => (t('جاهزة', 'Ready'), AppTone.success),
-      MaterialCaptionsState.pending => (t('قيد الإنشاء', 'Being made'), AppTone.info),
-      MaterialCaptionsState.failed => (t('فشلت', 'Failed'), AppTone.danger),
-      MaterialCaptionsState.none => (t('لا توجد', 'None yet'), AppTone.neutral),
-    };
-    Widget action(String key, String text, IconData icon, VoidCallback? on, {bool danger = false}) => AppButton(
+    final kit = c.kit;
+    Widget action(String key, String text, IconData icon, VoidCallback? on, bool expand) => AppButton.secondary(
           key: ValueKey(key),
           label: text,
           icon: icon,
-          variant: danger ? AppButtonVariant.danger : AppButtonVariant.secondary,
-          dangerOutline: danger,
+          size: AppButtonSize.sm,
+          expand: expand,
           onPressed: on,
         );
+    Widget upload(bool expand) => action('captions.upload', t('رفع ‎.vtt', 'Upload .vtt'), Icons.upload_rounded, onUpload, expand);
+    Widget? generate(bool expand) => state == MaterialCaptionsState.pending
+        ? null
+        : action('captions.generate', state == MaterialCaptionsState.failed ? 'captions_retry'.tr : t('إنشاء تلقائي', 'Generate'),
+            Icons.auto_awesome_rounded, onGenerate, expand);
+    final remove = state == MaterialCaptionsState.ready && onRemove != null
+        ? ClDangerPill(key: const ValueKey('captions.remove'), label: t('حذف', 'Delete'), icon: Icons.delete_outline_rounded, onPressed: onRemove)
+        : null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      Row(children: [
-        Icon(Icons.closed_caption_rounded, size: AppIconSize.md, color: c.textDark),
-        const SizedBox(width: AppSpace.xs),
-        Expanded(child: Text(t('الترجمة النصية', 'Captions'), style: AppType.section(context))),
-        AppStatusBadge(label: label, tone: tone),
-      ]),
-      const SizedBox(height: AppSpace.sm),
-      Text(
-        state == MaterialCaptionsState.failed ? 'captions_status_failed'.tr : 'captions_none'.tr,
-        style: AppType.body(context).copyWith(color: c.textMedium),
+      MaterialSheetHead(
+        icon: Icons.closed_caption_outlined,
+        title: t('الترجمة النصية', 'Captions'),
+        trailing: switch (state) {
+          MaterialCaptionsState.ready => ClTag(t('جاهزة', 'Ready'), kit.ok),
+          MaterialCaptionsState.pending => ClTag(t('قيد الإنشاء', 'Being made'), kit.accent(AppAccent.sky)),
+          MaterialCaptionsState.failed => ClTag(t('تعذّر الإنشاء', 'Failed'), kit.error),
+          MaterialCaptionsState.none => ClQuietTag(t('لا توجد', 'None yet')),
+        },
       ),
-      const SizedBox(height: AppSpace.sm),
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        action('captions.upload', t('رفع ملف .vtt', 'Upload .vtt file'), Icons.upload_rounded, onUpload),
-        if (state != MaterialCaptionsState.pending)
-          action('captions.generate', state == MaterialCaptionsState.failed ? 'captions_retry'.tr : t('إنشاء تلقائي', 'Generate automatically'),
-              Icons.auto_awesome_rounded, onGenerate),
-        if (state == MaterialCaptionsState.ready && onRemove != null)
-          action('captions.remove', t('حذف', 'Delete'), Icons.delete_outline_rounded, onRemove, danger: true),
-      ]),
-      const SizedBox(height: AppSpace.sm),
-      AppBanner(
+      AppSpace.gapSm,
+      if (state == MaterialCaptionsState.ready) ...[
+        if (cues.isNotEmpty) ...[_CuePreview(cues), AppSpace.gapSm],
+      ] else ...[
+        Text(
+          state == MaterialCaptionsState.failed ? 'captions_status_failed'.tr : 'captions_none'.tr,
+          style: AppType.body(context).copyWith(color: c.textMedium),
+        ),
+        AppSpace.gapSm,
+      ],
+      LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < _rowFrom) {
+          return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [upload(false), ?generate(false), ?remove]);
+        }
+        return Row(children: [
+          Expanded(child: upload(true)),
+          if (generate(true) case final g?) ...[AppSpace.gapXs, Expanded(child: g)],
+          if (remove != null) ...[AppSpace.gapXs, remove],
+        ]);
+      }),
+      AppSpace.gapSm,
+      ClCallout(
         icon: Icons.info_outline_rounded,
-        text: t('الإنشاء التلقائي يدخل قائمة انتظار ويوصلك إشعار لما يجهز. لو تعطّل تقدر تعيده من هنا.',
+        text: t('الإنشاء التلقائي يدخل قائمة انتظار، ويصلك إشعار عندما يجهز. إن تعطّل فيمكنك إعادته من هنا.',
             'Automatic captions join a queue and you get a notice when they are ready. If it stalls you can run it again from here.'),
-        color: c.primary,
       ),
     ]);
   }
+}
+
+/// The captions' first lines, as they look over the video.
+class _CuePreview extends StatelessWidget {
+  const _CuePreview(this.cues);
+
+  final List<MaterialCue> cues;
+
+  static String _clock(Duration d) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return appDigits('${two(d.inHours)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      key: const ValueKey('captions.preview'),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+      decoration: BoxDecoration(color: AppAreaScope.of(context).heroStops.last, borderRadius: AppRadius.controlAll),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final (i, q) in cues.indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpace.xs - 2),
+          Text('${_clock(q.from)} – ${_clock(q.to)}',
+              textDirection: TextDirection.ltr,
+              textAlign: Directionality.of(context) == TextDirection.rtl ? TextAlign.right : TextAlign.left,
+              style: AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .7))),
+          Text(q.text, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.onHero)),
+        ],
+      ]),
+    );
+  }
+}
+
+/// [MaterialCaptionsPanel] with the file's first lines once they are read (nothing while they are not).
+class _CaptionsWithPreview extends StatefulWidget {
+  const _CaptionsWithPreview({required this.state, required this.url, required this.load, this.onUpload, this.onGenerate, this.onRemove});
+
+  final MaterialCaptionsState state;
+  final String? url;
+  final Future<List<MaterialCue>> Function(String url) load;
+  final VoidCallback? onUpload, onGenerate, onRemove;
+
+  @override
+  State<_CaptionsWithPreview> createState() => _CaptionsWithPreviewState();
+}
+
+class _CaptionsWithPreviewState extends State<_CaptionsWithPreview> {
+  List<MaterialCue> _cues = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    final url = widget.url;
+    if (url == null) return;
+    widget.load(url).then((v) {
+      if (mounted) setState(() => _cues = v);
+    }).catchError((Object _) {}); // no preview: the panel stands without it
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialCaptionsPanel(
+      state: widget.state, cues: _cues, onUpload: widget.onUpload, onGenerate: widget.onGenerate, onRemove: widget.onRemove);
 }
 
 /// A video's sheet: its captions on top, then "Share with guests" (unless the kill switch `materials.guest_link` is
@@ -215,6 +339,8 @@ Future<void> showMaterialCaptionsSheet(BuildContext context,
         required String title,
         String? subtitle,
         required MaterialCaptionsState state,
+        String? captionsUrl,
+        Future<List<MaterialCue>> Function(String url) loadCues = loadMaterialCues,
         VoidCallback? onUpload,
         VoidCallback? onGenerate,
         VoidCallback? onRemove,
@@ -232,8 +358,10 @@ Future<void> showMaterialCaptionsSheet(BuildContext context,
         title: title,
         subtitle: subtitle,
         api: api ?? RemoteMaterialGuestLinksApi(),
-        captions: MaterialCaptionsPanel(
+        captions: _CaptionsWithPreview(
           state: state,
+          url: captionsUrl,
+          load: loadCues,
           onUpload: run(onUpload),
           onGenerate: run(onGenerate),
           onRemove: run(onRemove),
@@ -255,8 +383,11 @@ class MaterialGuestLinksBody extends StatelessWidget {
     this.onCopy,
     this.onShare,
     this.onRevoke,
+    this.onManage,
   });
 
+  /// The foot row's tap: the course's «فيديوهات مُشاركة»; null hides the row.
+  final VoidCallback? onManage;
   final List<MaterialGuestLink> links;
   final String? error;
   final int? expiresDays;
@@ -271,42 +402,53 @@ class MaterialGuestLinksBody extends StatelessWidget {
     final live = [for (final l in links) if (!l.expired) l];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Text(
-        t('من يفتح الرابط يشاهد هذا الفيديو فقط مباشرة دون حساب: للمشاهدة فقط، بلا تنزيل، مع حماية الشاشة. لا يفتح أي محتوى آخر من الكورس، ويمكنك إلغاؤه في أي وقت.',
-            'Whoever opens the link watches only this video, straight away, no account: view only, no download, screen protected. It opens nothing else of the course, and you can revoke it at any time.'),
+        t('رابط يفتح هذا الفيديو فقط، لولي أمر أو معلم آخر، دون حساب: للمشاهدة فقط وبلا تنزيل.',
+            'A link that opens only this video, for a parent or another teacher, without an account: view only, no download.'),
         style: AppType.body(context).copyWith(color: c.textMedium),
       ),
       if (error != null) ...[
         const SizedBox(height: AppSpace.sm),
         AppBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
       ],
-      const SizedBox(height: AppSpace.md),
-      Text(t('صلاحية الرابط الجديد', 'A new link works for'),
-          style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
-      const SizedBox(height: AppSpace.xxs),
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+      AppSpace.gapSm,
+      ClLabel(t('صلاحية الرابط الجديد', 'A new link works for')),
+      Wrap(spacing: AppSpace.xs, children: [
         for (final d in materialGuestExpiries)
-          AppChoiceChip(
+          ClFilterChip(
             key: ValueKey('material_guest.expiry.${d ?? 'never'}'),
             label: materialGuestExpiryLabel(d),
             selected: d == expiresDays,
-            onTap: () => busy ? null : onExpiry?.call(d),
+            onTap: busy ? null : () => onExpiry?.call(d),
           ),
       ]),
       const SizedBox(height: AppSpace.sm),
       AppButton(
         key: const ValueKey('material_guest.create'),
         label: t('إنشاء رابط', 'Create link'),
-        icon: Icons.add_link_rounded,
-        variant: AppButtonVariant.tonal,
+        icon: Icons.add_rounded,
+        size: AppButtonSize.lg,
         busy: busy,
         expand: true,
         onPressed: busy || error != null ? null : onCreate,
       ),
       if (live.isNotEmpty) ...[
-        const SizedBox(height: AppSpace.md),
-        Text(t('الروابط النشطة', 'Active links'), style: AppType.section(context)),
-        const SizedBox(height: AppSpace.xxs),
-        for (final l in live) _LinkRow(link: l, busy: busy, onCopy: onCopy, onShare: onShare, onRevoke: onRevoke),
+        AppSpace.gapMd,
+        ClLabel(t('الروابط النشطة (${appNumber(live.length)})', 'Active links (${live.length})')),
+        for (final (i, l) in live.indexed) ...[
+          if (i > 0) AppSpace.gapSm,
+          _LinkRow(link: l, busy: busy, onCopy: onCopy, onShare: onShare, onRevoke: onRevoke),
+        ],
+      ],
+      if (onManage != null) ...[
+        AppSpace.gapSm,
+        AppButton.ghost(
+          key: const ValueKey('material_guest.manage'),
+          label: t('إدارة المدة ورمز الدخول في «فيديوهات مُشاركة»', 'Manage time and access code in Shared videos'),
+          icon: Icons.link_rounded,
+          size: AppButtonSize.sm,
+          expand: true,
+          onPressed: onManage,
+        ),
       ],
     ]);
   }
@@ -318,49 +460,38 @@ class _LinkRow extends StatelessWidget {
   final bool busy;
   final ValueChanged<MaterialGuestLink>? onCopy, onShare, onRevoke;
 
+  String get _expiry {
+    final e = link.expiresAt;
+    if (e == null) return t('بلا انتهاء', 'never expires');
+    final days = e.difference(DateTime.now().toUtc()).inDays;
+    if (days < 1) return t('ينتهي خلال يوم', 'ends within a day');
+    return '${t('ينتهي بعد', 'ends in')} ${countText(days, ar1: 'يوم', ar2: 'يومين', arFew: '{n} أيام', arMany: '{n} يومًا', en1: '1 day', en: '{n} days')}';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final l = link;
-    final meta = [
-      l.expiresAt == null ? t('بلا انتهاء', 'Never expires') : t('حتى ${AppTime.date(l.expiresAt!)}', 'Until ${AppTime.date(l.expiresAt!)}'),
-      if (l.openedAt == null) t('لم يُفتح بعد', 'Not opened yet') else t('${l.views} مشاهدة', '${l.views} views'),
-    ].join(' · ');
-    IconButton action(String key, String tip, IconData icon, ValueChanged<MaterialGuestLink>? on, {Color? color}) => IconButton(
+    final views = l.openedAt == null
+        ? t('لم يُفتح بعد', 'Not opened yet')
+        : countText(l.views, ar1: 'مشاهدة واحدة', ar2: 'مشاهدتان', arFew: '{n} مشاهدات', arMany: '{n} مشاهدة', en1: '1 view', en: '{n} views');
+    ClBoxButton action(String key, String tip, IconData icon, ValueChanged<MaterialGuestLink>? on, {bool danger = false}) => ClBoxButton(
           key: ValueKey('material_guest.$key.${l.id}'),
           tooltip: tip,
-          constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-          icon: Icon(icon, color: color ?? c.textMedium, size: AppIconSize.md),
-          onPressed: busy || on == null ? null : () => on(l),
+          icon: icon,
+          danger: danger,
+          onTap: busy || on == null ? null : () => on(l),
         );
-    return ConstrainedBox(
+    return ClBoxRow(
       key: ValueKey('material_guest.link.${l.id}'),
-      constraints: const BoxConstraints(minHeight: AppTouch.min),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-        child: Row(children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), shape: BoxShape.circle),
-            child: Icon(Icons.link_rounded, size: AppIconSize.md, color: appInk(context, c.primary)),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(l.link,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textDirection: TextDirection.ltr,
-                  style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
-              Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-            ]),
-          ),
-          action('copy', t('نسخ الرابط', 'Copy link'), Icons.copy_rounded, onCopy),
-          if (onShare != null) action('share', t('مشاركة', 'Share'), Icons.ios_share_rounded, onShare),
-          action('revoke', t('إلغاء الرابط', 'Revoke'), Icons.link_off_rounded, onRevoke, color: c.danger),
-        ]),
-      ),
+      lead: const ClLead(icon: Icons.link_rounded),
+      title: l.link.replaceFirst(RegExp('^https?://'), ''),
+      ltrTitle: true,
+      subtitle: '$views${t('، ', ', ')}$_expiry',
+      trailing: [
+        action('copy', t('نسخ الرابط', 'Copy link'), Icons.copy_rounded, onCopy),
+        if (onShare != null) action('share', t('مشاركة', 'Share'), Icons.share_outlined, onShare),
+        action('revoke', t('إلغاء الرابط', 'Revoke'), Icons.close_rounded, onRevoke, danger: true),
+      ],
     );
   }
 }

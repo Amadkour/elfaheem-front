@@ -261,7 +261,7 @@ void main() {
 
     testWidgets('student lists', (t) async {
       await expectNoLayoutErrors(t, () => EntityListPage<GradeRow>(config: studentGradesList(77), deepLinks: false));
-      await expectNoLayoutErrors(t, () => EntityListPage<PaymentRow>(config: studentPaymentsList(77), deepLinks: false));
+      await expectNoLayoutErrors(t, () => EntityListPage<PaymentRow>(config: studentPaymentsList(), deepLinks: false));
       await expectNoLayoutErrors(t, () => EntityLearnerCard(mine: EntityEnrollment.fromJson({'state': 'withdrawn', 'progress': 12})));
     });
 

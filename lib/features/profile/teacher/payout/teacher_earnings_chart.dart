@@ -9,6 +9,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asDouble, asInt, asStr, money, trp;
 
@@ -46,11 +47,10 @@ List<EarningsMonth> earningsByMonth(List<Map<String, dynamic>> rows, {required i
 /// The month's name in the app language ("نوفمبر", "November").
 String earningsMonthName(DateTime month) => AppTime.wall(month, pattern: 'MMMM');
 
-/// The compact figure above a bar: "7.6 ألف" in Arabic, "7.6K" in English.
+/// The compact figure above a bar: "٧٫٦ ألف" in Arabic, "7.6K" in English.
 String earningsCompact(double v) {
   if (AppConfig.lang != 'ar' || v.abs() < 1000) return appCompactNumber(v);
-  final k = appCompactNumber(v / 1000);
-  return v.abs() >= 1e6 ? '${appCompactNumber(v / 1e6)} مليون' : '$k ألف';
+  return appCompact(v);
 }
 
 class TeacherEarningsCard extends StatefulWidget {
@@ -219,7 +219,7 @@ class _CourseSplit extends StatelessWidget {
             Expanded(
               flex: 2,
               child: Text(
-                money(e.value.$2),
+                appDigits(money(e.value.$2)),
                 maxLines: 1,
                 textAlign: TextAlign.end,
                 overflow: TextOverflow.ellipsis,

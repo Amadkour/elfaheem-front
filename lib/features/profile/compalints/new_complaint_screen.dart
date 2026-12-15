@@ -7,6 +7,9 @@
 // Colours come from the theme (context.colors), so light / dark and the admin palette follow. Logic is unchanged.
 library;
 
+import 'package:flutter_education_app/features/profile/components/photo_source_sheet.dart';
+import 'package:flutter_education_app/design/app_responsive.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'dart:io';
 
@@ -14,6 +17,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart' show T2bDropZone;
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:provider/provider.dart';
@@ -35,7 +39,10 @@ import 'package:flutter_education_app/design/app_username.dart';
 import 'package:flutter_education_app/design/app_mentions.dart';
 
 class NewComplaintScreen extends StatefulWidget {
-  const NewComplaintScreen({super.key, this.courseId, this.courseTitle, this.formOnly = false});
+  const NewComplaintScreen({super.key, this.courseId, this.courseTitle, this.formOnly = false, this.sheet = false});
+
+  /// The teacher's form inside a sheet (Tea2Account newcomplaint): the sheet's head with its close button, no page.
+  final bool sheet;
 
   final String? courseId;
   final String? courseTitle;
@@ -151,11 +158,23 @@ class _NewComplaintScreenState extends State<NewComplaintScreen>
     // a teacher's wears the teacher accent and the kit's top bar (redesign T2b)
     final teacher = Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.role == 'teacher';
     final title = widget.formOnly ? 'chub_new'.tr : 'complaints_and_support'.tr;
+    if (widget.sheet) {
+      return T2Scope(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Builder(
+            builder: (context) =>
+                AppSheetHeader(title, icon: Icons.confirmation_number_outlined, iconTone: context.colors.kit.accent(AppAccent.sun)),
+          ),
+          Flexible(child: _form(p)),
+        ]),
+      );
+    }
     final page = BasePage(
       key: const ValueKey('new_complaint'),
       useWebCard: !student && !teacher,
       width: AppWidth.reading,
-      appBar: student || teacher ? AppHeader(title: title) : ScreenAppBar(title: title),
+      // a teacher's phone page wears the same flat band as the list it came from; the wide side sheet keeps the kit's head
+      appBar: student || (teacher && MediaQuery.sizeOf(context).width >= 900) ? AppHeader(title: title) : ScreenAppBar(title: title),
       child: SafeArea(
         child: Column(
           children: [
@@ -184,18 +203,23 @@ class _NewComplaintScreenState extends State<NewComplaintScreen>
     return student ? AppAreaScope(area: AppArea.chat, child: page) : page;
   }
 
+  Widget _target({bool courseField = false}) => ComplaintTargetPicker(
+        courseField: courseField,
+        type: _targetType,
+        id: _targetId,
+        label: _targetLabel,
+        onChanged: (type, id, label) => setState(() {
+          _targetType = type;
+          _targetId = id;
+          _targetLabel = label;
+        }),
+      );
+
   Widget _form(ComplaintProvider p) => _FormTab(
         student: Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.role == 'student',
-        target: ComplaintTargetPicker(
-          type: _targetType,
-          id: _targetId,
-          label: _targetLabel,
-          onChanged: (type, id, label) => setState(() {
-            _targetType = type;
-            _targetId = id;
-            _targetLabel = label;
-          }),
-        ),
+        teacher: widget.sheet || Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.role == 'teacher',
+        target: _target(),
+        course: _target(courseField: true),
         formKey: _formKey,
         titleCtrl: _titleCtrl,
         descCtrl: _descCtrl,
@@ -451,8 +475,10 @@ class _Badge extends StatelessWidget {
 
 class _FormTab extends StatelessWidget {
   final Widget? target;   // "about": general · course · teacher · student · staff · department
+  final Widget? course;   // the same choice as one "related course" field (the teacher's form)
   const _FormTab({
     this.target,
+    this.course,
     required this.formKey,
     required this.titleCtrl,
     required this.descCtrl,
@@ -472,7 +498,12 @@ class _FormTab extends StatelessWidget {
     required this.onPickFile,
     required this.onRemoveImage,
     this.student = false,
+    this.teacher = false,
   });
+
+  /// The teacher's form (Tea2Account newcomplaint): the kind, the related course, the title, the details and the files;
+  /// who else it is about, the urgency and a suggested solution wait behind "More details". Send and Cancel stay pinned.
+  final bool teacher;
 
   /// The student's form (Stu1Comm screen=newcomplaint): "We listen · New complaint" hero, then ONE card of labelled
   /// fields (about, kind as chips, urgency as tabs, title, what happened, the optional idea, attachments) and the hot
@@ -498,9 +529,17 @@ class _FormTab extends StatelessWidget {
   final VoidCallback onPickFile;
   final ValueChanged<int> onRemoveImage;
 
+  static const _teacherKinds = [
+    ComplaintCategory.payment,
+    ComplaintCategory.technical,
+    ComplaintCategory.student,
+    ComplaintCategory.courseContent,
+    ComplaintCategory.general,
+  ];
+
   Widget _label(BuildContext context, String text) => Padding(
         padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.xs),
-        child: Text(text, style: AppType.bodyStrong(context)),
+        child: Text(text, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
       );
 
   Widget _studentForm(BuildContext context) {
@@ -518,21 +557,25 @@ class _FormTab extends StatelessWidget {
       ComplaintPriority.high: 'sc_nc_p_high'.tr,
       ComplaintPriority.urgent: 'sc_nc_p_urgent'.tr,
     };
-    final card = AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // the picker carries its own question ("About what?")
-        ?target,
-        ParentComponent(
+    final send = AppButton.primary(
+      label: (teacher ? 'left_cmp_send' : 'send_complaint_btn').tr,
+      busy: isSending,
+      onPressed: isSending ? null : onSubmit,
+      glyph: 'send',
+      size: teacher ? AppButtonSize.md : AppButtonSize.lg,
+      expand: true,
+    );
+    final kind = ParentComponent(
           featureKey: 'new_complaint.category',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _label(context, 'sc_nc_kind'.tr),
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              for (final k in kComplaintKinds)
+              for (final k in teacher ? _teacherKinds : kComplaintKinds)
                 AppChip(label: kinds[k] ?? k.name, selected: category == k, onTap: () => onCategoryChanged(k)),
             ]),
           ]),
-        ),
-        ParentComponent(
+        );
+    final urgencyField = ParentComponent(
           featureKey: 'new_complaint.priority',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _label(context, 'sc_nc_urgency'.tr),
@@ -543,7 +586,19 @@ class _FormTab extends StatelessWidget {
               items: [for (final pr in ComplaintPriority.values) AppTabItem(urgency[pr] ?? pr.name)],
             ),
           ]),
-        ),
+        );
+    final suggestion = ParentComponent(
+          featureKey: 'new_complaint.suggested_solution',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _label(context, 'sc_nc_suggest'.tr),
+            MyTextField(controller: suggestionCtrl, label: 'suggested_solution_placeholder'.tr, maxLine: 3),
+          ]),
+        );
+    final fields = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // the picker carries its own question ("About what?")
+        if (!teacher) ?target,
+        kind,
+        if (teacher) ...[_label(context, 'left_cmp_course'.tr), ?course] else urgencyField,
         _label(context, 'sc_nc_title'.tr),
         MyTextField(
           controller: titleCtrl,
@@ -561,42 +616,94 @@ class _FormTab extends StatelessWidget {
             validator: (v) => (v == null || v.trim().length < 10) ? 'description_too_short'.tr : null,
           ),
         ),
-        ParentComponent(
-          featureKey: 'new_complaint.suggested_solution',
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _label(context, 'sc_nc_suggest'.tr),
-            MyTextField(controller: suggestionCtrl, label: 'suggested_solution_placeholder'.tr, maxLine: 3),
-          ]),
-        ),
-        const SizedBox(height: AppSpace.md),
+        if (!teacher) suggestion,
         ParentComponent(
           featureKey: 'new_complaint.attachments',
-          child: _AttachmentSection(
-            attachments: pendingAttachments,
-            onPickGallery: onPickGallery,
-            onPickCamera: onPickCamera,
-            onPickFile: onPickFile,
-            onRemove: onRemoveImage,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _label(context, 'stu_nc_files'.tr),
+            _AttachmentSection(
+              bare: true,
+              zone: teacher,
+              attachments: pendingAttachments,
+              onPickGallery: onPickGallery,
+              onPickCamera: onPickCamera,
+              onPickFile: onPickFile,
+              onRemove: onRemoveImage,
+            ),
+          ]),
+        ),
+        if (!teacher)
+          send
+        else ...[
+          const SizedBox(height: AppSpace.xs),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.ghost(
+              key: const ValueKey('complaint.more'),
+              label: (suggestionExpanded ? 'left_cmp_less' : 'left_cmp_more').tr,
+              icon: suggestionExpanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              onPressed: onToggleSuggestion,
+            ),
           ),
-        ),
-        AppButton.hot(
-          label: 'send_complaint_btn'.tr,
-          busy: isSending,
-          onPressed: isSending ? null : onSubmit,
-          icon: Icons.send_rounded,
-          size: AppButtonSize.lg,
-          expand: true,
-        ),
-      ]),
-    );
+          if (suggestionExpanded) ...[?target, urgencyField, suggestion],
+        ],
+      ]);
+    if (teacher) {
+      final c = context.colors;
+      return Form(
+        key: formKey,
+        child: Column(children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: AppWidth.form.max), child: fields)),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(AppSpace.md),
+            decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: AppWidth.form.max),
+                child: Row(children: [
+                  Expanded(child: send),
+                  const SizedBox(width: AppSpace.sm),
+                  AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.of(context).maybePop()),
+                ]),
+              ),
+            ),
+          ),
+        ]),
+      );
+    }
+    final card = AppCard(child: fields);
     return Form(
       key: formKey,
       child: ListView(
         padding: const EdgeInsets.only(bottom: AppSpace.xxl),
         children: [
           AppHeroOverlap(
-            hero: AppHero(kicker: 'sc_nc_kicker'.tr, title: 'chub_new'.tr, wipe: false, subtitle: courseTitle),
-            body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: card),
+            hero: AppHero(
+                kicker: 'sc_nc_kicker'.tr,
+                title: 'chub_new'.tr,
+                wipe: false,
+                subtitle: courseTitle ?? (MediaQuery.sizeOf(context).width >= Breakpoints.mobile ? 'stu_nc_sub'.tr : null)),
+            body: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              child: StuTwoColumns(main: [
+                card
+              ], side: [
+                AppCard(
+                  title: 'stu_nc_faster'.tr,
+                  child: StuRules(items: [
+                    (icon: Icons.edit_outlined, text: 'stu_nc_tip_words'.tr),
+                    (icon: Icons.image_outlined, text: 'stu_nc_tip_photo'.tr),
+                    (icon: Icons.phone_android_rounded, text: 'stu_nc_tip_device'.tr),
+                  ]),
+                ),
+              ]),
+            ),
           ),
         ],
       ),
@@ -605,7 +712,7 @@ class _FormTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (student) return _studentForm(context);
+    if (student || teacher) return _studentForm(context);
     final c = context.colors;
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -710,7 +817,7 @@ class _FormTab extends StatelessWidget {
                   label: 'send_complaint_btn'.tr,
                   busy: isSending,
                   onPressed: isSending ? null : onSubmit,
-                  icon: Icons.send_rounded,
+                  glyph: 'send',
                   size: AppButtonSize.lg,
                   expand: true,
                 ),
@@ -1218,7 +1325,15 @@ class _AttachmentSection extends StatelessWidget {
     required this.onPickCamera,
     required this.onPickFile,
     required this.onRemove,
+    this.bare = false,
+    this.zone = false,
   });
+
+  /// The tiles alone, under the form's own label (the student's form).
+  final bool bare;
+
+  /// The add button as a wide dashed zone.
+  final bool zone;
 
   final List<PendingAttachment> attachments;
   final VoidCallback onPickGallery;
@@ -1232,6 +1347,18 @@ class _AttachmentSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final canAdd = attachments.length < _max;
+    final tiles = Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
+      for (final (i, a) in attachments.indexed) _AttachmentThumb(index: i, attachment: a, onRemove: onRemove),
+      if (canAdd) _AddImageButton(onPickGallery: onPickGallery, onPickCamera: onPickCamera, onPickFile: onPickFile),
+    ]);
+    if (bare && zone) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (canAdd) _AddImageButton(zone: true, onPickGallery: onPickGallery, onPickCamera: onPickCamera, onPickFile: onPickFile),
+        for (final (i, a) in attachments.indexed)
+          Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: _AttachmentRow(key: ObjectKey(a), attachment: a, onRemove: () => onRemove(i))),
+      ]);
+    }
+    if (bare) return tiles;
     return _SectionCard(
       icon: Icons.attach_file_rounded,
       gradient: c.accentGradient,
@@ -1252,25 +1379,60 @@ class _AttachmentSection extends StatelessWidget {
         ),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
-          ...attachments.asMap().entries.map(
-                (e) => _AttachmentThumb(
-              index: e.key,
-              attachment: e.value,
-              onRemove: onRemove,
-            ),
-          ),
-          if (canAdd)
-            _AddImageButton(
-              onPickGallery: onPickGallery,
-              onPickCamera: onPickCamera,
-              onPickFile: onPickFile,
-            ),
-        ]),
+        tiles,
         if (attachments.isEmpty) ...[
           const SizedBox(height: AppSpace.sm),
           Text('attachments_hint'.tr, style: AppType.meta(context).copyWith(color: c.textLight)),
         ],
+      ]),
+    );
+  }
+}
+
+/// A chosen file as a row (Tea2Account newcomplaint): its kind, name and size, and the remove button.
+class _AttachmentRow extends StatefulWidget {
+  const _AttachmentRow({super.key, required this.attachment, required this.onRemove});
+
+  final PendingAttachment attachment;
+  final VoidCallback onRemove;
+
+  @override
+  State<_AttachmentRow> createState() => _AttachmentRowState();
+}
+
+class _AttachmentRowState extends State<_AttachmentRow> {
+  late final Future<int> _size = widget.attachment.file.length();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final name = widget.attachment.file.name;
+    final pdf = name.toLowerCase().endsWith('.pdf');
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xxs, AppSpace.xxs, AppSpace.xxs),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.kit.line, width: AppBorder.strong),
+      ),
+      child: Row(children: [
+        AppIconBox(icon: pdf ? Icons.description_outlined : Icons.image_outlined, tone: c.kit.accent(AppAccent.sky)),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+            FutureBuilder<int>(
+              future: _size,
+              builder: (context, s) => s.hasData ? Text(formatFileSize(s.data), style: AppType.meta(context)) : const SizedBox.shrink(),
+            ),
+          ]),
+        ),
+        IconButton(
+          tooltip: 'delete'.tr,
+          constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+          onPressed: widget.onRemove,
+          icon: Icon(Icons.close_rounded, size: AppIconSize.md, color: c.textMedium),
+        ),
       ]),
     );
   }
@@ -1364,8 +1526,11 @@ class _AddImageButton extends StatelessWidget {
     required this.onPickGallery,
     required this.onPickCamera,
     required this.onPickFile,
+    this.zone = false,
   });
 
+  /// A wide dashed drop zone instead of the small square (the teacher's form).
+  final bool zone;
   final VoidCallback onPickGallery;
   final VoidCallback onPickCamera;
   final VoidCallback onPickFile;
@@ -1375,6 +1540,12 @@ class _AddImageButton extends StatelessWidget {
     final c = context.colors;
     final ink = c.blockAccentInk(c.primary, c.inputBg);
     final radius = BorderRadius.circular(AppRadius.control);
+    if (zone) {
+      return SizedBox(
+        width: double.infinity,
+        child: T2bDropZone(icon: Icons.file_upload_outlined, label: (kIsWeb ? 'left_cmp_drop_web' : 'left_cmp_drop').tr, line: AppConfig.lang == 'ar' ? 'صور أو PDF أو فيديو قصير' : 'Pictures, PDF or a short video', onTap: () => _show(context)),
+      );
+    }
     return Material(
       color: c.inputBg,
       shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: c.divider, width: AppBorder.hairline)),
@@ -1405,44 +1576,9 @@ class _AddImageButton extends StatelessWidget {
     );
   }
 
-  void _show(BuildContext context) {
-    final c = context.colors;
-    showAppModalSheet(
-      useSafeArea: true,
-      context: context,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            // The browser file picker already covers "gallery" on web.
-            if (!kIsWeb)
-              _option(context, Icons.photo_library_rounded, c.primaryGradient,
-                  'pick_from_gallery'.tr, onPickGallery),
-            if (!kIsWeb)
-              _option(context, Icons.camera_alt_rounded, c.goldCharcoalGradient,
-                  'take_photo'.tr, onPickCamera),
-            _option(context, Icons.folder_open_rounded, c.tealGradient,
-                'browse_file_pdf_or_image'.tr, onPickFile),
-          ]),
-        ),
-      ),
-    );
-  }
+  void _show(BuildContext context) =>
+      showPhotoSourceSheet(context, onGallery: onPickGallery, onCamera: onPickCamera, onFile: onPickFile);
 
-  Widget _option(BuildContext context, IconData icon, LinearGradient g, String label,
-      VoidCallback onTap) {
-    final c = context.colors;
-    return ListTile(
-      minTileHeight: AppTouch.primary,
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-      leading: _GradIcon(icon: icon, gradient: g),
-      title: Text(label, style: AppType.row(context).copyWith(color: c.textDark)),
-      onTap: () {
-        Navigator.pop(context);
-        onTap();
-      },
-    );
-  }
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -1759,9 +1895,9 @@ class _ChoicePill extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: AppTouch.min),
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
           decoration: BoxDecoration(
-            color: selected ? c.primaryFill : c.cardBg,
+            color: selected ? AppAreaScope.of(context).ink : c.cardBg,
             borderRadius: radius,
-            border: Border.all(color: selected ? c.primary : c.divider, width: AppBorder.hairline),
+            border: Border.all(color: selected ? AppAreaScope.of(context).ink : c.divider, width: AppBorder.hairline),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: AppIconSize.sm, color: selected ? c.onHero : c.textLight),
@@ -1883,7 +2019,10 @@ class _PriorityPicker extends StatelessWidget {
 
 /// "What is this about?" — general, or a course / teacher / student / staff member / department of YOUR world.
 class ComplaintTargetPicker extends StatefulWidget {
-  const ComplaintTargetPicker({super.key, required this.type, this.id, this.label, required this.onChanged});
+  const ComplaintTargetPicker({super.key, required this.type, this.id, this.label, required this.onChanged, this.courseField = false});
+
+  /// One field for the related course instead of the six choices.
+  final bool courseField;
   final String type;
   final int? id;
   final String? label;
@@ -1946,6 +2085,42 @@ class _ComplaintTargetPickerState extends State<ComplaintTargetPicker> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final chosen = widget.type != 'general' && (widget.label ?? '').isNotEmpty;
+    if (widget.courseField) {
+      final on = widget.type == 'course' && chosen;
+      return Material(
+        color: c.cardBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          side: BorderSide(color: c.kit.fieldEdge, width: AppBorder.strong),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('complaint.course'),
+          onTap: () => _pick('course'),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.xxs),
+            child: Row(children: [
+              Expanded(
+                child: Text(on ? widget.label! : 'left_cmp_course_none'.tr,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: on ? c.textDark : c.textMedium)),
+              ),
+              if (on)
+                IconButton(
+                  tooltip: 'delete'.tr,
+                  onPressed: () => widget.onChanged('general', null, null),
+                  icon: Icon(Icons.close_rounded, size: AppIconSize.md, color: c.textMedium),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
+                  child: Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textMedium),
+                ),
+            ]),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.md),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

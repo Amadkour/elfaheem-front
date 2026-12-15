@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_mfa_page.dart';
 import 'package:flutter_education_app/features/auth/mfa.dart';
 import 'package:flutter_education_app/features/auth/mfa_verify_screen.dart';
@@ -174,11 +175,11 @@ void main() {
       var submit = 0, toggle = 0, restart = 0;
       await t.pumpWidget(layoutHost(MfaCodeForm(
           controller: ctl, onSubmit: () => submit++, onToggleRecovery: () => toggle++, onRestart: () => restart++)));
-      await t.tap(find.text('Verify'));
+      await t.tap(find.text('Confirm'));
       await t.tap(find.text('No access to the app? Use a recovery code'));
       expect((submit, toggle), (1, 1));
       await t.pumpWidget(layoutHost(MfaCodeForm(controller: ctl, dead: true, onRestart: () => restart++)));
-      expect(find.text('Verify'), findsNothing);
+      expect(find.text('Confirm'), findsNothing);
       await t.tap(find.text('Sign in again'));
       expect(restart, 1);
       await t.pumpWidget(const SizedBox());
@@ -245,6 +246,25 @@ void main() {
       expect(find.byKey(const ValueKey('mfa.qr')), findsOneWidget);
       expect(api.lastPassword, isNull);
       expect(find.text('Cancel'), findsNothing, reason: 'a forced enrollment cannot be cancelled');
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('forced enrollment on a wide window: the form width, the app digits, a Latin left-to-right key', (t) async {
+      AppConfig.lang = 'ar';
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1360, 1400);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(layoutHost(AdminMfaPage(api: _FakeApi(const MfaStatus(allowed: true, required: true)), enrollToken: 'e'), scaffold: false));
+      await t.pump(const Duration(milliseconds: 200));
+      final card = find.ancestor(of: find.byKey(const ValueKey('mfa.qr')), matching: find.byType(AppCard)).first;
+      expect(t.getSize(card).width, lessThanOrEqualTo(AppWidth.form.max));
+      for (final n in ['١', '٢', '٣']) {
+        expect(find.text(n), findsOneWidget);
+      }
+      expect(find.textContaining('٦ أرقام · كل ٣٠ ثانية'), findsOneWidget);
+      final key = find.byKey(const ValueKey('mfa.secret'));
+      expect(t.widget<SelectableText>(key).data, 'JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP');
+      expect(Directionality.of(t.element(key)), TextDirection.ltr);
       await t.pumpWidget(const SizedBox());
     });
 

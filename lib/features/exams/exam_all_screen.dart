@@ -15,7 +15,6 @@ import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, t;
 import 'package:flutter_education_app/features/exams/exam_all.dart';
@@ -24,6 +23,8 @@ import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart'
 import 'package:flutter_education_app/features/exams/exam_paper_sheet.dart' show openExamPaper;
 import 'package:flutter_education_app/features/exams/exam_quick_screen.dart' show openQuickExam;
 import 'package:flutter_education_app/features/exams/exam_results_screen.dart';
+import 'hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// What a quick action does to one exam.
 enum AllExamAction { edit, results, publish, paper }
@@ -46,21 +47,29 @@ Map<int, String> staffOrgs() {
   return out;
 }
 
-class AllExamsScreen extends StatefulWidget {
+class AllExamsScreen extends StatelessWidget {
   const AllExamsScreen({super.key, this.loader});
 
   /// Tests: replaces [loadAllExams].
   final Future<AllExamsData> Function()? loader;
 
   @override
-  State<AllExamsScreen> createState() => _AllExamsScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _AllExamsPage(this));
 }
 
-class _AllExamsScreenState extends State<AllExamsScreen> {
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _AllExamsPage extends StatefulWidget {
+  const _AllExamsPage(this.page);
+  final AllExamsScreen page;
+
+  @override
+  State<_AllExamsPage> createState() => _AllExamsScreenState();
+}
+
+class _AllExamsScreenState extends State<_AllExamsPage> {
   final _api = ExamAuthoringApi();
   AllExamsData? _data;
   Object? _error;
-  DateTime? _updated;
   AllExamsFilter _filter = const AllExamsFilter();
   final Set<int> _busy = {};
 
@@ -72,16 +81,15 @@ class _AllExamsScreenState extends State<AllExamsScreen> {
 
   Future<void> _load() async {
     try {
-      if (widget.loader == null) {
+      if (widget.page.loader == null) {
         final mode = AppModeController.instance;
         if (!mode.loaded) await mode.ready();
       }
-      final d = await (widget.loader?.call() ?? loadAllExams(orgs: staffOrgs()));
+      final d = await (widget.page.loader?.call() ?? loadAllExams(orgs: staffOrgs()));
       if (!mounted) return;
       setState(() {
         _data = d;
         _error = null;
-        _updated = DateTime.now();
       });
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -96,6 +104,7 @@ class _AllExamsScreenState extends State<AllExamsScreen> {
       place = await showAppSheet<NewExamPlace>(
           context,
           (ctx) => AppSheetContent(
+                icon: Icons.add_rounded,
                 title: t('لأي مقرر هذا الاختبار؟', 'Which course is this exam for?'),
                 children: [NewExamPlaceList(places: places, onPick: (p) => Navigator.pop(ctx, p))],
               ));
@@ -120,7 +129,7 @@ class _AllExamsScreenState extends State<AllExamsScreen> {
           return;
         }
         final ok = await appConfirm(context,
-            message: t('نشر «${e.displayTitle}»؟ يراه الطلاب ويمكنهم أداؤه في موعده.', 'Publish "${e.displayTitle}"? Students will see it and can take it when it opens.'),
+            message: teaDigits(t('نشر «${e.displayTitle}»؟ يراه الطلاب ويمكنهم أداؤه في موعده.', 'Publish "${e.displayTitle}"? Students will see it and can take it when it opens.')),
             confirmLabel: t('نشر', 'Publish'));
         if (!ok || !mounted) return;
         setState(() => _busy.add(e.id));
@@ -142,75 +151,42 @@ class _AllExamsScreenState extends State<AllExamsScreen> {
     final d = _data;
     final counts = d == null ? const <String?, int>{} : allExamCounts(d, _filter);
     final total = d?.exams.where((e) => e.status != 'archived').length;
-    final nav = Navigator.of(context);
-    return BasePage(
-      key: const ValueKey(kAllExamsFeatureKey),
-      enableFooterWidget: false,
-      child: ColoredBox(
-        color: context.colors.background,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _HeaderBand(
-              child: AppPageHeader(
-            accent: false,
-            title: t('كل الاختبارات', 'All exams'),
-            subtitle: total == null
-                ? t('كل اختبار تديره في مكان واحد', 'Every exam you manage, in one place')
-                : countText(total, ar1: 'اختبار واحد', ar2: 'اختباران', arFew: '{n} اختبارات', arMany: '{n} اختباراً', en1: '1 exam', en: '{n} exams', ar0: 'لا اختبارات بعد', en0: 'No exams yet'),
-            icon: Icons.fact_check_rounded,
-            onBack: nav.canPop() ? () => nav.maybePop() : null,
-            onRefresh: _load,
-            updatedAt: _updated,
-            primaryAction: AppButton.primary(
-                key: const ValueKey('exam.all.new'), label: t('اختبار جديد', 'New exam'), icon: Icons.add_rounded, onPressed: _newExam),
-            search: AppSearchField(
-              hint: t('ابحث باسم الاختبار أو المقرر', 'Search by exam or course name'),
-              onChanged: (v) => setState(() => _filter = _filter.copyWith(query: v)),
-            ),
-            bottom: AppTabs(
-              items: [for (final s in allExamStatuses) AppTabItem(allExamStatusTab(s), count: d == null ? null : counts[s])],
-              index: allExamStatuses.indexOf(_filter.status),
-              onChanged: (i) => setState(() => _filter = _filter.copyWith(status: allExamStatuses[i])),
-            ),
-          )),
-          Expanded(
-            child: AppRefresh(
-              onRefresh: _load,
-              child: AllExamsBody(
-                data: d,
-                error: _errorText,
-                filter: _filter,
-                busy: _busy,
-                onFilter: (f) => setState(() => _filter = f),
-                onRetry: _load,
-                onNew: _newExam,
-                onAction: _act,
-              ),
-            ),
-          ),
-        ]),
+    return TeaPage(
+      pageKey: const ValueKey(kAllExamsFeatureKey),
+      bar: t('كل الاختبارات', 'All exams'),
+      barActions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded), tooltip: t('تحديث', 'Refresh'))],
+      kicker: t('الاختبارات', 'Exams'),
+      title: t('كل الاختبارات', 'All exams'),
+      subtitle: total == null
+          ? t('كل اختبار تديره في مكان واحد', 'Every exam you manage, in one place')
+          : teaDigits(countText(total, ar1: 'اختبار واحد', ar2: 'اختباران', arFew: '{n} اختبارات', arMany: '{n} اختباراً', en1: '1 exam', en: '{n} exams', ar0: 'لا اختبارات بعد', en0: 'No exams yet')),
+      primary: AppButton.onHero(
+          key: const ValueKey('exam.all.new'), label: t('اختبار جديد', 'New exam'), icon: Icons.add_rounded, onPressed: _newExam),
+      tabs: AppTabs(
+        onHero: true,
+        narrow: true,
+        items: [for (final s in allExamStatuses) AppTabItem(allExamStatusTab(s), count: d == null ? null : counts[s])],
+        index: allExamStatuses.indexOf(_filter.status),
+        onChanged: (i) => setState(() => _filter = _filter.copyWith(status: allExamStatuses[i])),
       ),
-    );
-  }
-}
-
-/// The header's band: the brand strip and the card colour run the full width, the header itself sits in the
-/// content column.
-class _HeaderBand extends StatelessWidget {
-  const _HeaderBand({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(color: c.cardBg, border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        const AppAccentStrip(),
-        Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: allExamsMaxWidth + 2 * AppSpace.lg), child: child),
+      onRefresh: _load,
+      children: [
+        AppSearchField(
+          hint: t('ابحث باسم الاختبار أو المقرر', 'Search by exam or course name'),
+          onChanged: (v) => setState(() => _filter = _filter.copyWith(query: v)),
         ),
-      ]),
+        AllExamsBody(
+          scrolls: false,
+          data: d,
+          error: _errorText,
+          filter: _filter,
+          busy: _busy,
+          onFilter: (f) => setState(() => _filter = f),
+          onRetry: _load,
+          onNew: _newExam,
+          onAction: _act,
+        ),
+      ],
     );
   }
 }
@@ -234,7 +210,11 @@ class AllExamsBody extends StatelessWidget {
     required this.onNew,
     this.error,
     this.busy = const {},
+    this.scrolls = true,
   });
+
+  /// false: the page scrolls it with its hero.
+  final bool scrolls;
 
   /// null = still loading.
   final AllExamsData? data;
@@ -256,36 +236,36 @@ class AllExamsBody extends StatelessWidget {
           vertical: AppSpace.md);
       final List<Widget> children;
       if (error != null && d == null) {
-        children = [AppErrorState(message: error, onRetry: onRetry)];
+        children = [AppCard(child: AppErrorState(message: error, onRetry: onRetry))];
       } else if (d == null) {
-        children = const [AppListSkeleton(items: 5)];
+        children = const [AppCard(child: AppListSkeleton(items: 5, padding: EdgeInsets.zero))];
       } else {
         final shown = filterAllExams(d, filter);
         children = [
           AllExamsFilterBar(data: d, filter: filter, onFilter: onFilter),
           AppSpace.gapMd,
           if (d.fallback) ...[
-            AppBanner(
+            TeaBanner(
                 icon: Icons.info_outline_rounded,
                 text: t('يعرض الخادم الحالي اختبارات حسابك والمؤسسات التي لديك فيها صلاحية الاختبارات فقط.',
                     'This server lists your own exams and those of organizations where you hold exam rights only.')),
             AppSpace.gapMd,
           ],
           if (d.exams.isEmpty)
-            AppEmpty(
+            AppCard(child: AppEmpty(
                 icon: Icons.fact_check_outlined,
                 title: t('لا اختبارات بعد', 'No exams yet'),
                 message: t('أنشئ أول اختبار: يدوياً، أو مولّداً من مستندات المقرر، أو من ملف، أو من Google Forms.',
                     'Create your first exam: by hand, generated from the course documents, from a file or from Google Forms.'),
                 actionLabel: t('اختبار جديد', 'New exam'),
-                onAction: onNew)
+                onAction: onNew))
           else if (shown.isEmpty)
-            AppEmpty(
+            AppCard(child: AppEmpty(
                 icon: Icons.filter_alt_off_rounded,
                 title: t('لا اختبارات تطابق', 'No matching exams'),
                 message: t('غيّر البحث أو التصفية.', 'Change the search or the filters.'),
                 actionLabel: filter.narrowed ? t('مسح التصفية', 'Clear filters') : null,
-                onAction: filter.narrowed ? () => onFilter(AllExamsFilter(status: filter.status)) : null)
+                onAction: filter.narrowed ? () => onFilter(AllExamsFilter(status: filter.status)) : null))
           else if (dense)
             AllExamTable(exams: shown, data: d, busy: busy, onAction: onAction)
           else
@@ -302,6 +282,7 @@ class AllExamsBody extends StatelessWidget {
               ),
         ];
       }
+      if (!scrolls) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children);
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: pad,
@@ -450,15 +431,7 @@ class _TypeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final tone = appToneColor(context, allExamTone(exam.status));
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: tone.withValues(alpha: .12), borderRadius: BorderRadius.circular(AppRadius.chip)),
-      child: Icon(allExamTypeIcon(exam.type), color: tone == c.textLight ? c.primary : tone, size: size * .5),
-    );
+    return AppIconBox(icon: allExamTypeIcon(exam.type), tone: exam.status == 'archived' ? null : teaTone(context, appToneColor(context, allExamTone(exam.status))), size: size);
   }
 }
 
@@ -489,10 +462,10 @@ class AllExamCard extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.only(top: AppSpace.xxs),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(e.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(15, w: FontWeight.w700, c: c.textDark)),
+                Text(e.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
                 if (where.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(12.5, c: c.textMedium)),
+                  Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
                 ],
               ]),
             ),
@@ -504,8 +477,8 @@ class AllExamCard extends StatelessWidget {
           padding: const EdgeInsetsDirectional.only(end: AppSpace.sm),
           child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
             AppStatusBadge(label: examStatusLabel(e.status), tone: allExamTone(e.status), dot: true, dense: true),
-            AppStatusBadge(label: allExamQuestionsText(e.questionCount), icon: Icons.quiz_outlined, dense: true),
-            if (!e.draft) AppStatusBadge(label: allExamAttemptsText(e.attempts), icon: Icons.assignment_turned_in_outlined, dense: true),
+            AppStatusBadge(label: teaDigits(allExamQuestionsText(e.questionCount)), icon: Icons.quiz_outlined, dense: true),
+            if (!e.draft) AppStatusBadge(label: teaDigits(allExamAttemptsText(e.attempts)), icon: Icons.assignment_turned_in_outlined, dense: true),
           ]),
         ),
         Padding(
@@ -611,8 +584,8 @@ class AllExamRow extends StatelessWidget {
               child: Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: AppStatusBadge(label: examStatusLabel(e.status), tone: allExamTone(e.status), dot: true, dense: true))),
-          SizedBox(width: 96, child: Text('${e.questionCount}', style: cell)),
-          SizedBox(width: 96, child: Text(e.draft ? '—' : '${e.attempts}', style: cell)),
+          SizedBox(width: 96, child: Text(teaDigits('${e.questionCount}'), style: cell)),
+          SizedBox(width: 96, child: Text(e.draft ? '—' : teaDigits('${e.attempts}'), style: cell)),
           Expanded(
               flex: 2,
               child: Text(e.startsAt != null ? AppTime.dateTime(e.startsAt!) : (e.createdAt != null ? AppTime.date(e.createdAt!) : '—'),
@@ -653,18 +626,15 @@ class NewExamPlaceList extends StatelessWidget {
     final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final p in places)
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.xs),
-          child: AppCard(
-            onTap: () => onPick(p),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-            child: Row(children: [
-              Icon(p.courseId == null ? Icons.person_outline_rounded : Icons.menu_book_rounded, color: c.primary, size: 22),
-              AppSpace.gapSm,
-              Expanded(child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w600, c: c.textDark))),
-              Icon(Icons.chevron_right_rounded, color: c.textLight),
-            ]),
-          ),
+        TeaBox(
+          margin: const EdgeInsets.only(bottom: AppSpace.xs),
+          onTap: () => onPick(p),
+          child: Row(children: [
+            AppIconBox(icon: p.courseId == null ? Icons.person_outline_rounded : Icons.menu_book_rounded, size: 36),
+            AppSpace.gapSm,
+            Expanded(child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context))),
+            Icon(Icons.chevron_right_rounded, color: c.textLight),
+          ]),
         ),
     ]);
   }

@@ -30,6 +30,8 @@ void main() {
           onBuy: () {},
           onWardrobe: () {},
           onCoupons: () {},
+          onRanking: () {},
+          onHelp: () {},
         ),
       );
 

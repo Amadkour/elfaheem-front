@@ -21,6 +21,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import '../../admin/admin_common.dart' show asMap, t;
 import '../org_member_space.dart' show OrgFormFillScreen;
+import '../org_page_kit.dart' show OrgHeroPage;
 import '../org_page_header.dart' show OrgHeaderButton, OrgPageRefresh, OrgPushedPage, orgUsesDashboardHeader;
 import '../org_v3.dart' show orgCall, orgErrorText;
 import 'gov_api.dart';
@@ -348,16 +349,12 @@ class _GovSubmitPageState extends State<GovSubmitPage> {
     }
     final m = asMap(r.data);
     final ref = '${m['ref'] ?? ''}';
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.block)),
-        icon: Icon(Icons.check_circle_rounded, color: ctx.colors.success, size: AppIconSize.hero),
-        title: Text(t('أُرسلت', 'Sent'), style: AppType.section(ctx)),
-        content: Text('${m['message'] ?? t('استلمت الجهة معاملتك وسيصلك إشعار بكل تحديث', 'The entity received your item; you will be notified of every update')}\n\n${t('رقم المرجع', 'Reference')}: $ref',
-            textAlign: TextAlign.center, style: AppType.row(ctx).copyWith(height: 1.5)),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('حسناً', 'OK')))],
-      ),
+    await showAppDialog<void>(
+      context,
+      title: t('أُرسلت', 'Sent'),
+      icon: Icons.check_circle_rounded,
+      body: Text('${m['message'] ?? t('استلمت الجهة معاملتك وسيصلك إشعار بكل تحديث', 'The entity received your item; you will be notified of every update')}\n\n${t('رقم المرجع', 'Reference')}: $ref'),
+      actions: [AppButton.primary(label: t('حسناً', 'OK'), onPressed: () => Navigator.pop(context))],
     );
     if (!mounted) return;
     final formId = _category?.formId;
@@ -442,7 +439,7 @@ class _GovSubmitPageState extends State<GovSubmitPage> {
       useWebCard: true,
       maxWith: 760,
       appBar: ScreenAppBar(title: t('معاملة جديدة', 'New request')),
-      child: child,
+      child: OrgHeroPage(title: t('اكتب معاملتك', 'Write your request'), subtitle: t('تصل إلى الجهة المختصة وتتابع حالتها من هنا', 'It goes to the right office and you follow it here'), child: child),
     );
   }
 }
@@ -568,7 +565,7 @@ class _GovMyItemsPageState extends State<GovMyItemsPage> {
         child: body,
       );
     }
-    return BasePage(useWebCard: true, maxWith: 900, appBar: ScreenAppBar(title: t('معاملاتي', 'My requests')), child: body);
+    return BasePage(useWebCard: true, maxWith: 900, appBar: ScreenAppBar(title: t('معاملاتي', 'My requests')), child: OrgHeroPage(title: t('ما قدّمته', 'What you sent'), subtitle: t('معاملاتك وحالة كل منها', 'Your requests and where each stands'), child: body));
   }
 
   Widget _list() {
@@ -695,6 +692,6 @@ class _GovMyAssignmentsPageState extends State<GovMyAssignmentsPage> {
     if (orgUsesDashboardHeader(context, null)) {
       return OrgPushedPage(helpPageId: 'org.governance', title: t('نماذج مطلوبة مني', 'Forms to answer'), width: AppWidth.reading, child: body);
     }
-    return BasePage(useWebCard: true, maxWith: 900, appBar: ScreenAppBar(title: t('نماذج مطلوبة مني', 'Forms to answer')), child: body);
+    return BasePage(useWebCard: true, maxWith: 900, appBar: ScreenAppBar(title: t('نماذج مطلوبة مني', 'Forms to answer')), child: OrgHeroPage(title: t('نماذج تنتظر ردّك', 'Forms waiting for you'), subtitle: t('نماذج طلبتها المؤسسة منك', 'Forms your organization asked you to fill'), child: body));
   }
 }

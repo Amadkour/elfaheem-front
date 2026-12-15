@@ -28,7 +28,7 @@ import 'admin_common.dart';
 import 'admin_money_p8.dart' show parseAmountLoose;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'sup/sup_parts_d.dart' show SupConsequence, SupGrid, SupPanel, showSupConfirm, supRoleTone;
-import 'sup/sup_parts_f.dart' show SupCol, SupListRow, SupTable;
+import 'sup/sup_parts_fin.dart';
 import 'sup/sup_parts_i.dart';
 
 class AdminFeeRatesProvider extends BaseProvider {
@@ -44,6 +44,9 @@ class AdminFeeRatesProvider extends BaseProvider {
   Map<String, dynamic> policy = {};
   double vatPercent = 0;
   bool loaded = false;
+
+  /// The platform's currency (`currency`, optional): the fixed parts and the worked example wear it.
+  String? currency;
 
   /// Why the last save failed (the server's own message), or null. A save that fails must never read as
   /// "could not load".
@@ -72,6 +75,7 @@ class AdminFeeRatesProvider extends BaseProvider {
     platform = json['platform'] is Map ? Map<String, dynamic>.from(json['platform'] as Map) : {};
     vat = json['vat'] is Map ? Map<String, dynamic>.from(json['vat'] as Map) : {};
     teacherVat = json['teacher_vat'] is Map ? Map<String, dynamic>.from(json['teacher_vat'] as Map) : {};
+    currency = asStrOrNull(json['currency']);
     policy = json['policy'] is Map ? Map<String, dynamic>.from(json['policy'] as Map) : {};
     vatPercent = ((vat['percent'] ?? json['vat_percent']) as num?)?.toDouble() ?? 0;
     loaded = true;
@@ -166,7 +170,7 @@ double _d(Object? v) => (v as num?)?.toDouble() ?? 0;
 const double feeExamplePrice = 240;
 
 /// The rate of a gateway method as "2.4%", "+ 1" for a fixed part.
-String feeRateText(Map<String, dynamic> m) => '${supRate(_d(m['percent']))}%';
+String feeRateText(Map<String, dynamic> m) => finPct(_d(m['percent']));
 
 /// The three platform rates (platform fee, student VAT, teacher VAT), side by side on a wide body (the reference's
 /// first row), each with its edit button.
@@ -184,7 +188,7 @@ class FeeRateCards extends StatelessWidget {
           icon: Icons.percent_rounded,
           tone: supRoleTone(context),
           title: 'a2i_platform_fee'.tr,
-          value: _rateWithFixed(p.platform),
+          value: _rateWithFixed(p.platform, p.currency),
           badge: p.platform['is_default'] == true ? null : custom,
           line: 'a2i_platform_fee_line'.tr,
           onEdit: () => showFeeRateSheet(context, p, kind: FeeRateKind.platform),
@@ -194,7 +198,7 @@ class FeeRateCards extends StatelessWidget {
           icon: Icons.receipt_long_rounded,
           tone: c.kit.accent(AppAccent.sky),
           title: 'a2i_student_vat'.tr,
-          value: '${supRate(_d(p.vat['percent']))}%',
+          value: finPct(_d(p.vat['percent'])),
           badge: p.vat['is_default'] == true ? null : custom,
           line: 'a2i_student_vat_line'.tr,
           onEdit: () => showFeeRateSheet(context, p, kind: FeeRateKind.vat),
@@ -204,7 +208,7 @@ class FeeRateCards extends StatelessWidget {
           icon: Icons.person_outline_rounded,
           tone: c.kit.ok,
           title: 'a2i_teacher_vat'.tr,
-          value: '${supRate(_d(p.teacherVat['percent']))}%',
+          value: finPct(_d(p.teacherVat['percent'])),
           badge: p.teacherVat['is_default'] == true ? null : custom,
           line: _d(p.teacherVat['percent']) == 0 ? 'a2i_teacher_vat_none'.tr : 'a2i_teacher_vat_line'.tr,
           onEdit: () => showFeeRateSheet(context, p, kind: FeeRateKind.teacherVat),
@@ -214,12 +218,21 @@ class FeeRateCards extends StatelessWidget {
   }
 }
 
-String _rateWithFixed(Map<String, dynamic> m) {
+String _rateWithFixed(Map<String, dynamic> m, String? currency) {
   final f = _d(m['fixed']);
-  return f == 0 ? '${supRate(_d(m['percent']))}%' : '${supRate(_d(m['percent']))}% + ${supRate(f)}';
+  return f == 0 ? finPct(_d(m['percent'])) : '${finPct(_d(m['percent']))} + ${finMoney(f, currency)}';
 }
 
-/// The gateway fees (the reference's table): method, percent, fixed amount, state, edit.
+/// Who last changed a rate and when ("هند العتيبي، ٢ نوفمبر"); "default" or "custom" while the server has no record.
+String feeLastEdit(Map<String, dynamic> m) {
+  final at = asStrOrNull(m['updated_at']), by = asStrOrNull(m['updated_by_name']);
+  if (m['is_default'] == true) return 'a2i_state_default'.tr;
+  if (at == null) return 'admin_fee_custom'.tr;
+  return [?by, finDay(at)].join(_t('، ', ', '));
+}
+
+/// The gateway fees (the reference's table): method, percent, fixed amount, the last edit, a pencil; one card per
+/// method on a phone.
 class FeeGatewayTable extends StatelessWidget {
   const FeeGatewayTable({super.key});
 
@@ -229,51 +242,33 @@ class FeeGatewayTable extends StatelessWidget {
     final c = context.colors;
     final items = p.items;
     String name(Map<String, dynamic> m) => asStr(AppConfig.lang == 'ar' ? m['label_ar'] : m['label_en']);
-    Widget edit(Map<String, dynamic> m) => AppIconButton(
-          icon: Icons.edit_outlined,
-          tooltip: '${'a2i_edit'.tr} ${name(m)}',
-          onPressed: () => showFeeRateSheet(context, p, kind: FeeRateKind.gateway, method: m),
-        );
-    String state(Map<String, dynamic> m) => m['is_default'] == true ? 'a2i_state_default'.tr : 'admin_fee_custom'.tr;
-    final table = SupTable(
-      columns: [
-        SupCol('a2i_col_method'.tr, flex: 14, primary: true),
-        SupCol('a2i_col_percent'.tr, flex: 8),
-        SupCol('a2i_col_fixed'.tr, flex: 8),
-        SupCol('a2i_col_state'.tr, flex: 10),
-        const SupCol('', flex: 5),
-      ],
-      rows: items.length,
-      cell: (context, r, col) {
-        final m = items[r];
-        return switch (col) {
-          0 => Text(name(m)),
-          1 => Text('${supRate(_d(m['percent']))}%', textDirection: TextDirection.ltr),
-          2 => Text(_d(m['fixed']) == 0 ? '—' : supRate(_d(m['fixed'])), textDirection: TextDirection.ltr),
-          3 => Text(
-              state(m),
-              style: AppType.meta(context).copyWith(color: m['is_default'] == true ? c.textLight : c.kit.warn.ink),
-            ),
-          _ => Align(alignment: AlignmentDirectional.centerEnd, child: edit(m)),
-        };
-      },
-    );
     return SupPanel(
       title: 'a2i_gateway_fees'.tr,
       children: [
-        // a phone: one line per method (its rate and state under the name, the edit button at the end)
-        LayoutBuilder(
-          builder: (context, box) => box.maxWidth >= AppWidth.strip * 1.4
-              ? table
-              : Column(mainAxisSize: MainAxisSize.min, children: [
-                  for (var i = 0; i < items.length; i++)
-                    SupListRow(
-                      title: name(items[i]),
-                      meta: '${_rateWithFixed(items[i])} · ${state(items[i])}',
-                      end: edit(items[i]),
-                      divider: i < items.length - 1,
-                    ),
-                ]),
+        FinTable(
+          columns: [
+            FinCol('a2i_col_method'.tr, flex: 14, primary: true),
+            FinCol('a2i_col_percent'.tr, flex: 8),
+            FinCol('a2i_col_fixed'.tr, flex: 9),
+            FinCol('a2f_last_edit'.tr, flex: 16),
+          ],
+          rows: items.length,
+          actions: (context, r) => [
+            FinSquare(
+              icon: Icons.edit_outlined,
+              tooltip: '${'a2i_edit'.tr} ${name(items[r])}',
+              onTap: () => showFeeRateSheet(context, p, kind: FeeRateKind.gateway, method: items[r]),
+            ),
+          ],
+          cell: (context, r, col) {
+            final m = items[r];
+            return switch (col) {
+              0 => Text(name(m)),
+              1 => Text(finPct(_d(m['percent']))),
+              2 => Text(_d(m['fixed']) == 0 ? '—' : finMoney(_d(m['fixed']), p.currency)),
+              _ => Text(feeLastEdit(m), style: AppType.meta(context).copyWith(color: c.textMedium)),
+            };
+          },
         ),
         if (items.any((m) => m['group'] == 'manual')) Text('admin_fee_manual_note'.tr, style: AppType.meta(context)),
       ],
@@ -311,18 +306,18 @@ class FeeExampleCard extends StatelessWidget {
     );
     final rows = <(String, double)>[
       ('a2i_ex_price'.tr, x.price),
-      if (x.studentFee > 0) ('${'a2i_ex_platform'.tr} ${supRate(_d(p.platform['percent']))}%', x.studentFee),
-      if (x.vat > 0) ('${'a2i_ex_vat'.tr} ${supRate(_d(p.vat['percent']))}%', x.vat),
-      if (gwName.isNotEmpty) ('${'a2i_ex_gateway'.tr.replaceAll('{m}', gwName)} ${supRate(_d(gw['percent']))}%', x.gateway),
+      if (x.studentFee > 0) ('${'a2i_ex_platform'.tr} ${finPct(_d(p.platform['percent']))}', x.studentFee),
+      if (x.vat > 0) ('${'a2i_ex_vat'.tr} ${finPct(_d(p.vat['percent']))}', x.vat),
+      if (gwName.isNotEmpty) ('${'a2i_ex_gateway'.tr.replaceAll('{m}', gwName)} ${finPct(_d(gw['percent']))}', x.gateway),
       if (x.teacherFee > 0) ('a2i_ex_teacher_part'.tr, x.teacherFee),
       if (x.teacherVat > 0) ('a2i_ex_teacher_vat'.tr, x.teacherVat),
     ];
     return SupInkCard(
-      title: 'a2i_ex_title'.tr.replaceAll('{p}', supRate(feeExamplePrice)),
+      title: 'a2i_ex_title'.tr.replaceAll('{p}', finMoney(feeExamplePrice, p.currency)),
       children: [
-        for (final (label, v) in rows) SupCalcRow(label: label, value: supAmount(v)),
-        SupCalcRow(label: 'a2i_ex_student_pays'.tr, value: supAmount(x.studentPays), total: true, tone: c.kit.warmOnDark),
-        SupCalcRow(label: 'a2i_ex_teacher_gets'.tr, value: supAmount(x.teacherGets), total: true, tone: c.kit.ok.color, last: true),
+        for (final (label, v) in rows) SupCalcRow(label: label, value: finMoney(v, p.currency, true)),
+        SupCalcRow(label: 'a2i_ex_student_pays'.tr, value: finMoney(x.studentPays, p.currency, true), total: true, tone: c.kit.warmOnDark),
+        SupCalcRow(label: 'a2i_ex_teacher_gets'.tr, value: finMoney(x.teacherGets, p.currency, true), total: true, tone: c.kit.ok.color, last: true),
         AppSpace.gapSm,
         Text('a2i_ex_note'.tr, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
       ],
@@ -361,7 +356,7 @@ Future<void> showFeeRateSheet(BuildContext context, AdminFeeRatesProvider p,
   final base = kind == FeeRateKind.gateway || kind == FeeRateKind.platform
       ? feeExamplePrice
       : feeExamplePrice * _d(p.platform['percent']) / 100 + _d(p.platform['fixed']);
-  return showAdminSheet(
+  return showFinSheet<void>(
     context,
     (_) => FeeRateSheet(
       provider: p,
@@ -371,7 +366,6 @@ Future<void> showFeeRateSheet(BuildContext context, AdminFeeRatesProvider p,
       base: base,
       onSave: onSave,
     ),
-    mode: AppSheetMode.side,
   );
 }
 
@@ -467,10 +461,10 @@ class _FeeRateSheetState extends State<FeeRateSheet> {
 
   String _defaultText() {
     final m = widget.m;
-    final pct = '${supRate(_d(m['default_percent']))}%';
+    final pct = finPct(_d(m['default_percent']));
     if (!_hasFixed) return pct;
     final f = _d(m['default_fixed']);
-    return f == 0 ? '$pct ${'a2i_no_fixed'.tr}' : '$pct + ${supRate(f)}';
+    return f == 0 ? '$pct ${'a2i_no_fixed'.tr}' : '$pct + ${finMoney(f, widget.provider.currency)}';
   }
 
   double _fee(double pct, double fixed) => widget.base * pct / 100 + (_hasFixed ? fixed : 0);
@@ -487,9 +481,9 @@ class _FeeRateSheetState extends State<FeeRateSheet> {
       FeeRateKind.vat => 'a2i_student_vat_line'.tr,
       FeeRateKind.teacherVat => 'a2i_teacher_vat_line'.tr,
     };
-    final percent = AppNumberField(controller: _percent, label: '${'a2i_col_percent'.tr} %', min: 0, max: 100, decimals: 2);
+    final percent = AppNumberField(controller: _percent, label: '${'a2i_col_percent'.tr} ${_t('٪', '%')}', min: 0, max: 100, decimals: 2);
     final fixed = AppNumberField(controller: _fixed, label: 'a2i_fixed_each'.tr, min: 0, decimals: 2);
-    return SupSheetFrame(
+    return FinSheet(
       title: 'a2i_edit_rate'.tr.replaceAll('{m}', widget.name),
       subtitle: subtitle,
       actions: [
@@ -503,24 +497,24 @@ class _FeeRateSheetState extends State<FeeRateSheet> {
         AppButton.secondary(label: 'a2d_cancel'.tr, onPressed: _busy ? null : () => Navigator.of(context).maybePop()),
       ],
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        if (_hasFixed) SupGrid(columns: 2, min: AppWidth.chip * 2, stretch: false, children: [percent, fixed]) else percent,
+        if (_hasFixed) FinPair(percent, fixed) else percent,
         AppSpace.gapMd,
-        AppCard(
-          padding: const EdgeInsets.all(AppSpace.md - AppSpace.hair),
+        FinTint(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Text('a2i_on_payment'.tr.replaceAll('{p}', supRate(widget.base)), style: AppType.bodyStrong(context)),
+            Text('a2i_on_payment'.tr.replaceAll('{p}', finMoney(widget.base, widget.provider.currency)), style: AppType.bodyStrong(context)),
             AppSpace.gapXs,
-            _PreviewLine(label: 'a2i_now'.tr, value: supAmount(now)),
-            _PreviewLine(label: 'a2i_after'.tr, value: supAmount(after), color: supRoleTone(context).ink),
+            _PreviewLine(label: 'a2i_now'.tr, value: finMoney(now, widget.provider.currency, true)),
+            _PreviewLine(label: 'a2i_after'.tr, value: finMoney(after, widget.provider.currency, true), color: supRoleTone(context).ink),
           ]),
         ),
         if (m['is_default'] != true) ...[
           AppSpace.gapSm,
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: AppButton.ghost(
-              label: '${'a2i_back_default'.tr} (${_defaultText()})',
+            child: TextButton(
               onPressed: _busy ? null : _reset,
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(AppTouch.min, AppTouch.min)),
+              child: Text('${'a2i_back_default'.tr} (${_defaultText()})', style: AppType.label(context).copyWith(color: supRoleInk(context), fontWeight: FontWeight.w700)),
             ),
           ),
         ],
@@ -550,9 +544,7 @@ class _PreviewLine extends StatelessWidget {
         padding: const EdgeInsets.only(top: AppSpace.xxs),
         child: Row(children: [
           Expanded(child: Text(label, style: AppType.meta(context))),
-          Text(value,
-              textDirection: TextDirection.ltr,
-              style: AppType.bodyStrong(context).copyWith(color: color ?? context.colors.textDark)),
+          Text(value, style: AppType.bodyStrong(context).copyWith(color: color ?? context.colors.textDark)),
         ]),
       );
 }

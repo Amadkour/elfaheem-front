@@ -18,11 +18,14 @@ import 'motion_gate.dart' show kDeg;
 import 'motion_spec.dart';
 
 class AppDriftShapes extends StatefulWidget {
-  const AppDriftShapes({super.key, required this.set, this.scroll, this.compact = false});
+  const AppDriftShapes({super.key, required this.set, this.scroll, this.compact = false, this.clip = Clip.hardEdge});
 
   final KitSet set;
   final ScrollController? scroll;
   final bool compact;
+
+  /// [Clip.none]: the parts outside the box show too (the bar above a hero draws the tops of the hero's shapes).
+  final Clip clip;
 
   @override
   State<AppDriftShapes> createState() => AppDriftShapesState();
@@ -72,7 +75,7 @@ class AppDriftShapesState extends State<AppDriftShapes> with SingleTickerProvide
                 final s1 = compact ? StuHome.heroCirclePhone : StuHome.heroCircleWide;
                 final s2 = compact ? StuHome.heroSquarePhone : StuHome.heroSquareWide;
                 final s3 = compact ? StuHome.heroPlusPhone : StuHome.heroPlusWide;
-                return Stack(clipBehavior: Clip.hardEdge, children: [
+                return Stack(clipBehavior: widget.clip, children: [
                   PositionedDirectional(
                     top: (compact ? _circleTopPhone : _circleTopWide) + so * .10,
                     end: compact ? _circleEndPhone : w * _circleEndWide,

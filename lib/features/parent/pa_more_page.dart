@@ -14,11 +14,13 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_language_switch.dart' show AppLanguageTile;
 import 'package:flutter_education_app/design/app_switch.dart';
 import 'package:flutter_education_app/design/calendar_entry.dart';
+import 'package:flutter_education_app/design/app_settings_drill.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/calendar/calendar_meeting.dart' show startQuickMeeting;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
@@ -70,7 +72,8 @@ class _ParentMorePageState extends State<ParentMorePage> {
     if (mounted) context.read<ProfileProvider>().initData(context.read<MyAuthProvider>().currentUser);
   }
 
-  Widget _header(BuildContext context, ProfileProvider p) {
+  /// The edge-to-edge hero with the three shortcut cards riding up over its bottom (Pa2More `.me` + `.qa`).
+  Widget _bleed(BuildContext context, ProfileProvider p) {
     final c = context.colors;
     ParentLinkProvider? link;
     try {
@@ -79,8 +82,10 @@ class _ParentMorePageState extends State<ParentMorePage> {
       link = null;
     }
     final pending = link?.pendingCount ?? 0;
-    final kids = [for (final ch in link?.children ?? const <Map<String, dynamic>>[]) if (ch['id'] is num) ch];
     final wide = paWide(context);
+    final tiles = moreTilesOn;
+    final ride = tiles ? 0.0 : AppHeroOverlap.defaultOverlap(context);
+    final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width);
     final name = p.name.trim();
     final contact = [if (p.email.isNotEmpty) p.email, if (p.phone.isNotEmpty) p.phone];
     final edit = PaGlassButton(key: const ValueKey('pa.more.edit'), label: 'update_account'.tr, icon: Icons.edit_outlined, onPressed: _edit);
@@ -88,12 +93,14 @@ class _ParentMorePageState extends State<ParentMorePage> {
     final hero = AppHeroSurface(
       set: AppAreaScope.of(context),
       shapes: false,
-      borderRadius: BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width)),
       child: Padding(
-        padding: EdgeInsets.all(wide ? AppSpace.lg : AppSpace.md),
+        padding: EdgeInsets.fromLTRB(gutter, wide ? AppSpace.lg : AppSpace.md, gutter, AppHeroMetrics.padBottom(ride)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            AppAvatar(name: name, url: p.imageUrl.isEmpty ? null : p.imageUrl, size: AppHero.leadingSize(wide)),
+            DecoratedBox(
+              decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: c.heroGlassBorder, spreadRadius: AppSpace.xxs)]),
+              child: AppAvatar(name: name, url: p.imageUrl.isEmpty ? null : p.imageUrl, size: AppHero.leadingSize(wide)),
+            ),
             const SizedBox(width: AppSpace.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -120,6 +127,7 @@ class _ParentMorePageState extends State<ParentMorePage> {
         ]),
       ),
     );
+    if (tiles) return hero; // D-2326: the three shortcuts are the grid's filled boxes (see [_leadBoxes])
     final grape = c.kit.accent(AppAccent.grape), sky = c.kit.accent(AppAccent.sky), sun = c.kit.accent(AppAccent.sun);
     final shortcuts = <Widget>[
       _MoreShortcut(
@@ -127,7 +135,10 @@ class _ParentMorePageState extends State<ParentMorePage> {
         icon: Icons.link_rounded,
         tone: grape,
         title: 'pa_link_child'.tr,
-        subtitle: pending > 0 ? paFmt('pa_link_pending', {'n': appDigits('$pending')}) : 'pa_link_sub'.tr,
+        subtitle: pending > 0
+            ? countText(pending,
+                ar1: 'طلب واحد قيد المراجعة', ar2: 'طلبان قيد المراجعة', arFew: '{n} طلبات قيد المراجعة', arMany: '{n} طلبًا قيد المراجعة', en1: '1 request in review', en: '{n} requests in review')
+            : 'pa_link_sub'.tr,
         count: pending,
         onTap: widget.onOpenLink,
       ),
@@ -150,49 +161,167 @@ class _ParentMorePageState extends State<ParentMorePage> {
           onTap: widget.onPayments,
         ),
     ];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.md),
-      child: PaStack(children: [
-        hero,
-        // Pa2More: link · book · payments as three cards in a row on a wide screen, one under another on a phone
-        LayoutBuilder(builder: (context, box) {
-          final cols = box.maxWidth >= Breakpoints.mobile ? shortcuts.length : 1;
-          return PaGrid(columns: cols, children: shortcuts);
-        }),
-        if (kids.isNotEmpty)
-          AppCard(
-            title: 'pa_my_linked_kids'.tr,
-            action: AppButton.ghost(label: 'pa_link_child'.tr, size: AppButtonSize.sm, onPressed: widget.onOpenLink),
-            child: PaStack(gap: AppSpace.xs, children: [
-              for (final ch in kids)
-                AppTile(
-                  dense: true,
-                  leading: PaKidAvatar(id: (ch['id'] as num).toInt(), name: '${ch['name']}', size: AppDashSize.glyph),
-                  title: '${ch['name']}',
-                  subtitle: '${ch['grade_name'] ?? ''}'.isEmpty ? null : '${ch['grade_name']}',
-                  trailing: AppStatusBadge(
-                    label: ch['needs_consent'] == true ? 'pa_waiting_consent'.tr : 'pa_consent_done'.tr,
-                    tone: ch['needs_consent'] == true ? AppTone.warning : AppTone.success,
-                  ),
-                  onTap: () => paPush<void>(context, ParentChildPage(childId: (ch['id'] as num).toInt())),
-                ),
-            ]),
+    return AppHeroOverlap(
+      hero: hero,
+      body: Padding(
+        padding: EdgeInsets.symmetric(horizontal: gutter),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: AppWidth.content.max),
+            // Pa2More: link · book · payments as three cards in a row on a wide screen, one under another on a phone
+            child: LayoutBuilder(builder: (context, box) {
+              final cols = box.maxWidth >= Breakpoints.mobile ? shortcuts.length : 1;
+              return PaGrid(columns: cols, children: shortcuts);
+            }),
           ),
-      ]),
+        ),
+      ),
     );
+  }
+
+  /// D-2326: link a child · book · payments as the grid's filled boxes (the old keys stay on them).
+  List<AppMoreBox> _leadBoxes(BuildContext context) {
+    ParentLinkProvider? link;
+    try {
+      link = context.watch<ParentLinkProvider>();
+    } on ProviderNotFoundException {
+      link = null;
+    }
+    final pending = link?.pendingCount ?? 0;
+    return [
+      AppMoreBox(
+        id: 'link',
+        key: const ValueKey('pa.more.link'),
+        icon: Icons.link_rounded,
+        accent: AppAccent.sky,
+        title: 'pa_link_child'.tr,
+        meta: pending > 0
+            ? countText(pending,
+                ar1: 'طلب واحد قيد المراجعة', ar2: 'طلبان قيد المراجعة', arFew: '{n} طلبات قيد المراجعة', arMany: '{n} طلبًا قيد المراجعة', en1: '1 request in review', en: '{n} requests in review')
+            : 'pa_link_sub'.tr,
+        badge: pending,
+        filled: true,
+        onTap: widget.onOpenLink,
+      ),
+      if (widget.onBook != null)
+        AppMoreBox(
+          id: 'book',
+          key: const ValueKey('pa.more.book'),
+          icon: Icons.edit_calendar_outlined,
+          accent: AppAccent.mint,
+          title: 'pa_book_for_child'.tr,
+          meta: 'pa_book_for_child_sub'.tr,
+          filled: true,
+          onTap: widget.onBook!,
+        ),
+      if (widget.onPayments != null)
+        AppMoreBox(
+          id: 'pay',
+          key: const ValueKey('pa.more.pay'),
+          icon: Icons.receipt_long_outlined,
+          accent: AppAccent.sun,
+          title: 'pa_payments'.tr,
+          meta: 'pa_payments_sub'.tr,
+          filled: true,
+          onTap: widget.onPayments!,
+        ),
+    ];
+  }
+
+  Future<void> _logout() async {
+    final ok = await Helpers.confirmDialog(context);
+    if (ok == true && mounted) await context.read<ProfileProvider>().logout(context);
+  }
+
+  Future<void> _deleteAccount() async {
+    final ok = await Helpers.confirmDialog(context, title: 'are_you_sure_to_delete_account'.tr, confirm: 'delete'.tr);
+    if (ok != true || !mounted) return;
+    final re = await askReauth(context); // current password (+ two-step code), S9
+    if (re == null || !mounted) return;
+    final p = context.read<ProfileProvider>();
+    final after = await p.deleteAccount(context, password: re.password, mfaCode: re.mfaCode);
+    if (after == null) {
+      Helpers.showMessage(p.errorMessage ?? 'generic_error'.tr, isError: true);
+      return;
+    }
+    Helpers.showMessage('your_account_will_deleted_successfully_through_14_days'.tr);
+  }
+
+  /// The linked children with their consent state, under the hero (null = none linked).
+  Widget? _kids(BuildContext context) {
+    ParentLinkProvider? link;
+    try {
+      link = context.watch<ParentLinkProvider>();
+    } on ProviderNotFoundException {
+      link = null;
+    }
+    final kids = [for (final ch in link?.children ?? const <Map<String, dynamic>>[]) if (ch['id'] is num) ch];
+    return kids.isEmpty
+        ? null
+        : AppCard(
+            title: 'pa_my_linked_kids'.tr,
+            action: Flexible(flex: 0, child: PaTextLink(label: 'pa_link_child'.tr, onTap: widget.onOpenLink)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, ch) in kids.indexed) ...[
+                if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: context.colors.kit.line),
+                _KidRow(child: ch, onTap: () => paPush<void>(context, ParentChildPage(childId: (ch['id'] as num).toInt()))),
+              ],
+            ]),
+          );
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = context.watch<ProfileProvider>();
-    return AppSettingsPage(
+    // the settings rows are rebuilt on their own page, so the dark-mode switch follows its provider there
+    List<Widget> settingsRows(BuildContext cx) {
+      final p = cx.watch<ProfileProvider>();
+      return [
+            const AppLanguageTile(),
+            const DisplaySettingsTile(),
+            if (GetAppTile.available) const GetAppTile(), // web: the store / installer for this device
+            const AppAssistantOpenTile(),
+            const AppAssistantBubbleTile(),
+            AppSettingsTile(
+              icon: Icons.dark_mode_rounded,
+              color: c.textDark,
+              label: 'dark_mode'.tr,
+              trailing: AppSwitch(value: p.darkMode, onChanged: (b) async => await p.changeMode(b), semanticLabel: 'dark_mode'.tr),
+            ),
+            AppSettingsTile(
+              icon: Icons.support_agent_rounded,
+              color: c.primary,
+              label: 'complaints_and_support'.tr,
+              onTap: () => _push(const ComplaintsHubPage()), // D-086: New complaint + My complaints
+            ),
+          ];
+    }
+
+    final tiles = moreTilesOn;
+    final page = AppSettingsPage(
       searchHint: 'v8_more_search_parent'.tr,
-      columns: true,
-      header: _header(context, p),
+      drill: true,
+      leadBoxes: tiles ? _leadBoxes(context) : const [],
+      exitBox: tiles
+          ? AppMoreBox(
+              id: 'logout',
+              key: const ValueKey('profile.logout'),
+              icon: DirIcons.logout,
+              title: 'logout'.tr,
+              meta: 'more_box_logout_meta'.tr,
+              danger: true,
+              featureKeys: const ['profile.logout', 'profile.exit_group'],
+              onTap: _logout,
+            )
+          : null,
+      bleedHeader: _bleed(context, p),
+      header: _kids(context),
       groups: [
         AppSettingsGroup(
+          id: 'account',
           title: 'account'.tr,
+          subtitle: 'more_cat_account_sub'.tr,
           icon: Icons.account_circle_rounded,
           children: [
             const CertVerifyEntryTile(),
@@ -216,67 +345,85 @@ class _ParentMorePageState extends State<ParentMorePage> {
                 onTap: () => startQuickMeeting(context),
               ),
             ),
+            if (tiles)
+              AppSettingsTile(
+                key: const ValueKey('profile.delete_account'),
+                featureKey: 'profile.delete_account',
+                icon: Icons.delete_forever_rounded,
+                color: c.danger,
+                label: 'delete_account_title'.tr,
+                danger: true,
+                onTap: _deleteAccount,
+              ),
           ],
         ),
         AppSettingsGroup(
+          id: 'settings',
+          section: 1,
           title: 'settings'.tr,
+          subtitle: 'more_cat_settings_sub'.tr,
           icon: Icons.settings_rounded,
-          children: [
-            const AppLanguageTile(),
-            const DisplaySettingsTile(),
-            if (GetAppTile.available) const GetAppTile(), // web: the store / installer for this device
-            const AppAssistantOpenTile(),
-            const AppAssistantBubbleTile(),
-            AppSettingsTile(
-              icon: Icons.dark_mode_rounded,
-              color: c.textDark,
-              label: 'dark_mode'.tr,
-              trailing: AppSwitch(value: p.darkMode, onChanged: (b) async => await p.changeMode(b), semanticLabel: 'dark_mode'.tr),
-            ),
-            AppSettingsTile(
-              icon: Icons.support_agent_rounded,
-              color: c.primary,
-              label: 'complaints_and_support'.tr,
-              onTap: () => _push(const ComplaintsHubPage()), // D-086: New complaint + My complaints
-            ),
-          ],
+          childrenBuilder: settingsRows,
+          children: settingsRows(context),
         ),
-        legalSettingsGroup(context), // privacy policy · terms of service (D-308)
-        AppSettingsGroup(
-          title: 'exit'.tr,
-          icon: DirIcons.exitToApp,
-          danger: true,
-          children: [
-            AppSettingsTile(
-              icon: DirIcons.logout,
-              color: c.danger,
-              label: 'logout'.tr,
-              onTap: () async {
-                final ok = await Helpers.confirmDialog(context);
-                if (ok == true && context.mounted) await context.read<ProfileProvider>().logout(context);
-              },
-            ),
-            AppSettingsTile(
-              icon: Icons.delete_forever_rounded,
-              color: c.danger,
-              label: 'delete_account_title'.tr,
-              onTap: () async {
-                final ok = await Helpers.confirmDialog(context, title: 'are_you_sure_to_delete_account'.tr, confirm: 'delete'.tr);
-                if (ok != true || !context.mounted) return;
-                final re = await askReauth(context); // current password (+ two-step code), S9
-                if (re == null || !context.mounted) return;
-                final p = context.read<ProfileProvider>();
-                final after = await p.deleteAccount(context, password: re.password, mfaCode: re.mfaCode);
-                if (after == null) {
-                  Helpers.showMessage(p.errorMessage ?? 'generic_error'.tr, isError: true);
-                  return;
-                }
-                Helpers.showMessage('your_account_will_deleted_successfully_through_14_days'.tr);
-              },
-            ),
-          ],
-        ),
+        legalSettingsGroup(context).copyWith(id: 'legal', section: 1, subtitle: 'more_cat_legal_sub'.tr), // privacy policy · terms of service (D-308)
+        if (!tiles)
+          AppSettingsGroup(
+            title: 'exit'.tr,
+            icon: DirIcons.exitToApp,
+            danger: true,
+            children: [
+              AppSettingsTile(icon: DirIcons.logout, color: c.danger, label: 'logout'.tr, onTap: _logout),
+              AppSettingsTile(icon: Icons.delete_forever_rounded, color: c.danger, label: 'delete_account_title'.tr, onTap: _deleteAccount),
+            ],
+          ),
       ],
+    );
+    return AppMoreCategoryHost(groups: () => page.groups, child: page);
+  }
+}
+
+/// A linked child (Pa2More `.set-row`): the avatar, the name over the grade, the consent in words, a chevron.
+class _KidRow extends StatelessWidget {
+  const _KidRow({required this.child, required this.onTap});
+
+  final Map<String, dynamic> child;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = context.colors.kit;
+    final waiting = child['needs_consent'] == true;
+    final grade = '${child['grade_name'] ?? ''}';
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        child: Row(children: [
+          PaKidAvatar(id: (child['id'] as num).toInt(), name: '${child['name']}', size: AppTouch.min - AppSpace.xs),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${child['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
+              if (grade.isNotEmpty) Text(grade, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ]),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .34),
+            child: Text(
+              waiting ? 'pa_waiting_consent'.tr : 'pa_consent_done'.tr,
+              textAlign: TextAlign.end,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.label(context).copyWith(color: waiting ? kit.warn.ink : kit.ok.ink, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          Icon(Icons.chevron_right_rounded, size: AppIconSize.sm, color: context.colors.textMedium),
+        ]),
+      ),
     );
   }
 }
@@ -301,7 +448,7 @@ class _MoreShortcut extends StatelessWidget {
         label: count > 0 ? '$title ${appDigits('$count')}' : title,
         child: ExcludeSemantics(
           child: Row(children: [
-            AppIconBox(icon: icon, tone: tone),
+            paIconBox(icon, tone: tone),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

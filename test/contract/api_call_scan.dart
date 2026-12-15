@@ -42,6 +42,7 @@ const _methods = {
   'postFiles': 'POST',
   'postForm': 'POST',
   'postMultipart': 'POST',
+  'putMultipart': 'PUT',
   'uploadImage': 'POST',
   'put': 'PUT',
   'patch': 'PATCH',

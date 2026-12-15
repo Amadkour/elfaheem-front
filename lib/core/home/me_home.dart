@@ -117,7 +117,11 @@ class MeCourseProgress {
     this.plan,
     this.expiresAt,
     this.nextLecture,
+    this.programKind = 'course',
   });
+
+  /// course | subject | quran (home v2: a study subject is a course with `program_kind = 'subject'`).
+  final String programKind;
 
   final int courseId;
   final String nameAr, nameEn;
@@ -137,6 +141,7 @@ class MeCourseProgress {
         plan: m['plan']?.toString(),
         expiresAt: meHomeUtc(m['expires_at']),
         nextLecture: MeNextLecture.fromJson(m['next_lecture']),
+        programKind: m['program_kind'] == 'subject' || m['program_kind'] == 'quran' ? '${m['program_kind']}' : 'course',
       );
 
   String name(String lang) => lang == 'ar' ? (nameAr.isEmpty ? nameEn : nameAr) : (nameEn.isEmpty ? nameAr : nameEn);
@@ -369,6 +374,22 @@ class MeHome {
   /// Students: my newest owned store items for the home's book shelf (D-1925), raw
   /// (`StoreLibraryItem.fromHome`, features/store/store_models.dart); empty when none or from an older server.
   List<Map<String, dynamic>> get library => meHomeMapList(raw['library']);
+
+  /// Students: store items to discover for the home's "Books" row (home v2), raw: `id`, kind, titles, cover_url,
+  /// owner_name, subject_name, grade_name, and no price; empty when none or from an older server.
+  List<Map<String, dynamic>> get storeBooks => meHomeMapList(raw['store_books']);
+
+  /// Students: what I saved to "My library" and don't own / attend yet (home v2), raw, newest first: `{kind: course |
+  /// book, id, name_ar, name_en, image_url, program_kind (courses), teacher_name (courses), book_kind, author, pages
+  /// (books), saved_at}` (HomeSavedItem.fromHome reads it); empty when none or from an older server.
+  List<Map<String, dynamic>> get librarySaved => meHomeMapList(raw['library_saved']);
+
+  /// Students with a study grade: `grade_subjects` (home v2), raw: the grade, its subjects and the next grade's
+  /// (HomeLevels.fromHome reads it); null when none or from an older server.
+  Map<String, dynamic>? get gradeSubjects {
+    final v = raw['grade_subjects'];
+    return v is Map ? Map<String, dynamic>.from(v) : null;
+  }
 
   /// My open admission cases (D-1210): `onboarding[]`, max 3; empty when none or from an older server.
   final List<MeOnboardingItem> onboarding;
@@ -653,6 +674,13 @@ class MeHomeService extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
+  /// What may stay on the device: the answer without `reminder`, which alone would tell that the student's own Quran
+  /// section is on (that choice is private; features/hubs). An offline start then simply has no reminder card.
+  static Map<String, dynamic> keptHome(Map<dynamic, dynamic> r) => {
+        for (final e in r.entries)
+          if (e.key != 'reminder') '${e.key}': e.value,
+      };
+
   Future<void> _load() async {
     String? token;
     try {
@@ -673,7 +701,7 @@ class MeHomeService extends ChangeNotifier with WidgetsBindingObserver {
       var kept = false;
       try {
         r = await _fetch(path, query: query);
-        if (r is Map) unawaited(ReadCache.instance.put('me.home.$key', r));
+        if (r is Map) unawaited(ReadCache.instance.put('me.home.$key', keptHome(r)));
       } catch (e) {
         // offline with nothing on screen: the last home kept on this device (D-1351), reloaded at the next open
         final hit = home == null && isTransportFailure(e) ? await ReadCache.instance.get('me.home.$key') : null;

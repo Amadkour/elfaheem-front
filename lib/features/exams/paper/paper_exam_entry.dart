@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/exams/exam_scan_review.dart' show
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart';
 import 'package:flutter_education_app/features/exams/paper/scan/omr_routes.dart';
 import 'package:flutter_education_app/features/exams/paper/scan/omr_sheets_sheet.dart';
+import '../hub/tea_sections.dart';
 
 /// The paper format in words (D-151).
 String paperFormatText(String? format) => switch (format) {
@@ -60,7 +61,7 @@ class PaperExamCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final ink = appInk(context, c.primary);
+    final ink = appInk(context, AppAreaScope.of(context).ink);
     final bubble = paperFormat == 'bubble' || paperFormat == 'both';
     final hint = switch (paperFormat) {
       null => t('اختر شكل الورقة لتطبع الأوراق وتصحّحها هنا.', 'Choose the paper format to print and mark the papers here.'),
@@ -81,7 +82,7 @@ class PaperExamCard extends StatelessWidget {
             Container(
               width: 44,
               height: 44,
-              decoration: BoxDecoration(color: c.primaryTint, borderRadius: BorderRadius.circular(AppRadius.chip)),
+              decoration: BoxDecoration(color: AppAreaScope.of(context).tint, borderRadius: BorderRadius.circular(AppRadius.chip)),
               child: Icon(bubble ? Icons.grid_on_rounded : Icons.document_scanner_outlined, color: ink),
             ),
             const SizedBox(width: AppSpace.sm),
@@ -100,18 +101,18 @@ class PaperExamCard extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             if (paperFormat == null && onSetup != null)
-              AppPill(key: const ValueKey('paper.entry.setup'), icon: Icons.fact_check_outlined, label: t('أكمل الإعداد', 'Finish the setup'), onTap: onSetup),
+              TeaPill(key: const ValueKey('paper.entry.setup'), icon: Icons.fact_check_outlined, label: t('أكمل الإعداد', 'Finish the setup'), onTap: onSetup),
             if (bubble && onPrint != null)
-              AppPill(key: const ValueKey('paper.entry.print'), icon: Icons.print_outlined, label: t('طباعة أوراق التظليل', 'Print bubble sheets'), onTap: onPrint),
-            AppPill(
+              TeaPill(key: const ValueKey('paper.entry.print'), icon: Icons.print_outlined, label: t('طباعة أوراق التظليل', 'Print bubble sheets'), onTap: onPrint),
+            TeaPill(
                 key: const ValueKey('paper.entry.scan'),
                 icon: bubble ? Icons.document_scanner_outlined : Icons.upload_file_rounded,
                 label: bubble ? t('التصوير والرفع', 'Scan or upload') : t('الأوراق والرفع', 'Sheets and uploads'),
                 onTap: onOpen),
             if (onReview != null)
-              AppPill(key: const ValueKey('paper.entry.review'), icon: Icons.rate_review_outlined, label: t('المراجعة', 'Review'), onTap: onReview),
+              TeaPill(key: const ValueKey('paper.entry.review'), icon: Icons.rate_review_outlined, label: t('المراجعة', 'Review'), onTap: onReview),
             if (onResults != null)
-              AppPill(key: const ValueKey('paper.entry.results'), icon: Icons.leaderboard_outlined, label: t('النتائج', 'Results'), onTap: onResults),
+              TeaPill(key: const ValueKey('paper.entry.results'), icon: Icons.leaderboard_outlined, label: t('النتائج', 'Results'), onTap: onResults),
           ]),
         ]),
       ),
@@ -207,7 +208,7 @@ class PaperExamReadyBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return AppSheetContent(tone: AppTone.success, icon: Icons.check_circle_outline_rounded, title: t('الاختبار الورقي جاهز', 'The paper exam is ready'), children: [
-      AppBanner(icon: Icons.task_alt_rounded, color: c.success, text: paperFormatText(paperFormat)),
+      TeaBanner(icon: Icons.task_alt_rounded, color: c.success, text: paperFormatText(paperFormat)),
       const SizedBox(height: AppSpace.sm),
       Text(
           t('من «الاختبار الورقي» تطبع الأوراق وتصوّرها أو ترفعها وتراجعها وتنشر النتائج. تجده دائمًا في محرر الاختبار وصفحة نتائجه.',
@@ -221,16 +222,10 @@ class PaperExamReadyBody extends StatelessWidget {
           onPressed: () => onPick('section')),
       if (canPrintPaper) ...[
         const SizedBox(height: AppSpace.xs),
-        OutlinedButton.icon(
-          key: const ValueKey('paper.ready.paper'),
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-          onPressed: () => onPick('paper'),
-          icon: const Icon(Icons.print_rounded, size: 18),
-          label: Text(t('ورقة الامتحان للطباعة', 'Printable exam paper')),
-        ),
+        AppButton.secondary(key: const ValueKey('paper.ready.paper'), label: t('ورقة الامتحان للطباعة', 'Printable exam paper'), icon: Icons.print_rounded, expand: true, onPressed: () => onPick('paper')),
       ],
       const SizedBox(height: AppSpace.xxs),
-      TextButton(key: const ValueKey('paper.ready.later'), onPressed: () => onPick(null), child: Text(t('لاحقًا', 'Later'))),
+      AppButton.link(key: const ValueKey('paper.ready.later'), label: t('لاحقًا', 'Later'), onPressed: () => onPick(null)),
     ]);
   }
 }

@@ -18,11 +18,15 @@
 // the stored answer has harakat (a case ending is the point), without it otherwise ([nahwSameText]).
 library;
 
+import 'package:flutter_education_app/features/hubs/nahw_hub.dart' show NahwLessonExtras;
 import 'package:flutter_education_app/features/learn_kit/learn_kit.dart' show learnText;
 
 int _int(dynamic v, [int d = 0]) => v is num ? v.toInt() : int.tryParse('$v') ?? d;
 
 Map<String, dynamic> _map(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+
+/// A list field of a payload; anything else (a string, a number, null) is no list.
+List<dynamic> _list(dynamic v) => v is List ? v : const [];
 
 List<Map<String, dynamic>> _maps(dynamic v) => v is List ? [for (final x in v) if (x is Map) Map<String, dynamic>.from(x)] : const [];
 
@@ -73,7 +77,15 @@ class NahwLessonRef {
     this.titleEn = '',
     this.exerciseCount = 0,
     this.progress,
+    this.minutes = 0,
+    this.bodyAr = '',
   });
+
+  /// The reading text, when the answer carries it (a rule's page: GET /nahw/rules/{key}); '' otherwise.
+  final String bodyAr;
+
+  /// How long the lesson takes, an estimate (0: not told).
+  final int minutes;
 
   final int id;
   final int levelId;
@@ -90,7 +102,9 @@ class NahwLessonRef {
         titleAr: '${m['title_ar'] ?? ''}',
         titleEn: '${m['title_en'] ?? ''}',
         exerciseCount: _int(m['exercise_count']),
+        minutes: _int(m['minutes']),
         progress: NahwProgress.from(m['progress']),
+        bodyAr: '${m['body_ar'] ?? ''}',
       );
 }
 
@@ -181,9 +195,11 @@ class NahwExercise {
   bool get supported =>
       kinds.contains(kind) &&
       switch (kind) {
-        'choose' => options.isNotEmpty && answer['index'] is num,
+        // a right option outside the list could never be picked
+        'choose' => options.isNotEmpty && answer['index'] is num && answerIndex >= 0 && answerIndex < options.length,
         'case_ending' => options.length >= 2 && answerIndex >= 0 && answerIndex < options.length,
-        'fill' => options.isNotEmpty && (answer['text'] ?? '').toString().isNotEmpty,
+        // the right word has to be one of the words offered
+        'fill' => (answer['text'] ?? '').toString().trim().isNotEmpty && options.any((o) => nahwSameText(o, '${answer['text']}')),
         'fix' => words.length >= 2 && fixIndex >= 0 && fixIndex < words.length && fixCorrect.isNotEmpty,
         _ => items.isNotEmpty && categories.isNotEmpty && answerItems.length == items.length,
       };
@@ -198,7 +214,7 @@ class NahwExercise {
   String get targetWord => '${data['word'] ?? ''}'.trim();
 
   /// fix: the sentence's words in order.
-  List<String> get words => [for (final w in (data['words'] as List? ?? const [])) '$w'];
+  List<String> get words => [for (final w in _list(data['words'])) '$w'];
 
   /// fix: the wrong word's place and its correct form.
   int get fixIndex => _int(answer['wrong_index'], -1);
@@ -216,19 +232,19 @@ class NahwExercise {
   String get title => learnText(prompt, promptEn);
 
   /// choose / fill: the choices.
-  List<String> get options => [for (final o in (data['options'] as List? ?? const [])) '$o'];
+  List<String> get options => [for (final o in _list(data['options'])) '$o'];
 
   /// fill: the sentence with `___` where the answer goes.
   String get text => '${data['text'] ?? ''}';
 
   /// classify: the words / sentences to sort.
-  List<String> get items => [for (final i in (data['items'] as List? ?? const [])) i is Map ? '${i['text'] ?? ''}' : '$i'];
+  List<String> get items => [for (final i in _list(data['items'])) i is Map ? '${i['text'] ?? ''}' : '$i'];
 
   List<NahwCategory> get categories => [
         for (final c in _maps(data['categories'])) NahwCategory('${c['key'] ?? ''}', '${c['label_ar'] ?? ''}', '${c['label_en'] ?? ''}'),
       ];
 
-  List<String> get answerItems => [for (final a in (answer['items'] as List? ?? const [])) '$a'];
+  List<String> get answerItems => [for (final a in _list(answer['items'])) '$a'];
 
   int get maxScore => kind == 'classify' ? items.length : 1;
 
@@ -335,7 +351,11 @@ class NahwLesson {
     this.progress,
     this.stageReached = 0,
     this.stages = const [],
+    this.extras = const NahwLessonExtras(),
   });
+
+  /// The rule it teaches, its examples (an ayah among them) and the common mistakes (hubs B5).
+  final NahwLessonExtras extras;
 
   final int id;
   final int levelId;
@@ -369,6 +389,32 @@ class NahwLesson {
   /// The first open stage not passed yet (null = every stage done).
   NahwStage? get nextStage => visibleStages.where((s) => !s.passed && !s.locked).firstOrNull;
 
+  /// The lesson without the exercises the student hid: an emptied stage is skipped, the rest of the path stays.
+  NahwLesson without(Set<int> ids) {
+    final left = [for (final e in exercises) if (!ids.contains(e.id)) e];
+    final counts = {for (final k in nahwStageKeys) k: left.where((e) => e.stage == k).length};
+    final old = {for (final s in stages) s.key: s};
+    var reached = stageReached;
+    while (left.isNotEmpty && reached < nahwStageKeys.length && (counts[nahwStageKeys[reached]] ?? 0) == 0) {
+      reached++;
+    }
+    return NahwLesson(
+      id: id,
+      levelId: levelId,
+      titleAr: titleAr,
+      titleEn: titleEn,
+      bodyAr: bodyAr,
+      exercises: left,
+      progress: progress,
+      stageReached: reached,
+      stages: [
+        for (final s in NahwStage.derive(counts, reached))
+          NahwStage(stage: s.stage, key: s.key, count: s.count, skipped: s.skipped, locked: s.locked, passed: s.passed, stars: old[s.key]?.stars ?? 0),
+      ],
+      extras: extras,
+    );
+  }
+
   /// The same lesson with the path the server answered after a stage.
   NahwLesson withStages(int reached, List<NahwStage> next, {NahwProgress? progress}) => NahwLesson(
         id: id,
@@ -380,6 +426,7 @@ class NahwLesson {
         progress: progress ?? this.progress,
         stageReached: reached.clamp(0, 3),
         stages: next.length == nahwStageKeys.length ? next : stages,
+        extras: extras,
       );
 
   static NahwLesson from(dynamic v) {
@@ -390,9 +437,11 @@ class NahwLesson {
     ];
     final progress = NahwProgress.from(m['progress']);
     final counts = {for (final k in nahwStageKeys) k: exercises.where((e) => e.stage == k).length};
-    final reached = m['stage_reached'] is num
-        ? _int(m['stage_reached'])
-        : nahwReachedFrom(progress?.stageReached, progress?.completed ?? false, counts);
+    // inside 0..3 before the path is worked out from it (a negative reach would lock the first stage)
+    final reached = (m['stage_reached'] is num
+            ? _int(m['stage_reached'])
+            : nahwReachedFrom(progress?.stageReached, progress?.completed ?? false, counts))
+        .clamp(0, nahwStageKeys.length);
     final stages = NahwStage.listFrom(m['stages']);
     return NahwLesson(
       id: _int(m['id']),
@@ -404,6 +453,7 @@ class NahwLesson {
       progress: progress,
       stageReached: reached.clamp(0, 3),
       stages: stages.length == nahwStageKeys.length ? stages : NahwStage.derive(counts, reached),
+      extras: NahwLessonExtras.fromJson(m),
     );
   }
 }
@@ -595,7 +645,15 @@ class NahwResult {
     this.correct = false,
     this.expected,
     this.explanation = '',
+    this.graded = true,
+    this.leftOut = false,
   });
+
+  /// The student hid it during the test: not in the score, neither right nor wrong ([graded] is false too).
+  final bool leftOut;
+
+  /// False: no verdict came for it (the question was changed meanwhile): neither right nor wrong, and not in the score.
+  final bool graded;
 
   final int exerciseId;
   final String kind;
@@ -612,6 +670,7 @@ class NahwResult {
         kind: '${m['kind'] ?? ''}',
         answered: m['answered'] != false,
         correct: m['correct'] == true,
+        graded: m['correct'] is bool,
         expected: m['expected'],
         explanation: '${m['explanation'] ?? ''}',
       );

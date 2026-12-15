@@ -6,14 +6,16 @@
 //   • available / rejected → "Request certificate" (teacher must approve)
 //   • finished courses get their certificate automatically (+ notification)
 //
-// Editorial theme: "Certificates earned" is the page's one block — gold, because a certificate is an achievement
-// (system.md §2) — with the count rolling (AppOdometer); each certificate is a paper card (preview, title, a status
-// pill, the course chip, progress filling while it is not issued) with kit buttons.
+// The design is Stu2Profile (grades, the certificates tab): the area's hero, one white card, and in it one outlined row
+// per certificate: a solid mark in the colour of its state, the title, the state's pill with one fact, and its one
+// action at the end. Two columns from a wide page. An issued certificate opens full screen from its row.
 
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/app_time.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
@@ -56,40 +58,46 @@ class MyCertificatesView extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.watch<MyCertificatesProvider>();
 
+    final wrapped = !embedded;
     Widget body;
     if (p.loading && p.items.isEmpty) {
       body = const AppListSkeleton();
     } else if (p.loadFailed && p.items.isEmpty) {
-      body = Center(child: AppErrorState(message: 'certificates_load_failed'.tr, onRetry: p.load));
+      body = Center(heightFactor: wrapped ? 1 : null, child: AppErrorState(message: 'certificates_load_failed'.tr, onRetry: p.load));
     } else if (p.items.isEmpty) {
       body = Center(
+        heightFactor: wrapped ? 1 : null,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpace.lg),
           child: AppEmpty(icon: Icons.workspace_premium_outlined, title: 'my_certificates_empty'.tr, tone: AppBlockTone.gold),
         ),
       );
     } else {
-      body = AppRefresh(
+      body = CertificateRows(items: p.items);
+    }
+
+    // a tab of "Grades and certificates": that page has the hero and the white card already
+    if (embedded) {
+      if (p.items.isEmpty) return body;
+      return AppRefresh(
         onRefresh: p.load,
-        child: ListView.separated(
+        child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl),
-          itemCount: p.items.length + 1,
-          // the block leads with more room under it than between the cards (the editorial rhythm)
-          separatorBuilder: (_, i) => SizedBox(height: i == 0 ? AppSpace.lg : AppSpace.md),
-          itemBuilder: (_, i) {
-            if (i == 0) return _Summary(issued: p.issuedCount, total: p.items.length);
-            return _CertificateCard(cert: p.items[i - 1]);
-          },
+          padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.lg),
+          children: [
+            Semantics(
+              label: '${'certificates_earned'.tr}: ${p.issuedCount} / ${p.items.length}',
+              excludeSemantics: true,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                child: Text('${'certificates_earned'.tr}: ${appDigits('${p.issuedCount} / ${p.items.length}')}', style: AppType.label(context)),
+              ),
+            ),
+            body,
+          ],
         ),
       );
     }
-
-    final centred = Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(constraints: BoxConstraints(maxWidth: AppWidth.reading.max), child: body),
-    );
-    if (embedded) return centred;
     return Scaffold(
       appBar: ScreenAppBar( // the app's back chip + title (L4)
         title: 'my_certificates'.tr,
@@ -104,58 +112,76 @@ class MyCertificatesView extends StatelessWidget {
           ),
         ],
       ),
-      body: SafeArea(child: centred),
+      body: SafeArea(
+        child: AppAreaScope(
+          area: AppArea.me,
+          child: AppRefresh(
+            onRefresh: p.load,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: AppSpace.xl),
+              children: [
+                AppHeroOverlap(
+                  hero: AppHero(
+                    title: 'my_certificates'.tr,
+                    stats: [
+                      if (p.items.isNotEmpty)
+                        AppHeroStat(chip: true, icon: Icons.workspace_premium_rounded, value: appDigits('${p.issuedCount} / ${p.items.length}'), label: 'certificates_earned'.tr),
+                    ],
+                  ),
+                  // each control stays a node of its own for a screen reader
+                  body: Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    child: AppWidthBox(width: AppWidth.wide, child: AppCard(child: body)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
 
-/// "Certificates earned": the page's one block, gold (an achievement), the count rolling to its value.
-class _Summary extends StatelessWidget {
-  final int issued;
-  final int total;
+/// The certificates as outlined rows, two columns from a wide page.
+class CertificateRows extends StatelessWidget {
+  const CertificateRows({super.key, required this.items});
 
-  const _Summary({required this.issued, required this.total});
+  final List<MyCertificate> items;
 
   @override
-  Widget build(BuildContext context) => AppBlock(
-        tone: AppBlockTone.gold,
-        child: Builder(builder: (context) {
-          final c = context.colors;
-          final ink = AppBlock.colorsOf(context);
-          return Semantics(
-            label: '${'certificates_earned'.tr}: $issued / $total',
-            excludeSemantics: true,
-            child: Row(children: [
-              Container(
-                width: AppTouch.primary,
-                height: AppTouch.primary,
-                decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.control)),
-                child: Icon(Icons.workspace_premium_rounded, color: ink.accentInk(c.accent2), size: AppIconSize.xl),
-              ),
-              AppSpace.gapMd,
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('certificates_earned'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: ink.muted)),
-                  const SizedBox(height: AppSpace.xxs),
-                  Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: AppSpace.xs, children: [
-                    AppOdometer('$issued', memoryKey: 'my_certificates.issued', style: AppType.figureLarge(context).copyWith(color: ink.ink)),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-                      child: Text('/ $total', style: AppType.section(context).copyWith(color: ink.muted)),
-                    ),
-                  ]),
-                ]),
-              ),
-            ]),
-          );
-        }),
-      );
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final two = box.maxWidth >= AppWidth.form.max * 1.4;
+        final rows = [for (final cert in items) _CertificateCard(cert: cert, width: (two ? (box.maxWidth - AppSpace.sm) / 2 : box.maxWidth) - AppSpace.md * 2)];
+        if (!two) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (i, r) in rows.indexed) ...[if (i > 0) AppSpace.gapSm, r],
+          ]);
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < rows.length; i += 2) ...[
+            if (i > 0) AppSpace.gapSm,
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: rows[i]),
+                AppSpace.gapSm,
+                Expanded(child: i + 1 < rows.length ? rows[i + 1] : const SizedBox.shrink()),
+              ]),
+            ),
+          ],
+        ]);
+      });
 }
 
 class _CertificateCard extends StatelessWidget {
   final MyCertificate cert;
 
-  const _CertificateCard({required this.cert});
+  /// The room inside the row (its two-column twin needs intrinsic heights, so it can't measure itself).
+  final double width;
+
+  const _CertificateCard({required this.cert, required this.width});
 
   @override
   Widget build(BuildContext context) {
@@ -164,68 +190,78 @@ class _CertificateCard extends StatelessWidget {
     final p = context.watch<MyCertificatesProvider>();
     final busy = p.busyCertIds.contains(cert.certificateId);
 
-    // paper on a warm hairline, no resting shadow (D-612); the preview opens full screen
+    final (tone, icon) = switch (cert.state) {
+      MyCertState.issued => (c.kit.warn, Icons.workspace_premium_rounded),
+      MyCertState.readySoon => (c.kit.ok, Icons.hourglass_top_rounded),
+      MyCertState.pending => (c.kit.primaryTone, Icons.schedule_rounded),
+      MyCertState.rejected => (c.kit.live, Icons.close_rounded),
+      MyCertState.available => (appKitTone(context, AppTone.neutral), Icons.lock_outline_rounded),
+    };
+    final fact = switch (cert.state) {
+      MyCertState.issued => cert.issuedAt == null ? null : AppTime.date(cert.issuedAt!, pattern: 'MMMM y'),
+      MyCertState.pending when cert.requestedAt != null => AppTime.date(cert.requestedAt!),
+      _ => '${appPercent(cert.progress)} ${'complete_label'.tr}',
+    };
+    final rejected = cert.state == MyCertState.rejected && (cert.rejectionReason ?? '').isNotEmpty;
+
     return Container(
       decoration: BoxDecoration(
         color: c.cardBg,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: c.divider, width: AppBorder.hairline),
+        border: Border.all(color: c.kit.line),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (cert.isIssued)
-          Semantics(
-            button: true,
-            label: cert.title,
-            child: InkWell(
-            onTap: () => _openFull(context, cert, ar),
-            child: AspectRatio(
-              aspectRatio: 1.41,
-              child: Image.network(
-                cert.urlFor(ar)!,
-                fit: BoxFit.cover,
-                loadingBuilder: (_, child, prog) =>
-                    prog == null ? child : AppShimmer(child: ColoredBox(color: c.divider.withValues(alpha: 0.7), child: const SizedBox.expand())),
-                errorBuilder: (_, _, _) => Center(
-                    child: Icon(Icons.broken_image_outlined, color: c.textLight, size: AppIconSize.hero)),
-              ),
-            ),
-          ),
-          ),
-        Padding(
-          padding: AppSpace.card,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                child: Text(cert.title, style: AppType.section(context), maxLines: 2, overflow: TextOverflow.ellipsis),
-              ),
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ExcludeSemantics(child: AppIconBox(icon: icon, tone: tone, solid: true, size: AppTouch.primary)),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(cert.title, style: AppType.tileTitle(context), maxLines: 2, overflow: TextOverflow.ellipsis),
               AppSpace.gapXs,
-              Flexible(child: _StateChip(state: cert.state)),
+              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                _StateChip(state: cert.state),
+                if (fact != null) Text(fact, style: AppType.meta(context)),
+              ]),
             ]),
-            AppSpace.gapXs,
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: EntityChip(EntityRef(EntityKind.course, cert.courseId, label: cert.courseNameAr, labelEn: cert.courseNameEn)),
+          ),
+          if (cert.isIssued)
+            IconButton(
+              tooltip: AppConfig.lang == 'ar' ? 'عرض الشهادة' : 'View certificate',
+              icon: Icon(Icons.visibility_outlined, size: AppIconSize.lg, color: c.textMedium),
+              onPressed: () => _openFull(context, cert, ar),
             ),
-            if (cert.teacherName != null) ...[
-              const SizedBox(height: AppSpace.xxs),
-              Text(cert.teacherName!, style: AppType.meta(context)),
-            ],
-            if (!cert.isIssued) ...[
-              AppSpace.gapSm,
-              _ProgressLine(value: (cert.progress / 100).clamp(0.0, 1.0)),
-              const SizedBox(height: AppSpace.xxs),
-              Text('${cert.progress.toStringAsFixed(0)}% ${'complete_label'.tr}', style: AppType.meta(context)),
-            ],
-            if (cert.state == MyCertState.rejected && (cert.rejectionReason ?? '').isNotEmpty) ...[
+        ]),
+        if (cert.state == MyCertState.available) ...[
+          AppSpace.gapSm,
+          _ProgressLine(value: (cert.progress / 100).clamp(0.0, 1.0)),
+        ],
+        if (rejected) ...[
+          AppSpace.gapXs,
+          Text('${'certificate_rejected_reason'.tr}: ${cert.rejectionReason}', style: AppType.meta(context).copyWith(color: c.kit.live.ink)),
+        ],
+        AppSpace.gapXs,
+        Builder(builder: (context) {
+          final about = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            EntityChip(EntityRef(EntityKind.course, cert.courseId, label: cert.courseNameAr, labelEn: cert.courseNameEn)),
+            if (cert.teacherName != null) Text(cert.teacherName!, style: AppType.meta(context)),
+          ]);
+          final actions = _Actions(cert: cert, busy: busy);
+          // a small phone, large text, or a sentence instead of a button: under the course, not beside it
+          if (width < AppTouch.min * 6 || MediaQuery.textScalerOf(context).scale(10) > 11.5 || cert.state == MyCertState.readySoon) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              about,
               AppSpace.gapXs,
-              Text('${'certificate_rejected_reason'.tr}: ${cert.rejectionReason}',
-                  style: AppType.meta(context).copyWith(color: appInk(context, c.danger))),
-            ],
-            AppSpace.gapMd,
-            _Actions(cert: cert, busy: busy),
-          ]),
-        ),
+              Align(alignment: AlignmentDirectional.centerEnd, child: actions),
+            ]);
+          }
+          return Row(children: [
+            Expanded(child: about),
+            AppSpace.gapXs,
+            ConstrainedBox(constraints: BoxConstraints(maxWidth: width * .6), child: actions),
+          ]);
+        }),
       ]),
     );
   }
@@ -331,23 +367,19 @@ class _Actions extends StatelessWidget {
         return _DownloadButton(cert: cert);
 
       case MyCertState.pending:
-        return Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppButton.danger(
-            label: 'cancel_certificate_request'.tr,
-            icon: Icons.close_rounded,
-            dangerOutline: true,
-            onPressed: () async {
-              final ok = await p.cancelRequest(cert.certificateId);
-              if (context.mounted) {
-                _toast(context, ok ? 'certificate_request_cancelled'.tr : 'certificate_action_failed'.tr, error: !ok);
-              }
-            },
-          ),
+        return AppButton.secondary(
+          label: 'cancel_certificate_request'.tr,
+          size: AppButtonSize.sm,
+          onPressed: () async {
+            final ok = await p.cancelRequest(cert.certificateId);
+            if (context.mounted) {
+              _toast(context, ok ? 'certificate_request_cancelled'.tr : 'certificate_action_failed'.tr, error: !ok);
+            }
+          },
         );
 
       case MyCertState.readySoon:
-        return Text('certificate_being_prepared'.tr, style: AppType.meta(context));
+        return Align(alignment: AlignmentDirectional.centerStart, child: Text('certificate_being_prepared'.tr, style: AppType.meta(context)));
 
       case MyCertState.rejected:
       case MyCertState.available:
@@ -355,40 +387,16 @@ class _Actions extends StatelessWidget {
         // early is an option, not the card's main move, so it is tonal rather than the solid primary (D-752)
         return AppButton.tonal(
           label: 'request_certificate'.tr,
-          icon: Icons.send_rounded,
-          expand: true,
+          glyph: 'send',
+          size: AppButtonSize.sm,
           onPressed: () => _askAndRequest(context, p),
         );
     }
   }
 
   Future<void> _askAndRequest(BuildContext context, MyCertificatesProvider p) async {
-    final controller = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        title: Text('request_certificate'.tr),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('request_certificate_hint'.tr, style: AppType.body(ctx)),
-          AppSpace.gapSm,
-          TextField(
-            controller: controller,
-            maxLines: 3,
-            maxLength: 500,
-            style: appFieldTextStyle(ctx),
-            decoration: appFieldDecoration(ctx, hint: 'certificate_request_note_hint'.tr),
-          ),
-        ]),
-        actions: [
-          AppButton.ghost(label: 'cancel'.tr, onPressed: () => Navigator.pop(ctx, false)),
-          AppButton.primary(label: 'send_btn'.tr, icon: Icons.send_rounded, onPressed: () => Navigator.pop(ctx, true)),
-        ],
-      ),
-    );
-    final note = controller.text;
-    controller.dispose();
-    if (confirmed != true) return;
+    final note = await showAppSheet<String>(context, (_) => const CertificateRequestSheet());
+    if (note == null) return;
 
     final status = await p.requestCertificate(cert.certificateId, note: note);
     if (!context.mounted) return;
@@ -423,17 +431,17 @@ class _DownloadButton extends StatelessWidget {
     // the button keeps its width while the file is fetched (its spinner sits over the label)
     final download = AppButton.primary(
       label: 'download_certificate'.tr,
-      icon: Icons.download_rounded,
+      glyph: 'download',
       busy: downloading,
-      expand: true,
+      size: AppButtonSize.sm,
       onPressed: downloading ? null : () => go(cert.hasArabic ? _isArabic(context) : false),
     );
 
     // Only one language exists (older certificates) → single button.
     if (!cert.hasArabic) return download;
 
-    return Row(children: [
-      Expanded(child: download),
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Flexible(child: download),
       AppSpace.gapXs,
       PopupMenuButton<bool>(
         tooltip: 'certificate_other_language'.tr,
@@ -447,4 +455,31 @@ class _DownloadButton extends StatelessWidget {
       ),
     ]);
   }
+}
+
+/// "Request the certificate": the note to the teacher (optional). Pops the note, or null when it is closed.
+class CertificateRequestSheet extends StatefulWidget {
+  const CertificateRequestSheet({super.key});
+
+  @override
+  State<CertificateRequestSheet> createState() => _CertificateRequestSheetState();
+}
+
+class _CertificateRequestSheetState extends State<CertificateRequestSheet> {
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AppSheetContent(title: 'request_certificate'.tr, children: [
+        Text('request_certificate_hint'.tr, style: AppType.body(context)),
+        AppSpace.gapMd,
+        AppField(controller: _note, label: 'certificate_request_note_hint'.tr, maxLines: 3, maxLength: 500),
+        AppSpace.gapMd,
+        AppButton.primary(label: 'send_btn'.tr, glyph: 'send', expand: true, onPressed: () => Navigator.pop(context, _note.text)),
+      ]);
 }

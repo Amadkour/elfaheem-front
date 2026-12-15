@@ -129,6 +129,9 @@ class PendingAttendance {
   /// Signed location evidence {lat, lng, bssid} (null when the session has no location policy).
   final Map<String, dynamic>? evidence;
 
+  /// The code came from the teacher's QR, not typed (the roster then says "by QR"). Not part of the signature.
+  final bool scanned;
+
   const PendingAttendance({
     required this.requestId,
     required this.sessionId,
@@ -139,6 +142,7 @@ class PendingAttendance {
     required this.createdAtMs,
     this.witnesses = const [],
     this.evidence,
+    this.scanned = false,
   });
 
   factory PendingAttendance.fromJson(Map<String, dynamic> j) => PendingAttendance(
@@ -154,10 +158,12 @@ class PendingAttendance {
             Map<String, dynamic>.from(w as Map),
         ],
         evidence: j['evidence'] is Map ? Map<String, dynamic>.from(j['evidence'] as Map) : null,
+        scanned: j['scanned'] == true,
       );
 
   Map<String, dynamic> toJson() => {
         'request_id': requestId,
+        if (scanned) 'scanned': true,
         'session_id': sessionId,
         'attendance_session_id': attendanceSessionId,
         'student_id': studentId,
@@ -177,6 +183,7 @@ class PendingAttendance {
         'signature': signature,
         'witnesses': witnesses,
         if (evidence != null) 'evidence': evidence,
+        if (scanned) 'scanned': true,
       };
 
   static String encodeList(List<PendingAttendance> l) =>

@@ -24,7 +24,7 @@
 //               figure · figureLarge) mapped onto the theme's styles; display → section are EDITORIAL (Amiri /
 //               Playfair Display, AppFonts.editorial, D-611, D-631) unless the person chose "Headings: Same as text"
 //   AppWidth    the page-width roles (D-304): form 600 · reading 860 · content 1120 · wide 1440 · full, plus the
-//               responsive side gutter (AppSpace.gutter: 16 phone · 24 above); `AppWidthBox` / `BasePage(width:)` apply them
+//               responsive side gutter (AppSpace.gutter: 12 phone · 24 above); `AppWidthBox` / `BasePage(width:)` apply them
 // The whole system (gradient rules, components, examples) is described in lib/design/README.md.
 library;
 
@@ -56,8 +56,8 @@ abstract final class AppSpace {
   /// The widest step: between the big parts of a page on wide screens, above a hero on desktop.
   static const double xxxl = 64;
 
-  /// The page gutter: 16 on phones, 24 from tablet width.
-  static double gutter(double width) => width < 600 ? md : lg;
+  /// The page gutter: 12 on phones (`.k-body` in kit.css), 24 from tablet width.
+  static double gutter(double width) => width < 600 ? sm : lg;
 
   static const EdgeInsets card = EdgeInsets.all(md);
 
@@ -316,6 +316,40 @@ abstract final class AppDashSize {
   static const double sidebar = 260;
 }
 
+/// The side tabs of a desk page (`AppSideTabs`, lib/design/app_side_tabs.dart; the teacher's course desk): the
+/// pinned rail from [railFrom] page width, the compact rail from [compactFrom], the bottom dock below it.
+abstract final class AppSideTab {
+  /// The rail: icon tile + label + one-line hint + count.
+  static const double railW = 240;
+
+  /// The compact rail: icon above the label.
+  static const double compactW = 88;
+
+  /// A rail / compact item's smallest height.
+  static const double itemH = 64;
+
+  /// The bottom dock's height, above the safe area.
+  static const double dockH = 64;
+
+  /// The rail's icon tile.
+  static const double tile = 40;
+
+  /// The page width (not the window: the app shell's sidebar takes room) at which each mode starts.
+  static const double railFrom = 1000;
+  static const double compactFrom = 700;
+}
+
+/// The course desk's book box (COURSE_PROFILE_PLAN §1.5): on a phone the closed cover is [phoneShare] of the box's
+/// width, kept between [phoneMin] and [phoneMax]; wide pages use `kSubjectBookWide` (290 x 400).
+abstract final class AppBookBox {
+  static const double phoneShare = 0.55;
+  static const double phoneMin = 150;
+  static const double phoneMax = 200;
+
+  /// The phone cover's width in a box [boxW] wide.
+  static double phoneCover(double boxW) => (boxW * phoneShare).clamp(phoneMin, phoneMax).toDouble();
+}
+
 /// The redesign hero's metrics (KIT_SPEC §3.2).
 abstract final class AppHeroMetrics {
   /// How far the body rides up over a student hero below 700 px.
@@ -396,6 +430,11 @@ abstract final class AppBorder {
 
   /// A drawn line that carries meaning (the match game's connectors, D-1740).
   static const double line = 3;
+
+  /// A dashed outline (AppDashedPainter): one dash and the gap after it, drawn [strong] wide. A row's last
+  /// "More" item is a ghost of its siblings in this line.
+  static const double dash = 6;
+  static const double dashGap = 4;
 }
 
 /// Type roles over the theme's styles (fonts follow DisplaySettings, never a family name here). Weights stay at
@@ -530,7 +569,7 @@ enum AppWidth {
   /// A tab or segment strip on a wide row (a few short labels side by side).
   static const double strip = 440;
 
-  /// The side gutter of a body [available] wide: the page gutter, [AppSpace.gutter] (16 on phones, 24 above).
+  /// The side gutter of a body [available] wide: the page gutter, [AppSpace.gutter] (12 on phones, 24 above).
   static double gutter(double available) => AppSpace.gutter(available);
 
   /// The width of this role's body inside [available]: the role's max (or [max] when a page still names its own),

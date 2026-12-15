@@ -79,7 +79,7 @@ void main() {
       expect(ragStartersFrom({'questions': [], 'source': 'none'}), isEmpty);
       expect(ragStartersFrom({}), isEmpty);
       AppConfig.lang = 'ar';
-      expect(ragStarterPrompts(RagContext.app).first, contains('كورس'));
+      expect(ragStarterPrompts(RagContext.app).first, contains('دورة'));
       expect(ragStarterPrompts(RagContext.app).any((p) => p.contains('كم جهاز')), isFalse); // a question the guide cannot answer with a number
       expect(ragStageText('plan'), 'أفهم سؤالك…');
       expect(ragCodeText('app_context_only', 'x'), contains('مقرر'));

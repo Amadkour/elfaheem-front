@@ -319,9 +319,20 @@ typedef StudioHit = ({int clip, double source});
 class StudioEdit {
   const StudioEdit({required this.clips, this.overlays = const [], this.height, this.level});
 
-  /// The whole source as one clip (what the Studio opens with).
-  factory StudioEdit.original(double duration) =>
-      StudioEdit(clips: [if (duration > 0) StudioClip(id: 'c0', start: 0, end: duration)]);
+  /// The whole source as one clip (what the Studio opens with). [cuts]: source seconds where one video of a merged
+  /// source ends and the next starts — the Studio then opens with one clip per video, in order.
+  factory StudioEdit.original(double duration, {List<double> cuts = const []}) {
+    if (duration <= 0) return const StudioEdit(clips: []);
+    final at = [for (final c in cuts) if (c >= studioMinClip && c <= duration - studioMinClip) c]..sort();
+    final edges = <double>[0];
+    for (final c in at) {
+      if (c - edges.last >= studioMinClip) edges.add(c);
+    }
+    edges.add(duration);
+    return StudioEdit(clips: [
+      for (var i = 0; i + 1 < edges.length; i++) StudioClip(id: 'c$i', start: edges[i], end: edges[i + 1]),
+    ]);
+  }
 
   final List<StudioClip> clips;
   final List<StudioOverlay> overlays;
@@ -643,8 +654,8 @@ class StudioStep {
 class StudioHistory {
   const StudioHistory({required this.steps, required this.head});
 
-  factory StudioHistory.start(double duration, {DateTime? now}) => StudioHistory(
-        steps: [StudioStep(id: 's0', kind: StudioStepKind.open, edit: StudioEdit.original(duration), at: now ?? DateTime.now())],
+  factory StudioHistory.start(double duration, {DateTime? now, List<double> cuts = const []}) => StudioHistory(
+        steps: [StudioStep(id: 's0', kind: StudioStepKind.open, edit: StudioEdit.original(duration, cuts: cuts), at: now ?? DateTime.now())],
         head: 0,
       );
 

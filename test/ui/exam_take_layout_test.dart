@@ -40,8 +40,7 @@ void main() {
   testWidgets('a wrong answer carries a cross, the key a check, and the mark says it in words', (tester) async {
     await tester.pumpWidget(layoutHost(SingleChildScrollView(child: ResultAnswerCard(answer: _answer(0)))));
     await tester.pump();
-    expect(find.byIcon(Icons.close_rounded), findsNWidgets(2), reason: 'the mark and the answer line');
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget, reason: 'the correct answer');
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget, reason: 'the mark; the answer chip says it in words');
     expect(find.bySemanticsLabel(RegExp('exam_verdict_wrong|Incorrect')), findsOneWidget);
   });
 
@@ -52,11 +51,11 @@ void main() {
   });
 
   testWidgets('option wells, timer stages, progress and nav', (tester) async {
-    await expectNoLayoutErrors(tester, () => Column(children: [
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: Column(children: [
           ExamOptionTile(text: 'Benzene, C6H6, a liquid at room temperature that smells sweet ' * 2, mark: 'D', selected: true, onTap: () {}),
           const ExamOptionTile(text: 'True', markIcon: Icons.check_rounded, selected: false),
           ExamOptionTile(text: '2', mark: 'A', selected: true, multi: true, onTap: () {}),
-        ]));
+        ])));
     for (final s in const [3600, 240, 30]) {
       await expectNoLayoutErrors(tester, () => Row(children: [const Expanded(child: SizedBox()), ExamTimerChip(remainingSeconds: s, timed: true)]));
     }

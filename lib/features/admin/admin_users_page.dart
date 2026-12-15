@@ -8,6 +8,8 @@ library;
 import 'dart:async';
 import 'dart:math' show Random;
 
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
+
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart' show StudyProfile;
 import 'admin_study_profile_settings_page.dart' show StudyProfileSection;
 import 'package:flutter/material.dart';
@@ -132,7 +134,8 @@ class _UsersViewState extends State<_UsersView> {
         adminBulkButton('a2g_bulk_message'.tr, Icons.send_rounded,
             () => showEntityMessageManySheet(context, [for (final u in picked) _refOf(u)])),
       adminBulkButton('a2g_bulk_export'.tr, Icons.download_rounded,
-          () => showAppExportSheet(context, adminUsersExport(widget.role, [for (final u in picked) u.j]))),
+          () => showAppExportSheet(context, adminUsersExport(widget.role, [for (final u in picked) u.j])),
+          warn: true),
     ];
   }
 
@@ -263,6 +266,8 @@ class _UsersViewState extends State<_UsersView> {
       searchHint: 'a2g_search_people'.tr,
       onSearch: p.setSearch,
       toolbarTrailing: _controls(context, p, specs, wide),
+      // the reference's `.ad-fcs` line inside the list card: the active filters, "Clear all" and the result count
+      toolbarBottom: _ChipsLine(host: p, specs: specs, total: p.loaded ? p.total : null, isStudent: isStudent),
       maxInlineActions: 0,
       columns: [
         AppTableColumn<AdminUser>(
@@ -292,7 +297,7 @@ class _UsersViewState extends State<_UsersView> {
           label: 'a2g_col_courses'.tr,
           flex: 2,
           cell: (ctx, u) => Text(
-            isStudent ? '${u.enrolledCourses.length}' : _coursesText(u.coursesCount),
+            isStudent ? appNumber(u.enrolledCourses.length) : _coursesText(u.coursesCount),
             style: AppType.bodyStrong(ctx),
           ),
         ),
@@ -383,22 +388,19 @@ class _UsersViewState extends State<_UsersView> {
           ),
         ],
         stats: _stats(p),
+        // D-1121: new accounts waiting for approval, on the hero's foot as in the reference (hidden at 0)
+        heroBottom: isStudent ? const _PendingBanner() : null,
         body: Padding(
           padding: SupPage.bodyPadding(context),
           child: LayoutBuilder(builder: (context, box) {
-            final head = [
-              if (isStudent) const _PendingBanner(), // D-1121: new accounts waiting for approval (hidden at 0)
-              _ChipsLine(host: p, specs: specs, total: p.loaded ? p.total : null, isStudent: isStudent),
-            ];
-            // a short window (a phone at large text): the banner and the chips scroll away above a table of the
-            // window's height instead of squeezing it
+            // a short window (a phone at large text): a table of the window's height that scrolls away instead of
+            // being squeezed
             if (box.maxHeight < AppWidth.strip) {
               return ListView(primary: false, padding: EdgeInsets.zero, children: [
-                ...head,
                 SizedBox(height: box.maxHeight, child: table),
               ]);
             }
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...head, Expanded(child: table)]);
+            return table;
           }),
         ),
       ),
@@ -419,15 +421,15 @@ class _UsersViewState extends State<_UsersView> {
     final total = _totalText(n);
     if (isStudent) {
       final s = _counts.subscribed;
-      return s == null ? total : 'a2g_students_head'.tr.replaceAll('{total}', total).replaceAll('{n}', money(s));
+      return s == null ? total : 'a2g_students_head'.tr.replaceAll('{total}', total).replaceAll('{n}', appNumber(s));
     }
     final w = _counts.pendingReview;
-    return w == null || w == 0 ? total : 'a2g_teachers_head'.tr.replaceAll('{total}', total).replaceAll('{n}', money(w));
+    return w == null || w == 0 ? total : 'a2g_teachers_head'.tr.replaceAll('{total}', total).replaceAll('{n}', appNumber(w));
   }
 
   List<AppHeroStat> _stats(AdminUsersProvider p) {
     final c = _counts;
-    String v(int? n) => n == null ? '—' : money(n);
+    String v(int? n) => n == null ? '—' : appNumber(n);
     if (isStudent) {
       return [
         AppHeroStat(value: v(c.active), label: 'a2g_stat_active'.tr, onTap: () => p.setStatus('active')),
@@ -449,7 +451,7 @@ class _UsersViewState extends State<_UsersView> {
   }
 
   String _totalText(int n) {
-    final x = money(n);
+    final x = appNumber(n);
     return isStudent
         ? countText(n,
             ar1: 'طالب واحد', ar2: 'طالبان', arFew: '$x طلاب', arMany: '$x طالب', en1: '1 student', en: '$x students')
@@ -550,22 +552,19 @@ class _PendingBanner extends StatelessWidget {
         builder: (context, _) {
           final n = AttentionService.instance.count(AttentionTabs.adminUsers);
           if (n <= 0) return const SizedBox.shrink();
-          return Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.sm),
-            child: AdmNoticeBanner(
-              key: const ValueKey('pending_accounts.banner'),
-              icon: Icons.group_outlined,
-              text: countText(n,
-                  ar1: 'حساب جديد ينتظر الموافقة',
-                  ar2: 'حسابان جديدان ينتظران الموافقة',
-                  arFew: '{n} حسابات جديدة تنتظر الموافقة',
-                  arMany: '{n} حساب جديد ينتظر الموافقة',
-                  en1: '1 new account is waiting for approval',
-                  en: '{n} new accounts are waiting for approval'),
-              link: 'a2g_review_them'.tr,
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute<void>(builder: (_) => const AdminPendingAccountsPage())),
-            ),
+          return AdmNoticeBanner(
+            key: const ValueKey('pending_accounts.banner'),
+            icon: Icons.group_outlined,
+            text: countText(n,
+                ar1: 'حساب جديد ينتظر الموافقة',
+                ar2: 'حسابان جديدان ينتظران الموافقة',
+                arFew: '{n} حسابات جديدة تنتظر الموافقة',
+                arMany: '{n} حساب جديد ينتظر الموافقة',
+                en1: '1 new account is waiting for approval',
+                en: '{n} new accounts are waiting for approval'),
+            link: 'a2g_review_them'.tr,
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute<void>(builder: (_) => const AdminPendingAccountsPage())),
           );
         },
       );
@@ -587,23 +586,28 @@ class _ChipsLine extends StatelessWidget {
         ? null
         : Text(
             isStudent
-                ? 'a2g_results'.tr.replaceAll('{n}', money(n))
+                ? 'a2g_results'.tr.replaceAll('{n}', appNumber(n))
                 : countText(n, ar1: 'معلم واحد', ar2: 'معلمان', arFew: '{n} معلمين', arMany: '{n} معلم', en1: '1 teacher', en: '{n} teachers')
-                    .replaceAll('$n', money(n)),
+                    .replaceAll('$n', appNumber(n)),
             style: AppType.label(context).copyWith(color: context.colors.textMedium, fontWeight: FontWeight.w600),
           );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xs),
-      child: Row(children: [
-        Expanded(child: AdminActiveFilterChips(host: host, specs: specs, sort: _userSort, quickKeys: const {'status'})),
-        ?count,
-      ]),
-    );
+    final chips = AdminActiveFilterChips(host: host, specs: specs, sort: _userSort, quickKeys: const {'status'});
+    // a phone: the chips get the whole line and the count goes under them (the reference's phone list)
+    if (MediaQuery.sizeOf(context).width < Breakpoints.mobile) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        chips,
+        if (count != null) ...[const SizedBox(height: AppSpace.xs), count],
+      ]);
+    }
+    return Row(children: [Expanded(child: chips), ?count]);
   }
 }
 
 class _NameCell extends StatelessWidget {
   const _NameCell(this.u);
+
+  /// `.ad-pp .k-av`: the 36 px avatar of a table row.
+  static const double _avatar = 36;
 
   final AdminUser u;
 
@@ -611,7 +615,7 @@ class _NameCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final uname = usernameFrom(u.j);
     final line = u.gmail.isNotEmpty ? u.gmail : (uname != null ? '@$uname' : u.phone);
-    return AdmPersonCell(name: u.name, line: line, url: u.imageUrl, seed: u.id, lineLtr: true);
+    return AdmPersonCell(name: u.name, line: line, url: u.imageUrl, seed: u.id, lineLtr: true, size: _avatar);
   }
 }
 

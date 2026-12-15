@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show toast, showAdminSheet, SheetHeader;
 
 import 'package:flutter_education_app/design/app_switch.dart';
@@ -21,7 +22,7 @@ import 'package:flutter_education_app/features/data_lab/data_lab_widgets.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 
 Future<void> showColumnsSheet(BuildContext context, DataLabProvider p) =>
-    showAdminSheet(context, (_) => _ColumnsSheet(p: p));
+    showAdminSheet(context, (_) => T2Scope(child: _ColumnsSheet(p: p)));
 
 class _ColumnsSheet extends StatelessWidget {
   const _ColumnsSheet({required this.p});
@@ -141,7 +142,7 @@ class _ColumnsSheet extends StatelessWidget {
                     ),
                     SizedBox(
                       width: 70,
-                      child: Center(child: AppSwitch(value: !col.isHidden, activeColor: c.primary, onChanged: (v) => _flag(col, hidden: !v))),
+                      child: Center(child: AppSwitch(value: !col.isHidden, activeColor: dlTone(context), onChanged: (v) => _flag(col, hidden: !v))),
                     ),
                     SizedBox(
                       width: 70,
@@ -153,7 +154,7 @@ class _ColumnsSheet extends StatelessWidget {
                         visualDensity: VisualDensity.compact,
                         tooltip: p.isFrozen(col.key) ? dlTr('dl_unpin', 'Unpin') : dlTr('dl_pin', 'Pin to the side'),
                         icon: Icon(p.isFrozen(col.key) ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                            size: 18, color: p.isFrozen(col.key) ? c.primary : c.textLight),
+                            size: 18, color: p.isFrozen(col.key) ? dlTone(context) : c.textLight),
                         onPressed: col.isHidden
                             ? null
                             : () {
@@ -213,7 +214,7 @@ class _ColumnsSheet extends StatelessWidget {
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
-                    backgroundColor: c.primaryFill,
+                    backgroundColor: dlTone(context),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
                   ),
                   onPressed: () => showColumnEditor(context, p),

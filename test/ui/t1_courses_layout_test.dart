@@ -74,12 +74,57 @@ void main() {
                 corner: const SizedBox.square(dimension: 40, child: Icon(Icons.more_vert_rounded)),
                 meta: const ['بث مباشر', 'رياضيات'],
                 priceLine: '450 ريال سنويًا، أو 85 شهريًا',
-                footer: const CourseStatsFooter(students: 12480, sessions: 24, rating: 4.8),
+                coverMuted: shape == CourseCardShape.row,
+                footer: const TeacherCourseFigures(students: 12480, sessions: 24, rating: 4.8),
               ),
             ),
           ),
         ),
       );
     }
+  });
+
+  // a grid row hands the tile its tallest neighbour's height
+  testWidgets('teacher course tile: in a fixed-height cell', (t) async {
+    await expectNoLayoutErrors(
+      t,
+      () => T2Scope(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: 300,
+            height: 420,
+            child: CourseListCard(
+              shape: CourseCardShape.tile,
+              title: 'كيمياء',
+              imageUrl: '',
+              chip: const CourseCoverChip(label: 'مسودة'),
+              meta: const ['بث مباشر'],
+              priceLine: '350',
+              coverMuted: true,
+              footer: const TeacherCourseFigures(students: 0, sessions: 0, recorded: true),
+            ),
+          ),
+        ),
+      ),
+    );
+  });
+
+  testWidgets('teacher course figures: every plural form, no rating', (t) async {
+    for (final n in [0, 1, 2, 7, 11, 125000]) {
+      await expectNoLayoutErrors(
+        t,
+        () => SingleChildScrollView(
+          child: SizedBox(width: 260, child: TeacherCourseFigures(students: n, sessions: n, recorded: n.isOdd, rating: n == 0 ? null : 4.75)),
+        ),
+      );
+    }
+  });
+
+  testWidgets('add-course tile', (t) async {
+    await expectNoLayoutErrors(
+      t,
+      () => T2Scope(child: SingleChildScrollView(child: SizedBox(width: 300, child: TeacherAddCourseTile(onTap: () {})))),
+    );
   });
 }

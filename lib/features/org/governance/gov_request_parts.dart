@@ -25,6 +25,7 @@ import 'package:flutter_education_app/core/share/external_link.dart';
 
 import '../../admin/admin_common.dart' show Debouncer, SheetHeader, asInt, asMap, t;
 import '../org_common.dart' show openFileUrl;
+import '../org_page_kit.dart' show OrgHeroPage;
 import '../org_page_header.dart' show OrgPushedPage, orgUsesDashboardHeader;
 import '../org_ui.dart' show orgPickAndUpload;
 import '../org_v3.dart' show OrgCall, orgCall, orgErrorText;
@@ -509,7 +510,7 @@ class GovChainEditor extends StatelessWidget {
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              CircleAvatar(radius: 13, backgroundColor: c.primaryFill.withValues(alpha: 0.12), child: Text('${i + 1}', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: appInk(context, c.primary)))),
+              AppCountBadge(count: i + 1, tone: AppTone.brand),
               const SizedBox(width: AppSpace.xs),
               Expanded(child: Text(chainKindLabel(steps[i].kind), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
               if (canEdit) ...[
@@ -661,7 +662,7 @@ class _GovChainEditorPageState extends State<GovChainEditorPage> {
     if (orgUsesDashboardHeader(context, widget.orgId)) {
       return OrgPushedPage(helpPageId: 'org.governance', title: title, subtitle: e.name, width: AppWidth.reading, child: child);
     }
-    return BasePage(useWebCard: true, maxWith: 760, appBar: ScreenAppBar(title: title), child: child);
+    return BasePage(useWebCard: true, maxWith: 760, appBar: ScreenAppBar(title: title), child: OrgHeroPage(title: title, subtitle: e.name, child: child));
   }
 }
 

@@ -13,17 +13,21 @@
 //    so it stays put across pushes and pops. BasePage used to draw one per page, and nested pages / shells stacked
 //    several copies.
 //
-// The look (editorial kit): a paper card on a warm hairline that floats over the page (the one shadow), the overall
-// percentage in tabular figures beside an emerald line, the list rows parted by hairlines with 48 px actions. The
-// drawing is [UploadProgressFooterView] (plain values), so it can be laid out and rendered without the manager.
+// The look (Tea1Course.dc.html?screen=uploads): a card that floats over the page, the list above its bar, the overall
+// progress as a ring. The drawing is [UploadProgressFooterView] (plain values), so it can be laid out and rendered without the manager.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitTone;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/design/app_badges.dart' show appTintOn;
-import 'package:flutter_education_app/design/app_tokens.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/features/upload/upload_queue_manager.dart';
 import 'package:flutter_education_app/features/upload/upload_task.dart';
 
@@ -130,54 +134,50 @@ class UploadProgressFooterView extends StatelessWidget {
   final void Function(UploadTask) onDismiss;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SafeArea(
+        top: false,
+        child: T2Scope(child: Builder(builder: _card)), // only teaching material goes through the queue
+      );
+
+  Widget _card(BuildContext context) {
     final c = context.colors;
-    return SafeArea(
-      top: false,
-      child: Material(
-        color: Colors.transparent,
+    final set = AppAreaScope.of(context);
+    return Align(
+      heightFactor: 1,
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: AppWidth.content.max),
         child: Container(
-          margin: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.xs),
+          margin: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.sm),
           decoration: BoxDecoration(
             color: c.cardBg,
             borderRadius: AppRadius.cardAll,
             // it floats over the page: the one place here that earns a shadow
             boxShadow: AppElevation.of(context, 2),
-            border: Border.all(color: c.divider, width: AppBorder.hairline),
+            border: Border.all(color: Color.lerp(set.tint, set.mark, .12)!, width: AppBorder.strong),
           ),
-          child: AnimatedSize(
-            duration: AppMotion.of(context).base,
-            curve: AppMotion.curve,
-            alignment: Alignment.bottomCenter,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _Header(tasks: tasks, expanded: expanded, progress: overallProgress, active: activeCount, onToggle: onToggle),
+          clipBehavior: Clip.antiAlias,
+          child: Material(
+            type: MaterialType.transparency,
+            child: AnimatedSize(
+              duration: AppMotion.of(context).base,
+              curve: AppMotion.curve,
+              alignment: Alignment.bottomCenter,
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (expanded) ...[
-                  Divider(height: 1, thickness: AppBorder.hairline, color: c.divider),
                   ConstrainedBox(
                     constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.3),
                     child: SingleChildScrollView(
-                      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.xxs, AppSpace.xxs, AppSpace.xxs),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < tasks.length; i++) ...[
-                            if (i > 0) Divider(height: 1, thickness: AppBorder.hairline, color: c.divider),
-                            _UploadRow(
-                              key: ObjectKey(tasks[i]),
-                              task: tasks[i],
-                              onCancel: onCancel,
-                              onRetry: onRetry,
-                              onDismiss: onDismiss,
-                            ),
-                          ],
-                        ],
-                      ),
+                      padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.xxs),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        for (final task in tasks) _UploadRow(key: ObjectKey(task), task: task, onCancel: onCancel, onRetry: onRetry, onDismiss: onDismiss),
+                      ]),
                     ),
                   ),
+                  Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
                 ],
-              ],
+                _Bar(tasks: tasks, expanded: expanded, progress: overallProgress, active: activeCount, onToggle: onToggle),
+              ]),
             ),
           ),
         ),
@@ -186,115 +186,88 @@ class UploadProgressFooterView extends StatelessWidget {
   }
 }
 
-/// The always-visible slim bar (the "minimized" state).
-class _Header extends StatelessWidget {
+/// The always-visible bar: the ring, what is going on, what failed, and the arrow that opens the list.
+class _Bar extends StatelessWidget {
+  const _Bar({required this.tasks, required this.expanded, required this.progress, required this.active, required this.onToggle});
+
   final List<UploadTask> tasks;
   final bool expanded;
   final double? progress;
   final int active;
   final VoidCallback onToggle;
 
-  const _Header({required this.tasks, required this.expanded, required this.progress, required this.active, required this.onToggle});
+  static String _files(int n) => countText(n, ar1: 'ملف واحد', ar2: 'ملفين', arFew: '{n} ملفات', arMany: '{n} ملفًا', en1: '1 file', en: '{n} files');
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final progress = this.progress;
-    final failed = tasks.where((t) => t.status == UploadStatus.failed).length;
-
+    final kit = c.kit;
+    final set = AppAreaScope.of(context);
+    final p = progress;
+    int of(UploadStatus s) => tasks.where((x) => x.status == s).length;
+    final failed = of(UploadStatus.failed);
+    final total = tasks.length - of(UploadStatus.cancelled);
+    final KitTone tone;
     final IconData icon;
-    final Color color;
-    final String label;
-    if (progress != null) {
+    final String title;
+    String? note;
+    if (p != null) {
+      tone = set.tone;
       icon = Icons.upload_rounded;
-      color = c.primary;
-      final pct = '${(progress * 100).toStringAsFixed(0)}%';
-      label = active > 1 ? '$pct · $active' : pct;
+      final at = of(UploadStatus.success) + active;
+      title = at < total ? t('يُرفع ${appNumber(at)} من ${_files(total)}', 'Uploading $at of ${_files(total)}') : t('جارٍ رفع ${_files(active)}', 'Uploading ${_files(active)}');
+      note = t('${appPercent((p * 100).round())}، يستمر الرفع وأنت تتنقل بين الصفحات', '${(p * 100).round()}%, it goes on while you move between pages');
     } else if (failed > 0) {
+      tone = kit.error;
       icon = Icons.error_outline_rounded;
-      color = c.danger;
-      label = failed > 1 ? '${'upload_failed'.tr} · $failed' : 'upload_failed'.tr;
+      title = t('تعذّر رفع ${_files(failed)}', '${_files(failed)} could not be uploaded');
+      note = t('افتح القائمة لإعادة المحاولة', 'Open the list to try again');
     } else {
-      icon = Icons.check_circle_rounded;
-      color = c.success;
-      label = 'upload_done'.tr;
+      tone = kit.ok;
+      icon = Icons.check_rounded;
+      title = 'upload_done'.tr;
     }
-    final ink = c.blockAccentInk(color, c.cardBg);
-
     return Semantics(
       button: true,
       expanded: expanded,
       child: InkWell(
-        borderRadius: AppRadius.cardAll,
         onTap: onToggle,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppTouch.min),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.xs, AppSpace.sm, AppSpace.xs),
-            child: Row(
-              children: [
-                // the state's mark in a tinted well (the reference's background-upload bar)
-                Container(
-                  width: AppDashSize.glyph - AppSpace.xs,
-                  height: AppDashSize.glyph - AppSpace.xs,
-                  decoration: BoxDecoration(color: appTintOn(context, color, surface: c.cardBg), shape: BoxShape.circle),
-                  child: Icon(icon, size: AppIconSize.md, color: ink),
-                ),
-                const SizedBox(width: AppSpace.xs),
-                Flexible(
-                  flex: 2,
-                  child: Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppType.label(context).copyWith(
-                          color: ink, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()])),
-                ),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(flex: 3, child: progress != null ? _Line(value: progress) : const SizedBox.shrink()),
-                // Red dot: something failed while other uploads are still running.
-                if (progress != null && failed > 0) ...[
-                  const SizedBox(width: AppSpace.xs),
-                  Container(
-                    width: AppSpace.xs,
-                    height: AppSpace.xs,
-                    decoration: BoxDecoration(color: c.danger, shape: BoxShape.circle),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+          child: Row(children: [
+            SizedBox.square(
+              dimension: AppTouch.min - AppSpace.xs,
+              child: Stack(alignment: Alignment.center, children: [
+                Positioned.fill(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: p?.clamp(0.0, 1.0).toDouble() ?? 1),
+                    duration: AppMotion.of(context).base,
+                    curve: AppMotion.curve,
+                    builder: (context, v, _) => CircularProgressIndicator(value: v, strokeWidth: AppSpace.xxs, color: tone.color, backgroundColor: tone.tint),
                   ),
-                ],
-                const SizedBox(width: AppSpace.xxs),
-                AnimatedRotation(
-                  turns: expanded ? 0.5 : 0,
-                  duration: AppMotion.of(context).base,
-                  curve: AppMotion.curve,
-                  child: Icon(Icons.keyboard_arrow_up_rounded, size: AppIconSize.lg, color: c.textLight),
                 ),
-              ],
+                Icon(icon, size: AppIconSize.sm, color: tone.ink),
+              ]),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A 4 px emerald progress line on its tint, glided between updates.
-class _Line extends StatelessWidget {
-  const _Line({required this.value});
-  final double value;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.pill),
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(end: value.clamp(0.0, 1.0).toDouble()),
-        duration: AppMotion.of(context).base,
-        curve: AppMotion.curve,
-        builder: (context, v, _) => LinearProgressIndicator(
-          value: v,
-          minHeight: AppSpace.xxs,
-          color: c.primary,
-          backgroundColor: c.primaryTint,
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                if (note != null) Text(note, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+              ]),
+            ),
+            if (p != null && failed > 0) ...[
+              const SizedBox(width: AppSpace.xs),
+              ClTag(t('${appNumber(failed)} تعطّل', '$failed failed'), kit.error),
+            ],
+            const SizedBox(width: AppSpace.xxs),
+            AnimatedRotation(
+              turns: expanded ? 0.5 : 0,
+              duration: AppMotion.of(context).base,
+              curve: AppMotion.curve,
+              child: Icon(Icons.keyboard_arrow_up_rounded, size: AppIconSize.lg, color: c.textMedium),
+            ),
+          ]),
         ),
       ),
     );
@@ -302,91 +275,68 @@ class _Line extends StatelessWidget {
 }
 
 class _UploadRow extends StatelessWidget {
+  const _UploadRow({super.key, required this.task, required this.onCancel, required this.onRetry, required this.onDismiss});
+
   final UploadTask task;
   final void Function(UploadTask) onCancel;
   final void Function(UploadTask) onRetry;
   final void Function(UploadTask) onDismiss;
 
-  const _UploadRow({super.key, required this.task, required this.onCancel, required this.onRetry, required this.onDismiss});
+  static IconData _icon(String name) {
+    final dot = name.lastIndexOf('.');
+    return switch (dot < 0 ? '' : name.substring(dot + 1).toLowerCase()) {
+      'mp4' || 'mov' || 'm4v' || 'mkv' || 'webm' || 'avi' || '3gp' => Icons.videocam_outlined,
+      'png' || 'jpg' || 'jpeg' || 'gif' || 'webp' || 'heic' => Icons.image_outlined,
+      _ => Icons.description_outlined,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final (icon, color, label) = switch (task.status) {
-      UploadStatus.success => (Icons.check_circle_rounded, c.success, 'upload_done'.tr),
-      UploadStatus.failed => (Icons.error_outline_rounded, c.danger, 'upload_failed'.tr),
-      UploadStatus.cancelled => (Icons.cancel_outlined, c.textLight, 'upload_cancelled'.tr),
-      UploadStatus.uploading => (
-      Icons.upload_rounded,
-      c.primary,
-      '${(task.progress * 100).toStringAsFixed(0)}%',
-      ),
+    final kit = c.kit;
+    final set = AppAreaScope.of(context);
+    final (tone, label) = switch (task.status) {
+      UploadStatus.success => (kit.ok, 'upload_done'.tr),
+      UploadStatus.failed => (kit.error, 'upload_failed'.tr),
+      UploadStatus.cancelled => (set.tone, 'upload_cancelled'.tr),
+      UploadStatus.uploading => (set.tone, appPercent((task.progress * 100).round())),
     };
-    final ink = c.blockAccentInk(color, c.cardBg);
-
+    final name = Text(task.fileName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700));
+    final state = Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium));
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: AppTouch.primary),
-      child: Row(
-        children: [
-          Icon(icon, size: AppIconSize.sm, color: ink),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            flex: 3,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  task.fileName,
-                  style: AppType.row(context),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (task.status == UploadStatus.uploading) ...[
-                  const SizedBox(height: AppSpace.xxs),
-                  _Line(value: task.progress),
-                ],
-              ],
+      child: Row(children: [
+        ClLead(icon: _icon(task.fileName), tone: tone),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            LayoutBuilder(
+              builder: (context, box) => box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 170
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, state])
+                  : Row(children: [Expanded(child: name), const SizedBox(width: AppSpace.xs), state]),
             ),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Flexible(
-            child: Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppType.meta(context)
-                    .copyWith(color: ink, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()])),
-          ),
-          if (task.status == UploadStatus.uploading)
-            _IconTap(icon: Icons.close_rounded, color: c.textLight, tooltip: 'cancel'.tr, onTap: () => onCancel(task)),
-          if (task.status == UploadStatus.failed) ...[
-            if (task.canRetry)
-              _IconTap(icon: Icons.refresh_rounded, color: c.blockAccentInk(c.primary, c.cardBg), tooltip: 'retry'.tr, onTap: () => onRetry(task)),
-            _IconTap(icon: Icons.close_rounded, color: c.textLight, tooltip: 'close'.tr, onTap: () => onDismiss(task)),
-          ],
-          if (task.status != UploadStatus.uploading && task.status != UploadStatus.failed) const SizedBox(width: AppSpace.sm),
-        ],
-      ),
-    );
-  }
-}
-
-/// Small icon button with a 48 px touch target.
-class _IconTap extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  const _IconTap({required this.icon, required this.color, required this.tooltip, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onTap,
-      constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-      icon: Icon(icon, size: AppIconSize.md - 2, color: color),
+            const SizedBox(height: AppSpace.xxs),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              child: LinearProgressIndicator(
+                value: task.status == UploadStatus.success ? 1 : task.progress,
+                minHeight: AppSpace.xs - 2,
+                color: tone.color,
+                backgroundColor: kit.track,
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(width: AppSpace.xs),
+        if (task.status == UploadStatus.uploading)
+          ClBoxButton(icon: Icons.close_rounded, tooltip: 'cancel'.tr, onTap: () => onCancel(task))
+        else if (task.status == UploadStatus.failed) ...[
+          if (task.canRetry) ClBoxButton(icon: Icons.refresh_rounded, tooltip: 'retry'.tr, onTap: () => onRetry(task)),
+          ClBoxButton(icon: Icons.close_rounded, tooltip: 'close'.tr, onTap: () => onDismiss(task)),
+        ] else if (task.status == UploadStatus.success)
+          SizedBox(width: ClBoxButton.side + AppSpace.xs, child: Icon(Icons.check_circle_rounded, size: AppIconSize.lg, color: kit.ok.color)),
+      ]),
     );
   }
 }

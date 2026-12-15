@@ -12,6 +12,8 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
+import 'package:flutter_education_app/features/hubs/packages_hub.dart' show PackageArea, PackageHubInfo, TeacherFromPrice, packageHubBody, packagesPhoneOff, teacherFromPrice;
+import 'anon_reviews.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
@@ -171,21 +173,6 @@ class TeacherDoc {
   bool get isPdf => fileName.toLowerCase().endsWith('.pdf');
 }
 
-class TeacherReview {
-  const TeacherReview({required this.name, required this.rating, this.comment, this.createdAt});
-
-  factory TeacherReview.fromJson(Map<String, dynamic> j) => TeacherReview(
-        name: _str(j['name'] ?? j['student_name'] ?? j['first_name']),
-        rating: _dbl(j['rating']),
-        comment: _strOrNull(j['comment'] ?? j['text']),
-        createdAt: teachersParseUtc(j['created_at']),
-      );
-
-  final String name;
-  final double rating;
-  final String? comment;
-  final DateTime? createdAt;
-}
 
 class TeacherProfile {
   const TeacherProfile({
@@ -201,6 +188,8 @@ class TeacherProfile {
     this.goals = const [],
     this.sessionTypes = const [],
     this.delivery = const [],
+    this.inpersonPlace = '',
+    this.inpersonAddress = '',
     this.status = 'draft',
     this.rejectionReason,
     this.submittedAt,
@@ -211,6 +200,9 @@ class TeacherProfile {
     this.packagesCount = 0,
     this.nextFree,
     this.nextFreeIsDay = false,
+    this.studentsCount,
+    this.isFavorite,
+    this.from = (price: null, currency: '', subjectPackages: null),
     this.packages = const [],
     this.reviews = const [],
     this.verified = const [],
@@ -239,6 +231,8 @@ class TeacherProfile {
       goals: _strs(j['goals']),
       sessionTypes: _strs(j['session_types']),
       delivery: [for (final d in _strs(j['delivery'])) if (kTeacherDeliveryModes.contains(d)) d],
+      inpersonPlace: _str(j['inperson_place']),
+      inpersonAddress: _str(j['inperson_address']),
       status: _str(j['status']).isEmpty ? 'draft' : _str(j['status']),
       rejectionReason: _strOrNull(j['rejection_reason']),
       submittedAt: teachersParseUtc(j['submitted_at']),
@@ -250,7 +244,10 @@ class TeacherProfile {
       nextFree: teachersParseUtc(j['next_free']),
       nextFreeIsDay: _str(j['next_free_kind']) == 'day',
       packages: [for (final p in _maps(j['packages'])) TeacherPackage.fromJson(p)],
-      reviews: [for (final r in _maps(j['reviews'])) TeacherReview.fromJson(r)],
+      reviews: AnonReview.listFrom(j['reviews']),
+      studentsCount: _intOrNull(j['students_count']),
+      isFavorite: j['is_favorite'] is bool ? j['is_favorite'] as bool : null,
+      from: teacherFromPrice(j),
       verified: verified,
       documentsMissing: [for (final m in _maps(j['documents_missing'])) TeacherMissingDoc.fromJson(m)],
     );
@@ -269,6 +266,10 @@ class TeacherProfile {
   /// online / offline (Corrections v2 C1).
   final List<String> delivery;
 
+  /// Where the teacher teaches in person (server 0227): the city / area, public; and the exact address, which only
+  /// the teacher's own view carries (students get it on an accepted seat request).
+  final String inpersonPlace, inpersonAddress;
+
   /// draft | pending | approved | rejected ("none" = no profile yet, never from the server).
   final String status;
   final String? rejectionReason;
@@ -281,7 +282,18 @@ class TeacherProfile {
   /// [nextFree] is only a package's start date (no schedule yet, `next_free_kind: day`, D-1703): a day, not a time.
   final bool nextFreeIsDay;
   final List<TeacherPackage> packages;
-  final List<TeacherReview> reviews;
+
+  /// The newest ones with words; the server never says who wrote them.
+  final List<AnonReview> reviews;
+
+  /// Students taught so far (null below the server's minimum, so a group's seats cannot be read from it).
+  final int? studentsCount;
+
+  /// In my favorites; null = an older server (no heart).
+  final bool? isFavorite;
+
+  /// The cheapest package of the asked subject, as the list's server says it (a card carries no packages).
+  final TeacherFromPrice from;
 
   /// V5: the specialties an admin verified ("Verified Quran Teacher"), in the catalogue's order.
   final List<TeacherBadge> verified;
@@ -312,6 +324,8 @@ class TeacherProfileDraft {
     List<String>? goals,
     List<String>? sessionTypes,
     List<String>? delivery,
+    this.inpersonPlace = '',
+    this.inpersonAddress = '',
   })  : subjects = subjects ?? [],
         languages = languages ?? [],
         goals = goals ?? [],
@@ -330,7 +344,12 @@ class TeacherProfileDraft {
         goals: [...p.goals],
         sessionTypes: [...p.sessionTypes],
         delivery: [...p.delivery],
+        inpersonPlace: p.inpersonPlace,
+        inpersonAddress: p.inpersonAddress,
       );
+
+  /// The in-person place and address (see [TeacherProfile.inpersonPlace]).
+  String inpersonPlace, inpersonAddress;
 
   String name;
   String? gender;
@@ -358,6 +377,11 @@ class TeacherProfileDraft {
         'goals': goals,
         'session_types': [for (final s in kTeacherSessionTypes) if (sessionTypes.contains(s)) s],
         'delivery': [for (final d in kTeacherDeliveryModes) if (delivery.contains(d)) d],
+        // sent only while the seats feature is on: without the keys the server leaves both as they are
+        if (!AppConfig.disableList.contains('courses.seat_requests')) ...{
+          'inperson_place': inpersonPlace.trim(),
+          'inperson_address': inpersonAddress.trim(),
+        },
       };
 
   /// Changing one of these on an approved profile sends it back to review (contract §1).
@@ -579,7 +603,7 @@ List<TeacherSpecialty> teacherDefaultSpecialties() => [
     ];
 
 String _arSubject(String k) => switch (k) { 'quran' => 'القرآن الكريم', 'tajweed' => 'التجويد', 'fiqh' => 'الفقه', 'nahw' => 'النحو', _ => k };
-String _enSubject(String k) => switch (k) { 'quran' => 'Quran', 'tajweed' => 'Tajweed', 'fiqh' => 'Fiqh', 'nahw' => 'Nahw', _ => k };
+String _enSubject(String k) => switch (k) { 'quran' => 'Quran', 'tajweed' => 'Tajweed', 'fiqh' => 'Fiqh', 'nahw' => 'Grammar', _ => k };
 
 /// A verified specialty on a card (`verified_specialties[]`).
 class TeacherBadge {
@@ -737,7 +761,7 @@ class PackageEnrollment {
   }
 
   /// pending_payment (a 30 min hold) | active | waitlisted | offered (24 h to pay) | expired | cancelled
-  /// (Corrections v2 C3).
+  /// (Corrections v2 C3) | refund_due (paid after the hold, the package was full: no seat, the money is reviewed).
   final String status;
   final int? position;
 
@@ -773,7 +797,7 @@ class TeacherPackage {
     this.discountPercent,
     this.finalPrice = 0,
     this.status = 'draft',
-    this.seatsTaken = 0,
+    int? seatsTaken,
     this.waitlistCount = 0,
     this.myEnrollment,
     this.createdAt,
@@ -787,7 +811,12 @@ class TeacherPackage {
     bool? approved,
     this.hasPendingChanges = false,
     this.pendingChanges = const {},
-  }) : _approved = approved;
+    this.hub = const PackageHubInfo(),
+  })  : _approved = approved,
+        _seatsTaken = seatsTaken;
+
+  /// The area, the shared phone, the honest seat count … (hubs B3).
+  final PackageHubInfo hub;
 
   factory TeacherPackage.fromJson(Object? raw) {
     final j = _map(raw);
@@ -818,7 +847,7 @@ class TeacherPackage {
       discountPercent: discount,
       finalPrice: j['final_price'] == null ? packageFinalPrice(price, discount) : _dbl(j['final_price']),
       status: _str(j['status']).isEmpty ? 'draft' : _str(j['status']),
-      seatsTaken: _int(j['seats_taken']),
+      seatsTaken: _intOrNull(j['seats_taken']),
       waitlistCount: _int(j['waitlist_count']),
       myEnrollment: PackageEnrollment.fromJson(j['my_enrollment']),
       createdAt: teachersParseUtc(j['created_at']),
@@ -832,6 +861,7 @@ class TeacherPackage {
       approved: j['approved'] is bool ? j['approved'] as bool : null,
       hasPendingChanges: j['has_pending_changes'] == true || _map(j['pending_changes']).isNotEmpty,
       pendingChanges: _map(j['pending_changes']),
+      hub: PackageHubInfo.fromJson(j),
     );
   }
 
@@ -853,7 +883,12 @@ class TeacherPackage {
   final int? discountPercent;
   final double finalPrice;
   final String status;
-  final int seatsTaken, waitlistCount;
+  final int waitlistCount;
+  final int? _seatsTaken;
+
+  /// The booked seats: the OWNER's and the staff's number. A learner is never told it (0 here), so a learner's screen
+  /// reads [seatsLeft] and [isFull] only.
+  int get seatsTaken => _seatsTaken ?? 0;
   final PackageEnrollment? myEnrollment;
   final DateTime? createdAt;
 
@@ -882,12 +917,19 @@ class TeacherPackage {
     return v is String && v.isNotEmpty ? v : null;
   }
 
-  int get seatsLeft => (maxStudents - seatsTaken).clamp(0, maxStudents);
-  bool get isFull => seatsLeft <= 0;
+  /// The free seats as the SERVER says them, never worked out here: a learner gets the number only when few remain.
+  /// Null = many, no limit, or not said: draw nothing.
+  int? get seatsLeft => hub.seatsLeft;
+
+  /// No seat left. The server's own word; an older server's owner view is worked out from its `seats_taken`.
+  bool get isFull => hub.full ?? (_seatsTaken != null && _seatsTaken >= maxStudents);
 
   /// Full and nothing more can be taken (an allowed overbooking with room left is not).
   bool get isClosedFull =>
-      isFull && !(overbook == 'allow' && (overbookLimit == null || seatsTaken < maxStudents + overbookLimit!));
+      hub.full ?? isFull && !(overbook == 'allow' && (overbookLimit == null || seatsTaken < maxStudents + overbookLimit!));
+
+  /// Held in a place (also or only), or the place is agreed with each student.
+  bool get inPerson => delivery != 'online' || hub.arrangeWithStudent;
   bool get hasDiscount => (discountPercent ?? 0) > 0 && price > 0;
   bool get isFree => finalPrice <= 0;
 }
@@ -993,6 +1035,18 @@ enum PackageJoinState {
 
   /// promoted from the waiting list: 24 h to pay, highlighted
   offered,
+
+  /// the card was declined and the seat given up: enrol again
+  retryPayment,
+
+  /// paid after the hold ran out on a full package: no seat, the team reviews the money
+  refundDue,
+
+  /// the same, and a seat is free again: enrolling takes it on that money, with no second charge
+  refundSeatFree,
+
+  /// its teacher or an admin looks at a package that is not approved yet
+  underReview,
 }
 
 PackageJoinState packageJoinState(TeacherPackage p) {
@@ -1006,11 +1060,16 @@ PackageJoinState packageJoinState(TeacherPackage p) {
     case 'offered':
       return PackageJoinState.offered;
   }
+  if (p.myEnrollment?.status == 'refund_due') {
+    return p.status == 'published' && !p.isClosedFull ? PackageJoinState.refundSeatFree : PackageJoinState.refundDue;
+  }
   // expired / cancelled / none: the student may join again
   if (p.status == 'closed') return PackageJoinState.closed;
+  if (p.reviewStatus == 'pending' && !p.approved) return PackageJoinState.underReview;
   if (p.status != 'published') return PackageJoinState.notOpen;
   if (p.isClosedFull) return p.overbook == 'waitlist' ? PackageJoinState.joinWaitlist : PackageJoinState.full;
-  return p.isFree ? PackageJoinState.join : PackageJoinState.pay;
+  if (p.isFree) return PackageJoinState.join;
+  return p.hub.retryPayment ? PackageJoinState.retryPayment : PackageJoinState.pay;
 }
 
 /// The words of a join state (a button label for the open ones, a status line for the others).
@@ -1027,11 +1086,25 @@ String packageJoinLabel(PackageJoinState s, {int? position}) => switch (s) {
           : _t('في قائمة الانتظار: رقم $position', 'On the waiting list: number $position'),
       PackageJoinState.pendingPayment => _t('ادفع الآن', 'Pay now'),
       PackageJoinState.offered => _t('مقعد محجوز لك: ادفع الآن', 'A seat is offered to you: pay now'),
+      PackageJoinState.retryPayment => 'u6_retry_action'.tr,
+      PackageJoinState.refundDue => 'u6_refund_chip'.tr,
+      PackageJoinState.refundSeatFree => 'u6_refund_take'.tr,
+      PackageJoinState.underReview => 'u6_review_chip'.tr,
     };
 
 /// True when the state is a button the student can press (pending payment = "Pay now").
-bool packageJoinActionable(PackageJoinState s) =>
-    s == PackageJoinState.join || s == PackageJoinState.pay || s == PackageJoinState.joinWaitlist || s == PackageJoinState.pendingPayment || s == PackageJoinState.offered;
+bool packageJoinActionable(PackageJoinState s) => const {
+      PackageJoinState.join,
+      PackageJoinState.pay,
+      PackageJoinState.joinWaitlist,
+      PackageJoinState.pendingPayment,
+      PackageJoinState.offered,
+      PackageJoinState.retryPayment,
+      PackageJoinState.refundSeatFree,
+    }.contains(s);
+
+/// My money is with the platform and I have no seat.
+bool packageJoinRefund(PackageJoinState s) => s == PackageJoinState.refundDue || s == PackageJoinState.refundSeatFree;
 
 /// The seat is mine or held for me.
 bool packageJoinMine(PackageJoinState s) =>
@@ -1333,6 +1406,9 @@ class PackageDraft {
     this.durationWeeks,
     List<PackageOutlinePart>? outline,
     this.coverUrl,
+    this.area,
+    this.arrangeWithStudent = false,
+    this.showPhone = false,
   }) : outline = outline ?? [];
 
   /// Sensible defaults: the teacher's first subject, 8 sessions of an hour from next week, 10 seats with a waiting
@@ -1373,9 +1449,15 @@ class PackageDraft {
       'outline': [for (final o in p.outline) o.toJson()],
       'cover_url': p.coverUrl,
       'status': p.status,
+      'area_id': p.hub.areaId,
+      'arrange_with_student': p.hub.arrangeWithStudent,
+      'show_phone': p.hub.showPhone,
       ...pending,
     };
-    return PackageDraft._of(TeacherPackage.fromJson(merged));
+    final d = PackageDraft._of(TeacherPackage.fromJson(merged));
+    // the waiting edit names its area by id only: the live one's name when it is the same
+    if (d.area != null && d.area!.id == p.hub.areaId) d.area = TeacherArea.of(p.hub);
+    return d;
   }
 
   factory PackageDraft._of(TeacherPackage p) => PackageDraft(
@@ -1399,6 +1481,9 @@ class PackageDraft {
         durationWeeks: p.durationWeeks,
         outline: [for (final o in p.outline) PackageOutlinePart(title: o.title, points: [...o.points])],
         coverUrl: p.coverUrl,
+        area: TeacherArea.of(p.hub),
+        arrangeWithStudent: p.hub.arrangeWithStudent,
+        showPhone: p.hub.showPhone,
       );
 
   String? subject;
@@ -1425,6 +1510,13 @@ class PackageDraft {
   Uint8List? coverBytes;
   String? coverName;
 
+  /// In person: the area (the students' area filter finds it), and "the place is agreed with each student".
+  TeacherArea? area;
+  bool arrangeWithStudent;
+
+  /// The teacher's phone is given to the students who ask to agree with them on THIS package.
+  bool showPhone;
+
   bool get needsLocation => delivery != 'online';
   double get finalPrice => packageFinalPrice(price, discountPercent);
 
@@ -1447,6 +1539,14 @@ class PackageDraft {
         'currency': currency,
         'discount_percent': discountPercent <= 0 ? null : discountPercent,
         'duration_weeks': durationWeeks,
+        // with the phone switched off the server answers `show_phone: false` for everybody: the key is left out, so a save
+        // never wipes the teacher's own choice
+        ...packageHubBody(
+          areaId: needsLocation ? area?.id : null,
+          clearArea: true,
+          arrangeWithStudent: needsLocation && arrangeWithStudent,
+          showPhone: packagesPhoneOff() ? null : showPhone,
+        ),
         'outline': [
           for (final o in outline)
             if (o.title.trim().isNotEmpty || o.points.any((x) => x.trim().isNotEmpty)) o.toItem().toJson(),
@@ -1490,7 +1590,7 @@ Map<String, String> packageStepErrors(PackageStep step, PackageDraft d, {DateTim
       if (d.title.trim().length < 3) e['title'] = _t('اكتب عنواناً من 3 أحرف على الأقل', 'Write a title of at least 3 characters');
       if (d.title.trim().length > 200) e['title'] = _t('العنوان أطول من 200 حرف', 'The title is longer than 200 characters');
       if (d.description.trim().length > 4000) e['description'] = _t('الوصف أطول من 4000 حرف', 'The description is longer than 4000 characters');
-      if (d.needsLocation && d.location.trim().isEmpty) e['location'] = _t('اكتب مكان الجلسات الحضورية', 'Write where the in-person sessions happen');
+      if (d.needsLocation && d.location.trim().isEmpty && d.area == null && !d.arrangeWithStudent) e['location'] = 'u6_wz_place_needed'.tr;
     case PackageStep.cover:
       if (d.coverBytes != null && d.coverBytes!.length > kPackageCoverMaxBytes) e['cover'] = _t('حجم الصورة أكبر من 5 ميجابايت', 'The image is larger than 5 MB');
     case PackageStep.outline:
@@ -1527,10 +1627,35 @@ Map<String, String> packageDraftErrors(PackageDraft d, {DateTime? today, bool lo
 
 // ── discovery ────────────────────────────────────────────────────────────────
 
+/// An area a person picked or a package is in: a city, or a whole governorate ([parentId] null).
+class TeacherArea {
+  const TeacherArea({required this.id, this.name = '', this.parentId, this.parentName = ''});
+
+  static TeacherArea? of(PackageHubInfo h) {
+    final PackageArea? a = h.area;
+    if (a != null) return TeacherArea(id: a.id, name: a.name.text, parentId: a.parentId);
+    return h.areaId == null ? null : TeacherArea(id: h.areaId!);
+  }
+
+  final int id;
+  final String name, parentName;
+  final int? parentId;
+
+  /// "مدينة نصر، القاهرة"; an area known by its number only reads "the chosen area".
+  String get label {
+    final s = [name, parentName].where((x) => x.isNotEmpty).join(_t('، ', ', '));
+    return s.isEmpty ? 'u6_area_saved'.tr : s;
+  }
+}
+
 class TeacherFilters {
-  const TeacherFilters({this.subject, this.gender, this.delivery, this.priceMin, this.priceMax, this.minRating, this.available = false, this.q = ''});
+  const TeacherFilters({this.area, this.subject, this.gender, this.delivery, this.priceMin, this.priceMax, this.minRating, this.available = false, this.q = ''});
 
   static const TeacherFilters none = TeacherFilters();
+
+  /// In-person packages of this area. The teachers' list has no area, so with one the page lists PACKAGES
+  /// (GET /packages?area_id): [matchesPackage] applies the rest, and the rating is not asked.
+  final TeacherArea? area;
 
   final String? subject, gender, delivery;
   final double? priceMin, priceMax, minRating;
@@ -1538,9 +1663,20 @@ class TeacherFilters {
   final String q;
 
   /// How many filters are set (the search text is not a filter).
-  int get count => [subject, gender, delivery, priceMin, priceMax, minRating].where((e) => e != null).length + (available ? 1 : 0);
+  int get count => [area, subject, gender, delivery, priceMin, priceMax, minRating].where((e) => e != null).length + (available ? 1 : 0);
+
+  /// What GET /packages cannot filter by, checked here: the teacher's gender, the price, a free seat, the words.
+  bool matchesPackage(TeacherPackage p) {
+    final words = q.trim().toLowerCase();
+    return (gender == null || p.teacher?.gender == null || p.teacher!.gender == gender) &&
+        (priceMin == null || p.finalPrice >= priceMin!) &&
+        (priceMax == null || p.finalPrice <= priceMax!) &&
+        (!available || !p.isClosedFull || p.overbook == 'waitlist') &&
+        (words.isEmpty || '${p.title} ${p.teacher?.name ?? ''}'.toLowerCase().contains(words));
+  }
 
   TeacherFilters copyWith({
+    Object? area = _keep,
     Object? subject = _keep,
     Object? gender = _keep,
     Object? delivery = _keep,
@@ -1551,6 +1687,7 @@ class TeacherFilters {
     String? q,
   }) =>
       TeacherFilters(
+        area: area == _keep ? this.area : area as TeacherArea?,
         subject: subject == _keep ? this.subject : subject as String?,
         gender: gender == _keep ? this.gender : gender as String?,
         delivery: delivery == _keep ? this.delivery : delivery as String?,
@@ -1594,7 +1731,10 @@ class TeacherListPage {
 
 /// GET /me/teachers: a teacher of mine with the packages I am in and the next session.
 class MyTeacher {
-  const MyTeacher({required this.teacher, this.activePackages = const [], this.nextSession});
+  const MyTeacher({required this.teacher, this.activePackages = const [], this.nextSession, this.sessionsDone = 0, this.sessionsTotal = 0});
+
+  /// The first active package's classes held, of how many; 0 of 0 when the server does not say (the bar is not drawn).
+  final int sessionsDone, sessionsTotal;
 
   factory MyTeacher.fromJson(Map<String, dynamic> j) {
     final next = j['next_session'];
@@ -1602,6 +1742,8 @@ class MyTeacher {
       teacher: TeacherProfile.fromJson(j['teacher'] is Map ? j['teacher'] : j),
       activePackages: [for (final p in _maps(j['active_packages'])) TeacherPackage.fromJson(p)],
       nextSession: next is Map ? teachersParseUtc(next['starts_at']) : teachersParseUtc(next),
+      sessionsDone: _int(j['sessions_done']),
+      sessionsTotal: _int(j['sessions_total']),
     );
   }
 

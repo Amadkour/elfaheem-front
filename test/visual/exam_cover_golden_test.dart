@@ -30,7 +30,7 @@ import 'package:flutter_education_app/features/exams/exam_paper_design_api.dart'
 import 'package:flutter_education_app/features/exams/exam_paper_designer.dart' show paperWithDesign;
 import 'package:flutter_education_app/features/exams/exam_paper_pdf.dart';
 import 'package:flutter_education_app/features/exams/hub/deliver/deliver_logic.dart' show DeliverScope;
-import 'package:flutter_education_app/features/exams/hub/deliver/exam_deliver_screen.dart' show DeliverPrintCard;
+import 'package:flutter_education_app/features/exams/hub/deliver/exam_deliver_screen.dart' show DeliverCoverRow, DeliverPrintCard;
 import 'package:flutter_education_app/features/exams/hub/deliver/paper_page_replay.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -150,8 +150,10 @@ Future<List<ReplayedPage>> _printed() async {
 
 Widget _body(String scene, BuildContext context) {
   if (scene == 'print') {
-    return AppCard(
-      child: DeliverPrintCard(
+    return Column(children: [
+      DeliverCoverRow(text: coverSummaryText(_spec('picker')), onChange: () {}),
+      AppSpace.gapSm,
+      AppCard(child: DeliverPrintCard(
         scope: DeliverScope.students,
         onScope: (_) {},
         word: false,
@@ -163,10 +165,8 @@ Widget _body(String scene, BuildContext context) {
         onBlank: (_) {},
         onPrint: () {},
         onMore: () {},
-        coverText: coverSummaryText(_spec('picker')),
-        onCover: () {},
-      ),
-    );
+      )),
+    ]);
   }
   if (scene == 'pdf') {
     final pages = _pages ?? const [];

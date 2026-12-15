@@ -211,7 +211,7 @@ Future<void> _render(WidgetTester tester, String name, CalView? Function(Size si
               now: _now,
               liveKeys: const {'session:501'},
               weeklyGet: _weekly,
-              role: 'student',
+              role: 'teacher',
               initialView: view(size),
             ),
             dark: dark,

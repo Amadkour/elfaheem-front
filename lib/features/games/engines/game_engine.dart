@@ -89,6 +89,10 @@ final Map<String, GameEngineSpec> kGameEngines = {
   ),
 };
 
+/// Engines no list offers any more: the memory cards of the hubs are the `memory_match` template (Hubs U8). A game that
+/// already uses one still opens by its link or from an assignment, and its editor still edits it.
+const Set<String> kRetiredEngines = {'memory'};
+
 GameEngineSpec? gameEngine(String key) => kGameEngines[key];
 
 /// The engine's glyph (a generic puzzle piece for an engine this app does not know).

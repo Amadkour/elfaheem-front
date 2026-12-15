@@ -7,16 +7,16 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/marks/mark_templates_api.dart';
 import 'package:flutter_education_app/features/exams/marks/templates/mark_canvas.dart' show fieldCaption;
 import 'package:flutter_education_app/features/exams/marks/templates/mark_template_common.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import '../../hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
-class MarkTemplateTestPage extends StatefulWidget {
+class MarkTemplateTestPage extends StatelessWidget {
   const MarkTemplateTestPage({super.key, required this.template, required this.spec, this.blank, this.api, this.picker});
 
   final MarkTemplate template;
@@ -26,24 +26,33 @@ class MarkTemplateTestPage extends StatefulWidget {
   final MarkImagePicker? picker;
 
   @override
-  State<MarkTemplateTestPage> createState() => _MarkTemplateTestPageState();
+  Widget build(BuildContext context) => T2Scope(child: _MarkTemplateTestView(this));
 }
 
-class _MarkTemplateTestPageState extends State<MarkTemplateTestPage> {
-  late final MarkTemplatesApi _api = widget.api ?? MarkTemplatesApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _MarkTemplateTestView extends StatefulWidget {
+  const _MarkTemplateTestView(this.page);
+  final MarkTemplateTestPage page;
+
+  @override
+  State<_MarkTemplateTestView> createState() => _MarkTemplateTestPageState();
+}
+
+class _MarkTemplateTestPageState extends State<_MarkTemplateTestView> {
+  late final MarkTemplatesApi _api = widget.page.api ?? MarkTemplatesApi();
   bool _busy = false;
   String? _error;
   MarkTestReading? _reading;
   Uint8List? _preview;
 
   Future<void> _run({required bool camera}) async {
-    final img = await (widget.picker ?? defaultMarkImagePicker)(camera: camera);
+    final img = await (widget.page.picker ?? defaultMarkImagePicker)(camera: camera);
     if (img == null || !mounted) return;
     setState(() {
       _busy = true;
       _error = null;
     });
-    final r = await _api.test(widget.template.id, img);
+    final r = await _api.test(widget.page.template.id, img);
     if (!mounted) return;
     if (!r.ok) {
       setState(() {
@@ -73,61 +82,63 @@ class _MarkTemplateTestPageState extends State<MarkTemplateTestPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BasePage(
-      key: const ValueKey(kMarkTemplatesFeatureKey),
-      appBar: ScreenAppBar(title: t('تجربة القالب', 'Test the template')),
-      child: _busy
-          ? const AppListSkeleton(items: 5)
-          : _reading == null
-              ? _Start(name: widget.template.name, error: _error, onCamera: () => _run(camera: true), onFile: () => _run(camera: false))
-              : MarkTestResultView(
-                  reading: _reading!,
-                  spec: widget.spec,
-                  image: _preview,
-                  onAgain: () => setState(() => _reading = null),
-                  onBack: () => Navigator.of(context).maybePop(),
-                ),
+    final reading = _reading;
+    return TeaPage(
+      pageKey: const ValueKey(kMarkTemplatesFeatureKey),
+      bar: t('تجربة القالب', 'Test the template'),
+      kicker: t('تجربة القالب', 'Test the template'),
+      title: widget.page.template.name,
+      subtitle: t('صوّر ورقة واحدة معبأة بخط اليد، أو ارفع صورتها. لن يُحفظ شيء، ستعرف فقط ماذا قرأ النظام قبل أن تصحح الدفعة كلها.',
+          'Photograph ONE filled sheet, or upload its picture. Nothing is saved; you just see what the system read before you scan the whole batch.'),
+      width: AppWidth.form,
+      children: [
+        if (_busy)
+          const AppCard(child: AppListSkeleton(items: 5, padding: EdgeInsets.zero))
+        else if (reading == null)
+          _Start(error: _error, onCamera: () => _run(camera: true), onFile: () => _run(camera: false))
+        else
+          MarkTestResultView(
+            scrolls: false,
+            reading: reading,
+            spec: widget.page.spec,
+            image: _preview,
+            onAgain: () => setState(() => _reading = null),
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+      ],
     );
   }
 }
 
 class _Start extends StatelessWidget {
-  const _Start({required this.name, required this.error, required this.onCamera, required this.onFile});
-  final String name;
+  const _Start({required this.error, required this.onCamera, required this.onFile});
   final String? error;
   final VoidCallback onCamera;
   final VoidCallback onFile;
 
   @override
-  Widget build(BuildContext context) {
-    return ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
-      Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: AppWidth.form.max),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(name, style: AppType.pageTitle(context)),
-            AppSpace.gapXs,
-            Text(t('صوّر ورقة واحدة معبأة بخط اليد، أو ارفع صورتها. لن يُحفظ شيء، ستعرف فقط ماذا قرأ النظام قبل أن تصحح الدفعة كلها.',
-                'Photograph ONE filled sheet, or upload its picture. Nothing is saved; you just see what the system read before you scan the whole batch.'), style: AppType.meta(context)),
-            AppSpace.gapMd,
-            if (error != null) ...[AppBanner(icon: Icons.error_outline_rounded, text: error!, color: context.colors.danger), AppSpace.gapSm],
-            if (canUseCamera) ...[
-              AppPrimaryButton(label: t('تصوير الورقة', 'Take a photo'), icon: Icons.photo_camera_outlined, onPressed: onCamera),
-              AppSpace.gapSm,
-            ],
-            canUseCamera
-                ? OutlinedButton.icon(onPressed: onFile, icon: const Icon(Icons.upload_file_rounded), label: Text(t('رفع صورة', 'Upload a picture')))
-                : AppPrimaryButton(label: t('رفع صورة الورقة', 'Upload the sheet picture'), icon: Icons.upload_file_rounded, onPressed: onFile),
-          ]),
-        ),
-      ),
-    ]);
-  }
+  Widget build(BuildContext context) => AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          TeaHead(t('ورقة واحدة معبأة', 'One filled sheet')),
+          AppSpace.gapSm,
+          if (error != null) ...[TeaBanner(icon: Icons.error_outline_rounded, text: error!, color: context.colors.danger), AppSpace.gapSm],
+          if (canUseCamera) ...[
+            AppButton.primary(expand: true, label: t('تصوير الورقة', 'Take a photo'), icon: Icons.photo_camera_outlined, onPressed: onCamera),
+            AppSpace.gapSm,
+          ],
+          canUseCamera
+              ? AppButton.secondary(expand: true, label: t('رفع صورة', 'Upload a picture'), icon: Icons.upload_file_rounded, onPressed: onFile)
+              : AppButton.primary(expand: true, label: t('رفع صورة الورقة', 'Upload the sheet picture'), icon: Icons.upload_file_rounded, onPressed: onFile),
+        ]),
+      );
 }
 
 /// What was read, field by field (plain values in: the layout test pumps it alone).
 class MarkTestResultView extends StatelessWidget {
-  const MarkTestResultView({super.key, required this.reading, required this.spec, this.image, this.onAgain, this.onBack});
+  const MarkTestResultView({super.key, required this.reading, required this.spec, this.image, this.onAgain, this.onBack, this.scrolls = true});
+
+  /// false: the page scrolls it with its hero.
+  final bool scrolls;
 
   final MarkTestReading reading;
   final MarkSheetSpec spec;
@@ -141,21 +152,21 @@ class MarkTestResultView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final problems = reading.fields.where((f) => !f.ok).length;
-    return ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
+    final children = [
       if (!reading.ok)
-        AppBanner(icon: Icons.error_outline_rounded, text: qualityCodeText(reading.qualityCode), color: c.danger)
+        TeaBanner(icon: Icons.error_outline_rounded, text: qualityCodeText(reading.qualityCode), color: c.danger)
       else if (problems == 0)
-        AppBanner(icon: Icons.check_circle_outline_rounded, text: t('قُرئت كل الحقول بثقة جيدة.', 'Every field was read with good confidence.'), color: c.success)
+        TeaBanner(icon: Icons.check_circle_outline_rounded, text: t('قُرئت كل الحقول بثقة جيدة.', 'Every field was read with good confidence.'), color: c.success)
       else
-        AppBanner(
+        TeaBanner(
             icon: Icons.warning_amber_rounded,
-            text: t('$problems حقول تحتاج مراجعة. حرّك مربعاتها في المحرر ثم جرّب مرة أخرى.', '$problems fields need a look. Move their boxes in the editor, then test again.'),
+            text: teaDigits(t('$problems حقول تحتاج مراجعة. حرّك مربعاتها في المحرر ثم جرّب مرة أخرى.', '$problems fields need a look. Move their boxes in the editor, then test again.')),
             color: c.warning),
       AppSpace.gapSm,
       if (reading.identifierValue != null || reading.identifierMethod != null) ...[
         AppCard(
           child: Row(children: [
-            Icon(Icons.badge_outlined, color: c.primary),
+            const AppIconBox(icon: Icons.badge_outlined, size: AppTouch.min),
             AppSpace.gapSm,
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -169,21 +180,25 @@ class MarkTestResultView extends StatelessWidget {
         ),
         AppSpace.gapSm,
       ],
-      AppSectionTitle(t('ما قرأه النظام', 'What was read')),
-      for (final f in reading.fields)
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.xs),
-          child: _FieldReadingCard(reading: f, spec: spec, image: image),
-        ),
-      if (reading.fields.isEmpty) Text(t('لم يُقرأ أي حقل.', 'No field was read.'), style: AppType.meta(context)),
+      AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          TeaHead(t('ما قرأه النظام', 'What was read')),
+          AppSpace.gapSm,
+          for (final f in reading.fields) _FieldReadingCard(reading: f, spec: spec, image: image),
+          if (reading.fields.isEmpty) Text(t('لم يُقرأ أي حقل.', 'No field was read.'), style: AppType.meta(context)),
+        ]),
+      ),
       AppSpace.gapSm,
       _SumCheck(reading: reading),
       AppSpace.gapMd,
       Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
-        if (onAgain != null) AppPrimaryButton(label: t('تجربة ورقة أخرى', 'Test another sheet'), icon: Icons.refresh_rounded, onPressed: onAgain),
-        if (onBack != null) OutlinedButton.icon(onPressed: onBack, icon: const Icon(Icons.edit_outlined), label: Text(t('العودة للمحرر', 'Back to the editor'))),
+        if (onAgain != null) AppButton.primary(label: t('تجربة ورقة أخرى', 'Test another sheet'), icon: Icons.refresh_rounded, onPressed: onAgain),
+        if (onBack != null) AppButton.secondary(label: t('العودة للمحرر', 'Back to the editor'), icon: Icons.edit_outlined, onPressed: onBack),
       ]),
-    ]);
+    ];
+    return scrolls
+        ? ListView(padding: const EdgeInsets.all(AppSpace.md), children: children)
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children);
   }
 }
 
@@ -201,7 +216,7 @@ class _ConfPill extends StatelessWidget {
   final bool ok;
 
   @override
-  Widget build(BuildContext context) => AppBadgePill(pct(conf), color: confColor(context, conf, ok: ok));
+  Widget build(BuildContext context) => TeaBadge(pct(conf), color: confColor(context, conf, ok: ok));
 }
 
 class _FieldReadingCard extends StatelessWidget {
@@ -216,8 +231,8 @@ class _FieldReadingCard extends StatelessWidget {
     final f = spec.field(reading.id);
     final box = reading.box ?? f?.box;
     final col = confColor(context, reading.conf, ok: reading.ok);
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.sm),
+    return TeaBox(
+      margin: const EdgeInsets.only(bottom: AppSpace.xs),
       child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         if (image != null && box != null) ...[
           FieldCrop(image: image!, box: box, pageAspect: spec.aspect),
@@ -265,7 +280,7 @@ class FieldCrop extends StatelessWidget {
       width: w,
       height: h,
       clipBehavior: Clip.hardEdge,
-      decoration: BoxDecoration(border: Border.all(color: context.colors.divider), borderRadius: AppRadius.chipAll),
+      decoration: BoxDecoration(border: Border.all(color: context.colors.kit.line), borderRadius: AppRadius.chipAll),
       child: Stack(clipBehavior: Clip.hardEdge, children: [
         Positioned(
           left: -box.left * fullW,
@@ -297,9 +312,9 @@ class _SumCheck extends StatelessWidget {
           Expanded(child: Text(t('فحص المجموع', 'Sum check'), style: AppType.section(context))),
         ]),
         AppSpace.gapXs,
-        Text(t('المجموع المكتوب: ${reading.written == null ? '—' : numText(reading.written!)}', 'Written total: ${reading.written == null ? '—' : numText(reading.written!)}'), style: AppType.row(context)),
-        Text(t('مجموع الأجزاء المحسوب: ${reading.computed == null ? '—' : numText(reading.computed!)}${reading.partsRead == null ? '' : ' (${reading.partsRead} أجزاء)'}',
-            'Computed from the parts: ${reading.computed == null ? '—' : numText(reading.computed!)}${reading.partsRead == null ? '' : ' (${reading.partsRead} parts)'}'), style: AppType.row(context)),
+        Text(teaDigits(t('المجموع المكتوب: ${reading.written == null ? '—' : numText(reading.written!)}', 'Written total: ${reading.written == null ? '—' : numText(reading.written!)}')), style: AppType.row(context)),
+        Text(teaDigits(t('مجموع الأجزاء المحسوب: ${reading.computed == null ? '—' : numText(reading.computed!)}${reading.partsRead == null ? '' : ' (${reading.partsRead} أجزاء)'}',
+            'Computed from the parts: ${reading.computed == null ? '—' : numText(reading.computed!)}${reading.partsRead == null ? '' : ' (${reading.partsRead} parts)'}')), style: AppType.row(context)),
         AppSpace.gapXs,
         Text(
           consistent == null

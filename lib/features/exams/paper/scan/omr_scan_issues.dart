@@ -11,6 +11,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMapList, t;
+import '../../hub/tea_sections.dart';
 
 /// The codes the card knows, in the order they are listed. An unknown code is listed last under a generic title.
 const List<String> kOmrIssueCodes = ['unreadable_page', 'unreadable_qr', 'duplicate_scan', 'unknown_student', 'student_twice', 'form_unknown'];
@@ -105,24 +106,22 @@ class OmrIssuesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     if (issues.isEmpty) return const SizedBox.shrink();
     final c = context.colors;
-    final th = Theme.of(context).textTheme;
     return AppCard(
       key: const ValueKey('omr.issues'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Icon(Icons.report_problem_outlined, color: c.danger, size: 20),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(child: Text(t('مشكلات المسح', 'Scan issues'), style: th.titleMedium)),
-          Text('${issues.items.length}', style: th.titleMedium),
-        ]),
+        TeaHead(t('مشكلات المسح', 'Scan issues'), trailing: TeaBadge('${issues.items.length}', color: c.danger)),
         for (final (code, items) in issues.groups) ...[
-          const SizedBox(height: AppSpace.md),
-          Row(children: [
-            Icon(omrIssueIcon(code), size: 18),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(child: Text('${omrIssueTitle(code)} (${items.length})', key: ValueKey('omr.issues.$code'), style: th.titleSmall)),
+          const SizedBox(height: AppSpace.sm),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            AppIconBox(icon: omrIssueIcon(code), tone: c.kit.warn, size: TeaRow.glyph),
+            AppSpace.gapSm,
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(teaDigits('${omrIssueTitle(code)} (${items.length})'), key: ValueKey('omr.issues.$code'), style: AppType.bodyStrong(context)),
+                if (omrIssueHint(code).isNotEmpty) Text(omrIssueHint(code), style: AppType.meta(context)),
+              ]),
+            ),
           ]),
-          if (omrIssueHint(code).isNotEmpty) Padding(padding: const EdgeInsetsDirectional.only(start: 26), child: Text(omrIssueHint(code), style: th.bodySmall)),
           for (final i in items) _IssueRow(issue: i, onOpen: onOpen, onReplace: onReplace),
         ],
       ]),
@@ -138,18 +137,17 @@ class _IssueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final th = Theme.of(context).textTheme;
     final canOpen = issue.reviewItemId != null && onOpen != null;
     final canReplace = !canOpen && issue.canReplace && onReplace != null;
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 26, top: AppSpace.xs),
+      padding: const EdgeInsetsDirectional.only(start: TeaRow.glyph + AppSpace.sm, top: AppSpace.xs),
       child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.sm, children: [
-        if (issue.label.isNotEmpty) Text(issue.label, style: th.labelLarge),
-        if (issue.text.isNotEmpty) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Text(issue.text, style: th.bodySmall)),
+        if (issue.label.isNotEmpty) Text(issue.label, style: AppType.label(context)),
+        if (issue.text.isNotEmpty) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Text(issue.text, style: AppType.meta(context))),
         if (canOpen)
-          TextButton(key: ValueKey('omr.issue.open.${issue.reviewItemId}'), onPressed: () => onOpen!(issue), child: Text(t('فتح المراجعة', 'Open review'))),
+          AppButton.link(key: ValueKey('omr.issue.open.${issue.reviewItemId}'), label: t('فتح المراجعة', 'Open review'), onPressed: () => onOpen!(issue)),
         if (canReplace)
-          TextButton(key: ValueKey('omr.issue.replace.${issue.pageId}'), onPressed: () => onReplace!(issue), child: Text(t('استبدال الصفحة', 'Replace page'))),
+          AppButton.link(key: ValueKey('omr.issue.replace.${issue.pageId}'), label: t('استبدال الصفحة', 'Replace page'), onPressed: () => onReplace!(issue)),
       ]),
     );
   }

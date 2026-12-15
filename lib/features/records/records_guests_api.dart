@@ -18,6 +18,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_inputs.dart' show kEmailRegex;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t, asMap, asMapList, asInt;
 import 'package:flutter_education_app/features/live/meeting_recording.dart' show parseRecordingTime;
+import 'package:flutter_education_app/features/records/guest_video_parts.dart' show GuestCourse;
 import 'package:flutter_education_app/features/records/records_api.dart' show RecordPlay, recordsErrorText;
 import 'package:flutter_education_app/features/records/records_share_api.dart' show RecordShare;
 
@@ -219,6 +220,11 @@ class GuestRecordCard {
     this.subtitle,
     this.personal = true,
     this.video = false,
+    this.watermark,
+    this.course,
+    this.nextCourses = const [],
+    this.teacherUsername,
+    this.needsCode = false,
   });
 
   final String title;
@@ -239,6 +245,20 @@ class GuestRecordCard {
   /// A course video's guest link (D-841), not a recording.
   final bool video;
 
+  /// The name drawn over the playing video (the teacher's public name, teacher-home C3); null: none.
+  final String? watermark;
+
+  /// The lesson's course and the courses after it (D-2329); absent from an older server and for a course that is
+  /// not public: the page then shows the teacher's link, or nothing.
+  final GuestCourse? course;
+  final List<GuestCourse> nextCourses;
+
+  /// The teacher's public @username (their public page), when there is one.
+  final String? teacherUsername;
+
+  /// A coded link (D-2333): the card carries only the title and the teacher until the code is entered.
+  final bool needsCode;
+
   static GuestRecordCard fromJson(Map<String, dynamic> j) {
     final o = j['owner'] is Map ? asMap(j['owner']) : const <String, dynamic>{};
     final d = j['duration_seconds'];
@@ -254,6 +274,11 @@ class GuestRecordCard {
       subtitle: AppConfig.lang == 'en' ? (_s(j['subtitle_en']) ?? _s(j['subtitle'])) : _s(j['subtitle']),
       personal: j['personal'] != false,
       video: j['kind'] == 'video',
+      watermark: _s(j['watermark']),
+      course: GuestCourse.fromJson(j['course']),
+      nextCourses: GuestCourse.listFrom(j['next_courses']),
+      teacherUsername: _s(j['teacher_username']),
+      needsCode: j['needs_code'] == true,
     );
   }
 }
@@ -264,6 +289,10 @@ String guestRecordErrorText(Object e) {
   if (ex.code == 'record_not_found' || ex.code == 'link_not_found' || ex.statusCode == 404) {
     return t('هذا الرابط غير متاح — ربما انتهت صلاحيته أو أوقفه صاحب التسجيل',
         'This link is not available — it may have expired or its owner stopped it');
+  }
+  if (ex.code == 'bad_code') return t('الرمز غير صحيح. يُرجى المحاولة مرة أخرى.', 'That code is not right. Please try again.');
+  if (ex.code == 'code_required') {
+    return t('تغيّر رمز الدخول. يُرجى إدخال الرمز الجديد.', 'The access code changed. Please enter the new one.');
   }
   if (ex.code == 'too_many_attempts' || ex.statusCode == 429) {
     return t('محاولات كثيرة — حاول بعد قليل', 'Too many tries — try again in a few minutes');
@@ -331,9 +360,15 @@ class RemoteRecordGuestsApi implements RecordGuestsApi {
 abstract class GuestRecordApi {
   Future<GuestRecordCard> card(String token);
   Future<RecordPlay> play(String token);
+
+  /// A coded link (D-2333): the code → the pass (null: this kind of link has no codes). The page keeps it in memory
+  /// only and hands it back through [pass]; the remote API sends it as `X-Guest-Pass`.
+  Future<String?> unlock(String token, String code) async => null;
+  String? get pass => null;
+  set pass(String? value) {}
 }
 
-class RemoteGuestRecordApi implements GuestRecordApi {
+class RemoteGuestRecordApi extends GuestRecordApi {
   RemoteGuestRecordApi([ApiClient? api]) : _api = api ?? ApiClient();
   final ApiClient _api;
 

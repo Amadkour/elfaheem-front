@@ -59,7 +59,7 @@ void main() {
       final api = GamesV4Api();
       final levels = await api.levels(subjectId: 1);
       expect(levels, isNotEmpty);
-      expect(fake.calls.single.query, {'v': '4', 'game_subject_id': '1'});
+      expect(fake.calls.single.query, {'v': '5', 'game_subject_id': '1'});
       expect(levels.first.template, isNotNull);
       expect(levels.first.itemsCount, greaterThan(0));
 

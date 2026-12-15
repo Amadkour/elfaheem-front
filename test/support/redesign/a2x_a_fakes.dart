@@ -22,7 +22,48 @@ Map<String, dynamic> a2xOverview() {
   };
 }
 
-AdminHomeData a2xHome() => AdminHomeData.fromOverview(a2xOverview());
+AdminHomeData a2xHome({bool extra = false}) => AdminHomeData.fromOverview({...a2xOverview(), if (extra) 'analytics': a2xAnalytics()});
+
+/// The overview's optional `analytics` (need_last.md).
+Map<String, dynamic> a2xAnalytics() => {
+      'stats': [
+        {'key': 'active_monthly', 'value': 18420, 'change': 9},
+        {'key': 'retention_4w', 'value': 63, 'change': 2},
+        {'key': 'live_hours', 'value': 2400, 'change': 18},
+        {'key': 'first_payments', 'value': 940, 'change': -4},
+      ],
+      'funnel': [
+        for (final (k, n) in const [('visited', 98400), ('signed_up', 3204), ('profile_done', 2510), ('enrolled', 1862), ('first_paid', 940)])
+          {'key': k, 'count': n},
+      ],
+      'cities': [
+        for (final (k, n) in const [('القاهرة', 6210), ('الإسكندرية', 3840), ('الجيزة', 2100), ('المنصورة', 1900), ('طنطا', 1240), ('أسيوط', 820)])
+          {'name': k, 'count': n},
+      ],
+      'monthly': [
+        for (final (i, v) in const [(48, 30), (40, 26), (62, 41), (95, 70), (84, 60), (100, 72)].indexed)
+          {'month': '2026-${'${i + 6}'.padLeft(2, '0')}', 'students': v.$1 * 30, 'parents': v.$2 * 30, 'net': {'EGP': v.$1 * 700.0}},
+      ],
+      'cohorts': [
+        {'from': '2026-10-04', 'weeks': [100, 71, 63, 58, 55]},
+        {'from': '2026-10-11', 'weeks': [100, 74, 66, 60]},
+        {'from': '2026-10-18', 'weeks': [100, 69, 61]},
+        {'from': '2026-10-25', 'weeks': [100, 77]},
+        {'from': '2026-11-01', 'weeks': [100]},
+      ],
+      'teachers': [
+        for (final (k, n) in const [('أ. نورة القاضي', 41200), ('أ. ماجد شاهين', 31800), ('أ. خالد منصور', 29400), ('أ. سارة غانم', 15000)])
+          {'id': n, 'name': k, 'currency': 'EGP', 'amount': n},
+      ],
+      'hours': [3, 2, 1, 1, 1, 3, 6, 12, 18, 24, 28, 32, 36, 33, 38, 50, 62, 73, 85, 93, 97, 88, 58, 20],
+      'devices': [
+        for (final (k, n) in const [('android', 46), ('ios', 26), ('web', 22), ('desktop', 6)]) {'platform': k, 'count': n},
+      ],
+      'features': [
+        for (final (k, n, w) in const [('live', 2400, 1.0), ('exams', 38200, .82), ('assistant', 29800, .7), ('games', 18600, .48), ('quran', 4100, .22), ('store', 1240, .14)])
+          {'key': k, 'count': n, 'share': w},
+      ],
+    };
 
 /// GET /api/v1/admin/overview/income-breakdown in EGP, with methods and top courses.
 Map<String, dynamic> a2xIncomeBreakdown() => {

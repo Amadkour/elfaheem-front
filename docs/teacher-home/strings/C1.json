@@ -1,0 +1,10 @@
+{
+  "sch_tab_upcoming": {"en": "Upcoming", "ar": "القادمة"},
+  "sch_tab_calendar": {"en": "Calendar", "ar": "التقويم"},
+  "sch_tab_links": {"en": "Links", "ar": "الروابط"},
+  "sch_tab_my_schedule": {"en": "My schedule", "ar": "جدولي"},
+  "sch_tab_my_links": {"en": "My links", "ar": "روابطي"},
+  "sch_link_copy": {"en": "Copy the meeting link", "ar": "نسخ رابط الاجتماع"},
+  "sch_link_copied": {"en": "Link copied", "ar": "تم نسخ الرابط"},
+  "sch_link_share": {"en": "Share the link", "ar": "مشاركة الرابط"}
+}

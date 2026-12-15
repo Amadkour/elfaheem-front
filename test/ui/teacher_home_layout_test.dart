@@ -1,14 +1,16 @@
 // The instructor home body (Track B.5) at 320x640 and 1400x900, Arabic + English, textScaler 1.3:
 // full (dashboard + the /me/home block), older server (no /me/home block), empty, loading, error.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
 import 'package:flutter_education_app/features/messaging/inbox/unified_inbox.dart' show InboxEntry;
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Columns;
 import 'package:flutter_education_app/features/courses/teacher/component/teacher_stats.dart';
 import 'package:flutter_education_app/features/home/teacher/go_live_sheet.dart' show GoLiveButton;
 import 'package:flutter_education_app/features/home/teacher/home_screen.dart';
 import 'package:flutter_education_app/features/home/teacher/t1_home_parts.dart' show T1FirstSteps, T1Figure;
-import 'package:flutter_education_app/features/home/teacher/t1_home_cards.dart' show T1FigureCard;
+import 'package:flutter_education_app/features/home/teacher/t1_home_cards.dart' show T1FigureCard, T1MoneyCard;
 import 'package:flutter_education_app/features/home/teacher/teacher_home_extra.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/features/home/teacher/schedules/schedules_screen.dart';
@@ -109,13 +111,12 @@ void main() {
           onOpenCourseId: (_) {},
           onNewCourse: () {},
           onOpenEarnings: () {},
-          onOpenInbox: () {},
           showFeeds: false,
           greeting: greeting,
         ),
       );
 
-  testWidgets('full: four hero figures, five needs-you tiles, agenda, live queue, course summary + sparkline, inbox preview', (tester) async {
+  testWidgets('full: four hero figures, five needs-you tiles, agenda, live queue, course summary + sparkline; no inbox, one column (D-2323)', (tester) async {
     await expectNoLayoutErrors(
       tester,
       () => body(
@@ -128,8 +129,46 @@ void main() {
     await expectNoLayoutErrors(tester, () => body(courses: courses.take(2).toList()));
     await tester.pumpWidget(layoutHost(body(extra: extra, schedule: [session(1, '08:00', '09:30')])));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byType(InboxEntry), findsOneWidget);
+    // the inbox left the home (the bell opens it) and the body is one column at every width
+    expect(find.byType(InboxEntry), findsNothing);
+    expect(find.byType(T2Columns), findsNothing);
     expect(find.byType(TeacherHomeBody), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('payment requests (D-2323): a hero chip, not a card; switched off → the money card is back', (tester) async {
+    final x = TeacherHomeExtra.fromJson({
+      'earnings': {'month': 10, 'pending_payout': 2500},
+      'pending_transfers': {'count': 3, 'sum': 980.5, 'currency': 'EGP', 'names': ['أحمد', 'Sara']},
+    });
+    Widget money() => SingleChildScrollView(
+          child: TeacherHomeBody(
+            loading: false,
+            stats: const TeacherStats(totalStudents: 1, totalCourses: 1, overallRating: 4),
+            schedule: const [],
+            pending: const {},
+            courses: courses,
+            extra: x,
+            onTab: (_) {},
+            onOpenCourse: (_) {},
+            onOpenCourseId: (_) {},
+            onNewCourse: () {},
+            onOpenEarnings: () {},
+            onOpenTransfers: () {},
+            showFeeds: false,
+          ),
+        );
+    await expectNoLayoutErrors(tester, money);
+    await tester.pumpWidget(layoutHost(money()));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const ValueKey('teacher_home.peek.money')), findsOneWidget);
+    expect(find.byType(T1MoneyCard), findsNothing);
+    AppConfig.disableList = ['teacher_home.hero_chips'];
+    await tester.pumpWidget(layoutHost(money()));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const ValueKey('teacher_home.peek.money')), findsNothing);
+    expect(find.byType(T1MoneyCard), findsOneWidget);
+    AppConfig.disableList = [];
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -154,7 +193,7 @@ void main() {
     await expectNoLayoutErrors(tester, () => body(staleError: longEn, extra: extra, schedule: [session(1, '08:00', '09:30')]));
   });
 
-  testWidgets('A2 skeleton (D-1100): the greeting row, four counts, the queue always a card, Today compact', (tester) async {
+  testWidgets('A2 skeleton (D-1100) + home v2: the greeting row, four counts, the hero panels, first steps on a first visit', (tester) async {
     final schedule = [session(1, '06:00', '07:30', ongoing: true), session(2, '09:00', '10:30'), session(3, '13:00', '14:00')];
     // the greeting row: long names, a long switcher pill and Go live, wrapping under the greeting on phones
     await expectNoLayoutErrors(
@@ -180,10 +219,16 @@ void main() {
       ),
     );
     await expectNoLayoutErrors(tester, () => body(loading: true, greeting: const TeacherGreeting(name: 'A', helpPageId: null)));
-    // a busy day: the queue card carries the counts, Today lists the sessions; four counts
+    // a busy day (round 2, D-2320): the hero's two chips carry the counts ("Needs your attention", "Today's
+    // schedule"); no list of tasks or sessions on the page; four counts; no first steps beside them
     await tester.pumpWidget(layoutHost(body(schedule: schedule, pending: const {'grading': 4})));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byKey(const ValueKey('home.queue')), findsOneWidget);
+    expect(find.byKey(const ValueKey('teacher_home.peek.needs')), findsOneWidget);
+    expect(find.byKey(const ValueKey('teacher_home.peek.today')), findsOneWidget);
+    expect(find.byKey(const ValueKey('teacher_home.needs')), findsNothing);
+    expect(find.byKey(const ValueKey('teacher_home.today')), findsNothing);
+    expect(find.byKey(const ValueKey('teacher_home.enter_room')), findsNothing, reason: 'Enter the room is inside the Today panel');
+    expect(find.byKey(const ValueKey('home.queue')), findsNothing);
     expect(find.byWidgetPredicate((w) => w is T1Figure || w is T1FigureCard), findsNWidgets(4)); // phone tiles or the wide cards
     expect(find.byType(HomeDayRibbon), findsNothing, reason: 'Today is compact: lines, no ribbon');
     // nothing waits, a free day, no course: the queue is still a card (the three first steps), never a bare title

@@ -34,12 +34,14 @@ import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
 import 'package:flutter_education_app/design/motion/motion_budget.dart' show ScreenLoop;
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeCard;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/utils/helpers.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
@@ -129,6 +131,7 @@ class CourseSpaceHero extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.xs, AppSpace.xs, 0),
                       child: _CoverFrame(
                         tilt: false,
+                        seal: data.seal,
                         child: background ?? CourseCover(imageUrl: data.imageUrl, image: data.coverImage),
                       ),
                     ),
@@ -152,7 +155,7 @@ class CourseSpaceHero extends StatelessWidget {
     final coverW = (w * 0.38).clamp(280.0, 520.0);
     final frame = !_hasCover
         ? null
-        : _CoverFrame(child: background ?? CourseCover(imageUrl: data.imageUrl, image: data.coverImage));
+        : _CoverFrame(seal: data.seal, child: background ?? CourseCover(imageUrl: data.imageUrl, image: data.coverImage));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -200,10 +203,13 @@ class CourseSpaceHero extends StatelessWidget {
 /// The desktop cover: 16:9, the card radius, a hairline frame and a soft lift, the picture whole (CourseCover); a
 /// reel keeps its own controls and shows its play mark until it plays (CourseReelPlayer).
 class _CoverFrame extends StatelessWidget {
-  const _CoverFrame({required this.child, this.tilt = true});
+  const _CoverFrame({required this.child, this.tilt = true, this.seal});
 
   final Widget child;
   final bool tilt;
+
+  /// The price seal (D-2311), set on the cover's top-end corner.
+  final Widget? seal;
 
   @override
   Widget build(BuildContext context) {
@@ -230,7 +236,9 @@ class _CoverFrame extends StatelessWidget {
         ),
       ),
     );
-    return tilt ? AppTilt.subtle(radius: AppRadius.card, child: framed) : framed;
+    final tilted = tilt ? AppTilt.subtle(radius: AppRadius.card, child: framed) : framed;
+    if (seal == null) return tilted;
+    return Stack(children: [tilted, PositionedDirectional(top: AppSpace.xs, end: AppSpace.xs, child: seal!)]);
   }
 }
 
@@ -815,7 +823,7 @@ class _TeacherChip extends StatelessWidget {
                 child: hasImage
                     ? null
                     : Text(
-                        name.characters.first,
+                        name.withoutTitle.characters.first,
                         style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: b.ink),
                       ),
               ),
@@ -1051,7 +1059,7 @@ class CourseSpaceTabBar extends StatelessWidget {
   static double _rowNeed(BuildContext context, CourseSpaceTab t) {
     var need = _rowPad.horizontal + 18 + 8 + _textW(context, t.label, _labelStyle(context, stacked: false, active: true)) + 2;
     if (t.live) need += 14;
-    if (t.count != null && t.count! > 0) need += 6 + _textW(context, '${t.count}', _countStyle(context));
+    if (t.count != null && t.count! > 0) need += 6 + _textW(context, appNumber(t.count!), _countStyle(context)) + (t.alert ? 8 : 0);
     return need;
   }
 
@@ -1085,22 +1093,45 @@ class CourseSpaceTabBar extends StatelessWidget {
     return (16 + 3 + _rowPad.vertical + (line < 20 ? 20 : line)).ceilToDouble();
   }
 
+  /// The floating pill row: 8 around, 6 inside, tabs 40 high (a larger text grows them).
+  static double _pillTab(BuildContext context) {
+    final line = MediaQuery.textScalerOf(context).scale(_labelStyle(context, stacked: false).fontSize ?? 13) * 1.45 + AppSpace.xs;
+    return line < AppIconSize.hero ? AppIconSize.hero : line.ceilToDouble();
+  }
+
+  static const double _pillPad = 6;
+
+  static double pillHeight(BuildContext context) => _pillTab(context) + _pillPad * 2 + AppSpace.xs * 2;
+
+  /// How far the teacher's hero runs on under the pill row (and a little under the first cards).
+  static double pillTail(BuildContext context) => pillHeight(context) + AppSpace.sm;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final visible = _visible(tabs);
+    if (pill) {
+      final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+      final radius = BorderRadius.circular(wide ? AppRadius.cardWide : AppRadius.tile);
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: kCourseGutter, vertical: AppSpace.xs),
+        child: Container(
+          decoration: BoxDecoration(color: c.cardBg, borderRadius: radius, boxShadow: AppShadow.card(context)),
+          padding: const EdgeInsets.all(_pillPad),
+          clipBehavior: Clip.antiAlias,
+          alignment: AlignmentDirectional.centerStart,
+          child: _ScrollingTabs(active: active, children: {
+            for (final t in visible)
+              t.id: SizedBox(height: _pillTab(context), child: _TabPill(tab: t, active: t.id == active, pill: true, onTap: () => onTab(t.id))),
+          }),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xs, kCourseGutter, AppSpace.xs),
       child: DecoratedBox(
-        // the warm hairline the open tab's rule sits on (the pill row: a rounded card)
-        decoration: pill
-            ? BoxDecoration(
-                color: c.cardBg,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                border: Border.all(color: c.divider, width: AppBorder.hairline),
-                boxShadow: AppShadow.card(context),
-              )
-            : BoxDecoration(border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
+        // the warm hairline the open tab's rule sits on
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(3, 3, 3, 0),
           child: LayoutBuilder(
@@ -1111,7 +1142,7 @@ class CourseSpaceTabBar extends StatelessWidget {
                   (box.maxWidth / visible.length >= _rowW &&
                       !visible.any((t) => _rowNeed(context, t) > box.maxWidth / visible.length));
               Widget item(CourseSpaceTab t) =>
-                  _TabPill(tab: t, active: t.id == active, stacked: stacked, pill: pill, onTap: () => onTab(t.id));
+                  _TabPill(tab: t, active: t.id == active, stacked: stacked, onTap: () => onTab(t.id));
               if (fits) {
                 return Row(children: [for (final t in visible) Expanded(child: item(t))]);
               }
@@ -1222,25 +1253,40 @@ class _TabPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final fg = pill && active ? appInkOnFill(context, c.primary) : active ? c.textDark : c.textMedium;
-    final iconColor = pill && active ? appInkOnFill(context, c.primary) : active ? c.textDark : c.textLight;
+    final set = AppAreaScope.of(context);
+    final fg = pill && active ? set.btnFg : active ? c.textDark : c.textMedium;
+    final iconColor = pill ? fg : active ? c.textDark : c.textLight;
     final count = tab.count != null && tab.count! > 0
-        ? Text(
-            '${tab.count}',
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.fade,
-            style: CourseSpaceTabBar._countStyle(context).copyWith(
-              color: active ? c.textMedium : c.textLight,
-              height: stacked ? 1.0 : 1.4,
-            ),
-          )
+        ? (tab.alert && pill
+              ? Container(
+                  constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: c.danger, shape: BoxShape.circle),
+                  child: Text(
+                    appNumber(tab.count!),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: CourseSpaceTabBar._countStyle(context).copyWith(
+                        color: appInkOnFill(context, c.danger), height: 1.1, fontWeight: FontWeight.w700),
+                  ),
+                )
+              : Text(
+                  appNumber(tab.count!),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.fade,
+                  style: CourseSpaceTabBar._countStyle(context).copyWith(
+                    color: active ? c.textMedium : c.textLight,
+                    height: stacked ? 1.0 : 1.4,
+                  ),
+                ))
         : null;
     final label = Text(
       tab.label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: CourseSpaceTabBar._labelStyle(context, stacked: stacked, active: active).copyWith(color: fg),
+      style: CourseSpaceTabBar._labelStyle(context, stacked: stacked, active: active).copyWith(color: fg, fontWeight: pill ? FontWeight.w700 : null),
     );
     final Widget content = stacked
         ? Column(
@@ -1279,13 +1325,17 @@ class _TabPill extends StatelessWidget {
       button: true,
       child: InkWell(
         onTap: onTap,
-        borderRadius: pill ? BorderRadius.circular(AppRadius.pill) : const BorderRadius.vertical(top: Radius.circular(AppRadius.chip)),
+        borderRadius: pill ? BorderRadius.circular(AppRadius.nav) : const BorderRadius.vertical(top: Radius.circular(AppRadius.chip)),
         child: AnimatedContainer(
           duration: motion.base,
           curve: AppEase.out,
-          padding: stacked ? CourseSpaceTabBar._stackPad : CourseSpaceTabBar._rowPad,
+          padding: pill ? const EdgeInsets.symmetric(horizontal: AppSpace.sm) : stacked ? CourseSpaceTabBar._stackPad : CourseSpaceTabBar._rowPad,
           decoration: pill
-              ? BoxDecoration(color: active ? c.primaryFill : null, borderRadius: BorderRadius.circular(AppRadius.pill))
+              ? BoxDecoration(
+                  gradient: active ? set.button : null,
+                  borderRadius: BorderRadius.circular(AppRadius.nav),
+                  boxShadow: active ? AppElevation.of(context, 1) : null,
+                )
               : null,
           foregroundDecoration: pill
               ? null
@@ -1981,16 +2031,19 @@ class CourseSectionHeader extends StatelessWidget {
 /// The About / Details tab: ONE card whose sections are split by hairlines (no stack of boxes).
 /// Children that render nothing still take no room; pass the sections in order.
 class CourseInfoGroup extends StatelessWidget {
-  const CourseInfoGroup({super.key, required this.children});
+  const CourseInfoGroup({super.key, required this.children, this.framed = true});
 
   final List<Widget> children;
+
+  /// False inside a desk box: no paper of its own, the box is the frame.
+  final bool framed;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
       width: double.infinity,
-      decoration: _paper(context),
+      decoration: framed ? _paper(context) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

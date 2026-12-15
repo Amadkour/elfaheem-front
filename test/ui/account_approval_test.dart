@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/admin/admin_account_approval.dart';
 import 'package:flutter_education_app/features/admin/admin_account_fee_widgets.dart';
 import 'package:flutter_education_app/features/auth/account_approval_page.dart';
+import 'package:flutter_education_app/features/auth/verify_way.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
@@ -47,6 +48,24 @@ void main() {
       () => _waiting(rejected: true),
     ]) {
       await expectNoLayoutErrors(tester, w);
+    }
+  });
+
+  testWidgets('correct and send again: the sheet and the ways to confirm a phone fit', (tester) async {
+    await expectNoLayoutErrors(
+        tester,
+        () => SingleChildScrollView(
+            child: ApprovalEditSheet(
+                name: TextEditingController(text: 'محمد عبد الرحمن السيد الشربيني'),
+                phone: TextEditingController(text: '+201001234567'),
+                onSend: () async => null)));
+    debugVerifyQr = true;
+    addTearDown(() => debugVerifyQr = null);
+    for (final w in [VerifyWay.whatsapp, VerifyWay.telegram]) {
+      await expectNoLayoutErrors(
+          tester,
+          () => SingleChildScrollView(
+              child: VerifyLinkPanel(way: w, onOpen: () {}, url: 'https://wa.me/201000000000?text=nb-482917', onCopy: () {})));
     }
   });
 

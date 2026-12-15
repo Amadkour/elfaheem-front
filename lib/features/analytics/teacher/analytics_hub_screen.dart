@@ -15,6 +15,7 @@
 // course it simply has no figures and keeps its shortcuts.
 library;
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
@@ -33,7 +34,7 @@ import 'package:flutter_education_app/features/data_lab/data_lab_models.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/features/attendance/analysis/teacher/teacher_attendance_screen.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase, AppReveal;
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/analytics/teacher/course_analytics_panel.dart';
 
@@ -129,8 +130,8 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
     return [c.titleAr, c.titleEn, c.descriptionAr, c.descriptionEn].any((t) => t?.toLowerCase().contains(q) ?? false);
   }
 
-  /// The course-scope search under the hero: it narrows the week's insights, the class bars and the people who need
-  /// follow-up to the courses that match; the hero's totals stay global.
+  /// The course-scope search under the hero: it narrows the week's insights, the class bars, the people who need
+  /// follow-up and the course cards to the courses that match; the hero's totals stay global.
   Widget _scopeCard(int shown, int total) {
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -146,7 +147,7 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
           Row(children: [
             Expanded(
               child: Text(
-                anFmt('r2_an_scope_showing', {'n': shown, 'total': total}, 'Showing {n} of {total} courses'),
+                appDigits(anFmt('r2_an_scope_showing', {'n': shown, 'total': total}, 'Showing {n} of {total} courses')),
                 style: AppType.meta(context),
               ),
             ),
@@ -174,14 +175,6 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
       if (c.id == id) return c;
     }
     return null;
-  }
-
-  void _openAll() {
-    final prov = context.read<TeacherCoursesProvider>();
-    _push(ChangeNotifierProvider<TeacherCoursesProvider>.value(
-      value: prov,
-      child: _AllClassesPage(store: _store),
-    ));
   }
 
   /// The course's tools in a sheet (the same four shortcuts as its full card).
@@ -267,30 +260,18 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
       featureKey: 'analytics_hub.header',
       child: AppHero(
         kicker: 't2_an_kicker'.tr,
-        title: ready ? anHeadlineText(teacherHeadline(facts)) : anTr('an2_title', 'Analytics'),
+        title: ready ? appDigits(anHeadlineText(teacherHeadline(facts))) : anTr('an2_title', 'Analytics'),
         subtitle: ready ? null : anTr('an2_sub_teacher', 'How your classes are doing'),
         stats: ready
             ? [
-                AppHeroStat(value: '${all.length}', label: 't2_an_stat_courses'.tr, onTap: _openAll),
+                AppHeroStat(value: appNumber(all.length), label: 't2_an_stat_courses'.tr),
                 AppHeroStat(
                     value: appCompactNumber(all.fold<int>(0, (s, x) => s + x.studentsCount)),
                     label: 't2_an_stat_students'.tr),
-                AppHeroStat(value: '$risk', label: 't2_an_stat_follow'.tr),
+                AppHeroStat(value: appNumber(risk), label: 't2_an_stat_follow'.tr),
                 AppHeroStat(value: anPct(passRate), label: 't2_an_stat_pass'.tr, onTap: examsOff ? null : _openAllExams),
               ]
             : const [],
-        actions: [
-          if (ready)
-            ParentComponent(
-              featureKey: 'exam.all_exams',
-              child: AppButton.secondary(
-                key: const ValueKey('analytics_hub.all_exams'),
-                label: anTr('an_all_exams', 'All exams'),
-                icon: Icons.fact_check_outlined,
-                onPressed: _openAllExams,
-              ),
-            ),
-        ],
         trailing: ready && totals.overall != null ? _RingsCard(totals: totals) : null,
       ),
     );
@@ -316,7 +297,7 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
         label: 't2_an_refresh'.tr,
         icon: Icons.history_rounded,
         size: AppButtonSize.sm,
-        onPressed: () => _store.load([for (final c in all) c.id], force: true),
+        onPressed: () => _store.load([for (final c in allCourses) c.id], force: true),
       ),
       child: insights.isEmpty
           ? Padding(
@@ -344,8 +325,16 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
                   },
                 ),
             ],
-            onShowAll: _openAll,
-            showAllLabel: anFmt('an2_all_courses', {'n': allCourses.length}, 'All courses ({n})'),
+            footer: ParentComponent(
+              featureKey: 'exam.all_exams',
+              child: AppButton.ghost(
+                key: const ValueKey('analytics_hub.all_exams'),
+                label: anTr('an_all_exams', 'All exams'),
+                icon: Icons.fact_check_outlined,
+                size: AppButtonSize.sm,
+                onPressed: _openAllExams,
+              ),
+            ),
           );
 
     // students who need attention, across every course — worst first
@@ -378,7 +367,12 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
     return [
       scopeCard,
       forYou,
-      T2Columns(start: [?classes], end: [?attention]),
+      T2Columns(
+        startFlex: 2,
+        endFlex: 1,
+        start: [?classes, _AllCoursesCard(store: _store, courses: all)],
+        end: [?attention],
+      ),
     ];
   }
 
@@ -424,7 +418,7 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
         ),
       _ => (Icons.check_circle_outline_rounded, kit.ok, anInsightText(i), null, null),
     };
-    return T2InsightTile(icon: icon, tone: tone, title: title, subtitle: sub, link: link, onTap: _insightAction(i));
+    return T2InsightTile(icon: icon, tone: tone, title: appDigits(title), subtitle: sub == null ? null : appDigits(sub), link: link, onTap: _insightAction(i));
   }
 }
 
@@ -463,7 +457,7 @@ class _RingsCard extends StatelessWidget {
                     decoration: BoxDecoration(color: tones[i].color, shape: BoxShape.circle),
                   ),
                   const SizedBox(width: AppSpace.xs),
-                  Text(anPct(totals.value(metrics[i])),
+                  Text(appDigits(anPct(totals.value(metrics[i]))),
                       textDirection: TextDirection.ltr,
                       style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
                   const SizedBox(width: AppSpace.xs),
@@ -505,18 +499,16 @@ class _ClassesCard extends StatelessWidget {
     required this.metrics,
     required this.onMetric,
     required this.rows,
-    required this.onShowAll,
-    required this.showAllLabel,
+    required this.footer,
   });
 
   final AnMetric metric;
   final List<AnMetric> metrics;
   final ValueChanged<AnMetric> onMetric;
   final List<_ClassRow> rows;
-  final VoidCallback onShowAll;
-  final String showAllLabel;
+  final Widget footer;
 
-  static const int _max = 5;
+  static const int _max = 6;
 
   /// The figure column.
   static const double _figure = 48;
@@ -526,17 +518,19 @@ class _ClassesCard extends StatelessWidget {
     final c = context.colors;
     final tabs = metrics.length > 1
         ? AppTabs(
-            hug: true,
+            expand: true,
             items: [for (final m in metrics) AppTabItem(anMetricLabel(m))],
             index: metrics.indexOf(metric),
             onChanged: (i) => onMetric(metrics[i]),
           )
         : null;
+    final narrow = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
     final shown = rows.take(_max).toList();
     return AppCard(
       title: 't2_an_classes'.tr,
+      action: tabs == null || narrow ? null : SizedBox(width: AppWidth.chip * 2, child: tabs),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (tabs != null) ...[tabs, const SizedBox(height: AppSpace.sm)],
+        if (tabs != null && narrow) ...[tabs, const SizedBox(height: AppSpace.sm)],
         for (final r in shown)
           Semantics(
             button: true,
@@ -551,29 +545,21 @@ class _ClassesCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
                     child: LayoutBuilder(builder: (context, box) {
                       final label = Row(children: [
-                        if (r.flag) ...[
-                          Container(
-                            width: AppSpace.xs,
-                            height: AppSpace.xs,
-                            decoration: BoxDecoration(color: c.kit.warn.color, shape: BoxShape.circle),
-                          ),
-                          const SizedBox(width: AppSpace.xs),
-                        ],
-                        Expanded(child: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
+                        Expanded(child: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600))),
                       ]);
                       final figure = SizedBox(
                         width: _figure,
-                        child: Text(anPct(r.value),
+                        child: Text(appDigits(anPct(r.value)),
                             textAlign: TextAlign.end,
                             textDirection: TextDirection.ltr,
                             style: AppType.label(context).copyWith(fontWeight: FontWeight.w600)),
                       );
                       // a wide card: name · bar · figure on one line; a phone: the name above the bar
-                      if (box.maxWidth >= 520) {
+                      if (box.maxWidth >= 260 * MediaQuery.textScalerOf(context).scale(1)) {
                         return Row(children: [
                           Expanded(flex: 2, child: label),
                           const SizedBox(width: AppSpace.md),
-                          Expanded(flex: 3, child: AppProgressBar(value: r.value, height: AppSpace.xs + AppSpace.xxs)),
+                          Expanded(flex: 3, child: AppProgressBar(value: r.value, height: AppSpace.xs + AppSpace.xxs / 2, color: r.flag ? c.kit.accent(AppAccent.sun).color : null)),
                           const SizedBox(width: AppSpace.sm),
                           figure,
                         ]);
@@ -581,7 +567,7 @@ class _ClassesCard extends StatelessWidget {
                       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         Row(children: [Expanded(child: label), figure]),
                         const SizedBox(height: AppSpace.xs),
-                        AppProgressBar(value: r.value, height: AppSpace.xs),
+                        AppProgressBar(value: r.value, height: AppSpace.xs, color: r.flag ? c.kit.accent(AppAccent.sun).color : null),
                       ]);
                     }),
                   ),
@@ -589,13 +575,8 @@ class _ClassesCard extends StatelessWidget {
               ),
             ),
           ),
-        if (rows.length > _max || rows.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xs),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppButton.ghost(label: showAllLabel, size: AppButtonSize.sm, onPressed: onShowAll),
-          ),
-        ],
+        const SizedBox(height: AppSpace.xs),
+        Align(alignment: AlignmentDirectional.centerStart, child: footer),
       ]),
     );
   }
@@ -631,11 +612,12 @@ class _AttentionCardState extends State<_AttentionCard> {
           rows[i],
         ],
         if (widget.rows.length > _visible)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppButton.ghost(
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: AppButton.secondary(
               size: AppButtonSize.sm,
-              label: _open ? anTr('an2_show_less', 'Show less') : anFmt('an2_show_all', {'n': widget.rows.length}, 'Show all ({n})'),
+              expand: true,
+              label: _open ? anTr('an2_show_less', 'Show less') : appDigits(anFmt('an2_show_all', {'n': widget.rows.length}, 'Show all ({n})')),
               onPressed: () => setState(() => _open = !_open),
             ),
           ),
@@ -653,17 +635,15 @@ class _PersonRow extends StatelessWidget {
   final VoidCallback? onTap;
 
   /// From this width the figures stand beside the name.
-  static const double _sideBySide = 300;
+  static const double _sideBySide = 220;
 
   @override
   Widget build(BuildContext context) {
-    final initial = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
-    final tone = AppBlockColors.of(context, AppBlockTone.forKey(name));
     final tags = <Widget>[
       if (attendance != null && attendance! < kAnLowAttendance)
-        AppStatusBadge(label: anFmt('t2_an_tag_att', {'pct': anIsolate(anPct(attendance))}), tone: AppTone.danger),
+        AppStatusBadge(label: appDigits(anFmt('t2_an_tag_att', {'pct': anIsolate(anPct(attendance))})), tone: AppTone.danger),
       if (exams != null && exams! < kAnLowExams)
-        AppStatusBadge(label: anFmt('t2_an_tag_exams', {'pct': anIsolate(anPct(exams))}), tone: AppTone.warning),
+        AppStatusBadge(label: appDigits(anFmt('t2_an_tag_exams', {'pct': anIsolate(anPct(exams))})), tone: AppTone.warning),
     ];
     return Semantics(
       button: onTap != null,
@@ -678,21 +658,15 @@ class _PersonRow extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
               child: Row(children: [
-                Container(
-                  width: AppDashSize.ringSm,
-                  height: AppDashSize.ringSm,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: tone.surface, shape: BoxShape.circle),
-                  child: Text(initial, style: AppType.bodyStrong(context).copyWith(color: tone.ink)),
-                ),
+                AppAvatar(name: name, size: AppDashSize.ringSm - AppSpace.xxs),
                 AppSpace.gapSm,
                 Expanded(
                   child: LayoutBuilder(builder: (context, box) {
                     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
+                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
                       Text(course, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
                     ]);
-                    final wrap = Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: tags);
+                    final wrap = Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, alignment: WrapAlignment.end, children: tags);
                     // a narrow card puts the figures under the name; a wide one beside it
                     if (tags.isEmpty) return text;
                     if (box.maxWidth < _sideBySide) {
@@ -718,164 +692,62 @@ class _PersonRow extends StatelessWidget {
   }
 }
 
-// ── All courses: search + the full course cards ─────────────────────────────
+// ── All courses: search, then a card per course ─────────────────────────────
 
-class _AllClassesPage extends StatefulWidget {
-  const _AllClassesPage({required this.store});
+class _AllCoursesCard extends StatefulWidget {
+  const _AllCoursesCard({required this.store, required this.courses});
 
   final _OverviewStore store;
+  final List<TeacherCourse> courses;
 
   @override
-  State<_AllClassesPage> createState() => _AllClassesPageState();
+  State<_AllCoursesCard> createState() => _AllCoursesCardState();
 }
 
-class _AllClassesPageState extends State<_AllClassesPage> {
-  final _searchCtrl = TextEditingController();
-  String _search = '';
-  bool _attentionFirst = false;
+class _AllCoursesCardState extends State<_AllCoursesCard> {
+  bool _attentionFirst = true, _open = false;
 
-  @override
-  void initState() {
-    super.initState();
-    widget.store.addListener(_onStore);
-  }
-
-  void _onStore() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    widget.store.removeListener(_onStore);
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  bool _matches(TeacherCourse c, String q) {
-    final s = q.toLowerCase();
-    return (c.titleAr?.toLowerCase().contains(s) ?? false) ||
-        (c.titleEn?.toLowerCase().contains(s) ?? false) ||
-        (c.descriptionEn?.toLowerCase().contains(s) ?? false) ||
-        (c.descriptionAr?.toLowerCase().contains(s) ?? false);
-  }
+  /// The cards before "Show all".
+  static const int _most = 6;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final all = context.watch<TeacherCoursesProvider>().allCourses;
     final store = widget.store;
-    var list = _search.isEmpty ? List.of(all) : all.where((x) => _matches(x, _search)).toList();
+    // the courses arrive already narrowed by the hub's course-scope search
+    final list = List.of(widget.courses);
     if (_attentionFirst) {
       list.sort((a, b) => (store.byCourse[b.id]?.atRisk ?? 0).compareTo(store.byCourse[a.id]?.atRisk ?? 0));
     }
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppHeader(title: anTr('an2_all_courses_title', 'All courses')),
-      body: AppRefresh(
-        onRefresh: () => store.load([for (final x in all) x.id], force: true),
-        child: LayoutBuilder(builder: (context, box) {
-          // one reading column, centred: the cards read top to bottom like a report
-          final side = (box.maxWidth - AppWidth.reading.inside(box.maxWidth)) / 2;
-          return CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-            slivers: [
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(side, AppSpace.xs, side, AppSpace.md),
-                sliver: SliverToBoxAdapter(
-                  child: ParentComponent(featureKey: 'analytics_hub.search', child: _tools()),
-                ),
-              ),
-              if (list.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: AppEmpty(icon: Icons.search_off_rounded, title: 'no_search_results'.tr),
-                )
-              else
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(side, 0, side, AppSpace.xl),
-                  sliver: SliverList.separated(
-                    itemCount: list.length,
-                    separatorBuilder: (_, _) => AppSpace.gapSm,
-                    itemBuilder: (_, i) => AppReveal(
-                      index: i,
-                      group: 'an_all_classes',
-                      child: CourseAnalyticsCard(
-                        course: list[i],
-                        snapshot: store.byCourse[list[i].id],
-                        loading: store.loading && store.byCourse.isEmpty,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          );
-        }),
-      ),
-    );
-  }
-
-  Widget _tools() => Row(children: [
-        Expanded(
-          child: AppSearchField(
-            controller: _searchCtrl,
-            hint: 'search_course_hint'.tr,
-            debounce: Duration.zero,
-            onChanged: (v) => setState(() => _search = v),
-          ),
+    final shown = _open ? list : list.take(_most).toList();
+    return AppCard(
+      title: anTr('an2_all_courses_title', 'All courses'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AppSwitchTile(
+          title: AppConfig.lang == 'ar' ? 'ما يحتاج انتباهًا أولًا' : 'Those needing attention first',
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+          value: _attentionFirst,
+          onChanged: (v) => setState(() => _attentionFirst = v),
         ),
-        AppSpace.gapXs,
-        _AttentionToggle(
-          on: _attentionFirst,
-          onChanged: () => setState(() => _attentionFirst = !_attentionFirst),
-        ),
-      ]);
-}
-
-/// "Needs attention first": a 48 px square toggle beside the search, warm when it is on.
-class _AttentionToggle extends StatelessWidget {
-  const _AttentionToggle({required this.on, required this.onChanged});
-
-  final bool on;
-  final VoidCallback onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final tint = appTintOn(context, c.warning, surface: c.cardBg);
-    final fill = on ? tint : c.cardBg;
-    return Tooltip(
-      message: anTr('an_sort_attention', 'Needs attention'),
-      child: Semantics(
-        button: true,
-        toggled: on,
-        child: AnimatedContainer(
-          duration: AppMotion.of(context).fast,
-          curve: AppEase.out,
-          width: AppTouch.min,
-          height: AppTouch.min,
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: AppRadius.controlAll,
-            border: Border.all(
-              color: on ? Color.lerp(tint, c.warning, 0.5)! : c.divider,
-              width: AppBorder.hairline,
+        AppSpace.gapSm,
+        if (list.isEmpty)
+          AppEmpty(icon: Icons.search_off_rounded, title: 'no_search_results'.tr)
+        else
+          T2TileGrid(maxColumns: 2, minTile: 260, children: [
+            for (final x in shown)
+              CourseAnalyticsCard(course: x, snapshot: store.byCourse[x.id], loading: store.loading && store.byCourse.isEmpty),
+          ]),
+        if (list.length > shown.length)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: AppButton.secondary(
+              size: AppButtonSize.sm,
+              label: appDigits(anFmt('an2_all_courses', {'n': list.length}, 'All courses ({n})')),
+              onPressed: () => setState(() => _open = true),
             ),
           ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: AppRadius.controlAll,
-              onTap: onChanged,
-              child: Icon(
-                Icons.volunteer_activism_rounded,
-                size: AppIconSize.md,
-                color: on ? appInkOn(context, c.warning, tint) : c.textMedium,
-              ),
-            ),
-          ),
-        ),
-      ),
+      ]),
     );
   }
 }
+
 

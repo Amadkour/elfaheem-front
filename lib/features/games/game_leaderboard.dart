@@ -10,16 +10,20 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/games_api.dart';
+import 'package:flutter_education_app/features/games/shell/game_scene.dart' show gt;
 import 'package:flutter_education_app/features/games/games_models.dart';
-import 'package:flutter_education_app/features/learn_kit/learn_kit.dart';
 
 const List<String> kLeaderboardPeriods = ['week', 'all'];
 
 class GameLeaderboardSection extends StatefulWidget {
-  const GameLeaderboardSection({super.key, required this.gameId, required this.api, this.refresh = 0});
+  const GameLeaderboardSection({super.key, required this.gameId, required this.api, this.refresh = 0, this.showTitle = true});
+
+  /// False inside the sheet, whose header already says it.
+  final bool showTitle;
 
   final int gameId;
   final GamesApi api;
@@ -118,6 +122,7 @@ class _GameLeaderboardSectionState extends State<GameLeaderboardSection> {
         onRetry: _load,
         visible: _visible,
         onVisible: _savingVisible ? null : _setVisible,
+        showTitle: widget.showTitle,
       );
 }
 
@@ -138,7 +143,11 @@ class GameLeaderboardView extends StatelessWidget {
     this.onRetry,
     this.visible,
     this.onVisible,
+    this.showTitle = true,
   });
+
+  /// The section's own title (off in the sheet).
+  final bool showTitle;
 
   /// 0 = this week, 1 = all time.
   final int period;
@@ -180,20 +189,24 @@ class GameLeaderboardView extends StatelessWidget {
             row: r,
             me: me != null && r.rank == me.rank && r.name == me.name,
           ),
-          const SizedBox(height: AppSpace.xxs),
+          const SizedBox(height: AppSpace.sm),
         ],
       ]);
     }
     final v = visible;
     return Column(key: const ValueKey('games.board'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(t('لوحة المتصدرين', 'Leaderboard'), style: AppType.section(context)),
-      const SizedBox(height: AppSpace.xs),
+      if (showTitle) ...[
+        Text(gt('s9_board_title'), style: AppType.section(context)),
+        const SizedBox(height: AppSpace.xs),
+      ],
       AppTabs(
         items: [AppTabItem(t('هذا الأسبوع', 'This week')), AppTabItem(t('كل الأوقات', 'All time'))],
         index: period,
         onChanged: onPeriod,
         expand: true,
       ),
+      const SizedBox(height: AppSpace.sm),
+      Text(gt('s9_board_caption'), style: AppType.meta(context)),
       const SizedBox(height: AppSpace.sm),
       body,
       if (v != null) ...[
@@ -202,7 +215,7 @@ class GameLeaderboardView extends StatelessWidget {
           key: const ValueKey('games.board.visible'),
           title: t('أظهرني في لوحات المتصدرين', 'Show me on leaderboards'),
           subtitle: t('عند الإخفاء ترى ترتيبك وحدك.', 'When hidden, only you see your rank.'),
-          icon: v ? Icons.visibility_rounded : Icons.visibility_off_rounded,
+          glyph: 'eye',
           value: v,
           onChanged: onVisible,
         ),
@@ -219,11 +232,35 @@ class GameLeaderRowTile extends StatelessWidget {
   final GameLeaderRow row;
   final bool me;
 
+  static const List<AppAccent> _accents = [AppAccent.sun, AppAccent.sky, AppAccent.grape, AppAccent.pink, AppAccent.mint, AppAccent.lime];
+
+  /// The player's round mark: the initial on a soft accent gradient, never a photo (the board shows no avatars).
+  Widget _mark(BuildContext context, String name) {
+    final c = context.colors;
+    final kit = c.kit;
+    final LinearGradient g;
+    if (me) {
+      g = kit.avatar;
+    } else {
+      final tone = kit.accent(_accents[(row.rank - 1).abs() % _accents.length]);
+      g = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [tone.color, Color.lerp(tone.color, tone.ink, 0.45)!]);
+    }
+    final initial = name.isEmpty ? '' : String.fromCharCode(name.runes.first);
+    return Container(
+      width: 34,
+      height: 34,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(shape: BoxShape.circle, gradient: g),
+      child: Text(initial, style: appText(14, w: FontWeight.w700, c: c.kit.hotFg)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final name = row.name.isEmpty ? t('طالب', 'Student') : row.name;
     final time = gameTimeText(row.durationS);
+    final grape = c.kit.accent(AppAccent.grape);
     return Semantics(
       label: [
         t('المركز ${row.rank}', 'Rank ${row.rank}'),
@@ -232,30 +269,29 @@ class GameLeaderRowTile extends StatelessWidget {
       ].join(', '),
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm - AppSpace.hair),
         decoration: BoxDecoration(
-          color: me ? c.primaryWash : c.cardBg,
-          borderRadius: AppRadius.controlAll,
-          border: Border.all(color: me ? c.primary : c.divider, width: AppBorder.hairline),
+          borderRadius: BorderRadius.circular(AppRadius.tile - AppSpace.hair),
+          gradient: me ? LinearGradient(begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: [grape.tint, c.cardBg]) : null,
+          border: me ? Border.all(color: grape.color.withValues(alpha: 0.35), width: AppBorder.strong) : null,
         ),
         child: Row(children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: AppTouch.min),
-            child: Text('${row.rank}', textAlign: TextAlign.center, style: AppType.section(context).copyWith(color: c.textMedium)),
+          SizedBox(
+            width: AppSpace.xl - AppSpace.hair,
+            child: Text(appNumber(row.rank),
+                textAlign: TextAlign.center, style: appText(15, w: FontWeight.w700, c: c.textMedium).copyWith(fontFeatures: const [FontFeature.liningFigures()])),
           ),
-          const SizedBox(width: AppSpace.xs),
+          const SizedBox(width: AppSpace.sm),
+          _mark(context, name),
+          const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(me ? t('أنت · $name', 'You · $name') : name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
-              LearnStars(stars: row.stars, size: AppIconSize.sm),
+              Text(me ? gt('s9_you') : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w700, c: c.textDark)),
+              if (time != null) Text(appDigits(time), style: AppType.meta(context)),
             ]),
           ),
           const SizedBox(width: AppSpace.xs),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('${row.bestScore}', style: AppType.section(context)),
-            if (time != null) Text(time, style: AppType.meta(context)),
-          ]),
+          Text(appNumber(row.bestScore), style: appText(15, w: FontWeight.w700, c: c.textDark).copyWith(fontFeatures: const [FontFeature.liningFigures()])),
         ]),
       ),
     );

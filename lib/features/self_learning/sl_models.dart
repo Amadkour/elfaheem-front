@@ -102,7 +102,11 @@ class SlItem {
     this.source = const SlSource(),
     this.sort = 0,
     this.published = false,
+    this.minutes = 0,
   });
+
+  /// How long it takes, estimated from the text (0: not told).
+  final int minutes;
 
   final int id;
   final String subject;
@@ -128,6 +132,7 @@ class SlItem {
 
   static SlItem from(Map<String, dynamic> m) => SlItem(
         id: _int(m['id']),
+        minutes: _int(m['minutes']),
         subject: _str(m['subject']),
         kind: _str(m['kind']).isEmpty ? 'lesson' : _str(m['kind']),
         category: _str(m['category']),
@@ -202,8 +207,10 @@ class SlSubjectProgress {
 }
 
 class SlProgress {
-  const SlProgress({this.learned = 0, this.due = 0, this.streakDays = 0, this.perSubject = const {}});
+  const SlProgress({this.learned = 0, this.due = 0, this.streakDays = 0, this.perSubject = const {}, this.doneToday = 0});
 
+  /// What was finished today.
+  final int doneToday;
   final int learned;
   final int due;
   final int streakDays;
@@ -215,6 +222,7 @@ class SlProgress {
       learned: _int(m['learned']),
       due: _int(m['due']),
       streakDays: _int(m['streak_days']),
+      doneToday: _int(m['done_today']),
       perSubject: {for (final e in _map(m['per_subject']).entries) e.key: SlSubjectProgress.from(e.value)},
     );
   }

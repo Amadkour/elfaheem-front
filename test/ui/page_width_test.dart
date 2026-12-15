@@ -41,7 +41,7 @@ void main() {
     expect(AppWidth.reading.inside(1920), 860);
     expect(AppWidth.wide.inside(1700), 1440);
     expect(AppWidth.content.inside(1000), 1000 - 2 * 24);
-    expect(AppWidth.form.inside(390), 390 - 2 * 16);
+    expect(AppWidth.form.inside(390), 390 - 2 * 12);
     expect(AppWidth.full.inside(1920), 1920 - 2 * 24);
     expect(AppWidth.content.inside(1920, max: 760), 760, reason: 'a page that still names its own width keeps it');
   });

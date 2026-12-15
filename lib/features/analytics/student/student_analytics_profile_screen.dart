@@ -10,6 +10,7 @@
 // so existing imports keep working.
 library;
 
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuDashLine;
 import 'package:flutter_education_app/design/app_refresh.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter/material.dart';
@@ -29,13 +30,15 @@ import 'package:flutter_education_app/features/analytics/analytics_summary.dart'
 import 'package:flutter_education_app/features/analytics/student/student_analytics_api.dart';
 import 'package:flutter_education_app/features/analytics/student/student_course_analytics_screen.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/core/app_digits.dart';
 
 class StudentAnalyticsProfileScreen extends StatefulWidget {
-  const StudentAnalyticsProfileScreen._({this.studentId, this.studentName, this.courseId, required this.teacherMode});
+  const StudentAnalyticsProfileScreen._({this.studentId, this.studentName, this.courseId, required this.teacherMode, this.api, this.studentApi});
 
   /// The signed-in student's own profile. [courseId] opens it on one course.
-  factory StudentAnalyticsProfileScreen.forStudent({int? courseId}) =>
-      StudentAnalyticsProfileScreen._(courseId: courseId, teacherMode: false);
+  factory StudentAnalyticsProfileScreen.forStudent({int? courseId, DataLabApi? api, StudentAnalyticsApi? studentApi}) =>
+      StudentAnalyticsProfileScreen._(courseId: courseId, teacherMode: false, api: api, studentApi: studentApi);
 
   /// A teacher looking at a student of his course.
   factory StudentAnalyticsProfileScreen.forTeacher({required int studentId, required String studentName, int? courseId}) =>
@@ -45,12 +48,16 @@ class StudentAnalyticsProfileScreen extends StatefulWidget {
   final String? studentName;
   final bool teacherMode;
 
+  /// Tests pass a fake; null = the real one.
+  final DataLabApi? api;
+  final StudentAnalyticsApi? studentApi;
+
   @override
   State<StudentAnalyticsProfileScreen> createState() => _State();
 }
 
 class _State extends State<StudentAnalyticsProfileScreen> {
-  final _api = DataLabApi();
+  late final DataLabApi _api = widget.api ?? DataLabApi();
   DlProfile? _profile;
   bool _loading = true;
   String? _error;
@@ -95,7 +102,7 @@ class _State extends State<StudentAnalyticsProfileScreen> {
   /// The enrolments' live progress (the hub's call); the cached `/me/home` figures when it fails, never an error.
   Future<Map<int, double>> _liveProgress() async {
     try {
-      return anLiveProgress(await StudentAnalyticsApi().fetchMyEnrollments());
+      return anLiveProgress(await (widget.studentApi ?? StudentAnalyticsApi()).fetchMyEnrollments());
     } catch (_) {
       return {for (final c in MeHomeService.instance.home?.coursesProgress ?? const <MeCourseProgress>[]) c.courseId: c.progress};
     }
@@ -139,10 +146,17 @@ class _State extends State<StudentAnalyticsProfileScreen> {
             }
           }),
         ],
-        if (p.courses.length > 1) ...[
-          for (final b in p.courses) AppChip(label: b.title, onHero: true, selected: _scope == b.courseId, onTap: () => _setScope(b.courseId)),
-          AppChip(label: 'dl_scope_all'.tr, onHero: true, selected: _scope == null, onTap: () => _setScope(null)),
-        ],
+        // Stu2Analysis: a two-option segmented control, this course | all my courses
+        if (p.courses.length > 1)
+          AppTabs(
+            hug: true,
+            index: _scope == null ? 1 : 0,
+            onChanged: (i) => _setScope(i == 1 ? null : (_scope ?? p.courses.first.courseId)),
+            items: [
+              AppTabItem((p.courses.where((b) => b.courseId == (_scope ?? p.courses.first.courseId)).firstOrNull ?? p.courses.first).title),
+              AppTabItem('dl_scope_all'.tr),
+            ],
+          ),
       ];
       body = AppRefresh(
         onRefresh: _load,
@@ -151,18 +165,10 @@ class _State extends State<StudentAnalyticsProfileScreen> {
           padding: const EdgeInsets.only(bottom: AppSpace.xl),
           children: [
             AppHeroOverlap(
-              hero: _hero(p, prog, att, ex, scopes),
+              hero: _hero(p, prog, att, ex, scopes, blocks.fold<int>(0, (n, b) => n + b.reviewFlags)),
               body: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AnCard(
-              padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
-              child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                AnRing(value: prog, label: 'dl_progress'.tr),
-                AnRing(value: att, label: 'dl_attendance'.tr),
-                AnRing(value: ex, label: 'dl_exams'.tr),
-              ]),
-            ),
             if (single)
               _CourseDetail(block: blocks.first, progress: prog, teacherMode: widget.teacherMode)
             else
@@ -190,11 +196,17 @@ class _State extends State<StudentAnalyticsProfileScreen> {
     return widget.teacherMode ? AppAreaScope.role(role: AppRoleAccent.teacher, child: page) : AppAreaScope(area: AppArea.me, child: page);
   }
 
-  Widget _hero(DlProfile p, double? prog, double? att, double? ex, List<Widget> scopes) {
+  Widget _hero(DlProfile p, double? prog, double? att, double? ex, List<Widget> scopes, int reviewCount) {
     final name = p.name.isEmpty ? (widget.studentName ?? '') : p.name;
     final overall = anOverall(progress: prog, attendance: att, exams: ex);
     return AppHero(
       wipe: false,
+      stats: [
+        if (prog != null) AppHeroStat(chip: true, icon: Icons.trending_up_rounded, value: appDigits('${prog.round()}%'), label: 'dl_progress'.tr),
+        if (att != null) AppHeroStat(chip: true, icon: Icons.event_available_outlined, value: appDigits('${att.round()}%'), label: 'dl_attendance'.tr),
+        if (ex != null) AppHeroStat(chip: true, icon: Icons.quiz_outlined, value: appDigits('${ex.round()}%'), label: 'dl_exams'.tr),
+        if (reviewCount > 0) AppHeroStat(chip: true, icon: Icons.bookmark_border_rounded, value: appDigits('$reviewCount'), label: 'sc_an_for_review'.tr),
+      ],
       leading: DlAvatar(name: name, url: p.imageUrl, size: AppDashSize.avatarSm),
       title: name,
       subtitle: overall == null ? anInsightSentence(prog, att, ex, mine: !widget.teacherMode) : '${anLevel(overall)}${(AppConfig.lang == 'ar' ? '، ' : ', ')}${anPct(overall)}',
@@ -226,22 +238,21 @@ class _CourseCompact extends StatelessWidget {
     Widget line(String label, double? v) => Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Row(children: [
-        SizedBox(width: 84, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: anText(11.5, c: c.textMedium))),
+        SizedBox(width: 84, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
         Expanded(child: AnBar(value: v, height: 6)),
         SizedBox(
           width: 44,
-          child: Text(anPct(v), textAlign: TextAlign.end, style: anText(12, w: FontWeight.w800, c: anScoreColor(context, v))),
+          child: Text(anPct(v), textAlign: TextAlign.end, style: AppType.label(context).copyWith(color: appInk(context, anScoreColor(context, v)), fontWeight: FontWeight.w700)),
         ),
       ]),
     );
-    return AnCard(
-      margin: const EdgeInsets.only(bottom: 10),
-      borderColor: attention ? c.warning.withValues(alpha: 0.45) : null,
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text(block.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: anText(14.5, w: FontWeight.w800, c: c.textDark))),
-          if (attention) ...[AnTag(anTr('an_needs_attention', 'Needs attention'), c.warning), const SizedBox(width: 4)],
+          Expanded(child: Text(block.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context))),
+          if (attention) ...[Flexible(child: AppStatusBadge(label: anTr('an_needs_attention', 'Needs attention'), tone: AppTone.warning)), const SizedBox(width: AppSpace.xxs)],
           Icon(Icons.chevron_right_rounded, color: c.textLight),
         ]),
         line('dl_progress'.tr, progress),
@@ -277,12 +288,59 @@ class _CourseDetail extends StatelessWidget {
       ('dl_attendance'.tr, block.attendance, _avg('attendance')),
       ('dl_exams'.tr, block.examAvg, _avg('exam_avg')),
     ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.desktop;
+    final reached = AppCard(
+      title: 'dl_exams'.tr,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (block.exams.isEmpty) Text('dl_not_attempted'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
+        for (final (i, e) in block.exams.indexed) ...[
+          if (i > 0) const StuDashLine(),
+          _ProfileBarRow(label: e.name, value: e.best, text: e.best == null ? 'dl_not_attempted'.tr : appDigits('${e.best!.round()}%')),
+        ],
+      ]),
+    );
+    final marks = extra.isEmpty
+        ? null
+        : AppCard(
+            title: 'dl_profile_marks'.tr,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, m) in extra.indexed) ...[
+                if (i > 0) const StuDashLine(),
+                _ProfileBarRow(
+                  label: m.label,
+                  value: m.value is num && m.maxValue > 0 ? (m.value as num).toDouble() / m.maxValue * 100 : null,
+                  text: m.value is num ? _markText((m.value as num).toDouble(), m.maxValue) : '–',
+                ),
+              ],
+            ]),
+          );
+    final review = block.reviewFlags <= 0 || teacherMode
+        ? null
+        : AppCard(
+            child: Row(children: [
+              AppIconBox(icon: Icons.bookmark_border_rounded, tone: c.kit.warn),
+              AppSpace.gapSm,
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text('${appDigits('${block.reviewFlags}')} ${'dl_review_flags'.tr}', style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+                  Text('dl_flags_sub'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                ]),
+              ),
+              AppSpace.gapSm,
+              AppButton.hot(label: 'sc_an_start_review'.tr, size: AppButtonSize.sm, onPressed: () => _openFlags(context, 0)),
+            ]),
+          );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (wide && marks != null)
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: reached), AppSpace.gapMd, Expanded(child: marks)])
+      else ...[reached, if (marks != null) ...[AppSpace.gapMd, marks]],
+      AppSpace.gapMd,
+      ?review,
+      if (review != null) AppSpace.gapMd,
       // the student goes on to the full report of the course
       if (!teacherMode)
-        AnCard(
-          margin: const EdgeInsets.only(bottom: 12),
-          borderColor: c.primary.withValues(alpha: 0.3),
+        AppCard(
+          margin: const EdgeInsets.only(bottom: AppSpace.md),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -295,85 +353,34 @@ class _CourseDetail extends StatelessWidget {
             ),
           ),
           child: Row(children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(13)),
-              child: Icon(Icons.assessment_rounded, color: c.primary),
-            ),
-            const SizedBox(width: 12),
+            const AppIconBox(icon: Icons.assessment_rounded),
+            AppSpace.gapSm,
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(anTr('an_open_report', 'Open the full course report'), style: anText(13.5, w: FontWeight.w800, c: c.textDark)),
+                Text(anTr('an_open_report', 'Open the full course report'), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
                 Text(anTr('an_open_report_sub', 'Every session, every exam and your progress over time'),
-                    style: anText(11.5, c: c.textMedium, h: 1.4)),
+                    style: AppType.meta(context)),
               ]),
             ),
-            Icon(Icons.chevron_right_rounded, color: c.primary),
+            Icon(Icons.chevron_right_rounded, color: c.textMedium),
           ]),
         ),
       if (block.held > 0)
-        AnCard(
-          margin: const EdgeInsets.only(bottom: 12),
+        AppCard(
+          margin: const EdgeInsets.only(bottom: AppSpace.md),
           child: Row(children: [
-            Icon(Icons.event_available_rounded, color: c.success),
-            const SizedBox(width: 12),
+            AppIconBox(icon: Icons.event_available_rounded, tone: c.kit.ok),
+            AppSpace.gapSm,
             Expanded(
               child: Text(
                   anFmt(teacherMode ? 'an2_attended_of' : 'an2_you_attended_of', {'a': block.attended, 'sessions': anSessionsWord(block.held)},
                       teacherMode ? 'Attended {a} of {sessions} so far' : 'You attended {a} of {sessions} so far'), // L2
-                  style: anText(13, w: FontWeight.w700, c: c.textDark, h: 1.4)),
+                  style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
             ),
           ]),
         ),
-      if (vsRows.any((r) => r.$2 != null && r.$3 != null)) ...[
-        AnSectionTitle(anTr('an_vs_class', 'You and your class'), icon: Icons.groups_rounded),
-        AnVsClassCard(rows: vsRows),
-      ],
-      if (extra.isNotEmpty) ...[
-        AnSectionTitle('dl_profile_marks'.tr, icon: Icons.workspace_premium_rounded, subtitle: teacherMode ? null : 'dl_profile_marks_sub'.tr),
-        AnCard(
-          child: Column(children: [
-            for (var i = 0; i < extra.length; i++) ...[
-              if (i > 0) Divider(color: c.divider, height: 24),
-              AnMarkRow(col: extra[i], teacherMode: teacherMode),
-            ],
-          ]),
-        ),
-      ],
-      if (block.exams.isNotEmpty) ...[
-        AnSectionTitle('dl_exams'.tr, icon: Icons.quiz_rounded),
-        AnCard(
-          child: Column(children: [
-            for (var i = 0; i < block.exams.length; i++) ...[
-              if (i > 0) Divider(color: c.divider, height: 22),
-              _ExamRow(exam: block.exams[i]),
-            ],
-          ]),
-        ),
-      ],
-      AnSectionTitle('dl_flags_title'.tr, icon: Icons.bookmarks_rounded, subtitle: 'dl_flags_sub'.tr),
-      Row(children: [
-        Expanded(
-          child: AnFlagTile(
-            icon: Icons.bookmark_rounded,
-            color: c.warning,
-            value: block.reviewFlags,
-            label: 'dl_review_flags'.tr,
-            onTap: teacherMode ? null : () => _openFlags(context, 0),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: AnFlagTile(
-            icon: Icons.menu_book_rounded,
-            color: c.danger,
-            value: block.readFlags,
-            label: 'dl_read_flags'.tr,
-            onTap: teacherMode ? null : () => _openFlags(context, 1),
-          ),
-        ),
-      ]),
+      if (vsRows.any((r) => r.$2 != null && r.$3 != null))
+        AppCard(title: anTr('an_vs_class', 'You and your class'), child: AnVsClassCard(rows: vsRows, bare: true)),
     ]);
   }
 
@@ -383,28 +390,26 @@ class _CourseDetail extends StatelessWidget {
   );
 }
 
-class _ExamRow extends StatelessWidget {
-  const _ExamRow({required this.exam});
+String _markText(double v, double max) => AppConfig.lang == 'ar' ? '${appDigits(dlFmt(v))} من ${appDigits(dlFmt(max))}' : '${dlFmt(v)} of ${dlFmt(max)}';
 
-  final DlExam exam;
+/// One line of the profile cards (Stu2Analysis `.an-pr`): the name, a bar, the figure.
+class _ProfileBarRow extends StatelessWidget {
+  const _ProfileBarRow({required this.label, required this.value, required this.text});
+  final String label, text;
+  final double? value;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Row(children: [
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(exam.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: anText(13.5, w: FontWeight.w700, c: c.textDark)),
-          const SizedBox(height: 2),
-          Text(exam.attempts == 0 ? 'dl_not_attempted'.tr : '${exam.attempts} ${'dl_attempts'.tr}', style: anText(11, c: c.textLight)),
-        ]),
-      ),
-      if (exam.passed != null)
-        Padding(
-          padding: const EdgeInsetsDirectional.only(end: 10),
-          child: AnTag(exam.passed! ? 'dl_passed'.tr : 'dl_not_passed'.tr, exam.passed! ? c.success : c.danger),
-        ),
-      Text(exam.best == null ? '–' : '${dlFmt(exam.best)}%', style: anText(15, w: FontWeight.w800, c: anScoreColor(context, exam.best))),
-    ]);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppTouch.primary),
+      child: Row(children: [
+        Expanded(flex: 3, child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark))),
+        AppSpace.gapSm,
+        Expanded(flex: 3, child: AnBar(value: value, height: AppSpace.xs)),
+        AppSpace.gapSm,
+        Text(text, maxLines: 1, style: AppType.meta(context).copyWith(color: c.textMedium)),
+      ]),
+    );
   }
 }

@@ -18,7 +18,7 @@
 //       builder: (_) => DataLabScreen(courseId: course.id, courseTitle: title)));
 library;
 
-import 'package:flutter_education_app/design/app_side_sheet.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show GestureBinding, PointerDeviceKind, PointerScrollEvent;
@@ -49,9 +49,10 @@ import 'package:flutter_education_app/features/data_lab/data_lab_provider.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_requests.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_style_sheet.dart';
 import 'package:flutter_education_app/features/data_lab/data_lab_widgets.dart';
+import 'package:flutter_education_app/design/app_responsive.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
     show AppBackButton, AppGradients, showAppSideSheet, AppCarvedHead, AppHeroSurface, AppHeroStat, AppWidthBox, AppWidth, AppBlock, AppBlockTone, AppBlockColors,
-        AppButton, AppElevation, AppType, AppSpace, AppRadius, AppTouch, AppIconSize, AppBorder,
+        AppButton, AppButtonSize, AppElevation, AppType, AppSpace, AppRadius, AppTouch, AppIconSize, AppBorder,
         AppMotion, appFieldDecoration, appFieldTextStyle, appInk;
 import 'package:flutter_education_app/features/exams/marks/marks_links.dart' show markTemplatePicker;
 import 'package:flutter_education_app/features/exams/marks/review/grade_review_entry.dart';
@@ -163,6 +164,12 @@ class _DataLabViewState extends State<_DataLabView> {
     _systemBars(show: !on);
   }
 
+  /// How far the card rides up over the hero.
+  static const double _ride = AppSpace.lg;
+
+  /// Keeps the sheet (and its scroll positions) while the tools come and go.
+  final GlobalKey _sheetKey = GlobalKey();
+
   void _setZoom(double v) {
     final n = (v.clamp(_minZoom, _maxZoom) as num).toDouble();
     final stepped = (n * 20).round() / 20; // steps of 5%
@@ -204,50 +211,64 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
         child: T2Scope(child: Scaffold(
           backgroundColor: c.background,
           body: SafeArea(
-            child: Column(children: [
-              AnimatedSize(
-                duration: AppMotion.of(context).base,
-                curve: AppMotion.curve,
-                alignment: Alignment.topCenter,
-                child: Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: c.background,
-                    border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline)),
-                  ),
-                  // the redesign (Tea2Analysis lab): the course and its live numbers on the teacher's hero band, the
-                  // tools on the page under it
-                  child: _barVisible
-                      ? Column(children: [_topBar(context, p), _panel(context, p)])
-                      : _miniBar(context, p),
-                ),
-              ),
-              Expanded(
-                child: Stack(children: [
-                  // No cross-fade here on purpose: two tables must never share the scroll controllers.
-                  Positioned.fill(child: content),
-                  // Floating actions for the selected students.
-                  PositionedDirectional(
-                    start: AppSpace.sm,
-                    end: AppSpace.sm,
-                    bottom: AppSpace.md,
-                    child: IgnorePointer(
-                      ignoring: p.selected.isEmpty,
-                      child: AnimatedSlide(
-                        offset: p.selected.isEmpty ? const Offset(0, 1.6) : Offset.zero,
-                        duration: AppMotion.of(context).slow,
-                        curve: AppMotion.curve,
-                        child: AnimatedOpacity(
-                          opacity: p.selected.isEmpty ? 0 : 1,
-                          duration: AppMotion.of(context).base,
-                          child: _SelectionBar(p: p),
-                        ),
+            child: LayoutBuilder(builder: (context, box) {
+              final sheet = Stack(children: [
+                // No cross-fade here on purpose: two tables must never share the scroll controllers.
+                Positioned.fill(child: content),
+                // Floating actions for the selected students.
+                PositionedDirectional(
+                  start: AppSpace.sm,
+                  end: AppSpace.sm,
+                  bottom: AppSpace.md,
+                  child: IgnorePointer(
+                    ignoring: p.selected.isEmpty,
+                    child: AnimatedSlide(
+                      offset: p.selected.isEmpty ? const Offset(0, 1.6) : Offset.zero,
+                      duration: AppMotion.of(context).slow,
+                      curve: AppMotion.curve,
+                      child: AnimatedOpacity(
+                        opacity: p.selected.isEmpty ? 0 : 1,
+                        duration: AppMotion.of(context).base,
+                        child: _SelectionBar(p: p),
                       ),
                     ),
                   ),
-                ]),
-              ),
-            ]),
+                ),
+              ]);
+              // the tools are hidden (full screen): the sheet takes the page, edge to edge
+              if (!_barVisible) {
+                return Column(children: [
+                  Container(
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
+                    child: _miniBar(context, p),
+                  ),
+                  Expanded(child: KeyedSubtree(key: _sheetKey, child: sheet)),
+                ]);
+              }
+              // Tea2Analysis lab: the course and its live numbers on the hero, the tools and the sheet in ONE card over it
+              final gutter = box.maxWidth < Breakpoints.mobile ? AppSpace.xs : AppSpace.gutter(box.maxWidth);
+              return Column(children: [
+                _topBar(context, p, gutter: gutter),
+                Expanded(
+                  child: Transform.translate(
+                    offset: const Offset(0, -_ride),
+                    child: Container(
+                      margin: EdgeInsets.symmetric(horizontal: gutter),
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: c.cardBg,
+                        borderRadius: AppRadius.blockAll,
+                        boxShadow: AppElevation.of(context, 2),
+                      ),
+                      child: Column(children: [
+                        _panel(context, p),
+                        Expanded(child: KeyedSubtree(key: _sheetKey, child: sheet)),
+                      ]),
+                    ),
+                  ),
+                ),
+              ]);
+            }),
           ),
         )),
       ),
@@ -272,21 +293,22 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
   ];
 
   // ── masthead: course in the editorial page title, live numbers, mode buttons ──
-  Widget _topBar(BuildContext context, DataLabProvider p) {
+  Widget _topBar(BuildContext context, DataLabProvider p, {required double gutter}) {
+    final wide = context.isDesktop;
     final c = context.colors;
     final prog = p.stat('progress')?.avg, att = p.stat('attendance')?.avg;
     final students = p.grid?.studentsTotal ?? 0;
     // the live numbers: the screen's one orchestrated entrance (they rise in once, one after another)
     final stats = <Widget>[
-      DlStatChip(icon: Icons.groups_rounded, value: '$students', label: 'dl_students'.tr),
+      DlStatChip(icon: Icons.groups_rounded, value: appNumber(students), label: 'dl_students'.tr),
       if (prog != null)
-        DlStatChip(icon: Icons.trending_up_rounded, value: '${prog.round()}%', label: 'dl_progress'.tr, color: dlScoreColor(context, prog)),
+        DlStatChip(icon: Icons.trending_up_rounded, value: appPercent(prog.round()), label: 'dl_progress'.tr, color: dlScoreColor(context, prog)),
       if (att != null)
-        DlStatChip(icon: Icons.event_available_rounded, value: '${att.round()}%', label: 'dl_attendance'.tr, color: dlScoreColor(context, att)),
+        DlStatChip(icon: Icons.event_available_rounded, value: appPercent(att.round()), label: 'dl_attendance'.tr, color: dlScoreColor(context, att)),
       if (p.lockedCount > 0)
         DlStatChip(
           icon: Icons.lock_rounded,
-          value: '${p.lockedCount}',
+          value: appNumber(p.lockedCount),
           label: _tr('dl_locked_cols', 'locked'),
           color: c.warning,
           tooltip: _tr('dl_locked_cols_hint', 'Approved columns: they cannot be edited until you unlock them'),
@@ -297,49 +319,66 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
           child: InkWell(
             customBorder: const StadiumBorder(),
             onTap: () => showColumnsSheet(context, p),
-            child: DlStatChip(icon: Icons.visibility_off_rounded, value: '${p.hiddenCount}', label: _tr('dl_hidden_cols', 'hidden'), color: c.textMedium),
+            child: DlStatChip(icon: Icons.visibility_off_rounded, value: appNumber(p.hiddenCount), label: _tr('dl_hidden_cols', 'hidden'), color: c.textMedium),
           ),
         ),
     ];
     final heroStats = <Widget>[
-      _HeroFigure(value: '$students', label: 'dl_students'.tr),
-      if (prog != null) _HeroFigure(value: '${prog.round()}%', label: 'dl_progress'.tr),
-      if (att != null) _HeroFigure(value: '${att.round()}%', label: 'dl_attendance'.tr),
-      if (p.lockedCount > 0) _HeroFigure(value: '${p.lockedCount}', label: _tr('dl_locked_cols', 'locked')),
+      _HeroFigure(value: appNumber(students), label: 'dl_students'.tr),
+      if (prog != null) _HeroFigure(value: appPercent(prog.round()), label: 'dl_progress'.tr),
+      if (att != null) _HeroFigure(value: appPercent(att.round()), label: 'dl_attendance'.tr),
+      if (p.lockedCount > 0) _HeroFigure(value: appNumber(p.lockedCount), label: _tr('dl_locked_cols', 'locked')),
     ];
     final extra = [for (final w in stats) if (w is! DlStatChip) w]; // the hidden-columns chip opens a sheet: kept
     // D-1900: the field with the carved S bottom, like AppHero
     return AppCarvedHead(child: AppHeroSurface(
       child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.md + AppCarvedHead.roomOf(context)),
+        padding: EdgeInsetsDirectional.fromSTEB(gutter, AppSpace.sm, gutter, AppSpace.md + _ride + AppCarvedHead.roomOf(context)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const AppBackButton(onHero: true),
             const SizedBox(width: AppSpace.xs),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('t2_dl_kicker'.tr, maxLines: 1, style: AppType.kicker(context).copyWith(color: c.kit.warmOnDark)),
-                Text(widget.courseTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.pageTitle(context).copyWith(color: c.onHero)),
-                Text(_tr('dl_header_sub', 'Grades, attendance and everything you track — in one sheet'),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+                Text(widget.courseTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.pageTitle(context).copyWith(color: c.onHero)),
+                if (wide)
+                  Text(
+                    AppConfig.lang == 'ar'
+                        ? 'كل أرقام طلابك في جدول واحد، تتحدث تلقائيًا من الحضور والاختبارات.'
+                        : 'Every number of your students in one sheet, updated from attendance and exams.',
+                    style: AppType.body(context).copyWith(color: c.onHeroMuted),
+                  ),
               ]),
             ),
             const SizedBox(width: AppSpace.xs),
-            const HelpInfoButton(pageId: 'teacher.data_lab'),
-            ..._modeButtons(p),
+            const HelpInfoButton(pageId: 'teacher.data_lab', onHero: true),
+            if (wide) ...[
+              const SizedBox(width: AppSpace.xs),
+              AppButton.secondary(
+                key: const ValueKey('dl.full'),
+                icon: _fullScreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+                label: _fullScreen ? _tr('dl_exit_full', 'Exit full screen') : _tr('dl_full', 'Full screen'),
+                onPressed: _toggleFull,
+              ),
+              const SizedBox(width: AppSpace.xs),
+              AppButton.secondary(
+                key: const ValueKey('dl.hide_bar'),
+                icon: Icons.visibility_off_outlined,
+                label: _tr('dl_hide_bar', 'Hide toolbar'),
+                onPressed: () => setState(() => _barVisible = false),
+              ),
+            ] else
+              ..._modeButtons(p),
           ]),
           if (p.grid != null) ...[
             const SizedBox(height: AppSpace.sm),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                for (var i = 0; i < heroStats.length; i++) ...[
-                  if (i > 0) const SizedBox(width: AppSpace.xs),
-                  AppReveal(index: i, group: 'dl.stats', child: heroStats[i]),
-                ],
-                for (final w in extra) ...[const SizedBox(width: AppSpace.xs), w],
-              ]),
-            ),
+            Row(children: [
+              for (var i = 0; i < heroStats.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppSpace.xs),
+                Expanded(child: AppReveal(index: i, group: 'dl.stats', child: heroStats[i])),
+              ],
+              for (final w in extra) ...[const SizedBox(width: AppSpace.xs), w],
+            ]),
           ],
         ]),
       ),
@@ -364,8 +403,9 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
   // ── tools: search, columns, history, more, how numbers look, zoom ────────
   Widget _panel(BuildContext context, DataLabProvider p) {
     final c = context.colors;
+    bool on(String key) => !AppConfig.disableList.contains(key);
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xxs, AppSpace.sm, AppSpace.sm),
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
@@ -397,24 +437,26 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
             ),
           ),
           const SizedBox(width: AppSpace.xs),
-          _ToolButton(icon: Icons.view_column_rounded, tooltip: 'dl_columns'.tr, badge: p.hiddenCount, onTap: () => showColumnsSheet(context, p)),
-          _ToolButton(
-            icon: Icons.push_pin_rounded,
-            tooltip: _tr('dl_pinned_title', 'Pinned columns'),
-            badge: p.frozenKeys.length > 1 ? p.frozenKeys.length : 0,
-            onTap: () => showPinSheet(context, p),
-          ),
-          _ToolButton(
-            icon: Icons.format_paint_rounded,
-            tooltip: _tr('dl_look_title', 'Sheet look'),
-            onTap: () => showSheetLookSheet(context, p),
-          ),
-          _ToolButton(
-            icon: Icons.history_rounded,
-            tooltip: _tr('dl_history', 'Change history'),
-            onTap: () => showHistorySheet(context, p),
-          ),
-          const SizedBox(width: AppSpace.xxs),
+          AppButton.secondary(icon: Icons.view_column_rounded, label: 'dl_columns'.tr, size: AppButtonSize.sm, onPressed: () => showColumnsSheet(context, p)),
+        ]),
+        const SizedBox(height: AppSpace.sm),
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          if (on('data_lab.columns'))
+            AppButton.primary(
+              key: const ValueKey('dl.new_column'),
+              label: 'dl_new_column'.tr,
+              icon: Icons.add_rounded,
+              size: AppButtonSize.sm,
+              onPressed: () => showColumnEditor(context, p),
+            ),
+          if (on('data_lab.import') && p.config.allowImport)
+            AppButton.secondary(icon: Icons.upload_rounded, label: 'dl_import'.tr, size: AppButtonSize.sm, onPressed: () => showImportWizard(context, p)),
+          if (on('data_lab.export') && p.config.allowExport)
+            AppButton.secondary(icon: Icons.download_rounded, label: 'dl_export'.tr, size: AppButtonSize.sm, onPressed: () => showExportSheet(context, p)),
+          if (on('data_lab.requests') && p.config.allowStudentRequests)
+            AppButton.secondary(icon: Icons.chat_bubble_outline_rounded, label: 'dl_ask_students'.tr, size: AppButtonSize.sm, onPressed: () => showRequestsSheet(context, p)),
+          if (on('data_lab.certificates') && p.config.allowCertificates)
+            AppButton.secondary(icon: Icons.workspace_premium_outlined, label: 'dl_certificates'.tr, size: AppButtonSize.sm, onPressed: () => showCertificatesSheet(context, p)),
           _moreMenu(context, p),
         ]),
         const SizedBox(height: AppSpace.sm),
@@ -429,7 +471,7 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
             SizedBox(
               width: AppIconSize.sm,
               height: AppIconSize.sm,
-              child: CircularProgressIndicator(strokeWidth: AppBorder.focus, color: c.primary),
+              child: CircularProgressIndicator(strokeWidth: AppBorder.focus, color: dlTone(context)),
             ),
         ]),
       ]),
@@ -442,7 +484,7 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
     final cfg = p.config;
     bool on(String key) => !AppConfig.disableList.contains(key);
     PopupMenuEntry<String> item(String value, IconData icon, String label, {String? sub, bool enabled = true, Color? color}) {
-      final tone = enabled ? (color ?? c.primary) : c.textLight;
+      final tone = enabled ? (color ?? dlTone(context)) : c.textLight;
       return PopupMenuItem<String>(
         value: value,
         enabled: enabled,
@@ -486,6 +528,12 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
                 columns: [for (final col in p.columns) if (col.isNumber && !col.isCalculated && !col.isLocked) GradeColumn(col.key, col.label, col.maxValue)]);
           case 'column':
             showColumnEditor(context, p);
+          case 'pin':
+            showPinSheet(context, p);
+          case 'look':
+            showSheetLookSheet(context, p);
+          case 'history':
+            showHistorySheet(context, p);
           case 'refresh':
             p.load(silent: true, keep: true);
         }
@@ -500,17 +548,17 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
         if (on('data_lab.requests'))
           item('ask', Icons.mark_chat_unread_rounded, 'dl_ask_students'.tr, enabled: cfg.allowStudentRequests, color: c.warning),
         if (on('exam.grade_review'))
-          item('grades', Icons.document_scanner_rounded, _tr('dl_grade_review', 'Review grades by camera'), sub: _tr('dl_grade_review_sub', 'Import marks from paper'), color: c.primary),
+          item('grades', Icons.document_scanner_rounded, _tr('dl_grade_review', 'Review grades by camera'), sub: _tr('dl_grade_review_sub', 'Import marks from paper'), color: dlTone(context)),
         if (on('data_lab.columns')) item('column', Icons.add_chart_rounded, 'dl_new_column'.tr, color: c.purple),
         const PopupMenuDivider(),
+        item('pin', Icons.push_pin_rounded, _tr('dl_pinned_title', 'Pinned columns'), sub: p.frozenKeys.length > 1 ? appNumber(p.frozenKeys.length) : null),
+        item('look', Icons.format_paint_rounded, _tr('dl_look_title', 'Sheet look')),
+        item('history', Icons.history_rounded, _tr('dl_history', 'Change history')),
         item('refresh', Icons.refresh_rounded, _tr('dl_refresh', 'Refresh'), color: c.textMedium),
       ],
-      // the toolbar's one primary action: solid emerald, radius control, no shadow (D-614)
-      child: Container(
-        width: AppTouch.min,
-        height: AppTouch.min,
-        decoration: BoxDecoration(color: c.primaryFill, borderRadius: AppRadius.controlAll),
-        child: Icon(Icons.auto_awesome_motion_rounded, color: c.onHero, size: AppIconSize.md),
+      // drawn like the buttons beside it; the menu button takes the tap
+      child: IgnorePointer(
+        child: AppButton.secondary(icon: Icons.more_horiz_rounded, label: 'dl_more'.tr, size: AppButtonSize.sm, onPressed: () {}),
       ),
     );
   }
@@ -537,7 +585,7 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
                   height: AppTouch.primary + AppSpace.md,
                   decoration: BoxDecoration(shape: BoxShape.circle, color: c.cardBg),
                   child: Icon(searching ? Icons.search_off_rounded : Icons.table_chart_rounded,
-                      size: AppIconSize.hero, color: AppBlockColors.of(context, AppBlockTone.sky).accentInk(c.primary)),
+                      size: AppIconSize.hero, color: AppBlockColors.of(context, AppBlockTone.sky).accentInk(dlTone(context))),
                 ),
                 const SizedBox(height: AppSpace.md),
                 Text(
@@ -578,8 +626,7 @@ Widget build(BuildContext context) => LazyFontGate(families: const ['tajawal', '
   }
 }
 
-/// Floating bar shown while students are selected: what can be done for just them. Solid emerald (selection is the
-/// primary's job), it floats, so it is the one thing on the page with a clear shadow.
+/// Floating bar shown while students are selected: what can be done for just them. Green (Tea2Analysis lab), it floats, so it is the one thing on the page with a clear shadow.
 class _SelectionBar extends StatelessWidget {
   const _SelectionBar({required this.p});
 
@@ -593,16 +640,16 @@ class _SelectionBar extends StatelessWidget {
       padding: const EdgeInsetsDirectional.only(start: AppSpace.xs),
       child: TextButton.icon(
         style: TextButton.styleFrom(
-          foregroundColor: c.onHero,
-          backgroundColor: c.heroGlass,
-          disabledForegroundColor: c.onHeroMuted,
+          foregroundColor: c.textDark,
+          backgroundColor: c.cardBg,
+          disabledForegroundColor: c.textLight,
           minimumSize: const Size(AppTouch.min, AppTouch.min),
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
           shape: RoundedRectangleBorder(borderRadius: AppRadius.controlAll),
         ),
         onPressed: onTap,
         icon: Icon(icon, size: AppIconSize.sm),
-        label: Text(label, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.onHero)),
+        label: Text(label, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark)),
       ),
     );
     return Center(
@@ -613,7 +660,7 @@ class _SelectionBar extends StatelessWidget {
           child: Container(
             padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xs, AppSpace.xxs, AppSpace.xs),
             decoration: BoxDecoration(
-              color: c.primaryFill,
+              color: appInk(context, c.success),
               borderRadius: BorderRadius.circular(AppRadius.block),
               boxShadow: AppElevation.of(context, 3),
             ),
@@ -623,8 +670,8 @@ class _SelectionBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                child: AppCountUp('${p.selected.length}', memoryKey: 'dl.selected',
-                    style: AppType.bodyStrong(context).copyWith(color: appInk(context, c.primary), fontFeatures: dlTabular)),
+                child: AppCountUp(appNumber(p.selected.length), memoryKey: 'dl.selected',
+                    style: AppType.bodyStrong(context).copyWith(color: appInk(context, c.success), fontFeatures: dlTabular)),
               ),
               const SizedBox(width: AppSpace.xs),
               Expanded(
@@ -699,11 +746,11 @@ class _ToolButton extends StatelessWidget {
                       width: plate,
                       height: plate,
                       decoration: BoxDecoration(
-                        color: active ? c.primaryFill.withValues(alpha: c.isDark ? 0.22 : 0.12) : c.cardBg,
+                        color: active ? dlTone(context).withValues(alpha: c.isDark ? 0.22 : 0.12) : c.cardBg,
                         borderRadius: r,
-                        border: Border.all(color: active ? c.primary : c.divider, width: AppBorder.hairline),
+                        border: Border.all(color: active ? dlTone(context) : c.divider, width: AppBorder.hairline),
                       ),
-                      child: Icon(icon, size: AppIconSize.md, color: active ? appInk(context, c.primary) : c.textMedium),
+                      child: Icon(icon, size: AppIconSize.md, color: active ? appInk(context, dlTone(context)) : c.textMedium),
                     ),
                     if (badge > 0)
                       PositionedDirectional(
@@ -712,7 +759,7 @@ class _ToolButton extends StatelessWidget {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs + 1, vertical: 1),
                           decoration: BoxDecoration(color: c.textDark, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                          child: Text('$badge', style: AppType.overline(context).copyWith(color: c.background, fontFeatures: dlTabular)),
+                          child: Text(appNumber(badge), style: AppType.overline(context).copyWith(color: c.background, fontFeatures: dlTabular)),
                         ),
                       ),
                   ]),
@@ -726,26 +773,48 @@ class _ToolButton extends StatelessWidget {
   }
 }
 
-/// Explains the green line under a column title.
+/// Explains the marks of the sheet: the green line under a title, the lock, the corner of a value changed by hand.
 class _Legend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final ink = appInk(context, c.success);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-      decoration: BoxDecoration(color: c.success.withValues(alpha: c.isDark ? 0.18 : 0.10), borderRadius: BorderRadius.circular(AppRadius.pill)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          width: AppIconSize.sm,
-          height: AppSpace.xxs - 1,
-          decoration: BoxDecoration(color: c.success, borderRadius: BorderRadius.circular(AppRadius.pill)),
-        ),
-        const SizedBox(width: AppSpace.xs),
-        Flexible(child: Text(_tr('dl_legend_students', 'Shown to students'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: ink))),
-      ]),
-    );
+    Widget item(Widget mark, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
+          mark,
+          const SizedBox(width: AppSpace.xs),
+          Flexible(child: Text(label, style: AppType.meta(context))),
+        ]);
+    final ar = AppConfig.lang == 'ar';
+    return Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xxs, children: [
+      item(
+        Container(width: AppIconSize.sm, height: AppSpace.xxs - 1, decoration: BoxDecoration(color: c.success, borderRadius: BorderRadius.circular(AppRadius.pill))),
+        _tr('dl_legend_students', 'Shown to students'),
+      ),
+      item(Icon(Icons.lock_outline_rounded, size: AppIconSize.sm, color: c.textMedium), ar ? 'مقفل ومعتمد' : 'Locked and approved'),
+      item(CustomPaint(size: const Size.square(AppSpace.xs), painter: _Corner(dlTone(context), Directionality.of(context))), ar ? 'قيمة عدّلتها بيدك' : 'Changed by hand'),
+    ]);
   }
+}
+
+/// The small corner of a value the teacher changed by hand.
+class _Corner extends CustomPainter {
+  const _Corner(this.color, this.dir);
+
+  final Color color;
+  final TextDirection dir;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rtl = dir == TextDirection.rtl;
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(rtl ? 0 : size.width, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_Corner old) => old.color != color || old.dir != dir;
 }
 
 /// A segmented track in the input well (like `AppTabs`): shared by the zoom control and the view toggle.
@@ -789,7 +858,7 @@ class _ZoomControl extends StatelessWidget {
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text('${(zoom * 100).round()}%',
+                child: Text(appPercent((zoom * 100).round()),
                     style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark, fontFeatures: dlTabular)),
               ),
             ),
@@ -826,7 +895,7 @@ class _ViewToggle extends StatelessWidget {
             curve: AppMotion.curve,
             height: AppSpace.xl + AppSpace.xxs,
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-            decoration: BoxDecoration(color: on ? c.primaryFill : c.inputBg.withValues(alpha: 0), borderRadius: r),
+            decoration: BoxDecoration(color: on ? dlTone(context) : c.inputBg.withValues(alpha: 0), borderRadius: r),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(icon, size: AppIconSize.sm, color: on ? c.onHero : c.textMedium),
               if (on) ...[
@@ -875,7 +944,7 @@ class _PresentationPicker extends StatelessWidget {
     final figure = AppType.figure(context);
     Widget tile(DlView v, String label, Widget Function(Color) preview) {
       final on = value == v;
-      final col = on ? appInk(context, c.primary) : c.textMedium;
+      final col = on ? appInk(context, dlTone(context)) : c.textMedium;
       return Expanded(
         child: Semantics(
           button: true,
@@ -888,9 +957,9 @@ class _PresentationPicker extends StatelessWidget {
               curve: AppMotion.curve,
               padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.xxs),
               decoration: BoxDecoration(
-                color: on ? c.primaryFill.withValues(alpha: c.isDark ? 0.18 : 0.08) : c.cardBg,
+                color: on ? dlTone(context).withValues(alpha: c.isDark ? 0.18 : 0.08) : c.cardBg,
                 borderRadius: AppRadius.cardAll,
-                border: Border.all(color: on ? c.primary : c.divider, width: on ? AppBorder.strong : AppBorder.hairline),
+                border: Border.all(color: on ? dlTone(context) : c.divider, width: on ? AppBorder.strong : AppBorder.hairline),
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 SizedBox(height: AppSpace.xl, child: Center(child: preview(col))),
@@ -972,8 +1041,8 @@ class _SheetTable extends StatelessWidget {
       radius: const Radius.circular(AppRadius.chip),
       thumbVisibility: const WidgetStatePropertyAll(true),
       trackVisibility: const WidgetStatePropertyAll(true),
-      thumbColor: WidgetStatePropertyAll(c.primary.withValues(alpha: 0.45)),
-      trackColor: WidgetStatePropertyAll(c.primary.withValues(alpha: 0.06)),
+      thumbColor: WidgetStatePropertyAll(dlTone(context).withValues(alpha: 0.45)),
+      trackColor: WidgetStatePropertyAll(dlTone(context).withValues(alpha: 0.06)),
       trackBorderColor: const WidgetStatePropertyAll(Colors.transparent),
     );
 
@@ -988,7 +1057,7 @@ class _SheetTable extends StatelessWidget {
       final frozenAvg = _avgBand(context, [
         SizedBox(
           width: _slotW * z,
-          child: hlAvg ? Icon(Icons.functions_rounded, size: 17 * z, color: c.primary) : null,
+          child: hlAvg ? Icon(Icons.functions_rounded, size: 17 * z, color: dlTone(context)) : null,
         ),
         for (var i = 0; i < frozen.length; i++)
           SizedBox(
@@ -1062,7 +1131,7 @@ class _SheetTable extends StatelessWidget {
                     ],
                   ),
                   foregroundDecoration: BoxDecoration(
-                    border: BorderDirectional(end: BorderSide(color: c.primary.withValues(alpha: 0.25), width: 1.4)),
+                    border: BorderDirectional(end: BorderSide(color: dlTone(context).withValues(alpha: 0.25), width: 1.4)),
                   ),
                   clipBehavior: Clip.hardEdge,
                   child: frozenScrolls
@@ -1103,7 +1172,7 @@ class _SheetTable extends StatelessWidget {
                                   child: Container(
                                     decoration: BoxDecoration(
                                       color: picked
-                                          ? c.primaryWash
+                                          ? dlWash(context)
                                           : (i.isEven ? null : c.inputBg.withValues(alpha: 0.45)),
                                       border: Border(top: line),
                                     ),
@@ -1128,15 +1197,14 @@ class _SheetTable extends StatelessWidget {
 
   /// The class-average band: tinted with a clear edge when highlighted, so it never reads like a student.
   Widget _avgBand(BuildContext context, List<Widget> children) {
-    final c = context.colors;
     final z = zoom;
     final hl = p.avgHighlight;
     return Container(
       height: _avgH * z,
       decoration: BoxDecoration(
-        color: c.primary.withValues(alpha: hl ? 0.10 : 0.04),
+        color: dlTone(context).withValues(alpha: hl ? 0.10 : 0.04),
         border: hl
-            ? Border.symmetric(horizontal: BorderSide(color: c.primary.withValues(alpha: 0.35)))
+            ? Border.symmetric(horizontal: BorderSide(color: dlTone(context).withValues(alpha: 0.35)))
             : null,
       ),
       child: Row(children: children),
@@ -1148,7 +1216,7 @@ class _SheetTable extends StatelessWidget {
     final c = context.colors;
     final z = zoom;
     if (col == null || !col.isNumber || p.avgOf(col) == null) return const SizedBox.shrink();
-    final text = dlFmt(p.avgOf(col));
+    final text = appDigits(dlFmt(p.avgOf(col)));
     if (!p.avgHighlight) {
       return Center(child: Text(text, style: dlText(12 * z, w: FontWeight.w700, c: c.textMedium)));
     }
@@ -1160,9 +1228,9 @@ class _SheetTable extends StatelessWidget {
           decoration: BoxDecoration(
             color: c.cardBg,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: c.primary.withValues(alpha: 0.35)),
+            border: Border.all(color: dlTone(context).withValues(alpha: 0.35)),
           ),
-          child: Text(text, maxLines: 1, style: dlText(12 * z, w: FontWeight.w800, c: c.primary)),
+          child: Text(text, maxLines: 1, style: dlText(12 * z, w: FontWeight.w800, c: dlTone(context))),
         ),
       ),
     );
@@ -1181,7 +1249,7 @@ class _SheetTable extends StatelessWidget {
           child: Text('dl_class_avg'.tr,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: dlText(11.5 * z, w: FontWeight.w800, c: p.avgHighlight ? c.primary : c.textMedium)),
+              style: dlText(11.5 * z, w: FontWeight.w800, c: p.avgHighlight ? dlTone(context) : c.textMedium)),
         ),
       );
     }
@@ -1201,7 +1269,7 @@ class _Footer extends StatelessWidget {
     final c = context.colors;
     return Center(
       child: p.loadingMore
-          ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.primary))
+          ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: dlTone(context)))
           : Text('${'dl_showing'.tr} ${p.rows.length} / ${p.total}', style: dlText(11 * zoom, c: c.textLight)),
     );
   }
@@ -1254,14 +1322,13 @@ class _FrozenHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final z = zoom;
     final students = p.rows.where((r) => r.studentId != null).map((r) => r.rowId).toList();
     final picked = students.where(p.selected.contains).length;
     final all = students.isNotEmpty && picked == students.length;
     return Container(
       height: _headH * z,
-      color: c.primaryWash,
+      color: dlWash(context),
       child: Row(children: [
         SizedBox(
           width: _slotW * z,
@@ -1273,7 +1340,7 @@ class _FrozenHeader extends StatelessWidget {
                 value: all ? true : (picked == 0 ? false : null),
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                activeColor: c.primary,
+                activeColor: dlTone(context),
                 onChanged: students.isEmpty ? null : (_) => all ? p.clearSelection() : p.selectAllLoaded(),
               ),
             ),
@@ -1311,18 +1378,18 @@ class _FrozenHeadCell extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsetsDirectional.only(start: AppSpace.xs, end: 14),
               child: Row(children: [
-                Icon(Icons.push_pin_rounded, size: 12 * z, color: c.primary.withValues(alpha: 0.7)),
+                Icon(Icons.push_pin_rounded, size: 12 * z, color: dlTone(context).withValues(alpha: 0.7)),
                 const SizedBox(width: AppSpace.xxs),
                 Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(p.frozenLabel(keyName, (k) => k.tr),
-                        maxLines: 1, softWrap: false, style: dlText(12.5 * z, w: FontWeight.w800, c: sorted ? c.primary : c.textDark)),
+                        maxLines: 1, softWrap: false, style: dlText(12.5 * z, w: FontWeight.w800, c: sorted ? dlTone(context) : c.textDark)),
                   ),
                 ),
                 if (sorted)
-                  Icon(p.desc ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded, size: 13 * z, color: c.primary)
+                  Icon(p.desc ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded, size: 13 * z, color: dlTone(context))
                 else if (keyName == DataLabProvider.idName)
                   Icon(Icons.sort_by_alpha_rounded, size: 13 * z, color: c.textLight),
               ]),
@@ -1354,7 +1421,7 @@ class _FrozenRow extends StatelessWidget {
     return Container(
       height: _rowH * z,
       decoration: BoxDecoration(
-        color: picked ? c.primaryWash : (even ? null : c.inputBg.withValues(alpha: 0.45)),
+        color: picked ? dlWash(context) : (even ? null : c.inputBg.withValues(alpha: 0.45)),
         border: Border(top: BorderSide(color: c.divider.withValues(alpha: 0.6))),
       ),
       child: Row(children: [
@@ -1366,7 +1433,7 @@ class _FrozenRow extends StatelessWidget {
               value: picked,
               visualDensity: VisualDensity.compact,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              activeColor: c.primary,
+              activeColor: dlTone(context),
               onChanged: (_) => p.toggleSelect(row.rowId),
             )
                 : AppAsyncTap(
@@ -1406,7 +1473,6 @@ class _IdentityCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final z = zoom;
     final isStudent = row.studentId != null;
     final value = switch (keyName) {
@@ -1433,9 +1499,20 @@ class _IdentityCell extends StatelessWidget {
         onSecondaryTap: () => _rowActions(context, p, row),
         child: Padding(
           padding: const EdgeInsetsDirectional.only(start: 6, end: AppSpace.xs),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: Row(children: [
+            if (isName && !empty) ...[DlAvatar(name: value, size: 30 * z), SizedBox(width: AppSpace.xs * z)],
+            Expanded(child: _identityText(context, p, row, isName: isName, empty: empty, value: value, z: z)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _identityText(BuildContext context, DataLabProvider p, DlRow row, {required bool isName, required bool empty, required String? value, required double z}) {
+    final c = context.colors;
+    return Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
-              empty ? '—' : value,
+              empty ? '—' : value!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textDirection: isName ? null : TextDirection.ltr,
@@ -1454,10 +1531,7 @@ class _IdentityCell extends StatelessWidget {
               ] else if ((row.identifier ?? '').isNotEmpty && z >= 0.9 && !p.isFrozen(DataLabProvider.idIdentifier))
                 Text(row.identifier!, maxLines: 1, overflow: TextOverflow.ellipsis, style: dlText(10.5 * z, c: c.textLight)),
             ],
-          ]),
-        ),
-      ),
-    );
+          ]);
   }
 }
 
@@ -1500,7 +1574,7 @@ Future<void> _rowActions(BuildContext context, DataLabProvider p, DlRow row) asy
                       _tr('dl_row_history_sub', 'Every change on this line'), c.purple),
                   if (row.studentId != null)
                     tile('login', Icons.key_rounded, _tr('dl_login_details', 'Login details'),
-                        _tr('dl_login_details_sub', 'A new temporary password to give the student (e-mailed too when there is an e-mail)'), c.primary),
+                        _tr('dl_login_details_sub', 'A new temporary password to give the student (e-mailed too when there is an e-mail)'), dlTone(context)),
                 ]),
               ),
             ),
@@ -1539,7 +1613,7 @@ Future<void> _showLoginDetails(BuildContext context, Map<String, dynamic> r, Str
       child: Row(children: [
         Expanded(child: Text(label, style: AppType.meta(context).copyWith(color: c.textMedium))),
         SelectableText(value, textDirection: TextDirection.ltr,
-            style: dlText(big ? 17 : 13.5, w: FontWeight.w800, c: big ? c.primary : c.textDark).copyWith(letterSpacing: big ? 1 : 0)),
+            style: dlText(big ? 17 : 13.5, w: FontWeight.w800, c: big ? dlTone(context) : c.textDark).copyWith(letterSpacing: big ? 1 : 0)),
       ]),
     );
     return Directionality(
@@ -1557,8 +1631,8 @@ Future<void> _showLoginDetails(BuildContext context, Map<String, dynamic> r, Str
                 Container(
                   width: 64,
                   height: 64,
-                  decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: 0.12), shape: BoxShape.circle),
-                  child: Icon(Icons.key_rounded, size: 32, color: c.primary),
+                  decoration: BoxDecoration(color: dlTone(context).withValues(alpha: 0.12), shape: BoxShape.circle),
+                  child: Icon(Icons.key_rounded, size: 32, color: dlTone(context)),
                 ),
                 const SizedBox(height: 10),
                 Text('${r['name']}', style: AppType.section(context).copyWith(color: c.textDark)),
@@ -1595,7 +1669,7 @@ Future<void> _showLoginDetails(BuildContext context, Map<String, dynamic> r, Str
                   Expanded(
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: c.primaryFill,
+                        backgroundColor: dlTone(context),
                         minimumSize: const Size.fromHeight(48),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
                       ),
@@ -1632,7 +1706,7 @@ void showPinSheet(BuildContext context, DataLabProvider p) {
             return Padding(
               padding: const EdgeInsets.only(bottom: AppSpace.xs),
               child: Material(
-                color: on ? c.primaryWash : c.inputBg,
+                color: on ? dlWash(context) : c.inputBg,
                 borderRadius: BorderRadius.circular(AppRadius.control),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(AppRadius.control),
@@ -1642,7 +1716,7 @@ void showPinSheet(BuildContext context, DataLabProvider p) {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 10),
                     child: Row(children: [
-                      Icon(icon, size: 19, color: on ? c.primary : c.textMedium),
+                      Icon(icon, size: 19, color: on ? dlTone(context) : c.textMedium),
                       const SizedBox(width: 10),
                       Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark))),
                       if (order != null)
@@ -1650,7 +1724,7 @@ void showPinSheet(BuildContext context, DataLabProvider p) {
                           width: 22,
                           height: 22,
                           alignment: Alignment.center,
-                          decoration: BoxDecoration(color: c.primaryFill, shape: BoxShape.circle),
+                          decoration: BoxDecoration(color: dlTone(context), shape: BoxShape.circle),
                           child: Text('$order', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: context.colors.onHero)),
                         )
                       else
@@ -1669,7 +1743,7 @@ void showPinSheet(BuildContext context, DataLabProvider p) {
                     padding: const EdgeInsets.fromLTRB(18, AppSpace.sm, 18, 18),
                     children: [
                       Row(children: [
-                        Icon(Icons.push_pin_rounded, color: c.primary),
+                        Icon(Icons.push_pin_rounded, color: dlTone(context)),
                         const SizedBox(width: AppSpace.xs),
                         Expanded(child: Text(_tr('dl_pinned_title', 'Pinned columns'), style: AppType.section(context).copyWith(color: c.textDark))),
                       ]),
@@ -1750,9 +1824,9 @@ class _HeadCell extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 150),
                     color: hovering
-                        ? c.primary.withValues(alpha: 0.18)
+                        ? dlTone(context).withValues(alpha: 0.18)
                         : (dlStyleColor(context, col.style.color)?.withValues(alpha: 0.20) ??
-                        (shown ? c.success.withValues(alpha: 0.09) : c.primaryWash)),
+                        (shown ? c.success.withValues(alpha: 0.09) : dlWash(context))),
                     padding: const EdgeInsetsDirectional.only(start: 2, end: 14),
                     alignment: AlignmentDirectional.centerStart,
                     child: Row(children: [
@@ -1765,7 +1839,7 @@ class _HeadCell extends StatelessWidget {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                             decoration: BoxDecoration(
-                              color: c.primaryFill,
+                              color: dlTone(context),
                               borderRadius: BorderRadius.circular(AppRadius.chip),
                               boxShadow: c.primaryShadow,
                             ),
@@ -1776,7 +1850,7 @@ class _HeadCell extends StatelessWidget {
                             ]),
                           ),
                         ),
-                        childWhenDragging: Icon(Icons.drag_indicator_rounded, size: 16 * z, color: c.primary),
+                        childWhenDragging: Icon(Icons.drag_indicator_rounded, size: 16 * z, color: dlTone(context)),
                         child: MouseRegion(
                           cursor: SystemMouseCursors.grab,
                           child: Padding(
@@ -1795,7 +1869,7 @@ class _HeadCell extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           alignment: AlignmentDirectional.centerStart,
                           child: Text(col.label,
-                              maxLines: 1, softWrap: false, style: dlText(12.5 * z, w: FontWeight.w800, c: sorted ? c.primary : c.textDark)),
+                              maxLines: 1, softWrap: false, style: dlText(12.5 * z, w: FontWeight.w800, c: sorted ? dlTone(context) : c.textDark)),
                         ),
                       ),
                       if (col.isCalculated) ...[
@@ -1808,7 +1882,7 @@ class _HeadCell extends StatelessWidget {
                       ],
                       if (sorted) ...[
                         const SizedBox(width: AppSpace.xxs),
-                        Icon(p.desc ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded, size: 13 * z, color: c.primary),
+                        Icon(p.desc ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded, size: 13 * z, color: dlTone(context)),
                       ],
                     ]),
                   ),
@@ -1821,7 +1895,7 @@ class _HeadCell extends StatelessWidget {
                   top: 4,
                   bottom: 4,
                   width: 3,
-                  child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(color: c.primaryFill, borderRadius: BorderRadius.circular(3)))),
+                  child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(color: dlTone(context), borderRadius: BorderRadius.circular(3)))),
                 ),
               // The green line = students can see this column.
               if (shown)
@@ -1959,7 +2033,7 @@ class _ColumnSheetState extends State<_ColumnSheet> {
                         if (col.isCalculated)
                           DlTag(_tr('dl_calculated', 'Calculated'), c.purple, icon: Icons.functions_rounded)
                         else if (col.isBuiltin)
-                          DlTag(_tr('dl_builtin', 'Built-in'), c.primary)
+                          DlTag(_tr('dl_builtin', 'Built-in'), dlTone(context))
                         else
                           DlTag(_tr('dl_custom', 'Custom'), c.warning),
                         if (col.isNumber) DlTag('${_tr('dl_full_mark', 'Full mark')} ${dlFmt(col.maxValue)}', c.textMedium),
@@ -2021,7 +2095,7 @@ class _ColumnSheetState extends State<_ColumnSheet> {
                     child: _ActionTile(
                       icon: col.isCalculated ? Icons.functions_rounded : Icons.edit_outlined,
                       label: col.isCalculated ? _tr('dl_edit_formula', 'Edit formula') : 'dl_menu_edit'.tr,
-                      color: c.primary,
+                      color: dlTone(context),
                       onTap: () => _then((o) => showColumnEditor(o, p, column: col)),
                     ),
                   ),
@@ -2030,7 +2104,7 @@ class _ColumnSheetState extends State<_ColumnSheet> {
                     child: _ActionTile(
                       icon: sorted ? (p.desc ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded) : Icons.swap_vert_rounded,
                       label: _tr('dl_sort', 'Sort'),
-                      color: c.primary,
+                      color: dlTone(context),
                       onTap: () {
                         p.toggleSort(col.key);
                         Navigator.pop(context);
@@ -2044,7 +2118,7 @@ class _ColumnSheetState extends State<_ColumnSheet> {
                     child: _ActionTile(
                       icon: p.isFrozen(col.key) ? Icons.push_pin_outlined : Icons.push_pin_rounded,
                       label: p.isFrozen(col.key) ? _tr('dl_unpin', 'Unpin') : _tr('dl_pin', 'Pin to the side'),
-                      color: c.primary,
+                      color: dlTone(context),
                       onTap: () {
                         if (!p.toggleFrozen(col.key)) toast(_tr('dl_pin_keep_one', 'Keep at least one pinned column'), error: true);
                         Navigator.pop(context);
@@ -2112,7 +2186,7 @@ class _Insights extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.insights_rounded, size: 18, color: c.primary),
+          Icon(Icons.insights_rounded, size: 18, color: dlTone(context)),
           const SizedBox(width: 6),
           Expanded(child: Text(_tr('dl_insights', 'Class insights'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark))),
           Text('${stat.filled} / $total ${_tr('dl_filled', 'filled')}', style: AppType.meta(context).copyWith(color: c.textMedium)),
@@ -2269,14 +2343,17 @@ class _ValueCell extends StatelessWidget {
 
     final pad = EdgeInsets.symmetric(horizontal: (align == 'center' ? 6 : 12) * z);
     Widget content;
+    var low = false; // under half: on a red wash, so the weak ones are seen down the column
     if (col.isNumber && v != null) {
       final n = dlNum(v);
       final max = col.isPercent ? 100.0 : (col.maxValue == 0 ? 100.0 : col.maxValue);
       final pct = n == null ? null : n / max * 100;
+      low = pct != null && pct < 50;
+      final shownText = col.isPercent && n != null ? appPercent(n, decimals: n == n.roundToDouble() ? 0 : 1) : appDigits(dlFmt(v));
       final text = Text(
-        dlFmt(v),
+        shownText,
         maxLines: 1,
-        style: ts(13.5, look.bold ? FontWeight.w900 : FontWeight.w800, fg ?? (hl != null ? c.textDark : dlScoreColor(context, pct))),
+        style: ts(13.5, look.bold ? FontWeight.w900 : FontWeight.w600, fg ?? (hl == null && low ? appInk(context, c.danger) : c.textDark)),
       );
       final bar = Padding(
         padding: EdgeInsets.symmetric(horizontal: (view == DlView.bar ? 14 : 16) * z),
@@ -2284,7 +2361,7 @@ class _ValueCell extends StatelessWidget {
       );
       content = switch (view) {
         DlView.value => Align(alignment: dlAlignment(align), child: Padding(padding: pad, child: text)),
-        DlView.bar => Tooltip(message: dlFmt(v), child: Center(child: bar)),
+        DlView.bar => Tooltip(message: shownText, child: Center(child: bar)),
         DlView.both => Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Align(alignment: dlAlignment(align), child: Padding(padding: pad, child: text)),
           SizedBox(height: 2 * z),
@@ -2325,7 +2402,7 @@ class _ValueCell extends StatelessWidget {
       child: Container(
         width: p.widthOf(col.key) * z,
         height: _rowH * z,
-        color: tint?.withValues(alpha: 0.06),
+        color: low && hl == null ? c.danger.withValues(alpha: 0.07) : tint?.withValues(alpha: 0.06),
         child: Stack(children: [
           if (hl != null)
             Positioned.fill(
@@ -2341,11 +2418,11 @@ class _ValueCell extends StatelessWidget {
           Positioned.fill(child: content),
           if (manual)
             PositionedDirectional(
-              top: 7 * z,
-              end: 9 * z,
+              top: 0,
+              end: 0,
               child: Tooltip(
                 message: 'dl_manual_value'.tr,
-                child: Icon(Icons.edit_rounded, size: 10 * z, color: c.primary.withValues(alpha: 0.8)),
+                child: CustomPaint(size: Size.square(9 * z), painter: _Corner(dlTone(context), Directionality.of(context))),
               ),
             ),
         ]),
@@ -2367,7 +2444,7 @@ class _ValueCell extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      Icon(Icons.format_color_fill_rounded, color: c.primary),
+                      Icon(Icons.format_color_fill_rounded, color: dlTone(context)),
                       const SizedBox(width: AppSpace.xs),
                       Expanded(
                         child: Text('${row.name.isEmpty ? '—' : row.name} · ${col.label}',
@@ -2495,7 +2572,7 @@ class _CellEditorState extends State<_CellEditor> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(r.name.isEmpty ? '—' : r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
-                      Text(col.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: c.primary)),
+                      Text(col.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: dlTone(context))),
                     ]),
                   ),
                   IconButton(
@@ -2510,7 +2587,7 @@ class _CellEditorState extends State<_CellEditor> {
                 ]),
                 if (widget.manual && !col.isCustom) ...[
                   const SizedBox(height: AppSpace.sm),
-                  DlBanner(icon: Icons.edit_rounded, text: 'dl_manual_hint'.tr, color: c.primary),
+                  DlBanner(icon: Icons.edit_rounded, text: 'dl_manual_hint'.tr, color: dlTone(context)),
                 ],
                 const SizedBox(height: AppSpace.md),
                 if (col.options.isNotEmpty)
@@ -2541,7 +2618,7 @@ class _CellEditorState extends State<_CellEditor> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.md),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.card), borderSide: BorderSide(color: c.divider)),
                       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.card), borderSide: BorderSide(color: c.divider)),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.card), borderSide: BorderSide(color: c.primary, width: 1.6)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.card), borderSide: BorderSide(color: dlTone(context), width: 1.6)),
                     ),
                   ),
                 if (col.isNumber && widget.p.avgOf(col) != null) ...[
@@ -2605,9 +2682,6 @@ class _HeroFigure extends StatelessWidget {
 
   final String value, label;
 
-  /// A tile's width in the scrolling row.
-  static const double _width = AppTouch.min * 3;
-
   @override
-  Widget build(BuildContext context) => SizedBox(width: _width, child: AppHeroStat(value: value, label: label));
+  Widget build(BuildContext context) => AppHeroStat(value: value, label: label);
 }

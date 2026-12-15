@@ -20,6 +20,7 @@ import 'admin_table_export.dart' show AppExportPill, exportPagedList;
 import '../../design/app_table_export.dart' show AppTableExport;
 import 'package:flutter_education_app/design/app_kit.dart' show AppListSkeleton, AppRefresh;
 import 'package:flutter_education_app/core/display/app_fonts.dart';
+import 'package:flutter_education_app/design/app_names.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Paged list (same pagination progress as the user lists)
@@ -352,7 +353,7 @@ class IconBadge extends StatelessWidget {
 
 /// Round avatar: photo when [url] is set, otherwise the first letter.
 class AdminAvatar extends StatelessWidget {
-  const AdminAvatar({super.key, required this.name, this.url, this.size = 44});
+  const AdminAvatar({super.key, required this.name, this.url, this.size = 42});
 
   final String name;
   final String? url;
@@ -361,21 +362,25 @@ class AdminAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final g = c.kit.gradient;
     final fallback = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: c.primaryFill.withValues(alpha: 0.16),
+        // the kit's `.k-av`: the avatar gradient with the white initial (16 / 700 at 42)
+        gradient: g ? c.kit.avatar : null,
+        color: g ? null : c.primaryFill.withValues(alpha: 0.16),
       ),
       child: Text(
-        name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase(),
+        name.trim().isEmpty ? '?' : name.withoutTitle.characters.first.toUpperCase(),
         style: TextStyle(
           fontFamily: AppFonts.family,
-          fontWeight: FontWeight.w800,
-          fontSize: size * 0.4,
-          color: Theme.of(context).brightness == Brightness.dark ? c.textDark : c.primary,
+          fontFamilyFallback: AppFonts.fallback,
+          fontWeight: g ? FontWeight.w700 : FontWeight.w800,
+          fontSize: size * (g ? 0.38 : 0.4),
+          color: g ? c.onHero : (Theme.of(context).brightness == Brightness.dark ? c.textDark : c.primary),
         ),
       ),
     );

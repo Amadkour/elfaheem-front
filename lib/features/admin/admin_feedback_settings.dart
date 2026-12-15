@@ -331,8 +331,8 @@ class _AdminFeedbackSettingsPageState extends State<AdminFeedbackSettingsPage> {
         title: t('ملاحظات الامتحانات', 'Exam feedback'),
         headline: st == null
             ? t('ملاحظات الامتحانات', 'Exam feedback')
-            : (st.enabled ? t('جمع الملاحظات شغّال', 'Feedback collection is on') : t('جمع الملاحظات متوقف', 'Feedback collection is off')),
-        subtitle: t('ملاحظات الطلاب على الأسئلة بتتخزن من غير هوية عشان نحسّن بنك الأسئلة.',
+            : (st.enabled ? t('جمع الملاحظات مفعّل', 'Feedback collection is on') : t('جمع الملاحظات متوقف', 'Feedback collection is off')),
+        subtitle: t('تُحفظ ملاحظات الطلاب على الأسئلة بلا هوية، لتحسين بنك الأسئلة.',
             'Feedback from students on questions is stored without identity, to improve the question bank.'),
         icon: Icons.rate_review_rounded,
         width: AppWidth.wide,
@@ -341,8 +341,8 @@ class _AdminFeedbackSettingsPageState extends State<AdminFeedbackSettingsPage> {
             ? const []
             : [
                 AppHeroStat(value: '${st.retentionDays}', label: t('يوم احتفاظ', 'days kept')),
-                if (st.records != null) AppHeroStat(value: '${st.records}', label: t('سجل متخزن', 'records stored')),
-                AppHeroStat(value: st.orgDefault ? t('شغّال', 'On') : t('متوقف', 'Off'), label: t('افتراضي المؤسسات', 'Organizations default')),
+                if (st.records != null) AppHeroStat(value: '${st.records}', label: t('سجل محفوظ', 'records stored')),
+                AppHeroStat(value: st.orgDefault ? t('مفعّل', 'On') : t('متوقف', 'Off'), label: t('افتراضي المؤسسات', 'Organizations default')),
               ],
         body: ListView(padding: SupPage.bodyPadding(context), children: [body]),
     );

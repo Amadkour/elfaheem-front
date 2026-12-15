@@ -213,7 +213,11 @@ class LiveHandsPanel extends StatelessWidget {
     this.onStage,
     this.onClose,
     this.busyIdentity,
+    this.inCard = false,
   });
+
+  /// Under the side card's tabs: no header and no surface of its own.
+  final bool inCard;
 
   final LiveHandsController controller;
   final bool isTeacher;
@@ -235,12 +239,13 @@ class LiveHandsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: LivePalette.surfaceHi,
+      color: inCard ? Colors.transparent : LivePalette.surfaceHi,
       child: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
           final hands = controller.hands;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (!inCard)
             Container(
               key: const ValueKey('live_hands.header'),
               padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 8, 12),

@@ -17,6 +17,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_settings_drill.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/profile/profile_hero.dart' show ProfileHero, ProfileHeroStat;
 import 'package:flutter_education_app/features/profile/profile_provider.dart';
@@ -115,7 +116,7 @@ class _WsProfileTabState extends State<WsProfileTab> {
     final units = h?.all ?? const <WsUnit>[];
     final role = ws.admin ? t('مدير المؤسسة', 'Organization admin') : wsMyRoleLabel(s.memberRole, s.access);
     // an admin's first group: the whole organization's settings (D-1160); everyone else keeps it last
-    final settings = AppSettingsGroup(title: t('المؤسسة', 'Organization'), icon: Icons.settings_rounded, children: [
+    final settings = AppSettingsGroup(id: 'settings', section: 1, title: t('المؤسسة', 'Organization'), icon: Icons.settings_rounded, children: [
       AppSettingsTile(
         key: const ValueKey('ws.profile.settings'),
         icon: Icons.settings_rounded,
@@ -143,10 +144,31 @@ class _WsProfileTabState extends State<WsProfileTab> {
           ),
     ];
 
-    return AppSettingsPage(
+    // the preference rows hold live values (dark mode): rebuilt on the category's own page
+    List<Widget> prefRows(BuildContext cx) => [
+          if (ws.admin) ...orgPreferenceRows(cx, s, cx.watch<ProfileProvider>()),
+          AppSettingsTile(
+            key: const ValueKey('ws.profile.reset'),
+            icon: Icons.restart_alt_rounded,
+            label: t('إعادة ضبط العرض', 'Reset display preferences'),
+            subtitle: t('طريقة العرض والوحدة الرئيسية والمثبّتات والفلاتر المحفوظة', 'Display style, main unit, pins and saved filters'),
+            onTap: () async {
+              final ok = await appConfirm(cx,
+                  message: t('ستعود طريقة العرض والوحدات الرئيسية والمثبّتات والفلاتر المحفوظة إلى الوضع الافتراضي على هذا الجهاز.',
+                      'Display styles, main units, pins and saved filters go back to their defaults on this device.'),
+                  confirmLabel: t('إعادة الضبط', 'Reset'));
+              if (!ok) return;
+              await ws.prefs.update((_) => const WsPrefs());
+              showAppNotice(t('أُعيد ضبط التفضيلات', 'Preferences reset'));
+            },
+          ),
+        ];
+
+    final page = AppSettingsPage(
       gutter: AppSpace.md,
       searchThreshold: 40,
-      columns: true,
+      drill: true,
+      exitBox: moreTilesOn ? orgLogoutBox(context) : null,
       header: WsProfileHeader(
         name: user?.name ?? '',
         role: s.current == null ? role : '$role · ${s.name}',
@@ -156,14 +178,17 @@ class _WsProfileTabState extends State<WsProfileTab> {
         managed: h?.managed.length ?? 0,
         memberOf: h?.memberOf.length ?? 0,
         unread: ws.alertCounts.unread,
-        // the exits sit in the card at the top (D-1190), as on the personal Profile
-        onLogout: () async {
-          final ok = await Helpers.confirmDialog(context);
-          if (ok == true && context.mounted) await context.read<ProfileProvider>().logout(context);
-        },
+        // the exits sit in the card at the top (D-1190), as on the personal Profile; with the boxes (D-2326) Sign out
+        // is the grid's last box, so the card draws none
+        onLogout: moreTilesOn
+            ? null
+            : () async {
+                final ok = await Helpers.confirmDialog(context);
+                if (ok == true && context.mounted) await context.read<ProfileProvider>().logout(context);
+              },
       ),
       groups: [
-        AppSettingsGroup(title: t('الحساب', 'Account'), icon: Icons.person_rounded, children: [
+        AppSettingsGroup(id: 'account', title: t('الحساب', 'Account'), icon: Icons.person_rounded, children: [
           if (ws.admin)
             AppSettingsTile(
               key: const ValueKey('ws.profile.moved'),
@@ -175,7 +200,7 @@ class _WsProfileTabState extends State<WsProfileTab> {
           ...orgAccountRows(context, s),
         ]),
         if (units.isNotEmpty)
-          AppSettingsGroup(title: t('وحداتي', 'My units'), icon: Icons.account_tree_rounded, children: [
+          AppSettingsGroup(id: 'units', title: t('وحداتي', 'My units'), icon: Icons.account_tree_rounded, children: [
             Padding(
               padding: const EdgeInsets.all(AppSpace.sm),
               child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -192,34 +217,26 @@ class _WsProfileTabState extends State<WsProfileTab> {
           ]),
         if (!ws.admin && pages.isNotEmpty)
           AppSettingsGroup(
+            id: 'pages',
             title: t('صفحات المؤسسة', 'Organization pages'),
             subtitle: t('الصفحات التي تملك صلاحيتها في المؤسسة', 'The organization pages you have access to'),
             icon: Icons.domain_rounded,
             children: pages,
           ),
-        AppSettingsGroup(title: ws.admin ? t('التفضيلات', 'Preferences') : t('تفضيلات مساحة العمل', 'Workspace preferences'), icon: Icons.tune_rounded, children: [
-          if (ws.admin) ...orgPreferenceRows(context, s, context.watch<ProfileProvider>()),
-          AppSettingsTile(
-            key: const ValueKey('ws.profile.reset'),
-            icon: Icons.restart_alt_rounded,
-            label: t('إعادة ضبط العرض', 'Reset display preferences'),
-            subtitle: t('طريقة العرض والوحدة الرئيسية والمثبّتات والفلاتر المحفوظة', 'Display style, main unit, pins and saved filters'),
-            onTap: () async {
-              final ok = await appConfirm(context,
-                  message: t('ستعود طريقة العرض والوحدات الرئيسية والمثبّتات والفلاتر المحفوظة إلى الوضع الافتراضي على هذا الجهاز.',
-                      'Display styles, main units, pins and saved filters go back to their defaults on this device.'),
-                  confirmLabel: t('إعادة الضبط', 'Reset'));
-              if (!ok) return;
-              await ws.prefs.update((_) => const WsPrefs());
-              showAppNotice(t('أُعيد ضبط التفضيلات', 'Preferences reset'));
-            },
-          ),
-        ]),
+        AppSettingsGroup(
+          id: 'prefs',
+          section: 1,
+          title: ws.admin ? t('التفضيلات', 'Preferences') : t('تفضيلات مساحة العمل', 'Workspace preferences'),
+          icon: Icons.tune_rounded,
+          childrenBuilder: prefRows,
+          children: prefRows(context),
+        ),
         if (!ws.admin) settings,
-        if (ws.admin) ...[orgSecurityGroup(), orgHelpGroup(context)],
+        if (ws.admin) ...[orgSecurityGroup().copyWith(id: 'security', section: 1), orgHelpGroup(context).copyWith(id: 'help', section: 2)],
       ],
       // sign out is in the card at the top now (D-1190): only the version closes the page
       footer: ws.admin ? const AppVersionLine() : null,
     );
+    return AppMoreCategoryHost(groups: () => page.groups, child: page);
   }
 }

@@ -2,16 +2,19 @@
 // answers are still open" sheet, the published banner, cancel / restore a question, the per-option bars of the item
 // analysis, one answer of the student's result and one row of the grade log. The screens own the API calls.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/exams/stu_exam_sit.dart' show ExamRichText;
 import 'package:flutter_education_app/features/exams/exam_words.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_grading.dart';
 import 'package:flutter_education_app/features/exams/exam_insights.dart' show OptionStat;
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart' show omrLtr;
+import 'hub/tea_sections.dart';
 
 String _pct(double v) => '${(v * 100).round()}%';
 
@@ -57,7 +60,7 @@ class PublishBlockedSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     void pick(PublishChoice x) => Navigator.of(context).pop(x);
-    return AppSheetContent(title: t('بعض الإجابات لم تُراجَع بعد', 'Some answers are not reviewed yet'), children: [
+    return AppSheetContent(icon: Icons.rule_rounded, title: t('بعض الإجابات لم تُراجَع بعد', 'Some answers are not reviewed yet'), children: [
       Text(
           t('قبل نشر كل النتائج يجب مراجعة الإجابات المفتوحة. يمكنك أيضاً نشر نتائج من اكتملت مراجعتهم الآن وحجب البقية حتى تُراجَع.',
               'All results can be published once the open answers are reviewed. You can also publish the students whose review is complete now and hold the rest until they are reviewed.'),
@@ -65,9 +68,9 @@ class PublishBlockedSheet extends StatelessWidget {
       const SizedBox(height: 12),
       Wrap(spacing: 8, runSpacing: 8, children: [
         if (pending.openAnswers > 0)
-          AppBadgePill(openAnswersText(pending.openAnswers), color: c.warning, icon: Icons.rate_review_rounded),
+          TeaBadge(openAnswersText(pending.openAnswers), color: c.warning, icon: Icons.rate_review_rounded),
         if (pending.openItems > 0)
-          AppBadgePill(t('${pending.openItems} عنصر ورقي مفتوح', '${pending.openItems} open paper item(s)'), color: c.warning, icon: Icons.document_scanner_outlined),
+          TeaBadge(t('${pending.openItems} عنصر ورقي مفتوح', '${pending.openItems} open paper item(s)'), color: c.warning, icon: Icons.document_scanner_outlined),
       ]),
       const SizedBox(height: 16),
       AppPrimaryButton(
@@ -78,11 +81,7 @@ class PublishBlockedSheet extends StatelessWidget {
       const SizedBox(height: 8),
       SizedBox(
         width: double.infinity,
-        child: OutlinedButton.icon(
-            key: const ValueKey('publish.goToReview'),
-            onPressed: () => pick(PublishChoice.goToReview),
-            icon: const Icon(Icons.rate_review_rounded),
-            label: Text(t('اذهب إلى المراجعة', 'Go to review'))),
+        child: AppButton.secondary(key: const ValueKey('publish.goToReview'), label: t('اذهب إلى المراجعة', 'Go to review'), icon: Icons.rate_review_rounded, onPressed: () => pick(PublishChoice.goToReview)),
       ),
     ]);
   }
@@ -108,12 +107,12 @@ class PublishedBanner extends StatelessWidget {
         : (held == 0
             ? t('النتائج منشورة$when · تظهر لـ $vis محاولة', 'Results are published$when · $vis attempt(s) can see them')
             : t('النتائج منشورة$when · تظهر لـ $vis ومحجوبة عن $held حتى تُراجَع', 'Results are published$when · $vis can see them, $held held until reviewed'));
-    return AppBanner(
+    return TeaBanner(
       key: const ValueKey('exam.publishedBanner'),
       icon: held > 0 ? Icons.pause_circle_outline_rounded : Icons.campaign_rounded,
       color: held > 0 ? c.warning : c.success,
       text: text,
-      action: onUnpublish == null ? null : TextButton(onPressed: busy ? null : onUnpublish, child: Text(t('إلغاء النشر', 'Unpublish'))),
+      action: onUnpublish == null ? null : AppButton.link(label: t('إلغاء النشر', 'Unpublish'), onPressed: busy ? null : onUnpublish),
     );
   }
 }
@@ -163,7 +162,7 @@ class _VoidQuestionSheetState extends State<VoidQuestionSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return AppSheetContent(title: widget.restoring ? t('إعادة السؤال', 'Restore the question') : t('إلغاء هذا السؤال', 'Cancel this question'), children: [
+    return AppSheetContent(icon: Icons.block_rounded, title: widget.restoring ? t('إعادة السؤال', 'Restore the question') : t('إلغاء هذا السؤال', 'Cancel this question'), children: [
       Text(widget.questionLabel, style: appText(13.5, w: FontWeight.w700, c: c.textDark)),
       const SizedBox(height: 10),
       if (!widget.restoring) ...[
@@ -186,7 +185,7 @@ class _VoidQuestionSheetState extends State<VoidQuestionSheet> {
       AppPrimaryButton(
           key: const ValueKey('void.submit'),
           label: widget.restoring ? t('أعد السؤال', 'Restore the question') : t('ألغِ السؤال', 'Cancel the question'),
-          icon: widget.restoring ? Icons.undo_rounded : Icons.block_rounded,
+          icon: widget.restoring ? DirIcons.undo : Icons.block_rounded,
           busy: _busy,
           onPressed: _busy ? null : _send),
     ]);
@@ -219,18 +218,18 @@ class OptionBars extends StatelessWidget {
               Text(omrLtr('${_pct(o.share)} (${o.count})'), style: appText(12, w: FontWeight.w700, c: c.textMedium)),
             ]),
             const SizedBox(height: 3),
-            _Bar(fraction: o.share, color: o.isCorrect ? c.success : c.primary),
+            _Bar(fraction: o.share, color: o.isCorrect ? c.success : AppAreaScope.of(context).ink),
             if (o.upperShare != null && o.lowerShare != null) ...[
               const SizedBox(height: 2),
               Row(children: [
-                Expanded(child: _Bar(fraction: o.upperShare!, color: c.primary.withValues(alpha: .55), height: 4)),
+                Expanded(child: _Bar(fraction: o.upperShare!, color: AppAreaScope.of(context).ink.withValues(alpha: .55), height: 4)),
                 const SizedBox(width: 6),
                 Expanded(child: _Bar(fraction: o.lowerShare!, color: c.warning.withValues(alpha: .7), height: 4)),
               ]),
               const SizedBox(height: 2),
               Text(omrLtr('${t('الأعلى', 'Top')} ${_pct(o.upperShare!)} · ${t('الأدنى', 'Bottom')} ${_pct(o.lowerShare!)}'), style: appText(11, c: c.textLight)),
             ],
-            if (unused.contains(o.key)) Padding(padding: const EdgeInsets.only(top: 3), child: AppBadgePill(t('لم يختره أحد', 'Nobody chose it'), color: c.warning)),
+            if (unused.contains(o.key)) Padding(padding: const EdgeInsets.only(top: 3), child: TeaBadge(t('لم يختره أحد', 'Nobody chose it'), color: c.warning)),
           ]),
         ),
     ]);
@@ -286,7 +285,7 @@ IconData examVerdictIcon(ExamVerdict v) => switch (v) {
       ExamVerdict.correct => Icons.check_rounded,
       ExamVerdict.wrong => Icons.close_rounded,
       ExamVerdict.partial => Icons.contrast_rounded,
-      ExamVerdict.pending => Icons.hourglass_top_rounded,
+      ExamVerdict.pending => Icons.schedule_rounded,
       ExamVerdict.cancelled => Icons.block_rounded,
     };
 
@@ -307,8 +306,13 @@ class ExamVerdictMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final col = examVerdictColor(context, verdict);
-    final tint = appTintOn(context, col);
+    final c = context.colors;
+    final tone = switch (verdict) {
+      ExamVerdict.correct => c.kit.ok,
+      ExamVerdict.wrong => c.kit.live,
+      ExamVerdict.partial || ExamVerdict.pending => c.kit.accent(AppAccent.sun),
+      ExamVerdict.cancelled => null,
+    };
     return Semantics(
       label: examVerdictLabel(verdict),
       excludeSemantics: true,
@@ -316,8 +320,8 @@ class ExamVerdictMark extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-        child: Icon(examVerdictIcon(verdict), size: AppIconSize.md, color: appInkOn(context, col, tint)),
+        decoration: BoxDecoration(color: tone?.tint ?? c.kit.track, borderRadius: BorderRadius.circular(AppRadius.glyph - AppSpace.hair)),
+        child: Icon(examVerdictIcon(verdict), size: AppIconSize.sm, color: tone?.ink ?? c.textMedium),
       ),
     );
   }
@@ -350,8 +354,8 @@ class ResultAnswerCard extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(top: AppSpace.xxs),
-                  child: Text(appDigits('${a.position}. ${a.prompt.isEmpty ? t('السؤال ${a.position}', 'Question ${a.position}') : a.prompt}'),
-                      maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+                  child: ExamRichText('${appDigits('${a.position}')}. ${a.prompt.isEmpty ? appDigits(t('السؤال ${a.position}', 'Question ${a.position}')) : a.prompt}',
+                      maxLines: 4, style: AppType.bodyStrong(context).copyWith(height: 1.7, fontWeight: FontWeight.w700)),
                 ),
               ),
               if (a.score != null) ...[
@@ -369,13 +373,17 @@ class ResultAnswerCard extends StatelessWidget {
             ]),
             if (a.isVoided) ...[
               const SizedBox(height: AppSpace.xs),
-              Align(alignment: AlignmentDirectional.centerStart, child: AppBadgePill(voidedChipText(a.voided!), color: c.warning, icon: Icons.block_rounded)),
+              Align(alignment: AlignmentDirectional.centerStart, child: TeaBadge(voidedChipText(a.voided!), color: c.warning, icon: Icons.block_rounded)),
             ],
             const SizedBox(height: AppSpace.xs),
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              _AnswerLine(label: t('إجابتك', 'Your answer'), value: answerValueText(a.yourAnswer), tone: wrong ? k.error : null, icon: wrong ? Icons.close_rounded : null),
-              if (a.hasCorrect) _AnswerLine(label: t('الصح', 'Correct'), value: answerValueText(a.correctAnswer), tone: k.ok, icon: Icons.check_rounded),
+              _AnswerLine(label: t('إجابتك', 'Your answer'), value: answerValueText(a.yourAnswer), tone: wrong ? k.live : null),
+              if (a.hasCorrect) _AnswerLine(label: t('الإجابة الصحيحة', 'Correct'), value: answerValueText(a.correctAnswer), tone: k.ok),
             ]),
+            if (a.explanation != null) ...[
+              const SizedBox(height: AppSpace.xs),
+              Text(teaDigits(t('الشرح: ${a.explanation}', 'Explanation: ${a.explanation}')), style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w400, height: 1.7)),
+            ],
             ?footer,
           ]),
         ),
@@ -386,13 +394,10 @@ class ResultAnswerCard extends StatelessWidget {
 
 /// An answer as a pill ("Your answer: 8"): calm grey, the error tint when it was wrong, the ok tint for the right one.
 class _AnswerLine extends StatelessWidget {
-  const _AnswerLine({required this.label, required this.value, this.tone, this.icon});
+  const _AnswerLine({required this.label, required this.value, this.tone});
   final String label;
   final String value;
   final KitTone? tone;
-
-  /// A cross on a wrong answer, a check on the key: the tint is never the only sign.
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -402,16 +407,8 @@ class _AnswerLine extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
       decoration: BoxDecoration(color: fill, borderRadius: AppRadius.controlAll),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[
-          ExcludeSemantics(child: Icon(icon, size: AppIconSize.sm, color: ink)),
-          const SizedBox(width: AppSpace.xxs),
-        ],
-        Flexible(
-          child: Text(appDigits('$label: $value'),
-              maxLines: 6, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
-        ),
-      ]),
+      // the words ("Your answer" / "Correct") carry the meaning, the tint only helps
+      child: ExamRichText('$label: $value', maxLines: 6, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -430,20 +427,20 @@ class GradeLogRow extends StatelessWidget {
     final who = e.actorId == 0 ? t('النظام', 'The system') : ((e.actorName ?? '').isNotEmpty ? e.actorName! : (e.actorId == null ? t('معلم', 'A teacher') : t('معلم #${e.actorId}', 'Teacher #${e.actorId}')));
     final when = e.at == null ? '' : (DateTime.tryParse(e.at!) == null ? '' : AppTime.dateTime(DateTime.parse(e.at!.endsWith('Z') || e.at!.contains('+') ? e.at! : '${e.at}Z')));
     final student = studentName ?? (e.studentId == null ? null : t('طالب #${e.studentId}', 'Student #${e.studentId}'));
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: 8),
+    return TeaBox(
+      margin: const EdgeInsets.only(bottom: AppSpace.xs),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text(gradeLogFieldText(e.entity, e.field), style: appText(13.5, w: FontWeight.w700, c: c.textDark)),
-          if (student != null) AppBadgePill(student, color: c.textMedium),
-          if (e.questionId != null) AppBadgePill(t('سؤال #${e.questionId}', 'Question #${e.questionId}'), color: c.textMedium),
+          if (student != null) TeaBadge(student, color: c.textMedium),
+          if (e.questionId != null) TeaBadge(t('سؤال #${e.questionId}', 'Question #${e.questionId}'), color: c.textMedium),
         ]),
         const SizedBox(height: 6),
         Text.rich(
           TextSpan(children: [
             TextSpan(text: gradeLogValueText(e.oldValue), style: appText(14, c: c.textMedium)),
             TextSpan(text: '  →  ', style: appText(14, c: c.textLight)),
-            TextSpan(text: gradeLogValueText(e.newValue), style: appText(14, w: FontWeight.w800, c: c.primary)),
+            TextSpan(text: gradeLogValueText(e.newValue), style: appText(14, w: FontWeight.w800, c: AppAreaScope.of(context).ink)),
           ]),
           textDirection: TextDirection.ltr,
         ),

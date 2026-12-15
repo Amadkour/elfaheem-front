@@ -12,6 +12,7 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart';
+import '../../hub/tea_sections.dart';
 
 // ── counts in words (Arabic 1 / 2 / 3–10 / 11+ forms) ──
 
@@ -98,15 +99,15 @@ class OmrResultsSummary extends StatelessWidget {
     final r = results;
     final tiles = [
       // D-1081: the soft-wash counts; what waits for review turns gold while there is some
-      AppStatCard(icon: Icons.groups_rounded, label: t('الأوراق', 'Papers'), value: '${r.studentsTotal}', tone: AppBlockTone.sky),
-      AppStatCard(icon: Icons.fact_check_rounded, label: t('مصحّحة', 'Graded'), value: '${r.graded}', tone: AppBlockTone.emerald),
-      AppStatCard(icon: Icons.insights_rounded, label: t('المتوسط', 'Mean'), value: _pct(r.mean), tone: AppBlockTone.peach),
-      AppStatCard(icon: Icons.emoji_events_outlined, label: t('ناجحون', 'Passed'), value: '${r.passed}', tone: AppBlockTone.gold),
+      AppStatCard(icon: Icons.groups_rounded, label: t('الأوراق', 'Papers'), value: teaDigits('${r.studentsTotal}'), tone: AppBlockTone.sky),
+      AppStatCard(icon: Icons.fact_check_rounded, label: t('مصحّحة', 'Graded'), value: teaDigits('${r.graded}'), tone: AppBlockTone.emerald),
+      AppStatCard(icon: Icons.insights_rounded, label: t('المتوسط', 'Mean'), value: teaDigits(_pct(r.mean)), tone: AppBlockTone.peach),
+      AppStatCard(icon: Icons.emoji_events_outlined, label: t('ناجحون', 'Passed'), value: teaDigits('${r.passed}'), tone: AppBlockTone.gold),
       AppStatCard(
         key: const ValueKey('omr.results.open'),
         icon: Icons.rate_review_rounded,
         label: t('تنتظر المراجعة', 'Waiting for review'),
-        value: '${r.openReviewItems}',
+        value: teaDigits('${r.openReviewItems}'),
         tone: r.openReviewItems > 0 ? AppBlockTone.gold : AppBlockTone.emerald,
         onTap: r.openReviewItems > 0 ? onReview : null,
       ),
@@ -135,7 +136,7 @@ class OmrDistributionCard extends StatelessWidget {
           title: t('توزيع الدرجات', 'Score distribution'),
           height: 170,
           labels: [for (final b in bins) narrow ? '${b.from}' : omrLtr('${b.from}–${b.to}')],
-          series: [AppChartSeries(t('الطلاب', 'Students'), [for (final b in bins) b.count.toDouble()], color: c.primary)],
+          series: [AppChartSeries(t('الطلاب', 'Students'), [for (final b in bins) b.count.toDouble()], color: AppAreaScope.of(context).ink)],
           integerAxis: true,
         );
     final donut = AppDonut(
@@ -149,7 +150,7 @@ class OmrDistributionCard extends StatelessWidget {
     );
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppSectionTitle(t('توزيع الدرجات', 'Score distribution'),
+        TeaHead(t('توزيع الدرجات', 'Score distribution'),
             subtitle: r.mean == null ? null : t('الأدنى ${_pct(r.min)} · الأعلى ${_pct(r.max)}', 'Lowest ${_pct(r.min)} · highest ${_pct(r.max)}')),
         const SizedBox(height: AppSpace.sm),
         LayoutBuilder(builder: (context, box) {
@@ -197,11 +198,10 @@ class OmrGradesView extends StatelessWidget {
         for (final s in rows)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.xs),
-            child: AppCard(
+            child: TeaBox(
               key: ValueKey('omr.grade.${s.attemptId}'),
-              padding: const EdgeInsets.all(AppSpace.sm),
               child: Row(children: [
-                AppAvatar(name: s.who, size: 40),
+                TeaFace(name: s.who, size: 40),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -211,16 +211,16 @@ class OmrGradesView extends StatelessWidget {
                         [
                           if (s.forms.isNotEmpty) t('النموذج ${s.formText}', 'Form ${s.formText}'),
                           t('${s.correct} صحيحة من ${s.answered}', '${s.correct} right of ${s.answered}'),
-                        ].join(' · '),
-                        style: appText(12.5, c: c.textMedium)),
+                        ].map(teaDigits).join(' · '),
+                        style: AppType.meta(context)),
                     const SizedBox(height: AppSpace.xxs),
-                    AppBadgePill(_statusText(s), color: _statusColor(context, s)),
+                    TeaBadge(_statusText(s), color: _statusColor(context, s)),
                   ]),
                 ),
                 const SizedBox(width: AppSpace.xs),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(_score(s), style: appText(16, w: FontWeight.w800, c: c.textDark)),
-                  Text(_pct(s.percentage), style: appText(12.5, c: appScoreColor(context, s.percentage))),
+                  Text(teaDigits(_score(s)), style: AppType.bodyStrong(context)),
+                  Text(teaDigits(_pct(s.percentage)), style: appText(12.5, c: appScoreColor(context, s.percentage))),
                 ]),
               ]),
             ),
@@ -233,9 +233,7 @@ class OmrGradesView extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
         child: Text(s, textAlign: end ? TextAlign.end : TextAlign.start, style: head));
     Widget td(Widget w) => Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm), child: w);
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: LayoutBuilder(builder: (context, box) => AppHScroll(
+    return LayoutBuilder(builder: (context, box) => AppHScroll(
         child: SizedBox(
             width: box.maxWidth < 820 ? 820 : box.maxWidth,
             child: Table(
@@ -249,7 +247,7 @@ class OmrGradesView extends StatelessWidget {
               },
               defaultVerticalAlignment: TableCellVerticalAlignment.middle,
               children: [
-                TableRow(decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.divider))), children: [
+                TableRow(decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line))), children: [
                   th(results.anonymous ? t('الرمز', 'Code') : t('الطالب', 'Student')),
                   th(t('النموذج', 'Form')),
                   th(t('الدرجة', 'Score'), end: true),
@@ -260,20 +258,19 @@ class OmrGradesView extends StatelessWidget {
                 for (final s in rows)
                   TableRow(
                       key: ValueKey('omr.grade.${s.attemptId}'),
-                      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.divider.withValues(alpha: .6)))),
+                      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line))),
                       children: [
                         td(Text(s.who, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w600, c: c.textDark))),
                         td(Text(s.formText, style: cell)),
-                        td(Text(_score(s), textAlign: TextAlign.end, style: cell)),
-                        td(Text(_pct(s.percentage), textAlign: TextAlign.end, style: appText(14, w: FontWeight.w700, c: appScoreColor(context, s.percentage)))),
-                        td(Text(omrLtr('${s.correct} / ${s.answered}'), textAlign: TextAlign.end, style: cell)),
-                        td(Align(alignment: AlignmentDirectional.centerStart, child: AppBadgePill(_statusText(s), color: _statusColor(context, s)))),
+                        td(Text(teaDigits(_score(s)), textAlign: TextAlign.end, style: cell)),
+                        td(Text(teaDigits(_pct(s.percentage)), textAlign: TextAlign.end, style: appText(14, w: FontWeight.w700, c: appScoreColor(context, s.percentage)))),
+                        td(Text(teaDigits(omrLtr('${s.correct} / ${s.answered}')), textAlign: TextAlign.end, style: cell)),
+                        td(Align(alignment: AlignmentDirectional.centerStart, child: TeaBadge(_statusText(s), color: _statusColor(context, s)))),
                       ]),
               ],
             ),
           ),
-        )),
-    );
+        ));
   }
 }
 
@@ -291,15 +288,12 @@ class OmrQuestionStatsView extends StatelessWidget {
       for (final q in questions)
         _QuestionRow(q: q, wide: wide),
     ];
-    return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final (i, r) in rows.indexed) ...[
-          if (i > 0) Divider(height: 1, color: c.divider),
-          r,
-        ],
-      ]),
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      for (final (i, r) in rows.indexed) ...[
+        if (i > 0) Divider(height: 1, color: c.kit.line),
+        r,
+      ],
+    ]);
   }
 }
 
@@ -315,8 +309,8 @@ class _QuestionRow extends StatelessWidget {
     final wrong = q.mostChosenWrong == null
         ? t('لا خيار خاطئ متكرر', 'No common wrong option')
         : t('الخطأ الأكثر: ${q.mostChosenWrong} (${q.mostChosenWrongCount})', 'Most chosen wrong: ${q.mostChosenWrong} (${q.mostChosenWrongCount})');
-    final title = Text(t('السؤال ${q.n}', 'Question ${q.n}'), style: appText(14.5, w: FontWeight.w700, c: c.textDark));
-    final shareText = Text(share == null ? t('لم يُصحَّح بعد', 'Not scored yet') : t('${share.round()}% أجابوا صحيحًا', '${share.round()}% right'),
+    final title = Text(teaDigits(t('السؤال ${q.n}', 'Question ${q.n}')), style: appText(14.5, w: FontWeight.w700, c: c.textDark));
+    final shareText = Text(teaDigits(share == null ? t('لم يُصحَّح بعد', 'Not scored yet') : t('${share.round()}% أجابوا صحيحًا', '${share.round()}% right')),
         style: appText(12.5, w: FontWeight.w600, c: appScoreColor(context, share)));
     final bar = AppProgressBar(value: share ?? 0, color: appScoreColor(context, share));
     final spread = Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
@@ -368,10 +362,10 @@ class _Bucket extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 3),
       decoration: BoxDecoration(
-        color: highlight ? c.danger.withValues(alpha: .10) : c.inputBg,
+        color: highlight ? c.danger.withValues(alpha: .10) : c.kit.well,
         borderRadius: BorderRadius.circular(AppRadius.chip),
       ),
-      child: Text('$label $count', style: appText(12, w: highlight ? FontWeight.w700 : FontWeight.w500, c: col)),
+      child: Text(teaDigits('$label $count'), style: appText(12, w: highlight ? FontWeight.w700 : FontWeight.w500, c: col)),
     );
   }
 }
@@ -396,18 +390,18 @@ class OmrPublishCard extends StatelessWidget {
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Icon(published ? Icons.public_rounded : Icons.lock_outline_rounded, color: published ? c.success : c.textMedium),
+          AppIconBox(icon: published ? Icons.public_rounded : Icons.lock_outline_rounded, tone: published ? c.kit.ok : null, size: TeaRow.glyph),
           const SizedBox(width: AppSpace.sm),
-          Expanded(child: Text(published ? t('النتائج منشورة', 'Results published') : t('النتائج غير منشورة بعد', 'Results not published yet'), style: appText(15, w: FontWeight.w700, c: c.textDark))),
+          Expanded(child: Text(published ? t('النتائج منشورة', 'Results published') : t('النتائج غير منشورة بعد', 'Results not published yet'), style: AppType.section(context))),
         ]),
         const SizedBox(height: AppSpace.xs),
-        Text(note, key: const ValueKey('omr.publish.note'), style: appText(13, c: c.textMedium)),
+        Text(teaDigits(note), key: const ValueKey('omr.publish.note'), style: AppType.meta(context)),
         const SizedBox(height: AppSpace.sm),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: ConstrainedBox(
            constraints: const BoxConstraints(maxWidth: 360),
-           child: AppPrimaryButton(
+           child: AppButton.primary(
             key: const ValueKey('omr.publish'),
             label: published ? t('نشر التحديثات', 'Publish the updates') : t('نشر النتائج', 'Publish results'),
             icon: Icons.campaign_rounded,

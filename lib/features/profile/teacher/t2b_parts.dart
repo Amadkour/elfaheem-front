@@ -10,7 +10,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppJelly;
 
 /// One pill of [T2bHeroPills].
@@ -27,7 +29,7 @@ class T2bPill {
 
 /// The hero's view switch: a row of glass pills, the chosen one in the card colour with the text ink. It scrolls
 /// sideways when the pills do not fit (a phone with five filters).
-class T2bHeroPills extends StatelessWidget {
+class T2bHeroPills extends StatefulWidget {
   const T2bHeroPills({super.key, required this.items, required this.index, required this.onChanged});
 
   final List<T2bPill> items;
@@ -35,18 +37,46 @@ class T2bHeroPills extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final pills = [
-      for (var i = 0; i < items.length; i++) _HeroPill(item: items[i], selected: i == index, onTap: () => onChanged(i)),
-    ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
-      child: Row(children: [
-        for (var i = 0; i < pills.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.xs), pills[i]],
-      ]),
-    );
+  State<T2bHeroPills> createState() => _T2bHeroPillsState();
+}
+
+class _T2bHeroPillsState extends State<T2bHeroPills> {
+  final _selected = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
   }
+
+  @override
+  void didUpdateWidget(T2bHeroPills old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) _reveal();
+  }
+
+  /// On a phone the row is wider than the screen: the selected pill is scrolled into view (only this row moves, never
+  /// the page around it).
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _selected.currentContext;
+        if (!mounted || ctx == null) return;
+        Scrollable.of(ctx).position.ensureVisible(ctx.findRenderObject()!, alignment: .5);
+      });
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: Row(children: [
+          for (final (i, item) in widget.items.indexed) ...[
+            if (i > 0) const SizedBox(width: AppSpace.xs),
+            KeyedSubtree(
+              key: i == widget.index ? _selected : null,
+              child: _HeroPill(item: item, selected: i == widget.index, onTap: () => widget.onChanged(i)),
+            ),
+          ],
+        ]),
+      );
 }
 
 /// One glass chip that toggles on its own (a section shown or hidden), drawn like a hero pill; null [onTap] = busy.
@@ -81,26 +111,28 @@ class _HeroPill extends StatelessWidget {
       label: n > 0 ? '${item.label}, $n' : item.label,
       excludeSemantics: true,
       child: AppJelly(
-        child: AnimatedContainer(
-          duration: AppMotion.of(context).base,
-          curve: AppMotion.curve,
-          decoration: BoxDecoration(
-            color: selected ? c.cardBg : c.heroGlass,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
             borderRadius: radius,
-            border: Border.all(color: selected ? c.cardBg : c.heroGlassBorder, width: AppBorder.hairline),
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: radius,
-              onTap: onTap,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: AppTouch.min),
+            onTap: onTap,
+            // 48 to touch, 40 to see (`.hero-tabs button`)
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+              child: AnimatedContainer(
+                duration: AppMotion.of(context).base,
+                curve: AppMotion.curve,
+                constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
+                decoration: BoxDecoration(
+                  color: selected ? c.cardBg : c.heroGlass,
+                  borderRadius: radius,
+                  border: Border.all(color: selected ? c.cardBg : c.heroGlassBorder, width: AppBorder.hairline),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (item.icon != null) ...[
-                      Icon(item.icon, size: AppIconSize.md, color: ink),
+                      kitIcon(item.icon!, size: AppIconSize.md, color: ink),
                       const SizedBox(width: AppSpace.xs),
                     ],
                     Text(item.label,
@@ -114,7 +146,7 @@ class _HeroPill extends StatelessWidget {
                         height: AppSpace.lg,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(color: c.danger, borderRadius: radius),
-                        child: Text('$n',
+                        child: Text(appNumber(n),
                             style: AppType.overline(context).copyWith(color: appInkOnFill(context, c.danger))),
                       ),
                     ],
@@ -132,7 +164,10 @@ class _HeroPill extends StatelessWidget {
 /// The hero's figures (up to four glass tiles): one row from 560 px or for three, else two rows of two (a phone keeps the
 /// labels whole).
 class T2bHeroFigures extends StatelessWidget {
-  const T2bHeroFigures({super.key, required this.stats});
+  const T2bHeroFigures({super.key, required this.stats, this.columns});
+
+  /// Wide: the row's columns (default one per figure); more than [stats] leaves the end free.
+  final int? columns;
 
   final List<AppHeroStat> stats;
 
@@ -144,7 +179,14 @@ class T2bHeroFigures extends StatelessWidget {
         Widget row(List<AppHeroStat> s) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (var i = 0; i < s.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.xs), Expanded(child: s[i])],
             ]);
-        if (box.maxWidth >= _wideFrom) return row(stats);
+        if (box.maxWidth >= _wideFrom) {
+          final free = (columns ?? 0) - stats.length;
+          if (free <= 0) return row(stats);
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final s in stats) ...[Expanded(child: s), const SizedBox(width: AppSpace.xs)],
+            Spacer(flex: free),
+          ]);
+        }
         if (box.maxWidth >= _oneRowFrom) {
           // a phone: four small glass tiles in one row, the label free to take two lines (the reference)
           return IntrinsicHeight(
@@ -187,7 +229,7 @@ class _SmallFigure extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(value, maxLines: 1, style: AppType.statFigure(context, wide: false).copyWith(color: c.onHero)),
+            child: Text(appDigits(value), maxLines: 1, style: AppType.statFigure(context, wide: false).copyWith(color: c.onHero)),
           ),
           const SizedBox(height: AppSpace.xxs),
           Text(label,
@@ -235,7 +277,7 @@ class T2bHeroButton extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (icon != null) ...[
-                    Icon(icon, size: AppIconSize.md, color: c.onHero),
+                    kitIcon(icon!, size: AppIconSize.md, color: c.onHero),
                     const SizedBox(width: AppSpace.xs),
                   ],
                   Flexible(
@@ -252,4 +294,65 @@ class T2bHeroButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A dashed drop zone (Tea2 `.dropz`): the icon, what to do, the accepted files.
+class T2bDropZone extends StatelessWidget {
+  const T2bDropZone({super.key, required this.icon, required this.label, required this.onTap, this.line});
+
+  final IconData icon;
+  final String label;
+  final String? line;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      child: CustomPaint(
+        foregroundPainter: _DashEdge(c.textLight.withValues(alpha: .6)),
+        child: Material(
+          color: c.kit.well,
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.md),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                kitIcon(icon, size: AppIconSize.md, color: c.textDark),
+                const SizedBox(height: AppSpace.xxs),
+                Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                if (line != null) Text(line!, textAlign: TextAlign.center, style: AppType.meta(context)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashEdge extends CustomPainter {
+  _DashEdge(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.strong;
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(AppRadius.tile)));
+    for (final m in path.computeMetrics()) {
+      for (double at = 0; at < m.length; at += AppSpace.xs + AppSpace.xxs) {
+        canvas.drawPath(m.extractPath(at, at + AppSpace.xs), pen);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashEdge old) => old.color != color;
 }

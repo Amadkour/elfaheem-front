@@ -37,8 +37,8 @@ const double kNotebookBoardUnit = 1e6;
 /// The width of the legacy canvas (`s`) the first page is drawn into for older apps.
 const double kNotebookLegacyWidth = 800;
 
-/// A new notebook page: portrait, ruled.
-const BoardFormat kNotebookBoardFormat = BoardFormat.portrait;
+/// A new notebook page: continuous (owner 2026-12-07: the default in both apps), ruled. Saved pages keep their own `fm`.
+const BoardFormat kNotebookBoardFormat = BoardFormat.continuous;
 const BoardBackground kNotebookBoardBackground = BoardBackground.lined;
 
 /// The id of a new board's first page.

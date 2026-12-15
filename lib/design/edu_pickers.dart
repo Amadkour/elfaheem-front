@@ -3,7 +3,8 @@
 // fake data and degrade to a short muted note when the catalog is empty.
 //   EduStageGradePicker  stage chips, then the grade chips of that stage (+ the track chips when a grade has tracks)
 //   EduAreaPicker        one tile that opens a searchable sheet: level 1 (governorate) then level 2 (city), with an
-//                        optional street-address field under it
+//                        optional street-address field under it and, with `onPlace`, a button in that field that
+//                        chooses the address on a map (drawn only while `MapsConfig.available`)
 //   EduCountryPicker     the country dropdown (AppDropdown)
 library;
 
@@ -12,6 +13,10 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/map_picker/app_map_picker.dart';
+import 'package:flutter_education_app/design/map_picker/maps_config.dart';
+
+export 'package:flutter_education_app/design/map_picker/app_place.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
@@ -136,7 +141,6 @@ class EduCountryPicker extends StatelessWidget {
         AppFieldLabel(label ?? _t('الدولة', 'Country')),
         AppDropdown<String>(
           value: countries.containsKey(value) ? value : null,
-          decoration: InputDecoration(labelText: label ?? _t('الدولة', 'Country')),
           items: [for (final e in countries.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
           onChanged: (v) {
             if (v != null) onChanged(v);
@@ -161,8 +165,12 @@ class EduAreaPicker extends StatelessWidget {
     this.level2,
     this.labels = const EduGeoLabels(),
     this.address,
+    this.onPlace,
+    this.place,
+    this.country,
     this.label,
     this.required = false,
+    this.split = false,
   });
 
   final EduAreaLoader loadAreas;
@@ -170,67 +178,103 @@ class EduAreaPicker extends StatelessWidget {
   final EduGeoLabels labels;
   final void Function(EduArea level1, EduArea? level2) onChanged;
   final TextEditingController? address;
+
+  /// The person confirmed a point on the map ([address] already holds its text). Null = no map button.
+  final ValueChanged<AppPlace>? onPlace;
+
+  /// The point saved before: the map opens on it.
+  final AppPlace? place;
+
+  /// ISO code of the chosen country, to find the area's name on the map.
+  final String? country;
   final String? label;
   final bool required;
 
-  Future<void> _open(BuildContext context) async {
+  /// Two fields, level 1 and level 2 (Tea1Wizard audience): side by side from [twoUp], stacked below it. The first goes
+  /// through both lists, the second opens the list of the chosen level-1 area. [label] is not drawn.
+  final bool split;
+
+  /// The narrowest box that takes the two fields side by side.
+  static const double twoUp = 480;
+
+  Future<void> _open(BuildContext context, {EduArea? parent}) async {
     final r = await showAppSheet<(EduArea, EduArea?)>(
       context,
-      (_) => _EduAreaSheet(loadAreas: loadAreas, labels: labels, selectedId: (level2 ?? level1)?.id),
+      (_) => _EduAreaSheet(loadAreas: loadAreas, labels: labels, parent: parent, selectedId: (level2 ?? level1)?.id),
     );
     if (r != null) onChanged(r.$1, r.$2);
   }
 
+  String? get _areaName =>
+      level1 == null ? null : [if (level2 != null) level2!.name, level1!.name].join(_t('، ', ', '));
+
+  Future<void> _openMap(BuildContext context) async {
+    final r = await showAppMapPicker(context,
+        initial: place, areaName: _areaName, country: country, typed: address!.text);
+    if (r == null || !context.mounted) return; // closed, or the form is gone (its controller may be disposed)
+    address!.text = r.address;
+    onPlace!(r);
+  }
+
+  Widget _mapButton(BuildContext context) => IconButton(
+        key: const ValueKey('edu.area.map'),
+        tooltip: _t('اختر من الخريطة', 'Choose on the map'),
+        constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+        onPressed: () => _openMap(context),
+        icon: Icon(Icons.map_outlined, size: AppIconSize.md, color: context.colors.primary),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = level1 == null ? null : [if (level2 != null) level2!.name, level1!.name].join(_t('، ', ', '));
     final title = label ?? '${labels.level1} / ${labels.level2}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppFieldLabel(title, required: required),
-        Semantics(
-          button: true,
-          label: '$title ${text ?? ''}',
-          child: ExcludeSemantics(
-            child: Material(
-              color: c.inputBg,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.control),
-                  side: BorderSide(color: c.fieldEdge, width: AppBorder.hairline)),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(AppRadius.control),
-                onTap: () => _open(context),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: AppTouch.min),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-                    child: Row(
-                      children: [
-                        Icon(Icons.location_on_outlined, size: AppIconSize.md, color: c.textLight),
-                        const SizedBox(width: AppSpace.sm),
-                        Expanded(
-                          child: Text(text ?? _t('اختر المنطقة', 'Choose an area'),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppType.row(context).copyWith(color: text == null ? c.textLight : c.textDark)),
-                        ),
-                        Icon(Icons.expand_more, size: AppIconSize.md, color: c.textLight),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+        if (split)
+          LayoutBuilder(builder: (context, box) {
+            final one = _EduAreaField(
+              key: const ValueKey('edu.area.level1'),
+              title: labels.level1,
+              text: level1?.name,
+              hint: _t('اختر', 'Choose'),
+              required: required,
+              onTap: () => _open(context),
+            );
+            final two = _EduAreaField(
+              key: const ValueKey('edu.area.level2'),
+              title: labels.level2,
+              text: level2?.name,
+              hint: _t('اختر', 'Choose'),
+              onTap: () => _open(context, parent: level1),
+            );
+            if (box.maxWidth < twoUp) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [one, const SizedBox(height: AppSpace.sm), two]);
+            }
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: one),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(child: two),
+            ]);
+          })
+        else
+          _EduAreaField(
+            title: title,
+            text: _areaName,
+            hint: _t('اختر المنطقة', 'Choose an area'),
+            icon: Icons.location_on_outlined,
+            required: required,
+            onTap: () => _open(context),
           ),
-        ),
         if (address != null) ...[
           const SizedBox(height: AppSpace.md),
-          AppField(
-            controller: address!,
-            label: _t('العنوان بالتفصيل (اختياري)', 'Street address (optional)'),
-            icon: Icons.signpost_outlined,
+          ListenableBuilder(
+            listenable: Listenable.merge([MapsConfig.instance, AppConfig.disableListVersion]),
+            builder: (context, _) => AppField(
+              controller: address!,
+              label: _t('العنوان بالتفصيل (اختياري)', 'Street address (optional)'),
+              icon: Icons.signpost_outlined,
+              suffix: onPlace != null && MapsConfig.instance.available ? _mapButton(context) : null,
+            ),
           ),
         ],
       ],
@@ -238,8 +282,74 @@ class EduAreaPicker extends StatelessWidget {
   }
 }
 
+/// A label and the well that opens the area sheet.
+class _EduAreaField extends StatelessWidget {
+  const _EduAreaField({
+    super.key,
+    required this.title,
+    required this.text,
+    required this.hint,
+    required this.onTap,
+    this.icon,
+    this.required = false,
+  });
+
+  final String title, hint;
+  final String? text;
+  final IconData? icon;
+  final bool required;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      AppFieldLabel(title, required: required),
+      Semantics(
+        button: true,
+        label: '$title ${text ?? ''}',
+        onTap: onTap,
+        child: ExcludeSemantics(
+          child: Material(
+            color: c.cardBg,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                side: BorderSide(color: appFieldEdge(context), width: AppBorder.strong)),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppTouch.min),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+                  child: Row(children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: AppIconSize.md, color: c.textLight),
+                      const SizedBox(width: AppSpace.sm),
+                    ],
+                    Expanded(
+                      child: Text(text ?? hint,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.row(context).copyWith(color: text == null ? c.textLight : c.textDark)),
+                    ),
+                    Icon(Icons.expand_more, size: AppIconSize.md, color: c.textLight),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
 class _EduAreaSheet extends StatefulWidget {
-  const _EduAreaSheet({required this.loadAreas, required this.labels, this.selectedId});
+  const _EduAreaSheet({required this.loadAreas, required this.labels, this.selectedId, this.parent});
+
+  /// Opens on this level-1 area's own list.
+  final EduArea? parent;
   final EduAreaLoader loadAreas;
   final EduGeoLabels labels;
   final int? selectedId;
@@ -256,7 +366,7 @@ class _EduAreaSheetState extends State<_EduAreaSheet> {
   @override
   void initState() {
     super.initState();
-    _load(null);
+    _load(widget.parent);
   }
 
   Future<void> _load(EduArea? parent) async {

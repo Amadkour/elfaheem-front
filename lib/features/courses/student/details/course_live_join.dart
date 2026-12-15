@@ -54,6 +54,7 @@ Future<void> openCourseLiveRoom(
   required int courseId,
   String? sessionName,
   String? hostName,
+  String? classLine,
 }) async {
   final auth = context.read<MyAuthProvider>();
   final api = ApiClient();
@@ -68,6 +69,7 @@ Future<void> openCourseLiveRoom(
         userName: auth.currentUser?.name ?? '--',
         sessionName: sessionName,
         hostName: hostName,
+        classLine: classLine,
         apiClient: api,
         onStart: () => joinCourseLiveAsStudent(api, sessionId),
         onEnd: () async {},

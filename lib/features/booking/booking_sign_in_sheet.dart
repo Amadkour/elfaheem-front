@@ -57,10 +57,17 @@ class BkSignInSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppIconBox(icon: Icons.person_outline_rounded, tone: warm, size: AppDashSize.disc),
-          ),
+          // the reference: the icon box at the start, the close button at the end
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            AppIconBox(icon: Icons.person_outline_rounded, tone: warm, size: AppDashSize.disc),
+            const Spacer(),
+            AppIconButton(
+              icon: Icons.close_rounded,
+              tooltip: 'close'.tr,
+              variant: AppIconButtonVariant.tonal,
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+          ]),
           const SizedBox(height: AppSpace.md),
           Semantics(header: true, child: Text('bk_signin_title'.tr, style: AppType.headline(context))),
           const SizedBox(height: AppSpace.xs),

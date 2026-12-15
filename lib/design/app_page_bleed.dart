@@ -13,6 +13,8 @@
 //
 //   AppPageBleedRoom(cardWidth: w, child: Align(…card…))     BasePage, wide card pages only
 //   appBleedCarve(context, depth:, join:, rtl:, child:)      AppCarvedHead: null when there is no room to bleed into
+//   appBleedGradient(context, gradient:, child:)             AppHeroSurface under a gradient kit (v11): one gradient
+//                                                            laid over the whole room, the head and its gutters
 library;
 
 import 'dart:math' as math;
@@ -70,6 +72,48 @@ Widget? appBleedCarve(
     scrolls: scrolls,
     child: child,
   );
+}
+
+/// A gradient kit's full-bleed hero (v11): [gradient] is laid over the whole room, so the hero, the gutters beside it and
+/// the bar above read as one block. Outside a card room it covers the hero alone.
+Widget appBleedGradient(BuildContext context, {required Gradient gradient, required Widget child}) {
+  final room = context.dependOnInheritedWidgetOfExactType<_BleedScope>()?.room;
+  final painted = CustomPaint(painter: _RoomGradientPainter(gradient, room), child: child);
+  if (room == null) return painted;
+  final scrolls = <ScrollPosition>[];
+  for (var s = Scrollable.maybeOf(context); s != null; s = Scrollable.maybeOf(s.context)) {
+    scrolls.add(s.position);
+  }
+  return _BleedCarve(
+    room: room,
+    field: null,
+    gradient: gradient,
+    depth: 0,
+    join: 0,
+    rtl: Directionality.of(context) == TextDirection.rtl,
+    scrolls: scrolls,
+    child: painted,
+  );
+}
+
+class _RoomGradientPainter extends CustomPainter {
+  _RoomGradientPainter(this.gradient, this.room);
+
+  final Gradient gradient;
+  final _BleedRoom? room;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = room?.box;
+    var area = Offset.zero & size;
+    if (box != null && box.hasSize && (box.card.width - size.width).abs() <= 1) {
+      area = Rect.fromLTWH(-box.card.left, 0, box.size.width, size.height);
+    }
+    canvas.drawRect(Offset.zero & size, Paint()..shader = gradient.createShader(area));
+  }
+
+  @override
+  bool shouldRepaint(_RoomGradientPainter old) => old.gradient != gradient || old.room != room;
 }
 
 /// The room's registry: its render box and the heads laid out in it.
@@ -163,17 +207,24 @@ class _BleedCarve extends SingleChildRenderObjectWidget {
     required this.join,
     required this.rtl,
     required this.scrolls,
+    this.gradient,
     super.child,
   });
 
   final _BleedRoom room;
-  final GlobalKey field;
+
+  /// The window's field; null with a [gradient].
+  final GlobalKey? field;
+
+  /// The hero's own gradient ([appBleedGradient]): no carved edge, no field.
+  final Gradient? gradient;
   final double depth, join;
   final bool rtl;
   final List<ScrollPosition> scrolls;
 
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderBleedCarve(room, field, context)
+    ..gradient = gradient
     ..depth = depth
     ..join = join
     ..rtl = rtl
@@ -184,6 +235,7 @@ class _BleedCarve extends SingleChildRenderObjectWidget {
     ..room = room
     ..field = field
     ..host = context
+    ..gradient = gradient
     ..depth = depth
     ..join = join
     ..rtl = rtl
@@ -196,8 +248,11 @@ typedef _Spot = ({Rect head, double top, double bottom});
 class _RenderBleedCarve extends RenderProxyBox {
   _RenderBleedCarve(this._room, this.field, this.host);
 
-  GlobalKey field;
+  GlobalKey? field;
   BuildContext host;
+
+  Gradient? _gradient;
+  set gradient(Gradient? v) => _set(_gradient != v, () => _gradient = v);
 
   _BleedRoom _room;
   set room(_BleedRoom v) {
@@ -313,6 +368,7 @@ class _RenderBleedCarve extends RenderProxyBox {
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (_gradient != null) return super.hitTest(result, position: position);
     if (!(Offset.zero & size).contains(position) || !_clip().contains(position)) return false;
     return super.hitTest(result, position: position);
   }
@@ -321,8 +377,9 @@ class _RenderBleedCarve extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    if (child == null) {
+    if (child == null || _gradient != null) {
       _layer.layer = null;
+      super.paint(context, offset);
       return;
     }
     _layer.layer = context.pushClipPath(needsCompositing, offset, Offset.zero & size, _clip(), super.paint,
@@ -343,9 +400,16 @@ class _RenderBleedCarve extends RenderProxyBox {
     final r = spot.head;
     final band = Rect.fromLTRB(0, math.max(r.top, spot.top), box.size.width, math.min(r.bottom, spot.bottom));
     if (band.isEmpty || band.height <= 0) return;
+    final g = _gradient;
+    if (g != null) {
+      final paint = Paint()..shader = g.createShader(Rect.fromLTWH(0, r.top, box.size.width, r.height).shift(offset));
+      canvas.drawRect(Rect.fromLTRB(0, band.top, r.left + 1, band.bottom).shift(offset), paint);
+      canvas.drawRect(Rect.fromLTRB(r.right - 1, band.top, box.size.width, band.bottom).shift(offset), paint);
+      return;
+    }
     // the field's window, in the room (as AppFieldPaint works it out)
     var area = Offset.zero & box.size;
-    final origin = field.currentContext?.findRenderObject();
+    final origin = field?.currentContext?.findRenderObject();
     if (origin is RenderBox && origin.hasSize) {
       try {
         final at = box.localToGlobal(Offset.zero, ancestor: origin);

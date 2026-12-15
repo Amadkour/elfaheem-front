@@ -49,6 +49,7 @@ import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
 import 'package:flutter_education_app/core/offline/sync/outbox.dart';
 import 'package:flutter_education_app/core/offline/sync/sync_engine.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
@@ -64,6 +65,7 @@ import 'package:flutter_education_app/features/games/learner/result_sheet.dart';
 import 'package:flutter_education_app/features/games/templates/constellation/constellation.dart';
 import 'package:flutter_education_app/features/games/templates/ghost_duel/duel_scene.dart';
 import 'package:flutter_education_app/features/games/templates/register_all.dart';
+import 'package:flutter_education_app/features/games/templates/rocket_shooter/rocket_shooter.dart' show shooterGunEarned;
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/games/engines/game_engine.dart';
 import 'package:flutter_education_app/features/games/game_leaderboard.dart';
@@ -73,6 +75,7 @@ import 'package:flutter_education_app/features/games/shell/game_round.dart';
 import 'package:flutter_education_app/features/games/shell/game_shell.dart';
 import 'package:flutter_education_app/features/games/learner/challenges.dart' show challengeAFriend, gamesChallengesOff;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
+import 'package:flutter_education_app/features/hubs/games_hub.dart' show GameHubSkill, gamesAdaptiveOff;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/engagement/next_lesson_card.dart' show GameNextLessonCard; // V5 E4a
@@ -94,7 +97,7 @@ abstract final class GamesBus {
   }
 }
 
-/// A Games v4 play: the v3 fields plus `draw_id`, `picked` (an offline round) and `calm`; the answer also carries the
+/// A Games v4 play: the v3 fields plus `draw_id`, `picked` (an offline or a ladder round), `shown_ids` and `calm`; the answer also carries the
 /// coins and the unlocked levels.
 class V4PlaySubmission extends GamePlaySubmission {
   V4PlaySubmission({
@@ -109,8 +112,40 @@ class V4PlaySubmission extends GamePlaySubmission {
     this.calm,
     this.ghostPlayId,
     this.fromPool = false,
+    this.shownIds,
+    int? shownMax,
     GamesV4Api? v4,
-  }) : _v4 = v4 ?? GamesV4Api();
+  })  : shownMax = shownMax ?? maxScore,
+        _v4 = v4 ?? GamesV4Api();
+
+  /// The play of a finished round as the server grades it (../back docs/hubs/api_games.md §4): [session]'s deck knows
+  /// what was served, what was shown and the whole total. [picked]: the positions of an offline pool round.
+  factory V4PlaySubmission.of(GameSession session,
+      {required int gameId, int? durationS, List<int>? picked, int? ghostPlayId, bool fromPool = false, GamesV4Api? v4}) {
+    final deck = session.deck;
+    return V4PlaySubmission(
+      gameId: gameId,
+      score: session.score,
+      maxScore: deck.wholeMax,
+      shownMax: deck.max,
+      durationS: durationS,
+      roundId: fromPool ? null : session.roundId,
+      trace: [for (final e in deck.sent(session.trace)) Map<String, Object>.from(e)],
+      drawId: session.drawId,
+      picked: picked ?? deck.picked,
+      shownIds: deck.shownIds,
+      calm: session.calm ? true : null,
+      ghostPlayId: session.templateKey == 'ghost_duel' ? ghostPlayId : null,
+      fromPool: fromPool,
+      v4: v4,
+    );
+  }
+
+  /// Every item that was on screen, answered or not.
+  final List<int>? shownIds;
+
+  /// The total to show until the server's own came: without the questions the learner hid.
+  final int shownMax;
 
   /// An offline round (from the cached pool): it waits in the outbox; a live draw is posted straight to the plays
   /// route, which knows `draw_id`.
@@ -139,6 +174,7 @@ class V4PlaySubmission extends GamePlaySubmission {
         'picked': ?picked,
         'calm': ?calm,
         'ghost_play_id': ?ghostPlayId,
+        'shown_ids': ?shownIds,
       };
 
   @override
@@ -162,7 +198,8 @@ class V4PlaySubmission extends GamePlaySubmission {
           drawId: drawId,
           picked: picked,
           calm: calm,
-          ghostPlayId: ghostPlayId);
+          ghostPlayId: ghostPlayId,
+          shownIds: shownIds);
       v4Result = r;
       error = null;
       return result = r.play;
@@ -205,6 +242,9 @@ class _GamePlayPageState extends State<GamePlayPage> {
   /// from the loaded game, never frozen from the stub a URL opens with (engine '').
   bool get _isV4 => _registered(_game.engine);
   GameSession? _session;
+
+  /// The session that finished: a template may play the round on its own one (quiz_rush), which knows the answers.
+  GameSession? _played;
   int? _ghostPlayId;
   List<int>? _picked, _itemIds;
   bool _fromPool = false;
@@ -288,7 +328,7 @@ class _GamePlayPageState extends State<GamePlayPage> {
   /// Opens a level: a draw online; when the network is gone, a round from the cached pool.
   Future<void> _startV4() async {
     _session?.dispose();
-    _session = null;
+    _session = _played = null;
     _picked = _itemIds = null;
     _ghostPlayId = null;
     _fromPool = false;
@@ -303,7 +343,10 @@ class _GamePlayPageState extends State<GamePlayPage> {
         : null;
     Map<String, dynamic>? draw;
     try {
-      draw = (await _v4.draw(_game.id, mode: widget.review ? 'review' : null, challenge: widget.challenge)).raw;
+      draw = (await _v4.draw(_game.id, mode: widget.review ? 'review' : null, challenge: widget.challenge,
+              // the ladder: never on a challenge (one round for everyone) or a review
+              ladder: widget.review || widget.challenge != null || gamesAdaptiveOff() ? null : true))
+          .raw;
     } catch (e) {
       // a challenge draw never falls back to the pool: the pool has no challenge seed (Retry draws again)
       if (gamesDefiniteAnswer(e) || widget.challenge != null) {
@@ -363,7 +406,7 @@ class _GamePlayPageState extends State<GamePlayPage> {
       ..reset()
       ..start();
     session.start();
-    _playMusic(session);
+    playGameMusic(session);
     if (!_fromPool) _keepPoolFresh(session.reciter?['key'] as String?);
   }
 
@@ -470,33 +513,12 @@ class _GamePlayPageState extends State<GamePlayPage> {
     );
   }
 
-  /// Kids or calm music; none for sacred content or when the level turns it off.
-  void _playMusic(GameSession s) {
-    final a = GameAudio.instance;
-    if (s.sacred || !s.settings.music) {
-      a.stopMusic();
-      return;
-    }
-    a.playMusic(s.calm || s.settings.theme == 'adult' ? GameMusic.calm : GameMusic.kids);
-  }
-
   void _v4Finished(GameSession s) {
     _clock.stop();
     GameAudio.instance.stopMusic();
-    final sub = V4PlaySubmission(
-      gameId: _game.id,
-      score: s.score,
-      maxScore: s.maxScore,
-      durationS: _clock.elapsed.inSeconds,
-      roundId: _fromPool ? null : s.roundId,
-      trace: [for (final e in s.trace) Map<String, Object>.from(e)],
-      drawId: s.drawId,
-      picked: _picked,
-      calm: s.calm ? true : null,
-      ghostPlayId: s.templateKey == 'ghost_duel' ? _ghostPlayId : null,
-      fromPool: _fromPool,
-      v4: _v4,
-    );
+    _played = s;
+    final sub = V4PlaySubmission.of(s,
+        gameId: _game.id, durationS: _clock.elapsed.inSeconds, picked: _picked, ghostPlayId: _ghostPlayId, fromPool: _fromPool, v4: _v4);
     if (mounted) setState(() => _sub = sub);
     // the finish sound is the session shell's (GameFxKind.finish), which keeps a calm / sacred round quiet
     if (_fromPool) {
@@ -663,11 +685,29 @@ class _GamePlayPageState extends State<GamePlayPage> {
     );
   }
 
+  /// The level this play unlocked (the server's `unlocked` ids, first one), when there is one; never on a review or a
+  /// challenge round.
+  int? _nextLevelId(GamePlaySubmission? sub) {
+    if (widget.review || widget.challenge != null || sub is! V4PlaySubmission) return null;
+    final ids = sub.v4Result?.unlocked ?? const <int>[];
+    return ids.isEmpty ? null : ids.first;
+  }
+
+  void _playNext(int id) => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+        builder: (_) => GamePlayPage(
+          game: GameSummary(id: id, key: '', engine: '', titleAr: _game.titleAr, titleEn: _game.titleEn, theme: _game.theme),
+          api: widget.api,
+          v4: widget.v4,
+          cache: widget.cache,
+          userId: widget.userId,
+        ),
+      ));
+
   void _openBoard() => showAppSheet<void>(
         context,
         (ctx) => AppSheetContent(
-          title: t('لوحة المتصدرين', 'Leaderboard'),
-          children: [GameLeaderboardSection(gameId: _game.id, api: _api, refresh: _saved)],
+          title: gt('s9_board_title'),
+          children: [GameLeaderboardSection(gameId: _game.id, api: _api, refresh: _saved, showTitle: false)],
         ),
       );
 
@@ -678,6 +718,7 @@ class _GamePlayPageState extends State<GamePlayPage> {
     final kept = sub != null && sub.queued && !sub.done;
     final board = !GuestState.active && !gamesLeaderboardOff();
     return SdArea(area: AppArea.games, child: BasePage(
+      useWebCard: !(_isV4 && _session != null),
       appBar: ScreenAppBar(
         title: _game.title,
         compact: true,
@@ -711,20 +752,36 @@ class _GamePlayPageState extends State<GamePlayPage> {
           onFinished: _finished,
           onTrace: (t) => _trace = t,
           v4Session: _isV4 ? _session : null,
+          missed: sub is V4PlaySubmission ? gameMissedOf(_played ?? _session, leftOut: sub.v4Result?.excludedIds ?? const []) : const [],
+          levelUp: switch (sub) { V4PlaySubmission(v4Result: final r?) => gameLevelUpText(r.skill), _ => null },
           profile: _profile,
           unreadable: _unreadable,
           extras: switch (sub) {
-            V4PlaySubmission(v4Result: final r?) => GameResultExtras(
-                coinsAwarded: r.coinsAwarded, coins: r.coins, unlocked: r.unlocked.length, duel: _duelCard(sub, r.duel)),
+            // the coins and the unlocked levels are the result card's own tiles now; the duel's moment stays under it
+            V4PlaySubmission(v4Result: final r?) when _duelCard(sub, r.duel) != null =>
+              GameResultExtras(coinsAwarded: 0, duel: _duelCard(sub, r.duel)),
             V4PlaySubmission() when _duelCard(sub, null) != null => GameResultExtras(coinsAwarded: 0, duel: _duelCard(sub, null)),
             _ => null,
           },
+          coinsAwarded: switch (sub) { V4PlaySubmission(v4Result: final r?) => r.coinsAwarded, _ => 0 },
+          unlockedLevels: switch (sub) { V4PlaySubmission(v4Result: final r?) => r.unlocked.length, _ => 0 },
+          // Hubs U1: a gun the server says is kept from now on
+          upgrade: switch (sub) {
+            V4PlaySubmission(v4Result: final r?) =>
+              shooterGunEarned([for (final u in r.upgradesUnlocked) (template: u.template, key: u.key, level: u.level)]),
+            _ => null,
+          },
+          onBoard: board && sub != null ? _openBoard : null,
+          onNext: _nextLevelId(sub) == null ? null : () => _playNext(_nextLevelId(sub)!),
+          onChallenge: _isV4 && !GuestState.active && !widget.review && widget.challenge == null && !gamesChallengesOff() && sub != null
+              ? () => challengeAFriend(context, _game.id, api: _v4)
+              : null,
           rankToday: sub?.result?.ranked == true ? sub?.result?.rankToday : null,
           finished: sub == null
               ? null
               : (
                   score: sub.result?.score ?? sub.score,
-                  max: sub.result?.maxScore ?? sub.maxScore,
+                  max: sub.result?.maxScore ?? (sub is V4PlaySubmission ? sub.shownMax : sub.maxScore),
                   stars: sub.result?.stars,
                   badges: sub.result?.newBadges ?? const [],
                   points: sub.result?.pointsAwarded ?? 0,
@@ -739,7 +796,6 @@ class _GamePlayPageState extends State<GamePlayPage> {
           onReplay: waiting ? null : _replay,
           onDone: () => Navigator.of(context).maybePop(),
           onRestart: _isV4 ? _restart : null,
-          leaderboard: board && sub != null ? GameLeaderboardSection(gameId: _game.id, api: _api, refresh: _saved) : null,
         ),
       ),
     ));
@@ -777,7 +833,28 @@ class GamePlayView extends StatelessWidget {
     this.extras,
     this.nextLesson,
     this.onRestart,
+    this.onBoard,
+    this.onChallenge,
+    this.onNext,
+    this.coinsAwarded = 0,
+    this.unlockedLevels = 0,
+    this.upgrade,
+    this.levelUp,
+    this.missed = const [],
   });
+
+  /// The learner's level went up, and the questions that lost points (a v4 round).
+  final String? levelUp;
+  final List<GameMissed> missed;
+
+  /// Something the play earned for good (the shooter's gun): a line in the result card.
+  final GameEarned? upgrade;
+
+  /// The result card's links: the leaderboard sheet and "challenge a friend" (null = no link).
+  final VoidCallback? onBoard, onChallenge, onNext;
+
+  /// What this play earned beyond points: coins and the levels it unlocked (the result card's tiles and badge row).
+  final int coinsAwarded, unlockedLevels;
 
   /// Drawn under the result, after [extras] (the page passes the next-lesson card to a student; null = nothing).
   final Widget? nextLesson;
@@ -840,43 +917,61 @@ class GamePlayView extends StatelessWidget {
       );
     } else if (finished != null) {
       final f = finished!;
-      body = Column(key: const ValueKey('games.result'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        GameFinishView(
-          score: f.score,
-          max: f.max,
-          stars: f.stars,
-          theme: game.theme,
-          badges: [for (final b in f.badges) (icon: b.iconData, label: b.name)],
-          points: f.points,
-          saving: saving,
-          saveError: saveError,
-          onRetrySave: onRetrySave,
-          note: guest
-              ? t('سجّل الدخول لتحفظ نجومك وشاراتك.', 'Sign in to keep your stars and badges.')
-              : kept
-                  ? keptOnDeviceText()
-                  : null,
-          onReplay: onReplay,
-          onDone: onDone,
-          rankToday: rankToday,
-        ),
-        ?extras,
-        ?nextLesson,
-        if (leaderboard != null) ...[const SizedBox(height: AppSpace.lg), leaderboard!],
-      ]);
+      // v11 S9: the result stands on the game's painted scene (Stu2Games result): the card, then what the page adds
+      return GameSceneBackdrop(
+        theme: gameSceneTheme(game.theme, dark: Theme.of(context).brightness == Brightness.dark),
+        child: SizedBox.expand(child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            key: const ValueKey('games.result'),
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xxl + AppSpace.md, AppSpace.md, AppSpace.xl),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight - (AppSpace.xxl + AppSpace.md + AppSpace.xl)),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            GameFinishView(
+              score: f.score,
+              max: f.max,
+              stars: f.stars,
+              theme: game.theme,
+              gameTitle: game.title,
+              badges: [for (final b in f.badges) (icon: b.iconData, label: b.name)],
+              points: f.points,
+              coins: coinsAwarded,
+              unlocked: unlockedLevels,
+              upgrade: upgrade,
+              levelUp: levelUp,
+              missed: missed,
+              saving: saving,
+              saveError: saveError,
+              onRetrySave: onRetrySave,
+              guest: guest,
+              note: kept ? keptOnDeviceText() : null,
+              onReplay: onReplay,
+              onDone: onDone,
+              onBoard: onBoard,
+              onChallenge: onChallenge,
+              onNext: onNext,
+              rankToday: rankToday,
+              onSignIn: guest ? () => Navigator.of(context).pushNamed('/login') : null,
+            ),
+            if (extras != null) ...[const SizedBox(height: AppSpace.md), Center(child: AppWidthBox(width: AppWidth.form, child: extras!))],
+            if (nextLesson != null) ...[const SizedBox(height: AppSpace.md), Center(child: AppWidthBox(width: AppWidth.form, child: nextLesson!))],
+            if (leaderboard != null) ...[const SizedBox(height: AppSpace.lg), Center(child: AppWidthBox(width: AppWidth.form, child: leaderboard!))],
+              ]),
+            ),
+          ),
+        )),
+      );
     } else if (v4Session != null && kGameTemplates[game.engine] != null) {
       // a template fills the space it is given (a Flame stage, a board): bounded height, never inside a ListView
-      return AppWidthBox(
-        width: AppWidth.content,
-        child: GameGuard(
-          key: ValueKey('games.v4.$round'),
-          session: v4Session,
-          name: game.engine,
-          onRetry: onRestart,
-          onLeave: onDone,
-          // a Builder: the template's own widget is created (and may throw) under the guard
-          child: Builder(builder: (context) => templateWithProfile(kGameTemplates[game.engine]!, profile).play(v4Session!)),
-        ),
+      // and the whole width: the painted scene runs to both edges, the cards on it keep their own widths
+      return GameGuard(
+        key: ValueKey('games.v4.$round'),
+        session: v4Session,
+        name: game.engine,
+        onRetry: onRestart,
+        onLeave: onDone,
+        // a Builder: the template's own widget is created (and may throw) under the guard
+        child: Builder(builder: (context) => templateWithProfile(kGameTemplates[game.engine]!, profile).play(v4Session!)),
       );
     } else if (v4Session == null && kGameTemplates.containsKey(game.engine)) {
       // a v4 level with no round, not loading and no error: never an endless skeleton, offer to start again
@@ -911,6 +1006,28 @@ bool _registered(String engine) {
   registerGameTemplates();
   return kGameTemplates.containsKey(engine);
 }
+
+/// Kids or calm music for [s]; none for sacred content or when the level turns it off.
+void playGameMusic(GameSession s) {
+  final a = GameAudio.instance;
+  if (s.sacred || !s.settings.music) {
+    a.stopMusic();
+    return;
+  }
+  a.playMusic(s.calm || s.settings.theme == 'adult' ? GameMusic.calm : GameMusic.kids);
+}
+
+/// The result's line when a play raised the learner's level in its hub; null = it did not.
+String? gameLevelUpText(GameHubSkill? skill) =>
+    skill == null || !skill.levelUp || gamesAdaptiveOff() ? null : 'hub_level_up'.tr.replaceAll('{l}', gameLevelName(skill.level));
+
+/// `easy` | `medium` | `hard` | `expert` in words.
+String gameLevelName(String key) => switch (key) {
+      'easy' => 'hub_level_easy'.tr,
+      'hard' => 'hub_level_hard'.tr,
+      'expert' => 'hub_level_expert'.tr,
+      _ => 'hub_level_medium'.tr,
+    };
 
 /// The templates that draw from the learner's games profile: the page asks for `/me/games/profile` with their draw.
 const Set<String> kProfileTemplates = {'constellation'};

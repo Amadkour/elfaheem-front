@@ -7,7 +7,6 @@ library;
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
@@ -43,9 +42,9 @@ class CertExpiryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final on = value != null;
     return AppCard(
+      variant: AppCardVariant.flat,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AppSwitchTile(
           value: on,
@@ -60,7 +59,7 @@ class CertExpiryCard extends StatelessWidget {
             child: TextButton.icon(
               key: const ValueKey('cv.expiry.pick'),
               onPressed: () => _choose(context),
-              style: TextButton.styleFrom(foregroundColor: c.primary, minimumSize: const Size(48, 48)),
+              style: TextButton.styleFrom(foregroundColor: AppAreaScope.of(context).tone.color, minimumSize: const Size(48, 48)),
               icon: const Icon(Icons.event_rounded, size: AppIconSize.md),
               label: Text(AppTime.date(AppTime.fromZone(DateTime(value!.year, value!.month, value!.day, 12)))),
             ),

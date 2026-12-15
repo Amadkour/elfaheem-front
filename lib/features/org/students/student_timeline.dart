@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/design/app_bidi.dart' show bidiIsolate;
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import '../../admin/admin_common.dart' show t;
@@ -396,7 +397,7 @@ class StudentTimelineRow extends StatelessWidget {
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Padding(
                       padding: const EdgeInsets.only(top: AppSpace.xxs),
-                      child: Icon(Icons.undo_rounded, size: AppIconSize.xs, color: c.textMedium),
+                      child: Icon(DirIcons.undo, size: AppIconSize.xs, color: c.textMedium),
                     ),
                     const SizedBox(width: AppSpace.xxs),
                     Expanded(child: Text(undoneLine, maxLines: 3, overflow: TextOverflow.ellipsis, style: meta)),
@@ -427,7 +428,7 @@ class StudentTimelineRow extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           child: AppButton.ghost(
             label: t('تراجع عن هذا التغيير', 'Undo this change'),
-            icon: Icons.undo_rounded,
+            icon: DirIcons.undo,
             size: AppButtonSize.sm,
             onPressed: undoTap,
           ),

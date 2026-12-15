@@ -14,6 +14,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/media_focus.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show AppAlertDialog;
 import 'package:flutter_education_app/core/screen_security.dart';
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
 import 'package:flutter_education_app/features/sessions/video/video_player_screen.dart';
@@ -254,7 +255,7 @@ void main() {
     await open(tester, VideoPlayerScreen(material: _device));
     await frames(tester);
     expect(api.calls.map((c) => c.key), contains('GET /api/v1/devices/status'));
-    final dialog = find.byType(AlertDialog);
+    final dialog = find.byType(AppAlertDialog);
     expect(dialog, findsOneWidget);
     expect(find.byIcon(Icons.phonelink_lock_rounded), findsOneWidget);
     expect(made, isEmpty);

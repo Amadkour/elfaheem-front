@@ -17,6 +17,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show bidiIsolate, ltrIsolate;
+import 'package:flutter_education_app/design/app_icons.dart';
 
 import '../../admin/admin_common.dart' show t;
 import '../org_v3.dart' show OrgCall;
@@ -360,7 +361,7 @@ class TransferCreditCard extends StatelessWidget {
               AppButton.ghost(
                 key: ValueKey('students.credits.reopen.${x.id}'),
                 label: t('أعِد للدراسة', 'Back to pending'),
-                icon: Icons.undo_rounded,
+                icon: DirIcons.undo,
                 size: AppButtonSize.sm,
                 busy: busy,
                 onPressed: busy ? null : () => decide('pending'),

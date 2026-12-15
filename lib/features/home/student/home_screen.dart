@@ -22,12 +22,16 @@
 //                 next course, a slow light sweep (HomeJourneyCard, D-120 / D-309) → the whole path (JourneyPage,
 //                 drawn from the same block); no journey yet + the server's `journey_hint` → "Plan your learning
 //                 path" · Pick your interests (HomeJourneyInvite)
+//     reminder    the daily ayah / hadith (HubReminderCard, hubs U4) from /me/home's `reminder`; none sent = no card
 //     my library  the newest books I own (≤ 8, /me/home's `library`) on a shelf (StoreBookShelf, D-1925) · All my
 //                 library → StoreLibraryPage; empty = the bare shelf + Browse the store; hidden with the store off
 //     inbox       ONE slim entry (InboxEntry: "3 to do · 2 unread · 1 overdue", the actionable count = to-dos +
-//                 unread notifications) → the inbox page on To do; beside Today on a wide window
-//     feeds       ads · organizations · other courses · categories · best teachers (HomeProvider's marketing call,
-//                 never awaited for the first paint; each leaf listens on its own)
+//                 unread notifications) → the inbox page on To do
+//     feeds       ads · categories · best teachers (HomeProvider's marketing call, never awaited for the first paint;
+//                 each leaf listens on its own). The filtered "Other courses" strip moved to the Explore page and the
+//                 "Join your university" entry (OrgHomeEntry, org_member_pages.dart) to the More page (the owner, v11 P5)
+//   v11 P5 (the owner): the body is ONE column at every width; "Needs your attention" and "Today" sit inside the
+//   petrol hero as two glass panels (StudentHeroPanels, home_hero_panels.dart)
 //   Organization: OrgMemberHome of the selected organization (from the same payload's org_overview).
 //
 // Motion: ONE orchestrated entrance — the greeting block leads, the first two blocks under it follow 50 ms apart
@@ -67,21 +71,34 @@ import 'package:flutter_education_app/features/store/store_library.dart' show St
 import 'package:flutter_education_app/features/store/store_shelf.dart';
 import 'package:flutter_education_app/features/messaging/inbox/unified_inbox.dart' show InboxEntry, InboxItem, InboxScreen, inboxEntryCounts, inboxEntryShown;
 import 'package:flutter_education_app/features/courses/roadmap/journey_page.dart';
-import 'package:flutter_education_app/features/courses/roadmap/recommendations.dart' show showInterestsSheet;
+import 'package:flutter_education_app/features/courses/roadmap/recommendations.dart' show RecommendationsPage, showInterestsSheet;
 import 'package:flutter_education_app/features/home/student/home_continue.dart';
 import 'package:flutter_education_app/features/home/student/home_event_rows.dart';
 import 'package:flutter_education_app/features/home/student/home_hero.dart';
+import 'package:flutter_education_app/features/store/manage/store_manage_api.dart' show storeKindLabel;
+import 'package:flutter_education_app/features/store/store_item_page.dart' show StoreItemPage;
+import 'package:flutter_education_app/features/home/student/library_saves.dart' show HomeSavedItem;
+import 'package:flutter_education_app/features/home/student/home_hero_panels.dart';
 import 'package:flutter_education_app/features/home/student/home_sections.dart';
 import 'package:flutter_education_app/features/courses/category/subject_tiles.dart' show SubjectsCard;
 import 'package:flutter_education_app/features/home/student/home_journey.dart';
+import 'package:flutter_education_app/features/home/student/home_market.dart';
+import 'package:flutter_education_app/features/home/student/home_roadmap.dart';
+import 'package:flutter_education_app/features/home/student/library_cabinet_page.dart';
+import 'package:flutter_education_app/features/home/student/schedule/day_card.dart';
+import 'package:flutter_education_app/features/home/student/schedule/day_plan_data.dart';
 import 'package:flutter_education_app/features/games/champions/champions_models.dart' show HomeChampion, championsOff;
 import 'package:flutter_education_app/features/games/champions/champions_page.dart' show HallOfChampionsPage;
 import 'package:flutter_education_app/features/games/champions/winner_sheet.dart' show HomeChampionLine;
 import 'package:flutter_education_app/features/home/home_application_card.dart';
+import 'package:flutter_education_app/features/hubs/reminder_card.dart';
+import 'package:flutter_education_app/features/profile/private/quran_settings_page.dart' show openQuranSettings;
+import 'package:flutter_education_app/features/quran/quran_routes.dart' show openQuranReader;
+import 'package:flutter_education_app/features/quran/reader/quran_place.dart' show QuranPlace;
 import 'package:flutter_education_app/features/home/student/home_live.dart';
 import 'package:flutter_education_app/features/home/student/home_provider.dart';
-import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart' show StudyProfileApi, kStudyProfileFeatureKey;
-import 'package:flutter_education_app/features/profile/study_profile/study_profile_pages.dart' show StudyPromptCard, StudyProfilePage;
+import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart' show kStudyProfileFeatureKey;
+import 'package:flutter_education_app/features/profile/study_profile/study_profile_pages.dart' show StudyProfilePage;
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 import 'package:provider/provider.dart';
 
@@ -94,13 +111,13 @@ import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart';
 import 'package:flutter_education_app/features/courses/category/categories_screen.dart';
 import 'package:flutter_education_app/features/courses/course_access.dart';
-import 'package:flutter_education_app/features/courses/course_filters.dart' show CourseFilterEmpty, CourseFilterScope;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
+import 'package:flutter_education_app/features/guest/guest_home_parts.dart' show GuestCoursesCard, GuestFeatureCard, guestBooksOf;
 import 'package:flutter_education_app/features/courses/student/list/courses_list_screen.dart';
+import 'package:flutter_education_app/features/home/student/all_teachers_page.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart' show CalendarIcon, NotificationIcon, UserChipButton;
 import 'package:flutter_education_app/features/home/student/models.dart';
-import 'package:flutter_education_app/features/home/student/component/category_row.dart';
-import 'package:flutter_education_app/features/home/student/component/instractor_roe.dart';
+import 'package:flutter_education_app/features/profile/course_instractor_profile.dart' show InstructorProfileScreen;
 import 'package:flutter_education_app/features/home/student/component/search_bar_icon.dart';
 import 'package:flutter_education_app/design/quick_meeting_entry.dart';
 
@@ -152,14 +169,6 @@ class _HomeScreenState extends State<HomeScreen> {
   /// The feeds move from under the skeleton to under the sections when /me/home answers: a GlobalKey moves them
   /// instead of mounting them again (a remount asked GET /ads/feed, /home/mix and /org/public/mine a second time).
   final _feedsKey = GlobalKey(debugLabel: 'student_home.feeds');
-
-  /// "Not now" on the study card (D-793): hidden at once; the server keeps it hidden for 30 days.
-  bool _studyHidden = false;
-
-  void _dismissStudy() {
-    setState(() => _studyHidden = true);
-    StudyProfileApi().dismiss().catchError((_) {}); // a hint: a failed dismissal only means the card comes back later
-  }
 
   @override
   void initState() {
@@ -224,7 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ? orgModeDaySummary(home, AppModeController.instance, MeHomeService.instance.liveNow.length)
                           : studentDaySummary(home, MeHomeService.instance.liveNow.length, null,
                               contextSwitchVisible(AppModeController.instance) ? AppModeController.instance.pendingTotal : 0),
-                  switcher: guest ? null : const ContextSwitcher(),
+                  switcher: guest ? null : homeContextSwitcher(),
                   actions: [if (!guest) const QuickMeetingIcon()],
                   shellActions: [if (!guest) const CalendarIcon(), if (!guest) const ChatEntryIcon(), if (!guest) const NotificationIcon(unreadCount: 0, withTodos: false)],
                   leading: user == null ? null : UserChipButton(user: user, showLabel: false),
@@ -277,6 +286,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: StudentHomeHero(
                   name: guest ? 'guest_name'.tr : _firstOr(user?.name, 'sir'.tr),
                   guest: guest,
+                  guestBooks: guest ? guestBooksOf(_guestSubjectNames(context.watch<CategoriesProvider>().categories)) : const [],
                   // the phone's folding head paints the field itself; a wide window's hero is the shell's (D-1900)
                   surface: !phone,
                   home: home,
@@ -285,6 +295,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   // what comes after the live class / next today ("Then the functions quiz, it closes at 9 PM")
                   daySummary: guest ? null : studentHeroSubline(home, AppTime.now(), live: svc.liveNow.isNotEmpty),
                   onTab: _tab,
+                  // v11 P5: "Needs your attention" and "Today" live in the hero (the body is one column)
+                  panels: guest || home == null
+                      ? null
+                      : _HomeClock(
+                          fixed: null,
+                          builder: (context, now) => studentHeroPanelsOf(
+                            home,
+                            now,
+                            orgWaiting: contextSwitchVisible(ctl) ? ctl.pendingTotal : 0,
+                            onOpenTodoItem: (x) => openAttentionItem(context, AttentionItem(x.raw)).then((_) => svc.refresh()),
+                            onOpenTodo: () => showAttentionItems(context, AttentionTabs.home),
+                            onOpenOrgs: () => showContextSwitcherSheet(context),
+                            // home v2: "Complete your profile" and "Plan your path" are small chips in this panel
+                            nudges: studentNudgesOf(
+                              home,
+                              onStudy: () => Navigator.of(context)
+                                  .push(MaterialPageRoute(builder: (_) => const StudyProfilePage()))
+                                  .then((_) => svc.refresh()),
+                              onInterests: () => showInterestsSheet(context).then((saved) {
+                                if (saved == true) svc.refresh();
+                              }),
+                            ),
+                          ),
+                        ),
                 ),
               );
               final body = StudentHomeBody(
@@ -309,45 +343,52 @@ class _HomeScreenState extends State<HomeScreen> {
                 onPickInterests: () => showInterestsSheet(context).then((saved) {
                   if (saved == true) svc.refresh();
                 }),
-                onOpenEvent: (e) => openHomeEvent(context, e),
                 // what was answered there leaves the counts: the home reloads when the inbox closes
                 onOpenInbox: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const InboxScreen()))
                     .then((_) => svc.refresh()),
                 onOpenNotifications: () => Navigator.of(context).pushNamed('/notifications'),
-                onOpenTodo: () => showAttentionItems(context, AttentionTabs.home),
-                // one row of "Needs your attention": that item, then the home reloads (it leaves the list)
-                onOpenTodoItem: (x) => openAttentionItem(context, AttentionItem(x.raw)).then((_) => svc.refresh()),
-                onOpenOrgs: () => showContextSwitcherSheet(context),
                 onOpenApplication: (x) => openHomeApplication(context, x, onClosed: svc.refresh),
                 // an ask of an organization (D-1400) → my ask page; the answer leaves the card on return
                 onOpenAsk: (x) => AppNavigator.openModule('student_ask', targetId: x.id, orgId: x.orgId).then((_) => svc.refresh()),
-                // the study card (D-793): the page, then a reload (a saved profile drops the card);
-                // "Not now" hides it at once and for 30 days on the server
-                onCompleteStudy: _studyHidden
-                    ? null
-                    : () => Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => const StudyProfilePage()))
-                        .then((_) => svc.refresh()),
-                onDismissStudy: _studyHidden ? null : _dismissStudy,
                 // the search leads the discovery part below the day (the design's Explore carries it too)
                 feeds: KeyedSubtree(
                   key: _feedsKey,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     const SizedBox(height: AppSpace.md),
-                    // a wide window has the search in the shell's top bar (Ctrl K): the body's box would repeat it
-                    if (phone)
+                    // the search is a button of the top bar (the pill on a wide window, the icon beside the messages on
+                    // a phone): the body's box would repeat it. A guest has no such button and keeps the box
+                    if (phone && guest)
                       Builder(builder: (context) => search(padding: EdgeInsets.symmetric(horizontal: _homeInset(context)))),
-                    // a guest's subjects (Stu1Public?screen=guesthome): the same tiles as Explore, from the catalogue
+                    // a guest's home (Stu1Public?screen=guesthome): "Courses for your grade", then the subjects as soft
+                    // tint tiles, both from the public catalogue
                     if (guest)
-                      Consumer<CategoriesProvider>(
-                        builder: (context, cats, _) => Padding(
+                      Consumer<HomeProvider>(
+                        builder: (context, p, _) => p.otherCourses.isEmpty
+                            ? const SizedBox.shrink()
+                            : Padding(
+                                padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.md, _homeInset(context), 0),
+                                child: GuestCoursesCard(
+                                  courses: p.otherCourses,
+                                  onOpen: (c) => openCourse(context, c, p.api),
+                                  onAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoursesListScreen(homeCourses: [], forMyCourses: false))),
+                                ),
+                              ),
+                      ),
+                    if (guest)
+                      Consumer2<CategoriesProvider, HomeProvider>(
+                        builder: (context, cats, home, _) => Padding(
                           padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.md, _homeInset(context), 0),
-                          child: SubjectsCard(
+                          child: _GuestSubjectsRow(
+                            featured: home.otherCourses.firstOrNull,
+                            onFeatured: (c) => openCourse(context, c, home.api),
+                            subjects: SubjectsCard(
                             categories: cats.categories,
                             max: 6,
+                            tinted: true,
                             onOpen: (cat) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoriesScreen(selectedId: cat.id))),
                             onAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
+                          ),
                           ),
                         ),
                       ),
@@ -382,6 +423,7 @@ class _HomeScreenState extends State<HomeScreen> {
               return AppFoldHead(
                 maxWidth: kHomeWideMax,
                 onRefresh: _refresh,
+                hideOnScroll: true, // home v2: the bar leaves on the way down, returns on the way up
                 hero: hero,
                 body: body,
                 toolbar: (context, fold) => phone
@@ -584,17 +626,12 @@ class StudentHomeBody extends StatelessWidget {
     this.onOpenCourse,
     this.onOpenJourney,
     this.onPickInterests,
-    this.onOpenEvent,
     this.onOpenInbox,
     this.onOpenNotifications,
-    this.onOpenTodo,
-    this.onOpenTodoItem,
-    this.onOpenOrgs,
     this.onOpenApplication,
     this.onOpenAsk,
-    this.onCompleteStudy,
-    this.onDismissStudy,
     this.feeds,
+    this.dayStore,
   });
 
   final StudentHomeData data;
@@ -609,12 +646,8 @@ class StudentHomeBody extends StatelessWidget {
 
   /// The "Plan your learning path" invitation → the interests sheet (D-309).
   final VoidCallback? onPickInterests;
-  final ValueChanged<CalEvent>? onOpenEvent;
   final VoidCallback? onOpenInbox;
-  final VoidCallback? onOpenNotifications, onOpenTodo, onOpenOrgs;
-
-  /// One row of "Needs your attention" → that item (openAttentionItem).
-  final ValueChanged<StudentTodo>? onOpenTodoItem;
+  final VoidCallback? onOpenNotifications;
 
   /// A case of "Your application" → its applicant page (D-1210).
   final ValueChanged<MeOnboardingItem>? onOpenApplication;
@@ -622,11 +655,11 @@ class StudentHomeBody extends StatelessWidget {
   /// An ask of "Waiting for your answer" (`/me/home` asks[], D-1400) → the ask page.
   final ValueChanged<MeAskItem>? onOpenAsk;
 
-  /// The "Complete your study profile" card (D-793): open the study page / hide it; both null = no card.
-  final VoidCallback? onCompleteStudy, onDismissStudy;
-
   /// Ads, organizations, other courses … (network widgets) — null in layout tests.
   final Widget? feeds;
+
+  /// Where the day card keeps the student's marks (this device by default; tests pass a MemoryDayPlanStore).
+  final DayPlanStore? dayStore;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -719,59 +752,35 @@ class _Sections extends StatelessWidget {
 
   Widget _build(BuildContext context, bool wide) {
     final data = body.data;
-    final todo = home.attentionCount(AttentionTabs.home);
     final inboxCounts = inboxEntryCounts(home.inboxPreview.map(InboxItem.new).toList(), counts: home.inboxCounts, now: now);
     // the inbox entry carries the actionable count (to-dos + unread notifications)
     final entryShown = inboxEntryShown(inboxCounts, unread: home.notificationsUnread);
     final live = data.liveNow;
     final events = [...home.today, ...home.upcoming];
-    String? courseName(int id) {
-      final x = home.coursesProgress.where((c) => c.courseId == id).firstOrNull;
-      return x == null ? null : (AppConfig.lang == 'ar' ? x.nameAr : x.nameEn);
-    }
 
-    // StuHome (v7): live · [pick up where you left off, my library | needs your attention, today] — a phone stacks
-    // them in that order: live, continue, needs you, today, library
-    final nextOf = homeCourseNextEvents(events), lastOf = homeCourseLastEvents(events);
-    final cont = home.coursesProgress.isEmpty
+    // v11 P5 (the owner): ONE column at every width — live · pick up where you left off · my library · the rest;
+    // "Needs your attention" and "Today" are in the hero (StudentHeroPanels)
+    // home v2: the day is ONE card (the planner's): fixed events, the lessons that fit, "continue where you left off"
+    // as its first lesson; it replaces the continue card and the hero's "Today"
+    final byId = {for (final e in events) '${e.source}:${e.id}': e};
+    // a day with nothing to study or attend draws no card at all (never a card of play time alone)
+    final dayData = dayPlanDataOf(home, now);
+    final cont = (home.coursesProgress.isEmpty && events.isEmpty) || AppConfig.disableList.contains('student_home.day_plan') || !dayPlanHasWork(dayData)
         ? null
-        : StudentContinueCard(
-            courses: home.coursesProgress,
-            // StuHome: the next lesson's name alone; without one, the line the course page would give
-            lineFor: (x) => (x.nextLecture?.name ?? '').trim().isNotEmpty
-                ? x.nextLecture!.name.trim()
-                : homeNextLectureLine(x, event: nextOf[x.courseId], last: lastOf[x.courseId]),
-            onOpen: body.onOpenCourse,
-            onShowAll: _studentTabOn('my_courses') ? () => body.onTab('my_courses') : null,
-            streakDays: studentStreakDays(home),
+        : StudentDayCard(
+            key: const ValueKey('home.day'),
+            data: dayData,
+            now: now,
+            store: body.dayStore ?? DeviceDayPlanStore('${Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.id ?? 0}'),
+            onOpenCourse: body.onOpenCourse,
+            onOpenEvent: (id) {
+              final e = byId[id];
+              if (e != null) openHomeEvent(context, e);
+            },
+            onGames: _studentTabOn('games') ? () => AppNavigator.openModule('games') : null,
+            onSchedule: _studentTabOn('my_schedule') ? () => body.onTab('my_schedule') : null,
+            onBudget: body.dayStore == null ? pushPlanBudget : null,
           );
-
-    // ── needs you: one row per waiting thing (the attention items), the count is every waiting thing + the
-    //    organizations' (each count once)
-    final waiting = todo + data.orgWaiting;
-    final queue = HelpTourTarget(
-      pageId: 'home.student',
-      id: 'needs_you',
-      child: StudentNeedsCard(
-        items: studentTodoRows(home),
-        count: waiting,
-        onOpen: (x) => body.onOpenTodoItem?.call(x),
-        onOpenAll: data.orgWaiting > 0 && todo == 0 ? body.onOpenOrgs : body.onOpenTodo,
-        empty: HomeCaughtUp(
-          message: home.firstUpcoming == null ? null : homeFreeDaySummary('home_nothing_waiting'.tr, home.firstUpcoming),
-        ),
-      ),
-    );
-
-    // ── today: one row per event (live first by the clock), a free day is one line
-    final today = StudentTodayCard(
-      events: home.today,
-      now: now,
-      courseName: courseName,
-      freeLine: homeFreeDaySummary('home_no_classes_today'.tr, home.firstUpcoming),
-      onOpen: _open,
-      onSchedule: _studentTabOn('my_schedule') ? () => body.onTab('my_schedule') : null,
-    );
 
     // ── inbox: ONE slim entry, only while it holds something (its count is the actionable one)
     final inbox = !entryShown ? null : InboxEntry(counts: inboxCounts, unread: home.notificationsUnread, onTap: body.onOpenInbox, padding: EdgeInsets.zero);
@@ -794,8 +803,6 @@ class _Sections extends StatelessWidget {
             ),
           );
     final j = homeJourney(home.journey);
-    final invite = j == null && body.onPickInterests != null && homeJourneyInvite(home.journeyHint);
-    final study = home.studyPrompt && body.onCompleteStudy != null && body.onDismissStudy != null;
     final asks = homeAsksOf(home.raw);
     // Games v3 (D-1772): my newest win, from /me/home's `champion` block — one slim line, no request of its own
     final champ = championsOff() ? null : HomeChampion.maybe(home.raw['champion']);
@@ -813,18 +820,69 @@ class _Sections extends StatelessWidget {
     // the head's link is the store (StuHome), the library page stays one tap away in the store and the account
     final books = storeOff() ? const <StoreShelfBook>[] : homeLibraryBooks(home.library);
     // an empty library still shows its (empty) shelf with the way to the store, as StuHome does; no store, no shelf
-    final shelf = books.isEmpty && (storeOff() || !_studentTabOn('store'))
+    // the courses I am enrolled in stand on the same shelf, one book each (from the same /me/home payload)
+    final courseBooks = home.coursesProgress;
+    // what I saved to "My library" without owning / attending it (home v2): after the owned ones, with a bookmark
+    final saved = HomeSavedItem.listOf(home.librarySaved);
+    final shelfBooks = [
+      for (final b in books)
+        StudentShelfBook(title: b.title, percent: _libraryPercent(home.library, b.id), onOpen: () => openStoreShelfBook(context, b)),
+      if (!storeOff())
+        for (final x in saved.where((x) => !x.isCourse))
+          StudentShelfBook(
+              title: x.title,
+              saved: true,
+              onOpen: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  settings: RouteSettings(name: '/store/${x.id}'), builder: (_) => StoreItemPage(itemId: x.id)))),
+    ];
+    final shelfCourses = [
+      for (final x in courseBooks)
+        StudentShelfBook(
+            title: AppConfig.lang == 'ar' ? x.nameAr : x.nameEn,
+            percent: x.progress.round().clamp(0, 100),
+            course: true,
+            subject: x.programKind == 'subject',
+            onOpen: () => body.onOpenCourse?.call(x.courseId)),
+      for (final x in saved.where((x) => x.isCourse))
+        StudentShelfBook(
+            title: x.title,
+            course: true,
+            saved: true,
+            subject: x.programKind == 'subject',
+            onOpen: () => body.onOpenCourse?.call(x.id)),
+    ];
+    void openSuggested() => Navigator.of(context)
+        .push(MaterialPageRoute<void>(settings: const RouteSettings(name: '/recommendations'), builder: (_) => const RecommendationsPage()));
+    final shelf = books.isEmpty && courseBooks.isEmpty && saved.isEmpty && (storeOff() || !_studentTabOn('store'))
         ? null
         : StudentShelfCard(
             key: const ValueKey('home.library'),
-            books: [
-              for (final b in books)
-                StudentShelfBook(title: b.title, percent: _libraryPercent(home.library, b.id), onOpen: () => openStoreShelfBook(context, b)),
-            ],
+            books: shelfBooks,
+            courses: shelfCourses,
+            // the whole cabinet: both groups on as many shelves as they take, behind two doors that swing open
+            onAll: () => Navigator.of(context).push(libraryCabinetRoute(
+                builder: (_) => LibraryCabinetPage(
+                      courses: shelfCourses,
+                      books: shelfBooks,
+                      onAddCourse: openSuggested,
+                    ))),
+            onAdd: openSuggested,
+            onGame: _studentTabOn('games') ? () => AppNavigator.openModule('games') : null,
             onStore: _studentTabOn('store')
                 ? () => body.onTab('store')
                 : () => Navigator.of(context).push(MaterialPageRoute<void>(
                     settings: const RouteSettings(name: '/store/library'), builder: (_) => const StoreLibraryPage())),
+          );
+
+    // the daily ayah / hadith, from /me/home's `reminder` block (no request of its own; "seen" once it was on screen)
+    final daily = hubReminderOf(home, now);
+    final reminder = daily == null
+        ? null
+        : HubReminderCard(
+            reminder: daily,
+            onSeen: hubReminderSeen,
+            onRead: (a) => openQuranReader(context, QuranPlace.surah(a.surah, ayah: a.from)),
+            onSettings: () => openQuranSettings(context),
           );
 
     final liveCard = live.isEmpty
@@ -838,49 +896,44 @@ class _Sections extends StatelessWidget {
       // what an organization asks me (D-1400): it waits for MY answer, so it sits with the banners
       if (asks.isNotEmpty) HomeAsksCard(items: asks, onOpen: body.onOpenAsk),
     ];
+    // home v2: the roadmap is drawn only when it has real stations: a journey, else the road of the courses I
+    // study. With neither there is no road (the owner, round 6)
+    final Widget? road;
+    if (j != null) {
+      road = HomeRoadmapCard(
+        key: const ValueKey('home.road'),
+        journey: j,
+        onTap: body.onOpenJourney,
+        onContinue: body.onOpenCourse == null ? null : () => body.onOpenCourse!(j.next.id),
+      );
+    } else if (homeRoadShown() && home.coursesProgress.isNotEmpty) {
+      final sj = homeStarterJourney([for (final x in home.coursesProgress) (x.courseId, x.nameAr, x.nameEn, x.progress.toDouble())]);
+      final blank = sj.next.id < 0;
+      final pick = body.onPickInterests != null && homeJourneyInvite(home.journeyHint);
+      road = HomeRoadmapCard(
+        key: const ValueKey('home.road'),
+        journey: sj,
+        onContinue: blank
+            ? (pick ? body.onPickInterests : () => body.onTab('my_courses'))
+            : (body.onOpenCourse == null ? null : () => body.onOpenCourse!(sj.next.id)),
+      );
+    } else {
+      road = null;
+    }
     final main = <Widget>[
-      ?cont,
-      ?courses,
-      ?shelf,
-      if (j != null)
-        HomeJourneyCard(
-          journey: j,
-          onTap: body.onOpenJourney,
-          onContinue: body.onOpenCourse == null ? null : () => body.onOpenCourse!(j.next.id),
-        )
-      else if (invite)
-        HomeJourneyInvite(onPick: body.onPickInterests!),
-      if (study)
-        ParentComponent(
-          featureKey: kStudyProfileFeatureKey,
-          child: StudyPromptCard(onOpen: body.onCompleteStudy!, onDismiss: body.onDismissStudy!),
-        ),
       if (home.onboarding.isNotEmpty && !homeApplicationNeedsAction(home.onboarding))
         HomeApplicationCard(items: home.onboarding, onOpen: body.onOpenApplication),
     ];
-    final side = <Widget>[HomeEntrance(index: 1, child: queue), HomeEntrance(index: 2, child: today), ?inbox, ?champion];
-
-    // StuHome: the gap between blocks is 18 (phone 14); the web grid is `1fr | 340`
+    // StuHome: the gap between blocks is 18 (phone 14)
     final gap = wide ? StuHome.gapWide : StuHome.gapPhone;
-    List<Widget> spaced(List<Widget> xs) => [
-          for (var i = 0; i < xs.length; i++) ...[if (i > 0) SizedBox(height: gap), xs[i]],
-        ];
-    final Widget work = wide
-        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced(main))),
-            SizedBox(width: gap),
-            SizedBox(
-                width: StuHome.sideColumn,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced(side))),
-          ])
-        // a phone: live, continue, needs you, today, library, then the rest
-        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced([
-            ?cont,
-            ?courses,
-            ...side,
-            ?shelf,
-            ...main.where((w) => w != cont && w != courses && w != shelf),
-          ]));
+    final Widget work = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // home v2 order: the day · the small sections · the roadmap · my library (teachers, explore and the subjects
+      // follow in the feeds)
+      for (final (i, w) in [?cont, ?courses, ?reminder, ?inbox, ?champion, ...main, ?road, ?shelf].indexed) ...[
+        if (i > 0) SizedBox(height: gap),
+        if (i < 2) HomeEntrance(index: i + 1, child: w) else w,
+      ],
+    ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: EdgeInsets.symmetric(horizontal: _homeInset(context)),
@@ -893,14 +946,46 @@ class _Sections extends StatelessWidget {
       ?body.feeds,
     ]);
   }
+}
 
-  void _open(CalEvent? e) {
-    if (e == null) {
-      body.onTab('my_schedule');
-    } else {
-      body.onOpenEvent?.call(e);
-    }
-  }
+/// The small reminders of "Needs your attention" (home v2), from the /me/home payload: "Complete your profile" (the
+/// study prompt, D-793; its kill switch hides it) and "Plan your path" (no journey + the server's pick-interests
+/// hint). They were full cards in the body. Pure but for the kill switches.
+List<StudentNudge> studentNudgesOf(MeHome home, {VoidCallback? onStudy, VoidCallback? onInterests}) => [
+      if (home.studyPrompt && onStudy != null && !AppConfig.disableList.contains(kStudyProfileFeatureKey))
+        StudentNudge(id: 'study', icon: Icons.school_outlined, label: 'hv2_nudge_profile'.tr, onTap: onStudy),
+      if (onInterests != null && homeJourney(home.journey) == null && homeJourneyInvite(home.journeyHint))
+        StudentNudge(id: 'path', icon: Icons.route_outlined, label: 'hv2_nudge_path'.tr, onTap: onInterests),
+    ];
+
+/// The hero's two glass panels (v11 P5) from the /me/home payload: "Needs your attention" (the attention items; the
+/// count is every waiting thing plus the organizations', each counted once) and "Today" (one row per event, a free
+/// day is one line). [now] is UTC.
+Widget studentHeroPanelsOf(
+  MeHome home,
+  DateTime now, {
+  int orgWaiting = 0,
+  ValueChanged<StudentTodo>? onOpenTodoItem,
+  VoidCallback? onOpenTodo,
+  VoidCallback? onOpenOrgs,
+  List<StudentNudge> nudges = const [],
+}) {
+  final todo = home.attentionCount(AttentionTabs.home);
+
+  return StudentHeroPanels(
+    needs: HelpTourTarget(
+      pageId: 'home.student',
+      id: 'needs_you',
+      child: StudentHeroNeeds(
+        items: studentTodoRows(home),
+        count: todo + orgWaiting,
+        onOpen: onOpenTodoItem,
+        onOpenAll: orgWaiting > 0 && todo == 0 ? onOpenOrgs : onOpenTodo,
+        caughtUpLine: home.firstUpcoming == null ? null : homeFreeDaySummary('home_nothing_waiting'.tr, home.firstUpcoming),
+        nudges: nudges,
+      ),
+    ),
+  );
 }
 
 /// The desktop figures (D-631): my courses · today · average progress · courses finished — every figure from the
@@ -986,32 +1071,80 @@ class _Feeds extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final guest = GuestState.active;
+    // home v2 order: teachers · explore other courses · ads · the organizations' items · subjects (always last)
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Consumer<HomeProvider>(builder: (context, provider, _) => _MarketingFeeds(provider: provider, guest: guest, part: _FeedPart.people)),
       // ── Featured (ads) — after personal content, never above the greeting
-      HomeAdsSlider(padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.xxs, _homeInset(context), AppSpace.md)), // the sections' inset
-      // ── Organizations (join a university / faculty)
-      if (!guest)
-        ParentComponent(
-            key: const ValueKey('student_home.org'),
-            child: Padding(padding: EdgeInsets.symmetric(horizontal: _homeInset(context)), child: const HomeOrgMix())),
-      // ── the marketing call (GET /teacher/student-dashboard): other courses · categories · best teachers
-      Consumer<HomeProvider>(builder: (context, provider, _) => _MarketingFeeds(provider: provider, guest: guest)),
+      HomeAdsSlider(padding: EdgeInsets.fromLTRB(_homeInset(context), AppSpace.md, _homeInset(context), 0)), // the sections' inset
+      // ── the organizations' required items and blocking requests (sheets); the "Join your university" entry
+      //    (OrgHomeEntry) moved to the More page (v11 P5)
+      if (!guest) const ParentComponent(key: ValueKey('student_home.org'), child: HomeOrgMix(showJoin: false)),
+      Consumer<HomeProvider>(builder: (context, provider, _) => _MarketingFeeds(provider: provider, guest: guest, part: _FeedPart.subjects)),
     ]);
   }
 }
 
+enum _FeedPart { people, subjects }
+
 class _MarketingFeeds extends StatelessWidget {
-  const _MarketingFeeds({required this.provider, required this.guest});
+  const _MarketingFeeds({required this.provider, required this.guest, required this.part});
   final HomeProvider provider;
   final bool guest;
+  final _FeedPart part;
 
   @override
   Widget build(BuildContext context) {
     if (provider.isLoading && !provider.hasData) {
+      if (part == _FeedPart.subjects) return const SizedBox.shrink();
       return Padding(
           padding: const EdgeInsets.only(top: AppSpace.sm), child: AppListSkeleton(items: 2, padding: EdgeInsets.symmetric(horizontal: _homeInset(context))));
     }
-    final categories = context.read<CategoriesProvider>().categories;
+    final inset = _homeInset(context);
+    if (part == _FeedPart.subjects) {
+      final categories = context.watch<CategoriesProvider>().categories;
+      // ── Subjects: round colour badges, the page's last section
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (!guest && categories.isNotEmpty)
+          ParentComponent(
+            featureKey: 'student_home.category',
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(inset, AppSpace.lg, inset, 0),
+              child: HomeSubjectBadges(
+                categories: categories,
+                onOpen: (cat) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoriesScreen(selectedId: cat.id))),
+                onAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
+              ),
+            ),
+          ),
+        // ── Books: the store's books to discover, under the subjects (from /me/home, no request of its own)
+        if (!guest)
+          ParentComponent(
+            featureKey: 'student_tab_store',
+            child: AnimatedBuilder(
+              animation: MeHomeService.instance,
+              builder: (context, _) {
+                final books = [for (final j in MeHomeService.instance.home?.storeBooks ?? const <Map<String, dynamic>>[]) HomeBookItem.fromHome(j)]
+                    .where((b) => b.id > 0 && b.title.isNotEmpty)
+                    .toList();
+                if (books.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(inset, AppSpace.lg, inset, 0),
+                  child: HomeBooksRow(
+                    books: books,
+                    kindLabel: storeKindLabel,
+                    onOpen: (b) => Navigator.of(context).push(MaterialPageRoute<void>(
+                        settings: RouteSettings(name: '/store/${b.id}'), builder: (_) => StoreItemPage(itemId: b.id))),
+                    onMore: () => AppNavigator.requestedTab.value = 'store',
+                  ),
+                );
+              },
+            ),
+          ),
+        const SizedBox(height: AppSpace.xl),
+      ]);
+    }
+    final ar = AppConfig.lang == 'ar';
+    final other = guest ? const <CourseModel>[] : provider.otherCourses;
     // every feed uses the home's section title; an empty feed draws nothing (no empty box below the fold)
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // ── guests: the catalogue's enrolled list is empty, their own courses live in "My courses"
@@ -1040,84 +1173,96 @@ class _MarketingFeeds extends StatelessWidget {
         ),
       ],
 
-      // ── Other courses under the course filter bar (D-1325, D-1326): the server filters them — the dashboard call
-      //    carries the remembered filters (else the study profile's level) and answers `applied_filters`; a bar
-      //    change asks GET /courses on its own, without reloading the home. "Show more" with filters opens the
-      //    explorer with them.
-      if (provider.otherCourses.isNotEmpty || !provider.homeFilters.isEmpty) ...[
-        const SizedBox(height: AppSpace.xl),
+      // ── Teachers who match my interests: small figure cards
+      if (provider.instructors.isNotEmpty)
         ParentComponent(
-          featureKey: 'student_home.other_courses',
-          child: CourseFilterScope(
-            value: provider.homeFilters,
-            onChanged: provider.applyHomeFilters,
-            builder: (context, filters, bar) {
-            final shown = provider.otherCourses;
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              HomeSectionTitle(
-                'other_courses'.tr,
-                actionLabel: 'show_more'.tr,
-                onAction: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => filters.isEmpty
-                        ? CoursesListScreen(homeCourses: provider.otherCourses, forMyCourses: false)
-                        : CategoriesScreen(filters: filters.toQuery()))),
-              ),
-              const SizedBox(height: AppSpace.sm),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: _homeInset(context)),
-                // the count is the server's total for these filters (the strip shows the first few)
-                child: bar(resultCount: filters.isEmpty || provider.filtering ? null : provider.otherCoursesTotal),
-              ),
-              const SizedBox(height: AppSpace.sm),
-              if (provider.filtering && shown.isEmpty)
-                AppListSkeleton(items: 1, padding: EdgeInsets.symmetric(horizontal: _homeInset(context)))
-              else if (shown.isEmpty)
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: _homeInset(context), vertical: AppSpace.sm),
-                  child: CourseFilterEmpty(filters: filters, onChanged: provider.applyHomeFilters, compact: true),
-                )
-              else
-                HomeCourseList(
-                  pageName: 'home-other-courses',
-                  // the home's full width: a narrower centred strip broke the dashboard's edges on a desktop
-                  maxWidth: kHomeWideMax,
-                  courses: shown,
-                  isTeacher: false,
-                  // Private courses ask for the access code first.
-                  onTap: (CourseModel c) => openCourse(context, c, provider.api),
-                  hasMore: false,
-                ),
-            ]);
-          }),
-        ),
-      ],
-
-      // ── Categories
-      if (categories.isNotEmpty) ...[
-        const SizedBox(height: AppSpace.xl),
-        ParentComponent(
-          featureKey: 'student_home.category',
-          child: HomeSectionTitle(
-            'categories'.tr,
-            actionLabel: categories.length > 5 ? 'show_more'.tr : null,
-            onAction: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CategoriesScreen())),
+          featureKey: 'student_home.best_teachers',
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(inset, AppSpace.md, inset, 0),
+            child: HomeTeachersStrip(
+              teachers: provider.instructors,
+              onOpen: (x) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InstructorProfileScreen(teacher: x.teacher!))),
+              onMore: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(settings: const RouteSettings(name: '/teachers'), builder: (_) => const AllTeachersPage())),
+            ),
           ),
         ),
-        const SizedBox(height: AppSpace.sm),
-        const ParentComponent(featureKey: 'student_home.category', child: CategoriesRow()),
-      ],
 
-      // ── Best teachers (no list page exists, so no "Show more")
-      if (provider.instructors.isNotEmpty) ...[
-        const SizedBox(height: AppSpace.xl),
-        ParentComponent(featureKey: 'student_home.best_teachers', child: HomeSectionTitle('best_teachers'.tr)),
-        const SizedBox(height: AppSpace.sm),
-        ParentComponent(featureKey: 'student_home.best_teachers', child: InstructorsRow()),
-      ],
-      const SizedBox(height: AppSpace.xl),
+      // ── Explore other courses: colour posters
+      if (other.isNotEmpty)
+        ParentComponent(
+          featureKey: 'student_home.other_courses',
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(inset, AppSpace.lg, inset, 0),
+            child: HomeExploreGrid(
+              courses: [
+                for (final x in other)
+                  HomeExploreItem(
+                    name: ((ar ? x.titleAr : x.titleEn) ?? x.titleAr ?? x.titleEn ?? '').trim(),
+                    teacher: x.teacher?.name ?? '',
+                    lessons: x.sessionsCount,
+                    price: x.showPriceHome && !AppConfig.disableList.contains('course.price_on_home')
+                        ? HomeCardPrice(
+                            amount: x.finalPrice ?? x.price,
+                            currency: x.currency,
+                            original: (x.discountActive ?? false) ? x.price : null,
+                          )
+                        : null,
+                  ),
+              ],
+              onOpen: (i) => openCourse(context, other[i], provider.api),
+              onAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoursesListScreen(homeCourses: [], forMyCourses: false))),
+            ),
+          ),
+        ),
+
+      // ── Study subjects: the subject courses of my grade, then the next grade's (from /me/home, no request of its own)
+      if (!guest)
+        ParentComponent(
+          featureKey: 'student_home.category',
+          child: AnimatedBuilder(
+            animation: MeHomeService.instance,
+            builder: (context, _) {
+              final levels = HomeLevels.fromHome(MeHomeService.instance.home?.gradeSubjects);
+              if (levels == null) return const SizedBox.shrink();
+              return Padding(
+                padding: EdgeInsets.fromLTRB(inset, AppSpace.lg, inset, 0),
+                child: HomeLevelSubjects(
+                  levels: levels,
+                  // the course's page, the one the explore cards open (by id: the card carries plain values)
+                  onOpen: (level, subject) => AppNavigator.openCourse(subject.id),
+                ),
+              );
+            },
+          ),
+        ),
     ]);
   }
 }
+
+/// The guest's subjects card, with the featured course beside it on a wide home (a phone stacks nothing: the card alone).
+class _GuestSubjectsRow extends StatelessWidget {
+  const _GuestSubjectsRow({required this.subjects, required this.featured, required this.onFeatured});
+  final Widget subjects;
+  final CourseModel? featured;
+  final ValueChanged<CourseModel> onFeatured;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final f = featured;
+        if (f == null || box.maxWidth < 900) return subjects;
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(flex: 5, child: subjects),
+            const SizedBox(width: AppSpace.md),
+            Expanded(flex: 4, child: ConstrainedBox(constraints: BoxConstraints(minHeight: AppDashSize.courseTile * 2), child: GuestFeatureCard(course: f, onOpen: () => onFeatured(f)))),
+        ]);
+      });
+}
+
+/// A guest's hero books: the first three subjects' names in the app language.
+List<String> _guestSubjectNames(List<CategoryModel> cats) => [
+      for (final x in cats.take(3)) AppConfig.lang == 'ar' ? (x.nameAr.isNotEmpty ? x.nameAr : x.nameEn) : (x.nameEn.isNotEmpty ? x.nameEn : x.nameAr),
+    ];
 
 /// The greeting's name: the first name of [full] (titles dropped), or [fallback] when there is none (D-750).
 String _firstOr(String? full, String fallback) {

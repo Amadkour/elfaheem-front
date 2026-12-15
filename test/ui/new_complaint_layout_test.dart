@@ -21,16 +21,27 @@ void main() {
     storage = await StorageService.getInstance();
   });
 
-  Widget form({String? course}) => MultiProvider(
+  Widget form({String? course, bool sheet = false}) => MultiProvider(
         providers: [
           ChangeNotifierProvider<LangProvider>(create: (_) => LangProvider(storage: storage)),
           ChangeNotifierProvider<ComplaintProvider>(create: (_) => ComplaintProvider()),
         ],
-        child: NewComplaintScreen(formOnly: true, courseTitle: course),
+        child: NewComplaintScreen(formOnly: !sheet, sheet: sheet, courseTitle: course),
       );
 
   testWidgets('the complaint form never overflows', (tester) async {
     await expectNoLayoutErrors(tester, form, scaffold: false);
+  });
+
+  testWidgets('the sheet of a teacher, more details open', (tester) async {
+    await expectNoLayoutErrors(tester, () => form(sheet: true), scaffold: true, act: (tester) async {
+      final more = find.text('left_cmp_more'.tr);
+      await tester.scrollUntilVisible(more, 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(more);
+      await tester.pump();
+      await tester.tap(more);
+      await tester.pump(const Duration(milliseconds: 400));
+    });
   });
 
   testWidgets('the form about a course, the suggested solution open', (tester) async {

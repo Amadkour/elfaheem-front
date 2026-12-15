@@ -66,17 +66,17 @@ void main() {
   testWidgets('context switcher: personal, inside an organization, and its sheet', (tester) async {
     final ctl = AppModeController.instance;
     ctl.debugSet(overview, mode: AppMode.individual);
-    await expectNoLayoutErrors(tester, () => const Center(child: ContextSwitcher()),
+    await expectNoLayoutErrors(tester, () => const Center(child: ContextSwitcher(keep: true)),
         act: (t) => t.tap(find.byKey(const ValueKey('ctx.pill'))));
     ctl.debugSet(overview, mode: AppMode.organization, orgId: 9);
-    await expectNoLayoutErrors(tester, () => const Align(alignment: AlignmentDirectional.topStart, child: ContextSwitcher()));
-    await expectNoLayoutErrors(tester, () => const SizedBox(width: 190, child: ContextSwitcher(allowPersonal: false, compact: true)));
+    await expectNoLayoutErrors(tester, () => const Align(alignment: AlignmentDirectional.topStart, child: ContextSwitcher(keep: true)));
+    await expectNoLayoutErrors(tester, () => const SizedBox(width: 190, child: ContextSwitcher(keep: true, allowPersonal: false, compact: true)));
   });
 
   testWidgets('exit to personal leaves the organization in one tap', (tester) async {
     final ctl = AppModeController.instance;
     ctl.debugSet(overview, mode: AppMode.organization, orgId: 4);
-    await tester.pumpWidget(layoutHost(const Center(child: ContextSwitcher())));
+    await tester.pumpWidget(layoutHost(const Center(child: ContextSwitcher(keep: true))));
     await tester.pump();
     expect(find.byKey(const ValueKey('ctx.exit')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('ctx.exit')));
@@ -96,7 +96,7 @@ void main() {
     await expectNoLayoutErrors(
       tester,
       () => ListView(children: [
-        HomeHeader(name: '$longAr $longEn', subtitle: longEn, actions: const [Icon(Icons.notifications)], contextSwitcher: const ContextSwitcher()),
+        HomeHeader(name: '$longAr $longEn', subtitle: longEn, actions: const [Icon(Icons.notifications)], contextSwitcher: const ContextSwitcher(keep: true)),
         HomeSectionTitle(longEn, count: 1234, actionLabel: 'Full timetable', onAction: () {}),
         HomeActionGrid(children: [
           for (var i = 0; i < 5; i++)

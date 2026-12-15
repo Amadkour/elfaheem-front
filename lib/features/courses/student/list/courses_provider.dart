@@ -62,6 +62,9 @@ class CoursesProvider extends BaseProvider {
   String? _search;
   int _limit = pageSize;
 
+  /// The course filter's query (CourseFilters.toQuery: level, subject, delivery, area); kept for every next page.
+  Map<String, dynamic> _filters = const {};
+
   /// Never "all" here: GET /courses answers 422 to it (no mode to follow → the personal account, the server's default).
   CourseScope _scope = CourseScope.personal;
 
@@ -101,6 +104,9 @@ class CoursesProvider extends BaseProvider {
   /// footer loader instead of blanking the whole list.
   bool get isLoadingMore => isLoading && _courses.isNotEmpty;
 
+  /// The course filter of the next [fetchCourses] (Explore, v11 P5).
+  void setFilters(Map<String, dynamic> query) => _filters = {...query};
+
   /// Page 1 of a (new) filter: empties the list and loads it again.
   Future<void> fetchCourses({String? categoryId, int? teacherId, String? search, int? pageSize}) async {
     _started = true;
@@ -135,6 +141,7 @@ class CoursesProvider extends BaseProvider {
         'teacher_id': ?_teacherId,
         'search': ?_search,
         ..._scope.query,
+        ..._filters,
       };
 
   Future<void> _loadPage() async {

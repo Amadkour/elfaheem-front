@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
@@ -35,10 +36,15 @@ class EntityPanel extends StatelessWidget {
     this.onHandleTap,
     this.onPageBack,
     this.detailBuilder,
+    this.bare = false,
   });
 
   final EntityPanelController controller;
   final EntityPanelMode mode;
+
+  /// The page's own detail draws its head (close, previous, next): no bar and no breadcrumbs over it, unless another
+  /// entity was opened from it.
+  final bool bare;
   final EntityActionsBuilder? actions;
 
   /// The list's name, the first breadcrumb ("Students"): a tap closes the panel.
@@ -67,6 +73,8 @@ class EntityPanel extends StatelessWidget {
         final c = context.colors;
         final trail = controller.trail;
         final name = current.name;
+        final own = detailBuilder?.call(context, current, scrollController);
+        final chrome = !(bare && own != null);
         return MasterDetailScope(
           controller: controller,
           inPanel: true,
@@ -79,14 +87,14 @@ class EntityPanel extends StatelessWidget {
               surfaceTintColor: Colors.transparent,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (mode == EntityPanelMode.sheet) _SheetHandle(onDrag: onHandleDrag, onTap: onHandleTap),
-                _ChromeBar(controller: controller, mode: mode, onPageBack: onPageBack),
-                if (trail.length > 1 || (rootLabel != null && mode != EntityPanelMode.page))
+                if (chrome) _ChromeBar(controller: controller, mode: mode, onPageBack: onPageBack),
+                if (chrome && (trail.length > 1 || (rootLabel != null && mode != EntityPanelMode.page)))
                   _Breadcrumbs(controller: controller, trail: trail, rootLabel: mode == EntityPanelMode.page ? null : rootLabel),
-                Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
+                if (chrome) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
                 Expanded(
                   child: PageStorage(
                     bucket: controller.storage,
-                    child: detailBuilder?.call(context, current, scrollController) ??
+                    child: own ??
                         EntityDetailView(
                           key: ValueKey('md.detail.${current.toToken()}'),
                           entity: _withSiblingLabel(current),
@@ -186,7 +194,7 @@ class _ChromeBar extends StatelessWidget {
         if (inList && total > 1) ...[
           if (box.maxWidth >= 400)
             ExcludeSemantics(
-            child: Text('$pos / $total',
+            child: Text(appDigits('$pos / $total'),
                 style: AppType.meta(context).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
           ),
           AppIconButton(

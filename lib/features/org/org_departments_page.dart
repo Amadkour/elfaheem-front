@@ -7,6 +7,7 @@
 //                        (a tab exists only when the service is switched on AND I have the right in that department)
 library;
 
+import 'package:flutter_education_app/config/theme/app_theme.dart' show AppTheme;
 import 'package:flutter_education_app/design/app_mesh.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter/material.dart';
@@ -362,7 +363,7 @@ Future<bool> showDepartmentWizard(BuildContext context, {Map<String, dynamic>? e
   final hours = TextEditingController(text: '${edit?['office_hours'] ?? ''}');
   String icon = '${edit?['icon'] ?? 'apartment'}';
   String? logo = edit?['logo_url'] as String?;
-  String color = '${edit?['color'] ?? '#0E5E6B'}';
+  String color = '${edit?['color'] ?? '#${AppTheme.primaryHex}'}';
   // NB: `(x as List?) ?? map.keys` cast the keys (an Iterable) to List on web → the wizard crashed before opening.
   final features = <String>{
     ...(edit == null ? featureLabels().keys : ((edit['features'] as List?) ?? const []).map((e) => '$e')),
@@ -395,7 +396,7 @@ Future<bool> showDepartmentWizard(BuildContext context, {Map<String, dynamic>? e
   bool busy = false, saved = false;
   // UX v3: the server's field errors land on the head picker (head_required / head_invalid, or `fields`)
   final fe = unitHeadFieldErrors();
-  const palette = ['#0E5E6B', '#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#0891B2', '#CA8A04', '#475569'];
+  const palette = ['#${AppTheme.primaryHex}', '#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#0891B2', '#CA8A04', '#475569'];
 
   await showAdminSheet<void>(context, (ctx) => StatefulBuilder(builder: (ctx, set) {
         final c = ctx.colors;

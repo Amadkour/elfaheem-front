@@ -25,6 +25,9 @@ Map<String, dynamic> a2dPlatformSettings() => {
       },
       'timezone': 'Asia/Riyadh',
       'time_format': '12h',
+      'maps_enabled': true,
+      'maps_web_key': '',
+      'map_center': '',
       'currencies': ['EGP', 'SAR', 'USD'],
       'awaiting_fee_review': 1,
       'awaiting_account_fee_review': 4,
@@ -40,6 +43,7 @@ Map<String, dynamic> a2dDeviceSettings() => {
       'device_switch_days': 30,
       'max_monthly_view': 500,
       'allow_resubscribe': true,
+      'subscription_end_reminder': true,
     };
 
 Map<String, dynamic> a2dParentLinkSettings() => {
@@ -112,15 +116,16 @@ Map<String, dynamic> a2dFeatureCatalog() => {
       'is_super_admin': true,
       'platforms': ['android', 'ios', 'web'],
       'tabs': [
-        {'key': 'student', 'title_ar': 'الطالب', 'title_en': 'Student'},
-        {'key': 'teacher', 'title_ar': 'المعلم', 'title_en': 'Teacher'},
-        {'key': 'platform', 'title_ar': 'المنصة', 'title_en': 'Platform'},
+        {'id': 'student', 'title_ar': 'الطالب', 'title_en': 'Student'},
+        {'id': 'teacher', 'title_ar': 'المعلم', 'title_en': 'Teacher'},
+        {'id': 'platform', 'title_ar': 'المنصة', 'title_en': 'Platform'},
       ],
       'items': [
         _feat('register', 'التسجيل الجديد', 'New sign-ups', 'platform'),
         _feat('payments', 'الدفع', 'Payments', 'platform'),
         _feat('live_sessions', 'الحصص المباشرة', 'Live sessions', 'teacher', org: true),
         _feat('chat', 'الرسائل', 'Messages', 'platform', org: true),
+        _feat('student_tab_store', 'المتجر', 'Store', 'student', org: true),
         _feat('student_tab_games', 'الألعاب', 'Games', 'student', org: true),
         _feat('student_tab_quran', 'القرآن', 'Quran', 'student', off: ['ios']),
         _feat('profile.logout', 'تسجيل الخروج', 'Sign out', 'student'),
@@ -144,7 +149,7 @@ Map<String, dynamic> a2dModulePayload(String module, String scope, {String key =
     'store' => {'download_daily_limit': 10, 'points_enabled': true, 'teacher_items': true, 'review_required': true},
     'games' => {'points_rewards': true, 'points_daily_cap': 20},
     'self_learning' => {
-        'enabled': true, 'subject_quran': true, 'subject_tajweed': true, 'subject_fiqh': false, 'subject_nahw': true,
+        'enabled': false, 'subject_quran': true, 'subject_tajweed': true, 'subject_fiqh': false, 'subject_nahw': true,
         'interval_minutes': 240, 'daily_limit': 3, 'active_from_min': 480, 'active_to_min': 1260, 'quiet_from_min': 1320,
         'quiet_to_min': 420, 'student_can_toggle': true, 'notify': true,
       },
@@ -154,7 +159,11 @@ Map<String, dynamic> a2dModulePayload(String module, String scope, {String key =
     'module': module,
     'scope': scope,
     'scope_key': key,
-    'values': <String, dynamic>{},
+    'values': switch (module) {
+      'store' => {'teacher_items': true, 'download_daily_limit': 10},
+      'quran' => {'teacher_verification_required': true, 'gender_matching': 'same'},
+      _ => <String, dynamic>{},
+    },
     'effective': defaults,
     'defaults': defaults,
     'fields': [
@@ -190,6 +199,14 @@ Map<String, dynamic> a2dAuthSettings() => {
       'default_verification_way': 'auto',
       'whatsapp_delivery': 'auto',
       'username_login': true,
+      'test_send': true,
+      'otp_stats': {'success_pct': 98.2, 'days': 7},
+      'admin_security': {'mfa_required': true, 'auto_logout': true, 'auto_logout_hours': 12},
+      'notifications': [
+        {'key': 'push', 'ok': true, 'title_ar': 'إشعارات التطبيق', 'title_en': 'App notifications', 'detail_ar': 'أندرويد وآيفون والويب', 'detail_en': 'Android, iPhone and web'},
+        {'key': 'email', 'ok': true, 'title_ar': 'البريد للإشعارات', 'title_en': 'E-mail notifications', 'detail_ar': 'اسم المرسل: المنصة', 'detail_en': 'Sender: the platform'},
+        {'key': 'whatsapp', 'ok': true, 'title_ar': 'واتساب للتذكيرات', 'title_en': 'WhatsApp reminders', 'detail_ar': 'تذكير الحصص قبل ساعة', 'detail_en': 'Session reminders an hour before'},
+      ],
       'availability': {
         'email': {'ok': true},
         'telegram': {'ok': true},
@@ -235,13 +252,13 @@ Map<String, dynamic> a2dEduCatalog() => {
         {
           ..._row(1, 'المرحلة الابتدائية', 'Primary'),
           'grades': [
-            for (var i = 1; i <= 3; i++) _row(10 + i, 'الصف $i الابتدائي', 'Grade $i', subjects: [100, 101, 102]),
+            for (var i = 1; i <= 3; i++) _row(10 + i, 'الصف ${const ['', 'الأول', 'الثاني', 'الثالث'][i]} الابتدائي', 'Grade $i', subjects: [100, 101, 102]),
           ],
         },
         {
           ..._row(2, 'المرحلة الإعدادية', 'Preparatory'),
           'grades': [
-            for (var i = 1; i <= 3; i++) _row(20 + i, 'الصف $i الإعدادي', 'Prep $i', subjects: [100, 101, 102, 103]),
+            for (var i = 1; i <= 3; i++) _row(20 + i, 'الصف ${const ['', 'الأول', 'الثاني', 'الثالث'][i]} الإعدادي', 'Prep $i', subjects: [100, 101, 102, 103]),
           ],
         },
         {

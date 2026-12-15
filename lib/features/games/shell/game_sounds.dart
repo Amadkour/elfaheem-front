@@ -6,8 +6,10 @@
 //   - nothing loads at app start: the first shell that opens with sound on creates the players and preloads the 7
 //     short sounds (on the web it waits for the first touch, the browser's autoplay rule); `champion` loads when it
 //     is first played (the winner sheet). The players are released when the last shell closes;
-//   - two switches on the device (v5 G1): `games.muted` is the SOUND (muted = no player is ever created) and
-//     `games.haptics` is the VIBRATION. A device that was muted before the second switch existed keeps its
+//   - three switches on the device: `games.muted` is the EFFECTS (muted = no player is ever created), `games.music` the
+//     background MUSIC (Hubs U8; core/game_audio.dart plays it; a device muted before it existed starts with none) and
+//     `games.haptics` the VIBRATION (v5 G1). The HUD's one sound button is both sounds at once ([GameFeedback.toggleSound]):
+//     it gives back what was on before. A device that was muted before the second switch existed keeps its
 //     vibration off until the person turns it on. EVERY vibration of the games goes through [GameFeedback.vibrate]
 //     (never `HapticFeedback` directly), so the switch always wins;
 //   - a calm round (sacred text) never gets the `wrong` buzz: no sound and no vibration for it;
@@ -18,6 +20,8 @@
 //     while a live room is open (a video is a full page over the game, so no tap reaches a game under it);
 //   - `tap` is dropped when the last one played under 60 ms ago; `combo` REPLACES `correct` on every third right
 //     answer in a row, they never play together;
+//   - a game's own effect that is not in the set (the shooter's guns) is a [GameVoice] made by [gameEffectVoice] and asks
+//     [GameFeedback.soundAllowed] before it plays, so every rule here holds for it;
 //   - every failure (no codec, no plugin, a lost file) is swallowed: a sound never fails a round.
 library;
 
@@ -52,12 +56,7 @@ abstract class GameSoundPlayer {
   Future<void> dispose();
 }
 
-/// The low-latency players of the audio package: one per sound, its source set once, restarted on each play.
-class AudioGameSoundPlayer implements GameSoundPlayer {
-  final Map<GameSound, Future<AudioPlayer>> _players = {};
-  bool _disposed = false;
-
-  static AudioContext get _context => AudioContext(
+AudioContext get _effects => AudioContext(
         android: const AudioContextAndroid(
           contentType: AndroidContentType.sonification,
           usageType: AndroidUsageType.game,
@@ -66,16 +65,54 @@ class AudioGameSoundPlayer implements GameSoundPlayer {
         iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
       );
 
-  Future<AudioPlayer> _player(GameSound s) => _players[s] ??= () async {
-        final p = AudioPlayer();
-        if (!kIsWeb) {
-          await p.setAudioContext(_context);
-          await p.setPlayerMode(PlayerMode.lowLatency);
-        }
-        await p.setReleaseMode(ReleaseMode.stop);
-        await p.setSource(AssetSource(gameSoundAsset(s)));
-        return p;
-      }();
+/// A player of one short effect, ready to start: it mixes with music and follows the silent switch.
+Future<AudioPlayer> _effectPlayer(String asset) async {
+  final p = AudioPlayer();
+  if (!kIsWeb) {
+    await p.setAudioContext(_effects);
+    await p.setPlayerMode(PlayerMode.lowLatency);
+  }
+  await p.setReleaseMode(ReleaseMode.stop);
+  await p.setSource(AssetSource(asset));
+  return p;
+}
+
+/// One voice of a game's own effect: starts its sound again from the beginning.
+abstract class GameVoice {
+  Future<void> play();
+  Future<void> dispose();
+}
+
+/// A voice for [asset] (under `assets/`), made on its first play; null under a test binding (no audio plugin there). The
+/// caller asks [GameFeedback.soundAllowed] before each play.
+GameVoice? gameEffectVoice(String asset) => WidgetsBinding.instance is WidgetsFlutterBinding ? _EffectVoice(asset) : null;
+
+class _EffectVoice implements GameVoice {
+  _EffectVoice(this.asset);
+  final String asset;
+  Future<AudioPlayer>? _player;
+
+  @override
+  Future<void> play() async {
+    final p = await (_player ??= _effectPlayer(asset));
+    await p.stop();
+    await p.resume();
+  }
+
+  @override
+  Future<void> dispose() async {
+    final f = _player;
+    _player = null;
+    if (f != null) await (await f).dispose();
+  }
+}
+
+/// The low-latency players of the audio package: one per sound, its source set once, restarted on each play.
+class AudioGameSoundPlayer implements GameSoundPlayer {
+  final Map<GameSound, Future<AudioPlayer>> _players = {};
+  bool _disposed = false;
+
+  Future<AudioPlayer> _player(GameSound s) => _players[s] ??= _effectPlayer(gameSoundAsset(s));
 
   @override
   Future<void> preload(Iterable<GameSound> sounds) async {
@@ -111,14 +148,19 @@ class AudioGameSoundPlayer implements GameSoundPlayer {
   }
 }
 
-/// The games' sound and vibration, and the two per-device switches (SharedPreferences `games.muted`, `games.haptics`).
+/// The games' sound and vibration, and the per-device switches (SharedPreferences `games.muted`, `games.music`,
+/// `games.haptics`).
 class GameFeedback {
   GameFeedback._();
 
   static final GameFeedback instance = GameFeedback._();
 
   static const String _key = 'games.muted';
+  static const String _musicKey = 'games.music';
   static const String _hapticsKey = 'games.haptics';
+
+  /// What the HUD's button turned off, so it can give it back: `effects`, `music`.
+  static const String _restoreKey = 'games.sound_before';
 
   /// The short sounds preloaded when a shell opens (`champion` loads when first played).
   static const List<GameSound> preloaded = [
@@ -134,8 +176,17 @@ class GameFeedback {
   /// How close two `tap` sounds may be.
   static const Duration tapGap = Duration(milliseconds: 60);
 
-  /// True = no sound. Read from the device once, the first time a shell opens.
+  /// True = no sound effects. Read from the device once, the first time a shell opens.
   final ValueNotifier<bool> muted = ValueNotifier<bool>(false);
+
+  /// False = no background music. Read with [muted].
+  final ValueNotifier<bool> musicOn = ValueNotifier<bool>(true);
+
+  /// Changes with either of the two sound switches.
+  late final Listenable sound = Listenable.merge([muted, musicOn]);
+
+  /// True when neither the effects nor the music is on.
+  bool get quiet => muted.value && !musicOn.value;
 
   /// False = no vibration at all. Read with [muted].
   final ValueNotifier<bool> hapticsOn = ValueNotifier<bool>(true);
@@ -172,6 +223,7 @@ class GameFeedback {
     _lastTap = null;
     _loaded = false;
     muted.value = false;
+    musicOn.value = true;
     hapticsOn.value = true;
     playerFactory = _defaultPlayer;
     mediaBusy = () => LiveRoomHost.isOpen;
@@ -186,6 +238,8 @@ class GameFeedback {
     try {
       final p = await SharedPreferences.getInstance();
       muted.value = p.getBool(_key) ?? false;
+      // before Hubs U8 the one switch was for both
+      musicOn.value = p.getBool(_musicKey) ?? !muted.value;
       // before v5 the mute also stopped the vibration: a muted device stays still until its owner says otherwise
       hapticsOn.value = p.getBool(_hapticsKey) ?? !muted.value;
     } catch (_) {}
@@ -208,13 +262,52 @@ class GameFeedback {
     } catch (_) {}
   }
 
+  /// The effects switch.
   Future<void> setMuted(bool v) async {
     muted.value = v;
     if (v) unawaited(_release());
     try {
       final p = await SharedPreferences.getInstance();
+      // a device that has only the old switch keeps the music it has now
+      if (!p.containsKey(_musicKey)) await p.setBool(_musicKey, musicOn.value);
       await p.setBool(_key, v);
     } catch (_) {}
+  }
+
+  /// The music switch.
+  Future<void> setMusic(bool on) async {
+    musicOn.value = on;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setBool(_musicKey, on);
+    } catch (_) {}
+  }
+
+  /// The one sound button of a round: everything off, or back to what was on (both, when that is not known).
+  Future<void> toggleSound() async {
+    final was = [if (!muted.value) 'effects', if (musicOn.value) 'music'];
+    if (was.isNotEmpty) {
+      await Future.wait([setMuted(true), setMusic(false)]);
+      try {
+        await (await SharedPreferences.getInstance()).setStringList(_restoreKey, was);
+      } catch (_) {}
+      return;
+    }
+    var back = const ['effects', 'music'];
+    try {
+      back = (await SharedPreferences.getInstance()).getStringList(_restoreKey) ?? back;
+    } catch (_) {}
+    await Future.wait([setMuted(!back.contains('effects')), setMusic(back.contains('music'))]);
+  }
+
+  /// True when an effect may be heard now: the switch, the kill switch, a live room or a recitation that owns the sound.
+  bool soundAllowed({bool silent = false}) {
+    if (silent || !_soundAllowed) return false;
+    try {
+      return !mediaBusy();
+    } catch (_) {
+      return true;
+    }
   }
 
   bool get _soundAllowed => !muted.value && !gameSoundsOff();
@@ -270,10 +363,7 @@ class GameFeedback {
         haptic(sound);
       } catch (_) {}
     }
-    if (muted.value || silent || gameSoundsOff()) return;
-    try {
-      if (mediaBusy()) return;
-    } catch (_) {}
+    if (!soundAllowed(silent: silent)) return;
     if (sound == GameSound.tap) {
       final at = now();
       final last = _lastTap;

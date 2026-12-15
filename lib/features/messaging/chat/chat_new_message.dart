@@ -15,6 +15,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:provider/provider.dart';
 
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuDashLine;
 import 'package:flutter_education_app/features/messaging/chat/chat_models.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' show chatErrorText;
 import 'package:flutter_education_app/features/messaging/chat/chat_store.dart';
@@ -82,6 +83,21 @@ class ChatReachPill extends StatelessWidget {
       _ => ('', c.textLight),
     };
     if (label.isEmpty) return const SizedBox.shrink();
+    // Stu1Comm: the way in is an outlined pill in the area's ink ("Message"); the waiting states stay quiet badges
+    // Tea2Chat: for a teacher every state is a tag (who gets it at once, who gets a request)
+    final tags = AppAreaScope.roleOf(context) == AppRoleAccent.teacher;
+    if (!tags && (reach.state == 'direct' || reach.state == 'thread')) {
+      final ink = AppAreaScope.of(context).ink;
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 112),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 34),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs - AppSpace.hair),
+          decoration: ShapeDecoration(shape: StadiumBorder(side: BorderSide(color: c.divider, width: AppBorder.strong))),
+          child: Text('chat_nm_write'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w700, c: ink)),
+        ),
+      );
+    }
     return ConstrainedBox(constraints: const BoxConstraints(maxWidth: 112), child: AppBadgePill(label, color: color));
   }
 }
@@ -114,7 +130,7 @@ class ChatPersonTile extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: row.user.name, style: appText(14.5, w: FontWeight.w600, c: c.textDark)),
+                      TextSpan(text: row.user.name, style: appText(14.5, w: FontWeight.w700, c: c.textDark)),
                       if (username != null) TextSpan(text: '  @$username', style: appText(12, w: FontWeight.w400, c: c.textLight)),
                     ]),
                     maxLines: 1,
@@ -170,7 +186,7 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpace.xxs, AppSpace.md, AppSpace.xxs, AppSpace.xs),
-      child: Text(text, style: AppType.section(context)),
+      child: Text(text, style: AppType.label(context).copyWith(color: context.colors.textMedium, fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -192,6 +208,8 @@ class ChatPeopleView extends StatelessWidget {
         (r.relation != 'classmate' && r.user.role != 'student') || (q.isNotEmpty && (r.user.username ?? '').toLowerCase() == q);
     return ChatPeople(
       recent: [for (final r in _people.recent) if (ok(r)) r],
+      // only his own teachers and support among the suggestions (ok() leaves out classmates and students)
+      suggested: [for (final r in _people.suggested) if (ok(r)) r],
       results: [for (final r in _people.results) if (ok(r)) r],
       requestsLeft: _people.requestsLeft,
       requestsPerDay: _people.requestsPerDay,
@@ -258,8 +276,11 @@ class ChatPeopleView extends StatelessWidget {
         ));
       }
       if (people.suggested.isNotEmpty) {
-        children.add(_SectionTitle('chat_nm_suggested'.tr));
-        children.addAll(people.suggested.map((r) => ChatPersonTile(row: r, onTap: () => onPick(r))));
+        children.add(_SectionTitle(learner ? 'chat_nm_your_teachers'.tr : 'chat_nm_suggested'.tr));
+        for (final (i, r) in people.suggested.indexed) {
+          if (i > 0) children.add(const StuDashLine());
+          children.add(ChatPersonTile(row: r, onTap: () => onPick(r)));
+        }
       }
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children);
@@ -309,7 +330,7 @@ class ChatRequestComposer extends StatelessWidget {
         AppBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
       ],
       const SizedBox(height: AppSpace.md),
-      AppButton.primary(label: 'chat_nm_request_send'.tr, icon: Icons.send_rounded, busy: busy, expand: true, onPressed: busy ? null : onSend),
+      AppButton.primary(label: 'chat_nm_request_send'.tr, glyph: 'send', busy: busy, expand: true, onPressed: busy ? null : onSend),
     ]);
   }
 }
@@ -431,10 +452,17 @@ class _ChatNewMessageSheetState extends State<ChatNewMessageSheet> {
         : LayoutBuilder(builder: (context, box) {
             final search = Padding(
               padding: EdgeInsets.fromLTRB(AppSheetContent.padding.left, 0, AppSheetContent.padding.left, AppSpace.xs),
-              child: AppSearchField(hint: 'chat_nm_search_hint'.tr, autofocus: true, onChanged: _load, debounce: const Duration(milliseconds: 280)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                const SizedBox(height: AppSpace.sm),
+                Text('chat_nm_to'.tr, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: AppSpace.xs),
+                AppSearchField(hint: 'chat_nm_search_hint'.tr, autofocus: true, onChanged: _load, debounce: const Duration(milliseconds: 280)),
+                const SizedBox(height: AppSpace.xs),
+                Text('chat_nm_to_hint'.tr, style: AppType.meta(context)),
+              ]),
             );
             // a keyboard on a short screen leaves little room: everything scrolls together then
-            if (box.maxHeight < 160) {
+            if (box.maxHeight < 240) {
               return SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [search, Padding(padding: AppSheetContent.padding, child: _list())]));
             }
             return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -454,7 +482,7 @@ class _ChatNewMessageSheetState extends State<ChatNewMessageSheet> {
         ),
       );
       return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppSheetHeader('chat_new_message'.tr),
+        AppSheetHeader('chat_new_message'.tr, icon: AppAreaScope.roleOf(context) == AppRoleAccent.teacher ? Icons.edit_outlined : null),
         if (bounded) Flexible(child: content) else content,
       ]);
     });

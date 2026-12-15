@@ -15,7 +15,8 @@ import '../support/fake_api.dart';
 import '../support/redesign/sb_subject_fakes.dart';
 import 'layout_harness.dart';
 
-const _phone = Size(390, 844);
+// a tablet: from Breakpoints.mobile the book opens in place (a phone's small book opens in a sheet, `.pf.cmp`)
+const _phone = Size(820, 1180);
 const _wide = Size(1360, 900);
 
 Finder _labelled(String key) => find.byWidgetPredicate((w) => w is Semantics && w.properties.label == key.tr);
@@ -93,7 +94,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 100));
       expect(_isOpen(t), isTrue);
 
-      await g.moveTo(book.center + Offset(-book.width, 0));
+      // the open spread is centred where the book stood: half a book past either side of it
+      await g.moveTo(book.center + Offset(-book.width * 1.2, 0));
       await t.pump(const Duration(milliseconds: 100));
       expect(_isOpen(t), isFalse);
     });
@@ -117,15 +119,16 @@ void main() {
       await _settle(t);
       expect(_isOpen(t), isTrue);
 
-      await t.tapAt(book.center);
+      // open, the book has slid half a book toward the end (the spread is centred where it stood)
+      await t.tapAt(t.getRect(_book).center);
       await t.pump();
       await g.moveTo(const Offset(2, 2));
       await _settle(t);
       expect(_isOpen(t), isTrue, reason: 'held open by the click');
 
-      await g.moveTo(book.center);
+      await g.moveTo(t.getRect(_book).center);
       await t.pump(const Duration(milliseconds: 200));
-      await t.tapAt(book.center);
+      await t.tapAt(t.getRect(_book).center);
       await _settle(t);
       expect(_isOpen(t), isFalse, reason: 'closed by hand, though the mouse is still on it');
 
@@ -391,7 +394,9 @@ void main() {
           t,
           () => demoSubjectSpace(bookAuto: false, bookmark: state),
           act: (t) async {
-            await t.tap(_book, warnIfMissed: false);
+            await t.tap(_book.first, warnIfMissed: false);
+            // a phone's small book opens in a sheet: the sheet comes up, then the book turns open in it
+            await _settle(t);
             await _settle(t);
             expect(_labelled('sb_subj_close_book'), findsOneWidget);
             expect(find.byKey(const ValueKey('book_continue')), findsOneWidget);

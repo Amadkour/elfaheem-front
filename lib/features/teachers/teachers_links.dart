@@ -3,7 +3,7 @@
 //
 //   teacher_profile  {status}        my teacher card changed state → my teacher profile and packages (TeacherHubPage)
 //   teacher_review   {teacher_id}    a card waits for review (admins, super admins) → the review queue
-//   package_review   {id, status}    super admin → the package review queue on that package; the package's teacher →
+//   package_review   {id, status}    an admin who reviews packages → the package review queue on that package; the package's teacher →
 //                                    my packages dashboard with that package open in the editor (V5 T4: its review
 //                                    banner, "Edit and resubmit")
 //
@@ -34,7 +34,7 @@ Future<bool> openTeachersModule(NavigatorState nav, String? module, {int? target
       await nav.push(MaterialPageRoute<void>(settings: const RouteSettings(name: '/admin/teachers'), builder: (_) => const TeacherReviewPage()));
       return true;
     case 'package_review':
-      if (role == 'super-admin') {
+      if (admin) {
         await nav.push(MaterialPageRoute<void>(
             settings: const RouteSettings(name: '/admin/packages/review'), builder: (_) => PackageReviewQueuePage(openId: targetId)));
       } else {

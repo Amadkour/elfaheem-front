@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:developer';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_shell_nav.dart' show AppShellNav;
 import 'package:livekit_client/livekit_client.dart';
@@ -37,11 +38,13 @@ import 'package:flutter_education_app/features/live/live_room.dart';
 import 'package:flutter_education_app/features/live/live_room_words.dart' show liveTr;
 import 'package:flutter_education_app/features/live/live_config.dart';
 import 'package:flutter_education_app/features/live/live_media_plan.dart';
-import 'package:flutter_education_app/features/live/live_lobby_sheets.dart' show WaitingForHostPage;
+import 'package:flutter_education_app/features/live/live_lobby_sheets.dart'
+    show WaitingForHostPage, WaitingForHostScreen, WaitingState;
 import 'package:flutter_education_app/features/live/live_mini_box.dart' show LiveMiniTile;
 import 'package:flutter_education_app/features/live/live_room_host.dart';
 import 'package:flutter_education_app/features/live/live_controls_api.dart' show liveJoinRefusalText;
 import 'package:flutter_education_app/design/app_kit.dart' show appToast;
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show LivePlanDeclined;
 export 'package:flutter_education_app/features/live/room/join_args.dart';
 
@@ -66,6 +69,10 @@ class PreJoinPage extends StatefulWidget {
 
 class _PreJoinPageState extends State<PreJoinPage> {
   List<MediaDevice> _audioInputs = [];
+  List<MediaDevice> _audioOutputs = [];
+
+  /// The speaker picked on this page (null: the system's own), handed to the room as its output device.
+  String? _speakerId;
   List<MediaDevice> _videoInputs = [];
   StreamSubscription? _subscription;
 
@@ -142,6 +149,19 @@ class _PreJoinPageState extends State<PreJoinPage> {
     }
     unawaited(_initDevices());
     if (lkPlatformIs(PlatformType.android)) unawaited(_checkPermissions());
+    if (widget.args.isTeacher && !widget.args.guest && !widget.args.ref.isMeeting) unawaited(_countWaiting());
+  }
+
+  /// Who is at the door before the teacher enters (the header's pill); a failure shows nothing.
+  int? _waiting;
+
+  Future<void> _countWaiting() async {
+    try {
+      final lobby = await LiveRoomApi(widget.args.ref).lobby();
+      if (mounted) setState(() => _waiting = lobby.waiting.length);
+    } catch (e) {
+      log('PreJoin: lobby count failed: $e');
+    }
   }
 
   Future<void> _checkPermissions() async {
@@ -175,6 +195,13 @@ class _PreJoinPageState extends State<PreJoinPage> {
     }
   }
 
+  /// The preview's settings disc: ask for the permissions again and look for new devices; what is on or off stays.
+  Future<void> _rescan() async {
+    if (lkPlatformIs(PlatformType.android)) await _checkPermissions();
+    await _enumerate();
+    if (mounted && _issue == null) appToast(t('حُدّثت قائمة الأجهزة', 'The device list is up to date'));
+  }
+
   /// Retry after a permission or device problem: ask again, re-enumerate.
   Future<void> _retry() async {
     if (lkPlatformIs(PlatformType.android)) await _checkPermissions();
@@ -196,6 +223,9 @@ class _PreJoinPageState extends State<PreJoinPage> {
   Future<void> _loadDevices(List<MediaDevice> devices) async {
     _audioInputs = devices.where((d) => d.kind == 'audioinput').toList();
     _videoInputs = devices.where((d) => d.kind == 'videoinput').toList();
+    // a phone routes the sound itself: the room's own speaker button does that there
+    _audioOutputs = kIsWeb || lkPlatformIsDesktop() ? devices.where((d) => d.kind == 'audiooutput').toList() : [];
+    if (!_audioOutputs.any((d) => d.deviceId == _speakerId)) _speakerId = null;
 
     if (_audioInputs.isEmpty && _videoInputs.isEmpty) {
       _issue ??= PreJoinIssue.noDevices;
@@ -287,9 +317,7 @@ class _PreJoinPageState extends State<PreJoinPage> {
     if (_selectedAudioDevice != null) {
       try {
         _audioTrack = await LocalAudioTrack.create(
-          AudioCaptureOptions(
-            deviceId: _selectedAudioDevice!['device_id'] as String,
-          ),
+          micCaptureFor(LiveConfig.lastKnown, deviceId: _selectedAudioDevice!['device_id'] as String),
         );
         await _audioTrack!.start();
       } catch (e) {
@@ -328,6 +356,16 @@ class _PreJoinPageState extends State<PreJoinPage> {
     if (mounted) setState(() {});
   }
 
+  /// Ticks on every rebuild, so the waiting page pushed over this one (the student's pre-join page in its waiting
+  /// state) follows the mic, camera and meter here.
+  final ValueNotifier<int> _tick = ValueNotifier(0);
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _tick.value++;
+  }
+
   @override
   void dispose() {
     SelfViewStore.instance.removeListener(_onSelfViewPrefs);
@@ -339,6 +377,7 @@ class _PreJoinPageState extends State<PreJoinPage> {
       unawaited(_videoTrack?.stop());
     }
     AppAssistant.release();
+    _tick.dispose();
     super.dispose();
   }
 
@@ -375,7 +414,9 @@ class _PreJoinPageState extends State<PreJoinPage> {
         roomOptions: RoomOptions(
           adaptiveStream: args.adaptiveStream,
           dynacast: args.dynacast,
+          defaultAudioOutputOptions: AudioOutputOptions(deviceId: _speakerId),
           defaultAudioPublishOptions: audioPublishFor(cfg, host: host),
+          defaultAudioCaptureOptions: micCaptureFor(cfg),
           defaultCameraCaptureOptions: cameraCaptureFor(cfg, host: host),
           // iOS (I1): LiveKit publishes the share by itself on iOS_BroadcastStarted with THESE options (no
           // per-call options then); `useiOSBroadcastExtension` picks the extension's socket ('broadcast-manual').
@@ -384,7 +425,7 @@ class _PreJoinPageState extends State<PreJoinPage> {
             useiOSBroadcastExtension: true,
             captureScreenAudio: true,
             maxFrameRate: screen.maxFps.toDouble(),
-            params: VideoParameters(dimensions: VideoDimensionsPresets.h1080_169, encoding: screenEncoding),
+            params: VideoParameters(dimensions: VideoDimensions(screen.webLongSide, screen.shortSide), encoding: screenEncoding),
           ),
           defaultVideoPublishOptions: () {
             final o = videoPublishFor(cfg, host: host, codec: codec, screenEncoding: screenEncoding);
@@ -531,10 +572,30 @@ class _PreJoinPageState extends State<PreJoinPage> {
     var outcome = res;
     if (outcome.isWaiting) {
       if (!mounted) return null;
+      // A student of a course class waits on his own pre-join page (Stu1Learn wait=1): the same page with the class
+      // card turned into "waiting for the teacher", faded in over this one so nothing seems to move.
+      final student = _studentPage;
+      final page = WaitingForHostPage(
+        waiting: outcome,
+        title: _title,
+        hostName: args.hostName,
+        poll: args.onPoll,
+        builder: !student
+            ? null
+            : (ctx, state, cancel) => state == WaitingState.waiting
+                ? ListenableBuilder(
+                    listenable: _tick,
+                    builder: (_, _) => _studentLayout(waiting: true, onCancelWait: cancel, onBack: cancel),
+                  )
+                : WaitingForHostScreen(state: state, title: _title, hostName: args.hostName, onCancel: cancel),
+      );
       final admitted = await Navigator.of(context).push<JoinOutcome>(
-        MaterialPageRoute(
-          builder: (_) => WaitingForHostPage(waiting: outcome, title: _title, poll: args.onPoll),
-        ),
+        student
+            ? PageRouteBuilder<JoinOutcome>(
+                pageBuilder: (_, _, _) => page,
+                transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+              )
+            : MaterialPageRoute(builder: (_) => page),
       );
       if (admitted == null) return null;
       outcome = admitted;
@@ -638,7 +699,9 @@ class _PreJoinPageState extends State<PreJoinPage> {
     final now = AppTime.toZone(DateTime.now().toUtc());
     final at = AppTime.toZone(utc);
     final today = at.year == now.year && at.month == now.month && at.day == now.day;
-    return today ? 't1_lv_today_at'.tr.replaceAll('{t}', AppTime.time(utc)) : AppTime.dateTime(utc);
+    final end = widget.args.endsAt?.toUtc();
+    final hours = end == null || !end.isAfter(utc) ? AppTime.time(utc) : '${AppTime.time(utc)} – ${AppTime.time(end)}';
+    return today ? 't1_lv_today_at'.tr.replaceAll('{t}', hours) : '${AppTime.date(utc)} $hours';
   }
 
   /// The room's name, or "Live session" / "Live meeting" by its kind (D-106).
@@ -654,17 +717,36 @@ class _PreJoinPageState extends State<PreJoinPage> {
   Widget build(BuildContext context) {
     LivePalette.sync(context);   // live classroom colours follow the app theme
     AppShellNav.markFullScreen(context); // no tab bar on the pre-join page, even inside a tab (D-081)
-    final args = widget.args;
     // A student joining his course class (redesign S-B): the student page (the teacher and himself only, no
     // count). The teacher, a meeting and a guest keep PreJoinLayout.
-    if (!args.isTeacher && !args.guest && !args.hostRole && !args.ref.isMeeting) {
+    if (_studentPage) {
       return Scaffold(
         key: const ValueKey('prejoin'),
         backgroundColor: context.colors.kit.deep,
-        body: StudentPreJoinLayout(
+        body: _studentLayout(),
+      );
+    }
+    return _buildOthers(context);
+  }
+
+  /// A student joining his course class (redesign S-B).
+  bool get _studentPage {
+    final args = widget.args;
+    return !args.isTeacher && !args.guest && !args.hostRole && !args.ref.isMeeting;
+  }
+
+  /// The student's pre-join page; [waiting] turns the class card into "waiting for the teacher" with [onCancelWait].
+  Widget _studentLayout({bool waiting = false, VoidCallback? onCancelWait, VoidCallback? onBack}) {
+    final args = widget.args;
+    return StudentPreJoinLayout(
+          waiting: waiting,
+          onCancelWait: onCancelWait,
           lessonTitle: _title,
           teacherName: args.hostName,
           userName: args.userName,
+          classLine: args.classLine == null
+              ? null
+              : '${args.classLine}${AppConfig.lang == 'ar' ? '،' : ','} ${'sb_live_live_class'.tr}',
           startedMinutes: liveStartedMinutes(args.startsAt),
           preview: _videoTrack != null && _enableVideo
               ? LiveVideoView(_videoTrack!, fit: VideoViewFit.cover, mirror: VideoViewMirrorMode.mirror)
@@ -682,13 +764,15 @@ class _PreJoinPageState extends State<PreJoinPage> {
           onCamChanged: _selectVideo,
           busy: _busy,
           onJoin: _busy ? null : () => _join(context),
-          onBack: _back,
+          onBack: onBack ?? _back,
           issue: _issue,
           onRetry: _retry,
           phoneSlot: _companionHere ? PreJoinPhoneRow(selected: _phoneSources, onTap: _pickPhone) : null,
-        ),
-      );
-    }
+        );
+  }
+
+  Widget _buildOthers(BuildContext context) {
+    final args = widget.args;
     // The teacher of a course class (redesign T1): the dark hero page with the preview and the paper card. A meeting
     // host, a member of a meeting and a guest keep PreJoinLayout.
     if (args.isTeacher && !args.guest && !args.ref.isMeeting) {
@@ -701,6 +785,8 @@ class _PreJoinPageState extends State<PreJoinPage> {
           userName: args.userName,
           liveNow: starts != null && !starts.isAfter(DateTime.now()),
           timeLine: starts == null ? null : _startLine(starts),
+          classLine: args.classLine,
+          waitingCount: _waiting,
           joinLabel: liveTr('lr_join_session', args.ref.kind),
           preview: _videoTrack != null && _enableVideo
               ? LiveVideoView(_videoTrack!, fit: VideoViewFit.cover, mirror: VideoViewMirrorMode.mirror)
@@ -718,6 +804,10 @@ class _PreJoinPageState extends State<PreJoinPage> {
           selectedCam: _selectedVideoDevice?['device_id'] as String?,
           onMicChanged: _selectAudio,
           onCamChanged: _selectVideo,
+          speakers: _asDevices(_audioOutputs, 'lr_speaker'.tr),
+          selectedSpeaker: _speakerId ?? (_audioOutputs.isEmpty ? null : _audioOutputs.first.deviceId),
+          onSpeakerChanged: (id) => setState(() => _speakerId = id),
+          onSettings: _rescan,
           busy: _busy,
           onJoin: _busy ? null : () => _join(context),
           onBack: _back,

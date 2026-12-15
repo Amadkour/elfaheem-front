@@ -26,6 +26,7 @@
 // any 403 org_forbidden / student_forbidden from an org call reload my access and re-derive the sections.
 library;
 
+import 'package:flutter_education_app/design/app_more_grid.dart' show moreTilesOn;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
 import 'package:flutter_education_app/design/app_responsive.dart';
@@ -206,33 +207,33 @@ class _OrgDashboardScreenState extends State<OrgDashboardScreen> {
     final people = _peopleSubs(s);
     final academics = _academicSubs(s, staffRole);
     final services = _serviceSubs(s);
-    final settingsTitle = compact ? t('المزيد', 'More') : t('الإعدادات', 'Settings');
+    final settingsTitle = compact || moreTilesOn ? t('المزيد', 'More') : t('الإعدادات', 'Settings');
     final oid = s.currentId;
     _tabs.sections = {'people': people, 'academics': academics, 'services': services};
     return [
       // the Home draws OrgPageHeader itself (at the top of its scroll) and registers its own refresher
       ('home', DashboardItem(Icons.dashboard_outlined, Icons.dashboard_rounded, t('الرئيسية', 'Home'), null,
-          OrgShellTab(title: t('الرئيسية', 'Home'), header: false, child: const OrgHomePage()))),
+          OrgShellTab(title: t('الرئيسية', 'Home'), header: false, child: const OrgHomePage()), glyph: 'home')),
       if (people.isNotEmpty)
         ('people', DashboardItem(Icons.groups_outlined, Icons.groups_rounded, t('الأعضاء', 'People'), null,
             OrgShellTab(helpPageId: 'home.org/people', title: t('الأعضاء والإدارات', 'People & departments'), child: _SectionHub(id: 'people', subs: people)),
-            attentionKeys: const [AttentionTabs.orgPeople, AttentionTabs.orgOnboarding], attentionOrgId: oid)),
+            attentionKeys: const [AttentionTabs.orgPeople, AttentionTabs.orgOnboarding], attentionOrgId: oid, glyph: 'users')),
       if (academics.isNotEmpty)
         ('academics', DashboardItem(Icons.school_outlined, Icons.school_rounded, t('الأكاديمي', 'Academics'), null,
             OrgShellTab(helpPageId: 'home.org/academics', title: t('الشؤون الأكاديمية', 'Academics'), child: _SectionHub(id: 'academics', subs: academics)),
-            attentionKeys: const [AttentionTabs.orgAcademics], attentionOrgId: oid)),
+            attentionKeys: const [AttentionTabs.orgAcademics], attentionOrgId: oid, glyph: 'learn')),
       if (s.can('schedule'))
         ('timetable', DashboardItem(Icons.calendar_month_outlined, Icons.calendar_month_rounded, t('الجدول', 'Timetable'), null,
             OrgShellTab(helpPageId: 'home.org/timetable', title: t('الجدول الدراسي', 'Timetable'), child: const OrgSchedulePage()),
-            attentionKeys: const [AttentionTabs.orgTimetable], attentionOrgId: oid)),
+            attentionKeys: const [AttentionTabs.orgTimetable], attentionOrgId: oid, glyph: 'schedule')),
       if (!compact && services.isNotEmpty)
         ('services', DashboardItem(Icons.forum_outlined, Icons.forum_rounded, t('الخدمات', 'Services'), null,
             OrgShellTab(helpPageId: 'home.org/services', title: t('التواصل والخدمات', 'Communication & services'), child: _SectionHub(id: 'services', subs: services)),
-            attentionKeys: const [AttentionTabs.orgServices], attentionOrgId: oid)),
+            attentionKeys: const [AttentionTabs.orgServices], attentionOrgId: oid, glyph: 'chat')),
       ('settings', DashboardItem(Icons.tune_outlined, Icons.tune_rounded, settingsTitle, null,
           OrgShellTab(helpPageId: 'home.org/settings', title: settingsTitle, child: OrgSettingsPage(services: compact ? services : const [])),
           attentionKeys: compact ? const [AttentionTabs.orgServices, AttentionTabs.orgSettings] : const [AttentionTabs.orgSettings],
-          attentionOrgId: oid)),
+          attentionOrgId: oid, glyph: 'sliders')),
     ];
   }
 

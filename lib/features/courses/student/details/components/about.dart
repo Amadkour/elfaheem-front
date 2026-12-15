@@ -243,7 +243,7 @@ class CourseInstructorCard extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(color: b.surface, borderRadius: AppRadius.cardAll),
             child: name.isNotEmpty
-                ? ExcludeSemantics(child: Text(name.characters.first, style: AppType.headline(context).copyWith(color: b.ink)))
+                ? ExcludeSemantics(child: Text(name.withoutTitle.characters.first, style: AppType.headline(context).copyWith(color: b.ink)))
                 : Icon(Icons.person_outline_rounded, color: b.ink, size: AppIconSize.lg),
           ),
           const SizedBox(width: AppSpace.md),

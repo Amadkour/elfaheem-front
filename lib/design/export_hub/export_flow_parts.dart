@@ -14,6 +14,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_number_field.dart' show AppDigitsController, AppLatinDigits;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
@@ -76,7 +78,7 @@ class ExportFlowStepper extends StatelessWidget {
         excludeSemantics: true,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Text('${current + 1} / ${labels.length}', style: appText(12.5, w: FontWeight.w600, c: accent)),
+            Text(appDigits('${current + 1} / ${labels.length}'), style: appText(12.5, w: FontWeight.w600, c: accent)),
             const SizedBox(width: AppSpace.xs),
             Expanded(child: Text(labels[current], maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w600, c: c.textDark))),
           ]),
@@ -268,7 +270,7 @@ class _ExportFieldPickerState extends State<ExportFieldPicker> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 2),
             decoration: BoxDecoration(color: c.primaryTint, borderRadius: BorderRadius.circular(20)),
-            child: Text('$picked / $total', style: appText(12, w: FontWeight.w600, c: ensureContrast(c.primary, [Color.alphaBlend(c.primaryTint, c.cardBg)]))),
+            child: Text(appDigits('$picked / $total'), style: appText(12, w: FontWeight.w600, c: ensureContrast(c.primary, [Color.alphaBlend(c.primaryTint, c.cardBg)]))),
           ),
         ]),
         if (e.allowColumnSelection)
@@ -811,9 +813,9 @@ class _RuleCardState extends State<_RuleCard> {
         ] else if (r.op.needsValue) ...[
           const SizedBox(height: AppSpace.xs),
           TextField(
-            controller: _value,
+            controller: AppDigitsController(_value),
             keyboardType: numeric ? const TextInputType.numberWithOptions(decimal: true, signed: true) : TextInputType.text,
-            inputFormatters: [LengthLimitingTextInputFormatter(200)],
+            inputFormatters: [const AppLatinDigits(), LengthLimitingTextInputFormatter(200)],
             decoration: InputDecoration(isDense: true, labelText: xs('exs_rule_value', 'Value', 'القيمة')),
             onChanged: (v) => _set(() {
               final n = numeric ? num.tryParse(v.trim().replaceAll(',', '')) : null;

@@ -24,12 +24,17 @@ import 'package:flutter_education_app/core/home/me_home.dart';
 import 'package:flutter_education_app/core/providers.dart';
 import 'package:flutter_education_app/design/app_area.dart';
 import 'package:flutter_education_app/design/app_shell.dart' show DashboardItem, ShellGroupSheet;
+import 'package:flutter_education_app/design/app_kit.dart' show AppAccent, AppSettingsTile;
+import 'package:flutter_education_app/features/org/org_more_entry.dart';
+import 'package:flutter_education_app/features/profile/student_profile_view.dart' show SdMoreGroup;
 import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace;
 import 'package:flutter_education_app/design/gallery/kit_gallery_sections.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_home_body.dart';
 import 'package:flutter_education_app/features/admin/admin_home_data.dart';
 import 'package:flutter_education_app/features/auth/biometric.dart';
+import 'package:flutter_education_app/features/calendar/student_schedule_parts.dart';
+import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitTone;
 import 'package:flutter_education_app/features/auth/biometric_widgets.dart';
 import 'package:flutter_education_app/features/auth/login_screen.dart';
 import 'package:flutter_education_app/features/auth/reauth_sheet.dart';
@@ -48,6 +53,7 @@ import 'package:flutter_education_app/features/org/org_member_dashboard.dart';
 import 'package:flutter_education_app/features/parent/parent_overview_page.dart';
 import 'package:flutter_education_app/features/rag/rag_chat.dart';
 import 'package:flutter_education_app/features/rag/rag_chat_screen.dart';
+import 'package:flutter_education_app/features/home/student/home_hero.dart' show StudentHomeHero;
 import 'package:flutter_education_app/features/home/student/home_screen.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/teacher_stats.dart';
 import 'package:flutter_education_app/features/home/teacher/home_screen.dart';
@@ -191,6 +197,26 @@ void main() {
               child: StudentHomeBody(data: StudentHomeData(home: student.full(), now: student.now, orgWaiting: 3), onTab: (_) {})));
     });
 
+    // v11 P5: "Needs your attention" and "Today" as glass panels on the petrol hero (on-hero inks)
+    testWidgets('student hero panels', (tester) async {
+      await expectA11y(
+          tester,
+          'student hero panels',
+          () => AppAreaScope(
+                area: AppArea.home,
+                child: SingleChildScrollView(
+                  child: StudentHomeHero(
+                    name: 'Sara',
+                    home: student.full(),
+                    now: student.now,
+                    line: (title: 'Today', squiggle: null),
+                    panels: studentHeroPanelsOf(student.full(), student.now,
+                        onOpenTodoItem: (_) {}, onOpenTodo: () {}),
+                  ),
+                ),
+              ));
+    });
+
     testWidgets('instructor', (tester) async {
       await expectA11y(
           tester,
@@ -209,7 +235,6 @@ void main() {
                   onOpenCourseId: (_) {},
                   onNewCourse: () {},
                   onOpenEarnings: () {},
-                  onOpenInbox: () {},
                   showFeeds: false,
                 ),
               ));
@@ -284,6 +309,76 @@ void main() {
                   builder: (c) => ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
                         for (final i in const [2, 5, 8]) sections[i].build(c),
                       ])),
+            ));
+  });
+
+  // P5-M: the student's More page (the join card in its prominent state, a group of rows)
+  testWidgets('student more (P5-M)', (tester) async {
+    await expectA11y(
+        tester,
+        'student more',
+        () => AppAreaScope(
+              area: AppArea.me,
+              child: ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
+                OrgMoreCard(state: OrgMoreState.none, onTap: () {}),
+                const SizedBox(height: AppSpace.md),
+                SdMoreGroup(
+                  id: 'a',
+                  title: 'تعلّمي',
+                  subtitle: 'ملفك وتنزيلاتك',
+                  icon: Icons.auto_stories_outlined,
+                  accent: AppAccent.sky,
+                  rows: [AppSettingsTile(icon: Icons.download_rounded, label: 'التنزيلات', onTap: () {})],
+                ),
+              ]),
+            ));
+  });
+
+  // D-2200: a student's list: the next card, a day head, rows (live, with an action, ended)
+  testWidgets('student schedule list (D-2200)', (tester) async {
+    const tone = KitTone(Color(0xFF00796B), Color(0xFFE0F2F1), Color(0xFF00695C));
+    StuSchRow row(StuSchState s, {String? action}) => StuSchRow(
+          time: '10:30',
+          length: '50',
+          title: 'Maths',
+          kind: 'Class',
+          kindTone: tone,
+          bar: tone.color,
+          icon: Icons.videocam_outlined,
+          line: 'Teacher',
+          state: s,
+          action: action,
+          actionIcon: action == null ? null : Icons.play_arrow_rounded,
+          onAction: action == null ? null : () {},
+          onTap: () {},
+          onJoin: () {},
+        );
+    await expectA11y(
+        tester,
+        'student schedule',
+        () => AppAreaScope(
+              area: AppArea.sched,
+              child: ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
+                StuNextCard(
+                  label: 'On now',
+                  live: true,
+                  icon: Icons.videocam_outlined,
+                  tone: tone,
+                  title: 'Maths',
+                  line: 'Teacher',
+                  countdown: 'On now',
+                  when: '10:30',
+                  actionLabel: 'Join the class',
+                  actionIcon: Icons.play_arrow_rounded,
+                  kind: StuNextAction.join,
+                  onAction: () {},
+                  onTap: () {},
+                ),
+                const StuDayHead(label: 'Today', date: 'Monday 7 December', count: '3 appointments', today: true),
+                row(StuSchState.live),
+                row(StuSchState.none, action: 'Join the class'),
+                row(StuSchState.ended),
+              ]),
             ));
   });
 

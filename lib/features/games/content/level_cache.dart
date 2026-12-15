@@ -201,14 +201,49 @@ class LevelCache {
 
   // ---- reading ----
 
-  /// The stored pool of the level, or null (missing, expired — an expired one is dropped — or disabled).
+  /// The stored pool of the level without the questions the student hid ([hideItems]), or null (missing, expired — an expired one is dropped — or disabled).
   Future<V4Draw?> pool(int userId, int gameId) async {
     final row = await _row(userId, gameId);
     if (row == null) return null;
     try {
-      return V4Draw(Map<String, dynamic>.from(jsonDecode(row.body) as Map));
+      final raw = Map<String, dynamic>.from(jsonDecode(row.body) as Map);
+      final items = raw['items'];
+      if (items is List && items.any(_isHidden)) {
+        // `n` (the play's `picked`) is the place in the pool as drawn: fixed before anything is left out
+        for (final (i, it) in items.indexed) {
+          if (it is Map) it['n'] ??= i;
+        }
+        raw['items'] = [for (final it in items) if (!_isHidden(it)) it];
+      }
+      return V4Draw(raw);
     } catch (_) {
       return null;
+    }
+  }
+
+  static const _hiddenKey = 'hidden_by_me';
+  static bool _isHidden(Object? item) => item is Map && item[_hiddenKey] == true;
+
+  /// "Hide this question" (`refs` of POST /me/question-reports): every stored pool of the student stops asking these
+  /// items; [hidden] false brings them back (undo). The server already leaves them out of every new pool.
+  Future<void> hideItems(int userId, Iterable<int> itemIds, {bool hidden = true}) async {
+    final ids = itemIds.toSet();
+    if (!enabled || ids.isEmpty) return;
+    final store = await _s();
+    for (final row in await store.pools(userId)) {
+      final Map<String, dynamic> pool;
+      try {
+        pool = Map<String, dynamic>.from(jsonDecode(row.body) as Map);
+      } catch (_) {
+        continue;
+      }
+      var changed = false;
+      for (final it in (pool['items'] as List? ?? const [])) {
+        if (it is! Map || !ids.contains(it['id']) || _isHidden(it) == hidden) continue;
+        hidden ? it[_hiddenKey] = true : it.remove(_hiddenKey);
+        changed = true;
+      }
+      if (changed) await store.putPool(row.withBody(jsonEncode(pool), row.reciter));
     }
   }
 

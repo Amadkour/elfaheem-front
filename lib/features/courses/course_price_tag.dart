@@ -275,6 +275,15 @@ class _DiscountCountdownBadgeState extends State<DiscountCountdownBadge> {
     );
   }
 }
+
+/// "/ month" after a price (`billing_period`: month · term · year); null when the server does not say.
+String? coursePeriodLabel(String? period) => switch (period) {
+      'month' => AppConfig.lang == 'ar' ? '/ شهر' : '/ month',
+      'term' => AppConfig.lang == 'ar' ? '/ فصل دراسي' : '/ term',
+      'year' => AppConfig.lang == 'ar' ? '/ سنة' : '/ year',
+      _ => null,
+    };
+
 /// A price in the current language: "EGP 450" / "$450" in English, "450 ج.م" in Arabic, "Free" / "مجاني" at zero.
 /// (AppCurrency.format always writes the Arabic symbol, which an English font draws as "450 .".)
 String coursePriceLabel(AppCurrency currency, double price) {

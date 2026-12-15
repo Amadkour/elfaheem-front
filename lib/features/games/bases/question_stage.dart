@@ -13,10 +13,14 @@
 //   - the end of the last question finishes the session (`done`); a session ended from outside (timer, lives, quit)
 //     shows the closing card too.
 //
+// Keys (stage_keys.dart): 1-9 press the answer of that place, the arrows and Enter / Space walk and press the answers, Enter
+// with nothing marked is Check.
+//
 // It reads the age theme from AgeThemeScope (turned calm for sacred text) and draws its tiles with stage_kit.dart.
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,10 +31,12 @@ import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/game_character.dart';
+import 'package:flutter_education_app/features/games/core/game_audio.dart';
 import 'package:flutter_education_app/features/games/core/game_items.dart';
 import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
+import 'stage_keys.dart';
 import 'stage_kit.dart';
 
 /// Lets the template's shell ask the stage for a hint.
@@ -106,6 +112,8 @@ class _QuestionStageState extends State<QuestionStage> {
     super.initState();
     widget.controller?._hint = _hint;
     widget.controller?._canHint = () => !_locked && !_done && !_hinted && _hintSlot < 0;
+    _i = math.max(0, s.next(-1));
+    s.onLeave = _leave;
     s.addListener(_onSession);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !s.finished) widget.onItemShown?.call(item);
@@ -209,18 +217,27 @@ class _QuestionStageState extends State<QuestionStage> {
     });
   }
 
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || _done) return;
+    _timer?.cancel();
+    unawaited(GameAudio.instance.stopRecitation());
+    _advance();
+  }
+
   void _advance() {
     if (s.finished) {
       setState(() => _done = true);
       return;
     }
-    if (_i + 1 >= s.items.length) {
+    final next = s.next(_i);
+    if (next < 0) {
       setState(() => _done = true);
       s.finish('done');
       return;
     }
     setState(() {
-      _i++;
+      _i = next;
       _reset();
     });
     widget.onItemShown?.call(item);
@@ -419,7 +436,12 @@ class _QuestionStageState extends State<QuestionStage> {
       child: SizedBox(
         width: double.infinity,
         height: AppTouch.primary,
-        child: FilledButton(
+        child: StageFocus(
+          onTap: can ? _check : null,
+          enter: true,
+          radius: sf.radius,
+          child: ExcludeFocus(
+            child: FilledButton(
           key: const ValueKey('check'),
           style: FilledButton.styleFrom(
             backgroundColor: sf.accent,
@@ -429,6 +451,8 @@ class _QuestionStageState extends State<QuestionStage> {
           ),
           onPressed: can ? _check : null,
           child: Text(t('تحقّق', 'Check'), style: appText(17, w: FontWeight.w700, c: can ? sf.paper : sf.ink.withValues(alpha: 0.5))),
+            ),
+          ),
         ),
       ),
     );
@@ -531,6 +555,8 @@ class _QuestionStageState extends State<QuestionStage> {
     final order = _order;
     final quran = item.sourceKind == 'quran';
     final twoUp = item.type == ItemType.trueFalse;
+    // the number keys follow what is on the screen: a word already placed has none
+    final left = [for (final k in order) if (!_isSeq || !_used.contains(k)) k];
     Widget tile(int idx, int k) {
       final label = _label(k);
       final st = _st[k] ?? (_picked.contains(k) ? StageTileState.selected : StageTileState.idle);
@@ -551,6 +577,7 @@ class _QuestionStageState extends State<QuestionStage> {
             state: st,
             expand: !_isSeq,
             badge: badge,
+            digit: left.indexOf(k) + 1,
             semanticsLabel: label,
             onTap: _locked ? null : () => _onChoose(k),
             child: Row(mainAxisSize: MainAxisSize.min, children: [

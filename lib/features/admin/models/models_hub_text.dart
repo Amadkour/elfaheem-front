@@ -4,6 +4,7 @@
 // role names, statuses, sources, providers, audit actions, and the byte / speed / time-left labels.
 library;
 
+import '../../../core/app_digits.dart';
 import '../../../config/app_config.dart';
 import '../../../core/models_hub/models_hub_api.dart';
 import '../../../design/app_bidi.dart';
@@ -13,10 +14,10 @@ import '../admin_common.dart' show t;
 const kModelsAdminFeatureKey = 'models.admin';
 
 String hubRoleName(String role) => switch (role) {
-      'embedding' => t('التضمين', 'Embedding'),
+      'embedding' => t('البحث في المحتوى', 'Embedding'),
       'generation' => t('التوليد', 'Generation'),
-      'generation.chat' => t('المحادثة', 'Chat'),
-      'generation.exam' => t('توليد الامتحانات', 'Exam generation'),
+      'generation.chat' => t('المحادثة والمساعد', 'Chat'),
+      'generation.exam' => t('إنشاء الاختبارات', 'Exam generation'),
       'grading' => t('التصحيح', 'Exam grading'),
       'reranker' => t('إعادة الترتيب', 'Re-ranker'),
       'nli' => t('الاستدلال اللغوي (NLI)', 'NLI'),
@@ -73,6 +74,16 @@ String hubGradingModeHint(String mode, {String? sharedActive, String? active}) =
 String? hubTaskLine(HubTask? task) => task == null || task.roles.isEmpty
     ? null
     : t('تصحيح الاختبارات يستخدم: ', 'Exam grading uses: ') + task.roles.map(hubRoleName).join(t('، ', ', '));
+
+/// The name of a limit in the change log.
+String hubLimitName(String key) => switch (key) {
+      'threads' => t('الخيوط', 'Threads'),
+      'max_concurrency' => t('الطلبات معًا', 'Requests at a time'),
+      'ram_mb' => t('حد الذاكرة (MB)', 'RAM limit (MB)'),
+      'priority' => t('الأولوية', 'Priority'),
+      'idle_unload_s' => t('التفريغ بعد الخمول (ث)', 'Unload when idle (s)'),
+      _ => key,
+    };
 
 String hubStatusLabel(String status) => switch (status) {
       'not_downloaded' => t('غير مُنزّل', 'Not downloaded'),
@@ -142,46 +153,53 @@ String hubAuditAction(String action) => switch (action) {
 String hubLtr(String s) =>
     AppConfig.lang == 'ar' && s.isNotEmpty ? '${String.fromCharCode(0x2066)}$s${String.fromCharCode(0x2069)}' : s;
 
+/// The digits of a size; Arabic drops a ".0" ("٩ GB").
+String _trim(double v, int decimals) {
+  final s = v.toStringAsFixed(decimals);
+  if (AppConfig.lang != 'ar') return s;
+  return (s.endsWith('.0') ? s.substring(0, s.length - 2) : s).replaceAll('.', '٫');
+}
+
 /// "1.4 GB" / "523 MB" / "16 KB" (decimal units, as the server counts them).
 String hubBytes(int bytes) {
   if (bytes <= 0) return '—';
   const k = 1000;
-  if (bytes >= k * k * k) return hubLtr('${(bytes / (k * k * k)).toStringAsFixed(bytes >= 10 * k * k * k ? 0 : 1)} GB');
-  if (bytes >= k * k) return hubLtr('${(bytes / (k * k)).toStringAsFixed(bytes >= 100 * k * k ? 0 : 1)} MB');
-  return hubLtr('${(bytes / k).ceil()} KB');
+  if (bytes >= k * k * k) return hubLtr(appDigits('${_trim(bytes / (k * k * k), bytes >= 10 * k * k * k ? 0 : 1)} GB'));
+  if (bytes >= k * k) return hubLtr(appDigits('${_trim(bytes / (k * k), bytes >= 100 * k * k ? 0 : 1)} MB'));
+  return hubLtr(appDigits('${(bytes / k).ceil()} KB'));
 }
 
 /// "523 MB" / "2.1 GB" from megabytes.
-String hubMb(int mb) => mb <= 0 ? '—' : hubLtr(mb >= 1000 ? '${(mb / 1000).toStringAsFixed(1)} GB' : '$mb MB');
+String hubMb(int mb) => mb <= 0 ? '—' : hubLtr(appDigits(mb >= 1000 ? '${_trim(mb / 1000, mb >= 100000 ? 0 : 1)} GB' : '$mb MB'));
 
 /// "12 MB/s" (empty while nothing was measured).
 String hubSpeed(double bps) {
   if (bps <= 0) return '';
-  if (bps >= 1e6) return hubLtr('${(bps / 1e6).toStringAsFixed(bps >= 1e7 ? 0 : 1)} MB/s');
-  return hubLtr('${(bps / 1e3).ceil()} KB/s');
+  if (bps >= 1e6) return hubLtr(appDigits('${(bps / 1e6).toStringAsFixed(bps >= 1e7 ? 0 : 1)} MB/s'));
+  return hubLtr(appDigits('${(bps / 1e3).ceil()} KB/s'));
 }
 
 /// "2 min left" / "35 s left" / "1 h 5 min left".
 String hubEta(int? seconds) {
   if (seconds == null || seconds < 0) return '';
-  if (seconds < 60) return t('بقي $seconds ث', '$seconds s left');
+  if (seconds < 60) return t('بقي ${appNumber(seconds)} ث', '$seconds s left');
   final m = (seconds / 60).ceil();
-  if (m < 60) return t('بقي $m د', '$m min left');
+  if (m < 60) return t('بقي ${appNumber(m)} د', '$m min left');
   final h = m ~/ 60, r = m % 60;
-  return r == 0 ? t('بقي $h س', '$h h left') : t('بقي $h س $r د', '$h h $r min left');
+  return r == 0 ? t('بقي ${appNumber(h)} س', '$h h left') : t('بقي ${appNumber(h)} س ${appNumber(r)} د', '$h h $r min left');
 }
 
 /// An estimate rounded the way a person says it: under 10 s as is, under a minute to 5 s, under 90 s to 10 s, then to
 /// the nearest minute (128 s is "2 min", not the "3 min" rounding up gave), and past an hour hours + minutes.
 String _roundedSpan(int seconds) {
   final s = seconds < 0 ? 0 : seconds;
-  if (s < 10) return t('${s < 1 ? 1 : s} ث', '${s < 1 ? 1 : s} s');
-  if (s < 60) return t('${(s / 5).round() * 5} ث', '${(s / 5).round() * 5} s');
-  if (s < 90) return t('${(s / 10).round() * 10} ث', '${(s / 10).round() * 10} s');
+  if (s < 10) return t('${appNumber(s < 1 ? 1 : s)} ث', '${s < 1 ? 1 : s} s');
+  if (s < 60) return t('${appNumber((s / 5).round() * 5)} ث', '${(s / 5).round() * 5} s');
+  if (s < 90) return t('${appNumber((s / 10).round() * 10)} ث', '${(s / 10).round() * 10} s');
   final m = (s / 60).round();
-  if (m < 60) return t('$m د', '$m min');
+  if (m < 60) return t('${appNumber(m)} د', '$m min');
   final h = m ~/ 60, r = m % 60;
-  return r == 0 ? t('$h س', '$h h') : t('$h س $r د', '$h h $r min');
+  return r == 0 ? t('${appNumber(h)} س', '$h h') : t('${appNumber(h)} س ${appNumber(r)} د', '$h h $r min');
 }
 
 /// "about 2 min" for an estimate in seconds (rounded as [_roundedSpan]).
@@ -227,7 +245,7 @@ String hubModelLabel(HubModel? m, {HubRole? role, String? ref}) {
 
 /// The download's one line: "Downloading… 43% · 12 MB/s · 2 min left" / "Paused · 43%" / "Waiting to start…".
 String hubDownloadLine(HubDownload d) {
-  final pct = d.fraction == null ? '' : hubLtr('${(d.fraction! * 100).floor()}%');
+  final pct = d.fraction == null ? '' : hubLtr(appPercent((d.fraction! * 100).floor()));
   if (d.paused) return [t('متوقف مؤقتاً', 'Paused'), if (pct.isNotEmpty) pct].join(' · ');
   if (d.status == 'queued') return [t('بانتظار البدء…', 'Waiting to start…'), if (pct.isNotEmpty && d.bytesDone > 0) pct].join(' · ');
   final rest = [if (pct.isNotEmpty) pct, if (hubSpeed(d.speedBps).isNotEmpty) hubSpeed(d.speedBps), if (hubEta(d.etaS).isNotEmpty) hubEta(d.etaS)];
@@ -253,8 +271,8 @@ String hubActor(int? actor, int? me) {
 String hubTestLine(HubTest test) {
   final parts = <String>[
     test.ok ? t('نجح', 'Passed') : t('فشل', 'Failed'),
-    if (test.speed != null && test.speed! > 0) '${test.speed!.toStringAsFixed(test.speed! >= 100 ? 0 : 1)} ${t('/ث', '/ s')}',
-    if (test.loadMs != null && test.loadMs! > 0) t('التحميل ${(test.loadMs! / 1000).toStringAsFixed(1)} ث', 'loaded in ${(test.loadMs! / 1000).toStringAsFixed(1)} s'),
+    if (test.speed != null && test.speed! > 0) t('${appNumber(test.speed!, decimals: 1)} في الثانية', '${test.speed!.toStringAsFixed(test.speed! >= 100 ? 0 : 1)} / s'),
+    if (test.loadMs != null && test.loadMs! > 0) t('التحميل ${appNumber(test.loadMs! / 1000, decimals: 1)} ث', 'loaded in ${(test.loadMs! / 1000).toStringAsFixed(1)} s'),
     if (test.rssMb != null && test.rssMb! > 0) hubMb(test.rssMb!),
   ];
   return parts.join(' · ');

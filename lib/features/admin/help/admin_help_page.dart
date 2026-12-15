@@ -16,12 +16,13 @@ import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
 
 import '../../../config/app_config.dart';
 import '../../../config/theme/theme_config_provider.dart';
-import '../../../utils/widget/app_bar.dart';
 import '../../../core/api_client.dart';
 import '../../../core/plural.dart' show countText;
 import '../../../design/app_kit.dart';
-import '../../../utils/widget/base_page.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/help/help_info_button.dart' show showHelpFor;
 import 'package:flutter_education_app/features/help/help_models.dart';
+import '../adm_frame.dart';
 import 'package:flutter_education_app/features/help/help_service.dart';
 import 'admin_help_api.dart';
 import 'admin_help_editor.dart';
@@ -29,9 +30,6 @@ import 'admin_help_export.dart';
 import 'admin_help_flows.dart';
 
 const adminHelpFeatureKey = 'admin.help';
-
-/// From this body width the page edits the tapped row beside the list.
-const double kHelpAdminSplitWidth = AppWidth.strip + AppWidth.control + AppSpace.xl;
 
 class AdminHelpPage extends StatefulWidget {
   const AdminHelpPage({super.key, this.api = const AdminHelpApi()});
@@ -179,7 +177,8 @@ class _AdminHelpPageState extends State<AdminHelpPage> {
     return SupPage(
       pageKey: const ValueKey(adminHelpFeatureKey),
       role: admRole(context),
-      width: AppWidth.wide,
+      width: AppWidth.full,
+      ride: true,
       helpPageId: 'admin.help',
       title: _t('إدارة المساعدة', 'Help management'),
       kicker: _t('إدارة المساعدة', 'Help management'),
@@ -189,34 +188,28 @@ class _AdminHelpPageState extends State<AdminHelpPage> {
       // what the two lists count, and the pages nobody saved for the server's `stale_days`
       stats: loaded
           ? [
-              AppHeroStat(value: '${_pages.length}', label: 'a2l_h_stat_pages'.tr),
-              AppHeroStat(value: '${_flows.length}', label: 'a2l_h_stat_flows'.tr),
-              if (_pages.isNotEmpty) AppHeroStat(value: '${(both * 100 / _pages.length).round()}%', label: 'a2l_h_stat_both'.tr),
-              AppHeroStat(value: '$stale', label: 'a2l_h_needs_update'.tr),
+              AppHeroStat(value: appNumber(_pages.length), label: 'a2l_h_stat_pages'.tr),
+              AppHeroStat(value: appNumber(_flows.length), label: 'a2l_h_stat_flows'.tr),
+              if (_pages.isNotEmpty) AppHeroStat(value: appPercent((both * 100 / _pages.length).round()), label: 'a2l_h_stat_both'.tr),
+              AppHeroStat(value: appNumber(stale), label: 'a2l_h_needs_update'.tr),
             ]
           : const [],
-      tabs: [AppTabItem(_t('الصفحات', 'Pages')), AppTabItem(_t('المسارات', 'Flows'))],
-      tab: _flowsTab ? 1 : 0,
-      onTab: (i) => setState(() => _flowsTab = i == 1),
       actions: [
         AppButton.primary(
           key: const ValueKey('help.admin.export'),
           label: 'a2l_h_export'.tr,
           icon: Icons.file_download_outlined,
+          expand: MediaQuery.sizeOf(context).width < AppWidth.strip + AppWidth.chip,
           onPressed: () => showHelpExportSheet(context, api: widget.api, flows: _flows),
         ),
         SupMoreButton(items: [
+          SupMenuItem(label: _flowsTab ? _t('مسار جديد', 'New flow') : _t('صفحة جديدة', 'New page'), icon: Icons.add_rounded, onTap: _flowsTab ? _addFlow : _addPage),
           SupMenuItem(label: 'a2l_h_stale_title'.tr, icon: Icons.update_rounded, onTap: _pickStaleDays),
         ]),
       ],
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _flowsTab ? _addFlow : _addPage,
-        icon: const Icon(Icons.add_rounded),
-        label: Text(_flowsTab ? _t('مسار جديد', 'New flow') : _t('مدخل جديد', 'New entry')),
-      ),
       body: LayoutBuilder(builder: (context, box) {
-        final split = box.maxWidth >= kHelpAdminSplitWidth;
-        final pad = SupPage.bodyPadding(context, fab: true);
+        final pad = SupPage.bodyPadding(context).resolve(Directionality.of(context));
+        final split = box.maxWidth - pad.horizontal >= AdmSplit.minWidth;
         // the open row of a wide window: the one tapped, else the first one shown
         HelpPageRow? page;
         HelpFlow? flow;
@@ -227,50 +220,7 @@ class _AdminHelpPageState extends State<AdminHelpPage> {
             flow = flows.firstWhere((f) => '${f.role}|${f.key}' == _openFlow, orElse: () => flows.first);
           }
         }
-        final list = ListView(
-          padding: split ? EdgeInsetsDirectional.fromSTEB(pad.left, pad.top, AppSpace.sm, pad.bottom) : pad,
-          children: [
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              AppChoiceChip(label: _t('الكل', 'All'), selected: _role == null, onTap: () => setState(() => _role = null)),
-              for (final r in helpRoles) AppChoiceChip(label: helpRoleLabel(r, _ar), selected: _role == r, onTap: () => setState(() => _role = r)),
-            ]),
-            AppSpace.gapSm,
-            AppSearchField(controller: _search, hint: _t('ابحث في الصفحات والمسارات', 'Search the pages and flows'), onChanged: (v) => setState(() => _q = v)),
-            AppSpace.gapMd,
-            if (_loading)
-              const AppListSkeleton(items: 6, padding: EdgeInsets.zero)
-            else if (_error != null)
-              AppEmpty(icon: Icons.cloud_off_rounded, title: _error!, actionLabel: _t('إعادة المحاولة', 'Retry'), onAction: _load)
-            else if (!_flowsTab && pages.isEmpty)
-              AppEmpty(icon: Icons.info_outline_rounded, title: _t('لا توجد مداخل', 'No entries'))
-            else if (_flowsTab && flows.isEmpty)
-              AppEmpty(icon: Icons.route_outlined, title: _t('لا توجد مسارات', 'No flows'))
-            else if (!_flowsTab)
-              for (final p in pages)
-                HelpAdminRow(
-                  icon: helpRoleIcon(p.role),
-                  title: p.title.of(AppConfig.lang).isEmpty ? p.pageId : p.title.of(AppConfig.lang),
-                  id: p.pageId,
-                  role: helpRoleLabel(p.role, _ar),
-                  status: helpRowStatus(p.title, needsUpdate: p.needsUpdate),
-                  selected: page != null && page.pageId == p.pageId && page.role == p.role,
-                  onTap: split ? () => setState(() => _openPage = '${p.pageId}|${p.role}') : () => _openPageScreen(p.pageId, p.role),
-                )
-            else
-              for (final f in flows)
-                HelpAdminRow(
-                  icon: Icons.route_rounded,
-                  title: f.title.of(AppConfig.lang).isEmpty ? f.key : f.title.of(AppConfig.lang),
-                  id: f.key,
-                  role: helpRoleLabel(f.role, _ar),
-                  status: (countText(f.steps.length, ar1: 'خطوة واحدة', ar2: 'خطوتين', arFew: '{n} خطوات', arMany: '{n} خطوة', en1: '1 step', en: '{n} steps'), AppTone.neutral),
-                  selected: flow != null && flow.role == f.role && flow.key == f.key,
-                  onTap: split ? () => setState(() => _openFlow = '${f.role}|${f.key}') : () => _openFlowScreen(f),
-                ),
-          ],
-        );
-        if (!split) return list;
-        final Widget detail;
+        Widget? detail;
         if (page != null) {
           detail = AdminHelpEditPane(
             key: ValueKey('help.admin.pane.${page.pageId}|${page.role}'),
@@ -281,19 +231,56 @@ class _AdminHelpPageState extends State<AdminHelpPage> {
           );
         } else if (flow != null) {
           detail = AdminHelpFlowPane(key: ValueKey('help.admin.flow.${flow.role}|${flow.key}'), api: widget.api, flow: flow, onDone: _load);
-        } else {
-          detail = const SizedBox.shrink();
         }
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: AppWidth.strip, child: list),
-          Expanded(
-            child: SingleChildScrollView(
-              primary: false,
-              padding: EdgeInsetsDirectional.fromSTEB(AppSpace.sm, pad.top, pad.right, pad.bottom),
-              child: AppCard(child: detail),
-            ),
-          ),
-        ]);
+        return AdmSplit(
+          listWidth: AppWidth.control - AppSpace.ml,
+          pane: detail == null ? null : AppCard(child: detail),
+          children: (context, _) => [
+            AdmListCard(children: [
+              AppTabs(
+                expand: true,
+                index: _flowsTab ? 1 : 0,
+                onChanged: (i) => setState(() => _flowsTab = i == 1),
+                items: [AppTabItem(_t('الصفحات', 'Pages')), AppTabItem(_t('المسارات', 'Flows'))],
+              ),
+              Wrap(spacing: AppSpace.xxs + AppSpace.hair, runSpacing: AppSpace.xxs, children: [
+                AppChoiceChip(label: _t('الكل', 'All'), selected: _role == null, onTap: () => setState(() => _role = null)),
+                for (final r in helpRoles) AppChoiceChip(label: helpRoleLabel(r, _ar), selected: _role == r, onTap: () => setState(() => _role = r)),
+              ]),
+              AppSearchField(controller: _search, hint: _t('ابحث في الصفحات والمسارات', 'Search the pages and flows'), onChanged: (v) => setState(() => _q = v)),
+              if (_loading)
+                const AppListSkeleton(items: 6, padding: EdgeInsets.zero)
+              else if (_error != null)
+                AppEmpty(icon: Icons.cloud_off_rounded, title: _error!, actionLabel: _t('إعادة المحاولة', 'Retry'), onAction: _load)
+              else if (!_flowsTab && pages.isEmpty)
+                AppEmpty(icon: Icons.info_outline_rounded, title: _t('لا توجد صفحات', 'No pages'))
+              else if (_flowsTab && flows.isEmpty)
+                AppEmpty(icon: Icons.route_outlined, title: _t('لا توجد مسارات', 'No flows'))
+              else if (!_flowsTab)
+                for (final p in pages)
+                  HelpAdminRow(
+                    icon: helpRoleIcon(p.role),
+                    title: p.title.of(AppConfig.lang).isEmpty ? p.pageId : p.title.of(AppConfig.lang),
+                    id: p.pageId,
+                    role: helpRoleLabel(p.role, _ar),
+                    status: helpRowStatus(p.title, needsUpdate: p.needsUpdate),
+                    selected: page != null && page.pageId == p.pageId && page.role == p.role,
+                    onTap: split ? () => setState(() => _openPage = '${p.pageId}|${p.role}') : () => _openPageScreen(p.pageId, p.role),
+                  )
+              else
+                for (final f in flows)
+                  HelpAdminRow(
+                    icon: Icons.route_rounded,
+                    title: f.title.of(AppConfig.lang).isEmpty ? f.key : f.title.of(AppConfig.lang),
+                    id: f.key,
+                    role: helpRoleLabel(f.role, _ar),
+                    status: (countText(f.steps.length, ar1: 'خطوة واحدة', ar2: 'خطوتان', arFew: '{n} خطوات', arMany: '{n} خطوة', en1: '1 step', en: '{n} steps'), AppTone.neutral),
+                    selected: flow != null && flow.role == f.role && flow.key == f.key,
+                    onTap: split ? () => setState(() => _openFlow = '${f.role}|${f.key}') : () => _openFlowScreen(f),
+                  ),
+            ]),
+          ],
+        );
       }),
     );
   }
@@ -342,52 +329,27 @@ class HelpAdminRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: AppCard(
-        onTap: onTap,
-        highlight: selected,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
-        child: Row(children: [
-          _HelpGlyph(icon: icon),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
-              const SizedBox(height: AppSpace.xxs),
-              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
-                  decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.chip)),
-                  child: Text(id, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(context)),
-                ),
-                Text(role, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-              ]),
-            ]),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          AppStatusBadge(label: status.$1, tone: status.$2, dense: true),
-        ]),
-      ),
-    );
-  }
-}
-
-/// The tinted square of a help row.
-class _HelpGlyph extends StatelessWidget {
-  const _HelpGlyph({required this.icon});
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final k = appKitTone(context, AppTone.info);
-    return Container(
-      width: AppTouch.min,
-      height: AppTouch.min,
-      decoration: BoxDecoration(color: k.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
-      child: Icon(icon, size: AppIconSize.md, color: k.ink),
+    final badge = AppStatusBadge(label: status.$1, tone: status.$2, dense: true);
+    return AdmPickBox(
+      onTap: onTap,
+      selected: selected,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs + AppSpace.hair),
+      child: LayoutBuilder(builder: (context, box) {
+        final tight = box.maxWidth < MediaQuery.textScalerOf(context).scale(AppWidth.chip * 1.6);
+        return Row(children: [
+        AdmGlyph(icon, context.colors.kit.accent(AppAccent.sky), size: AppIconSize.xl),
+        AppSpace.gapSm,
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+            const SizedBox(height: AppSpace.hair),
+            Tooltip(message: role, child: AdmKeyChip(id)),
+            if (tight) ...[const SizedBox(height: AppSpace.hair), badge],
+          ]),
+        ),
+        if (!tight) ...[AppSpace.gapXs, badge],
+      ]);
+      }),
     );
   }
 }
@@ -455,13 +417,17 @@ class AdminHelpEditPage extends StatelessWidget {
   final bool isNew;
 
   @override
-  Widget build(BuildContext context) => BasePage(
-        useWebCard: true,
+  Widget build(BuildContext context) => SupPage(
+        role: admRole(context),
         width: AppWidth.reading,
-        appBar: ScreenAppBar(title: pageId),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: AdminHelpEditPane(api: api, pageId: pageId, role: role, isNew: isNew),
+        title: pageId,
+        kicker: AppConfig.lang == 'ar' ? 'إدارة المساعدة' : 'Help management',
+        headline: isNew
+            ? (AppConfig.lang == 'ar' ? 'صفحة مساعدة جديدة' : 'New help page')
+            : (AppConfig.lang == 'ar' ? 'تعديل صفحة المساعدة' : 'Edit a help page'),
+        body: ListView(
+          padding: SupPage.bodyPadding(context),
+          children: [AdminHelpEditPane(api: api, pageId: pageId, role: role, isNew: isNew)],
         ),
       );
 }
@@ -576,7 +542,7 @@ class _AdminHelpEditPaneState extends State<AdminHelpEditPane> {
         children: [
           Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(title.isEmpty ? widget.pageId : title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
-            Text('${helpRoleLabel(widget.role, _ar)} · ${widget.pageId}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            Text(helpRoleLabel(widget.role, _ar), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
           ]),
           Row(mainAxisSize: MainAxisSize.min, children: [
             AppTabs(
@@ -586,26 +552,29 @@ class _AdminHelpEditPaneState extends State<AdminHelpEditPane> {
               onChanged: (i) => setState(() => _lang = i == 0 ? 'ar' : 'en'),
               items: const [AppTabItem('عربي'), AppTabItem('English')],
             ),
-            IconButton(
-              tooltip: _t('تصدير', 'Export'),
-              constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-              onPressed: () => showHelpExportSheet(context, api: widget.api, pageId: widget.pageId, role: widget.role),
-              icon: const Icon(Icons.file_download_outlined),
+            AppSpace.gapXs,
+            AdmSquare(
+              icon: Icons.file_download_outlined,
+              label: _t('تصدير', 'Export'),
+              onTap: () => showHelpExportSheet(context, api: widget.api, pageId: widget.pageId, role: widget.role),
             ),
-            if (!widget.isNew)
-              IconButton(
-                tooltip: _t('حذف', 'Delete'),
-                constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-                onPressed: _delete,
-                icon: const Icon(Icons.delete_outline_rounded),
-              ),
+            if (!widget.isNew) AdmSquare(icon: Icons.delete_outline_rounded, label: _t('حذف', 'Delete'), onTap: _delete, danger: true),
           ]),
         ],
       ),
       AppSpace.gapMd,
       HelpEntryForm(key: ValueKey('help.admin.form.$_lang'), draft: d, lang: _lang),
-      AppSpace.gapLg,
-      AppButton.primary(label: _t('حفظ', 'Save'), icon: Icons.check_rounded, busy: _saving, expand: true, onPressed: _saving ? null : _save),
+      AppSpace.gapMd,
+      Row(children: [
+        Expanded(child: AppButton.primary(label: _t('حفظ', 'Save'), busy: _saving, expand: true, onPressed: _saving ? null : _save)),
+        AppSpace.gapXs,
+        AppButton.secondary(
+          key: const ValueKey('help.admin.preview'),
+          label: 'ad6_h_preview'.tr,
+          icon: Icons.visibility_outlined,
+          onPressed: () => showHelpFor(context, d.toEntry()),
+        ),
+      ]),
     ]);
   }
 }
@@ -618,13 +587,18 @@ class AdminHelpFlowPage extends StatelessWidget {
   final bool isNew;
 
   @override
-  Widget build(BuildContext context) => BasePage(
-        useWebCard: true,
+  Widget build(BuildContext context) => SupPage(
+        role: admRole(context),
         width: AppWidth.reading,
-        appBar: ScreenAppBar(title: isNew ? (AppConfig.lang == 'ar' ? 'مسار جديد' : 'New flow') : flow.key),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: AdminHelpFlowPane(api: api, flow: flow, isNew: isNew),
+        title: isNew ? (AppConfig.lang == 'ar' ? 'مسار جديد' : 'New flow') : flow.key,
+        kicker: AppConfig.lang == 'ar' ? 'إدارة المساعدة' : 'Help management',
+        headline: isNew
+            ? (AppConfig.lang == 'ar' ? 'جولة تعريفية جديدة' : 'New guided tour')
+            : (AppConfig.lang == 'ar' ? 'تعديل جولة تعريفية' : 'Edit a guided tour'),
+        line: isNew ? null : flow.key,
+        body: ListView(
+          padding: SupPage.bodyPadding(context),
+          children: [AdminHelpFlowPane(api: api, flow: flow, isNew: isNew)],
         ),
       );
 }
@@ -718,12 +692,7 @@ class _AdminHelpFlowPaneState extends State<AdminHelpFlowPane> {
           ]),
         ),
         if (!widget.isNew)
-          IconButton(
-            tooltip: _t('حذف', 'Delete'),
-            constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-            onPressed: _delete,
-            icon: const Icon(Icons.delete_outline_rounded),
-          ),
+          AdmSquare(icon: Icons.delete_outline_rounded, label: _t('حذف', 'Delete'), onTap: _delete, danger: true),
       ]),
       AppSpace.gapSm,
       HelpFlowForm(draft: _draft, pageIds: _ids),

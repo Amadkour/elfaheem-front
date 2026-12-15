@@ -20,6 +20,7 @@ void main() {
       expect(c.screenBitrateKbps, 2500);
       expect(c.audioDtx, isTrue);
       expect(c.audioRed, isTrue);
+      expect((c.screenMax, c.audioKbps, c.noiseSuppression), (1080, 48, true));
       expect(c.participantsCameraDefaultOff, isTrue);
       expect(c.pauseHiddenVideo, isTrue);
       expect(c.recordingMode, isNull);

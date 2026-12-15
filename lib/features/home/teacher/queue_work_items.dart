@@ -104,6 +104,7 @@ void openTeacherCourseSessions(BuildContext context, int courseId) => Navigator.
 
 /// The instructor's pre-join page for [session] (the queue's start strip and the home's "Live now" card).
 void openTeacherPreJoin(BuildContext context, ScheduleSession session) {
+  final (:start, :end) = _sessionDateTimes(session);
   Navigator.push(
     context,
     MaterialPageRoute(
@@ -112,6 +113,9 @@ void openTeacherPreJoin(BuildContext context, ScheduleSession session) {
           sessionId: session.sessionId,
           courseId: session.courseId,
           maxStudents: session.maxStudents,
+          startsAt: start,
+          endsAt: end,
+          classLine: session.courseName,
           isTeacher: true,
           userName: context.read<MyAuthProvider>().currentUser?.name ?? 'Teacher',
           userId: context.read<MyAuthProvider>().currentUser?.id ?? 0,
@@ -809,7 +813,7 @@ class _TimeBlock extends StatelessWidget {
   final ScheduleSession session;
   final Color accent;
 
-  const _TimeBlock({required this.session,  this.accent=Colors.red});
+  const _TimeBlock({required this.session, required this.accent});
 
   @override
   Widget build(BuildContext context) {

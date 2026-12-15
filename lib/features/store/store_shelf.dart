@@ -129,9 +129,59 @@ class StoreBookShelf extends StatelessWidget {
           Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: row),
         ]),
       );
-      return AppHScroll(padding: EdgeInsets.zero, thumbVisibility: false, child: shelf);
+      // home v2: never a plank alone. The shelf stands in its case: a back panel, a top board and two posts in the
+      // bookcase's wood, around the books only (the titles stay under the case, on the card)
+      final wood = context.colors.kit.wood;
+      return CustomPaint(
+        painter: _CasePainter(wood: wood, height: rest + _Plank.depth, front: false),
+        foregroundPainter: _CasePainter(wood: wood, height: rest + _Plank.depth, front: true),
+        child: AppHScroll(padding: EdgeInsets.zero, thumbVisibility: false, child: shelf),
+      );
     });
   }
+}
+
+/// The case around a [StoreBookShelf]: behind the books its back panel ([front] false), over them the top board and
+/// the two posts ([front] true), so a book scrolled to the edge passes behind a post.
+class _CasePainter extends CustomPainter {
+  const _CasePainter({required this.wood, required this.height, required this.front});
+
+  final ({Color a, Color b, Color edge, Color light, Color dark}) wood;
+  final double height;
+  final bool front;
+
+  static const double board = AppSpace.xs;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = Rect.fromLTWH(0, 0, size.width, height);
+    if (!front) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(box, const Radius.circular(AppSpace.xxs)),
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color.lerp(wood.light, wood.a, .25)!, Color.lerp(wood.light, wood.a, .6)!],
+          ).createShader(box),
+      );
+      return;
+    }
+    final frame = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [wood.edge, Color.lerp(wood.edge, wood.dark, .55)!],
+      ).createShader(box);
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, board), frame);
+    canvas.drawRect(Rect.fromLTWH(0, 0, board, height), frame);
+    canvas.drawRect(Rect.fromLTWH(size.width - board, 0, board, height), frame);
+    // a lit arris under the top board
+    canvas.drawRect(Rect.fromLTWH(board, board, size.width - 2 * board, AppBorder.hairline), Paint()..color = wood.light.withValues(alpha: .5));
+  }
+
+  @override
+  bool shouldRepaint(_CasePainter old) => old.wood != wood || old.height != height || old.front != front;
 }
 
 /// The plank: a lit top face over a darker front edge, casting a soft shadow on the card.
@@ -147,13 +197,14 @@ class _Plank extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppSpace.xxs),
         boxShadow: AppElevation.of(context, 2),
+        // the bookcase's wood (home v2): a lit top face over a darker front edge
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [c.cardBg2, c.divider, c.cardEdge],
-          stops: const [0, 0.45, 1],
+          colors: [c.kit.wood.light, c.kit.wood.edge, c.kit.wood.dark],
+          stops: const [0, 0.3, 1],
         ),
-        border: Border(top: BorderSide(color: c.cardBg, width: AppBorder.hairline)),
+        border: Border(top: BorderSide(color: c.kit.wood.light, width: AppBorder.hairline)),
       ),
     );
   }

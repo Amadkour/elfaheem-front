@@ -29,6 +29,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -885,7 +886,7 @@ class RagHealthBlock extends StatelessWidget {
       const SizedBox(height: AppSpace.xs),
       Wrap(spacing: 8, runSpacing: 8, children: [
         _RatePill(icon: Icons.lightbulb_outline_rounded, value: ragPctText(m.qaExampleRate), label: t('استعان بإجابة معتمدة', 'helped by a Q&A pair')),
-        _RatePill(icon: Icons.undo_rounded, value: ragPctText(m.fallbackRate), label: t('بديل عن النموذج', 'model fallback')),
+        _RatePill(icon: DirIcons.undo, value: ragPctText(m.fallbackRate), label: t('بديل عن النموذج', 'model fallback')),
         _RatePill(icon: Icons.thumb_up_alt_rounded, value: ragPctText(m.helpfulRate), label: t('مفيدة من المقيَّمة', 'rated helpful')),
         if (m.deliveryReported > 0)
           _RatePill(icon: Icons.sync_rounded, value: ragPctText(m.pollRate), label: t('وصلت بالاستطلاع لا بالبث', 'delivered by polling, not the stream')),
@@ -1293,7 +1294,7 @@ class RagTraceView extends StatelessWidget {
                 Expanded(child: Text(ragTraceStepText(s), style: appText(12.5, c: c.textDark))),
               ]),
             ),
-          if (tr.fallback != null) ...[const SizedBox(height: 6), AppBanner(icon: Icons.undo_rounded, color: c.warning, text: '${t('بديل', 'Fallback')}: ${tr.fallback}')],
+          if (tr.fallback != null) ...[const SizedBox(height: 6), AppBanner(icon: DirIcons.undo, color: c.warning, text: '${t('بديل', 'Fallback')}: ${tr.fallback}')],
           if (tr.verify.isNotEmpty && tr.verify['issues'] is List && (tr.verify['issues'] as List).isNotEmpty) ...[
             const SizedBox(height: 6),
             for (final i in tr.verify['issues'] as List) AppInfoRow(Icons.rule_rounded, '$i'),

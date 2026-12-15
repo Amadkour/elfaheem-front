@@ -4,6 +4,7 @@
 // auto-ok key, a dangerous key decided directly, and a flag; StudentTimelineRow with Undo and with who undid it;
 // StudentFileView with "Change status".
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/org/students/student_file_models.dart';
 import 'package:flutter_education_app/features/org/students/student_file_page.dart';
@@ -150,7 +151,7 @@ void main() {
                 },
               ),
             ),
-        act: (tester) async => expect(find.byIcon(Icons.undo_rounded), findsWidgets));
+        act: (tester) async => expect(find.byIcon(DirIcons.undo), findsWidgets));
   });
 
   testWidgets('StudentFileView · "Change status" in the header', (tester) async {

@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart' show KitLineIcon;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp, AppPressScale;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_models.dart';
@@ -90,7 +91,11 @@ class TodoRow extends StatelessWidget {
     this.compact = false,
     this.busy = false,
     this.card = false,
+    this.wide = false,
   });
+
+  /// A roomy card: the course, "More" and the action on one line.
+  final bool wide;
 
   /// T1: the item as its own card (Tea1Home todo): the priority stripe at the end edge, the tags, the title, the
   /// evidence, the course and a "More" menu beside the one action button. Home card and full page both draw it.
@@ -122,7 +127,7 @@ class TodoRow extends StatelessWidget {
       if ((x.courseName ?? '').isNotEmpty) _Chip(text: x.courseName!, icon: Icons.auto_stories_outlined, color: c.textMedium),
       if (x.when != null) _Chip(text: '${AppTime.date(x.when!, pattern: 'EEE d MMM')} · ${AppTime.time(x.when!)}', icon: Icons.schedule_rounded, color: c.textMedium),
       if (x.returned) _Chip(text: 'todo_returned'.tr, icon: Icons.replay_rounded, color: c.textMedium),
-      if (hiddenRow) _Chip(text: _hiddenLabel(x), icon: Icons.visibility_off_outlined, color: c.textLight),
+      if (hiddenRow) _Chip(text: hiddenLabel(x), icon: Icons.visibility_off_outlined, color: c.textLight),
     ];
     final size = compact ? _kWellCompact : _kWell;
     final body = Padding(
@@ -197,7 +202,7 @@ class TodoRow extends StatelessWidget {
           Expanded(
             child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
               _Chip(text: todoPriorityLabel(x.priority), color: tone, strong: true),
-              _Chip(text: todoGroupLabel(x.group), color: c.textMedium),
+              AppStatusBadge(label: todoGroupLabel(x.group)),
             ]),
           ),
           if (age != null) ...[
@@ -206,21 +211,21 @@ class TodoRow extends StatelessWidget {
           ],
         ]),
         const SizedBox(height: AppSpace.xs),
-        Text(x.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(height: 1.35)),
+        Text(x.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark, height: 1.35)),
         if (x.why.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xxs),
-          Text(x.why, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.4)),
+          Text(x.why, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textMedium, height: 1.4)),
         ],
         if (x.students.isNotEmpty) ...[const SizedBox(height: AppSpace.sm), TodoStudentChips(students: x.students, total: x.count)],
         const SizedBox(height: AppSpace.sm),
-        // Tea1Home todo: the course at the start and "More" beside it; the one action under them at the end
+        // Tea1Home todo: the course at the start and "More" beside it; the one action under them
         Builder(builder: (context) {
           final course = Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if ((x.courseName ?? '').isNotEmpty)
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: _Chip._maxWidth),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.menu_book_outlined, size: AppIconSize.sm, color: c.textLight),
+                  KitLineIcon('book', size: AppIconSize.sm, color: c.textMedium),
                   const SizedBox(width: AppSpace.xxs),
                   Flexible(child: Text(x.courseName!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium))),
                 ]),
@@ -229,9 +234,24 @@ class TodoRow extends StatelessWidget {
           ]);
           final more = onMenu == null ? null : _MoreMenu(onMenu: busy ? null : onMenu!);
           final act = onOpen == null ? null : AppButton.primary(label: todoActionLabel(x), size: AppButtonSize.sm, onPressed: busy ? null : onOpen);
+          if (wide) {
+            return Row(children: [
+              Expanded(child: course),
+              if (more != null) ...[const SizedBox(width: AppSpace.sm), more],
+              if (act != null) ...[const SizedBox(width: AppSpace.xs), act],
+            ]);
+          }
+          // a very narrow card or large text: "More" goes under the course instead of squeezing it
+          if (MediaQuery.sizeOf(context).width / MediaQuery.textScalerOf(context).scale(1) < 330) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              course,
+              if (more != null) ...[const SizedBox(height: AppSpace.xs), more],
+              if (act != null) ...[const SizedBox(height: AppSpace.xs), act],
+            ]);
+          }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [Expanded(child: course), if (more != null) ...[const SizedBox(width: AppSpace.sm), Flexible(child: more)]]),
-            if (act != null) ...[const SizedBox(height: AppSpace.sm), Align(alignment: AlignmentDirectional.centerEnd, child: act)],
+            Row(children: [Expanded(child: course), if (more != null) ...[const SizedBox(width: AppSpace.sm), more]]),
+            if (act != null) ...[const SizedBox(height: AppSpace.sm), Align(alignment: AlignmentDirectional.centerStart, child: act)],
           ]);
         }),
       ]),
@@ -263,7 +283,7 @@ class TodoRow extends StatelessWidget {
     );
   }
 
-  static String _hiddenLabel(TodoItem x) => switch (x.state) {
+  static String hiddenLabel(TodoItem x) => switch (x.state) {
         'snooze' => x.until == null ? 'todo_snoozed'.tr : 'todo_snoozed_until'.tr.replaceAll('{d}', AppTime.date(x.until!, pattern: 'EEE d MMM')),
         'done' => 'todo_marked_done'.tr,
         _ => 'todo_dismissed'.tr,
@@ -334,18 +354,20 @@ class _MoreMenu extends StatelessWidget {
     final c = context.colors;
     return _MenuPopup(
       onMenu: onMenu,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppTouch.min),
+      // a small button (38) inside the 48 px touch target
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs + AppBorder.hairline),
         child: Container(
+          constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.sm + AppSpace.hair),
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(color: c.divider, width: AppBorder.hairline),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(child: Text('t1_hm_more'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600))),
-            const SizedBox(width: AppSpace.xs),
             Icon(Icons.more_horiz_rounded, size: AppIconSize.md, color: c.textMedium),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(child: Text('t1_hm_more'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600))),
           ]),
         ),
       ),
@@ -633,7 +655,7 @@ class TodoHomeTile extends StatelessWidget {
             if (meta.isNotEmpty) Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
           ]),
         ),
-        if (menu != null) SizedBox.square(dimension: AppSpace.lg, child: OverflowBox(maxWidth: AppTouch.min, maxHeight: AppTouch.min, child: menu)),
+        if (menu != null && !wide) SizedBox.square(dimension: AppSpace.lg, child: OverflowBox(maxWidth: AppTouch.min, maxHeight: AppTouch.min, child: menu)),
       ]),
       const SizedBox(height: AppSpace.xs),
       Text(x.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.textDark, height: 1.3)),
@@ -657,6 +679,7 @@ class TodoHomeTile extends StatelessWidget {
               const SizedBox(width: AppSpace.sm),
               Expanded(child: text),
               if (action != null) ...[const SizedBox(width: AppSpace.md), action],
+              if (menu != null) SizedBox(width: AppTouch.min, height: AppTouch.min, child: menu),
             ])
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -732,7 +755,7 @@ class TodoStudentChips extends StatelessWidget {
               height: AppSpace.lg,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: tones[i % tones.length], shape: BoxShape.circle),
-              child: Text(s.name.trim().isEmpty ? '' : s.name.trim().characters.first,
+              child: Text(s.name.trim().isEmpty ? '' : s.name.withoutTitle.characters.first,
                   style: AppType.meta(context).copyWith(color: appInkOnFill(context, tones[i % tones.length]), fontWeight: FontWeight.w700)),
             ),
             const SizedBox(width: AppSpace.xs),

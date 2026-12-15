@@ -6,8 +6,13 @@
 //                             main action of a screen (one filled button above the fold on a student phone screen)
 //   AppButton.hot(...)        the forward button (gold, dark ink): only for the action that moves the student on
 //   AppButton.secondary(...)  card fill, the kit line, area ink    AppButton.tonal(...)   area tint, area ink
-//   AppButton.ghost(...)      a link: text only, area ink          AppButton.danger(...)  danger fill (dangerOutline:
-//                             card + the kit error ink and a darkened error-tint edge)
+//   AppButton.ghost(...)      card fill, the kit line, area ink    AppButton.danger(...)  card, the kit error ink and edge
+//   AppButton.link(...)       reads as a link: text only, area ink (`.k-link`), 4 px at the sides so it lines up with text
+//   AppButton.dangerFilled(...)  the solid danger fill, white label: ONLY the confirm of a destructive question (the
+//                             button that opens the question is `danger`)
+//   AppButton.success(...)   the green fill, white label: accept a request, confirm a transfer (Tea1Home `.tr-acc`)
+//   AppButton.onHero(...)    glass on a coloured hero, the on-hero ink (`.k-btn.light`)
+//   `glyph` / `trailingGlyph` draw a kit line icon (KitLineIcon) instead of `icon` / `trailingIcon`
 //   AppIconButton(icon: Icons.edit, tooltip: 'edit'.tr, onPressed: …, badge: 3)
 //   AppButtonRow(primary: …, secondary: [...])   the primary at the END in both directions, wraps at 320 px
 //
@@ -35,17 +40,31 @@ import 'app_area.dart';
 import 'app_async.dart';
 import 'app_gradients.dart' show AppBrandLayer, AppGradientIcon;
 import 'app_motion_kit.dart';
+import 'kit_line_icons.dart' show KitLineIcon;
 import 'app_tokens.dart';
+import 'chrome_button.dart' show ChromeGhost;
 
 enum AppButtonVariant {
   primary,
   secondary,
   tonal,
   ghost,
+
+  /// Text only (`.k-link`): "take it all off", "show all".
+  link,
   danger,
+
+  /// The confirm button of a destructive question (Tea1Courses / Tea1Home delete dialogs): the solid danger fill.
+  dangerFilled,
 
   /// Go live / join a live class (D-1910 QA): the kit's live orange, white label.
   live,
+
+  /// Accept / confirm (Tea1Home `.tr-acc`): the kit's green, white label.
+  success,
+
+  /// A quiet action on a coloured hero (`.k-btn.light`): glass, the on-hero ink.
+  onHero,
   @Deprecated('Use AppButtonVariant.hot')
   accent,
   hot,
@@ -85,7 +104,9 @@ class AppButton extends StatefulWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.glyph,
     this.trailingIcon,
+    this.trailingGlyph,
     this.variant = AppButtonVariant.primary,
     this.size = AppButtonSize.md,
     this.busy = false,
@@ -99,6 +120,7 @@ class AppButton extends StatefulWidget {
     required String label,
     required AppAsyncCallback? onPressed,
     IconData? icon,
+    String? glyph,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
     bool busy = false,
@@ -109,6 +131,7 @@ class AppButton extends StatefulWidget {
             label: label,
             onPressed: onPressed,
             icon: icon,
+            glyph: glyph,
             trailingIcon: trailingIcon,
             size: size,
             busy: busy,
@@ -122,6 +145,7 @@ class AppButton extends StatefulWidget {
     required String label,
     required AppAsyncCallback? onPressed,
     IconData? icon,
+    String? glyph,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
     bool busy = false,
@@ -132,6 +156,7 @@ class AppButton extends StatefulWidget {
             label: label,
             onPressed: onPressed,
             icon: icon,
+            glyph: glyph,
             trailingIcon: trailingIcon,
             variant: AppButtonVariant.hot,
             size: size,
@@ -146,6 +171,7 @@ class AppButton extends StatefulWidget {
     required String label,
     required AppAsyncCallback? onPressed,
     IconData? icon,
+    String? glyph,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
     bool busy = false,
@@ -156,6 +182,7 @@ class AppButton extends StatefulWidget {
             label: label,
             onPressed: onPressed,
             icon: icon,
+            glyph: glyph,
             trailingIcon: trailingIcon,
             // ignore: deprecated_member_use_from_same_package
             variant: AppButtonVariant.accent,
@@ -169,6 +196,7 @@ class AppButton extends StatefulWidget {
     required String label,
     required AppAsyncCallback? onPressed,
     IconData? icon,
+    String? glyph,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
     bool busy = false,
@@ -179,6 +207,7 @@ class AppButton extends StatefulWidget {
             label: label,
             onPressed: onPressed,
             icon: icon,
+            glyph: glyph,
             trailingIcon: trailingIcon,
             variant: AppButtonVariant.secondary,
             size: size,
@@ -191,6 +220,7 @@ class AppButton extends StatefulWidget {
     required String label,
     required AppAsyncCallback? onPressed,
     IconData? icon,
+    String? glyph,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
     bool busy = false,
@@ -201,6 +231,7 @@ class AppButton extends StatefulWidget {
             label: label,
             onPressed: onPressed,
             icon: icon,
+            glyph: glyph,
             trailingIcon: trailingIcon,
             variant: AppButtonVariant.tonal,
             size: size,
@@ -213,6 +244,7 @@ class AppButton extends StatefulWidget {
     required String label,
     required AppAsyncCallback? onPressed,
     IconData? icon,
+    String? glyph,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
     bool busy = false,
@@ -223,8 +255,33 @@ class AppButton extends StatefulWidget {
             label: label,
             onPressed: onPressed,
             icon: icon,
+            glyph: glyph,
             trailingIcon: trailingIcon,
             variant: AppButtonVariant.ghost,
+            size: size,
+            busy: busy,
+            expand: expand,
+            tooltip: tooltip);
+
+  const AppButton.link({
+    Key? key,
+    required String label,
+    required AppAsyncCallback? onPressed,
+    IconData? icon,
+    String? glyph,
+    IconData? trailingIcon,
+    AppButtonSize size = AppButtonSize.md,
+    bool busy = false,
+    bool expand = false,
+    String? tooltip,
+  }) : this(
+            key: key,
+            label: label,
+            onPressed: onPressed,
+            icon: icon,
+            glyph: glyph,
+            trailingIcon: trailingIcon,
+            variant: AppButtonVariant.link,
             size: size,
             busy: busy,
             expand: expand,
@@ -235,6 +292,7 @@ class AppButton extends StatefulWidget {
     required String label,
     required AppAsyncCallback? onPressed,
     IconData? icon,
+    String? glyph,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
     bool busy = false,
@@ -246,6 +304,7 @@ class AppButton extends StatefulWidget {
             label: label,
             onPressed: onPressed,
             icon: icon,
+            glyph: glyph,
             trailingIcon: trailingIcon,
             variant: AppButtonVariant.danger,
             size: size,
@@ -254,12 +313,13 @@ class AppButton extends StatefulWidget {
             tooltip: tooltip,
             dangerOutline: dangerOutline);
 
-  /// Go live / join a live class: the live orange fill (D-1910 QA), scales like danger.
-  const AppButton.live({
+  /// The destructive confirm: the solid danger fill with a white label. Same parameters as [AppButton.primary].
+  const AppButton.dangerFilled({
     Key? key,
     required String label,
     required AppAsyncCallback? onPressed,
     IconData? icon,
+    String? glyph,
     IconData? trailingIcon,
     AppButtonSize size = AppButtonSize.md,
     bool busy = false,
@@ -270,8 +330,84 @@ class AppButton extends StatefulWidget {
             label: label,
             onPressed: onPressed,
             icon: icon,
+            glyph: glyph,
+            trailingIcon: trailingIcon,
+            variant: AppButtonVariant.dangerFilled,
+            size: size,
+            busy: busy,
+            expand: expand,
+            tooltip: tooltip);
+
+  /// Go live / join a live class: the live orange fill (D-1910 QA), scales like danger.
+  const AppButton.live({
+    Key? key,
+    required String label,
+    required AppAsyncCallback? onPressed,
+    IconData? icon,
+    String? glyph,
+    IconData? trailingIcon,
+    AppButtonSize size = AppButtonSize.md,
+    bool busy = false,
+    bool expand = false,
+    String? tooltip,
+  }) : this(
+            key: key,
+            label: label,
+            onPressed: onPressed,
+            icon: icon,
+            glyph: glyph,
             trailingIcon: trailingIcon,
             variant: AppButtonVariant.live,
+            size: size,
+            busy: busy,
+            expand: expand,
+            tooltip: tooltip);
+
+  /// Accept a request, confirm a transfer: the green fill with a white label.
+  const AppButton.success({
+    Key? key,
+    required String label,
+    required AppAsyncCallback? onPressed,
+    IconData? icon,
+    String? glyph,
+    IconData? trailingIcon,
+    AppButtonSize size = AppButtonSize.md,
+    bool busy = false,
+    bool expand = false,
+    String? tooltip,
+  }) : this(
+            key: key,
+            label: label,
+            onPressed: onPressed,
+            icon: icon,
+            glyph: glyph,
+            trailingIcon: trailingIcon,
+            variant: AppButtonVariant.success,
+            size: size,
+            busy: busy,
+            expand: expand,
+            tooltip: tooltip);
+
+  /// A quiet action on a coloured hero: glass with the on-hero ink.
+  const AppButton.onHero({
+    Key? key,
+    required String label,
+    required AppAsyncCallback? onPressed,
+    IconData? icon,
+    String? glyph,
+    IconData? trailingIcon,
+    AppButtonSize size = AppButtonSize.md,
+    bool busy = false,
+    bool expand = false,
+    String? tooltip,
+  }) : this(
+            key: key,
+            label: label,
+            onPressed: onPressed,
+            icon: icon,
+            glyph: glyph,
+            trailingIcon: trailingIcon,
+            variant: AppButtonVariant.onHero,
             size: size,
             busy: busy,
             expand: expand,
@@ -282,7 +418,13 @@ class AppButton extends StatefulWidget {
   /// A returned Future makes the button busy (spinner, taps ignored) until it completes (D-1937).
   final AppAsyncCallback? onPressed;
   final IconData? icon;
+
+  /// A kit line glyph before the label instead of [icon] (`kitLineGlyphs`: 'whatsapp').
+  final String? glyph;
   final IconData? trailingIcon;
+
+  /// A kit line glyph after the label instead of [trailingIcon].
+  final String? trailingGlyph;
   final AppButtonVariant variant;
   final AppButtonSize size;
   final bool busy;
@@ -321,10 +463,11 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
     final kit = c.kit;
     final set = AppAreaScope.of(context);
     final v = _variant;
-    final outlineDanger = v == AppButtonVariant.danger; // K1: the design's danger is white with a danger-ink label (`dangerOutline` is kept for callers)
-    final filled = (v == AppButtonVariant.primary || v == AppButtonVariant.danger || v == AppButtonVariant.live ||
-            v == AppButtonVariant.hot) &&
-        !outlineDanger;
+    final filled = v == AppButtonVariant.primary ||
+        v == AppButtonVariant.dangerFilled ||
+        v == AppButtonVariant.live ||
+        v == AppButtonVariant.success ||
+        v == AppButtonVariant.hot;
     final h = _heightOf(widget.size);
     final sm = widget.size == AppButtonSize.sm;
     final busy = _busy;
@@ -336,9 +479,10 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
 
     Color ink = switch (v) {
       AppButtonVariant.primary => set.btnFg,
-      AppButtonVariant.danger => outlineDanger ? error.ink : c.onHero,
-      AppButtonVariant.live => c.onHero,
-      AppButtonVariant.secondary || AppButtonVariant.tonal || AppButtonVariant.ghost => set.ink,
+      AppButtonVariant.danger => error.ink,
+      AppButtonVariant.dangerFilled || AppButtonVariant.live => c.onHero,
+      AppButtonVariant.success || AppButtonVariant.onHero => c.onHero,
+      AppButtonVariant.secondary || AppButtonVariant.tonal || AppButtonVariant.ghost || AppButtonVariant.link => set.ink,
       _ => kit.hotFg,
     };
     if (disabled && filled) ink = c.textMedium;
@@ -354,22 +498,31 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
         gradient = _threeStop(set.btnA, set.btnB);
         shadow = down ? null : AppShadow.button(context, set.btnB);
       case AppButtonVariant.danger:
-        if (outlineDanger) {
-          fill = lit ? error.tint : c.cardBg;
-          border = Border.all(color: Color.lerp(error.tint, error.color, .25)!, width: AppBorder.strong);
-        } else {
-          fill = down
-              ? Color.lerp(c.dangerBase, c.textDark, 0.22)
-              : hover
-                  ? Color.lerp(c.dangerBase, c.textDark, 0.1)
-                  : c.dangerBase;
-        }
+        // K1: the design's danger is white with a danger-ink label (`dangerOutline` is kept for callers)
+        fill = lit ? error.tint : c.cardBg;
+        border = Border.all(color: Color.lerp(error.tint, error.color, .25)!, width: AppBorder.strong);
+      case AppButtonVariant.dangerFilled:
+        final base = ensureContrast(c.dangerBase, [c.onHero]);
+        fill = down
+            ? Color.lerp(base, c.kit.deep, 0.22)
+            : hover
+                ? Color.lerp(base, c.kit.deep, 0.1)
+                : base;
+        shadow = down ? null : AppShadow.button(context, base);
       case AppButtonVariant.live:
         fill = down
             ? Color.lerp(c.liveBase, c.textDark, 0.22)
             : hover
                 ? Color.lerp(c.liveBase, c.textDark, 0.1)
                 : c.liveBase;
+      case AppButtonVariant.success:
+        // the green deepened until the white label reads on it (AA), lifted toward its own lighter end
+        final green = ensureContrast(kit.ok.color, [c.onHero]);
+        fill = down ? Color.lerp(green, kit.deep, 0.22) : hover ? Color.lerp(green, kit.deep, 0.1) : green;
+        shadow = down ? null : AppShadow.button(context, green);
+      case AppButtonVariant.onHero:
+        fill = lit ? Color.alphaBlend(c.heroGlass, c.heroGlass) : c.heroGlass;
+        border = Border.all(color: c.heroGlassBorder, width: AppBorder.strong);
       case AppButtonVariant.secondary:
         fill = down ? Color.lerp(c.cardBg, set.tint, 0.6) : lit ? Color.lerp(c.cardBg, set.tint, 0.3) : c.cardBg;
         border = Border.all(color: lit ? Color.lerp(kit.line, set.ink, 0.3)! : kit.line, width: AppBorder.strong);
@@ -379,6 +532,8 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
         // K1: `.k-btn.ghost` = white, 1.5 line, the area ink
         fill = down ? Color.lerp(c.cardBg, set.tint, 0.6) : lit ? Color.lerp(c.cardBg, set.tint, 0.3) : c.cardBg;
         border = Border.all(color: lit ? Color.lerp(kit.line, set.ink, 0.3)! : kit.line, width: AppBorder.strong);
+      case AppButtonVariant.link:
+        fill = down ? set.tint : lit ? set.tint.withValues(alpha: .5) : set.tint.withValues(alpha: 0);
       default: // hot (and its old name, accent)
         gradient = _threeStop(kit.hotA, kit.hotB);
         shadow = down ? null : AppShadow.button(context, kit.hotB);
@@ -394,7 +549,7 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
     final style = AppType.row(context).copyWith(
       color: ink,
       fontWeight: FontWeight.w700,
-      fontSize: sm ? 13 : 15,
+      fontSize: v == AppButtonVariant.link ? 13.5 : sm ? 13 : 15,
       height: 1.2,
     );
     final radius = BorderRadius.circular(AppRadius.pill);
@@ -405,12 +560,18 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
     Widget content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (widget.icon != null) ...[
+        if (widget.glyph != null) ...[
+          KitLineIcon(widget.glyph!, size: AppIconSize.md, color: ink),
+          const SizedBox(width: AppSpace.xs),
+        ] else if (widget.icon != null) ...[
           Icon(widget.icon, size: AppIconSize.md, color: ink),
           const SizedBox(width: AppSpace.xs),
         ],
         Flexible(child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: style)),
-        if (widget.trailingIcon != null) ...[
+        if (widget.trailingGlyph != null) ...[
+          const SizedBox(width: AppSpace.xs),
+          KitLineIcon(widget.trailingGlyph!, size: AppIconSize.md, color: ink),
+        ] else if (widget.trailingIcon != null) ...[
           const SizedBox(width: AppSpace.xs),
           Icon(widget.trailingIcon, size: AppIconSize.md, color: ink),
         ],
@@ -427,7 +588,7 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
     ]);
 
     final focusRing = _focus && _enabled && appKeyboardFocus()
-        ? appFocusRing(context, ring: v == AppButtonVariant.danger ? error.color : kit.partner)
+        ? appFocusRing(context, ring: v == AppButtonVariant.danger || v == AppButtonVariant.dangerFilled ? error.color : v == AppButtonVariant.onHero ? c.onHero : kit.partner)
         : null;
     final rise = filled && hover && !down && !motion.off;
     final visual = AnimatedContainer(
@@ -442,7 +603,7 @@ class _AppButtonState extends State<AppButton> with AppAsyncGuardMixin {
         border: border,
         boxShadow: focusRing ?? shadow,
       ),
-      padding: EdgeInsetsDirectional.symmetric(horizontal: sm ? AppSpace.md : _padX),
+      padding: EdgeInsetsDirectional.symmetric(horizontal: v == AppButtonVariant.link ? AppSpace.xxs : sm ? AppSpace.md : _padX),
       child: body,
     );
 
@@ -490,22 +651,30 @@ enum AppIconButtonVariant { standard, tonal, filled }
 class AppIconButton extends StatefulWidget {
   const AppIconButton({
     super.key,
-    required this.icon,
+    this.icon,
+    this.glyph,
     required this.tooltip,
     required this.onPressed,
     this.variant = AppIconButtonVariant.standard,
     this.badge = 0,
     this.busy = false,
     this.onHero = false,
-  });
+    this.danger = false,
+  }) : assert(icon != null || glyph != null);
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// A kit line glyph (KitLineIcon) instead of [icon].
+  final String? glyph;
   final String tooltip;
   final AppAsyncCallback? onPressed;
   final AppIconButtonVariant variant;
 
   /// On a hero / the phone top bar: 38 px glass with the on-hero ink (standard variant only).
   final bool onHero;
+
+  /// Delete / remove: the kit error ink and edge on the same round button (standard variant, not on a hero).
+  final bool danger;
 
   /// The visual size of the round standard button on a hero (in its 48 px hit area).
   static const double heroSize = 38;
@@ -539,9 +708,14 @@ class _AppIconButtonState extends State<AppIconButton> with AppAsyncGuardMixin {
     final tonal = widget.variant == AppIconButtonVariant.tonal;
     final lit = enabled && (_hover || _pressed);
     final round = !filled && !tonal;
-    final hero = round && widget.onHero;
+    // a light page bar (the gradient kit's wide bar without a hero) takes the plain button: white on white reads nothing
+    final hero = round && widget.onHero && !(c.kit.gradient && ChromeGhost.of(context));
+    final danger = round && !hero && widget.danger;
+    final error = c.kit.error;
     final ink = filled || hero
         ? c.onHero
+        : danger
+        ? error.ink
         : tonal
             ? ensureContrast(appInk(context, c.primary), [Color.alphaBlend(c.primaryTint, c.cardBg)])
             : lit
@@ -559,7 +733,9 @@ class _AppIconButtonState extends State<AppIconButton> with AppAsyncGuardMixin {
             ? (lit ? Color.lerp(c.primaryTint, c.primary, 0.08) : c.primaryTint)
             : hero
                 ? (lit ? Color.alphaBlend(c.heroGlass, c.heroGlass) : c.heroGlass)
-                : (lit ? Color.alphaBlend(c.kit.well, c.cardBg) : c.cardBg);
+                : danger
+                    ? (lit ? error.tint : c.cardBg)
+                    : (lit ? Color.alphaBlend(c.kit.well, c.cardBg) : c.cardBg);
     final motion = AppMotion.of(context);
     final side = hero ? AppIconButton.heroSize : round ? AppDashSize.glyph : AppTouch.min - AppSpace.xs;
     final visual = AnimatedContainer(
@@ -584,15 +760,19 @@ class _AppIconButtonState extends State<AppIconButton> with AppAsyncGuardMixin {
               shape: round ? BoxShape.circle : BoxShape.rectangle,
               borderRadius: round ? null : AppRadius.chipAll,
               border: round
-                  ? Border.all(color: hero ? c.heroGlassBorder : c.kit.line, width: AppBorder.strong)
+                  ? Border.all(
+                      color: hero ? c.heroGlassBorder : danger ? Color.lerp(error.tint, error.color, .25)! : c.kit.line,
+                      width: AppBorder.strong)
                   : null,
-              boxShadow: _focus && enabled && appKeyboardFocus() ? appFocusRing(context) : null,
+              boxShadow: _focus && enabled && appKeyboardFocus() ? appFocusRing(context, ring: danger ? error.color : null) : null,
             ),
       child: busy
           ? AppBusySpinner(color: ink)
           // D-650: a tonal (primary action) chip's glyph wears the green → gold family at rest
+          : widget.glyph != null
+              ? KitLineIcon(widget.glyph!, size: round ? AppIconSize.md : AppIconSize.lg, color: ink)
           : tonal && enabled && !lit
-              ? AppGradientIcon(widget.icon, size: AppIconSize.lg, on: [for (final b in [c.cardBg, c.background]) Color.alphaBlend(c.primaryTint, b)])
+              ? AppGradientIcon(widget.icon!, size: AppIconSize.lg, on: [for (final b in [c.cardBg, c.background]) Color.alphaBlend(c.primaryTint, b)])
               : Icon(widget.icon, size: round ? AppIconSize.md : AppIconSize.lg, color: ink),
     );
     Widget out = SizedBox(

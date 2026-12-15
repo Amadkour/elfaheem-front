@@ -76,7 +76,7 @@ void main() {
               trailing: CourseSessionChevron(open: open),
               onTap: () => set(() => open = !open),
               below: CourseSessionAction(label: 'تابع المشاهدة Continue watching', icon: Icons.play_arrow_rounded, filled: true, onTap: () {}),
-              panel: open ? const CourseSessionPanel(child: SizedBox(height: 80)) : null,
+              panel: open ? const SizedBox(height: 80) : null,
             ),
           ),
         ),

@@ -18,14 +18,17 @@ import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace, App
 import 'package:flutter_education_app/design/app_states.dart' show AppNeedsConnection;
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart' show offlineBlocked;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/exams/exam_link_parts.dart' show ExamLinksCourseCards;
 import 'package:flutter_education_app/features/store/store_shelf.dart' show CourseBookShelf;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/attendance/attendance_course_entry.dart';
+import 'package:flutter_education_app/features/attendance/student_ui/student_attend_page.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_bookmark_api.dart' show CourseBookmarkStep;
 import 'package:flutter_education_app/features/courses/course_space/course_material_open.dart';
@@ -80,6 +83,14 @@ import 'package:flutter_education_app/features/payments/points/points_card_check
 import 'package:flutter_education_app/features/courses/student/details/subject_guest_space.dart';
 import 'package:flutter_education_app/features/courses/student/details/subject_panels.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppSheetContent, showAppSheet;
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/home/student/library_saves.dart' show LibrarySaveButton;
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_request_sheet.dart';
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferredShown;
+import 'package:flutter_education_app/features/courses/entry_exam/entry_exam.dart';
+import 'package:flutter_education_app/features/courses/entry_exam/entry_exam_card.dart';
+import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
 
 void _openRecommendedCourse(BuildContext context, CourseSummary summary) {
   Navigator.of(context).push(
@@ -97,16 +108,41 @@ Future<void> _openEnrollment(BuildContext context, CourseModel course) async {
     return;
   }
   if (offlineBlocked()) return; // enrolment and checkout are never queued on the device (D-1351)
+  // an entry exam the student has not passed stands in front of Enroll / Buy (A7): take it, or see where it stands
+  final gate = entryGate(course.entryExam, enrolled: course.isEnrolled);
+  if (gate != null) {
+    await _openEntryExam(context, gate);
+    if (context.mounted) await context.read<CourseDetailProvider>().refresh();
+    return;
+  }
   // the student's organization asks for an ACCOUNT subscription (D-1928): its page, never this course's checkout,
   // which the server would refuse with the same reason
   if (course.access?.reason == kOrgSubscriptionRequired) {
     await Navigator.of(context).pushNamed('/subscription');
+  } else if (course.setup.joinByRequest &&
+      !seatRequestsOff() &&
+      !await showSeatRequestSheet(context,
+          courseId: course.id, courseTitle: (AppConfig.lang == 'ar' ? course.titleAr ?? course.titleEn : course.titleEn ?? course.titleAr) ?? '')) {
+    // joined by request (server 0227): the sheet asks for a seat, shows the request's state, and lets the student
+    // through to the usual enrolment below only once the teacher accepted
+  } else if (!context.mounted) {
+    return;
   } else {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => EnrollmentScreen(course: course)));
   }
   if (context.mounted) {
     await context.read<CourseDetailProvider>().refresh();
   }
+}
+
+/// Starts (or retries) the entry exam; a result still in review only says so.
+Future<void> _openEntryExam(BuildContext context, EntryExam gate) async {
+  if (gate.action == EntryAction.wait || gate.action == EntryAction.blocked) {
+    showAppNotice(entryCtaLabel(gate.action));
+    return;
+  }
+  if (!await loadDeferredShown('exam_taking', exam_taking.loadLibrary) || !context.mounted) return;
+  await exam_taking.openEngineExam(context, {'id': gate.examId, 'title': gate.title});
 }
 
 /// The subject and grade a course can be booked for (BookFlow): its subject and its one grade; null otherwise.
@@ -142,6 +178,15 @@ List<CourseSpaceStat> courseHeroStudentsStat(int? count) => [
 // ═════════════════════════════════════════════════════════════════════════════
 // Screen
 // ═════════════════════════════════════════════════════════════════════════════
+
+/// Someone who is not a student looks at the page (a supervisor, an admin): the book opens under the mouse (CP1).
+bool _staffViewer(BuildContext context) {
+  try {
+    return !context.read<MyAuthProvider>().isStudent;
+  } catch (_) {
+    return false;
+  }
+}
 
 class CourseDetailScreen extends StatefulWidget {
   const CourseDetailScreen(
@@ -311,6 +356,12 @@ class _CoursePageState extends State<_CoursePage> {
 
   CourseProfileHub get _hub => widget.hub;
 
+  /// `course.teacher.years_experience` of the course profile.
+  int? get _hubTeacherYears {
+    final x = _hub.profile?.course['teacher'];
+    return x is Map ? (x['years_experience'] as num?)?.toInt() : null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -391,6 +442,7 @@ class _CoursePageState extends State<_CoursePage> {
       courseId: s.courseId != 0 ? s.courseId : (int.tryParse(p.course.id) ?? 0),
       sessionName: s.name,
       hostName: p.course.teacher?.name,
+      classLine: switch ((AppConfig.lang == 'ar' ? p.course.titleAr : p.course.titleEn) ?? p.course.titleAr ?? '') { '' => null, final s => s },
     );
   }
 
@@ -466,6 +518,8 @@ class _CoursePageState extends State<_CoursePage> {
 
     // D-941: the header carries the role's ONE action — Continue for an enrolled student, the price + Enroll for a
     // visitor (on phones the sticky bottom bar carries those, so the price shows once, D-943)
+    // D-2311: a visitor sees the price once, as the seal on the cover's corner (the CTA and the phone bar say Enroll)
+    final sealed = courseShowsSeal(c, archived: archived);
     final hero = CourseSpaceHeroData(
       title: title,
       subtitle: ar ? c.descriptionAr : c.descriptionEn,
@@ -517,7 +571,8 @@ class _CoursePageState extends State<_CoursePage> {
                     ),
                     caption: gt('التالي: ${next.name}', 'Up next: ${next.name}'),
                   ))
-          : courseBuyCta(c, onEnroll: () => _openEnrollment(context, c), status: status, refusal: _quranRefusal),
+          : courseBuyCta(c, onEnroll: () => _openEnrollment(context, c), status: status, refusal: _quranRefusal, withPrice: !sealed),
+      seal: sealed ? courseSeal(c) : null,
     );
 
     // ── spotlight ──────────────────────────────────────────────────────────
@@ -547,7 +602,7 @@ class _CoursePageState extends State<_CoursePage> {
       if (c.isEnrolled && courseId != null)
         ParentComponent(
           featureKey: 'course_hero.attendance',
-          child: AttendanceCourseEntry(courseId: courseId, title: title),
+          child: AttendanceCourseEntry(courseId: courseId, title: title, lesson: p.liveSessions.firstOrNull?.name),
         ),
       // Continue and the progress are the hero's (D-943): the card stays for the finished course (its certificates)
       if (c.isEnrolled && p.sessions.isNotEmpty && learned >= 1)
@@ -743,7 +798,13 @@ class _CoursePageState extends State<_CoursePage> {
             : CourseBuyCard(course: c, purchase: false, onEnroll: () => _openEnrollment(context, c)),
         bottomBar: c.isEnrolled || archived
             ? null
-            : CourseBuyBar(course: c, status: status, refusal: _quranRefusal, onEnroll: () => _openEnrollment(context, c)),
+            : CourseBuyBar(
+                course: c,
+                status: status,
+                refusal: _quranRefusal,
+                withPrice: !courseShowsSeal(c, archived: archived),
+                onEnroll: () => _openEnrollment(context, c),
+              ),
       ),
     );
   }
@@ -884,6 +945,8 @@ class _CoursePageState extends State<_CoursePage> {
     final bookable = from != null && !bookingOff();
     final mode = enrollBarMode(enrolled: c.isEnrolled, access: c.access);
     final canEnroll = (mode == EnrollBarMode.subscribe || mode == EnrollBarMode.renew) && _quranRefusal == null;
+    // an entry exam not passed yet: its card replaces the enroll button (A7)
+    final entry = entryGate(c.entryExam, enrolled: c.isEnrolled);
     final free = (c.finalPrice ?? 0) == 0;
 
     // the path's first steps: the first one open to look at, the rest after subscribing
@@ -906,6 +969,10 @@ class _CoursePageState extends State<_CoursePage> {
 
     final notes = <Widget>[
       status,
+      if (entry != null) EntryExamCard(exam: entry, onAction: () => _openEnrollment(context, c)),
+      // "Add to my library" (home v2): a student keeps the course / study subject on their bookcase before joining
+      if (!GuestState.active)
+        Align(alignment: AlignmentDirectional.centerStart, child: LibrarySaveButton(kind: 'course', id: int.tryParse(c.id) ?? 0)),
       if (_quranRefusal != null) CourseBookingRefusal(text: _quranRefusal!),
       if (mode == EnrollBarMode.pending || mode == EnrollBarMode.support) CourseAccessNote(mode: mode, access: c.access),
       // the course's own subscription stays one tap away when the subject is booked by month
@@ -921,7 +988,7 @@ class _CoursePageState extends State<_CoursePage> {
     if (mine == null && bookable) {
       primary = 'bk_book_cta'.tr;
       onPrimary = () => _openBooking(c, title);
-    } else if (mine == null && canEnroll) {
+    } else if (mine == null && canEnroll && entry == null) {
       primary = mode == EnrollBarMode.renew
           ? 'course_renew_btn'.tr
           : c.access?.reason == kOrgSubscriptionRequired
@@ -931,13 +998,14 @@ class _CoursePageState extends State<_CoursePage> {
     }
 
     return SubjectGuestSpace(
+      bookHover: GuestState.active || _staffViewer(context),
       title: title,
       subject: c.setup.subject?.nameEn ?? c.setup.subject?.nameAr ?? c.category?.nameEn ?? c.category?.nameAr,
       grade: _subjectGrade(c),
       kindLabel: c.type == 'live' ? 'bk_kind_live_recorded'.tr : 'bk_kind_recorded'.tr,
       teacher: teacherName,
       teacherImageUrl: teacher?.imageUrl,
-      teacherYears: teacher?.teacherProfile?.experienceYears,
+      teacherYears: teacher?.teacherProfile?.experienceYears ?? _hubTeacherYears,
       teacherBio: teacher?.teacherProfile?.about,
       onTeacher: teacher == null ? null : () => openPersonProfile(context, teacher),
       lessonsCount: total,
@@ -950,7 +1018,7 @@ class _CoursePageState extends State<_CoursePage> {
         if (c.totalHours > 0)
           SubjectFact(icon: Icons.hourglass_bottom_rounded, value: sbDigits(hours), label: 'sb_subj_fact_hours'.tr, accent: AppAccent.mint),
         if (rate != null && rate.total > 0)
-          SubjectFact(icon: Icons.star_rounded, value: sbDigits(rate.average.toStringAsFixed(1)), label: 'sb_subj_fact_rating'.tr),
+          SubjectFact(icon: Icons.star_rounded, value: appNumber(rate.average, decimals: 1), label: 'sb_subj_fact_rating'.tr),
       ],
       bookNote: AppConfig.disableList.contains('course.notebook') ? null : 'bk_book_note'.tr,
       steps: steps,
@@ -980,7 +1048,7 @@ class _CoursePageState extends State<_CoursePage> {
               icon: t.icon,
               label: t.label,
               featureKey: t.featureKey,
-              onTap: () => pushSubjectTabPage(context, t),
+              onTap: () => pushSubjectTabPage(context, t, course: title),
             ),
       ],
       menu: menu,
@@ -1003,9 +1071,11 @@ class _CoursePageState extends State<_CoursePage> {
 
   final Map<String, CourseSpaceTab> _subjectTabs = {};
 
+  String _titleOf(CourseModel c) => (AppConfig.lang == 'ar' ? c.titleAr : c.titleEn) ?? '';
+
   void _openSubjectTab(String id) {
     final t = _subjectTabs[id];
-    if (t != null) pushSubjectTabPage(context, t);
+    if (t != null) pushSubjectTabPage(context, t, course: _titleOf(context.read<CourseDetailProvider>().course));
   }
 
   Future<void> _openSubjectExam(CourseDetailProvider p, int id) =>
@@ -1074,6 +1144,8 @@ class _CoursePageState extends State<_CoursePage> {
 
   void _openSubjectLessons(CourseDetailProvider p, String title, String teacher) {
     final grade = _subjectGrade(p.course);
+    final id = int.tryParse(p.course.id);
+    final t = p.course.teacher;
     pushSubjectLessonsPage(
       context,
       teacher: teacher,
@@ -1081,7 +1153,55 @@ class _CoursePageState extends State<_CoursePage> {
       steps: (_) => _subjectSteps(p, teacher),
       done: () => p.sessions.where(subjectSessionDone).length,
       total: () => _subjectTotal(p),
+      attendance: id == null
+          ? null
+          : ParentComponent(
+              featureKey: 'course_hero.attendance',
+              child: AttendanceCourseEntry(courseId: id, title: title, lesson: p.liveSessions.firstOrNull?.name),
+            ),
+      courseExam: id == null ? null : ExamLinksCourseCards(courseId: id),
+      tools: [
+        if (id != null)
+          SubjectTool(
+            icon: Icons.fact_check_outlined,
+            label: 'sb_subj_attendance'.tr,
+            accent: AppAccent.mint,
+            featureKey: 'course_hero.attendance',
+            onTap: () => _openSubjectAttendance(p, title, teacher),
+          ),
+        if (_subjectTabs.containsKey('exam'))
+          SubjectTool(
+            icon: Icons.assignment_turned_in_outlined,
+            label: 'sb_subj_exams'.tr,
+            accent: AppAccent.grape,
+            featureKey: 'exams',
+            onTap: () => _openSubjectTab('exam'),
+          ),
+        if (t != null && id != null && !subjectChatOff())
+          SubjectTool(
+            icon: Icons.chat_bubble_outline_rounded,
+            label: sbFill('sb_lessons_ask', {'teacher': teacher}),
+            accent: AppAccent.pink,
+            onTap: () => openSubjectChatPanel(context, teacherId: t.id, teacherName: teacher, courseId: id),
+          ),
+      ],
     );
+  }
+
+  /// "حضوري": the open attendance and the student's own record of this course.
+  void _openSubjectAttendance(CourseDetailProvider p, String title, String teacher) {
+    final id = int.tryParse(p.course.id);
+    if (id == null) return;
+    final grade = _subjectGrade(p.course);
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => StudentAttendancePage(
+        courseId: id,
+        courseTitle: title,
+        kicker: grade == null ? title : '$title، $grade',
+        lessonNow: p.liveSessions.firstOrNull?.name,
+        teacherName: teacher,
+      ),
+    ));
   }
 
   Widget _subjectPage(
@@ -1157,7 +1277,7 @@ class _CoursePageState extends State<_CoursePage> {
       grade: _subjectGrade(c),
       teacher: teacherName,
       teacherImageUrl: teacher?.imageUrl,
-      teacherYears: teacher?.teacherProfile?.experienceYears,
+      teacherYears: teacher?.teacherProfile?.experienceYears ?? _hubTeacherYears,
       teacherBio: teacher?.teacherProfile?.about,
       onTeacher: teacher == null ? null : () => openPersonProfile(context, teacher),
       mode: c.setup.isEmpty ? null : (c.setup.inPerson ? 'sb_subj_mode_inperson'.tr : 'sb_subj_mode_remote'.tr),
@@ -1171,7 +1291,7 @@ class _CoursePageState extends State<_CoursePage> {
         if (c.totalHours > 0)
           SubjectFact(icon: Icons.hourglass_bottom_rounded, value: sbDigits(hours), label: 'sb_subj_fact_hours'.tr, accent: AppAccent.mint),
         if (rate != null && rate.total > 0)
-          SubjectFact(icon: Icons.star_rounded, value: sbDigits(rate.average.toStringAsFixed(1)), label: 'sb_subj_fact_rating'.tr),
+          SubjectFact(icon: Icons.star_rounded, value: appNumber(rate.average, decimals: 1), label: 'sb_subj_fact_rating'.tr),
       ],
       scheduleNote: nextAt == null ? null : subjectWhen(nextAt),
       live: live.isEmpty
@@ -1216,7 +1336,7 @@ class _CoursePageState extends State<_CoursePage> {
             subjectKey: c.setup.subject?.nameEn ?? c.setup.subject?.nameAr,
           ),
       onExams: _subjectTabs.containsKey('exam') ? () => _openSubjectTab('exam') : null,
-      onAttendance: _subjectTabs.containsKey(kCpTabProgress) ? () => _openSubjectTab(kCpTabProgress) : null,
+      onAttendance: () => _openSubjectAttendance(p, title, teacherName),
       // the spotlight's next-class card is the page's own next card
       extras: [
         ?_bookingCard(c),
@@ -1230,7 +1350,7 @@ class _CoursePageState extends State<_CoursePage> {
               label: t.label,
               featureKey: t.featureKey,
               badge: t.id == kCpTabAnnouncements && (t.count ?? 0) > 0 ? '${t.count}' : null,
-              onTap: () => pushSubjectTabPage(context, t),
+              onTap: () => pushSubjectTabPage(context, t, course: title),
             ),
         if (tabs.any((t) => t.id == kCpTabOverview))
           CourseSpaceAction(

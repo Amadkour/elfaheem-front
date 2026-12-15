@@ -60,14 +60,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     // 2 accounts + 1 transfer + 1 device + 1 certificate + 1 parent link
-    expect(find.text('6 requests wait for your decision'), findsOneWidget);
+    expect(find.textContaining('6 requests wait for your decision'), findsOneWidget);
     final titles = [for (final w in tester.widgetList<Text>(find.byType(Text))) w.data ?? ''];
     // the parent link (20 Nov) is older than the teacher account (21 Nov)
     expect(titles.indexWhere((s) => s.contains('أحمد سعد العنزي ←')), lessThan(titles.indexOf('أ. ريم السبيعي')));
     await tester.tap(find.text('Device change').first);
     await tester.pump();
     expect(find.text('أ. ريم السبيعي'), findsNothing);
-    expect(find.text('فيصل العنزي'), findsOneWidget);
+    expect(find.text('فيصل العنزي'), findsWidgets); // the row, and the request open beside it
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });
@@ -77,7 +77,7 @@ void main() {
     final now = DateTime.utc(2026, 11, 27, 12);
     expect(admAgeText(DateTime.utc(2026, 11, 25, 12), now), '2 days ago');
     expect(admAgeText(DateTime.utc(2026, 11, 27, 9), now), '3 hours ago');
-    expect(const AdmRequest(kind: AdmRequestKind.account, title: 'x').isOld(now), isFalse);
-    expect(AdmRequest(kind: AdmRequestKind.account, title: 'x', at: DateTime.utc(2026, 11, 23)).isOld(now), isTrue);
+    expect(const AdmRequest(id: 1, kind: AdmRequestKind.account, title: 'x').isOld(now), isFalse);
+    expect(AdmRequest(id: 1, kind: AdmRequestKind.account, title: 'x', at: DateTime.utc(2026, 11, 23)).isOld(now), isTrue);
   });
 }

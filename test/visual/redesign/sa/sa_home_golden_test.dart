@@ -17,7 +17,9 @@ import 'package:flutter_education_app/features/auth/auth_shell.dart';
 import 'package:flutter_education_app/features/courses/category/categories_provider.dart' show CategoryModel;
 import 'package:flutter_education_app/features/courses/category/subject_tiles.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart';
+import 'package:flutter_education_app/features/home/student/component/instractor_roe.dart';
 import 'package:flutter_education_app/features/home/student/home_hero.dart';
+import 'package:flutter_education_app/features/home/student/home_provider.dart' show InstructorData;
 import 'package:flutter_education_app/features/home/student/home_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,7 +55,33 @@ MeHome _home() => MeHome.fromJson({
         },
         {'course_id': 4, 'name_ar': 'القدرات: القسم الكمي', 'name_en': 'Qudurat: quantitative', 'progress': 100},
       ],
+      // v11 P5: the hero's panels (needs you · today)
+      'attention': {
+        'counts': {'home': 4},
+        'total': 4,
+        'items': [
+          {'key': 'e1', 'tab': 'home', 'kind': 'exam', 'title': _ar ? 'اختبار الدوال الأسية' : 'Exponential functions quiz', 'subtitle': _ar ? 'يُغلق الساعة ٩ مساءً' : 'Closes at 9 pm'},
+          {'key': 't1', 'tab': 'home', 'kind': 'assignment', 'title': _ar ? 'واجب قوانين نيوتن' : "Newton's laws homework", 'subtitle': _ar ? 'التسليم غدًا' : 'Due tomorrow'},
+          {'key': 'c1', 'tab': 'home', 'kind': 'chat', 'title': _ar ? 'رسالة من أ. ماجد' : 'A message from Mr. Majed'},
+        ],
+      },
+      'today': [
+        _ev('s1', 1, '2026-11-25T13:00:00', '2026-11-25T14:00:00'),
+        _ev('s2', 1, '2026-11-25T16:30:00', '2026-11-25T17:30:00'),
+        _ev('s3', 2, '2026-11-25T18:00:00', '2026-11-25T19:00:00'),
+        {..._ev('x1', 1, '2026-11-25T18:00:00', '2026-11-25T18:00:00'), 'source': 'exam', 'title': _ar ? 'اختبار الدوال' : 'Functions quiz'},
+      ],
     });
+
+Map<String, dynamic> _ev(String id, int course, String from, String to) => {
+      'id': id,
+      'source': 'course_session',
+      'title': _ar ? 'حصة مباشرة' : 'Live class',
+      'starts_at': from,
+      'ends_at': to,
+      'course_id': course,
+      'mode': 'online',
+    };
 
 List<MeLiveRoom> _live() => [
       MeLiveRoom.fromJson({
@@ -87,6 +115,7 @@ Widget _homePage({bool live = true}) {
             now: _now,
             line: studentHeroLine(live: live ? _live() : const [], featured: h.coursesProgress.first),
             daySummary: _ar ? 'بعدها اختبار الدوال، يقفل ٩ المساء' : 'Then the functions quiz, it closes at 9 pm',
+            panels: studentHeroPanelsOf(h, _now, onOpenTodoItem: (_) {}, onOpenTodo: () {}),
           ),
           body: StudentHomeBody(
             data: StudentHomeData(home: h, now: _now, liveNow: live ? _live() : const []),
@@ -153,11 +182,39 @@ Widget _explore() {
   );
 }
 
+/// The foot of the home: the subjects and the best teachers (the rows that had stayed in the old look).
+Widget _homeFoot() {
+  final cats = [
+    for (final n in ['الرياضيات', 'اللغة الإنجليزية', 'الحاسب الآلي', 'البرمجة', 'الذكاء الاصطناعي'])
+      CategoryModel(id: n, nameAr: n, nameEn: n, imageUrl: null, description: ''),
+  ];
+  InstructorData tea(int id, String name, double rate, int courses) => InstructorData.fromJson({
+        'doctor_rate': rate,
+        'total_courses': courses,
+        'teacher': {'id': id, 'name': name, 'created_at': '2026-11-01T10:00:00'},
+      });
+  return AppAreaScope(
+    area: AppArea.home,
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SubjectsCard(categories: cats, onOpen: (_) {}, onAll: () {}),
+        const SizedBox(height: AppSpace.md),
+        BestTeachersCard(teachers: [tea(1, 'أحمد مدكور', 4.9, 12), tea(2, 'Amira', 4.7, 3), tea(3, 'Amira Gomaa', 0, 2), tea(4, 'Asmaa', 4.5, 1), tea(5, 'Gamal', 0, 0)]),
+      ]),
+    ),
+  );
+}
+
 void main() {
   setUpAll(() async => _storage = await kitGoldenSetUp());
 
   testWidgets('home', (tester) async {
     await kitRender(tester, 'sa_home', () => _homePage(), storage: _storage, modes: const [false]);
+  });
+
+  testWidgets('home foot', (tester) async {
+    await kitRender(tester, 'sa_home_foot', _homeFoot, storage: _storage, modes: const [false], langs: const ['ar']);
   });
 
   testWidgets('my courses', (tester) async {

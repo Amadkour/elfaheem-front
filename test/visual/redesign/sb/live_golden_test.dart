@@ -22,7 +22,9 @@ import '../kit_golden_harness.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
-Widget _prejoin() => StudentPreJoinLayout(
+Widget _prejoin({bool waiting = false}) => StudentPreJoinLayout(
+      waiting: waiting,
+      onCancelWait: () {},
       lessonTitle: _t('الدوال الأسية', 'Exponential functions'),
       teacherName: _t('أ. ماجد الشهري', 'Mr Majed Alshehri'),
       userName: _t('فيصل العنزي', 'Faisal Alanazi'),
@@ -60,7 +62,10 @@ class _Board extends StatelessWidget {
             Text(_t('الدوال الأسية   ص = ٢^س', 'Exponential functions   y = 2^x'),
                 style: AppType.headline(context).copyWith(color: c.kit.warmTone.ink)),
             const Spacer(),
-            Text(_t('د(٣) = ٢^٣ = ٨', 'f(3) = 2^3 = 8'), style: AppType.section(context)),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(_t('د(٣) = ٢^٣ = ٨', 'f(3) = 2^3 = 8'), style: AppType.section(context)),
+            ),
           ],
         ),
       ),
@@ -68,48 +73,15 @@ class _Board extends StatelessWidget {
   }
 }
 
-/// The teacher's small camera tile on the stage (room.dart's presenter cam).
-class _TeacherCam extends StatelessWidget {
-  const _TeacherCam();
+/// The page the class was opened from, as the live layer leaves it under the panel.
+Widget _overPage(Widget room) => Stack(fit: StackFit.expand, children: [_prejoin(), room]);
 
-  @override
-  Widget build(BuildContext context) => PositionedDirectional(
-        top: AppSpace.sm,
-        end: AppSpace.sm,
-        child: Container(
-          width: AppDashSize.courseTile * 0.6,
-          height: AppDashSize.avatar * 1.1,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.tile),
-            border: Border.all(color: context.colors.kit.ok.color, width: AppBorder.focus * 1.5),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.tile - AppBorder.focus),
-            child: AppAreaScope(
-              area: AppArea.learn,
-              child: Builder(
-                builder: (context) => DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [AppAreaScope.of(context).a, AppAreaScope.of(context).b]),
-                  ),
-                  child: Center(
-                    child: Text(_t('أ. ماجد الشهري', 'Mr Majed'),
-                        style: AppType.label(context).copyWith(color: context.colors.onHero, fontWeight: FontWeight.w600)),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-}
-
-Widget _room({bool full = false}) => StudentRoomView(
+Widget _room({bool full = false}) => _overPage(StudentRoomView(
       lessonTitle: _t('حصة الرياضيات، مباشر', 'Maths class, live'),
       teacherName: _t('أ. ماجد الشهري', 'Mr Majed Alshehri'),
-      liveFor: '05:12',
+      liveFor: _t('٠٥:١٢', '05:12'),
       stage: const _Board(),
-      stageOverlays: const [_TeacherCam()],
+      stageOverlays: [StudentTeacherTile(name: _t('أ. ماجد الشهري', 'Mr Majed Alshehri'))],
       micOn: false,
       micAllowed: false,
       handUp: false,
@@ -120,7 +92,7 @@ Widget _room({bool full = false}) => StudentRoomView(
       onAsk: () {},
       onLeave: () {},
       onMinimize: () {},
-    );
+    ));
 
 Widget _attend() => StudentAttendView(
       kicker: _t('الرياضيات، ثاني ثانوي', 'Maths, Grade 11'),
@@ -156,6 +128,15 @@ Widget _sheet(StudentCheckInPhase phase) => AppAreaScope(
             child: StudentCheckInView(phase: phase, onClose: () {}, doneAt: _t('٧:٣٢ م', '7:32 PM')),
           ),
         );
+        final view = StudentCheckInView(phase: phase, onClose: () {}, doneAt: _t('٧:٣٢ م', '7:32 PM'));
+        if (StudentCheckInView.drawerOn(context)) {
+          // the web drawer (D-2040), as `showAppSheet` opens it
+          return Stack(children: [
+            Positioned.fill(child: _attend()),
+            Positioned.fill(child: ColoredBox(color: appScrimColor(context))),
+            Positioned.fill(child: AppSideSheetFrame(width: 520, builder: (_) => view)),
+          ]);
+        }
         return Stack(children: [
           Positioned.fill(child: _attend()),
           Positioned.fill(child: ColoredBox(color: appScrimColor(context))),
@@ -173,6 +154,11 @@ void main() {
 
   testWidgets('prejoin', (t) async {
     await kitRender(t, 'sb_live_prejoin', _prejoin, storage: storage, modes: const [false], grow: false);
+  });
+
+  testWidgets('prejoin waiting', (t) async {
+    await kitRender(t, 'sb_live_prejoin_wait', () => _prejoin(waiting: true),
+        storage: storage, modes: const [false], langs: const ['ar'], grow: false);
   });
 
   testWidgets('room', (t) async {

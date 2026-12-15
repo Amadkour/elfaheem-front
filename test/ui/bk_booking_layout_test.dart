@@ -12,6 +12,7 @@ import 'package:flutter_education_app/features/booking/booking_flow_controller.d
 import 'package:flutter_education_app/features/booking/booking_flow_page.dart';
 import 'package:flutter_education_app/features/booking/booking_mine_card.dart';
 import 'package:flutter_education_app/features/booking/booking_models.dart';
+import 'package:flutter_education_app/features/booking/booking_parts.dart' show bkFill;
 import 'package:flutter_education_app/features/booking/booking_sign_in_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,7 +28,7 @@ void main() {
   setUpAll(() => translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>);
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    bkUseRiyadh();
+    bkUseCairo();
   });
 
   group('BookFlow steps lay out', () {
@@ -62,6 +63,7 @@ void main() {
     testWidgets('assistant on', (t) async => expectNoLayoutErrors(t, () => demoBotPanel()));
     testWidgets('assistant locked', (t) async => expectNoLayoutErrors(t, () => demoBotPanel(on: false)));
     testWidgets('schedule', (t) async => expectNoLayoutErrors(t, () => demoSchedulePanel()));
+    testWidgets('schedule, every subject', (t) async => expectNoLayoutErrors(t, () => demoSchedulePanel(others: true)));
   });
 
   testWidgets('the client wording: no subtitle under the question, فردي, عن بعد, never a count of classes', (t) async {
@@ -71,12 +73,12 @@ void main() {
     addTearDown(t.view.resetPhysicalSize);
     await t.pumpWidget(layoutHost(_page(demoBkController())));
     await t.pump(const Duration(milliseconds: 400));
-    expect(find.text('كيف تبي تدرس؟'), findsOneWidget);
-    expect(find.text('شرح مباشر ويتم حفظ الشرح للرجوع إليه.'), findsOneWidget);
-    expect(find.text('يكون وجهًا لوجه مع المعلم أو المعلمة.'), findsOneWidget);
+    expect(find.text('bk_how_q'.tr), findsOneWidget);
+    expect(find.text('bk_mode_remote_text'.tr), findsOneWidget);
+    expect(find.text('bk_mode_in_person_text'.tr), findsOneWidget);
     await t.pumpWidget(layoutHost(_page(demoBkController(step: 2))));
     await t.pump(const Duration(milliseconds: 400));
-    expect(find.text('فردي مع المعلم'), findsOneWidget);
+    expect(find.text('bk_kind_individual'.tr), findsOneWidget);
     for (final bad in ['لحالك', 'أونلاين', 'كورس', 'جلسة', 'مرتين', 'حصص في الشهر']) {
       expect(find.textContaining(bad), findsNothing, reason: bad);
     }
@@ -89,8 +91,8 @@ void main() {
     addTearDown(t.view.resetPhysicalSize);
     await t.pumpWidget(layoutHost(_page(demoBkController(step: 3))));
     await t.pump(const Duration(milliseconds: 400));
-    expect(find.text('آخر مقاعد'), findsOneWidget);
-    expect(find.text('مكتملة، نبّهني إذا فضى مقعد'), findsOneWidget);
+    expect(find.text('bk_seats_few'.tr), findsOneWidget);
+    expect(find.text('bk_seats_full_notify'.tr), findsOneWidget);
     expect(find.textContaining(RegExp(r'باقي \d|\d+ من \d+ مقاعد|\d+ (طلاب|طالب)')), findsNothing);
     expect(find.textContaining('الأحد والثلاثاء'), findsWidgets);
     expect(find.textContaining('7:30 إلى 8:20 م'), findsWidgets);
@@ -120,17 +122,17 @@ void main() {
     expect(c.step, 4);
     expect(c.quote?.price, 199);
     // the bank transfer is a booking method too (proof + the team's review, owner 2026-11-27)
-    expect(c.payInfo?.bookable.map((m) => m.key), ['mada', 'apple_pay', 'card', 'bank_transfer']);
+    expect(c.payInfo?.bookable.map((m) => m.key), ['card', 'bank_transfer']);
     await t.pump();
     await t.runAsync(() async {
-      await t.tap(find.textContaining('أكّد وادفع'));
+      await t.tap(find.textContaining(bkFill('bk_confirm_pay', {'price': ''}).split(' ').first));
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     for (var i = 0; i < 4; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(c.step, 5);
-    expect(find.text('تم، حجزك تأكد'), findsOneWidget);
+    expect(find.text('bk_done_title'.tr), findsOneWidget);
     expect(fake.calls.where((x) => x.method == 'POST' && x.path.endsWith('/booking/confirm')).length, 1);
     final confirm = fake.calls.firstWhere((x) => x.path.endsWith('/booking/confirm'));
     expect(confirm.path, '/api/v1/booking/confirm');
@@ -161,7 +163,7 @@ void main() {
       ),
     ));
     await t.pump();
-    expect(find.text('تم، حجزك تأكد'), findsOneWidget);
+    expect(find.text('bk_done_title'.tr), findsOneWidget);
     await t.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 3));
     await t.pumpWidget(const SizedBox());
   });

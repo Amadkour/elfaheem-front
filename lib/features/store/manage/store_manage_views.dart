@@ -9,20 +9,28 @@
 //   StoreItemForm          the create / edit form (titles, description, kind, category, country, stage / grade /
 //                          subject, price, points, VAT exempt, cover, file + preview upload with progress, publish)
 //   StoreReviewQueueBody   the super admin's pending items with Approve / Reject
-//   StoreRejectSheet       the reason of a rejection
 //   StoreOrdersBody        the super admin's orders table (cards on phones) with the status filter and Export
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show FilteringTextInputFormatter;
+import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show currencySymbolFor;
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter, LengthLimitingTextInputFormatter;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf, courseToneKeyOf;
+import 'package:flutter_education_app/core/share/external_link.dart';
+import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/edu_pickers.dart';
 
-import '../../admin/admin_common.dart' show t, money, shortDateTime;
+import '../../admin/admin_common.dart' show t, money;
 import '../../admin/sup/sup_parts_e.dart' show SupNote, supGridOf;
+import '../../admin/sup/sup_parts_fin.dart';
 import 'store_manage_api.dart';
 
 AppTone storeStatusTone(String status) => switch (status) {
@@ -41,8 +49,8 @@ AppTone storeOrderTone(String status) => switch (status) {
 
 /// "120 EGP" (the price as entered) and the points price when set.
 String storePriceLine(StoreManageItem it) {
-  final cash = it.basePrice <= 0 ? t('مجاني', 'Free') : money(it.basePrice, it.currency.isEmpty ? null : it.currency);
-  return it.pointsPrice == null ? cash : '$cash · ${t('${it.pointsPrice} نقطة', '${it.pointsPrice} points')}';
+  final cash = it.basePrice <= 0 ? t('مجاني', 'Free') : money(it.basePrice, currencySymbolFor(it.currency));
+  return appDigits(it.pointsPrice == null ? cash : '$cash · ${t('${it.pointsPrice} نقطة', '${it.pointsPrice} points')}');
 }
 
 class StoreItemStatusBadge extends StatelessWidget {
@@ -53,19 +61,107 @@ class StoreItemStatusBadge extends StatelessWidget {
   Widget build(BuildContext context) => AppStatusBadge(label: storeStatusLabel(status), tone: storeStatusTone(status), dense: true);
 }
 
-/// The cover thumbnail (a drawn placeholder without one).
-class StoreCoverThumb extends StatelessWidget {
-  const StoreCoverThumb({super.key, this.url, this.width = 56});
+/// The cover in the editor (Tea2Money store): the image, or a gradient with the title; Change cover under it.
+class StoreCoverPreview extends StatelessWidget {
+  const StoreCoverPreview({super.key, this.url, required this.title, this.busy = false, this.onPick, this.onRemove, this.beside});
+
+  /// The fields beside the cover, over its buttons (a wide form); null = the buttons alone.
+  final Widget? beside;
   final String? url;
+  final String title;
+  final bool busy;
+  final VoidCallback? onPick, onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final has = url != null && url!.isNotEmpty;
+    final face = ClipRRect(
+      borderRadius: AppRadius.chipAll,
+      child: AspectRatio(
+        aspectRatio: 3 / 4,
+        child: has
+            ? Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: c.inputBg))
+            : _StoreCoverFace(title: title, style: AppType.tileTitle(context), pad: AppSpace.sm),
+      ),
+    );
+    final buttons = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+      AppButton.secondary(
+        key: const ValueKey('store.cover'),
+        label: has ? t('تغيير الغلاف', 'Change cover') : t('اختر صورة', 'Choose image'),
+        icon: Icons.image_outlined,
+        busy: busy,
+        size: AppButtonSize.sm,
+        onPressed: onPick,
+      ),
+      if (onRemove != null) AppButton.ghost(label: t('إزالة', 'Remove'), size: AppButtonSize.sm, onPressed: onRemove),
+    ]);
+    // Tea2Money store: the cover at the start, the fields and "Change cover" beside it
+    return LayoutBuilder(builder: (context, box) {
+      final image = SizedBox(width: AppWidth.chip * (beside == null ? .6 : .8), child: face);
+      // a small phone or large text: no room for the button beside the cover
+      if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < AppWidth.phoneMax / 2) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [image, AppSpace.gapXs, buttons]);
+      }
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        image,
+        AppSpace.gapMd,
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (beside != null) ...[beside!, AppSpace.gapSm],
+            buttons,
+          ]),
+        ),
+      ]);
+    });
+  }
+}
+
+/// A book without a picture: its subject's gradient (from the title) with the title at the foot.
+class _StoreCoverFace extends StatelessWidget {
+  const _StoreCoverFace({required this.title, required this.style, required this.pad});
+  final String title;
+  final TextStyle style;
+  final double pad;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = c.kit.subject(courseToneKeyOf(courseSubjectKeyOf(title), seed: title)).tone;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [Color.lerp(tone.color, c.kit.deep, .25)!, Color.lerp(tone.color, c.kit.deep, .6)!],
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(pad),
+        child: Align(
+          alignment: AlignmentDirectional.bottomStart,
+          child: Text(title, maxLines: 4, overflow: TextOverflow.ellipsis, style: style.copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+        ),
+      ),
+    );
+  }
+}
+
+/// The cover thumbnail (a drawn cover without a picture, when [title] is given).
+class StoreCoverThumb extends StatelessWidget {
+  const StoreCoverThumb({super.key, this.url, this.width = 56, this.title});
+  final String? url, title;
   final double width;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final placeholder = ColoredBox(
-      color: c.inputBg,
-      child: Center(child: Icon(Icons.menu_book_rounded, color: c.textLight, size: AppIconSize.lg)),
-    );
+    final Widget placeholder = title?.trim().isNotEmpty ?? false
+        ? ExcludeSemantics(child: MediaQuery.withNoTextScaling(child: _StoreCoverFace(title: title!, style: AppType.overline(context), pad: AppSpace.xxs)))
+        : ColoredBox(
+            color: c.inputBg,
+            child: Center(child: Icon(Icons.menu_book_rounded, color: c.textLight, size: AppIconSize.lg)),
+          );
     return ClipRRect(
       borderRadius: AppRadius.chipAll,
       child: SizedBox(
@@ -89,40 +185,51 @@ class StoreItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final meta = [
-      storeKindLabel(item.kind),
+    final meta = appDigits([
       storePriceLine(item),
       if (item.salesCount > 0) t('${item.salesCount} مبيعات', '${item.salesCount} sales'),
-    ].join(' · ');
-    return AppCard(
-      highlight: selected,
-      onTap: onTap,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        StoreCoverThumb(url: item.coverUrl),
+      if (item.status == 'draft') t('لم تنشره بعد', 'not published yet'),
+    ].join(t('، ', ', ')));
+    final ext = item.fileName?.contains('.') ?? false ? item.fileName!.split('.').last.toUpperCase() : null;
+    // a bordered row; the open one wears the role's edge and tint (Tea2Money store)
+    final tone = AppAreaScope.of(context).tone;
+    return Material(
+      color: selected ? Color.lerp(c.cardBg, tone.tint, .5) : c.cardBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        side: BorderSide(color: selected ? tone.color : c.kit.line, width: AppBorder.strong),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        StoreCoverThumb(url: item.coverUrl, title: item.title),
         AppSpace.gapSm,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(item.title, style: AppType.row(context), maxLines: 2, overflow: TextOverflow.ellipsis),
+            Text(item.title, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
             const SizedBox(height: AppSpace.xxs),
-            Text(meta, style: AppType.meta(context), maxLines: 2, overflow: TextOverflow.ellipsis),
-            AppSpace.gapXs,
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
               StoreItemStatusBadge(status: item.status),
-              if (!item.hasFile)
-                AppStatusBadge(label: t('بلا ملف', 'No file'), tone: AppTone.danger, dense: true)
-              else if (item.fileName != null)
-                Text(storeSizeLabel(item.fileSize), style: AppType.meta(context).copyWith(color: c.textMedium)),
+              Text([storeKindLabel(item.kind), ?ext].join(t('، ', ', ')), style: AppType.meta(context)),
+              if (!item.hasFile) AppStatusBadge(label: t('بلا ملف', 'No file'), tone: AppTone.danger, dense: true),
             ]),
+            const SizedBox(height: AppSpace.xxs),
+            Text(meta, style: AppType.meta(context), maxLines: 2, overflow: TextOverflow.ellipsis),
           ]),
         ),
         ?trailing,
-      ]),
+          ]),
+        ),
+      ),
     );
   }
 }
 
 /// The list side: status chips with counts, then the cards.
-class StoreItemsListBody extends StatelessWidget {
+class StoreItemsListBody extends StatefulWidget {
   const StoreItemsListBody({
     super.key,
     required this.items,
@@ -143,13 +250,37 @@ class StoreItemsListBody extends StatelessWidget {
   final bool loading;
 
   @override
+  State<StoreItemsListBody> createState() => _StoreItemsListBodyState();
+}
+
+class _StoreItemsListBodyState extends State<StoreItemsListBody> {
+  final _q = TextEditingController();
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final shown = status == null ? items : [for (final i in items) if (i.status == status) i];
+    final StoreItemsListBody(:items, :status, :onStatus, :onOpen, :onNew, :selectedId, :loading) = widget;
+    final q = _q.text.trim().toLowerCase();
+    final shown = [
+      for (final i in items)
+        if ((status == null || i.status == status) && (q.isEmpty || '${i.titleAr} ${i.titleEn}'.toLowerCase().contains(q))) i,
+    ];
     int count(String s) => items.where((i) => i.status == s).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (items.isNotEmpty) ...[
+        AppSearchField(controller: _q, hint: t('ابحث في عناصرك', 'Search your items'), onChanged: (_) => setState(() {})),
+        AppSpace.gapSm,
+      ],
+      // only the states the list holds
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        EduChoiceChip(label: '${t('الكل', 'All')} (${items.length})', selected: status == null, onTap: () => onStatus(null)),
-        for (final s in kStoreStatuses) EduChoiceChip(label: '${storeStatusLabel(s)} (${count(s)})', selected: status == s, onTap: () => onStatus(s)),
+        EduChoiceChip(label: appDigits('${t('الكل', 'All')} (${items.length})'), selected: status == null, onTap: () => onStatus(null)),
+        for (final s in kStoreStatuses)
+          if (count(s) > 0 || status == s) EduChoiceChip(label: appDigits('${storeStatusLabel(s)} (${count(s)})'), selected: status == s, onTap: () => onStatus(s)),
       ]),
       AppSpace.gapMd,
       if (loading)
@@ -357,7 +488,15 @@ class _StoreItemFormState extends State<StoreItemForm> {
       // ── head: title + status ──
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Text(it == null ? t('عنصر جديد', 'New item') : it.title, style: AppType.section(context), maxLines: 2, overflow: TextOverflow.ellipsis)),
-        if (it != null) ...[AppSpace.gapXs, StoreItemStatusBadge(status: it.status)],
+        if (it != null) ...[
+          AppSpace.gapXs,
+          Flexible(
+            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              StoreItemStatusBadge(status: it.status),
+              if (it.salesCount > 0) Text(t('${appNumber(it.salesCount)} نسخة مباعة', '${appNumber(it.salesCount)} sold'), style: AppType.meta(context)),
+            ]),
+          ),
+        ],
       ]),
       if (it?.status == 'pending') ...[
         AppSpace.gapXs,
@@ -365,44 +504,93 @@ class _StoreItemFormState extends State<StoreItemForm> {
       ],
       AppSpace.gapMd,
 
-      // ── what it is ──
-      AppSectionCard(
-        title: t('البيانات', 'Details'),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AppField(controller: _d.titleAr, label: t('العنوان بالعربية', 'Title (Arabic)'), maxLength: 200, onChanged: (_) => _set(() {})),
+      // ── Tea2Money store: the titles beside the cover, the descriptions, then type · price · points ──
+      LayoutBuilder(builder: (context, box) {
+        final wide = box.maxWidth >= 560;
+        Widget cols(List<Widget> kids) => wide
+            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (var i = 0; i < kids.length; i++) ...[if (i > 0) AppSpace.gapSm, Expanded(child: kids[i])],
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = 0; i < kids.length; i++) ...[if (i > 0) AppSpace.gapSm, kids[i]],
+              ]);
+        final titles = cols([
+          AppField(controller: _d.titleAr, label: t('العنوان بالعربي', 'Title (Arabic)'), inputFormatters: [LengthLimitingTextInputFormatter(200)], onChanged: (_) => _set(() {})),
+          AppField(controller: _d.titleEn, label: t('العنوان بالإنجليزي', 'Title (English)'), ltr: true, inputFormatters: [LengthLimitingTextInputFormatter(200)], onChanged: (_) => _set(() {})),
+        ]);
+        final cover = StoreCoverPreview(
+          url: _d.coverUrl,
+          title: _d.titleAr.text.trim().isEmpty ? (it?.title ?? '') : _d.titleAr.text.trim(),
+          busy: _coverBusy,
+          onPick: _coverBusy ? null : _cover,
+          onRemove: _d.coverUrl == null ? null : () => _set(() => _d.coverUrl = null),
+          beside: wide ? titles : null,
+        );
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          cover,
+          if (!wide) ...[AppSpace.gapSm, titles],
           AppSpace.gapSm,
-          AppField(controller: _d.titleEn, label: t('العنوان بالإنجليزية', 'Title (English)'), ltr: true, maxLength: 200, onChanged: (_) => _set(() {})),
+          cols([
+            AppField(controller: _d.descAr, label: t('الوصف بالعربي', 'Description (Arabic)'), maxLines: 4),
+            AppField(controller: _d.descEn, label: t('الوصف بالإنجليزي', 'Description (English)'), ltr: true, maxLines: 4),
+          ]),
           AppSpace.gapSm,
-          AppField(controller: _d.descAr, label: t('الوصف بالعربية', 'Description (Arabic)'), maxLines: 4),
-          AppSpace.gapSm,
-          AppField(controller: _d.descEn, label: t('الوصف بالإنجليزية', 'Description (English)'), ltr: true, maxLines: 4),
-          AppSpace.gapSm,
-          AppDropdown<String>(
-            value: _d.kind,
-            decoration: InputDecoration(labelText: t('النوع', 'Type')),
-            items: [for (final k in kStoreKinds) DropdownMenuItem(value: k, child: Text(storeKindLabel(k)))],
-            onChanged: (v) => _set(() => _d.kind = v ?? _d.kind),
-          ),
-          if (widget.categories.isNotEmpty) ...[
-            AppSpace.gapSm,
-            AppDropdown<int?>(
-              value: widget.categories.any((x) => x.id == _d.categoryId) ? _d.categoryId : null,
-              decoration: InputDecoration(labelText: t('التصنيف (اختياري)', 'Category (optional)')),
-              items: [
-                DropdownMenuItem<int?>(value: null, child: Text(t('بدون', 'None'))),
-                for (final x in widget.categories) DropdownMenuItem<int?>(value: x.id, child: Text(x.name, overflow: TextOverflow.ellipsis)),
-              ],
-              onChanged: (v) => _set(() => _d.categoryId = v),
+          cols([
+            AppDropdown<String>(
+              value: _d.kind,
+              decoration: InputDecoration(labelText: t('النوع', 'Type')),
+              items: [for (final k in kStoreKinds) DropdownMenuItem(value: k, child: Text(storeKindLabel(k)))],
+              onChanged: (v) => _set(() => _d.kind = v ?? _d.kind),
             ),
-          ],
+            AppField(
+              controller: _d.price,
+              label: t('السعر${it == null || it.currency.isEmpty ? '' : ' (${currencySymbolFor(it.currency)})'}', 'Price${it == null || it.currency.isEmpty ? '' : ' (${it.currency})'}'),
+              helper: t('${appDigits('0')} = مجاني. تُحسب الضريبة حسب إعداد الدولة.', '0 = free. VAT follows the country setting.'),
+              ltr: true,
+              keyboard: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: moneyChars,
+              onChanged: (_) => _set(() {}),
+            ),
+            AppField(
+              controller: _d.points,
+              label: t('السعر بالنقاط (اختياري)', 'Points price (optional)'),
+              ltr: true,
+              keyboard: TextInputType.number,
+              inputFormatters: digits,
+            ),
+          ]),
           AppSpace.gapSm,
-          AppField(controller: _d.pages, label: t('عدد الصفحات (اختياري)', 'Pages (optional)'), ltr: true, keyboard: TextInputType.number, inputFormatters: digits),
-        ]),
-      ),
+          cols([
+            if (widget.categories.isNotEmpty)
+              AppDropdown<int?>(
+                value: widget.categories.any((x) => x.id == _d.categoryId) ? _d.categoryId : null,
+                decoration: InputDecoration(labelText: t('التصنيف (اختياري)', 'Category (optional)')),
+                items: [
+                  DropdownMenuItem<int?>(value: null, child: Text(t('بدون', 'None'))),
+                  for (final x in widget.categories) DropdownMenuItem<int?>(value: x.id, child: Text(x.name, overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => _set(() => _d.categoryId = v),
+              ),
+            AppField(controller: _d.pages, label: t('عدد الصفحات (اختياري)', 'Pages (optional)'), ltr: true, keyboard: TextInputType.number, inputFormatters: digits),
+          ]),
+          AppSwitchTile(
+            title: t('معفى من ضريبة القيمة المضافة', 'VAT exempt'),
+            subtitle: t('مثل الكتب في بعض الدول.', 'Like books in some countries.'),
+            value: _d.vatExempt,
+            onChanged: (v) => _set(() => _d.vatExempt = v),
+          ),
+          if (it != null && it.price.vatPercent > 0 && !it.vatExempt)
+            Text(
+              t('يدفع الطالب ${money(it.price.gross, it.price.currency)} (منها ضريبة ${money(it.price.vat, it.price.currency)})',
+                  'The student pays ${money(it.price.gross, it.price.currency)} (VAT ${money(it.price.vat, it.price.currency)})'),
+              style: AppType.meta(context),
+            ),
+        ]);
+      }),
       AppSpace.gapMd,
 
       // ── who it is for ──
-      AppSectionCard(
+      _FormPart(
         title: t('لمن هذا العنصر', 'Who it is for'),
         subtitle: t('اختياري: يساعد الطالب على إيجاده.', 'Optional: it helps students find it.'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -445,70 +633,10 @@ class _StoreItemFormState extends State<StoreItemForm> {
       ),
       AppSpace.gapMd,
 
-      // ── price ──
-      AppSectionCard(
-        title: t('السعر', 'Price'),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AppField(
-            controller: _d.price,
-            label: t('السعر${it == null || it.currency.isEmpty ? '' : ' (${it.currency})'}', 'Price${it == null || it.currency.isEmpty ? '' : ' (${it.currency})'}'),
-            helper: t('0 = مجاني. تُحسب الضريبة حسب إعداد الدولة.', '0 = free. VAT follows the country setting.'),
-            ltr: true,
-            keyboard: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: moneyChars,
-            onChanged: (_) => _set(() {}),
-          ),
-          AppSpace.gapSm,
-          AppField(
-            controller: _d.points,
-            label: t('السعر بالنقاط (اختياري)', 'Points price (optional)'),
-            ltr: true,
-            keyboard: TextInputType.number,
-            inputFormatters: digits,
-          ),
-          AppSwitchTile(
-            title: t('معفى من ضريبة القيمة المضافة', 'VAT exempt'),
-            subtitle: t('مثل الكتب في بعض الدول.', 'Like books in some countries.'),
-            value: _d.vatExempt,
-            onChanged: (v) => _set(() => _d.vatExempt = v),
-          ),
-          if (it != null && it.price.vatPercent > 0 && !it.vatExempt)
-            Text(
-              t('يدفع الطالب ${money(it.price.gross, it.price.currency)} (منها ضريبة ${money(it.price.vat, it.price.currency)})',
-                  'The student pays ${money(it.price.gross, it.price.currency)} (VAT ${money(it.price.vat, it.price.currency)})'),
-              style: AppType.meta(context),
-            ),
-        ]),
-      ),
-      AppSpace.gapMd,
-
-      // ── cover ──
-      AppSectionCard(
-        title: t('الغلاف', 'Cover'),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          StoreCoverThumb(url: _d.coverUrl, width: 72),
-          AppSpace.gapMd,
-          Expanded(
-            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              AppButton.secondary(
-                label: _d.coverUrl == null ? t('اختر صورة', 'Choose image') : t('تغيير', 'Change'),
-                icon: Icons.image_rounded,
-                busy: _coverBusy,
-                size: AppButtonSize.sm,
-                onPressed: _coverBusy ? null : _cover,
-              ),
-              if (_d.coverUrl != null)
-                AppButton.ghost(label: t('إزالة', 'Remove'), size: AppButtonSize.sm, onPressed: () => _set(() => _d.coverUrl = null)),
-            ]),
-          ),
-        ]),
-      ),
-      AppSpace.gapMd,
-
       // ── files (after the first save) ──
-      AppSectionCard(
+      _FormPart(
         title: t('الملفات', 'Files'),
-        subtitle: it == null ? t('احفظ العنصر أولاً ثم ارفع ملفه.', 'Save the item first, then upload its file.') : t('PDF أو EPUB حتى 200 ميجابايت. تبقى الملفات خاصة.', 'PDF or EPUB up to 200 MB. Files stay private.'),
+        subtitle: it == null ? t('احفظ العنصر أولاً ثم ارفع ملفه.', 'Save the item first, then upload its file.') : t('PDF أو EPUB حتى ${appDigits('200')} ميجابايت. تبقى الملفات خاصة.', 'PDF or EPUB up to 200 MB. Files stay private.'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _FileRow(
             label: t('ملف العنصر', 'Item file'),
@@ -529,27 +657,64 @@ class _StoreItemFormState extends State<StoreItemForm> {
       ),
       AppSpace.gapLg,
 
-      // ── actions ──
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.end, children: [
-        if (it != null)
-          AppButton.ghost(label: t('حذف', 'Delete'), icon: Icons.delete_outline_rounded, onPressed: widget.saving ? null : widget.actions.delete),
-        if (it != null && (it.status == 'published' || it.status == 'pending'))
-          AppButton.secondary(label: t('إخفاء', 'Hide'), icon: Icons.visibility_off_rounded, onPressed: widget.saving ? null : widget.actions.hide),
-        AppButton.secondary(
-          label: t('حفظ', 'Save'),
-          icon: Icons.save_rounded,
-          busy: widget.saving,
-          onPressed: _d.valid && !widget.saving ? () => widget.actions.save(_d.body()) : null,
+      if (it != null && it.salesCount > 0) ...[
+        SupNote(
+          icon: Icons.info_outline_rounded,
+          dense: true,
+          tone: AppTone.info,
+          text: t('اشترى طلاب هذا العنصر: يمكنك إخفاؤه من المتجر ويبقى عند من اشتراه.', 'Students bought this item: you can hide it from the store and it stays with them.'),
         ),
-        if (it != null && it.canPublish)
-          AppButton.primary(label: t('نشر', 'Publish'), icon: Icons.publish_rounded, onPressed: widget.saving ? null : widget.actions.publish),
-      ]),
+        AppSpace.gapMd,
+      ],
+
+      // ── actions: the main one full width, the quiet ones beside it ──
+      if (it != null && it.canPublish) ...[
+        AppButton.primary(label: t('نشر', 'Publish'), icon: Icons.publish_rounded, expand: true, onPressed: widget.saving ? null : widget.actions.publish),
+        AppSpace.gapXs,
+      ],
+      LayoutBuilder(builder: (context, box) {
+        final save = _d.valid && !widget.saving ? () => widget.actions.save(_d.body()) : null;
+        final main = it != null && it.canPublish
+            ? AppButton.secondary(label: t('حفظ', 'Save'), icon: Icons.check_rounded, busy: widget.saving, expand: true, onPressed: save)
+            : AppButton.primary(label: t('حفظ', 'Save'), icon: Icons.check_rounded, busy: widget.saving, expand: true, onPressed: save);
+        final rest = [
+          if (it != null && (it.status == 'published' || it.status == 'pending'))
+            AppButton.secondary(label: t('إخفاء', 'Hide'), icon: Icons.visibility_off_outlined, onPressed: widget.saving ? null : widget.actions.hide),
+          if (it != null)
+            AppButton.ghost(label: t('حذف', 'Delete'), icon: Icons.delete_outline_rounded, onPressed: widget.saving ? null : widget.actions.delete),
+        ];
+        if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 440) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            main,
+            if (rest.isNotEmpty) ...[AppSpace.gapXs, Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: rest)],
+          ]);
+        }
+        return Row(children: [
+          Expanded(child: main),
+          for (final b in rest) ...[AppSpace.gapXs, b],
+        ]);
+      }),
       if (it != null && !it.hasFile && it.status != 'published') ...[
         AppSpace.gapXs,
         Text(t('ارفع ملف العنصر لتتمكن من نشره.', 'Upload the item file to publish it.'), style: AppType.meta(context).copyWith(color: c.textMedium), textAlign: TextAlign.end),
       ],
     ]);
   }
+}
+
+/// A part of the form inside the editor's one card: its title, a quiet line, the fields.
+class _FormPart extends StatelessWidget {
+  const _FormPart({required this.title, required this.subtitle, required this.child});
+  final String title, subtitle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Text(title, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+        Text(subtitle, style: AppType.meta(context)),
+        AppSpace.gapSm,
+        child,
+      ]);
 }
 
 class _FileRow extends StatelessWidget {
@@ -608,7 +773,7 @@ class StoreReviewQueueBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // the redesign (SupFinance store review, reference row 022): what the queue is above the cards, three to a row
-    final note = SupNote(icon: Icons.help_outline_rounded, tone: AppTone.info, dense: true, text: 'a2k_store_review_note'.tr);
+    final note = SupNote(icon: Icons.help_outline_rounded, tone: AppTone.info, text: 'a2k_store_review_note'.tr);
     if (loading) return const AppListSkeleton(items: 3);
     if (items.isEmpty) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -635,7 +800,8 @@ class StoreReviewQueueBody extends StatelessWidget {
   }
 }
 
-/// One item waiting: the cover, the title, what it is, the price and preview chips, Approve and publish / Reject.
+/// One item waiting: the cover, the title, whose and what it is, the price and preview chips, Approve and publish /
+/// Preview / Reject.
 class _ReviewCard extends StatelessWidget {
   const _ReviewCard({required this.item, required this.busy, required this.onApprove, required this.onReject});
   final StoreManageItem item;
@@ -644,97 +810,62 @@ class _ReviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final desc = AppConfig.lang == 'ar' ? item.descriptionAr : item.descriptionEn;
     final meta = [
-      storeKindLabel(item.kind),
+      if ((item.ownerName ?? '').isNotEmpty) item.ownerName! else storeKindLabel(item.kind),
       if (item.fileName != null) item.fileName!.split('.').last.toUpperCase(),
-      if ((item.pages ?? 0) > 0) t('${item.pages} صفحة', '${item.pages} pages'),
-      if (item.updatedAt != null) shortDateTime(item.updatedAt),
+      if ((item.pages ?? 0) > 0)
+        countText(item.pages!, ar1: 'صفحة واحدة', ar2: 'صفحتان', arFew: '{n} صفحات', arMany: '{n} صفحة', en1: 'one page', en: '{n} pages'),
+      if ((item.gradeName ?? '').isNotEmpty) item.gradeName!,
     ].join(t('، ', ', '));
+    final price = finMoney(item.basePrice, item.currency);
     return AppCard(
+      padding: const EdgeInsets.all(AppSpace.md),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        StoreCoverThumb(url: item.coverUrl, width: AppTouch.min + AppSpace.lg),
+        if (item.coverUrl != null)
+          StoreCoverThumb(url: item.coverUrl, width: AppDashSize.disc)
+        else
+          FinBook(title: item.title, seed: item.id),
         AppSpace.gapSm,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(item.title, style: AppType.row(context), maxLines: 2, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: AppSpace.xxs),
+            Tooltip(
+              message: desc,
+              child: Text(item.title, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
+            ),
+            const SizedBox(height: AppSpace.hair),
             Text(meta, style: AppType.meta(context), maxLines: 2, overflow: TextOverflow.ellipsis),
-            if (desc.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.xxs),
-              Text(desc, style: AppType.meta(context), maxLines: 2, overflow: TextOverflow.ellipsis),
-            ],
-            AppSpace.gapXs,
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-              AppStatusBadge(label: storePriceLine(item), tone: AppTone.warning, dense: true),
+            const SizedBox(height: AppSpace.xxs + AppSpace.hair),
+            Wrap(spacing: AppSpace.xxs + AppSpace.hair, runSpacing: AppSpace.xxs, children: [
+              AppStatusBadge(
+                  label: item.basePrice <= 0
+                      ? t('مجاني', 'Free')
+                      : item.pointsPrice == null
+                          ? price
+                          : t('$price أو ${appNumber(item.pointsPrice!)} نقطة', '$price or ${appNumber(item.pointsPrice!)} points'),
+                  tone: AppTone.warning,
+                  dense: true),
               if (item.hasPreview)
-                AppStatusBadge(label: t('فيه معاينة', 'Has a preview'), tone: AppTone.success, dense: true)
+                AppStatusBadge(label: t('بمعاينة', 'Has a preview'), tone: AppTone.success, dense: true)
               else
-                AppStatusBadge(label: t('بلا معاينة', 'No preview'), tone: AppTone.danger, dense: true),
+                AppStatusBadge(label: t('بلا معاينة', 'No preview'), tone: AppTone.warning, dense: true),
               if (!item.hasFile) AppStatusBadge(label: t('بلا ملف', 'No file'), tone: AppTone.danger, dense: true),
             ]),
-            AppSpace.gapSm,
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              AppButton.primary(
-                label: 'a2k_store_approve'.tr,
-                icon: Icons.check_rounded,
-                size: AppButtonSize.sm,
-                busy: busy,
-                onPressed: busy ? null : onApprove,
-              ),
-              AppButton.danger(
-                label: t('رفض', 'Reject'),
-                dangerOutline: true,
-                size: AppButtonSize.sm,
-                onPressed: busy ? null : onReject,
-              ),
+            AppSpace.gapXs,
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+              AppButton.primary(label: 'a2k_store_approve'.tr, size: AppButtonSize.sm, busy: busy, onPressed: busy ? null : onApprove),
+              if ((item.previewUrl ?? '').isNotEmpty)
+                AppButton.secondary(
+                  label: t('معاينة', 'Preview'),
+                  size: AppButtonSize.sm,
+                  onPressed: () => openExternalLink(item.previewUrl!, failText: t('تعذّر فتح المعاينة', 'The preview could not be opened')),
+                ),
+              AppButton.danger(label: t('رفض', 'Reject'), dangerOutline: true, size: AppButtonSize.sm, onPressed: busy ? null : onReject),
             ]),
           ]),
         ),
       ]),
-    );
-  }
-}
-
-/// The reason of a rejection (sent to the owner with the notice). Pops the text, or null.
-class StoreRejectSheet extends StatefulWidget {
-  const StoreRejectSheet({super.key, required this.title});
-  final String title;
-
-  @override
-  State<StoreRejectSheet> createState() => _StoreRejectSheetState();
-}
-
-class _StoreRejectSheetState extends State<StoreRejectSheet> {
-  final _ctl = TextEditingController();
-
-  @override
-  void dispose() {
-    _ctl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ready = _ctl.text.trim().isNotEmpty;
-    // the redesign (SupFinance reject item): the kit's danger-toned sheet head
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: AppSheetContent(
-        title: t('رفض «${widget.title}»', 'Reject "${widget.title}"'),
-        subtitle: t('يعود العنصر مسودةً ويصل السبب لصاحبه.', 'The item goes back to draft and its owner gets the reason.'),
-        icon: Icons.block_rounded,
-        tone: AppTone.danger,
-        children: [
-          AppField(controller: _ctl, label: t('السبب', 'Reason'), maxLines: 3, maxLength: 500, onChanged: (_) => setState(() {})),
-          AppSpace.gapMd,
-          Row(children: [
-            Expanded(child: AppButton.secondary(label: t('إلغاء', 'Cancel'), onPressed: () => Navigator.of(context).pop())),
-            AppSpace.gapSm,
-            Expanded(child: AppButton.danger(label: t('رفض', 'Reject'), onPressed: ready ? () => Navigator.of(context).pop(_ctl.text.trim()) : null)),
-          ]),
-        ],
-      ),
     );
   }
 }
@@ -758,7 +889,11 @@ class StoreOrdersBody extends StatefulWidget {
     this.loadingMore = false,
     this.onLoadMore,
     this.showExport = true,
+    this.onRefund,
   });
+
+  /// Opens the refund of an order whose payment the server names (null: no refund buttons).
+  final ValueChanged<StoreOrderRow>? onRefund;
 
   final List<StoreOrderRow> orders;
   final String? status;
@@ -789,142 +924,103 @@ class _StoreOrdersBodyState extends State<StoreOrdersBody> {
     return '#${o.id}'.contains(q) || '${o.id}' == q || o.userName.toLowerCase().contains(q) || (o.username ?? '').toLowerCase().contains(q);
   }
 
-  String _total(StoreOrderRow o) =>
-      o.method == 'points' && o.pointsSpent != null ? t('${o.pointsSpent} نقطة', '${o.pointsSpent} pts') : money(o.total, o.currency);
-
-  String _totalLine(StoreOrderRow o) => o.method == 'points'
-      ? 'a2k_store_by_points'.tr
-      : o.vatAmount > 0
-          ? '${'a2k_tr_vat'.tr} ${money(o.vatAmount, o.currency)}'
-          : '';
-
-  Widget _badges(StoreOrderRow o) => Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
-        AppStatusBadge(label: storeOrderStatusLabel(o.status), tone: storeOrderTone(o.status), dense: true),
-        if (o.needsRefund) AppStatusBadge(label: t('يحتاج استرداداً', 'Needs refund'), tone: AppTone.danger, icon: Icons.undo_rounded, dense: true),
-      ]);
+  /// One tag: an order that must be refunded says so, whatever its payment says.
+  Widget _badge(StoreOrderRow o) => o.needsRefund && o.status != 'refunded'
+      ? AppStatusBadge(label: 'a2k_store_needs_refund'.tr, tone: AppTone.danger, dense: true)
+      : AppStatusBadge(label: storeOrderStatusLabel(o.status), tone: storeOrderTone(o.status), dense: true);
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final table = MediaQuery.sizeOf(context).width >= 700;
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
     final rows = widget.orders.where(_match).toList();
     final refunds = widget.orders.where((o) => o.needsRefund).length;
+    Widget chip(String s) => AppChoiceChip(
+        label: storeOrderStatusLabel(s),
+        selected: widget.status == s && !_refundOnly,
+        onTap: () {
+          setState(() => _refundOnly = false);
+          widget.onStatus(s);
+        });
     final chips = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
       AppChoiceChip(label: 'a2k_all'.tr, selected: widget.status == null && !_refundOnly, onTap: () {
         setState(() => _refundOnly = false);
         if (widget.status != null) widget.onStatus(null);
       }),
-      for (final s in kStoreOrderStatuses)
-        AppChoiceChip(label: storeOrderStatusLabel(s), selected: widget.status == s && !_refundOnly, onTap: () {
-          setState(() => _refundOnly = false);
-          widget.onStatus(s);
-        }),
+      chip('paid'),
       AppChoiceChip(
-        label: refunds > 0 ? '${'a2k_store_needs_refund'.tr} $refunds' : 'a2k_store_needs_refund'.tr,
+        label: refunds > 0 ? '${'a2k_store_needs_refund'.tr} ${appNumber(refunds)}' : 'a2k_store_needs_refund'.tr,
         selected: _refundOnly,
         onTap: () => setState(() => _refundOnly = !_refundOnly),
       ),
+      chip('refunded'),
+      for (final s in const ['pending', 'failed', 'cancelled']) chip(s),
     ]);
-    final search = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: AppWidth.control),
-      child: AppSearchField(hint: 'a2k_store_search'.tr, onChanged: (v) => setState(() => _q = v)),
-    );
-    final head = table
-        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    final search = AppSearchField(hint: 'a2k_store_search'.tr, onChanged: (v) => setState(() => _q = v));
+    final export = AppButton.secondary(
+        label: t('تصدير', 'Export'), icon: Icons.ios_share_rounded, size: AppButtonSize.sm, onPressed: widget.orders.isEmpty ? null : widget.onExport);
+    final head = phone
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            chips,
+            AppSpace.gapSm,
+            search,
+            if (widget.showExport) ...[AppSpace.gapSm, Align(alignment: AlignmentDirectional.centerStart, child: export)],
+          ])
+        : Row(children: [
             Expanded(child: chips),
             AppSpace.gapSm,
-            Flexible(child: search),
-            if (widget.showExport) ...[
-              AppSpace.gapXs,
-              AppButton.secondary(label: t('تصدير', 'Export'), icon: Icons.ios_share_rounded, size: AppButtonSize.sm, onPressed: widget.orders.isEmpty ? null : widget.onExport),
-            ],
-          ])
-        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            search,
-            AppSpace.gapSm,
-            chips,
-            if (widget.showExport) ...[
-              AppSpace.gapSm,
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: AppButton.secondary(label: t('تصدير', 'Export'), icon: Icons.ios_share_rounded, size: AppButtonSize.sm, onPressed: widget.orders.isEmpty ? null : widget.onExport),
-              ),
-            ],
+            SizedBox(width: AppWidth.chip * 1.5, child: search),
+            if (widget.showExport) ...[AppSpace.gapXs, export],
           ]);
 
     Widget list;
     if (widget.state == AppTableState.loading) {
-      list = const AppListSkeleton(items: 4);
+      list = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
     } else if (widget.state == AppTableState.error) {
       list = AppErrorState(onRetry: widget.onRetry);
     } else if (rows.isEmpty) {
       list = AppEmpty(icon: Icons.receipt_long_rounded, title: t('لا طلبات', 'No orders'), message: t('تظهر هنا مشتريات المتجر.', 'Store purchases show up here.'));
-    } else if (table) {
-      final hs = AppType.meta(context).copyWith(fontWeight: FontWeight.w700);
-      Widget cells(List<(int, Widget)> xs) => Row(children: [for (final (f, w) in xs) Expanded(flex: f, child: w)]);
-      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-          child: cells([
-            (9, Text(t('رقم الطلب', 'Order'), style: hs)),
-            (14, Text(t('المشتري', 'Buyer'), style: hs)),
-            (20, Text(t('العناصر', 'Items'), style: hs)),
-            (12, Text(t('الإجمالي', 'Total'), style: hs)),
-            (11, Text(t('الطريقة', 'Method'), style: hs)),
-            (15, Text(t('الحالة', 'Status'), style: hs)),
-          ]),
-        ),
-        for (final o in rows)
-          Container(
-            constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.md),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
-            child: cells([
-              (9, Align(alignment: AlignmentDirectional.centerStart, child: Text('#${o.id}', textDirection: TextDirection.ltr, style: AppType.label(context).copyWith(color: c.textDark)))),
-              (
-                14,
-                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(o.userName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark)),
-                  if (o.username != null) Text('@${o.username}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                ]),
-              ),
-              (20, Text(o.items.join(AppConfig.lang == 'ar' ? '، ' : ', '), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark))),
-              (
-                12,
-                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(_total(o), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
-                  if (_totalLine(o).isNotEmpty) Text(_totalLine(o), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                ]),
-              ),
-              (11, Text(storeMethodLabel(o.method), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context))),
-              (15, _badges(o)),
-            ]),
-          ),
-      ]);
     } else {
-      list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final o in rows)
-          Container(
-            padding: const EdgeInsets.all(AppSpace.sm),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(child: Text(o.userName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
-                Text('#${o.id}', textDirection: TextDirection.ltr, style: AppType.meta(context)),
-              ]),
-              Text(o.items.join(AppConfig.lang == 'ar' ? '، ' : ', '), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-              AppSpace.gapXs,
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: _badges(o)),
-                AppSpace.gapXs,
-                Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                  Text(_total(o), style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
-                  Text(storeMethodLabel(o.method), style: AppType.meta(context)),
-                ]),
-              ]),
-            ]),
-          ),
-      ]);
+      final refundable = widget.onRefund != null && rows.any((o) => o.paymentId != null);
+      list = FinTable(
+        columns: [
+          FinCol(t('رقم الطلب', 'Order'), flex: 12, primary: true),
+          FinCol(t('المشتري', 'Buyer'), flex: 15),
+          FinCol(t('العناصر', 'Items'), flex: 20),
+          FinCol(t('الإجمالي', 'Total'), flex: 15),
+          FinCol(t('النقاط', 'Points'), flex: 8),
+          FinCol(t('الطريقة', 'Method'), flex: 11),
+          FinCol(t('الحالة', 'Status'), flex: 15),
+        ],
+        rows: rows.length,
+        actions: !refundable
+            ? null
+            : (context, r) => [
+                  FinSquare(
+                    icon: DirIcons.undo,
+                    tooltip: t('استرداد', 'Refund'),
+                    onTap: rows[r].paymentId == null || (rows[r].refundable ?? 1) <= 0 ? null : () => widget.onRefund!(rows[r]),
+                  ),
+                ],
+        cell: (context, r, c) {
+          final o = rows[r];
+          final points = o.method == 'points';
+          return switch (c) {
+            0 => Text(ltrIsolate('ST-${o.id}')),
+            1 => Tooltip(message: o.username == null ? '' : '@${o.username}', child: Text(o.userName)),
+            2 => Text(o.items.join(AppConfig.lang == 'ar' ? '، ' : ', ')),
+            3 => FinAmount(points ? 0 : o.total, o.currency,
+                stacked: !phone,
+                note: points
+                    ? 'a2k_store_by_points'.tr
+                    : o.vatAmount > 0
+                        ? '${'a2k_tr_vat'.tr} ${finNumber(o.vatAmount)}'
+                        : null),
+            4 => Text(o.pointsSpent == null ? '—' : appNumber(o.pointsSpent!)),
+            5 => Text(storeMethodLabel(o.method)),
+            _ => _badge(o),
+          };
+        },
+      );
     }
     final more = widget.hasMore
         ? Padding(
@@ -935,13 +1031,8 @@ class _StoreOrdersBodyState extends State<StoreOrdersBody> {
           )
         : const SizedBox.shrink();
     return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.sm), child: head),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs), child: list),
-        more,
-        AppSpace.gapSm,
-      ]),
+      padding: EdgeInsets.all(phone ? AppSpace.sm + AppSpace.hair : AppSpace.lg - AppSpace.xxs),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [head, AppSpace.gapSm, list, more]),
     );
   }
 }

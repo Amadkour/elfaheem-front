@@ -135,7 +135,7 @@ void main() {
 
   group('Palette', () {
     BuildContext? ctxOf;
-    Future<({List<AdminSearchPage> pages, List<AdminSearchPage> recents})> setup(WidgetTester tester) async {
+    Future<({List<AdminSearchPage> pages, List<AdminSearchPage> recents, List<AdminSearchPage> commands})> setup(WidgetTester tester) async {
       late BuildContext ctx;
       await tester.pumpWidget(withProviders(layoutHost(Builder(builder: (c) {
         ctx = c;

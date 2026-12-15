@@ -26,6 +26,7 @@ const lazyFamilies = <String>{
   'tajawal',
   'uiInter',
   'uiRuqaa', // Aref Ruqaa: the Arabic greeting only (AppFonts.ensureRuqaa, loaded by AppFonts.start('ar'))
+  'uiSpine', // El Messiri Bold: the bookcase's spine titles only (AppFonts.ensureSpine, loaded by the shelf)
   'uiQuran', // Amiri Quran: only Quran / Hadith games draw with it (LazyFontGate in StageFrame, AppFonts.ensureQuran)
   'packages/moyasar/ReadexPro',
 };

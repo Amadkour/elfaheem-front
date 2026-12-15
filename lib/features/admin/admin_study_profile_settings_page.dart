@@ -122,7 +122,7 @@ class _StudySettingsFormState extends State<StudySettingsForm> {
                 onSave: _saving ? null : _save,
               )
             : null,
-        child: ListView(padding: SupPage.bodyPadding(context, fab: true), children: [
+        child: ListView(padding: SupPage.bodyPadding(context, fab: true, edge: widget.embedded), children: [
           SupGrid(children: [
             SupPanel(title: 'a2d_study_card'.tr, gap: 0, children: [
               SupSwitchRow(
@@ -142,7 +142,7 @@ class _StudySettingsFormState extends State<StudySettingsForm> {
               ),
             ]),
             SupPanel(title: t('الحقول المطلوبة', 'Required fields'), children: [
-              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              Wrap(spacing: AppSpace.xs, children: [
                 AppChoiceChip(label: 'a2d_always'.tr.replaceAll('{f}', studyFieldLabel('stage')), selected: true),
                 AppChoiceChip(label: 'a2d_always'.tr.replaceAll('{f}', studyFieldLabel('grade')), selected: true),
                 for (final f in kStudyOptionalFields)

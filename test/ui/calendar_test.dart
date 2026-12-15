@@ -1,5 +1,6 @@
 // Smart calendar: pure layout logic + the views / sheets at 320x640 and 1400x900, Arabic + English, textScaler 1.3.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/features/calendar/calendar_api.dart';
 import 'package:flutter_education_app/features/calendar/calendar_meeting.dart';
@@ -121,6 +122,8 @@ class FakeCalendarApi implements CalendarApi {
   Future respond(int id, Map<String, dynamic> body) async => meetingDetail(id);
   @override
   Future acceptProposal(int id, int attendeeId) async => meetingDetail(id);
+  @override
+  Future ignoreProposal(int id, int attendeeId) async => meetingDetail(id);
   @override
   Future busy(Map<String, dynamic> body) async => {
         'busy': [
@@ -298,7 +301,7 @@ void main() {
           act: (t) async {
         expect(find.byKey(const ValueKey('meeting_form.title_optional')), findsNothing); // in person by default
         // the Repeat section and the reminder sit above the mode choice: scroll to it first
-        final online = find.descendant(of: find.byType(CalModeChoice), matching: find.byIcon(Icons.videocam_rounded));
+        final online = find.descendant(of: find.byType(CalModeChoice), matching: find.text(AppConfig.lang == 'ar' ? 'عن بُعد' : 'Online'));
         await t.ensureVisible(online);
         await t.pump();
         await t.tap(online);

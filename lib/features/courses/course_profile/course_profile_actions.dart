@@ -13,6 +13,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -135,16 +138,16 @@ Future<void> showCpManualAttendance(BuildContext context, CourseProfile p,
     id = await showAppSheet<int>(context, (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           AppSheetHeader(t('اختر الحصة', 'Choose the session')),
           Flexible(
-            child: ListView(shrinkWrap: true, children: [
-              for (final s in list)
-                ListTile(
-                  leading: Icon(s.track == 'section' ? Icons.science_rounded : Icons.co_present_rounded,
-                      color: s.track == 'section' ? ctx.colors.purple : ctx.colors.primary),
-                  title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(s.scheduledAt == null ? t('بدون موعد', 'No date') : AppTime.dateTime(s.scheduledAt!),
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(AppSpace.md), children: [
+              for (final s in list) ...[
+                AppTile(
+                  icon: s.track == 'section' ? Icons.science_rounded : Icons.co_present_rounded,
+                  title: s.name,
+                  subtitle: s.scheduledAt == null ? t('بدون موعد', 'No date') : AppTime.dateTime(s.scheduledAt!),
                   onTap: () => Navigator.of(ctx).pop(s.id),
                 ),
+                AppSpace.gapXs,
+              ],
             ]),
           ),
         ]));
@@ -331,43 +334,56 @@ class CpVersionsCard extends StatelessWidget {
     final ar = AppConfig.lang == 'ar';
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppSectionTitle(t('نسخ المقرر', 'Course versions'),
-            subtitle: t('كل فصل نسخة — افتح نسخة سابقة لمراجعة محتواها وحضورها', 'One version per term — open an earlier one to review its material and attendance')),
-        const SizedBox(height: 8),
+        ClHead(
+          title: t('نسخ الدورة', 'Course versions'),
+          trailing: Text(t('نسخة لكل فصل', 'One per term'), style: AppType.meta(context).copyWith(color: c.textLight)),
+        ),
+        AppSpace.gapXs,
         if (p.versions.isEmpty)
-          Text(t('لا نسخ بعد', 'No versions yet'), style: appText(13, c: c.textLight))
+          Text(t('لا نسخ بعد', 'No versions yet'), style: AppType.meta(context).copyWith(color: c.textLight))
         else
-          for (final v in p.versions)
+          for (final (i, v) in p.versions.indexed) ...[
+            if (i > 0) const ClDashRule(),
             Material(
               type: MaterialType.transparency,
               child: InkWell(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 onTap: v.current ? null : () => openCourseProfile(context, p.id, runId: v.id),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
                   child: Row(children: [
-                    Icon(v.current ? Icons.play_circle_rounded : Icons.history_rounded, color: v.current ? c.success : c.textMedium),
-                    const SizedBox(width: 10),
+                    ClLead(icon: Icons.inventory_2_outlined, quiet: !v.current),
+                    AppSpace.gapSm,
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(v.term.isEmpty ? '#${v.id}' : cpTermLabel(v.term, ar), maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: appText(13.5, w: FontWeight.w700, c: c.textDark)),
+                        Text(v.term.isEmpty ? '#${v.id}' : appDigits(cpTermLabel(v.term, ar)),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
                         Text(
-                            v.archived
-                                ? t('مؤرشفة · ${v.passed} / ${v.students} ناجح', 'Archived · ${v.passed} / ${v.students} passed')
-                                : (v.status == 'finished' ? t('انتهت', 'Finished') : t('جارية', 'Running')),
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(11.5, c: c.textLight)),
+                            [
+                              countText(v.students, ar0: 'لا طلاب', ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students'),
+                              if (v.archived) t('نجح ${appNumber(v.passed)}', '${v.passed} passed'),
+                            ].join(t('، ', ', ')),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
                       ]),
                     ),
+                    AppSpace.gapXs,
                     if (v.current)
-                      AppBadgePill(t('الحالية', 'Current'), color: c.success)
+                      ClTag(t('الحالية', 'Current'), c.kit.ok)
                     else
-                      Icon(Icons.chevron_right_rounded, color: c.textLight),
+                      ClQuietTag(v.archived ? t('مؤرشفة', 'Archived') : t('منتهية', 'Finished')),
                   ]),
                 ),
               ),
             ),
+          ],
       ]),
     );
   }
+}
+
+/// The organization's archive page of this course (end the term, the saved versions).
+Future<void> openCourseArchive(BuildContext context, CourseProfile p) async {
+  final orgId = p.course['org'] is Map ? (p.course['org'] as Map)['id'] : null;
+  if (orgId is! num) return;
+  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => CourseArchiveScreen(orgId: orgId.toInt(), courseId: p.id, canManage: true)));
 }

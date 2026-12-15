@@ -15,10 +15,10 @@ import 'package:flutter_education_app/features/help/help_info_button.dart' show 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace;
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, t;
 import 'package:flutter_education_app/features/rag/rag_learning.dart' show LearningApi, kRagLearningFeatureKey;
@@ -39,10 +39,12 @@ import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show
 import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dart' show openExamSetupWizard;
 import 'package:flutter_education_app/features/exams/paper/paper_exam_entry.dart' show isPaperExam, showPaperExamReady;
 import 'package:flutter_education_app/features/exams/paper/templates/omr_template_learn.dart' show openOmrTemplateLearn;
+import 'hub/tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 const _numKeyboard = TextInputType.numberWithOptions(decimal: true);
 /// The builder's column on a wide window.
-const quickScreenMaxWidth = 820.0;
+const quickScreenMaxWidth = 860.0; // AppWidth.reading, the page's role
 
 /// Two fields side by side, or stacked where a number field's two buttons would leave no room to read the value.
 Widget _fieldPair(Widget a, Widget? b) => LayoutBuilder(builder: (context, box) {
@@ -156,15 +158,15 @@ class SlotExamSheet extends StatelessWidget {
     return AppSheetContent(title: courseName, children: [
       if (when != null) Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: Text(when!, style: AppType.label(context))),
       if (e == null) ...[
-        AppBanner(icon: Icons.edit_note_rounded, text: t('لم يُنشأ الاختبار بعد. تنشئه الآن؟', 'The exam isn\'t created yet. Create it now?')),
+        TeaBanner(icon: Icons.edit_note_rounded, text: t('لم يُنشأ الاختبار بعد. تنشئه الآن؟', 'The exam isn\'t created yet. Create it now?')),
         AppSpace.gapSm,
         AppButton.primary(label: t('أنشئ الاختبار الآن', 'Create the exam now'), icon: Icons.add_task_rounded, expand: true, onPressed: () => onPick('create')),
         AppButton.ghost(onPressed: () => onPick(null), expand: true, label: t('ليس الآن', 'Not now')),
       ] else ...[
-        AppBanner(
+        TeaBanner(
             icon: Icons.task_alt_rounded,
             color: c.success,
-            text: '${e['title'] ?? ''} · ${examStatusLabel('${e['status'] ?? ''}')}'),
+            text: teaDigits('${e['title'] ?? ''} · ${examStatusLabel('${e['status'] ?? ''}')}')),
         AppSpace.gapSm,
         AppButton.primary(label: t('النتائج والتصحيح', 'Results and marking'), icon: Icons.leaderboard_rounded, expand: true, onPressed: () => onPick('results')),
         AppSpace.gapXs,
@@ -210,7 +212,6 @@ class QuickStartChooser extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppSectionTitle(t('كيف تريد إنشاء الاختبار؟', 'How do you want to create it?')),
       _ModeCard(
         icon: Icons.edit_note_rounded,
         title: t('أنشئه يدوياً', 'Create manually'),
@@ -254,13 +255,7 @@ class QuickStartChooser extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: AppSpace.sm),
           child: Center(
-            child: TextButton.icon(
-              key: const ValueKey('exam.quick.classic'),
-              onPressed: onClassic,
-              icon: Icon(Icons.sensors_rounded, size: AppIconSize.sm, color: context.colors.textMedium),
-              label: Text(t('اختبار تقليدي (مسابقة مباشرة في الغرفة)', 'Classic exam (live quiz in the room)'),
-                  textAlign: TextAlign.center, style: AppType.label(context)),
-            ),
+            child: AppButton.link(key: const ValueKey('exam.quick.classic'), label: t('اختبار تقليدي (مسابقة مباشرة في الغرفة)', 'Classic exam (live quiz in the room)'), icon: Icons.sensors_rounded, onPressed: onClassic),
           ),
         ),
     ]);
@@ -304,16 +299,11 @@ class _ModeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tint = appTintOn(context, c.primary);
     return Opacity(opacity: onTap == null ? _disabledOpacity : 1, child: AppCard(
       onTap: onTap,
       padding: const EdgeInsets.all(AppSpace.lg),
       child: Row(children: [
-        Container(
-          width: AppTouch.primary, height: AppTouch.primary, alignment: Alignment.center,
-          decoration: BoxDecoration(color: tint, borderRadius: AppRadius.controlAll),
-          child: Icon(icon, color: appInkOn(context, c.primary, tint), size: AppIconSize.lg),
-        ),
+        AppIconBox(icon: icon, size: AppTouch.primary),
         const SizedBox(width: AppSpace.md),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -331,7 +321,7 @@ class _ModeCard extends StatelessWidget {
 
 // ═══════════════════════════════════════ the builder ════════════════════════════════════════════════════════════
 
-class QuickExamScreen extends StatefulWidget {
+class QuickExamScreen extends StatelessWidget {
   const QuickExamScreen({super.key, required this.exam, this.api, this.onClassic});
   final QuickExam exam;
   final ExamAuthoringApi? api;
@@ -340,12 +330,21 @@ class QuickExamScreen extends StatefulWidget {
   final VoidCallback? onClassic;
 
   @override
-  State<QuickExamScreen> createState() => _QuickExamScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _QuickExamPage(this));
 }
 
-class _QuickExamScreenState extends State<QuickExamScreen> {
-  late final ExamAuthoringApi _api = widget.api ?? ExamAuthoringApi();
-  QuickExam get q => widget.exam;
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _QuickExamPage extends StatefulWidget {
+  const _QuickExamPage(this.page);
+  final QuickExamScreen page;
+
+  @override
+  State<_QuickExamPage> createState() => _QuickExamScreenState();
+}
+
+class _QuickExamScreenState extends State<_QuickExamPage> {
+  late final ExamAuthoringApi _api = widget.page.api ?? ExamAuthoringApi();
+  QuickExam get q => widget.page.exam;
   late final _title = TextEditingController(text: q.title);
   bool _busy = false;
   String _genNotice = '';                // the generator's note about the whole batch (no model, and why)
@@ -514,18 +513,39 @@ class _QuickExamScreenState extends State<QuickExamScreen> {
     final c = context.colors;
     final (rawErrors, perQ) = _tried ? q.validate() : (const <String>[], const <int, List<String>>{});
     final errors = rawErrors.where((e) => e != 'mode_required').toList();
-    return BasePage(
-      key: const ValueKey('exam.quick'),
-      appBar: AppHeader(title: t('اختبار جديد', 'New exam'), actions: const [HelpInfoButton(pageId: 'teacher.exam_quick')]),
-      // a desktop window: the builder reads as one column, not as 1400 px wide cards
-      child: Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: quickScreenMaxWidth), child: !_started
-          ? SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.lg),
-              child: QuickStartChooser(onPick: _start, canGenerate: q.courseId != null, onClassic: widget.onClassic, canImportForms: quickFormsAvailable))
-          : Column(children: [
-              Expanded(
-                child: ListView(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.md), children: [
-                  AppField(controller: _title, label: t('اسم الاختبار', 'Exam name'), onChanged: (v) => q.title = v),
+    return TeaPage(
+      pageKey: const ValueKey('exam.quick'),
+      bar: t('اختبار جديد', 'New exam'),
+      barActions: const [HelpInfoButton(pageId: 'teacher.exam_quick')],
+      title: _started ? (q.title.trim().isEmpty ? t('اختبار جديد', 'New exam') : q.title.trim()) : t('كيف تريد إنشاء الاختبار؟', 'How do you want to create it?'),
+      subtitle: _started
+          ? (q.isFile ? t('ارفع الملف ثم انشره', 'Upload the file, then publish') : t('اكتب الأسئلة ثم انشرها', 'Write the questions, then publish'))
+          : t('اختر طريقة البداية، ويمكنك التعديل لاحقًا', 'Pick a way to start; you can change it later'),
+      width: AppWidth.reading,
+      foot: !_started
+          ? null
+          : TeaFootBar(
+              width: AppWidth.reading,
+              child: Row(children: [
+                Flexible(child: AppButton.secondary(onPressed: _busy ? null : () => _save(publish: false), label: t('حفظ كمسودة', 'Save as draft'))),
+                const SizedBox(width: AppSpace.xs),
+                Expanded(
+                  flex: 2,
+                  child: AppButton.primary(
+                      label: teaDigits(t('نشر · ${fmtPoints(q.totalPoints)} درجة', 'Publish · ${fmtPoints(q.totalPoints)} pts')),
+                      icon: Icons.send_rounded,
+                      expand: true,
+                      busy: _busy,
+                      onPressed: _busy ? null : () => _save(publish: true)),
+                ),
+              ]),
+            ),
+      children: !_started
+          ? [QuickStartChooser(onPick: _start, canGenerate: q.courseId != null, onClassic: widget.page.onClassic, canImportForms: quickFormsAvailable)]
+          : [
+              AppCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  AppField(controller: _title, label: t('اسم الاختبار', 'Exam name'), onChanged: (v) => setState(() => q.title = v)),
                   AppSpace.gapSm,
                   Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                     AppChoiceChip(label: t('أسئلة في التطبيق', 'Questions in the app'), icon: Icons.quiz_outlined, selected: !q.isFile,
@@ -533,7 +553,8 @@ class _QuickExamScreenState extends State<QuickExamScreen> {
                     AppChoiceChip(label: t('رفع ملف الامتحان', 'Upload the exam file'), icon: Icons.upload_file_rounded, selected: q.isFile,
                         onTap: () => setState(() => q.source = QuickSource.file)),
                   ]),
-                  AppSpace.gapSm,
+                ]),
+              ),
                   if (q.isFile)
                     QuickFilePanel(
                       fileName: q.fileName,
@@ -546,12 +567,9 @@ class _QuickExamScreenState extends State<QuickExamScreen> {
                     if (q.courseId != null)
                       ParentComponent(
                           featureKey: kExamAutoCreateKey,
-                          child: Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: QuickGenerateCard(onTap: _busy ? null : _generate))),
+                          child: QuickGenerateCard(onTap: _busy ? null : _generate)),
                     if (_genNotice.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                        child: AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: _genNotice),
-                      ),
+                      TeaBanner(icon: Icons.info_outline_rounded, color: c.warning, text: _genNotice),
                     for (var i = 0; i < q.questions.length; i++)
                       Padding(
                         padding: const EdgeInsets.only(bottom: AppSpace.sm),
@@ -579,45 +597,16 @@ class _QuickExamScreenState extends State<QuickExamScreen> {
                         ]),
                       ),
                     if (q.questions.isEmpty)
-                      AppEmpty(icon: Icons.post_add_rounded, title: t('أضف أول سؤال', 'Add the first question'),
-                          message: t('اختر نوع السؤال من الأسفل', 'Pick a question type below')),
-                    const SizedBox(height: AppSpace.xs),
+                      AppCard(child: AppEmpty(icon: Icons.post_add_rounded, title: t('أضف أول سؤال', 'Add the first question'),
+                          message: t('اختر نوع السؤال من الأسفل', 'Pick a question type below'))),
                     Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                       for (final ty in quickQuestionTypes)
-                        AppPill(icon: quickTypeIcon(ty), label: quickTypeLabel(ty), onTap: () => setState(() => q.questions.add(QuickQuestion.ofType(ty)))),
+                        TeaPill(icon: quickTypeIcon(ty), label: quickTypeLabel(ty), onTap: () => setState(() => q.questions.add(QuickQuestion.ofType(ty)))),
                     ]),
                   ],
-                  AppSpace.gapMd,
                   QuickAdvancedPanel(exam: q, sessions: _sessions, onChanged: () => setState(() {}), onFullEditor: _busy ? null : () => _save(publish: false, editor: true)),
-                  if (errors.isNotEmpty) ...[
-                    AppSpace.gapSm,
-                    AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: errors.map(quickCodeText).join('\n')),
-                  ],
-                ]),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-                    child: Row(children: [
-                      Flexible(child: AppButton.ghost(onPressed: _busy ? null : () => _save(publish: false), label: t('حفظ كمسودة', 'Save as draft'))),
-                      const SizedBox(width: AppSpace.xs),
-                      Expanded(
-                        flex: 2,
-                        child: AppButton.primary(
-                            label: t('نشر · ${fmtPoints(q.totalPoints)} درجة', 'Publish · ${fmtPoints(q.totalPoints)} pts'),
-                            icon: Icons.send_rounded,
-                            expand: true,
-                            busy: _busy,
-                            onPressed: _busy ? null : () => _save(publish: true)),
-                      ),
-                    ]),
-                  ),
-                ),
-              ),
-            ]))),
+                  if (errors.isNotEmpty) TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: errors.map(quickCodeText).join('\n')),
+            ],
     );
   }
 }
@@ -650,7 +639,7 @@ class _QuickFilePanelState extends State<QuickFilePanel> {
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Icon(widget.fileName == null ? Icons.upload_file_rounded : Icons.insert_drive_file_rounded, color: c.primary),
+          AppIconBox(icon: widget.fileName == null ? Icons.upload_file_rounded : Icons.insert_drive_file_rounded),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Text(widget.fileName ?? t('PDF أو Word أو صورة', 'PDF, Word or a photo'),
@@ -741,7 +730,7 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.xs, AppSpace.md),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Text('${widget.index + 1}', style: AppType.headline(context).copyWith(height: 1, fontFeatures: const [FontFeature.liningFigures()])),
+          TeaNumber(widget.index + 1),
           const SizedBox(width: AppSpace.sm),
           Expanded(
               child: Text(q.isOpenKind ? t('إجابة مفتوحة', 'Open answer') : quickTypeLabel(q.type),
@@ -834,7 +823,7 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
       if (marks > 0 && marks != d.blanks.length)
         Padding(
           padding: const EdgeInsetsDirectional.only(bottom: AppSpace.xs, end: AppSpace.xs),
-          child: Text(t('في النص $marks فراغات و${d.blanks.length} إجابات', 'The text has $marks blanks and ${d.blanks.length} answer lists'),
+          child: Text(teaDigits(t('في النص $marks فراغات و${d.blanks.length} إجابات', 'The text has $marks blanks and ${d.blanks.length} answer lists')),
               style: AppType.meta(context).copyWith(color: appInkOn(context, c.warning, c.cardBg))),
         ),
       for (var i = 0; i < d.blanks.length; i++)
@@ -861,7 +850,7 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
         ]),
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(onPressed: () => setState(() => d.blanks.add(TextItem())), icon: const Icon(Icons.add_rounded, size: AppIconSize.sm), label: Text(t('فراغ', 'Blank'))),
+        child: AppButton.link(label: t('فراغ', 'Blank'), icon: Icons.add_rounded, onPressed: () => setState(() => d.blanks.add(TextItem()))),
       ),
       Text(t('افصل الإجابات المقبولة بفواصل', 'Separate accepted answers with commas'), style: AppType.meta(context)),
     ];
@@ -909,7 +898,7 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
         ]),
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(onPressed: () => setState(() => d.pairs.add(MatchPair())), icon: const Icon(Icons.add_rounded, size: AppIconSize.sm), label: Text(t('زوج', 'Pair'))),
+        child: AppButton.link(label: t('زوج', 'Pair'), icon: Icons.add_rounded, onPressed: () => setState(() => d.pairs.add(MatchPair()))),
       ),
     ];
   }
@@ -938,7 +927,7 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
         ])),
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(onPressed: _addOption, icon: const Icon(Icons.add_rounded, size: AppIconSize.sm), label: Text(t('خيار', 'Choice'))),
+        child: AppButton.link(label: t('خيار', 'Choice'), icon: Icons.add_rounded, onPressed: _addOption),
       ),
       Text(t('اضغط الدائرة بجانب الإجابة الصحيحة', 'Tap the circle next to the right answer'), style: AppType.meta(context)),
     ];
@@ -978,7 +967,7 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
         padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
         child: TextField(
           key: const ValueKey('open.number'),
-          controller: _ctl('num', d.numValue),
+          inputFormatters: const [AppLatinDigits()], controller: AppDigitsController(_ctl('num', d.numValue)),
           keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
           decoration: InputDecoration(isDense: true, labelText: t('الرقم الصحيح', 'The right number')),
           onChanged: (v) {
@@ -990,12 +979,7 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
       if (notes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Text(notes.join(' · '), style: AppType.meta(context))),
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
-          key: const ValueKey('open.advanced'),
-          onPressed: _numericAdvanced,
-          icon: const Icon(Icons.tune_outlined, size: AppIconSize.sm),
-          label: Text(t('متقدم', 'Advanced')),
-        ),
+        child: AppButton.link(key: const ValueKey('open.advanced'), label: t('متقدم', 'Advanced'), icon: Icons.tune_outlined, onPressed: _numericAdvanced),
       ),
     ];
   }
@@ -1026,13 +1010,10 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
             padding: const EdgeInsetsDirectional.only(bottom: AppSpace.xxs, end: AppSpace.xs),
             child: Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text(essayKeyLabel(q.keyBy), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600)),
-              TextButton(
-                onPressed: () {
+              AppButton.link(label: t('استخدم إجابة نموذجية', 'Use a model answer instead'), onPressed: () {
                   setState(() => q.keyBy = EssayKey.model);
                   widget.onChanged();
-                },
-                child: Text(t('استخدم إجابة نموذجية', 'Use a model answer instead')),
-              ),
+                }),
             ]),
           ),
         Padding(
@@ -1077,11 +1058,22 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
 
 /// The defaults, closed until opened (under the layout harness).
 class QuickAdvancedPanel extends StatefulWidget {
-  const QuickAdvancedPanel({super.key, required this.exam, required this.onChanged, this.onFullEditor, this.sessions = const []});
+  const QuickAdvancedPanel({super.key, required this.exam, required this.onChanged, this.onFullEditor, this.sessions = const [], this.open = false, this.totalText,
+      this.lessonLock = true});
+
+  /// The wizard's Settings step (Tea2Exams settings): every field in the open, two to a row, the switches over dashed
+  /// rules. Closed (false): the quick builder's "Advanced" tile.
+  final bool open;
+
+  /// "20 marks", said beside the pass mark.
+  final String? totalText;
   final QuickExam exam;
 
   /// The course's sessions for "Lock the lessons after …" (empty hides the picker).
   final List<LockSession> sessions;
+
+  /// false: no "Tie it to a lesson" picker (the wizard asks the scope in its Where step, D-2400).
+  final bool lessonLock;
   final VoidCallback onChanged;
 
   /// Saves a draft and opens the full editor (sections, question bank, proctoring, accommodations …).
@@ -1124,13 +1116,91 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
     return parts.join(' · ');
   }
 
+  Widget _pickWhen(String label, DateTime? v, String hint, ValueChanged<DateTime?> set) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+        child: TeaPick(
+          label: label,
+          icon: Icons.calendar_today_outlined,
+          value: v == null ? null : AppTime.dateTime(v),
+          hint: hint,
+          onClear: v == null ? null : () => _set(() => set(null)),
+          onTap: () async {
+            final d = await pickEngineDateTime(context, v);
+            if (d != null) _set(() => set(d));
+          },
+        ),
+      );
+
+  Widget _openPanel(BuildContext context, bool online) {
+    Widget field(Widget w) => Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: w);
+    final draws = online && !q.isFile;
+    Widget toggle(String title, String? sub, bool value, ValueChanged<bool> on) => Column(mainAxisSize: MainAxisSize.min, children: [
+          AppSwitchTile(title: title, subtitle: sub, value: value, dense: true, onChanged: (v) => _set(() => on(v))),
+          const TeaDash(),
+        ]);
+    return Column(key: const ValueKey('quick.settings.open'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _fieldPair(
+        _pickWhen(t('يُفتح', 'Opens'), q.startsAt, t('فور النشر', 'When published'), (d) => q.startsAt = d),
+        _pickWhen(t('يُغلق', 'Closes'), q.endsAt, t('بلا موعد', 'No end'), (d) => q.endsAt = d),
+      ),
+      _fieldPair(
+        field(AppNumberField(controller: _duration, label: t('المدة (دقيقة)', 'Duration (min)'), min: 0, step: 5, onChanged: (v) => _set(() => q.durationMinutes = v?.toInt() ?? 0))),
+        field(AppNumberField(
+            controller: _passing,
+            label: widget.totalText == null ? t('نسبة النجاح %', 'Pass mark %') : t('نسبة النجاح % من ${appDigits(widget.totalText!)}', 'Pass mark % of ${widget.totalText!}'),
+            min: 0, max: 100, step: 5, decimals: 2, onChanged: (v) => _set(() => q.passingPercent = v?.toDouble() ?? 50))),
+      ),
+      _fieldPair(
+        field(AppNumberField(controller: _attempts, label: t('عدد المحاولات', 'Attempts'), hint: t('0 = بلا حد', '0 = unlimited'), min: 0, onChanged: (v) => _set(() => q.maxAttempts = v?.toInt() ?? 0))),
+        online ? AppField(controller: _passcode, label: t('رمز الدخول (اختياري)', 'Access code (optional)'), hint: t('بدون رمز', 'No code'), onChanged: (v) => q.passcode = v) : null,
+      ),
+      if (online) ...[
+        toggle(t('خلط ترتيب الأسئلة', 'Shuffle the questions'), t('يرى كل طالب ترتيباً مختلفاً', 'Each student sees a different order'), q.shuffle, (v) => q.shuffle = v),
+        toggle(t('خلط الخيارات', 'Shuffle the choices'), null, q.shuffleChoices, (v) => q.shuffleChoices = v),
+      ],
+      if (draws)
+        toggle(t('ورقة عشوائية', 'Random paper'), t('يُسحب لكل طالب عدد من الأسئلة', 'Each student gets a draw of the questions'), q.poolSize != null, (v) {
+          q.poolSize = v ? (q.questions.length > 1 ? q.questions.length - 1 : 1) : null;
+          _pool.text = q.poolSize?.toString() ?? '';
+        }),
+      if (draws && q.poolSize != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+          child: AppNumberField(controller: _pool, label: t('عدد الأسئلة لكل طالب', 'Questions per student'), min: 1, onChanged: (v) => _set(() => q.poolSize = v?.toInt() ?? 1)),
+        ),
+      toggle(t('أراجع كل درجة قبل اعتمادها', 'I approve every grade first'), t('للامتحانات المهمة: الدرجات الآلية تنتظر موافقتك', 'For important exams: automatic grades wait for you'), q.highStakes,
+          (v) => q.highStakes = v),
+      toggle(
+          t('اعرض النتيجة بعد التسليم', 'Show the result after handing in'),
+          q.resultsPolicy == 'after_submit' ? t('يراها الطالب فور تصحيحها', 'The student sees it as soon as it is graded') : t('تنشرها أنت يدوياً', 'You publish it yourself'),
+          q.resultsPolicy == 'after_submit',
+          (v) => q.resultsPolicy = v ? 'after_submit' : 'when_published'),
+      if (q.effectiveResultsView == 'answers_key')
+        toggle(t('اعرض الشرح مع الإجابة الصحيحة', 'Show the explanation with the right answer'), t('للأسئلة التي كُتب لها شرح', 'For questions that have one'),
+            q.showExplanations, (v) => q.showExplanations = v),
+      AppSpace.gapSm,
+      if (widget.lessonLock)
+        SessionLockPicker(sessions: widget.sessions, selected: q.sessionId, onChanged: (v) => _set(() => q.sessionId = v)),
+      AppField(controller: _description, label: t('وصف (اختياري)', 'Description (optional)'), maxLines: 2, onChanged: (v) => q.description = v),
+      if (widget.onFullEditor != null)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.ghost(
+              size: AppButtonSize.sm,
+              icon: Icons.open_in_new_rounded,
+              label: t('المحرر الكامل (أقسام، بنك أسئلة، مراقبة)', 'Full editor (sections, question bank, proctoring)'),
+              onPressed: widget.onFullEditor),
+        ),
+    ]);
+  }
+
   Widget _when(String label, DateTime? v, ValueChanged<DateTime?> set) {
     final c = context.colors;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(children: [
         Expanded(
-          child: Text('$label: ${v == null ? t('غير محدد', 'not set') : AppTime.dateTime(v)}', style: AppType.row(context)),
+          child: Text(teaDigits('$label: ${v == null ? t('غير محدد', 'not set') : AppTime.dateTime(v)}'), style: AppType.row(context)),
         ),
         IconButton(
             onPressed: () async {
@@ -1138,7 +1208,7 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
               if (d != null) _set(() => set(d));
             },
             tooltip: t('اختيار الموعد', 'Pick a date'),
-            icon: Icon(Icons.edit_calendar_rounded, color: c.primary)),
+            icon: Icon(Icons.edit_calendar_rounded, color: AppAreaScope.of(context).ink)),
         if (v != null) IconButton(onPressed: () => _set(() => set(null)), tooltip: t('مسح', 'Clear'), icon: Icon(Icons.close_rounded, size: AppIconSize.sm, color: c.textLight)),
       ]),
     );
@@ -1146,14 +1216,14 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final online = q.mode != QuickMode.offline;
+    if (widget.open) return _openPanel(context, online);
     return AppCard(
       padding: EdgeInsets.zero,
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          leading: Icon(Icons.tune_rounded, color: c.textMedium),
+          leading: AppIconBox(icon: Icons.tune_rounded, tone: appKitTone(context, AppTone.neutral)),
           title: Text(t('متقدم', 'Advanced'), style: AppType.section(context)),
           subtitle: Text(_summary(), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
           // the top gap keeps the first row's floating labels inside the tile, which clips its children
@@ -1167,7 +1237,8 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
             const SizedBox(height: 10),
             AppField(controller: _description, label: t('وصف (اختياري)', 'Description (optional)'), maxLines: 2, onChanged: (v) => q.description = v),
             const SizedBox(height: 10),
-            SessionLockPicker(sessions: widget.sessions, selected: q.sessionId, onChanged: (v) => _set(() => q.sessionId = v)),
+            if (widget.lessonLock)
+              SessionLockPicker(sessions: widget.sessions, selected: q.sessionId, onChanged: (v) => _set(() => q.sessionId = v)),
             if (!q.isFile && q.mode != QuickMode.offline) ...[
               Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: _pool, label: t('عدد الأسئلة لكل طالب', 'Questions per student'), hint: t('فارغ = كل الأسئلة؛ أقل من ذلك يعني سحباً عشوائياً', 'Empty = all of them; fewer means a random draw'), min: 1, onChanged: (v) => _set(() => q.poolSize = v?.toInt()))),
               const SizedBox(height: 10),
@@ -1176,10 +1247,16 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
             _when(t('ينتهي', 'Closes'), q.endsAt, (d) => q.endsAt = d),
             if (online)
               AppSwitchTile(
-                  title: t('ترتيب عشوائي للأسئلة والخيارات', 'Shuffle questions and choices'),
+                  title: t('ترتيب عشوائي للأسئلة', 'Shuffle the questions'),
                   value: q.shuffle,
                   dense: true,
                   onChanged: (v) => _set(() => q.shuffle = v)),
+            if (online)
+              AppSwitchTile(
+                  title: t('ترتيب عشوائي للخيارات', 'Shuffle the choices'),
+                  value: q.shuffleChoices,
+                  dense: true,
+                  onChanged: (v) => _set(() => q.shuffleChoices = v)),
             AppSwitchTile(
                 title: t('أراجع كل درجة قبل اعتمادها', 'I approve every grade first'),
                 subtitle: t('للامتحانات المهمة: الدرجات الآلية تنتظر موافقتك', 'For important exams: automatic grades wait for you'),
@@ -1202,11 +1279,7 @@ class _QuickAdvancedPanelState extends State<QuickAdvancedPanel> {
             AppSpace.gapXs,
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                onPressed: widget.onFullEditor,
-                icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                label: Text(t('المحرر الكامل (أقسام، بنك أسئلة، مراقبة)', 'Full editor (sections, question bank, proctoring)')),
-              ),
+              child: AppButton.link(label: t('المحرر الكامل (أقسام، بنك أسئلة، مراقبة)', 'Full editor (sections, question bank, proctoring)'), icon: Icons.open_in_new_rounded, onPressed: widget.onFullEditor),
             ),
           ],
         ),

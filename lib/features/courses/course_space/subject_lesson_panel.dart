@@ -25,6 +25,7 @@ import 'package:flutter_education_app/features/courses/student/details/session_e
 import 'package:flutter_education_app/features/home/student/models.dart' show TeacherSessionItem;
 import 'package:flutter_education_app/features/sessions/material/components/session_material_grid.dart';
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
+import 'package:flutter_education_app/features/sessions/material/video_numbers.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
 
 enum SubjectLessonTab { video, book, imgs, quiz }
@@ -149,6 +150,7 @@ class _SubjectLessonPanelState extends State<SubjectLessonPanel> {
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
     switch (tab) {
       case SubjectLessonTab.video:
+        final numbers = videoNumbers(of);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -158,18 +160,15 @@ class _SubjectLessonPanelState extends State<SubjectLessonPanel> {
               onPlay: () => _play(of.first, of),
             ),
             for (final (i, m) in of.indexed) ...[
-              const SizedBox(height: AppSpace.sm),
+              SizedBox(height: i == 0 ? AppSpace.md : AppSpace.sm),
               AppFlipIn(
                 index: i,
                 group: 'lesson_chapters',
-                child: AppTile(
-                  dense: true,
-                  leading: _Num(i + 1),
+                child: _Chapter(
+                  n: numbers[m.id] ?? i + 1,
                   title: m.name,
-                  trailing: (m.durationSeconds ?? 0) > 0
-                      ? Text(sbMinutes(((m.durationSeconds ?? 0) / 60).ceil()), style: AppType.meta(context))
-                      : null,
-                  selected: i == 0,
+                  time: (m.durationSeconds ?? 0) > 0 ? sbMinutes(((m.durationSeconds ?? 0) / 60).ceil()) : null,
+                  on: i == 0,
                   onTap: () => _play(m, of),
                 ),
               ),
@@ -177,6 +176,33 @@ class _SubjectLessonPanelState extends State<SubjectLessonPanel> {
           ],
         );
       case SubjectLessonTab.book:
+        final c = context.colors;
+        final sun = c.kit.accent(AppAccent.sun);
+        // the lesson's page: warm paper, its name in the hand's face, then the files to open
+        return Container(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(sun.tint.withValues(alpha: .35), c.cardBg),
+            borderRadius: BorderRadius.circular(AppRadius.control),
+            border: Border.all(color: sun.tint, width: AppBorder.strong),
+            boxShadow: c.cardShadow,
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(widget.session.name, style: AppType.kicker(context).copyWith(fontSize: wide ? 24 : 20, color: c.kit.warmTone.ink)),
+            for (final m in of) ...[
+              const SizedBox(height: AppSpace.sm),
+              AppTile(
+                key: ValueKey('lesson.book.${m.id}'),
+                icon: Icons.menu_book_outlined,
+                tone: c.kit.warmTone,
+                title: m.name,
+                subtitle: 'c1_sb_book_open'.tr,
+                trailing: Icon(Icons.chevron_right_rounded, color: c.textLight),
+                onTap: () => openSessionMaterial(context, m),
+              ),
+            ],
+          ]),
+        );
       case SubjectLessonTab.imgs:
         return SessionMaterialGrid(
           session: widget.session,
@@ -212,6 +238,64 @@ class _SubjectLessonPanelState extends State<SubjectLessonPanel> {
   }
 }
 
+/// `.pv-chap`: one video of the lesson, 48 high, its number in a 28 px circle and its length at the end.
+class _Chapter extends StatelessWidget {
+  const _Chapter({required this.n, required this.title, required this.onTap, this.time, this.on = false});
+
+  final int n;
+  final String title;
+  final String? time;
+  final bool on;
+  final VoidCallback onTap;
+
+  static const double _radius = 14;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = context.colors.kit;
+    final radius = BorderRadius.circular(_radius);
+    final warm = kit.warmTone;
+    return Semantics(
+      button: true,
+      selected: on,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          decoration: BoxDecoration(
+            color: on ? Color.lerp(context.colors.cardBg, warm.tint, .55) : kit.well,
+            borderRadius: radius,
+            border: Border.all(color: on ? warm.color : kit.line, width: AppBorder.strong),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppTouch.min),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                child: Row(children: [
+                  _Num(n),
+                  AppSpace.gapSm,
+                  Expanded(
+                    child: Text(title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.bodyStrong(context).copyWith(fontSize: 14)),
+                  ),
+                  if (time != null) ...[
+                    AppSpace.gapXs,
+                    Text(time!, style: AppType.meta(context).copyWith(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  ],
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Num extends StatelessWidget {
   const _Num(this.n);
 
@@ -219,13 +303,13 @@ class _Num extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final set = AppAreaScope.of(context);
+    final set = context.colors.kit.warmTone;
     return Container(
-      width: AppIconSize.xl,
-      height: AppIconSize.xl,
+      width: 28,
+      height: 28,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: set.tint, shape: BoxShape.circle),
-      child: Text(sbDigits(n), style: AppType.label(context).copyWith(color: set.ink, fontWeight: FontWeight.w600)),
+      child: Text(sbDigits(n), style: AppType.label(context).copyWith(color: set.ink, fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -242,6 +326,8 @@ class SubjectVideoPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final edge = wide ? AppSpace.md : AppSpace.sm;
     return Semantics(
       button: true,
       label: title,
@@ -249,27 +335,38 @@ class SubjectVideoPreview extends StatelessWidget {
         aspectRatio: 16 / 9,
         child: AppHeroSurface(
           shapes: false,
-          borderRadius: BorderRadius.circular(AppRadius.cardWide),
+          borderRadius: BorderRadius.circular(AppRadius.tile),
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
               onTap: onPlay,
               child: Stack(children: [
-                PositionedDirectional(
-                  start: AppSpace.md,
-                  top: AppSpace.md,
-                  end: AppSpace.md,
-                  child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: AppType.section(context).copyWith(color: c.onHero)),
+                // `.pv-board`: the glass board behind the play button, the title at its top
+                Positioned(
+                  left: edge,
+                  right: edge,
+                  top: edge,
+                  bottom: AppSpace.xxl,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+                    alignment: AlignmentDirectional.topStart,
+                    decoration: BoxDecoration(
+                      color: c.onHero.withValues(alpha: .07),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      border: Border.all(color: c.onHero.withValues(alpha: .16)),
+                    ),
+                    child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: AppType.kicker(context).copyWith(fontSize: wide ? 20 : 16, color: c.onHero)),
+                  ),
                 ),
                 Center(
                   child: Container(
-                    width: AppSpace.xxxl,
-                    height: AppSpace.xxxl,
+                    width: AppDashSize.disc,
+                    height: AppDashSize.disc,
                     decoration: BoxDecoration(
                       color: c.cardBg,
                       shape: BoxShape.circle,
-                      border: Border.all(color: c.heroGlassBorder, width: AppSpace.xs),
+                      boxShadow: [BoxShadow(color: c.onHero.withValues(alpha: .15), spreadRadius: AppSpace.sm - 2)],
                     ),
                     child: Icon(Icons.play_arrow_rounded, color: c.kit.live.color, size: AppIconSize.xl),
                   ),
@@ -277,7 +374,7 @@ class SubjectVideoPreview extends StatelessWidget {
                 if (minutes > 0)
                   PositionedDirectional(
                     end: AppSpace.md,
-                    bottom: AppSpace.md,
+                    bottom: AppSpace.sm,
                     child: Text(sbMinutes(minutes), style: AppType.label(context).copyWith(color: c.onHero)),
                   ),
               ]),

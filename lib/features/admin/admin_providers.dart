@@ -552,6 +552,39 @@ class AdminSubscriptionsProvider extends AdminPagedProvider {
   List<Plan> plans = [];
   bool settingsLoaded = false;
 
+  /// How many subscriptions are active / pending / expired / granted by an admin (from [loadCounts]).
+  Map<String, int> counts = {};
+  int get pending => counts['pending'] ?? total;
+
+  /// Optional server fields: students without a live subscription, and whether a plan can be added here.
+  int? studentsWithout;
+  bool canCreatePlan = false;
+
+  /// The Payments page's side card: one small page per state, only its total is read.
+  Future<void> loadCounts() async {
+    Future<int?> one(Map<String, dynamic> q) async {
+      try {
+        final r = await api.get(path, queryParams: {...q, 'page': 1, 'size': 1});
+        return r is Map ? asInt(r['total']) : null;
+      } catch (_) {
+        return null; // a figure is left out, the page stays
+      }
+    }
+
+    final r = await Future.wait([one({'status': 'active'}), one({'status': 'pending'}), one({'status': 'expired'}), one({'granted_by_admin': true})]);
+    counts = {
+      for (final (i, k) in const ['active', 'pending', 'expired', 'granted'].indexed)
+        if (r[i] != null) k: r[i]!,
+    };
+    notifyListeners();
+  }
+
+  Future<bool> addPlan(Map<String, dynamic> body) async {
+    final r = await call(() => api.post('$_base/subscription-plans', body: body), ok: 'admin_plan_saved'.tr);
+    if (r != null) await loadPlans();
+    return r != null;
+  }
+
   @override
   String get path => '$_base/subscriptions';
 
@@ -569,6 +602,8 @@ class AdminSubscriptionsProvider extends AdminPagedProvider {
     final r = await run(() => api.get('$_base/subscription-plans'), makLoading: false);
     if (r is Map) {
       required = asBool(r['required']);
+      studentsWithout = r['students_without_subscription'] == null ? null : asInt(r['students_without_subscription']);
+      canCreatePlan = r['can_create'] == true;
       plans = asMapList(r['items']).map(Plan.new).toList();
       settingsLoaded = true;
       notifyListeners();
@@ -1140,6 +1175,12 @@ class AdminPayoutRequestsProvider extends AdminPagedProvider {
   String? status = 'pending'; // null = all
   final Set<int> busy = {};
 
+  /// Narrows the approved rows to one transfer state ('failed' | 'unknown'): the design's two extra status chips.
+  String? stateFilter;
+
+  /// The request the details panel / hero's "approve selected" refers to.
+  int? selectedId;
+
   /// Teacher name / e-mail typed in the search box. The server has no search on this route, so it narrows the
   /// rows already loaded (and, while it is set, the remaining pages are loaded so nothing is missed).
   String query = '';
@@ -1150,6 +1191,12 @@ class AdminPayoutRequestsProvider extends AdminPagedProvider {
   /// Money waiting for the admin, per currency ('' = a withdrawal without a payout currency).
   Map<String, double> pendingMoney = {};
   int pendingCount = 0;
+
+  /// The oldest waiting request (the hero's "oldest from N days"), the approved transfers that failed / are
+  /// unconfirmed, and the money paid out this month per currency (read quietly with the pending summary).
+  DateTime? oldestPending;
+  int failedCount = 0, unknownCount = 0;
+  Map<String, double> paidThisMonth = {};
 
   int _reqGen = 0; // a slower answer for an older status / reload is dropped
   bool _gone = false;
@@ -1166,7 +1213,7 @@ class AdminPayoutRequestsProvider extends AdminPagedProvider {
   /// [items] narrowed by [query] (teacher name or e-mail, or "#id").
   List<Withdrawal> get visible {
     final q = query.trim().toLowerCase();
-    final all = items;
+    final all = stateFilter == null ? items : items.where((w) => w.state == stateFilter).toList();
     if (q.isEmpty) return all;
     return all
         .where((w) =>
@@ -1186,8 +1233,9 @@ class AdminPayoutRequestsProvider extends AdminPagedProvider {
     super.dispose();
   }
 
-  Future<void> setStatus(String? s) {
+  Future<void> setStatus(String? s, {String? state}) {
     status = s;
+    stateFilter = state;
     _statusChanged = true;
     return refresh();
   }
@@ -1272,6 +1320,45 @@ class AdminPayoutRequestsProvider extends AdminPagedProvider {
           queryParams: {'status': 'pending', 'skip': 0, 'limit': 200});
       if (_gone || r is! Map) return;
       _sumPending(asMapList(r['items']), asInt(r['total']));
+      final dates = [
+        for (final w in asMapList(r['items'])) DateTime.tryParse(asStr(w['requested_at']))
+      ].whereType<DateTime>().toList()..sort();
+      oldestPending = dates.firstOrNull;
+      // a newer server counts by itself; an older one needs the two lists below
+      if (r['counts'] is Map) {
+        final counts = asMap(r['counts']);
+        failedCount = asInt(counts['failed']);
+        unknownCount = asInt(counts['unknown']);
+        paidThisMonth = {for (final e in asMap(r['paid_month']).entries) e.key: asDouble(e.value)};
+        notifyListeners();
+        return;
+      }
+      notifyListeners();
+      await _loadTransferCounts();
+    } catch (_) {}
+  }
+
+  /// Failed / unconfirmed automatic transfers (among the approved) and this month's paid total (both quiet).
+  Future<void> _loadTransferCounts() async {
+    try {
+      final a = await api.get('$_base/withdrawals', queryParams: {'status': 'approved', 'skip': 0, 'limit': 200});
+      final p = await api.get('$_base/withdrawals', queryParams: {'status': 'paid', 'skip': 0, 'limit': 200});
+      if (_gone) return;
+      if (a is Map) {
+        final ws = asMapList(a['items']).map(Withdrawal.new).toList();
+        failedCount = ws.where((w) => w.state == 'failed').length;
+        unknownCount = ws.where((w) => w.state == 'unknown').length;
+      }
+      if (p is Map) {
+        final now = DateTime.now();
+        final m = <String, double>{};
+        for (final w in asMapList(p['items']).map(Withdrawal.new)) {
+          final at = DateTime.tryParse(w.processedAt ?? '');
+          if (at == null || at.toLocal().year != now.year || at.toLocal().month != now.month) continue;
+          m[w.currency ?? ''] = (m[w.currency ?? ''] ?? 0) + w.amount;
+        }
+        paidThisMonth = m;
+      }
       notifyListeners();
     } catch (_) {}
   }

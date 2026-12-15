@@ -2,6 +2,7 @@
 // the roles editor at 320x640 and 1400x900, Arabic + English, textScaler 1.3; the parsing of the server's answers.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/admin/admin_view_as_page.dart' show ViewAsPreviewCard;
 import 'package:flutter_education_app/features/admin/governance/admin_roles_page.dart';
 import 'package:flutter_education_app/features/admin/governance/audit_log_page.dart';
 import 'package:flutter_education_app/features/admin/governance/cert_queue_page.dart';
@@ -168,7 +169,7 @@ void main() {
   testWidgets('audit log row and details', (tester) async {
     await expectNoLayoutErrors(
       tester,
-      () => ListView(children: [AuditLogTile(row: _row, onTap: () {}), AuditLogDetails(row: _row)]),
+      () => ListView(children: [AuditLogTable(rows: [_row], onTap: (_) {}), AuditLogDetails(row: _row)]),
     );
   });
 
@@ -179,5 +180,36 @@ void main() {
         child: RolePermissionsEditor(catalog: _catalog, selected: const {'courses.review'}, onChanged: (_, _) {}),
       ),
     );
+  });
+
+  final roles = [
+    for (final (id, builtin) in const [(1, true), (2, true), (5, false), (6, false)])
+      AdminRoleModel.fromJson({
+        'id': id,
+        'key': 'role_$id',
+        'name_ar': _long,
+        'name_en': 'A role with quite a long name',
+        'builtin': builtin,
+        'permissions': id == 1 ? null : ['courses.review'],
+        'admins_count': id,
+        'description': _long,
+      }),
+  ];
+
+  testWidgets('roles table, role card and the preview of "view as"', (tester) async {
+    await expectNoLayoutErrors(
+      tester,
+      () => ListView(children: [
+        RolesMatrix(roles: roles, catalog: _catalog, onOpen: (_) {}, picked: 5),
+        RoleCard(role: roles.last, members: const [_long, _long], onCopy: () {}, onEdit: () {}),
+        const ViewAsPreviewCard(name: _long),
+      ]),
+    );
+  });
+
+  testWidgets('role drawer: new, edit', (tester) async {
+    for (final r in [null, roles.last]) {
+      await expectNoLayoutErrors(tester, () => AdminRoleSheet(role: r, catalog: _catalog, api: GovApi(), descriptions: true));
+    }
   });
 }

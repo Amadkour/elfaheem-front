@@ -3,6 +3,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_scope.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../ui/layout_harness.dart';
@@ -388,7 +389,32 @@ void main() {
     expect(parseIntField('1.5'), isNull);
   });
 
+  test('AZ: the editor draft reads, sets and sends the scope (D-2400)', () {
+    final legacy = ExamDraft.fromJson(_exam()..['settings'] = {'session_id': 4});
+    expect(legacy.scope, const ExamScopeRef.session(4));
+    expect(legacy.mergedSettings().containsKey('scope'), isFalse, reason: 'an untouched scope is not sent');
+    legacy.setScope(const ExamScopeRef(ExamScopeKind.material, sessionId: 4, materialId: 8));
+    expect(legacy.sessionId, isNull, reason: 'only a gating lesson keeps settings.session_id');
+    expect(legacy.mergedSettings()['scope'], {'kind': 'material', 'session_id': 4, 'material_id': 8, 'gates_next': false});
+    expect(legacy.copy().mergedSettings()['scope'], legacy.mergedSettings()['scope']);
+    final entry = ExamDraft.fromJson(_exam()..['settings'] = {'role': 'entry'})..setScope(const ExamScopeRef.session(2));
+    expect(entry.mergedSettings()['scope'], {'kind': 'course', 'gates_next': false}, reason: 'an entry exam is the whole course');
+    final moved = ExamDraft.fromJson(_exam()..['settings'] = {'scope': {'kind': 'session', 'session_id': 3, 'gates_next': true}, 'session_id': 3})
+      ..sessionId = 5;
+    expect(moved.mergedSettings()['scope'], {'kind': 'session', 'session_id': 5, 'gates_next': true}, reason: 'the legacy picker moves the scope too');
+    expect(authoringCodeText('entry_exam_exists'), examScopeCodeText('entry_exam_exists'));
+  });
+
   group('layout', () {
+    testWidgets('exam settings form with the scope picker', (tester) async {
+      const sessions = [ScopeSession(id: 1, name: 'Lesson one with a long name for narrow phones', order: 1), ScopeSession(id: 2, name: 'Live', order: 2, live: true)];
+      await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: ExamSettingsForm(
+          draft: ExamDraft()..courseId = 9..setScope(const ExamScopeRef.session(1)), creating: true, onSave: _ok, scopeSessions: sessions)));
+      await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: ExamSettingsForm(
+          draft: ExamDraft()..courseId = 9..setScope(const ExamScopeRef(ExamScopeKind.material, sessionId: 1)), creating: true, onSave: _ok,
+          scopeSessions: sessions, loadVideos: (_) async => const [ScopeVideo(id: 3, name: 'Video')])));
+    });
+
     testWidgets('exam settings form: create and published', (tester) async {
       await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: ExamSettingsForm(draft: ExamDraft()..courseId = 9, creating: true, onSave: _ok)));
       await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: ExamSettingsForm(draft: ExamDraft.fromJson(_exam(status: 'published')), onSave: _ok)),

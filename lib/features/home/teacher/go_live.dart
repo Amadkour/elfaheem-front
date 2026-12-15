@@ -274,11 +274,19 @@ class GoLiveLaunch {
     this.record,
     this.camera = true,
     this.mic = true,
+    this.startsAt,
+    this.endsAt,
+    this.classLine,
   });
 
   final int sessionId;
   final int courseId;
   final String title;
+
+  /// The class's hours (UTC) and its course, for the pre-join page.
+  final DateTime? startsAt;
+  final DateTime? endsAt;
+  final String? classLine;
 
   /// Sent as `enable_recording` (null → the session's own switch decides).
   final bool? record;

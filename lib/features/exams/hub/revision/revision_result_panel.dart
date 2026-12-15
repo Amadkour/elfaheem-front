@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/exams/marks/review/grade_review_r
 import 'package:flutter_education_app/features/exams/hub/revision/revision_choose_student.dart';
 import 'package:flutter_education_app/features/exams/hub/revision/revision_models.dart';
 import 'package:flutter_education_app/features/exams/hub/revision/revision_wizard_steps.dart' show revisionAccent;
+import '../tea_sections.dart';
 
 class RevisionResultPanel extends StatelessWidget {
   const RevisionResultPanel({
@@ -79,7 +80,7 @@ class RevisionResultPanel extends StatelessWidget {
               padding: const EdgeInsets.all(AppSpace.md),
               child: Container(
                 padding: const EdgeInsets.all(AppSpace.md),
-                decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(AppRadius.sheet), boxShadow: AppElevation.of(context, 3)),
+                decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.sheet), boxShadow: AppElevation.of(context, 3)),
                 child: switch (r) {
                   null => _rejected(context),
                   _ when r.needsStudent => RevisionChooseStudent(row: r, behind: behind, busy: busy, pendingId: pendingStudentId, loadCrop: loadCrop, onChoose: onChoose, onSearch: onAssign, onRetake: onRetake, onLater: onLater),
@@ -110,8 +111,8 @@ class RevisionResultPanel extends StatelessWidget {
       Text(notRecorded ? t('لا توجد درجة مسجّلة لهذا الطالب', 'No grade is recorded for this student yet') : t('درجة الورقة تختلف عن المسجّل', 'The paper differs from the record'), style: AppType.meta(context)),
       AppSpace.gapSm,
       if (changedTo != null) ...[
-        AppBanner(key: const ValueKey('rv.changed'), icon: Icons.sync_problem_rounded, color: c.warning,
-            text: t('تغيّرت الدرجة المسجّلة أثناء المراجعة وأصبحت ${markNumberText(changedTo)}. قارن من جديد ثم قرّر.', 'The recorded grade changed meanwhile and is now ${markNumberText(changedTo)}. Compare again, then decide.')),
+        TeaBanner(key: const ValueKey('rv.changed'), icon: Icons.sync_problem_rounded, color: c.warning,
+            text: teaDigits(t('تغيّرت الدرجة المسجّلة أثناء المراجعة وأصبحت ${markNumberText(changedTo)}. قارن من جديد ثم قرّر.', 'The recorded grade changed meanwhile and is now ${markNumberText(changedTo)}. Compare again, then decide.'))),
         AppSpace.gapSm,
       ],
       Row(children: [
@@ -121,7 +122,7 @@ class RevisionResultPanel extends StatelessWidget {
       ]),
       if (session.converts) ...[
         AppSpace.gapXs,
-        Text(t('قُرئت ${markNumberText(r.row.used)} من ${markNumberText(session.paperMax)} وحُوّلت إلى مقياس ${markNumberText(session.columnMax)}', 'Read as ${markNumberText(r.row.used)} of ${markNumberText(session.paperMax)}, converted to a scale of ${markNumberText(session.columnMax)}'), style: AppType.meta(context)),
+        Text(teaDigits(t('قُرئت ${markNumberText(r.row.used)} من ${markNumberText(session.paperMax)} وحُوّلت إلى مقياس ${markNumberText(session.columnMax)}', 'Read as ${markNumberText(r.row.used)} of ${markNumberText(session.paperMax)}, converted to a scale of ${markNumberText(session.columnMax)}')), style: AppType.meta(context)),
       ],
       if (r.row.has('paper_sum_error')) ...[
         AppSpace.gapXs,
@@ -152,7 +153,7 @@ class RevisionResultPanel extends StatelessWidget {
         AppSpace.gapXs,
         Expanded(child: Text(gradeRowName(r.row), key: const ValueKey('rv.name'), style: AppType.section(context), maxLines: 2, overflow: TextOverflow.ellipsis)),
       ]),
-      if (r.row.identifierMasked.isNotEmpty) Text('${t('المقروء', 'Read')}: ${r.row.identifierMasked}', textDirection: TextDirection.ltr, style: AppType.meta(context)),
+      if (r.row.identifierMasked.isNotEmpty) Text(teaDigits('${t('المقروء', 'Read')}: ${r.row.identifierMasked}'), textDirection: TextDirection.ltr, style: AppType.meta(context)),
       if (problems.isNotEmpty) ...[
         AppSpace.gapXs,
         Text(problems.join(' · '), style: AppType.row(context).copyWith(color: c.textMedium)),
@@ -192,15 +193,15 @@ class _Figure extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The scanned degree is THE figure of this panel: a sky block whose number rolls on from the previous paper's.
-    final tone = strong ? AppBlockTone.sky : AppBlockTone.paper;
-    final b = AppBlockColors.of(context, tone);
+    // The scanned degree is THE figure of this panel: a tinted tile whose number rolls on from the previous paper's.
+    final set = AppAreaScope.of(context);
+    final c = context.colors;
     final base = AppType.figureLarge(context);
-    return AppBlock(
-      tone: tone,
+    return Container(
+      decoration: BoxDecoration(color: strong ? set.tint : c.kit.well, borderRadius: BorderRadius.circular(AppRadius.tile)),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.md),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: b.muted)),
+        Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: strong ? set.ink : c.textMedium)),
         const SizedBox(height: AppSpace.xxs),
         SizedBox(
           height: AppTouch.min + AppSpace.xs,
@@ -208,7 +209,7 @@ class _Figure extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: AppOdometer(value,
                 memoryKey: strong ? 'rv.scanned' : 'rv.system',
-                style: base.copyWith(fontSize: (base.fontSize ?? AppSpace.xl) * 1.5, color: strong ? b.accentInk(color) : b.ink, fontWeight: FontWeight.w700)),
+                style: base.copyWith(fontSize: (base.fontSize ?? AppSpace.xl) * 1.5, color: strong ? set.ink : c.textDark, fontWeight: FontWeight.w700)),
           ),
         ),
       ]),
@@ -223,12 +224,7 @@ class _Side extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-        style: const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(AppTouch.min, AppTouch.min))),
-        onPressed: onTap,
-        icon: Icon(icon, size: AppIconSize.xs),
-        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      );
+  Widget build(BuildContext context) => AppButton.secondary(label: label, icon: icon, onPressed: onTap);
 }
 
 class _Later extends StatelessWidget {
@@ -239,7 +235,7 @@ class _Later extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: AppSpace.xxs),
-        child: TextButton(key: const ValueKey('rv.later'), style: const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(AppTouch.min, AppTouch.min))), onPressed: onTap, child: Text(label)),
+        child: AppButton.link(key: const ValueKey('rv.later'), label: label, onPressed: onTap),
       );
 }
 
@@ -297,7 +293,7 @@ class _CropState extends State<_Crop> {
                   builder: (_, s) => s.data == null ? ColoredBox(color: c.background) : Image.memory(s.data!, fit: BoxFit.contain, gaplessPlayback: true),
                 ),
         ),
-        Text('${t('سؤال', 'Q')} ${p.questionNo ?? p.fieldId}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+        Text(teaDigits('${t('سؤال', 'Q')} ${p.questionNo ?? p.fieldId}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
         Text(markNumberText(p.value), maxLines: 1, style: AppType.bodyStrong(context).copyWith(color: p.ok ? null : c.danger)),
       ]),
     );

@@ -40,7 +40,10 @@ Map<String, dynamic> profileJson({String status = 'approved'}) => {
       'next_free': '2026-11-25T16:00:00',
     };
 
+/// A package as the server answers it (package_view). A LEARNER is never told `seats_taken` or `waitlist_count`, and
+/// `seats_left` only when 5 or fewer remain; [owner] = the teacher's and the staff's view, with the numbers.
 Map<String, dynamic> packageJson({
+  bool owner = false,
   int seatsTaken = 3,
   int max = 10,
   String overbook = 'waitlist',
@@ -49,8 +52,10 @@ Map<String, dynamic> packageJson({
   int? discount = 10,
   String status = 'published',
   Map<String, dynamic>? mine,
-}) =>
-    {
+}) {
+  final cap = overbook != 'allow' ? max : (overbookLimit == null ? null : max + overbookLimit);
+  final left = cap == null ? null : (cap - seatsTaken).clamp(0, cap);
+  return {
       'id': 11,
       'teacher_id': 7,
       'teacher': {'user_id': 7, 'name': 'الشيخة فاطمة', 'avatar_url': null, 'gender': 'female'},
@@ -74,11 +79,15 @@ Map<String, dynamic> packageJson({
       'discount_percent': discount,
       'final_price': price * (100 - (discount ?? 0)) / 100,
       'status': status,
-      'seats_taken': seatsTaken,
-      'waitlist_count': 2,
+      if (owner) 'seats_taken': seatsTaken,
+      if (owner) 'waitlist_count': 2,
+      'full': left == 0,
+      'seats_left': left != null && (owner || left <= 5) ? left : null,
+      'retry_payment': false,
       'my_enrollment': mine,
       'created_at': '2026-11-21T08:00:00',
     };
+}
 
 void main() {
   AppDigits.configure('latin'); // these expectations read Latin digits (the product default is Arabic-Indic, D-2020)
@@ -152,7 +161,7 @@ void main() {
       expect(p.currency, 'EGP');
       expect(p.startDate, DateTime(2026, 12, 1));
       expect(p.finalPrice, 270);
-      expect(p.seatsLeft, 7);
+      expect(p.seatsLeft, isNull, reason: '9 free: a learner is not told the number, and it is never worked out');
       expect(p.overbookLimit, 2);
       expect(p.schedule!['freq'], 'weekly');
       expect(p.teacher!.name, isNotEmpty);

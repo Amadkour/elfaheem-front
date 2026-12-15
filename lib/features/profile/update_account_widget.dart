@@ -1,5 +1,6 @@
  library;
 
+import 'package:flutter_education_app/features/profile/components/photo_source_sheet.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'package:flutter/cupertino.dart';
@@ -29,22 +30,27 @@ import 'package:flutter_education_app/features/auth/world_phone_field.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppButton, AppButtonSize, AppCard, AppIconBox, AppIconButton, AppSkeletonBox, AppStatusBadge, AppTabItem,
-        AppTabs, AppTone, AppType, appConfirm;
+    show AppButton, AppButtonSize, AppCard, AppCardVariant, AppIconBox, AppIconButton, AppSkeletonBox, AppStatusBadge,
+         AppTone, AppType, appConfirm;
 import 'package:flutter_education_app/design/app_image_cropper.dart' show showAppImageCropper;
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show trp;
 import 'package:flutter_education_app/core/share/external_link.dart' show openExternalLink;
 import 'package:flutter_education_app/config/theme/kit_palette.dart' show KitTone;
-import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_kit.dart' as kit show AppHero, AppWidth;
 import 'package:flutter_education_app/design/app_header.dart' show AppHeader;
 import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope, T2HeroScroll;
 import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2b_edit_side.dart';
+import 'package:flutter_education_app/features/admin/admin_models.dart' show payoutMethodLabel;
+import 'package:flutter_education_app/features/profile/teacher/payout/teacher_payout_provider.dart';
+import 'package:flutter_education_app/features/profile/teacher/payout/teacher_payouts_screen.dart' show TeacherPayoutsScreen;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/app_number_field.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppWidth, appConfirm;
+import 'package:flutter_education_app/design/app_names.dart';
 
 class EditAccountScreen extends StatefulWidget {
   final bool isTeacher;
@@ -82,11 +88,15 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
   // 0 = Personal Info, 1 = Documents (teachers only — students never see the tab bar)
   int _tab = 0;
 
+  /// A teacher's payout accounts, for the side card beside the form (the default one).
+  TeacherPayoutProvider? _payout;
+
   @override
   void initState() {
     super.initState();
     _p = context.read<ProfileProvider>();
     final auth = context.read<MyAuthProvider>();
+    if (widget.isTeacher) _payout = TeacherPayoutProvider()..load();
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // Opened straight from the avatar menu the profile provider may still be empty (or hold another account):
@@ -141,6 +151,7 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
     ]) {
       c.dispose();
     }
+    _payout?.dispose();
     super.dispose();
   }
 
@@ -300,7 +311,7 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
           appBar: AppHeader(title: 'update_account'.tr, actions: const [HelpInfoButton(pageId: 'account.edit')]),
           child: SafeArea(
             child: T2HeroScroll(
-              width: kit.AppWidth.form,
+              width: kit.AppWidth.wide,
               hero: kit.AppHero(
                 title: 'update_account'.tr,
                 subtitle: 't2_edit_sub'.tr,
@@ -310,12 +321,18 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
                   onChanged: (i) => setState(() => _tab = i),
                   items: [
                     T2bPill('tab_personal_info'.tr, icon: Icons.person_outline_rounded, key: 'edit.tab.personal'),
-                    T2bPill('tab_documents'.tr, icon: Icons.description_outlined, key: 'edit.tab.documents'),
+                    T2bPill(
+                      'tab_documents'.tr,
+                      icon: Icons.description_outlined,
+                      key: 'edit.tab.documents',
+                      // refused documents wait for a new copy
+                      count: context.watch<TeacherDocumentProvider>().overview?.requirements.where((r) => r.document?.isRejected == true).length,
+                    ),
                   ],
                 ),
               ),
               children: [
-                ..._formArea(p, context.colors, switcher: false),
+                if (_tab == 0) _teacherColumns(p) else const _DocumentsTabView(),
               ],
             ),
           ),
@@ -350,6 +367,52 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
         ],
       ),
     ));
+  }
+
+  /// The teacher's personal tab: the form, and beside it (under it on a phone) the payout card and the note.
+  Widget _teacherColumns(ProfileProvider p) {
+    final payout = _payout;
+    final form = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_teacherForm(p)]);
+    if (payout == null) return form;
+    final changed = _isChanged;
+    // the page's own foot (Tea2Account edit): Cancel and Save at the end side, the quiet "no changes" line beside them
+    final foot = Padding(
+      padding: const EdgeInsets.only(top: AppSpace.lg),
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpace.sm,
+        runSpacing: AppSpace.xs,
+        children: [
+          if (!changed) Text('no_changes_yet'.tr, style: AppType.meta(context)),
+          AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.of(context).maybePop()),
+          AppButton.primary(label: 'save_changes'.tr, glyph: 'tick', busy: _saving, onPressed: changed ? _save : null),
+        ],
+      ),
+    );
+    final side = ListenableBuilder(
+      listenable: payout,
+      builder: (context, _) {
+        final a = payout.accounts.where((x) => x.isDefault).firstOrNull ?? payout.accounts.firstOrNull;
+        return T2bEditSide(
+          account: a == null ? null : (a.label ?? payoutMethodLabel(a.method), a.summary),
+          onManage: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TeacherPayoutsScreen())),
+        );
+      },
+    );
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth < 760) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [form, const SizedBox(height: AppSpace.md), side, if (_ready) foot]);
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: form),
+          const SizedBox(width: AppSpace.lg),
+          SizedBox(width: _heroWidth, child: side),
+        ]),
+        if (_ready) foot,
+      ]);
+    });
   }
 
   /// The student's fields (Stu2Profile screen=edit): full name, @username, phone, e-mail, birth date, then the bio
@@ -494,97 +557,36 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
     if (mounted) setState(() {});
   }
 
-  List<Widget> _formArea(ProfileProvider p, ThemeConfigProvider c, {bool switcher = true}) => [
-          if (widget.isTeacher && switcher)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, 0),
-              child: _PremiumTabSwitcher(
-                selected: _tab,
-                onChanged: (i) => setState(() => _tab = i),
-                tabs: [
-                  (icon: Icons.person_outline_rounded, label: 'tab_personal_info'.tr),
-                  (icon: Icons.description_outlined, label: 'tab_documents'.tr),
-                ],
-              ),
-            ),
-
-          if (widget.isTeacher && _tab == 1)
-            const _DocumentsTabView()
-          else if (!_ready)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.xl),
-              child: _FormSkeleton(),
-            )
-          else
-          // ── Form ───────────────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.xl),
-            child: _FormCard(
-              p: p,
-              c: c,
-              isTeacher: widget.isTeacher,
-              nameCtrl: _nameCtrl,
-              emailCtrl: _emailCtrl,
-              phoneCtrl: _phoneCtrl,
-              dobCtrl: _dobCtrl,
-              bioCtrl: _bioCtrl,
-              experienceCtrl: _experienceCtrl,
-              specCtrl: _specCtrl,
-              payCtrl: _payCtrl,
-              teachCtrl: _teachCtrl,
-              usernameField: ParentComponent(
-                featureKey: kUsernameFeatureKey,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.md),
-                  child: UsernameField(
-                    controller: _usernameCtrl,
-                    currentUsername: _p.username,
-                    error: _usernameError,
-                    lockedUntil: _usernameLockedUntil,
-                    label: 'username_label'.tr,
-                    onStatusChanged: (s) => setState(() => _usernameStatus = s),
-                  ),
+  /// The teacher's fields in their two cards.
+  Widget _teacherForm(ProfileProvider p) => !_ready
+      ? const _FormSkeleton()
+      : _FormCard(
+          p: p,
+          nameCtrl: _nameCtrl,
+          emailCtrl: _emailCtrl,
+          phoneCtrl: _phoneCtrl,
+          dobCtrl: _dobCtrl,
+          bioCtrl: _bioCtrl,
+          experienceCtrl: _experienceCtrl,
+          specCtrl: _specCtrl,
+          payCtrl: _payCtrl,
+          teachCtrl: _teachCtrl,
+          usernameField: !_usernameOn
+              ? null
+              : UsernameField(
+                  controller: _usernameCtrl,
+                  currentUsername: _p.username,
+                  error: _usernameError,
+                  lockedUntil: _usernameLockedUntil,
+                  label: 'username_label'.tr,
+                  onStatusChanged: (s) => setState(() => _usernameStatus = s),
                 ),
-              ),
-              isChanged: _isChanged,
-              isSaving: _saving,
-              onSave: _save,
-              showAvatar: false,
-              teacherPhoto: widget.isTeacher,
-              // avatar is in the hero, not the card
-              onImageChange: (f) async {
-                await p.changeImage(f);
-                setState(() {});
-              },
-              onImageRemove: () => _removeImage(p),
-            ),
-          ),
-        ];
-}
-
-// ═════════════════════════════════════════════════════════════════════════════
-// _PremiumTabSwitcher — pill-shaped segmented control with an animated
-// sliding indicator, used to switch between Personal Info and Documents.
-// ═════════════════════════════════════════════════════════════════════════════
-
-class _PremiumTabSwitcher extends StatelessWidget {
-  const _PremiumTabSwitcher({
-    required this.selected,
-    required this.onChanged,
-    required this.tabs,
-  });
-
-  final int selected;
-  final ValueChanged<int> onChanged;
-  final List<({IconData icon, String label})> tabs;
-
-  @override
-  Widget build(BuildContext context) => AppTabs(
-        expand: true,
-        index: selected,
-        onChanged: onChanged,
-        items: [for (final t in tabs) AppTabItem(t.label, icon: t.icon)],
-      );
+          onImageChange: (f) async {
+            await p.changeImage(f);
+            setState(() {});
+          },
+          onImageRemove: () => _removeImage(p),
+        );
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -596,76 +598,102 @@ class _DocumentsTabView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final o = context.watch<TeacherDocumentProvider>().overview;
+    final c = context.colors;
+    final ar = Helpers.AppConfig.lang == 'ar';
+    final docs = context.watch<TeacherDocumentProvider>();
+    final o = docs.overview;
     final approved = o == null ? 0 : o.requirements.where((r) => r.document?.isApproved == true).length;
-    // Inside the page's scroll view, under the hero and the tab switch (M18).
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.xxl),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: AppWidth.form.max),
-          child: AppCard(
-            padding: const EdgeInsets.all(AppSpace.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // the title and how many are approved (Tea2Account docs)
-                Row(children: [
-                  Expanded(child: Text('required_documents_section'.tr, style: AppType.section(context))),
-                  if (o != null && o.requirements.isNotEmpty) ...[
-                    const SizedBox(width: AppSpace.xs),
-                    AppStatusBadge(
-                      label: trp('t3_docs_approved_of', {'n': approved, 'total': o.requirements.length}),
-                      tone: AppTone.success,
-                      dense: true,
-                    ),
-                  ],
-                ]),
-                const SizedBox(height: AppSpace.md),
-                const _TeacherDocumentsManager(),
-              ],
-            ),
-          ),
-        ),
-      ),
+    final list = AppCard(
+      title: 'required_documents_section'.tr,
+      action: o == null || o.requirements.isEmpty
+          ? null
+          : AppStatusBadge(label: appDigits(trp('t3_docs_approved_of', {'n': approved, 'total': o.requirements.length})), tone: AppTone.success, dense: true),
+      child: const _TeacherDocumentsManager(),
     );
+    final why = AppCard(
+      variant: AppCardVariant.dark,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          padding: const EdgeInsets.all(AppSpace.xs),
+          decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.chip)),
+          child: Icon(Icons.shield_outlined, size: AppIconSize.md, color: c.onHero),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Text(ar ? 'لماذا نطلب المستندات؟' : 'Why do we ask for documents?', style: AppType.section(context).copyWith(color: c.onHero)),
+        const SizedBox(height: AppSpace.xxs),
+        Text(
+          ar
+              ? 'نتحقق منها ليظهر على ملفك شعار «معلم موثّق» ولتتمكن من نشر دورات مدفوعة.'
+              : 'We check them so your profile shows the “verified teacher” badge and you can publish paid courses.',
+          style: AppType.label(context).copyWith(color: c.onHeroMuted),
+        ),
+      ]),
+    );
+    // the next document that waits for a file: the shortcuts upload that one, and say so
+    final next = o?.requirements.where((r) => r.document == null || r.document!.isRejected).firstOrNull;
+    final email = context.read<ProfileProvider>().email;
+    final from = next == null
+        ? null
+        : AppCard(
+            title: ar ? 'الرفع من' : 'Upload from',
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(next.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              const SizedBox(height: AppSpace.sm),
+              Row(children: [
+                // a browser's own file picker already offers the camera and the photos
+                if (!kIsWeb) ...[
+                  Expanded(
+                    child: T2bDropZone(
+                      icon: Icons.photo_camera_outlined,
+                      label: ar ? 'الكاميرا' : 'Camera',
+                      onTap: () => docs.pickAndUploadRequired(requiredTypeId: next.typeId, source: ImageSource.camera, email: email),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.xs),
+                  Expanded(
+                    child: T2bDropZone(
+                      icon: Icons.image_outlined,
+                      label: ar ? 'الصور' : 'Photos',
+                      onTap: () => docs.pickAndUploadRequired(requiredTypeId: next.typeId, source: ImageSource.gallery, email: email),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.xs),
+                ],
+                Expanded(
+                  child: T2bDropZone(
+                    icon: Icons.description_outlined,
+                    label: ar ? 'ملف' : 'File',
+                    onTap: () => docs.pickAndUploadRequiredFile(next.typeId, email: email),
+                  ),
+                ),
+              ]),
+            ]),
+          );
+    final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      why,
+      if (from != null) ...[const SizedBox(height: AppSpace.md), from],
+    ]);
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth < 760) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [list, const SizedBox(height: AppSpace.md), side]);
+      }
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(flex: 2, child: list),
+        const SizedBox(width: AppSpace.lg),
+        Expanded(child: side),
+      ]);
+    });
   }
 }
 
+/// A dashed tile that takes a file (Tea2Account docs): a glyph, its name, an optional quiet line.
 // ═════════════════════════════════════════════════════════════════════════════
 // _FormCard — the actual fields + save button (used in both layouts)
 // ═════════════════════════════════════════════════════════════════════════════
 
 class _FormCard extends StatelessWidget {
-  final ProfileProvider p;
-  final ThemeConfigProvider c;
-  final bool isTeacher;
-  final TextEditingController nameCtrl;
-  final TextEditingController emailCtrl;
-  final TextEditingController phoneCtrl;
-  final TextEditingController dobCtrl;
-  final TextEditingController bioCtrl;
-  final TextEditingController experienceCtrl;
-  final ExpansibleController specCtrl;
-  final ExpansibleController payCtrl;
-  final ExpansibleController teachCtrl;
-  final bool isChanged;
-  final bool isSaving;
-  final Future<void> Function() onSave;
-  final Future<void> Function(XFile) onImageChange;
-  final Future<void> Function()? onImageRemove;
-  final bool showAvatar;
-
-  /// A teacher's page draws the photo as a row inside the card (Tea2Account edit) and the @username above the e-mail.
-  final bool teacherPhoto;
-
-  /// The @username field, under the e-mail (null = not shown).
-  final Widget? usernameField;
-
   const _FormCard({
     required this.p,
-    required this.c,
-    required this.isTeacher,
     required this.nameCtrl,
     required this.emailCtrl,
     required this.phoneCtrl,
@@ -675,151 +703,118 @@ class _FormCard extends StatelessWidget {
     required this.specCtrl,
     required this.payCtrl,
     required this.teachCtrl,
-    required this.isChanged,
-    required this.isSaving,
-    required this.onSave,
     required this.onImageChange,
     this.onImageRemove,
-    this.showAvatar = true,
     this.usernameField,
-    this.teacherPhoto = false,
   });
+
+  final ProfileProvider p;
+  final TextEditingController nameCtrl, emailCtrl, phoneCtrl, dobCtrl, bioCtrl, experienceCtrl;
+  final ExpansibleController specCtrl, payCtrl, teachCtrl;
+  final Future<void> Function(XFile) onImageChange;
+  final Future<void> Function()? onImageRemove;
+
+  /// The @username field, beside the name (null = not shown).
+  final Widget? usernameField;
+
+  /// Two fields a row from 520 px, one below it.
+  static Widget _grid(List<Widget> fields) => LayoutBuilder(builder: (context, box) {
+        final two = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= 520;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < fields.length; i += two ? 2 : 1) ...[
+            if (i > 0) const SizedBox(height: AppSpace.md),
+            if (two)
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: fields[i]),
+                const SizedBox(width: AppSpace.md),
+                Expanded(child: i + 1 < fields.length ? fields[i + 1] : const SizedBox.shrink()),
+              ])
+            else
+              fields[i],
+          ],
+        ]);
+      });
+
+  static Widget _pick(String label, Widget child) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SectionLabel(label: label),
+        const SizedBox(height: AppSpace.xs),
+        child,
+      ]);
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // ── Avatar (web only — on mobile it's in the hero) ──────────────
-          if (showAvatar) ...[
-            Center(
-              child: EditableImage(
-                onChange: onImageChange,
-                imageFile: p.imageFile,
-                imageByte: p.imageByte,
-                imageUrl: p.imageUrl,
-                size: context.height / 8,
-                isCircle: true,
-                name: p.name, // no photo: the initial, as everywhere else (N10)
-                onRemove: onImageRemove,
-                removeMessage: 'avatar_remove_confirm'.tr,
-              ),
-            ),
-            const SizedBox(height: AppSpace.xl),
-          ],
-
-          // ── Section: Personal info ───────────────────────────────────────
-          _SectionHeader(label: 'personal_info_section'.tr, c: c),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppCard(
+        title: 'personal_info_section'.tr,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _TeacherPhotoRow(p: p, onChange: onImageChange, onRemove: onImageRemove),
           const SizedBox(height: AppSpace.md),
-          if (teacherPhoto) ...[
-            _TeacherPhotoRow(p: p, onChange: onImageChange, onRemove: onImageRemove),
-            const SizedBox(height: AppSpace.md),
-          ],
-
-          _Labeled(label: 'name_label'.tr, child: MyTextField(controller: nameCtrl, label: 'name_label'.tr)),
-          if (teacherPhoto) ?usernameField,
-          const SizedBox(height: AppSpace.md),
-          _Labeled(
-            label: 'email_label'.tr,
-            child: MyTextField(
-              controller: emailCtrl,
-              label: 'email_label'.tr,
-              enable: false, // email cannot be changed
-            ),
-          ),
-          if (!teacherPhoto) ?usernameField,
-          const SizedBox(height: AppSpace.md),
-          // any country (RULES §3): the country-code picker builds the E.164 number
-          WorldPhoneField(controller: phoneCtrl, label: 'phone_label'.tr),
-          const SizedBox(height: AppSpace.md),
-          _Labeled(label: 'dob_label'.tr, child: MyTextField(controller: dobCtrl, label: 'dob_label'.tr)),
-
-          const SizedBox(height: AppSpace.xl),
-
-          // ── Section: Bio ─────────────────────────────────────────────────
-          _SectionHeader(label: 'bio_section'.tr, c: c),
-          const SizedBox(height: AppSpace.md),
-          _Labeled(label: 'bio_label'.tr, child: MyTextField(controller: bioCtrl, label: 'bio_label'.tr, maxLine: 4)),
-
-          // ── Section: Teaching Details (teachers only, everything from
-          //    registration except email + documents) ─────────────────────
-          if (isTeacher) ...[
-            const SizedBox(height: AppSpace.xl),
-            _SectionHeader(label: 'teaching_details_section'.tr, c: c),
-            const SizedBox(height: AppSpace.md),
-            Consumer<MyAuthProvider>(
-              builder: (context, auth, _) {
-                if (auth.isLoadingTeacherExtras) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: AppSpace.md),
-                    child: Center(child: AppLoadingIndicator()),
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppNumberField(controller: experienceCtrl, label: 'experience'.tr, min: 0),
-                    const SizedBox(height: AppSpace.md),
-                    SectionLabel(label: 'specialization'.tr),
-                    const SizedBox(height: AppSpace.xs),
-                    StyledDropdown(
-                      icon: Icons.science_outlined,
-                      label: 'specialization'.tr,
-                      controller: specCtrl,
-                      initValue: auth.selectedSpecialization,
-                      options: auth.specializations,
-                      onChange: (i) => auth.onChangeSpecialization(i, specCtrl),
-                    ),
-                    const SizedBox(height: AppSpace.md),
-                    SectionLabel(label: 'payment_method'.tr),
-                    const SizedBox(height: AppSpace.xs),
-                    StyledDropdown(
-                      icon: Icons.credit_card_outlined,
-                      label: 'payment_method'.tr,
-                      controller: payCtrl,
-                      initValue: auth.selectedPaymentType,
-                      options: auth.paymentTypes,
-                      onChange: (i) => auth.onChangePaymentMethod(i, payCtrl),
-                    ),
-                    const SizedBox(height: AppSpace.md),
-                    SectionLabel(label: 'teaching_style'.tr),
-                    const SizedBox(height: AppSpace.xs),
-                    StyledDropdown(
-                      icon: Icons.cast_for_education_outlined,
-                      label: 'teaching_style'.tr,
-                      controller: teachCtrl,
-                      initValue: auth.selectedTeachingType,
-                      options: auth.teachingTypes,
-                      onChange: (i) => auth.onChangeTeachingType(i, teachCtrl),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ],
-
-          const SizedBox(height: AppSpace.xl),
-
-          // ── Save button ──────────────────────────────────────────────────
-          // the kit's button draws its own disabled look (no extra fade on top, L10)
-          AppButton.primary(
-            expand: true,
-            size: AppButtonSize.lg,
-            label: 'save_changes'.tr,
-            busy: isSaving,
-            onPressed: isChanged ? onSave : null,
-          ),
-
-          // ── "No changes" hint ────────────────────────────────────────────
-          if (!isChanged) ...[
-            const SizedBox(height: AppSpace.xs),
-            Center(child: Text('no_changes_yet'.tr, style: AppType.meta(context))),
-          ],
-        ],
+          _grid([
+            _Labeled(label: 'name_label'.tr, child: MyTextField(controller: nameCtrl, label: 'name_label'.tr)),
+            ?usernameField,
+            _Labeled(label: 'email_label'.tr, child: MyTextField(controller: emailCtrl, label: 'email_label'.tr, enable: false)), // e-mail cannot change
+            // any country (RULES §3): the country-code picker builds the E.164 number
+            WorldPhoneField(controller: phoneCtrl, label: 'phone_label'.tr),
+            _Labeled(label: 'dob_label'.tr, child: MyTextField(controller: dobCtrl, label: 'dob_label'.tr)),
+          ]),
+        ]),
       ),
-    );
+      const SizedBox(height: AppSpace.md),
+      // everything from registration except the e-mail and the documents
+      AppCard(
+        title: 'teaching_details_section'.tr,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _Labeled(label: 'bio_label'.tr, child: MyTextField(controller: bioCtrl, label: 'bio_label'.tr, maxLine: 4)),
+          const SizedBox(height: AppSpace.md),
+          Consumer<MyAuthProvider>(
+            builder: (context, auth, _) {
+              if (auth.isLoadingTeacherExtras) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppSpace.md),
+                  child: Center(child: AppLoadingIndicator()),
+                );
+              }
+              return _grid([
+                _pick(
+                  'specialization'.tr,
+                  StyledDropdown(
+                    icon: Icons.science_outlined,
+                    label: 'specialization'.tr,
+                    controller: specCtrl,
+                    initValue: auth.selectedSpecialization,
+                    options: auth.specializations,
+                    onChange: (i) => auth.onChangeSpecialization(i, specCtrl),
+                  ),
+                ),
+                AppNumberField(controller: experienceCtrl, label: 'experience'.tr, min: 0),
+                _pick(
+                  'teaching_style'.tr,
+                  StyledDropdown(
+                    icon: Icons.cast_for_education_outlined,
+                    label: 'teaching_style'.tr,
+                    controller: teachCtrl,
+                    initValue: auth.selectedTeachingType,
+                    options: auth.teachingTypes,
+                    onChange: (i) => auth.onChangeTeachingType(i, teachCtrl),
+                  ),
+                ),
+                _pick(
+                  'payment_method'.tr,
+                  StyledDropdown(
+                    icon: Icons.credit_card_outlined,
+                    label: 'payment_method'.tr,
+                    controller: payCtrl,
+                    initValue: auth.selectedPaymentType,
+                    options: auth.paymentTypes,
+                    onChange: (i) => auth.onChangePaymentMethod(i, payCtrl),
+                  ),
+                ),
+              ]);
+            },
+          ),
+        ]),
+      ),
+    ]);
   }
 }
 
@@ -871,7 +866,7 @@ class _TeacherDocumentsManagerState extends State<_TeacherDocumentsManager> {
     }
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // ── Predefined requirements ────────────────────────────────────────
         ...overview.requirements.map(
@@ -897,22 +892,11 @@ class _TeacherDocumentsManagerState extends State<_TeacherDocumentsManager> {
         ),
 
         const SizedBox(height: 10),
-        GestureDetector(
+        T2bDropZone(
+          icon: Icons.add_rounded,
+          label: 'add_custom_document'.tr,
+          line: Helpers.AppConfig.lang == 'ar' ? 'PDF أو صورة' : 'PDF or a picture',
           onTap: docs.addCustomEntry,
-          child: Row(
-            children: [
-              Icon(
-                Icons.add_circle_outline_rounded,
-                size: 18,
-                color: c.primary,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'add_custom_document'.tr,
-                style: c.label.copyWith(color: c.primary, fontSize: 13),
-              ),
-            ],
-          ),
         ),
       ],
     );
@@ -966,7 +950,7 @@ class _ManagedRequirementRow extends StatelessWidget {
         key: ValueKey('edit.doc.${requirement.typeId}.upload'),
         size: AppButtonSize.sm,
         label: doc == null ? 'upload_document'.tr : 't3_doc_upload_new'.tr,
-        icon: Icons.upload_rounded,
+        glyph: 'uploadup',
         onPressed: () => _showPicker(context),
       );
     } else if (doc.isApproved) {
@@ -974,7 +958,7 @@ class _ManagedRequirementRow extends StatelessWidget {
         key: ValueKey('edit.doc.${requirement.typeId}.view'),
         size: AppButtonSize.sm,
         label: 't3_doc_view'.tr,
-        icon: Icons.visibility_outlined,
+        glyph: 'eye',
         onPressed: () => openExternalLink(doc.fileUrl, webOnlyWindowName: '_blank'),
       );
     } else {
@@ -982,7 +966,7 @@ class _ManagedRequirementRow extends StatelessWidget {
         key: ValueKey('edit.doc.${requirement.typeId}.replace'),
         size: AppButtonSize.sm,
         label: 't3_doc_replace'.tr,
-        icon: Icons.upload_rounded,
+        glyph: 'uploadup',
         onPressed: () => _showPicker(context),
       );
     }
@@ -995,8 +979,8 @@ class _ManagedRequirementRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: rejected ? kit.live.color.withValues(alpha: .35) : kit.line),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: LayoutBuilder(builder: (context, box) {
+        final head = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           AppIconBox(icon: _glyph(requirement.iconName), tone: KitTone(c.textLight, c.inputBg, c.textMedium)),
           const SizedBox(width: AppSpace.sm),
           Expanded(
@@ -1023,111 +1007,54 @@ class _ManagedRequirementRow extends StatelessWidget {
               ],
             ]),
           ),
-        ]),
-        const SizedBox(height: AppSpace.sm),
-        Row(children: [
-          _StatusChip(doc: doc, reason: false),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              spacing: AppSpace.xxs,
-              runSpacing: AppSpace.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                action,
-                if (doc != null && !uploading)
-                  AppIconButton(
-                    key: ValueKey('edit.doc.${requirement.typeId}.delete'),
-                    icon: Icons.delete_outline_rounded,
-                    tooltip: 'delete_document'.tr,
-                    onPressed: () => docs.deleteDocument(doc.id, email: email),
-                  ),
-              ],
+        ]);
+        final acts = [
+          action,
+          if (doc != null && !uploading)
+            AppIconButton(
+              key: ValueKey('edit.doc.${requirement.typeId}.delete'),
+              glyph: 'trash',
+              tooltip: 'delete_document'.tr,
+              onPressed: () => docs.deleteDocument(doc.id, email: email),
             ),
-          ),
-        ]),
-      ]),
+        ];
+        // one line on a wide card; the state and the actions drop under the text on a narrow one
+        if (box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= 560) {
+          return Row(children: [
+            Expanded(child: head),
+            const SizedBox(width: AppSpace.sm),
+            _StatusChip(doc: doc, reason: false),
+            const SizedBox(width: AppSpace.sm),
+            ...acts,
+          ]);
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          head,
+          const SizedBox(height: AppSpace.sm),
+          Row(children: [
+            _StatusChip(doc: doc, reason: false),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: AppSpace.xxs,
+                runSpacing: AppSpace.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: acts,
+              ),
+            ),
+          ]),
+        ]);
+      }),
     );
   }
 
-  void _showPicker(BuildContext context) {
-    final c = context.colors;
-    showAppModalSheet(
-      useSafeArea: true,
-      context: context,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Gallery/camera don't make sense as separate concepts on
-              // web — the browser file picker (below) already covers it.
-              if (!kIsWeb)
-                ListTile(
-                  leading: Icon(Icons.photo_library_outlined, color: c.primary),
-                  title: Text(
-                    'pick_from_gallery'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontWeight: FontWeight.w600,
-                      color: c.textDark,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    docs.pickAndUploadRequired(
-                      requiredTypeId: requirement.typeId,
-                      source: ImageSource.gallery,
-                      email: email,
-                    );
-                  },
-                ),
-              if (!kIsWeb)
-                ListTile(
-                  leading: Icon(Icons.camera_alt_outlined, color: c.accent),
-                  title: Text(
-                    'take_photo'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontWeight: FontWeight.w600,
-                      color: c.textDark,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    docs.pickAndUploadRequired(
-                      requiredTypeId: requirement.typeId,
-                      source: ImageSource.camera,
-                      email: email,
-                    );
-                  },
-                ),
-              ListTile(
-                leading: Icon(Icons.folder_open_outlined, color: c.textLight),
-                title: Text(
-                  'browse_file_pdf_or_image'.tr,
-                  style: TextStyle(
-                    fontFamily: AppFonts.display,
-                    fontWeight: FontWeight.w600,
-                    color: c.textDark,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  docs.pickAndUploadRequiredFile(
-                    requirement.typeId,
-                    email: email,
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  void _showPicker(BuildContext context) => showPhotoSourceSheet(
+        context,
+        onGallery: () => docs.pickAndUploadRequired(requiredTypeId: requirement.typeId, source: ImageSource.gallery, email: email),
+        onCamera: () => docs.pickAndUploadRequired(requiredTypeId: requirement.typeId, source: ImageSource.camera, email: email),
+        onFile: () => docs.pickAndUploadRequiredFile(requirement.typeId, email: email),
+      );
 }
 
 class _ManagedCustomDocRow extends StatelessWidget {
@@ -1251,56 +1178,11 @@ class _ManagedCustomEntryRow extends StatelessWidget {
     );
   }
 
-  void _showPicker(BuildContext context) {
-    final c = context.colors;
-    showAppModalSheet(
-      useSafeArea: true,
-      context: context,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Gallery doesn't make sense as a separate concept on web —
-              // the browser file picker (below) already covers it.
-              if (!kIsWeb)
-                ListTile(
-                  leading: Icon(Icons.photo_library_outlined, color: c.primary),
-                  title: Text(
-                    'pick_from_gallery'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontWeight: FontWeight.w600,
-                      color: c.textDark,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    docs.pickAndUploadCustom(index, email: email);
-                  },
-                ),
-              ListTile(
-                leading: Icon(Icons.folder_open_outlined, color: c.textLight),
-                title: Text(
-                  'browse_file_pdf_or_image'.tr,
-                  style: TextStyle(
-                    fontFamily: AppFonts.display,
-                    fontWeight: FontWeight.w600,
-                    color: c.textDark,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  docs.pickAndUploadCustomFile(index, email: email);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  void _showPicker(BuildContext context) => showPhotoSourceSheet(
+        context,
+        onGallery: () => docs.pickAndUploadCustom(index, email: email),
+        onFile: () => docs.pickAndUploadCustomFile(index, email: email),
+      );
 }
 
 class _StatusChip extends StatelessWidget {
@@ -1399,18 +1281,6 @@ class _FormSkeleton extends StatelessWidget {
   }
 }
 
-/// A form section's heading: the editorial section face in ink (no gradient bar).
-class _SectionHeader extends StatelessWidget {
-  final String label;
-  final ThemeConfigProvider c;
-
-  const _SectionHeader({required this.label, required this.c});
-
-  @override
-  Widget build(BuildContext context) =>
-      Semantics(header: true, child: Text(label, style: AppType.section(context)));
-}
-
 /// A teacher's photo row (Tea2Account edit): the rounded picture (or the initial), "Your photo", then Change and,
 /// while a picture is shown, Remove. Change opens the same sources and cropper as the picture itself.
 class _TeacherPhotoRow extends StatelessWidget {
@@ -1456,7 +1326,7 @@ class _TeacherPhotoRow extends StatelessWidget {
           end: AlignmentDirectional.bottomEnd,
         ),
       ),
-      child: Text(n.isEmpty ? '?' : n.characters.first.toUpperCase(),
+      child: Text(n.isEmpty ? '?' : n.withoutTitle.characters.first.toUpperCase(),
           style: AppType.figureLarge(context).copyWith(color: set.btnFg)),
     );
     final url = p.imageUrl.trim();
@@ -1501,7 +1371,7 @@ class _TeacherPhotoRow extends StatelessWidget {
                 key: const ValueKey('edit.photo.change'),
                 size: AppButtonSize.sm,
                 label: 'change'.tr,
-                icon: Icons.photo_camera_outlined,
+                glyph: 'camera',
                 onPressed: () => _pick(context),
               ),
               if (onRemove != null && _hasPicture)

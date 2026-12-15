@@ -13,6 +13,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_panel.dart';
 import 'package:flutter_education_app/features/notebook/notebook_panel.dart';
+import 'package:flutter_education_app/features/notebook/notebook_dock.dart' show kNotebookDockDefaultWidth;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_api.dart';
@@ -21,7 +22,7 @@ import '../kit_golden_harness.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
-/// The panel as the subject page opens it: a full-height sheet on a phone, the 520 drawer at the end side on web.
+/// The panel as the subject page opens it: a full-height sheet on a phone, the 560 drawer at the end side on web.
 Widget _shot(NotebookMode mode) => AppAreaScope(
   area: AppArea.learn,
   child: Builder(
@@ -37,7 +38,7 @@ Widget _shot(NotebookMode mode) => AppAreaScope(
         color: context.colors.kit.deep,
         child: Align(
           alignment: AlignmentDirectional.centerEnd,
-          child: SizedBox(width: kSubjectPanelNarrow, child: panel),
+          child: SizedBox(width: kNotebookDockDefaultWidth, child: panel),
         ),
       );
     },
@@ -45,7 +46,7 @@ Widget _shot(NotebookMode mode) => AppAreaScope(
 );
 
 Future<void> _draw(WidgetTester tester) async {
-  final r = tester.getRect(find.byType(AspectRatio).last);
+  final r = tester.getRect(find.byKey(const ValueKey('nb.board')));
   Future<void> stroke(List<Offset> pts) async {
     final g = await tester.startGesture(r.topLeft + pts.first);
     for (final p in pts.skip(1)) {

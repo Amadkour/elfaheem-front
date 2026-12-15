@@ -83,7 +83,7 @@ void main() {
     await expectNoLayoutErrors(
       tester,
       () => ListView(children: [
-        TrashRestoreForm(item: _item(legacy: true), onCancel: () {}, onConfirm: (_) {}),
+        TrashRestoreForm(item: _item(legacy: true), onCancel: () {}, onConfirm: (_, _) {}),
         TrashPurgeForm(courseId: 1234567, plan: _plan('erased'), onCancel: () {}, onConfirm: (_) {}),
         TrashPurgeForm(courseId: 1234567, plan: _plan('blocked'), onCancel: () {}, onConfirm: (_) {}),
       ]),
@@ -91,8 +91,8 @@ void main() {
   });
 
   testWidgets('purge button needs a reason and the typed id', (tester) async {
-    await tester.pumpWidget(layoutHost(TrashPurgeForm(courseId: 42, plan: _plan('erased'), onCancel: () {}, onConfirm: (_) {})));
-    bool enabled() => tester.widget<AppButton>(find.byType(AppButton)).onPressed != null;
+    await tester.pumpWidget(layoutHost(SingleChildScrollView(child: TrashPurgeForm(courseId: 42, plan: _plan('erased'), onCancel: () {}, onConfirm: (_) {}))));
+    bool enabled() => tester.widget<AppButton>(find.byKey(const ValueKey('sup_confirm.ok'))).onPressed != null;
 
     expect(enabled(), isFalse);
     await tester.enterText(find.byType(TextField).at(0), 'cleanup now');

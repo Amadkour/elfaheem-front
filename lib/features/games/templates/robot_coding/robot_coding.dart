@@ -30,6 +30,7 @@ import 'package:flutter_education_app/design/app_motion_kit.dart' show appMotion
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/bases/question_stage.dart' show StageClosing;
+import 'package:flutter_education_app/features/games/bases/stage_keys.dart';
 import 'package:flutter_education_app/features/games/bases/stage_kit.dart';
 import 'package:flutter_education_app/features/games/core/age_theme.dart';
 import 'package:flutter_education_app/features/games/core/game_grade.dart';
@@ -580,6 +581,7 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
     super.initState();
     _move.addListener(_onMove);
     s.addListener(_onSession);
+    s.onLeave = _leave;
     _nextItem();
   }
 
@@ -644,11 +646,17 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
 
   // ---- the flow ----
 
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || s.finished) return;
+    _nextItem();
+  }
+
   void _nextItem() {
     _auto?.cancel();
     _autoWanted = false;
-    for (var i = _item + 1; i < s.items.length; i++) {
-      if (s.items[i].type != ItemType.program) continue;
+    final i = s.next(_item, where: (it) => it.type == ItemType.program);
+    if (i >= 0) {
       _item = i;
       _spec = RobotSpec.fromBody(s.items[i].body);
       _toks.clear();
@@ -1102,10 +1110,9 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
     return Semantics(
       button: true,
       label: _cmdWord(c),
-      child: GestureDetector(
+      child: StageTap(
         key: ValueKey('tok-$i'),
         onTap: onTap,
-        behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
           duration: appMotionOff(context) ? Duration.zero : const Duration(milliseconds: 140),
           width: size,
@@ -1140,17 +1147,15 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
             button: true,
             selected: active,
             label: active ? t('أغلق التكرار', 'Close the loop') : t('افتح التكرار لتضيف أوامر داخله', 'Open the loop to add blocks inside it'),
-            child: GestureDetector(
+            child: StageTap(
               key: ValueKey('loop-open-$i'),
               onTap: () => _toggleActive(i),
-              behavior: HitTestBehavior.opaque,
               child: SizedBox(width: _kBtnW, height: _kBtnH, child: Icon(Icons.repeat_rounded, size: 26, color: sf.ink)),
             ),
           ),
-          GestureDetector(
+          StageTap(
             key: ValueKey('loop-n-$i'),
             onTap: () => _cycle(i),
-            behavior: HitTestBehavior.opaque,
             child: Semantics(
               button: true,
               label: t('مرات التكرار ${k.n}', 'Repeat ${k.n} times'),
@@ -1175,10 +1180,9 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
           Semantics(
             button: true,
             label: t('احذف التكرار', 'Remove the loop'),
-            child: GestureDetector(
+            child: StageTap(
               key: ValueKey('loop-x-$i'),
               onTap: () => _remove(i),
-              behavior: HitTestBehavior.opaque,
               child: SizedBox(width: _kBtnWSm, height: _kBtnH, child: Icon(Icons.close_rounded, size: 18, color: sf.ink.withValues(alpha: 0.7))),
             ),
           ),
@@ -1201,6 +1205,7 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
           icon: c == 'LOOP' && loopOpen ? Icons.check_rounded : _kCmdIcon[c]!,
           label: c == 'LOOP' && loopOpen ? t('تم', 'Done') : _cmdWord(c),
           dim: !_editable || (full && !(c == 'LOOP' && loopOpen)),
+          digit: sp.cmds.indexOf(c) + 1,
           onTap: () => _add(c),
           edge: sf.edgeWidth,
         );
@@ -1226,7 +1231,7 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
 
   Widget _actions(StageSurface sf) {
     final next = _phase == _Phase.done && _canNext;
-    final last = next && !s.items.skip(_item + 1).any((e) => e.type == ItemType.program);
+    final last = next && !s.deck.upcoming.any((e) => e.type == ItemType.program);
     final canPrimary = next || _canRun;
     final playing = _phase == _Phase.playing;
     // in a very narrow box the two round keys step down to the minimum touch size so Run keeps its room
@@ -1246,6 +1251,7 @@ class RobotCodingViewState extends State<RobotCodingView> with TickerProviderSta
           icon: next ? (last ? Icons.flag_rounded : Icons.arrow_forward_rounded) : Icons.play_arrow_rounded,
           label: next ? (last ? t('إنهاء', 'Finish') : t('التالي', 'Next')) : t('شغّل', 'Run'),
           dim: !canPrimary,
+          enter: true,
           onTap: _primary,
           edge: sf.edgeWidth,
           big: true,
@@ -1278,7 +1284,11 @@ const Set<MechanicKind> kRobotCodingKinds = {MechanicKind.program};
 
 /// A chunky key with a solid edge that presses in (palette, Run).
 class _KeyButton extends StatefulWidget {
-  const _KeyButton({super.key, required this.color, required this.ink, required this.on, required this.icon, required this.label, required this.onTap, required this.edge, this.dim = false, this.big = false});
+  const _KeyButton({super.key, required this.color, required this.ink, required this.on, required this.icon, required this.label, required this.onTap, required this.edge, this.dim = false, this.big = false, this.digit, this.enter = false});
+
+  /// Its number key, and Enter while nothing is marked (stage_keys.dart).
+  final int? digit;
+  final bool enter;
   final Color color, ink, on;
   final IconData icon;
   final String label;
@@ -1310,7 +1320,11 @@ class _KeyButtonState extends State<_KeyButton> {
           onTapCancel: () => setState(() => _down = false),
           onTapUp: (_) => setState(() => _down = false),
           onTap: w.onTap,
-          child: Opacity(
+          child: StageFocus(
+            onTap: w.dim ? null : w.onTap,
+            digit: w.digit,
+            enter: w.enter,
+            child: Opacity(
             opacity: w.dim ? 0.45 : 1,
             child: SizedBox(
               height: h + w.edge + 1,
@@ -1339,6 +1353,7 @@ class _KeyButtonState extends State<_KeyButton> {
                 ),
               ]),
             ),
+            ),
           ),
         ),
       ),
@@ -1363,8 +1378,7 @@ class _RoundButton extends StatelessWidget {
       enabled: !off,
       label: label,
       child: ExcludeSemantics(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: StageTap(
           onTap: onTap,
           child: Opacity(
             opacity: off ? 0.4 : 1,

@@ -236,13 +236,14 @@ class BkOptionCard extends StatelessWidget {
       semantics: title,
       child: stacked
           ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              // the reference: the icon at the start, the mark at the end, the words under the icon
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                BkCheckMark(selected: selected),
-                const Spacer(),
                 box,
+                const Spacer(),
+                BkCheckMark(selected: selected),
               ]),
               const SizedBox(height: AppSpace.sm),
-              Align(alignment: AlignmentDirectional.centerEnd, child: words),
+              Align(alignment: AlignmentDirectional.centerStart, child: words),
             ])
           : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               box,
@@ -800,12 +801,12 @@ class BkReviewTable extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(
-              flex: 2,
+              flex: 3,
               child: Text(r.label, style: AppType.body(context).copyWith(color: c.textMedium)),
             ),
             const SizedBox(width: AppSpace.sm),
             // the reference: the value sits at the row's end, beside its تعديل
-            Expanded(flex: 4, child: Text(r.value, textAlign: TextAlign.end, style: AppType.bodyStrong(context))),
+            Expanded(flex: 5, child: Text(r.value, textAlign: TextAlign.end, style: AppType.bodyStrong(context))),
             if (r.onEdit != null) ...[
               const SizedBox(width: AppSpace.sm),
               Semantics(
@@ -906,11 +907,19 @@ class BkPayMethodTile extends StatelessWidget {
       semantics: label,
       child: Row(children: [
         Container(
-          constraints: const BoxConstraints(minWidth: AppDashSize.disc + AppSpace.md, minHeight: AppTouch.min - AppSpace.xs),
-          alignment: Alignment.center,
+          // a long brand at a large text scale shrinks in its plate, so the name keeps its room on a narrow phone
+          constraints: const BoxConstraints(
+              minWidth: AppDashSize.disc + AppSpace.md, maxWidth: AppDashSize.disc + AppSpace.xl, minHeight: AppTouch.min - AppSpace.xs),
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
           decoration: BoxDecoration(color: t.tint, borderRadius: BorderRadius.circular(AppRadius.chip)),
-          child: Text(brand, style: AppType.label(context).copyWith(color: t.ink, fontWeight: FontWeight.w700)),
+          child: Align(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(brand, maxLines: 1, style: AppType.label(context).copyWith(color: t.ink, fontWeight: FontWeight.w700)),
+            ),
+          ),
         ),
         const SizedBox(width: AppSpace.md),
         Expanded(child: Text(label, style: AppType.tileTitle(context))),
@@ -1014,7 +1023,7 @@ class _Initial extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final kit = context.colors.kit;
-    final clean = name.replaceFirst(RegExp(r'^(أ\.|د\.|Mr\.?|Ms\.?|Dr\.?)\s*'), '').trim();
+    final clean = name.withoutTitle;
     return Container(
       width: AppIconSize.xl,
       height: AppIconSize.xl,

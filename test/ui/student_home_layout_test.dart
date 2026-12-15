@@ -6,6 +6,8 @@ import 'package:flutter_education_app/core/home/me_home.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
 import 'package:flutter_education_app/features/home/student/home_continue.dart';
 import 'package:flutter_education_app/features/home/student/home_event_rows.dart';
+import 'package:flutter_education_app/features/home/student/home_hero.dart';
+import 'package:flutter_education_app/features/home/student/home_hero_panels.dart';
 import 'package:flutter_education_app/features/home/student/home_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -234,6 +236,27 @@ void main() {
     final h = full();
     expect(homeFreeDaySummary('Free', null), 'Free');
     expect(homeFreeDaySummary('Free', h.firstUpcoming), startsWith('Free · home_next_on'));
+  });
+
+  // v11 P5 (the owner): "Needs your attention" and "Today" live in the hero, side by side wide, stacked on a phone
+  testWidgets('the hero carries the two glass panels: worst-case rows, a free day, nothing waiting', (tester) async {
+    Widget hero(MeHome h, {int orgWaiting = 0}) => SingleChildScrollView(
+          child: StudentHomeHero(
+            name: longAr,
+            home: h,
+            now: now,
+            line: studentHeroLine(featured: h.coursesProgress.firstOrNull),
+            daySummary: longEn,
+            panels: studentHeroPanelsOf(h, now,
+                orgWaiting: orgWaiting, onOpenTodoItem: (_) {}, onOpenTodo: () {}),
+          ),
+        );
+    await expectNoLayoutErrors(tester, () => hero(full(), orgWaiting: 99999));
+    await expectNoLayoutErrors(tester, () => hero(emptyDay()));
+    // the most rows a panel shows, what is still running or coming first
+    final rows = StudentHeroToday.rowsOf(full().today, now, max: 3);
+    expect([for (final e in rows) e.id], ['b', 'c', 'd']);
+    expect([for (final e in StudentHeroToday.rowsOf(full().today, now.add(const Duration(hours: 8)))) e.id], ['a', 'b', 'c']);
   });
 
   testWidgets('the running row is drawn tinted with its note; with nothing running the next row has one', (tester) async {

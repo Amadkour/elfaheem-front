@@ -12,6 +12,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 
 import '../admin/admin_common.dart';
 import 'org_common.dart' show dayLabels;
@@ -187,7 +188,7 @@ class ReassignCompareSheet extends StatelessWidget {
           label: Text(p.afterWins ? t('تطبيق النسخة بعد التغيير', 'Apply the after version') : t('تطبيق رغم أنها أسوأ', 'Apply although it ranks worse')),
           style: FilledButton.styleFrom(backgroundColor: p.afterWins ? null : c.warning),
         ),
-        OutlinedButton.icon(onPressed: onKeep, icon: const Icon(Icons.undo_rounded, size: AppIconSize.md), label: Text(t('إبقاء النسخة الحالية', 'Keep the current version'))),
+        OutlinedButton.icon(onPressed: onKeep, icon: const Icon(DirIcons.undo, size: AppIconSize.md), label: Text(t('إبقاء النسخة الحالية', 'Keep the current version'))),
       ]),
     ]);
   }

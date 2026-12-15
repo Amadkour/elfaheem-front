@@ -21,6 +21,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber, appPercent;
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -28,13 +30,16 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult, engineCall;
 import 'sup/sup_home_body.dart' show supMoney;
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_e.dart' show SupConseq, SupConseqBox;
+import 'sup/sup_parts_fin.dart';
 import 'sup/sup_parts_a.dart' show SupFigureGrid;
 import 'sup/sup_parts_d.dart'
     show SupBanner, SupBannerTone, SupConsequence, SupGrid, SupOptionCard, SupPanel, showSupConfirm, supRoleTone, supUnsavedText;
 import 'admin_fees_page.dart' show AdminFeesPage;
+import 'admin_list.dart' show AdminAvatar;
 import 'admin_finance_page.dart' show AdminFinancePage;
 import 'admin_payouts_page.dart' show AdminPayoutsPage;
-import 'admin_common.dart' show asBool, asDouble, asInt, asMap, asMapList, asStr, asStrOrNull, isSuperNow, money, shortDateTime, t;
+import 'admin_common.dart' show asBool, asDouble, asInt, asMap, asMapList, asStr, asStrOrNull, isSuperNow, shortDateTime, t;
 
 // ── shared pure helpers (also used by the feedback / RAG library screens) ───────────────────────────────────────
 
@@ -330,11 +335,11 @@ class RefundExternalRecorded {
   }
 
   String text(String? currency) {
-    final head = t('وُجد استرداد بقيمة ${money(recorded, currency)} تم من لوحة بوابة الدفع مباشرة، وسُجّل الآن. لم يُسترد شيء من طلبك.',
-        'A refund of ${money(recorded, currency)} made in the gateway dashboard was found and recorded. Nothing of your request was refunded.');
+    final head = t('وُجد استرداد بقيمة ${finMoney(recorded, currency)} تم من لوحة بوابة الدفع مباشرة، وسُجّل الآن. لم يُسترد شيء من طلبك.',
+        'A refund of ${finMoney(recorded, currency)} made in the gateway dashboard was found and recorded. Nothing of your request was refunded.');
     if (remaining == null) return '$head ${t('راجع المبلغ المتبقي ثم أعد المحاولة.', 'Check what is left, then try again.')}';
     if (nothingLeft) return '$head ${t('لم يبقَ شيء للاسترداد.', 'Nothing is left to refund.')}';
-    return '$head ${t('المتبقي القابل للاسترداد الآن', 'Left to refund now')}: ${money(remaining!, currency)}. '
+    return '$head ${t('المتبقي القابل للاسترداد الآن', 'Left to refund now')}: ${finMoney(remaining!, currency)}. '
         '${t('راجع المبلغ ثم أعد المحاولة إن لزم.', 'Check the amount, then try again if still needed.')}';
   }
 }
@@ -390,12 +395,28 @@ class LedgerRow {
 }
 
 class LedgerReport {
-  const LedgerReport(this.groupBy, this.rows, this.totals, this.groups, this.unbalanced);
+  const LedgerReport(this.groupBy, this.rows, this.totals, this.groups, this.unbalanced,
+      {this.previous = const {}, this.pending = const [], this.pendingCount});
   final String groupBy;
   final List<LedgerRow> rows;
   final Map<String, Map<String, double>> totals; // currency → metric → amount
   final int groups;
   final int unbalanced;
+
+  /// The month before the filtered range, as [totals] (empty while the server does not send it).
+  final Map<String, Map<String, double>> previous;
+
+  /// Refunds that wait for a person, oldest first (at most five), and how many there are in all (null = not sent).
+  final List<PendingRefund> pending;
+  final int? pendingCount;
+
+  /// "+12%" of [metric] against the month before; null without one.
+  String? delta(String currency, String metric) {
+    final was = previous[currency]?[metric] ?? 0, now = totals[currency]?[metric] ?? 0;
+    if (was <= 0) return null;
+    final p = ((now - was) / was * 100).round();
+    return p == 0 ? null : '${p > 0 ? '+' : '-'}${appPercent(p.abs())}';
+  }
 
   bool get balanced => unbalanced == 0;
 
@@ -412,8 +433,22 @@ class LedgerReport {
         ],
         {for (final e in asMap(j['totals']).entries) e.key: _vals(asMap(e.value))},
         asInt(integrity['groups']),
-        asInt(integrity['unbalanced_groups']));
+        asInt(integrity['unbalanced_groups']),
+        previous: {for (final e in asMap(j['previous_totals']).entries) e.key: _vals(asMap(e.value))},
+        pending: [for (final r in asMapList(j['pending_refunds'])) PendingRefund.fromJson(r)],
+        pendingCount: j['pending_refunds_count'] == null ? null : asInt(j['pending_refunds_count']));
   }
+}
+
+/// One refund the gateway did not finish (GET /admin/finance/ledger-report `pending_refunds`).
+class PendingRefund {
+  const PendingRefund(this.id, this.paymentId, this.amount, this.currency, this.student, this.status);
+  final int id, paymentId;
+  final double amount;
+  final String currency, student, status;
+
+  factory PendingRefund.fromJson(Map<String, dynamic> j) =>
+      PendingRefund(asInt(j['id']), asInt(j['payment_id']), asDouble(j['amount']), asStr(j['currency']), asStr(j['student_name']), asStr(j['status']));
 }
 
 class LedgerQuery {
@@ -482,6 +517,26 @@ class _AdminMoneyPageState extends State<AdminMoneyPage> {
   final _policyKey = GlobalKey<FeePolicyTabState>();
   final _orgsKey = GlobalKey<_OrgFeesTabState>();
   final _ledgerKey = GlobalKey<_LedgerTabState>();
+  LedgerReport? _report;
+
+  /// The design's money screen is the ledger alone; the fee tabs show only when the Fees page opens them.
+  bool get _ledgerOnly => widget.initialTab == 2;
+
+  /// The four hero figures, from the first currency of the report: collected, teachers' net, the platform's
+  /// share, teacher balances not yet paid; the change is against the month before.
+  List<AppHeroStat> _stats() {
+    final r = _report;
+    if (r == null || r.totals.isEmpty) return const [];
+    final e = r.totals.entries.first;
+    final v = e.value;
+    String fig(String m) => finMoney((v[m] ?? 0).round(), e.key);
+    return [
+      AppHeroStat(value: fig('collected'), label: 'a2f_collected'.tr, delta: r.delta(e.key, 'collected')),
+      AppHeroStat(value: fig('teacher_net'), label: 'a2f_net_teachers'.tr),
+      AppHeroStat(value: fig('teacher_balance'), label: 'a2f_unpaid_balances'.tr),
+      AppHeroStat(value: fig('platform'), label: 'a2f_platform_share'.tr, delta: r.delta(e.key, 'platform')),
+    ];
+  }
 
   Future<void> _refresh() async {
     await switch (_tab) {
@@ -500,19 +555,23 @@ class _AdminMoneyPageState extends State<AdminMoneyPage> {
       // the kill switch (a super admin can switch the fee screens off)
       key: const ValueKey('admin.fee_policy'),
       child: SupPage(
-        title: t('الرسوم والتقارير المالية', 'Fees & financial reports'),
+        title: _ledgerOnly ? 'a2_money_kicker'.tr : t('الرسوم والتقارير المالية', 'Fees & financial reports'),
         kicker: 'a2_money_kicker'.tr,
-        headline: 'a2_money_head'.tr,
-        line: 'a2_money_line'.tr,
+        headline: _ledgerOnly ? 'a2f_head'.tr : 'a2_money_head'.tr,
+        line: _ledgerOnly ? 'a2f_line'.tr : 'a2_money_line'.tr,
         onRefresh: _refresh,
+        stats: _ledgerOnly ? _stats() : const [],
         actions: [
-          SupHeroButton(
-            label: t('معالجة استرداد معلّق', 'Resolve a pending refund'),
-            icon: Icons.sync_alt_rounded,
-            onTap: () => showRefundResolveSheet(context),
-          ),
+          if (_ledgerOnly)
+            SupHeroButton(label: 'a2a_led_csv'.tr, icon: Icons.file_download_outlined, onTap: () => _ledgerKey.currentState?._csv())
+          else
+            SupHeroButton(
+              label: t('معالجة استرداد معلّق', 'Resolve a pending refund'),
+              icon: Icons.sync_alt_rounded,
+              onTap: () => showRefundResolveSheet(context),
+            ),
         ],
-        tabs: [for (final x in tabs) supTab(x)],
+        tabs: _ledgerOnly ? null : [for (final x in tabs) supTab(x)],
         tab: _tab,
         onTab: (i) => setState(() => _tab = i),
         body: Column(children: [
@@ -522,7 +581,11 @@ class _AdminMoneyPageState extends State<AdminMoneyPage> {
               child: AppBanner(icon: Icons.lock_outline_rounded, text: t('عرض فقط — تعديل الرسوم للمشرف العام', 'Read-only — only the super admin can change fees')),
             ),
           Expanded(
-            child: SupTabStack(index: _tab, children: [
+            child: _ledgerOnly
+                ? _LedgerTab(key: _ledgerKey, thisMonth: true, onReport: (r) {
+                    if (mounted) setState(() => _report = r);
+                  })
+                : SupTabStack(index: _tab, children: [
               FeePolicyTab(key: _policyKey, superAdmin: sup),
               if (sup) _OrgFeesTab(key: _orgsKey, superAdmin: sup) else AppEmpty(icon: Icons.lock_outline_rounded, title: t('رسوم المؤسسات للمشرف العام فقط', 'Organization fees are for the super admin only')),
               _LedgerTab(key: _ledgerKey),
@@ -583,10 +646,10 @@ class FeePolicyTabState extends State<FeePolicyTab> {
     final lines = <String>[
       if (old == null || old.feeBearer != d.bearer || (d.bearer == 'split' && numText(old.studentShare * 100) != numText(parseNum(d.share))))
         d.bearer == 'split'
-            ? 'a2i_pol_split_line'.tr.replaceAll('{s}', numText(parseNum(d.share))).replaceAll('{t}', numText(100 - (parseNum(d.share) ?? 0)))
-            : '${t('متحمل الرسوم', 'Fee bearer')}: ${old == null ? '—' : feeBearerText(old.feeBearer)} \u2192 ${feeBearerText(d.bearer)}',
+            ? 'a2i_pol_split_line'.tr.replaceAll('{s}', appNumber(parseNum(d.share) ?? 0)).replaceAll('{t}', appNumber(100 - (parseNum(d.share) ?? 0)))
+            : '${t('متحمل الرسوم', 'Fee bearer')}: ${feeBearerText(d.bearer)}${old == null ? '' : t(' بدلًا من ', ' instead of ') + feeBearerText(old.feeBearer)}',
       if (old == null || old.vatOn != d.vatOn)
-        '${t('أساس الضريبة', 'VAT base')}: ${old == null ? '—' : vatBaseText(old.vatOn)} \u2192 ${vatBaseText(d.vatOn)}',
+        '${t('أساس الضريبة', 'VAT base')}: ${vatBaseText(d.vatOn)}${old == null ? '' : t(' بدلًا من ', ' instead of ') + vatBaseText(old.vatOn)}',
     ];
     final ok = await showSupConfirm(
       context,
@@ -647,22 +710,10 @@ class FeePolicyTabState extends State<FeePolicyTab> {
         onDirty: widget.onDirty,
         onDraft: widget.aside == null ? null : (d) => setState(() => _draft = d));
     final aside = widget.aside?.call(_draft);
-    return LayoutBuilder(builder: (context, box) {
-      final wide = aside != null && box.maxWidth >= AppWidth.reading.max;
-      return ListView(padding: pad, children: [
-        if (wide)
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: form),
-            AppSpace.gapMd,
-            SizedBox(width: AppWidth.control, child: aside),
-          ])
-        else ...[
-          form,
-          if (aside != null) ...[AppSpace.gapMd, aside],
-        ],
-        ...widget.footer,
-      ]);
-    });
+    return ListView(padding: pad, children: [
+      if (aside == null) form else FinSide(main: form, side: aside),
+      ...widget.footer,
+    ]);
   }
 }
 
@@ -785,15 +836,28 @@ class _FeePolicyFormState extends State<FeePolicyForm> {
               ),
           ]),
           if (_d.bearer == 'split')
-            AppCard(
+            Container(
               padding: const EdgeInsets.all(AppSpace.md),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.tile),
+                border: Border.all(color: c.kit.line, width: AppBorder.hairline),
+              ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
                 Row(children: [
                   Expanded(child: Text('a2i_pol_share'.tr, style: AppType.bodyStrong(context))),
-                  Text('${numText(share)}%', textDirection: TextDirection.ltr, style: AppType.bodyStrong(context).copyWith(color: tone.ink)),
+                  Text(finPct(share), style: AppType.bodyStrong(context).copyWith(color: tone.ink)),
                 ]),
                 SliderTheme(
-                  data: SliderTheme.of(context).copyWith(activeTrackColor: tone.color, thumbColor: c.cardBg, inactiveTrackColor: c.kit.track),
+                  data: SliderTheme.of(context).copyWith(
+                    activeTrackColor: tone.color,
+                    thumbColor: tone.color,
+                    inactiveTrackColor: c.kit.track,
+                    trackHeight: AppSpace.xs,
+                    trackShape: const _EdgeTrack(),
+                    activeTickMarkColor: tone.color.withValues(alpha: 0),
+                    inactiveTickMarkColor: tone.color.withValues(alpha: 0),
+                    thumbShape: _RingThumb(c.cardBg),
+                  ),
                   child: Slider(
                     value: share,
                     max: 100,
@@ -804,8 +868,8 @@ class _FeePolicyFormState extends State<FeePolicyForm> {
                   ),
                 ),
                 Row(children: [
-                  Expanded(child: Text('a2i_pol_student_pct'.tr.replaceAll('{n}', numText(share)), style: AppType.meta(context))),
-                  Flexible(child: Text('a2i_pol_teacher_pct'.tr.replaceAll('{n}', numText(100 - share)), style: AppType.meta(context))),
+                  Expanded(child: Text('a2i_pol_student_pct'.tr.replaceAll('{n}', appNumber(share)), style: AppType.meta(context))),
+                  Flexible(child: Text('a2i_pol_teacher_pct'.tr.replaceAll('{n}', appNumber(100 - share)), style: AppType.meta(context))),
                 ]),
               ]),
             ),
@@ -897,7 +961,6 @@ class _OrgFeesTabState extends State<_OrgFeesTab> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
@@ -918,15 +981,12 @@ class _OrgFeesTabState extends State<_OrgFeesTab> {
                     separatorBuilder: (_, _) => const SizedBox(height: AppSpace.xs),
                     itemBuilder: (_, i) {
                       final o = _orgs[i];
-                      return AppCard(
-                        padding: EdgeInsets.zero,
-                        child: ListTile(
-                          leading: Icon(Icons.apartment_rounded, color: c.primary),
-                          title: Text(_name(o), maxLines: 2, overflow: TextOverflow.ellipsis),
-                          subtitle: Text('#${o['id']}'),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () => showAppSheet(context, (_) => OrgFeeSheet(orgId: asInt(o['id']), orgName: _name(o), superAdmin: widget.superAdmin)),
-                        ),
+                      return AppTile(
+                        icon: Icons.apartment_rounded,
+                        title: _name(o),
+                        subtitle: '#${o['id']}',
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => showAppSheet(context, (_) => OrgFeeSheet(orgId: asInt(o['id']), orgName: _name(o), superAdmin: widget.superAdmin)),
                       );
                     },
                   ),
@@ -1102,13 +1162,23 @@ class _OrgFeeFormState extends State<OrgFeeForm> {
 /// when the sheet was swiped away after the server recorded a gateway-dashboard refund (409 `refund_external_recorded`).
 /// [refundable] is the server's `refundable_amount` when it sends one; otherwise `amount − refunded`.
 Future<bool> showRefundSheet(BuildContext context,
-    {required int paymentId, double? amount, double refunded = 0, double? refundable, String? currency, bool? superAdmin, MoneyP8Api? api}) async {
+    {required int paymentId,
+    double? amount,
+    double refunded = 0,
+    double? refundable,
+    String? currency,
+    String? payer,
+    String? method,
+    bool? superAdmin,
+    MoneyP8Api? api}) async {
   final sup = superAdmin ?? isSuperNow(context);
   var changed = false;
-  final r = await showAppSheet<bool>(
+  final r = await showFinSheet<bool>(
       context,
       (_) => RefundSheet(
           paymentId: paymentId,
+          payer: payer,
+          method: method,
           remaining: refundable ?? (amount == null ? null : math.max(0, amount - refunded)),
           refunded: refunded,
           currency: currency,
@@ -1120,8 +1190,11 @@ Future<bool> showRefundSheet(BuildContext context,
 
 class RefundSheet extends StatefulWidget {
   const RefundSheet(
-      {super.key, required this.paymentId, this.remaining, this.refunded = 0, this.currency, required this.superAdmin, this.api, this.onChanged});
+      {super.key, required this.paymentId, this.remaining, this.refunded = 0, this.currency, this.payer, this.method, required this.superAdmin, this.api, this.onChanged});
   final int paymentId;
+
+  /// Who paid and how, for the summary card.
+  final String? payer, method;
   final double? remaining;
 
   /// already refunded (succeeded refunds, partial included)
@@ -1146,6 +1219,7 @@ class _RefundSheetState extends State<RefundSheet> {
   bool _renewKey = false;
   final _amount = TextEditingController(), _reason = TextEditingController();
   bool _busy = false;
+  String? _why; // the ready reason
   String? _err;
   RefundExternalRecorded? _external;
   RefundOutcome? _out;
@@ -1160,7 +1234,7 @@ class _RefundSheetState extends State<RefundSheet> {
   Future<void> _submit() async {
     _d
       ..amount = _amount.text
-      ..reason = _reason.text;
+      ..reason = [?_why, if (_reason.text.trim().isNotEmpty) _reason.text.trim()].join(t('، ', ', '));
     final sig = '${_d.amount.trim()}|${_d.manual}|${_d.force}';
     if (_renewKey || (_sentSig != null && _sentSig != sig)) {   // another refund than the one the key was used for
       _d = RefundDraft(amount: _d.amount, reason: _d.reason, manual: _d.manual, force: _d.force, remaining: _remaining);
@@ -1173,7 +1247,7 @@ class _RefundSheetState extends State<RefundSheet> {
       return;
     }
     final cur = widget.currency;
-    final what = _d.amount.trim().isEmpty ? t('المبلغ المتبقي كله', 'everything that is left') : money(parseNum(_d.amount)!, cur);
+    final what = _d.amount.trim().isEmpty ? t('المبلغ المتبقي كله', 'everything that is left') : finMoney(parseNum(_d.amount)!, cur);
     if (!await appConfirm(context, message: t('استرداد $what؟', 'Refund $what?'), danger: true)) return;
     setState(() {
       _busy = true;
@@ -1228,127 +1302,146 @@ class _RefundSheetState extends State<RefundSheet> {
     final typed = parseNum(_amount.text);
     final sum = typed ?? _remaining;
     final noneLeft = _remaining != null && _remaining! <= 0.0001;
-    Widget body(List<Widget> children) => Flexible(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, AppSpace.lg),
-            children: children,
-          ),
-        );
-    Widget footer(List<Widget> buttons) => DecoratedBox(
-          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.md),
-            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: buttons),
-          ),
-        );
     final err = _err == null
         ? null
-        : Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _err!));
+        : Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _err!));
+    final title = t('استرداد مبلغ', 'Refund an amount');
+    final line = t('النتيجة: تم الاسترداد، أو قيد التأكيد، أو فشل مع السبب', 'The result: refunded, waiting for confirmation, or failed with the reason');
+    Widget column(List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children);
     if (o != null) {
-      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppSheetHeader(t('استرداد مبلغ', 'Refund an amount'), subtitle: t('النتيجة: تم الاسترداد، أو قيد التأكيد، أو فشل مع السبب', 'The result: refunded, waiting for confirmation, or failed with the reason')),
-        body([
+      return FinSheet(
+        title: title,
+        subtitle: line,
+        body: column([
           AppBanner(
               icon: o.pending ? Icons.hourglass_top_rounded : (o.status == 'failed' ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded),
               color: o.pending ? c.warning : (o.status == 'failed' ? c.danger : c.success),
-              text: '${refundStatusText(o.status)} — ${money(o.amount, o.currency)}'
-                  '${o.pending && o.outcomeUnknown ? '\n${t('لم تؤكد البوابة النتيجة بعد، وستُسوّى تلقائياً. يمكنك التسوية الآن.', 'The gateway has not confirmed yet; it is reconciled automatically. You can reconcile now.')}' : ''}'),
+              text: '${refundStatusText(o.status)}: ${finMoney(o.amount, o.currency)}'
+                  '${o.pending && o.outcomeUnknown ? '\n${t('لم تؤكد البوابة النتيجة بعد، وستُسوّى تلقائيًا. يمكنك التسوية الآن.', 'The gateway has not confirmed yet; it is reconciled automatically. You can reconcile now.')}' : ''}'),
           ?err,
         ]),
-        footer([
+        actions: [
           if (o.pending)
             AppButton.primary(label: t('تسوية مع البوابة', 'Reconcile with the gateway'), icon: Icons.sync_rounded, busy: _busy, onPressed: _busy ? null : _reconcile),
           AppButton.secondary(label: t('تم', 'Done'), onPressed: () => Navigator.pop(context, true)),
-        ]),
-      ]);
+        ],
+      );
     }
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppSheetHeader(t('استرداد مبلغ', 'Refund an amount'), subtitle: t('النتيجة: تم الاسترداد، أو قيد التأكيد، أو فشل مع السبب', 'The result: refunded, waiting for confirmation, or failed with the reason')),
-      body([
+    final full = typed == null || (_remaining != null && typed >= _remaining! - .0001);
+    final reasons = [
+      t('طلب الطالب خلال المهلة', 'The student asked within the allowed time'),
+      t('دفعة مكررة', 'Paid twice'),
+      t('الدورة أُلغيت أو تأجلت', 'The course was cancelled or postponed'),
+      t('اشترك في الدورة بالخطأ', 'Enrolled in the wrong course'),
+    ];
+    return FinSheet(
+      title: title,
+      subtitle: line,
+      body: column([
         if (_external != null)
           Padding(
               padding: const EdgeInsets.only(bottom: AppSpace.sm),
               child: AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: _external!.text(cur))),
-        // the payment and what is left to refund (the reference's summary card)
-        Container(
-          padding: const EdgeInsets.all(AppSpace.md),
-          decoration: BoxDecoration(
-            color: c.kit.accent(AppAccent.sky).tint.withValues(alpha: .45),
-            borderRadius: BorderRadius.circular(AppRadius.cardWide),
-            border: Border.all(color: c.divider, width: AppBorder.hairline),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // the payment and what is left to refund
+        FinTint(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(
                 [
                   '${t('عملية', 'Payment')} #${widget.paymentId}',
-                  if (_refunded > 0.0001) '${t('مسترد سابقاً', 'Already refunded')}: ${money(_refunded, cur)}',
-                ].join('، '),
+                  if ((widget.payer ?? '').isNotEmpty) widget.payer!,
+                  if ((widget.method ?? '').isNotEmpty) widget.method!,
+                  if (_refunded > 0.0001) '${t('مسترد سابقًا', 'Already refunded')}: ${finMoney(_refunded, cur)}',
+                ].join(t('، ', ', ')),
                 style: AppType.meta(context)),
             if (_remaining != null) ...[
               const SizedBox(height: AppSpace.xxs),
-              Text('${t('المتبقي القابل للاسترداد الحين', 'Left to refund')}: ${money(_remaining!, cur)}',
+              Text('${t('المتبقي القابل للاسترداد الآن', 'Left to refund')}: ${finMoney(_remaining!, cur)}',
                   style: AppType.section(context).copyWith(color: c.textDark)),
             ],
           ]),
         ),
         AppSpace.gapMd,
-        AppNumberField(
-            controller: _amount,
-            label: t('المبلغ (فارغ = كل المتبقي)', 'Amount (empty = everything left)'),
-            min: 0,
-            decimals: 2,
-            helper: _remaining == null ? null : t('لا يتعدى المتبقي', 'Not more than what is left'),
-            onChanged: (_) => setState(() {})),
-        AppSpace.gapSm,
-        AppField(controller: _reason, label: t('السبب', 'Reason'), maxLines: 2),
+        FinPair(
+          AppNumberField(
+              controller: _amount,
+              label: t('المبلغ', 'Amount'),
+              hint: _remaining == null ? t('كل المتبقي', 'Everything left') : finMoney(_remaining!, cur),
+              min: 0,
+              decimals: 2,
+              helper: _remaining == null ? t('اتركه فارغًا لاسترداد كل المتبقي', 'Leave it empty to refund everything left') : t('لا يتعدى المتبقي', 'Not more than what is left'),
+              onChanged: (_) => setState(() {})),
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            AppFieldLabel(t('السبب', 'Reason')),
+            AppDropdown<String>(
+              value: _why,
+              hint: Text(t('اختر السبب', 'Choose the reason'), maxLines: 1, overflow: TextOverflow.ellipsis),
+              items: [for (final r in reasons) DropdownMenuItem(value: r, child: Text(r, maxLines: 1, overflow: TextOverflow.ellipsis))],
+              onChanged: (v) => setState(() => _why = v),
+            ),
+          ]),
+        ),
+        AppSpace.gapMd,
+        AppField(controller: _reason, label: t('ملاحظة داخلية', 'Internal note'), maxLines: 3),
         if (widget.superAdmin)
           Container(
-            margin: const EdgeInsets.only(top: AppSpace.sm),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+            margin: const EdgeInsets.only(top: AppSpace.md),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.cardWide),
-              border: Border.all(color: c.divider, width: AppBorder.hairline),
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: c.kit.line, width: AppBorder.hairline),
             ),
             child: Column(children: [
-              AppSwitchTile(
+              FinSwitchRow(
                   title: t('استرداد يدوي', 'Manual refund'),
-                  subtitle: t('تسجيل استرداد تم خارج النظام دون استدعاء البوابة', 'Record a refund made by hand — the gateway is not called'),
+                  subtitle: t('إذا لم تدعم البوابة الاسترداد التلقائي، سجّل أنك أعدت المبلغ بنفسك', "When the gateway can't refund by itself, record that you returned the money yourself"),
                   value: _d.manual,
                   onChanged: (v) => setState(() {
                         _d.manual = v;
                         if (!v) _d.force = false;
                       })),
-              if (_d.manual) ...[
-                Divider(height: AppBorder.hairline, color: c.divider),
-                AppSwitchTile(
-                    title: t('إجبار', 'Force'),
-                    subtitle: t('لبوابة تسترد آلياً — يتطلب كتابة السبب', 'For a gateway that refunds by API — needs a reason'),
-                    value: _d.force,
-                    onChanged: (v) => setState(() => _d.force = v)),
-              ],
+              FinSwitchRow(
+                  last: true,
+                  title: t('إجبار الاسترداد', 'Force the refund'),
+                  subtitle: t('تسجيل يدوي لبوابة تسترد آليًا، ويتطلب ذكر السبب', 'A manual record for a gateway that refunds by itself; needs a reason'),
+                  value: _d.force,
+                  onChanged: (v) => setState(() {
+                        _d.force = v;
+                        if (v) _d.manual = true; // forcing is always a manual refund
+                      })),
             ]),
           ),
+        AppSpace.gapMd,
+        // what the server does with it (refund_service.py)
+        SupConseqBox(items: [
+          _d.manual
+              ? SupConseq(t('لا يخرج مبلغ من البوابة: تعيده أنت إلى الطالب', 'Nothing leaves the gateway: you return the money to the student'))
+              : SupConseq(t('يعود المبلغ إلى وسيلة الدفع نفسها خلال أيام عمل', 'The money goes back to the same payment method within working days'), tone: AppTone.success),
+          if (full)
+            SupConseq(t('يتوقف وصول الطالب إلى الدورة فورًا', "The student's access to the course stops right away"))
+          else
+            SupConseq(t('يبقى الطالب في الدورة، لأن الاسترداد جزئي', 'The student stays in the course: the refund is partial'), tone: AppTone.success),
+          SupConseq(t('يُخصم نصيب المعلّم من رصيده', "The teacher's share is taken from their balance")),
+        ]),
         ?err,
       ]),
-      footer([
+      actions: [
         AppButton.danger(
             key: const ValueKey('refund.submit'),
-            label: sum == null ? t('استرداد', 'Refund') : '${t('استرداد', 'Refund')} ${money(sum, cur)}',
-            icon: Icons.undo_rounded,
+            label: sum == null ? t('استرداد', 'Refund') : '${t('استرداد', 'Refund')} ${finMoney(sum, cur)}',
+            icon: DirIcons.undo,
             busy: _busy,
             onPressed: _busy || noneLeft ? null : _submit),
         AppButton.secondary(
             label: _external != null ? t('إغلاق', 'Close') : 'cancel'.tr,
             onPressed: () => Navigator.pop(context, _external != null ? true : null)),
-      ]),
-    ]);
+      ],
+    );
   }
 }
 
 /// Resolves a pending refund by its id (reconcile with the gateway, or record how it ended).
 Future<void> showRefundResolveSheet(BuildContext context, {MoneyP8Api? api}) =>
-    showAppSheet<void>(context, (_) => RefundResolveSheet(api: api));
+    showFinSheet<void>(context, (_) => RefundResolveSheet(api: api));
 
 class RefundResolveSheet extends StatefulWidget {
   const RefundResolveSheet({super.key, this.api, this.initialRefundId});
@@ -1403,24 +1496,30 @@ class _RefundResolveSheetState extends State<RefundResolveSheet> {
       'succeeded': t('تسجيل أنه تم', 'Mark as succeeded'),
       'failed': t('تسجيل أنه فشل', 'Mark as failed'),
     };
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.md),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppSheetHeader(t('معالجة استرداد معلّق', 'Resolve a pending refund')),
+    return FinSheet(
+      title: t('معالجة استرداد معلّق', 'Resolve a pending refund'),
+      subtitle: t('لاسترداد لم تؤكد البوابة نتيجته بعد', 'For a refund the gateway has not confirmed yet'),
+      body: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AppField(controller: _id, label: t('رقم الاسترداد', 'Refund number'), keyboard: TextInputType.number),
+        AppSpace.gapMd,
+        AppFieldLabel(t('الإجراء', 'Action')),
         AppDropdown<String>(
           value: _action,
-          decoration: InputDecoration(labelText: t('الإجراء', 'Action')),
           items: [for (final e in actions.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
           onChanged: (v) => setState(() => _action = v ?? 'reconcile'),
         ),
-        const SizedBox(height: AppSpace.sm),
+        AppSpace.gapMd,
         AppField(controller: _reason, label: t('السبب', 'Reason') + (_action == 'reconcile' ? '' : ' *'), maxLines: 2),
-        if (_out != null) AppBanner(icon: Icons.check_circle_outline_rounded, color: c.success, text: '#${_out!.id}: ${refundStatusText(_out!.status)} — ${money(_out!.amount, _out!.currency)}'),
-        if (_err != null) AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _err!),
-        const SizedBox(height: AppSpace.sm),
-        AppPrimaryButton(label: t('تنفيذ', 'Apply'), icon: Icons.done_all_rounded, busy: _busy, onPressed: _busy ? null : _submit),
+        if (_out != null) ...[
+          AppSpace.gapSm,
+          AppBanner(icon: Icons.check_circle_outline_rounded, color: c.success, text: '#${_out!.id}: ${refundStatusText(_out!.status)}، ${finMoney(_out!.amount, _out!.currency)}'),
+        ],
+        if (_err != null) ...[AppSpace.gapSm, AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _err!)],
       ]),
+      actions: [
+        AppButton.primary(label: t('تنفيذ', 'Apply'), icon: Icons.done_all_rounded, busy: _busy, onPressed: _busy ? null : _submit),
+        AppButton.secondary(label: 'close'.tr, onPressed: () => Navigator.maybePop(context)),
+      ],
     );
   }
 }
@@ -1428,7 +1527,13 @@ class _RefundResolveSheetState extends State<RefundResolveSheet> {
 // ── ledger ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 class _LedgerTab extends StatefulWidget {
-  const _LedgerTab({super.key});
+  const _LedgerTab({super.key, this.onReport, this.thisMonth = false});
+
+  /// Opens on the running month (the money page) instead of every date.
+  final bool thisMonth;
+
+  /// Told each time a report loads (the page draws its hero figures from it).
+  final ValueChanged<LedgerReport>? onReport;
   @override
   State<_LedgerTab> createState() => _LedgerTabState();
 }
@@ -1444,23 +1549,17 @@ class _LedgerTabState extends State<_LedgerTab> {
   @override
   void initState() {
     super.initState();
+    if (widget.thisMonth) {
+      final now = AppTime.toZone(AppTime.now());
+      _q = LedgerQuery(from: DateTime(now.year, now.month), to: DateTime(now.year, now.month, now.day));
+    }
     _run();
   }
 
-  Timer? _curTimer;
-
   @override
   void dispose() {
-    _curTimer?.cancel();
     _cur.dispose();
     super.dispose();
-  }
-
-  /// A complete code (three letters) or an emptied field applies after a short pause; Enter applies at once.
-  void _currencyChanged(String v) {
-    _curTimer?.cancel();
-    final s = v.trim();
-    if (s.isEmpty || s.length == 3) _curTimer = Timer(const Duration(milliseconds: 400), _run);
   }
 
   LedgerQuery _query({String? groupBy, DateTime? from, DateTime? to, bool clearFrom = false, bool clearTo = false}) => LedgerQuery(
@@ -1486,6 +1585,7 @@ class _LedgerTabState extends State<_LedgerTab> {
       _loading = false;
       if (r.ok) {
         _report = LedgerReport.fromJson(r.map);
+        widget.onReport?.call(_report!);
       } else {
         _error = r.unavailable ? t('التقرير غير متاح على هذا الخادم بعد', 'The report is not available on this server yet') : feeCodeText(r.code, r.message);
       }
@@ -1493,6 +1593,7 @@ class _LedgerTabState extends State<_LedgerTab> {
   }
 
   Future<void> _csv() async {
+    if (_saving) return;
     setState(() => _saving = true);
     try {
       final bytes = await _api.ledgerCsv(_q);
@@ -1508,7 +1609,8 @@ class _LedgerTabState extends State<_LedgerTab> {
   String get _rangeText {
     final f = _q.from, to = _q.to;
     if (f == null && to == null) return 'a2a_led_all_dates'.tr;
-    return '${f == null ? '…' : AppTime.date(f.toUtc())} – ${to == null ? '…' : AppTime.date(to.toUtc())}';
+    String d(DateTime x) => finDay('${LedgerQuery._d(x)}T12:00:00');
+    return '${f == null ? '…' : d(f)} – ${to == null ? '…' : d(to)}';
   }
 
   /// "From" then "To", one picker after the other (the reference's date chip).
@@ -1521,6 +1623,26 @@ class _LedgerTabState extends State<_LedgerTab> {
         context: context, initialDate: _q.to ?? now, firstDate: from, lastDate: DateTime(now.year + 1), helpText: t('إلى', 'To'));
     if (!mounted) return;
     setState(() => _q = _query(from: from, to: to, clearTo: to == null));
+    _run();
+  }
+
+  /// The currency filter: a chip, and a small dialog with the three-letter code (empty = every currency).
+  Future<void> _pickCurrency() async {
+    final ctl = TextEditingController(text: _cur.text);
+    final ok = await showAppDialog<bool>(
+      context,
+      title: t('العملة', 'Currency'),
+      icon: Icons.payments_outlined,
+      body: AppField(controller: ctl, label: t('العملة (اختياري)', 'Currency (optional)'), ltr: true),
+      actions: [
+        Builder(builder: (ctx) => TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('إلغاء', 'Cancel')))),
+        Builder(builder: (ctx) => FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('تطبيق', 'Apply')))),
+      ],
+    );
+    final v = ctl.text;
+    ctl.dispose();
+    if (ok != true || !mounted) return;
+    setState(() => _cur.text = v.trim());
     _run();
   }
 
@@ -1551,27 +1673,19 @@ class _LedgerTabState extends State<_LedgerTab> {
               _run();
             },
             child: Text(t('مسح التواريخ', 'Clear dates'))),
-      SizedBox(
-        width: AppWidth.chip,
-        child: AppField(
-            controller: _cur,
-            label: t('العملة (اختياري)', 'Currency (optional)'),
-            ltr: true,
-            onChanged: _currencyChanged,
-            onSubmitted: (_) {
-              _curTimer?.cancel();
-              _run();
-            }),
+      ActionChip(
+        avatar: const Icon(Icons.payments_outlined, size: AppIconSize.sm),
+        label: Text(_cur.text.trim().isEmpty ? 'a2f_all_currencies'.tr : finCurrency(_cur.text)),
+        onPressed: _pickCurrency,
       ),
     ]);
     final ledger = AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text(t('دفتر الأستاذ', 'Ledger'), style: AppType.section(context))),
-          TextButton.icon(
-            onPressed: _saving ? null : _csv,
-            icon: const Icon(Icons.download_rounded, size: AppIconSize.sm),
-            label: Text('a2a_led_csv'.tr),
+          Expanded(child: Text('a2f_teacher_ledger'.tr, style: AppType.section(context))),
+          TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminPayoutsPage())),
+            child: Text('a2f_all_teachers'.tr),
           ),
         ]),
         AppSpace.gapSm,
@@ -1585,7 +1699,13 @@ class _LedgerTabState extends State<_LedgerTab> {
     return ListView(padding: SupPage.bodyPadding(context), children: [
       if (!_loading && r != null)
         for (final e in r.totals.entries) ...[LedgerGaugeCard(currency: e.key, totals: e.value), AppSpace.gapMd],
-      _LedgerPair(ledger: ledger, side: const LedgerLinksCard()),
+      _LedgerPair(ledger: ledger, side: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (r?.pendingCount != null && r!.pendingCount! > 0) ...[
+          PendingRefundsCard(refunds: r.pending, count: r.pendingCount!, onResolved: _run),
+          AppSpace.gapMd,
+        ],
+        LedgerLinksCard(note: (r?.pendingCount ?? 0) == 0),
+      ])),
     ]);
   }
 }
@@ -1632,7 +1752,7 @@ class LedgerGaugeCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: Text('a2a_led_where'.tr, style: AppType.section(context))),
-          AppStatusBadge(label: '$currency ${fig(totals['collected'] ?? 0)}', tone: AppTone.gold),
+          AppStatusBadge(label: finMoney((totals['collected'] ?? 0).round(), currency), tone: AppTone.warning),
         ]),
         AppSpace.gapMd,
         Semantics(
@@ -1679,9 +1799,69 @@ class LedgerGaugeCard extends StatelessWidget {
   }
 }
 
+/// The refunds that wait for a person: who and which payment, the amount, a tap opens the resolve sheet on it.
+class PendingRefundsCard extends StatelessWidget {
+  const PendingRefundsCard({super.key, required this.refunds, required this.count, this.onResolved});
+  final List<PendingRefund> refunds;
+  final int count;
+  final VoidCallback? onResolved;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text(t('استردادات تنتظر المعالجة', 'Refunds waiting to be handled'), style: AppType.section(context))),
+          AppStatusBadge(label: appNumber(count), tone: AppTone.danger, dense: true),
+        ]),
+        for (final r in refunds)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: Material(
+              color: c.kit.well,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.tile),
+                side: BorderSide(color: c.kit.line, width: AppBorder.hairline),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: ValueKey('pending_refund.${r.id}'),
+                onTap: () async {
+                  await showFinSheet<void>(context, (_) => RefundResolveSheet(initialRefundId: r.id));
+                  onResolved?.call();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm - AppSpace.hair),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(r.student.isEmpty ? '—' : r.student,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                        Text('${t('الدفعة', 'Payment')} #${appNumber(r.paymentId).replaceAll(RegExp('[٬,]'), '')}',
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                      ]),
+                    ),
+                    AppSpace.gapXs,
+                    Flexible(child: FinAmount(r.amount, r.currency)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        AppSpace.gapSm,
+        Text('a2a_led_refund_note'.tr, style: AppType.meta(context)),
+      ]),
+    );
+  }
+}
+
 /// Quick links beside the ledger: resolve a pending refund, the fees, teacher payouts, transfers and payments.
 class LedgerLinksCard extends StatelessWidget {
-  const LedgerLinksCard({super.key});
+  const LedgerLinksCard({super.key, this.note = true});
+
+  /// The line about manual refunds (the pending refunds card above already says it).
+  final bool note;
 
   @override
   Widget build(BuildContext context) {
@@ -1720,8 +1900,7 @@ class LedgerLinksCard extends StatelessWidget {
         tile(Icons.percent_rounded, 'a2a_led_fees'.tr, () => push(const AdminFeesPage(initialTab: 1))),
         tile(Icons.send_rounded, 'a2a_led_payouts'.tr, () => push(const AdminPayoutsPage())),
         tile(Icons.receipt_long_rounded, 'a2a_led_payments'.tr, () => push(const AdminFinancePage())),
-        AppSpace.gapSm,
-        Text('a2a_led_refund_note'.tr, style: AppType.meta(context)),
+        if (note) ...[AppSpace.gapSm, Text('a2a_led_refund_note'.tr, style: AppType.meta(context))],
       ]),
     );
   }
@@ -1750,8 +1929,8 @@ class LedgerReportView extends StatelessWidget {
         Expanded(
           child: Text(
               report.balanced
-                  ? t('الدفتر متوازن (${report.groups} عملية)', 'The ledger balances (${report.groups} transactions)')
-                  : t('${report.unbalanced} عملية غير متوازنة — راجع المحاسبة', '${report.unbalanced} unbalanced transactions — review the books'),
+                  ? t('الدفتر متوازن (${appNumber(report.groups)} عملية)', 'The ledger balances (${appNumber(report.groups)} transactions)')
+                  : t('${appNumber(report.unbalanced)} عملية غير متوازنة — راجع المحاسبة', '${report.unbalanced} unbalanced transactions — review the books'),
               style: AppType.meta(context).copyWith(color: report.balanced ? null : c.danger)),
         ),
       ]),
@@ -1763,7 +1942,7 @@ class LedgerReportView extends StatelessWidget {
         );
     Widget who(LedgerRow r) => Row(children: [
           if (report.groupBy != 'month') ...[
-            AppAvatar(name: r.label, size: AppSpace.xl),
+            AdminAvatar(name: finBareName(r.label), size: AppDashSize.glyph - AppSpace.xxs),
             AppSpace.gapXs,
           ],
           Flexible(
@@ -1782,11 +1961,12 @@ class LedgerReportView extends StatelessWidget {
               border: Border.all(color: c.divider, width: AppBorder.hairline),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [Expanded(child: who(r)), AppSpace.gapXs, Text(r.currency, style: AppType.meta(context))]),
+              Row(children: [Expanded(child: who(r)), AppSpace.gapXs, Text(finCurrency(r.currency), style: AppType.meta(context))]),
               AppSpace.gapXs,
-              for (final m in cols)
+              for (final m in cols) ...[
+                const FinDashLine(),
                 Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.xxs),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
                   child: Row(children: [
                     Expanded(child: Text(ledgerMetricText(m), style: AppType.meta(context))),
                     if (m == 'teacher_balance')
@@ -1795,6 +1975,7 @@ class LedgerReportView extends StatelessWidget {
                       Text(fmt(r.values[m] ?? 0), style: AppType.bodyStrong(context), textDirection: TextDirection.ltr),
                   ]),
                 ),
+              ],
             ]),
           ),
       ]);
@@ -1818,8 +1999,18 @@ class LedgerReportView extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xs, horizontal: AppSpace.xxs),
         child: Row(children: [
-          Expanded(flex: 20, child: Text(ledgerGroupText(report.groupBy), style: head)),
-          for (final m in cols) Expanded(flex: 10, child: Text(ledgerMetricText(m), maxLines: 2, style: head)),
+          Expanded(flex: 25, child: Text(ledgerGroupText(report.groupBy), style: head)),
+          for (final m in cols)
+            Expanded(
+                flex: 10,
+                child: Text(
+                    switch (m) {
+                      'paid_out' when report.groupBy == 'teacher' => t('المدفوع له', 'Paid out'),
+                      'teacher_balance' when report.groupBy == 'teacher' => t('رصيده', 'Balance'),
+                      _ => ledgerMetricText(m),
+                    },
+                    maxLines: 2,
+                    style: head)),
         ]),
       ),
       for (final r in report.rows)
@@ -1828,7 +2019,7 @@ class LedgerReportView extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.xxs),
             child: Row(children: [
-              Expanded(flex: 20, child: who(r)),
+              Expanded(flex: 25, child: who(r)),
               for (final m in cols) cell(m, r),
             ]),
           ),
@@ -1839,3 +2030,41 @@ class LedgerReportView extends StatelessWidget {
 
 /// Used by tests and callers that show when something happened.
 String p8When(String? iso) => shortDateTime(asStrOrNull(iso));
+
+/// The share slider's track from edge to edge.
+class _EdgeTrack extends RoundedRectSliderTrackShape {
+  const _EdgeTrack();
+
+  @override
+  Rect getPreferredRect({required RenderBox parentBox, Offset offset = Offset.zero, required SliderThemeData sliderTheme, bool isEnabled = false, bool isDiscrete = false}) {
+    final h = sliderTheme.trackHeight ?? AppSpace.xs;
+    return Rect.fromLTWH(offset.dx, offset.dy + (parentBox.size.height - h) / 2, parentBox.size.width, h);
+  }
+}
+
+/// The share slider's thumb: a ring in the role's colour around the card's surface.
+class _RingThumb extends SliderComponentShape {
+  const _RingThumb(this.inner);
+  final Color inner;
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size.fromRadius(AppSpace.sm - AppSpace.hair);
+
+  @override
+  void paint(PaintingContext context, Offset center,
+      {required Animation<double> activationAnimation,
+      required Animation<double> enableAnimation,
+      required bool isDiscrete,
+      required TextPainter labelPainter,
+      required RenderBox parentBox,
+      required SliderThemeData sliderTheme,
+      required TextDirection textDirection,
+      required double value,
+      required double textScaleFactor,
+      required Size sizeWithOverflow}) {
+    const r = AppSpace.sm - AppSpace.hair;
+    context.canvas
+      ..drawCircle(center, r, Paint()..color = sliderTheme.thumbColor ?? inner)
+      ..drawCircle(center, r - AppBorder.focus - AppSpace.hair / 2, Paint()..color = inner);
+  }
+}

@@ -80,6 +80,7 @@ class GradeResultsSample extends StatelessWidget {
             content: ResultBoardView(
               board: b,
               wide: box.maxWidth >= Breakpoints.desktop,
+              appeals: 2,
               callbacks: ResultBoardCallbacks(onExport: () {}, onStudio: () {}, onImport: () {}, onScans: () {}, onAnswers: () {}, onPublish: () {}, onDataLab: () {}, onAttempts: () {}, onAllQuestions: () {}),
             ),
           );
@@ -106,11 +107,11 @@ ReviewQueue reviewSample() {
   final q7 = _x('س٧: اشرح متى تكون الدالة الأسية متناقصة', 'Q7: explain when an exponential function decreases');
   return ReviewQueue.fromJson({
     'items': [
-      item(1, 100, q3, _x('كتبت ٨١ = ٣ × ٢٧، و إذن الأس ٤ والناتج ٤، بس ما وضّحت ليش.', 'I wrote 81 = 3 × 27, so the power is 4 and the answer 4, without saying why.'),
-          _x('إذن الأس ٤ والناتج ٤', 'so the power is 4 and the answer 4'), .41, 3, _x('الناتج صح، ونقص التبرير', 'Right answer, the reason is missing')),
+      item(1, 100, q3, _x('كتبت ٨١ = ٣ × ٢٧، و إذن الأس ٤ والناتج ٤، لكنني لم أوضّح السبب.', 'I wrote 81 = 3 × 27, so the power is 4 and the answer 4, without saying why.'),
+          _x('إذن الأس ٤ والناتج ٤', 'so the power is 4 and the answer 4'), .41, 3, _x('الناتج صحيح، وينقص التبرير', 'Right answer, the reason is missing')),
       item(2, 106, q3, _x('أخذت لو للطرفين وقسمت على لو٣، والجواب ٤.', 'I took logs of both sides, divided by log 3, the answer is 4.'),
           _x('لو للطرفين', 'logs of both sides'), .58, 4, _x('طريقة صحيحة كاملة', 'A complete, correct method')),
-      item(3, 101, q7, _x('لما يكون الأساس بين الصفر والواحد، مثل نصف أس س، تقل كل ما زادت س.', 'When the base is between zero and one, like a half to the x, it falls as x grows.'),
+      item(3, 101, q7, _x('حين يكون الأساس بين الصفر والواحد، مثل نصف أس س، تقل كلما زادت س.', 'When the base is between zero and one, like a half to the x, it falls as x grows.'),
           _x('الأساس بين الصفر والواحد', 'the base is between zero and one'), .86, 4, _x('مطابق للمفتاح مع مثال', 'Matches the key, with an example')),
     ],
     'total': 36,
@@ -136,7 +137,7 @@ class GradeReviewSample extends StatelessWidget {
         onAppeals: () {},
         onSheets: () {},
         appeals: [
-          Appeal.fromJson({'id': 1, 'attempt_id': 1, 'question_id': 3, 'state': 'open', 'reason': _x('كتبت الخطوات صح', 'I wrote the steps right'), 'student_id': 107, 'position': 3}),
+          Appeal.fromJson({'id': 1, 'attempt_id': 1, 'question_id': 3, 'state': 'open', 'reason': _x('كتبت الخطوات صحيحة', 'I wrote the steps right'), 'student_id': 107, 'position': 3}),
           Appeal.fromJson({'id': 2, 'attempt_id': 2, 'question_id': 12, 'state': 'open', 'reason': _x('مفتاح الإجابة', 'The answer key'), 'student_id': 108, 'position': 12}),
         ],
         cards: [

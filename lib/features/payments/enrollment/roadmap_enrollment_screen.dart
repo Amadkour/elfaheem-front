@@ -7,18 +7,21 @@
 library;
 
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_gradients.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuRules;
+import 'package:flutter_education_app/features/profile/sd_area.dart' show SdHeroList;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 import 'package:flutter_education_app/features/org/org_levels_pages.dart' show showEnrollBlock;
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart';
 import 'package:flutter_education_app/features/payments/enrollment/enrollment_widgets.dart';
-import 'package:flutter_education_app/features/payments/enrollment/payment_flow_provider.dart' show EnrollStep;
+import 'package:flutter_education_app/features/payments/enrollment/payment_flow_provider.dart' show EnrollStep, SeatRefusal;
 import 'package:flutter_education_app/features/payments/enrollment/roadmap_enrollment_provider.dart';
 
 class RoadmapEnrollmentScreen extends StatelessWidget {
@@ -45,17 +48,18 @@ class _RoadmapView extends StatelessWidget {
     final count = p.quote?.activatedCount ?? 0;
     final title = (courseName ?? '').isEmpty ? 'sd_path_title'.tr : courseName!;
     Widget hero(String kicker) => enrollResultHero(kicker: kicker, course: title);
+    final full = p.seatRefusal == SeatRefusal.full; // nothing was charged, and trying again cannot help
 
     return EnrollScaffold(
       child: switch (p.step) {
         EnrollStep.method => _RoadmapBody(key: const ValueKey('body'), courseName: courseName),
-        EnrollStep.verifying => const PaymentVerifyingView(key: ValueKey('verifying')),
+        EnrollStep.verifying => PaymentVerifyingView(key: const ValueKey('verifying'), hero: hero('sd2_path_kicker'.tr)),
         EnrollStep.pending => PaymentResultView(
           key: const ValueKey('pending'),
           kind: ResultKind.pending,
           hero: hero('sc_enroll_k_pending'.tr),
-          title: 'payment_pending_title'.tr,
-          message: 'roadmap_pending_message'.tr,
+          title: (p.seatRefusal == SeatRefusal.paidInReview ? 'u6_paid_full_title' : 'payment_pending_title').tr,
+          message: (p.seatRefusal == SeatRefusal.paidInReview ? 'u6_paid_full_body' : 'roadmap_pending_message').tr,
           primaryLabel: 'back_to_home'.tr,
           onPrimary: () => popToHome(context),
         ),
@@ -65,8 +69,9 @@ class _RoadmapView extends StatelessWidget {
           hero: hero('sc_enroll_k_ok'.tr),
           title: 'roadmap_success_title'.tr,
           message: count > 1
-              ? '$count ${'roadmap_courses_activated_suffix'.tr}'
+              ? '${appNumber(count)} ${'roadmap_courses_activated_suffix'.tr}'
               : 'enroll_success_message'.tr,
+          next: p.quote == null ? null : RoadmapOpened(items: p.quote!.items),
           primaryLabel: 'start_learning_now'.tr,
           onPrimary: () => popToHome(context),
         ),
@@ -74,10 +79,11 @@ class _RoadmapView extends StatelessWidget {
           key: const ValueKey('failed'),
           kind: ResultKind.failed,
           hero: hero('sc_enroll_k_pending'.tr),
-          title: 'payment_failed_title'.tr,
+          title: (full ? 'u6_course_full_title' : 'payment_failed_title').tr,
+          icon: full ? Icons.group_outlined : null,
           message: p.failureReason ?? 'payment_failed_fallback'.tr,
-          primaryLabel: 'try_again_payment'.tr,
-          onPrimary: p.backToMethod,
+          primaryLabel: (full ? 'enroll_refused_back' : 'try_again_payment').tr,
+          onPrimary: full ? () => Navigator.of(context).maybePop() : p.backToMethod,
           secondaryLabel: 'back_to_home'.tr,
           onSecondary: () => popToHome(context),
         ),
@@ -122,7 +128,17 @@ class _RoadmapBody extends StatelessWidget {
     } else if (quote == null) {
       content = const AppListSkeleton(items: 4);
     } else {
-      content = RoadmapQuoteView(courseName: courseName, quote: quote, currencySymbol: p.currencySymbol, blocked: blocked);
+      content = RoadmapQuoteView(
+        courseName: courseName,
+        quote: quote,
+        currencySymbol: p.currencySymbol,
+        blocked: blocked,
+        action: EnrollInlineAction(
+          label: _label(quote, p.currencySymbol),
+          loading: p.isLoading,
+          onTap: (quote.nothingToDo || blocked) ? null : () => p.confirm(context),
+        ),
+      );
     }
 
     return Center(
@@ -132,7 +148,9 @@ class _RoadmapBody extends StatelessWidget {
         Expanded(child: content),
         if (quote != null)
           EnrollConfirmBar(
-            label: _label(quote, p.currencySymbol),
+            label: quote.fees == null ? _label(quote, p.currencySymbol) : 'c1_en_confirm_pay'.tr,
+            amountLabel: 'sd13_kv_amount'.tr,
+            amount: quote.fees == null ? null : enrollMoney(quote.fees!.total, p.currencySymbol),
             loading: p.isLoading,
             onTap: (quote.nothingToDo || blocked || prereq != null) ? null : () => p.confirm(context),
           ),
@@ -143,8 +161,8 @@ class _RoadmapBody extends StatelessWidget {
   String _label(RoadmapQuote q, String symbol) {
     if (q.nothingToDo) return 'roadmap_all_enrolled'.tr;
     final fees = q.fees;
-    if (fees == null) return '${'roadmap_enroll_free_prefix'.tr} ${q.freeCount} ${'roadmap_course_unit'.tr}';
-    return '${'roadmap_enroll_and_pay'.tr} ${fees.fmt(fees.total)} $symbol';
+    if (fees == null) return '${'roadmap_enroll_free_prefix'.tr} ${appNumber(q.freeCount)} ${'roadmap_course_unit'.tr}';
+    return '${'c1_en_confirm_pay'.tr} ${enrollMoney(fees.total, symbol)}';
   }
 }
 
@@ -214,38 +232,12 @@ class _Intro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final parts = <String>[
-      if (quote.payableCount > 0) '${quote.payableCount} ${'roadmap_paid'.tr}',
-      if (quote.freeCount > 0) '${quote.freeCount} ${'roadmap_free'.tr}',
-      if (quote.ownedCount > 0) '${quote.ownedCount} ${'roadmap_already_enrolled'.tr}',
+      if (quote.payableCount > 0) '${appNumber(quote.payableCount)} ${'roadmap_paid'.tr}',
+      if (quote.freeCount > 0) '${appNumber(quote.freeCount)} ${'roadmap_free'.tr}',
+      if (quote.ownedCount > 0) '${appNumber(quote.ownedCount)} ${'roadmap_already_enrolled'.tr}',
     ];
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        gradient: AppGradients.wash(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: c.primary.withValues(alpha: .15)),
-      ),
-      child: Row(children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(color: c.primaryFill.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)),
-          child: Icon(Icons.map_rounded, color: c.primary, size: 22),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(courseName == null ? 'roadmap_default_title'.tr : '${'roadmap_label'.tr}: $courseName',
-                style: c.h3.copyWith(fontSize: 15), maxLines: 2, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 4),
-            Text('${quote.items.length} ${'roadmap_courses_word'.tr} · ${parts.join(' · ')}', style: c.caption),
-          ]),
-        ),
-      ]),
-    );
+    return Text('${appNumber(quote.items.length)} ${'roadmap_courses_word'.tr}${AppConfig.lang == 'ar' ? '، ' : ', '}${parts.join(AppConfig.lang == 'ar' ? '، ' : ', ')}', style: AppType.meta(context));
   }
 }
 
@@ -253,7 +245,10 @@ class _Intro extends StatelessWidget {
 /// course of the path in one enrolment"), then one card: "Review the path", the counts, a course per row (owned ones
 /// tinted with their pill, paid ones with their price, free ones with their pill) and the fees.
 class RoadmapQuoteView extends StatelessWidget {
-  const RoadmapQuoteView({super.key, required this.quote, required this.currencySymbol, this.courseName, this.blocked = false});
+  const RoadmapQuoteView({super.key, required this.quote, required this.currencySymbol, this.courseName, this.blocked = false, this.action});
+
+  /// The wide layout's button inside the card.
+  final Widget? action;
 
   final RoadmapQuote quote;
   final String currencySymbol;
@@ -265,6 +260,16 @@ class RoadmapQuoteView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = (courseName ?? '').isEmpty ? 'sd_path_title'.tr : courseName!;
+    final list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final it in quote.items)
+        ParentComponent(
+          featureKey: 'roadmap_enroll.items',
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: _RoadmapItemTile(item: it, currencySymbol: currencySymbol),
+          ),
+        ),
+    ]);
     final card = AppCard(
       padding: AppSpace.card,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -276,81 +281,140 @@ class RoadmapQuoteView extends StatelessWidget {
           const _CardUnavailableBanner(),
         ],
         const SizedBox(height: AppSpace.md),
-        for (var i = 0; i < quote.items.length; i++)
-          ParentComponent(
-            featureKey: 'roadmap_enroll.items',
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.sm),
-              child: _RoadmapItemTile(item: quote.items[i], currencySymbol: currencySymbol),
-            ),
-          ),
-        if (quote.fees != null) ...[
-          const SizedBox(height: AppSpace.xs),
-          ParentComponent(
-            featureKey: 'roadmap_enroll.fees',
-            child: FeeBreakdownCard(quote: quote.fees, currencySymbol: currencySymbol),
-          ),
-        ],
+        if (quote.fees == null) list else EnrollColumns(main: list, side: _PathFees(quote: quote, currencySymbol: currencySymbol)),
+        ?action,
       ]),
     );
-    return ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
-      AppHeroOverlap(
-        hero: AppHero(kicker: 'sd2_path_kicker'.tr, title: title, subtitle: 'sd_path_sub'.tr, wipe: false),
-        body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: card),
-      ),
-    ]);
+    return SdHeroList(
+      width: AppWidth.wide,
+      hero: AppHero(leading: EnrollBook(name: title), kicker: 'sd2_path_kicker'.tr, title: title, subtitle: 'sd_path_sub'.tr, wipe: false),
+      children: [card],
+    );
   }
+}
+
+/// The path's bill in the review's frame: the new courses, the fees that are there, the total in the large face.
+class _PathFees extends StatelessWidget {
+  const _PathFees({required this.quote, required this.currencySymbol});
+
+  final RoadmapQuote quote;
+  final String currencySymbol;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = quote.fees!;
+    String m(double v) => enrollMoney(v, currencySymbol);
+    return ParentComponent(
+      featureKey: 'roadmap_enroll.fees',
+      child: EnrollFacts(children: [
+        EnrollFactRow(
+          first: true,
+          label: countText(quote.payableCount,
+              ar1: 'دورة جديدة', ar2: 'دورتان جديدتان', arFew: '{n} دورات جديدة', arMany: '{n} دورة جديدة', en1: '1 new course', en: '{n} new courses'),
+          value: m(f.coursePrice + (quote.discountAmount ?? 0)),
+        ),
+        if ((quote.discountAmount ?? 0) > 0)
+          EnrollFactRow(
+            label: quote.discountPercent == null ? 'c1_en_discount'.tr : 'w3_discount_n'.tr.replaceAll('{p}', appPercent(quote.discountPercent!)),
+            value: '−${m(quote.discountAmount!)}',
+            ink: context.colors.kit.ok.ink,
+          ),
+        if (f.couponDiscount > 0) EnrollFactRow(label: 'c1_en_discount'.tr, value: '−${m(f.couponDiscount)}', ink: context.colors.kit.ok.ink),
+        if (f.platformFee > 0) EnrollFactRow(label: 'platform_fees'.tr, value: m(f.platformFee)),
+        if (f.showVat) EnrollFactRow(label: 'VAT'.tr, value: m(f.vatOnPlatform)),
+        if (f.gatewayFee > 0) EnrollFactRow(label: 'gateway_fees'.tr, value: m(f.gatewayFee)),
+        EnrollTotalRow(label: 'total_label'.tr, note: 'sd13_vat_included'.tr, value: m(f.total)),
+      ]),
+    );
+  }
+}
+
+/// After the path's payment: every course it opened, with "Yours now".
+class RoadmapOpened extends StatelessWidget {
+  const RoadmapOpened({super.key, required this.items});
+
+  final List<RoadmapItem> items;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        for (final it in items)
+          if (it.state != RoadmapItemState.owned)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.sm),
+              child: _RoadmapItemTile(item: it, currencySymbol: '', opened: true),
+            ),
+        StuRules(items: [
+          (icon: Icons.menu_book_outlined, text: 'c1_en_in_courses_n'.tr),
+          (icon: Icons.calendar_month_outlined, text: 'c1_en_in_schedule'.tr),
+        ]),
+      ]);
 }
 
 class _RoadmapItemTile extends StatelessWidget {
   final RoadmapItem item;
   final String currencySymbol;
-  const _RoadmapItemTile({required this.item, required this.currencySymbol});
+  const _RoadmapItemTile({required this.item, required this.currencySymbol, this.opened = false});
+
+  /// Just paid for: "Yours now" instead of the price.
+  final bool opened;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final k = c.kit;
     final owned = item.state == RoadmapItemState.owned;
-    final pill = switch (item.state) {
+    final pill = opened ? 'c1_en_yours'.tr : switch (item.state) {
       RoadmapItemState.owned => 'enrolled'.tr,
       RoadmapItemState.free => 'free'.tr,
       RoadmapItemState.payable => null,
     };
-    final price = '${item.price.toStringAsFixed(item.price == item.price.roundToDouble() ? 0 : 2)} $currencySymbol';
+    final price = enrollMoney(item.price, currencySymbol);
     return Container(
       padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(
         color: owned ? k.ok.tint : c.cardBg,
         borderRadius: BorderRadius.circular(AppRadius.tile),
         border: Border.all(
-          color: item.isCurrent ? c.primary : (owned ? k.ok.tint : k.line),
+          color: item.isCurrent && !opened ? c.primary : (owned ? k.ok.tint : k.line),
           width: item.isCurrent ? AppBorder.strong : AppBorder.hairline,
         ),
       ),
       child: Row(children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.chip),
-          child: AppNetworkImage(
-            url: item.imageUrl,
-            width: AppTouch.primary,
-            height: AppTouch.primary,
-            heroTag: 'roadmap-enroll-${item.courseId}',
+        if (item.imageUrl.trim().isEmpty)
+          AppIconBox(
+            icon: item.state == RoadmapItemState.free ? Icons.task_alt_rounded : Icons.school_rounded,
+            tone: k.accent(AppAccent.values[item.courseId.abs() % AppAccent.values.length]),
+            size: AppTouch.primary,
+            solid: true,
+          )
+        else
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.glyph),
+            child: AppNetworkImage(
+              url: item.imageUrl,
+              width: AppTouch.primary,
+              height: AppTouch.primary,
+              heroTag: 'roadmap-enroll-${item.courseId}',
+            ),
           ),
-        ),
         const SizedBox(width: AppSpace.sm),
         Expanded(
+          flex: 2,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            if (item.isCurrent)
+            if (item.isCurrent && !opened)
               Text('roadmap_current_course'.tr,
                   style: AppType.meta(context).copyWith(color: c.primary, fontWeight: FontWeight.w700)),
             Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+            if (item.teacherName != null)
+              Text(item.teacherName!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             if (owned) Text('sd2_path_owned_line'.tr, style: AppType.meta(context)),
           ]),
         ),
         const SizedBox(width: AppSpace.sm),
-        Flexible(
-          child: pill != null
+        Expanded(
+          child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: pill != null
               ? Container(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                   decoration: BoxDecoration(color: owned ? c.cardBg : k.ok.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
@@ -359,7 +423,7 @@ class _RoadmapItemTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppType.meta(context).copyWith(color: k.ok.ink, fontWeight: FontWeight.w700)),
                 )
-              : FittedBox(fit: BoxFit.scaleDown, child: Text(price, style: AppType.bodyStrong(context))),
+              : FittedBox(fit: BoxFit.scaleDown, child: Text(price, style: AppType.bodyStrong(context)))),
         ),
       ]),
     );

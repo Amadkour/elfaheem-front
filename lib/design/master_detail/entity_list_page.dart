@@ -76,6 +76,7 @@ class EntityListConfig<T> {
     this.export,
     this.bulk = const [],
     this.savedViews = true,
+    this.plain = false,
   });
 
   final String id;
@@ -114,6 +115,10 @@ class EntityListConfig<T> {
 
   /// The Views button (saved queries of this list, per person).
   final bool savedViews;
+
+  /// A student's own record (redesign Stu2Profile grades): the table alone, with no search, sort, views, export,
+  /// column menu or selection boxes.
+  final bool plain;
 }
 
 /// [config]'s rows in the shared table, with the panel beside them (or as the phone's sheet).
@@ -463,8 +468,8 @@ class _EntityListBodyState<T> extends State<EntityListBody<T>> {
     final filterValue = f == null ? null : _query.filter[f.key];
     final querying = _query.search.isNotEmpty || filterValue != null;
     final empty = _c.empty;
-    final selectable = _c.bulk.isNotEmpty || _c.export != null;
-    final sort = _c.sorts.length < 2
+    final selectable = !_c.plain && (_c.bulk.isNotEmpty || _c.export != null);
+    final sort = _c.plain || _c.sorts.length < 2
         ? null
         : ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 200),
@@ -478,12 +483,13 @@ class _EntityListBodyState<T> extends State<EntityListBody<T>> {
           );
     final tools = <Widget>[
       ?sort,
-      if (_c.savedViews) _viewsButton(context),
-      if (_c.export != null) _exportButton(context),
+      if (_c.savedViews && !_c.plain) _viewsButton(context),
+      if (_c.export != null && !_c.plain) _exportButton(context),
     ];
     return AppDataTable<T>(
       tableId: _c.id,
-      columnMenu: true,
+      densityToggle: _c.plain ? false : null,
+      columnMenu: !_c.plain,
       columns: _c.columns,
       rows: _rows,
       rowId: _c.idOf,
@@ -491,8 +497,8 @@ class _EntityListBodyState<T> extends State<EntityListBody<T>> {
       errorText: _error == null ? null : entityErrorText(_error),
       onRetry: _reload,
       searchHint: _c.searchHint ?? 'md_search'.tr,
-      onSearch: _c.searchable ? _setSearch : null,
-      searchController: _c.searchable ? _search : null,
+      onSearch: _c.searchable && !_c.plain ? _setSearch : null,
+      searchController: _c.searchable && !_c.plain ? _search : null,
       filters: f == null
           ? null
           : [AppTableFilter(label: f.label, options: f.options, value: filterValue, onChanged: _setFilter)],

@@ -27,7 +27,7 @@ import 'teachers_models_test.dart' show packageJson, profileJson;
 
 Map<String, FakeHandler> _extra() => {
       'GET /api/v1/me/teacher-profile': (_) => profileJson(),
-      'GET /api/v1/me/packages': (_) => [packageJson(), packageJson(seatsTaken: 10, overbook: 'none')],
+      'GET /api/v1/me/packages': (_) => [packageJson(owner: true), packageJson(owner: true, seatsTaken: 10, overbook: 'none')],
       'GET /api/v1/me/quran/teacher-profile': (_) => {
             'user_id': 7,
             'name': 'ماجد الشهري',

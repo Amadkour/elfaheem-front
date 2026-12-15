@@ -1,0 +1,4 @@
+{
+  "rag_chats_title": {"en": "Your chats with the assistant", "ar": "محادثاتك مع المساعد"},
+  "__inline_t__": "The student assistant's new texts are inline t(ar, en) calls in lib/features/rag/chat/rag_student_chat.dart and rag_chat_screen.dart (trail chips, composer hint, caution line, vote): no translation.json keys."
+}

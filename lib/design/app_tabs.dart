@@ -18,14 +18,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../config/theme/theme_config_provider.dart';
+import '../core/app_digits.dart';
 import 'app_area.dart';
 import 'app_badges.dart';
 import 'app_gradients.dart' show AppGradients;
 import 'app_motion_kit.dart' show AppMorphPill;
 import 'app_tokens.dart';
+import 'kit_line_icons.dart' show KitLineIcon;
 
 class AppTabItem {
-  const AppTabItem(this.label, {this.icon, this.count});
+  const AppTabItem(this.label, {this.icon, this.count, this.glyph});
+
+  /// A kit line glyph (KitLineIcon) instead of [icon].
+  final String? glyph;
 
   final String label;
   final IconData? icon;
@@ -34,7 +39,13 @@ class AppTabItem {
 
 class AppTabs extends StatelessWidget {
   const AppTabs(
-      {super.key, required this.items, required this.index, required this.onChanged, this.expand = false, this.hug = false, this.narrow = false});
+      {super.key, required this.items, required this.index, required this.onChanged, this.expand = false, this.hug = false, this.narrow = false, this.coralCount = false, this.onHero = false});
+
+  /// On a coloured hero: a glass track, on-hero labels, the chosen pill in the card colour.
+  final bool onHero;
+
+  /// The count bubbles are the coral live badge (Stu1Comm inbox) instead of the area tint.
+  final bool coralCount;
 
   final List<AppTabItem> items;
   final int index;
@@ -51,7 +62,7 @@ class AppTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final strip = _TabStrip(items: items, index: index, onChanged: onChanged, expand: expand, underline: false, hug: hug);
+    final strip = _TabStrip(items: items, index: index, onChanged: onChanged, expand: expand, underline: false, hug: hug, coralCount: coralCount, onHero: onHero);
     if (!narrow) return strip;
     return LayoutBuilder(builder: (context, box) {
       // four tabs or more get a chip's width more, so none hides behind the scroll
@@ -88,6 +99,8 @@ class _TabStrip extends StatefulWidget {
     required this.expand,
     required this.underline,
     this.hug = false,
+    this.coralCount = false,
+    this.onHero = false,
   });
 
   final List<AppTabItem> items;
@@ -96,6 +109,8 @@ class _TabStrip extends StatefulWidget {
   final bool expand;
   final bool underline;
   final bool hug;
+  final bool coralCount;
+  final bool onHero;
 
   @override
   State<_TabStrip> createState() => _TabStripState();
@@ -123,6 +138,9 @@ class _TabStripState extends State<_TabStrip> {
   }
 
   static const double _gap = AppSpace.xs;
+
+  /// A line glyph beside its label (`.k-seg button svg`).
+  static const double _glyph = AppIconSize.sm, _glyphGap = AppSpace.xxs;
 
   /// The gap between two pills.
   static const double _pillGap = AppSpace.xxs;
@@ -160,8 +178,9 @@ class _TabStripState extends State<_TabStrip> {
   }
 
   double _natural(BuildContext context, AppTabItem it, TextStyle style) {
-    var w = AppSpace.sm * 2 + _textWidth(context, it.label, style);
-    if (it.icon != null) w += AppIconSize.md + _gap;
+    var w = AppSpace.sm * 2 + _textWidth(context, appCountLabel(it.label), style);
+    if (it.glyph != null) w += _glyph + _glyphGap;
+    if (it.glyph == null && it.icon != null) w += AppIconSize.md + _gap;
     if (it.count != null) w += _gap + _countWidth(context, it.count!);
     return w < AppTouch.min ? AppTouch.min : w;
   }
@@ -223,7 +242,11 @@ class _TabStripState extends State<_TabStrip> {
       Widget tab(int i) {
         final it = items[i];
         final sel = i == index;
-        final ink = sel ? c.textDark : c.textMedium;
+        final ink = widget.onHero
+            ? (sel ? set.ink : c.onHero)
+            : sel
+                ? c.textDark
+                : c.textMedium;
         final ts = style.copyWith(color: ink);
         // the segment pill is 38 high inside the 4 px inset (46 strip), but its target stays 48: the box is laid out
         // 48 high and may overhang the strip by a pixel on each side
@@ -236,7 +259,7 @@ class _TabStripState extends State<_TabStrip> {
             child: Semantics(
           button: true,
           selected: sel,
-          label: it.count == null ? it.label : '${it.label}, ${it.count}',
+          label: it.count == null ? appCountLabel(it.label) : '${it.label}, ${appDigits('${it.count}')}',
           excludeSemantics: true,
           onTap: () => widget.onChanged(i),
           child: SizedBox(
@@ -250,13 +273,16 @@ class _TabStripState extends State<_TabStrip> {
               mouseCursor: SystemMouseCursors.click,
               child: Center(
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (it.icon != null) ...[
+                  if (it.glyph != null) ...[
+                    KitLineIcon(it.glyph!, size: _glyph, color: ink),
+                    const SizedBox(width: _glyphGap),
+                  ] else if (it.icon != null) ...[
                     Icon(it.icon!, size: AppIconSize.md, color: sel ? (spark?.ink ?? set.ink) : ink),
                     const SizedBox(width: _gap),
                   ],
                   // Flexible: on a split strip (three tabs at 316 px) a label that is a hair too wide ellipsizes
                   // instead of overflowing the tab
-                  Flexible(child: Text(it.label, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: ts)),
+                  Flexible(child: Text(appCountLabel(it.label), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: ts)),
                   if (it.count != null) ...[
                     const SizedBox(width: _gap),
                     AnimatedContainer(
@@ -265,14 +291,14 @@ class _TabStripState extends State<_TabStrip> {
                       // no `alignment`: it would make the bubble fill the tab's whole height
                       padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.xxs + 1, vertical: 2),
                       decoration: BoxDecoration(
-                        color: sel && spark != null ? spark.tint : set.tint,
+                        color: widget.coralCount ? context.colors.live : (sel && spark != null ? spark.tint : set.tint),
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                       child: Text(appCountText(it.count!),
                           maxLines: 1,
                           textAlign: TextAlign.center,
                           style: AppType.overline(context)
-                              .copyWith(color: sel && spark != null ? spark.ink : set.ink, letterSpacing: 0)),
+                              .copyWith(color: widget.coralCount ? context.colors.onHero : (sel && spark != null ? spark.ink : set.ink), letterSpacing: 0)),
                     ),
                   ],
                 ]),
@@ -339,7 +365,13 @@ class _TabStripState extends State<_TabStrip> {
         onKeyEvent: _onKey,
         child: Builder(builder: (context) {
           final focused = Focus.of(context).hasFocus;
-          final edge = focused ? c.kit.partner : (underline ? c.kit.line : c.kit.track);
+          final edge = focused
+              ? (widget.onHero ? c.onHero : c.kit.partner)
+              : underline
+                  ? c.kit.line
+                  : widget.onHero
+                      ? c.heroGlassBorder
+                      : c.kit.track;
           final width = focused ? AppBorder.focus : AppBorder.hairline;
           return AnimatedContainer(
             duration: motion.fast,
@@ -350,7 +382,7 @@ class _TabStripState extends State<_TabStrip> {
             decoration: underline
                 ? BoxDecoration(border: Border(bottom: BorderSide(color: edge, width: width)))
                 : BoxDecoration(
-                    color: c.kit.track,
+                    color: widget.onHero ? c.heroGlass : c.kit.track,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                     border: Border.all(color: edge, width: width),
                   ),

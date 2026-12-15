@@ -5,7 +5,7 @@
 //   table      rows draw real content, a row opens the LOADED detail, sort both ways, numbered pages and page size, an
 //              export reads every page, a panel leaves the wide columns out, phone cards
 //   actions    publish / complete / edit / manage / trash reach the server and refresh the panel
-//   links      the category and teacher cells open their panels; deep link
+//   links      the teacher cell opens its panel; deep link
 //   detail     on wide screens the panel is the course's own detail (reference AdmCourses 022 – 024: the head with Edit
 //              and Publish, then Overview · Students · Management): the insight, trend and reasons in Overview, the
 //              state counts in Students; a course opened from a student shows that student's history; Back returns to
@@ -19,7 +19,6 @@ import 'package:flutter_education_app/core/entities/entities_api.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/app_charts.dart';
 import 'package:flutter_education_app/design/app_data_table.dart';
-import 'package:flutter_education_app/design/master_detail/entity_chip.dart';
 import 'package:flutter_education_app/design/master_detail/entity_panel.dart';
 import 'package:flutter_education_app/design/master_detail/entity_panel_controller.dart';
 import 'package:flutter_education_app/design/master_detail/entity_specs.dart'
@@ -28,6 +27,8 @@ import 'package:flutter_education_app/design/master_detail/entity_specs.dart' as
 import 'package:flutter_education_app/design/master_detail/entity_timeline.dart' show EntityTimelineTile;
 import 'package:flutter_education_app/design/master_detail/master_detail_scaffold.dart';
 import 'package:flutter_education_app/core/entities/entity_models.dart';
+import 'package:flutter_education_app/features/admin/adm_table.dart' show AdmTable;
+import 'package:flutter_education_app/features/admin/admin_models.dart' show AdminCourse;
 import 'package:flutter_education_app/features/admin/admin_courses_page.dart';
 import 'package:flutter_education_app/features/admin/admin_providers.dart';
 import 'package:flutter_education_app/features/admin/admin_table_export.dart' show fetchAllRows;
@@ -53,6 +54,15 @@ Finder _panelScroll() => _inPanel(find.byWidgetPredicate((w) => w is Scrollable 
 /// Opens one of the panel's tabs (Overview · Students · Management) by its label.
 Future<void> _tab(WidgetTester tester, String key) async {
   await tester.tap(_inPanel(find.text(key.tr)).first);
+  await frames(tester, 6);
+}
+
+/// The Students tab's short list opens into the searchable one with the state chips.
+Future<void> _fullStudents(WidgetTester tester) async {
+  final full = _inPanel(find.byKey(const ValueKey('course_students_full')));
+  await tester.ensureVisible(full);
+  await frames(tester, 2);
+  await tester.tap(full);
   await frames(tester, 6);
 }
 
@@ -154,11 +164,11 @@ void main() {
       final wrap = await signIn();
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)));
       expect(find.text('Python Programming Basics'), findsWidgets);
-      expect(find.byType(EntityChip), findsWidgets);
+      expect(find.text(mdTeachers[1]), findsWidgets, reason: 'the teacher column');
       expect(find.text(specs.mdStudents(148)), findsWidgets, reason: 'the students column (A2x-h: the count with its noun)');
       expect(find.text('EGP 900'), findsWidgets);
       expect(find.textContaining('3 pending payments'), findsOneWidget);
-      expect(find.textContaining('120,000.50 EGP'), findsOneWidget, reason: 'the income of every course');
+      expect(find.byWidgetPredicate((w) => w is Tooltip && (w.message ?? '').contains('120,000.50')), findsOneWidget, reason: 'the income of every course');
 
       await tester.tap(find.text('Python Programming Basics').first);
       await frames(tester, 10);
@@ -197,7 +207,9 @@ void main() {
       final wrap = await signIn();
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)));
       expect(find.textContaining('of 45'), findsOneWidget);
-      await tester.tap(find.byTooltip('ds_next_page'.tr));
+      await tester.ensureVisible(find.bySemanticsLabel('ad6_next'.tr));
+      await frames(tester, 2);
+      await tester.tap(find.bySemanticsLabel('ad6_next'.tr));
       await frames(tester, 4);
       expect(api.calls.last.query['page'], '2');
       expect(find.textContaining('21–40'), findsOneWidget);
@@ -247,27 +259,24 @@ void main() {
     testWidgets('a side panel leaves the wide columns out, closing it brings them back', (tester) async {
       final wrap = await signIn();
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)), size: const Size(1500, 900));
-      final header = find.byKey(const ValueKey('app_table_header'));
-      expect(find.descendant(of: header, matching: find.text('category_label'.tr)), findsOneWidget);
+      expect(find.text('admin_teacher'.tr), findsOneWidget);
       await tester.tap(find.text('Python Programming Basics').first);
       await frames(tester, 8);
-      expect(find.descendant(of: header, matching: find.text('category_label'.tr)), findsNothing);
-      expect(find.descendant(of: header, matching: find.text('admin_teacher'.tr)), findsOneWidget);
+      expect(find.text('admin_teacher'.tr), findsNothing);
       await tester.tap(find.byKey(const ValueKey('md.close')));
-      await frames(tester, 4);
-      expect(find.descendant(of: header, matching: find.text('category_label'.tr)), findsOneWidget);
+      await frames(tester, 8);
+      expect(find.text('admin_teacher'.tr), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('a phone card shows the same facts; a tap opens the sheet', (tester) async {
       final wrap = await signIn();
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)), size: const Size(390, 844));
-      expect(find.byKey(const ValueKey('app_table_header')), findsNothing);
       expect(find.text('Python Programming Basics'), findsWidgets);
       expect(find.text('148 students'), findsWidgets);
       await tester.tap(find.text('Python Programming Basics').first);
       await frames(tester, 10);
-      expect(find.byKey(const ValueKey('md.sheet')), findsOneWidget);
+      expect(find.byKey(const ValueKey('md.phone_page')), findsOneWidget);
       expect(_inPanel(find.byKey(const ValueKey('md.course.insight'))), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
@@ -314,9 +323,9 @@ void main() {
         expect(_inPanel(find.text(key.tr)), findsOneWidget, reason: key);
       }
       await _tab(tester, 'a2j_cd_manage');
-      for (final key in ['a2j_cd_code', 'a2j_cd_methods', 'a2j_cd_state']) {
+      for (final key in ['a2j_cd_code', 'a2j_cd_methods', 'ad6_course_done']) {
         // the Management tab holds horizontal rows (code digits, method chips): the last Scrollable is not the sheet's
-        await tester.ensureVisible(find.text(key.tr, skipOffstage: false));
+        await tester.scrollUntilVisible(_inPanel(find.text(key.tr)), 200, scrollable: _panelScroll());
         await frames(tester, 2);
         expect(find.text(key.tr), findsOneWidget, reason: key);
       }
@@ -334,9 +343,11 @@ void main() {
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)));
       await tester.tap(find.text('Python Programming Basics').first);
       await frames(tester, 8);
-      await tester.tap(find.byTooltip('ds_more_actions'.tr).first);
-      await frames(tester, 4);
-      await tester.tap(find.text('course_move_to_trash'.tr).last);
+      await _tab(tester, 'a2j_cd_manage');
+      final trash = _inPanel(find.byIcon(Icons.delete_outline_rounded));
+      await tester.scrollUntilVisible(trash, 200, scrollable: _panelScroll());
+      await frames(tester, 2);
+      await tester.tap(trash);
       await frames(tester, 4);
       await tester.tap(find.text('course_move_to_trash'.tr).last); // the confirmation
       await frames(tester, 8);
@@ -347,18 +358,12 @@ void main() {
   });
 
   group('links', () {
-    testWidgets('a teacher and a category cell open their own panels; the row stays unselected', (tester) async {
+    testWidgets('a teacher cell opens its own panel; the row stays unselected', (tester) async {
       final wrap = await signIn();
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)));
-      // the category first: an open side panel narrows the table under 1400, where the category column folds into
-      // the title's line (A2x-h, the reference has no column)
-      await tester.tap(find.text('Science').first);
-      await frames(tester, 8);
-      expect(api.calls.map((c) => c.path), contains('/api/v1/entities/categories/3'));
-      await tester.tap(find.widgetWithText(EntityChip, mdTeachers[1]).first);
+      await tester.tap(find.text(mdTeachers[1]).first);
       await frames(tester, 8);
       expect(api.calls.map((c) => c.path), contains('/api/v1/entities/teachers/21'));
-      expect(find.byKey(const ValueKey('app_table_current_bar')), findsNothing);
       expect(find.byKey(const ValueKey('md.course.manage')), findsNothing, reason: 'course actions on courses only');
       await tester.pumpWidget(const SizedBox());
     });
@@ -368,7 +373,7 @@ void main() {
       EntityLinkRequest.offer('/admin_dashboard/admin-courses?open=course:42');
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)));
       expect(find.byKey(const ValueKey('md.inline')), findsOneWidget);
-      expect(find.byKey(const ValueKey('app_table_current_bar')), findsOneWidget);
+      expect(tester.widget<AdmTable<AdminCourse>>(find.byType(AdmTable<AdminCourse>)).selected?.call(_provider(tester).courses.firstWhere((c) => c.id == 42)), isTrue);
       expect(_inPanel(find.byKey(const ValueKey('md.course.insight'))), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
@@ -380,6 +385,7 @@ void main() {
       EntityLinkRequest.offer('/admin_dashboard/admin-courses?open=course:40');
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)), size: const Size(1700, 2400));
       await _tab(tester, 'a2j_cd_students');
+      await _fullStudents(tester);
       expect(_inPanel(find.text('${mdStateLabel('completed')} · 31')), findsOneWidget);
       expect(_inPanel(find.text('${mdStateLabel('withdrawn')} · 14')), findsOneWidget);
       expect(_inPanel(find.textContaining('${mdStateLabel('pending')} ·')), findsNothing, reason: '0 pending');
@@ -406,6 +412,7 @@ void main() {
       EntityLinkRequest.offer('/admin_dashboard/admin-courses?open=course:40');
       await _pump(tester, wrap(layoutHost(_page(), scale: 1)), size: const Size(1700, 700));
       await _tab(tester, 'a2j_cd_students');
+      await _fullStudents(tester);
       final chip = _inPanel(find.text('${mdStateLabel('withdrawn')} · 14'));
       await tester.scrollUntilVisible(chip, 120, scrollable: _panelScroll());
       await tester.pump(const Duration(milliseconds: 100));

@@ -400,15 +400,12 @@ class _OrgFormFillScreenState extends State<OrgFormFillScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (r is Map) {
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sheet)),
-          icon: Icon(Icons.check_circle_rounded, color: ctx.colors.success, size: AppIconSize.hero),
-          title: Text(t('تم الإرسال', 'Sent'), textAlign: TextAlign.center, style: AppType.section(ctx)),
-          content: Text('${r['message'] ?? ''}', textAlign: TextAlign.center, style: AppType.body(ctx)),
-          actions: [AppButton.primary(label: t('حسناً', 'OK'), onPressed: () => Navigator.pop(ctx))],
-        ),
+      await showAppDialog<void>(
+        context,
+        title: t('تم الإرسال', 'Sent'),
+        icon: Icons.check_circle_rounded,
+        body: Text('${r['message'] ?? ''}'),
+        actions: [AppButton.primary(label: t('حسناً', 'OK'), onPressed: () => Navigator.pop(context))],
       );
       if (mounted) Navigator.pop(context, true);
     }

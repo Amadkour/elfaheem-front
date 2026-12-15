@@ -13,11 +13,14 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/calendar/calendar_models.dart';
-import 'package:flutter_education_app/features/calendar/schedule_parts.dart' show CalLiveDot, calTint;
+import 'package:flutter_education_app/features/calendar/schedule_parts.dart' show CalLiveDot, calPickFill, calRangeTint, calTeacherTone, calTint;
+import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf;
+import 'package:flutter_education_app/config/app_config.dart';
 
 /// Lays [child] out with unbounded height and clips it to the box: text scaled up never throws an overflow.
 class _Clip extends StatelessWidget {
@@ -50,8 +53,11 @@ Widget _draggable(CalEvent e, Size size, Widget child) {
 
 /// The coloured block of one event (time grid) or one chip (month grid).
 class CalEventBlock extends StatelessWidget {
-  const CalEventBlock({super.key, required this.event, this.compact = false, this.height = 60, this.live = false});
+  const CalEventBlock({super.key, required this.event, this.compact = false, this.height = 60, this.live = false, this.solid = false});
   final CalEvent event;
+
+  /// A student's block (Stu2Schedule `.sd-blk`): the subject's own colour as a fill, two lines in the on-fill ink.
+  final bool solid;
   final bool compact;
   final double height;
 
@@ -62,6 +68,9 @@ class CalEventBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final e = event;
+    if (solid && !compact) return _solidBlock(context);
+    final tone = calTeacherTone(context, e);
+    if (tone != null) return _teacherBlock(context, tone);
     final struck = e.declined || e.cancelled;
     final muted = struck || e.ended;
     final color = muted ? c.textLight : calEventColor(c, e);
@@ -95,14 +104,14 @@ class CalEventBlock extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: calTint(c, color, muted ? 0.05 : (pending ? 0.09 : 0.14)),
-        borderRadius: BorderRadius.circular(compact ? AppSpace.xxs + 2 : AppRadius.chip - 2),
+        borderRadius: BorderRadius.circular(compact ? AppSpace.xxs + AppSpace.hair : AppRadius.chip - AppSpace.hair),
         border: BorderDirectional(start: BorderSide(color: color, width: compact ? AppBorder.focus + 0.5 : AppSpace.xxs - 1)),
       ),
       padding: EdgeInsetsDirectional.fromSTEB(compact ? 4 : 7, compact ? 1 : 4, 4, 1),
       child: _Clip(
         child: compact
             ? Row(children: [
-                if (marker != null) ...[marker, const SizedBox(width: 2)],
+                if (marker != null) ...[marker, const SizedBox(width: AppSpace.hair)],
                 Expanded(child: title),
               ])
             : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -111,7 +120,7 @@ class CalEventBlock extends StatelessWidget {
                   builder: (context, box) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(child: title),
                     if (marker != null && box.maxWidth > 40)
-                      Padding(padding: const EdgeInsetsDirectional.only(start: 2, top: 2), child: marker),
+                      Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.hair, top: AppSpace.hair), child: marker),
                   ]),
                 ),
                 if (height > 34)
@@ -126,6 +135,82 @@ class CalEventBlock extends StatelessWidget {
   }
 }
 
+extension on CalEventBlock {
+  /// Tea2Schedule `.ts-ev`: the kind's tint with its ink on the start edge, the title and the start time; a live class
+  /// is filled with the live red.
+  Widget _teacherBlock(BuildContext context, KitTone tone) {
+    final c = context.colors;
+    final e = event;
+    final struck = e.declined || e.cancelled;
+    final ink = live ? c.onHero : (struck || e.ended ? c.textMedium : tone.ink);
+    final style = appText(compact ? 10 : 11.5, w: FontWeight.w700, c: ink).copyWith(height: 1.35, decoration: struck ? TextDecoration.lineThrough : null);
+    return Opacity(
+      opacity: struck || e.ended ? .6 : 1,
+      child: Container(
+        padding: EdgeInsetsDirectional.fromSTEB(compact ? AppSpace.xxs : AppSpace.xs - 2, compact ? 1 : AppSpace.xxs, AppSpace.xxs, 1),
+        decoration: BoxDecoration(
+          color: live ? c.dangerBase : tone.tint,
+          borderRadius: BorderRadius.circular(compact ? AppSpace.xxs + 2 : AppRadius.chip - 2),
+          border: compact || live ? null : BorderDirectional(start: BorderSide(color: tone.ink, width: AppSpace.xxs - 1)),
+        ),
+        child: _Clip(
+          child: compact
+              ? Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(e.title, maxLines: height > 48 ? 2 : 1, overflow: TextOverflow.ellipsis, style: style),
+                  if (height > 34)
+                    Text(AppTime.time(e.start), maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(10, c: live ? c.onHero : c.textMedium)),
+                ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _solidBlock(BuildContext context) {
+    final c = context.colors;
+    final kit = c.kit;
+    final e = event;
+    final tone = e.isMeeting
+        ? kit.accent(AppAccent.pink).color
+        : e.source == 'exam'
+            ? kit.accent(AppAccent.sun).color
+            : kit.subject(courseSubjectKeyOf(e.title)).tone.color;
+    // white on the colour as the design has it, the dark ink only where white would not read (a yellow exam)
+    final ink = tone.computeLuminance() < .36 ? c.onHero : appInkOnFill(context, tone);
+    final struck = e.declined || e.cancelled;
+    final kind = e.source == 'exam'
+        ? 'sa_home_tag_exam'.tr
+        : e.isMeeting
+            ? 'sc2_tag_meeting'.tr
+            : '';
+    final line = [AppTime.time(e.start), if (live) 'sc2_live'.tr else if (kind.isNotEmpty) kind].join(AppConfig.lang == 'ar' ? '، ' : ', ');
+    Widget body = Container(
+      decoration: BoxDecoration(
+        color: tone,
+        borderRadius: BorderRadius.circular(AppRadius.chip),
+        boxShadow: [BoxShadow(color: tone.withValues(alpha: .35), blurRadius: 14, offset: const Offset(0, 6), spreadRadius: -6)],
+        border: live ? Border.all(color: c.cardBg, width: 3) : null,
+      ),
+      foregroundDecoration: live
+          ? BoxDecoration(borderRadius: BorderRadius.circular(AppRadius.chip), border: Border.all(color: kit.live.color, width: 2))
+          : null,
+      padding: const EdgeInsetsDirectional.fromSTEB(9, 6, 9, 6),
+      child: _Clip(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(e.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: appText(12.5, w: FontWeight.w700, c: ink).copyWith(height: 1.3, decoration: struck ? TextDecoration.lineThrough : null)),
+          if (height > 34)
+            Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(12, c: ink.withValues(alpha: .92)).copyWith(height: 1.3)),
+        ]),
+      ),
+    );
+    if (e.ended || struck) body = Opacity(opacity: .55, child: body);
+    return body;
+  }
+}
+
 class _Counts extends StatelessWidget {
   const _Counts({required this.counts});
   final Map<String, int> counts;
@@ -134,13 +219,13 @@ class _Counts extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.only(top: 2),
+      padding: const EdgeInsets.only(top: AppSpace.hair),
       child: Wrap(spacing: 6, children: [
         for (final k in ['accepted', 'pending', 'proposed', 'declined'])
           if ((counts[k] ?? 0) > 0)
             Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(calStatusIcon(k), size: 11, color: calStatusColor(c, k)),
-              const SizedBox(width: 2),
+              const SizedBox(width: AppSpace.hair),
               Text('${counts[k]}', style: appText(10, w: FontWeight.w600, c: calStatusColor(c, k))),
             ]),
       ]),
@@ -167,7 +252,15 @@ class CalTimeGrid extends StatefulWidget {
     this.isLive,
     this.showHeader = true,
     this.bottomPadding = 0,
+    this.solid = false,
+    this.hours,
   });
+
+  /// Only these hours, at their full height (no scroll of its own: a page that scrolls as a whole).
+  final (int, int)? hours;
+
+  /// Solid subject-coloured blocks (a student's schedule).
+  final bool solid;
 
   final List<DateTime> days; // wall days
 
@@ -207,7 +300,7 @@ class _CalTimeGridState extends State<CalTimeGrid> {
 
   DateTime get _nowWall => widget.now ?? AppTime.toZone(DateTime.now().toUtc());
 
-  double _focusOffset(double viewport) => calFocusOffset(
+  double _focusOffset(double viewport) => widget.hours != null ? widget.hours!.$1 * widget.hourHeight : calFocusOffset(
         calFocusMinute(widget.events, widget.days, _nowWall),
         hourHeight: widget.hourHeight,
         viewport: viewport,
@@ -227,13 +320,14 @@ class _CalTimeGridState extends State<CalTimeGrid> {
   @override
   void didUpdateWidget(covariant CalTimeGrid old) {
     super.didUpdateWidget(old);
-    if (_userScrolled || _scroll == null || identical(widget.events, old.events)) return;
+    if (_scroll == null || (widget.hours == null && (_userScrolled || identical(widget.events, old.events)))) return;
     final target = _focusOffset(_viewport);
     if ((target - _focused).abs() < 1) return;
     _focused = target;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final s = _scroll;
-      if (!mounted || s == null || !s.hasClients || _userScrolled) return;
+      if (!mounted || s == null || !s.hasClients || (_userScrolled && widget.hours == null)) return;
+      if (widget.hours != null) return s.jumpTo(target.clamp(0.0, s.position.maxScrollExtent));
       s.animateTo(target.clamp(0.0, s.position.maxScrollExtent), duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
     });
   }
@@ -264,11 +358,15 @@ class _CalTimeGridState extends State<CalTimeGrid> {
       final colW = (box.maxWidth - gutter) / widget.days.length;
       final paused = [for (final d in widget.days) widget.pauses.where((p) => p.covers(d)).firstOrNull];
       final strip = paused.any((p) => p != null);
-      final viewport = box.maxHeight.isFinite
+      final hours = widget.hours;
+      final viewport = hours != null ? (hours.$2 - hours.$1) * hh : box.maxHeight.isFinite
           ? box.maxHeight - (widget.showHeader ? 59 : 0) - (strip ? 24 : 0)
           : 10 * hh;
       final scroll = _controllerFor(viewport);
-      return Column(children: [
+      Widget wrap(Widget grid) => hours == null
+          ? Expanded(child: grid)
+          : SizedBox(height: viewport, child: ScrollConfiguration(behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false), child: grid));
+      return Column(mainAxisSize: hours == null ? MainAxisSize.max : MainAxisSize.min, children: [
         // sticky day headers
         if (widget.showHeader)
           Container(
@@ -315,8 +413,8 @@ class _CalTimeGridState extends State<CalTimeGrid> {
                 ),
             ]),
           ),
-        Expanded(
-          child: ColoredBox(
+        wrap(
+          ColoredBox(
             color: c.cardBg,
             child: NotificationListener<UserScrollNotification>(
             onNotification: (n) {
@@ -327,6 +425,7 @@ class _CalTimeGridState extends State<CalTimeGrid> {
             controller: scroll,
             child: SingleChildScrollView(
               controller: scroll,
+              physics: hours == null ? null : const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.only(bottom: widget.bottomPadding),
               child: SizedBox(
                 height: 24 * hh,
@@ -361,6 +460,7 @@ class _CalTimeGridState extends State<CalTimeGrid> {
                         onTapSlot: widget.onTapSlot,
                         onMove: widget.onMove,
                         isLive: widget.isLive,
+                        solid: widget.solid,
                       ),
                     ),
                 ]),
@@ -409,8 +509,8 @@ class _DayHead extends StatelessWidget {
             width: 30,
             height: 30,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: isToday ? c.primaryFill : Colors.transparent, shape: BoxShape.circle),
-            child: Text('${day.day}', style: appText(15, w: FontWeight.w600, c: isToday ? context.colors.onHero : c.textDark)),
+            decoration: BoxDecoration(color: isToday ? calPickFill(context) : Colors.transparent, shape: BoxShape.circle),
+            child: Text(appDigits('${day.day}'), style: appText(15, w: FontWeight.w600, c: isToday ? context.colors.onHero : c.textDark)),
           ),
         ]),
       ),
@@ -430,8 +530,10 @@ class _DayColumn extends StatefulWidget {
     required this.onMove,
     this.now,
     this.isLive,
+    this.solid = false,
   });
 
+  final bool solid;
   final DateTime day;
   final double width, hourHeight;
   final List<CalEvent> events;
@@ -479,7 +581,7 @@ class _DayColumnState extends State<_DayColumn> {
         behavior: HitTestBehavior.opaque,
         onTapUp: (d) => widget.onTapSlot(_at(calSnap(d.localPosition.dy - hh / 4, hh, step: 30))),
         child: Stack(clipBehavior: Clip.hardEdge, children: [
-          Positioned.fill(child: CustomPaint(painter: _GridPainter(hh, c.divider, widget.now != null ? c.blockSky.withValues(alpha: 0.45) : null))),
+          Positioned.fill(child: CustomPaint(painter: _GridPainter(hh, c.divider, widget.now != null ? calRangeTint(context).withValues(alpha: 0.45) : null))),
           if (_hover != null && candidates.isNotEmpty)
             Positioned(
               top: _hover! / 60 * hh,
@@ -520,7 +622,7 @@ class _DayColumnState extends State<_DayColumn> {
                     child: Semantics(
                       button: true,
                       label: p.event.title,
-                      child: CalEventBlock(event: p.event, height: h, live: widget.isLive?.call(p.event) ?? false),
+                      child: CalEventBlock(event: p.event, height: h, solid: widget.solid, live: widget.isLive?.call(p.event) ?? false),
                     ),
                   ),
                 ),
@@ -585,7 +687,11 @@ class CalMonthGrid extends StatelessWidget {
     required this.onMove,
     this.now,
     this.pauses = const [],
+    this.selected,
   });
+
+  /// The picked day (its events are listed under the grid); null: a tap opens the day.
+  final DateTime? selected;
 
   final DateTime month;
   final List<DateTime> days; // 42
@@ -622,6 +728,7 @@ class CalMonthGrid extends StatelessWidget {
                     height: cellH,
                     dense: dense,
                     onTapDay: onTapDay,
+                    selected: days[r * 7 + k] == selected,
                     onTapEvent: onTapEvent,
                     onMove: onMove,
                   ),
@@ -662,10 +769,11 @@ class _MonthCell extends StatelessWidget {
     required this.onTapEvent,
     required this.onMove,
     this.paused,
+    this.selected = false,
   });
 
   final DateTime day;
-  final bool inMonth, today, dense;
+  final bool inMonth, today, dense, selected;
   final CalPause? paused;
   final List<CalEvent> events;
   final double height;
@@ -694,9 +802,11 @@ class _MonthCell extends StatelessWidget {
                 : paused != null
                     ? Color.alphaBlend(calTint(c, c.warning, 0.07), inMonth ? c.cardBg : c.background)
                     : today
-                        ? c.blockSky
+                        ? calRangeTint(context)
                         : (inMonth ? c.cardBg : c.background),
-            border: Border.all(color: c.divider.withValues(alpha: 0.6), width: AppBorder.hairline / 2),
+            border: selected
+                ? Border.all(color: calPickFill(context), width: AppBorder.focus)
+                : Border.all(color: c.divider.withValues(alpha: 0.6), width: AppBorder.hairline / 2),
           ),
           padding: const EdgeInsets.all(3),
           child: _Clip(
@@ -706,8 +816,8 @@ class _MonthCell extends StatelessWidget {
                   width: 24,
                   height: 24,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: today ? c.primaryFill : Colors.transparent, shape: BoxShape.circle),
-                  child: Text('${day.day}',
+                  decoration: BoxDecoration(color: today ? calPickFill(context) : Colors.transparent, shape: BoxShape.circle),
+                  child: Text(appDigits('${day.day}'),
                       style: appText(12, w: FontWeight.w600, c: today ? context.colors.onHero : (inMonth ? c.textDark : c.textLight))),
                 ),
                 if (paused != null && !dense)
@@ -716,7 +826,7 @@ class _MonthCell extends StatelessWidget {
                       padding: const EdgeInsetsDirectional.only(start: 4),
                       child: Row(children: [
                         Icon(Icons.pause_circle_rounded, size: 11, color: appInk(context, c.warning)),
-                        const SizedBox(width: 2),
+                        const SizedBox(width: AppSpace.hair),
                         Flexible(
                           child: Text(paused!.name.isEmpty ? t('امتحانات', 'Exams') : paused!.name,
                               maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(9.5, w: FontWeight.w600, c: appInk(context, c.warning))),
@@ -725,7 +835,7 @@ class _MonthCell extends StatelessWidget {
                     ),
                   ),
               ]),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpace.hair),
               if (dense)
                 Wrap(spacing: 3, runSpacing: 3, children: [
                   for (final e in events.take(8))
@@ -734,7 +844,7 @@ class _MonthCell extends StatelessWidget {
               else ...[
                 for (final e in shown)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
+                    padding: const EdgeInsets.only(bottom: AppSpace.hair),
                     child: SizedBox(
                       height: 17,
                       child: _draggable(
@@ -745,7 +855,7 @@ class _MonthCell extends StatelessWidget {
                     ),
                   ),
                 if (more > 0)
-                  Text('+$more ${t('أخرى', 'more')}', maxLines: 1, style: appText(10, w: FontWeight.w600, c: appInk(context, c.primary))),
+                  Text(appDigits('+$more ${t('أخرى', 'more')}'), maxLines: 1, style: appText(10, w: FontWeight.w600, c: appInk(context, c.primary))),
               ],
             ]),
           ),

@@ -34,7 +34,16 @@ import 'package:flutter_education_app/features/exams/exam_result_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_media.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
+import 'package:flutter_education_app/features/exams/proctor/device_check_screen.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_api.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_camera.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_config.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_logic.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_overlays.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_words.dart';
+import 'package:flutter_education_app/features/messaging/notification/notification_service.dart';
 import 'package:flutter_education_app/features/exams/stu_exam_parts.dart';
+import 'package:flutter_education_app/features/exams/stu_exam_sit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistant;
 import 'package:flutter_education_app/core/api_error_text.dart';
@@ -49,10 +58,39 @@ Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {St
   final platform = DeviceIdService.platform == 'web' ? 'web' : 'mobile';
   if (!context.mounted) return;
 
-  Future<void> start(BuildContext ctx) async {
-    final r = await api.start(examId, platform: platform, deviceId: deviceId, passcode: passcode);
+  // the exam hall (B7): the device check before the start when the list item says so, and again on a 428 (the item
+  // came from somewhere without the brief, or the token expired); the token lives 10 minutes and is reused across
+  // the consent's round trip
+  final brief = ProctorBrief.fromItem(exam);
+  DeviceCheckToken? token;
+  Future<bool> check(BuildContext ctx, ProctorBrief b) async {
+    token = await DeviceCheckScreen.open(ctx, examId: examId, brief: b);
+    return token != null && ctx.mounted;
+  }
+
+  Future<void> start(BuildContext ctx, {bool rechecked = false}) async {
+    if (brief.deviceCheck && !(token?.validAt(DateTime.now()) ?? false)) {
+      if (!await check(ctx, brief)) return;
+    }
+    final r = await api.start(examId, platform: platform, deviceId: deviceId, passcode: passcode, deviceCheck: token?.token);
     if (!ctx.mounted) return;
     if (!r.ok) {
+      if (r.code == 'device_check_required' && !rechecked) {
+        final b = brief.deviceCheck ? brief : await proctorBriefFor(api, examId);
+        if (!ctx.mounted) return;
+        if (!await check(ctx, b) || !ctx.mounted) return;
+        await start(ctx, rechecked: true);
+        return;
+      }
+      if (r.code == 'proctored_online_only') {
+        showAppNotice(pxw('px_online_only'), error: true);
+        return;
+      }
+      final hall = r.code == 'device_check_required' || r.code == 'device_check_failed' ? proctorCodeText(r.code, r.detail) : null;
+      if (hall != null) {
+        showAppNotice(hall, error: true);
+        return;
+      }
       if (r.code == 'consent_required') {
         await Navigator.push(ctx, MaterialPageRoute(builder: (_) => ExamConsentScreen(examId: examId, exam: exam, onAccepted: (c2) async {
               Navigator.pop(c2);
@@ -70,6 +108,30 @@ Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {St
   }
 
   await start(context);
+}
+
+/// The exam's hall brief from the student's list, for a start that came without one (a course gate, a shared link).
+/// When the list does not have it, the check asks for the camera and the microphone: sending more than the server
+/// needs passes, sending less would not.
+Future<ProctorBrief> proctorBriefFor(ExamEngineApi api, int examId) async {
+  final r = await api.studentExams();
+  if (r.ok) {
+    for (final item in asMapList(r.map['items'] ?? r.map['value'])) {
+      if (asInt(item['id']) == examId) {
+        final b = ProctorBrief.fromItem(item);
+        if (b.deviceCheck) return b;
+      }
+    }
+  }
+  return const ProctorBrief(deviceCheck: true, camera: true, mic: true, fullscreen: kIsWeb);
+}
+
+/// Closes whatever stands over the sitting [context] is in (the "Hand in now?" sheet, the questions, a question to
+/// confirm), so a `pushReplacement` that follows replaces the sitting itself.
+void closeExamSheets(BuildContext context) {
+  final page = ModalRoute.of(context);
+  if (page == null || !page.isActive || page.isCurrent) return;
+  Navigator.of(context).popUntil((r) => r == page || r.isFirst);
 }
 
 class ExamTakingScreen extends StatefulWidget {
@@ -93,6 +155,9 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   late String _session;
   late Paper _paper;
   late ServerClock _clock;
+
+  /// The whole sitting in seconds (from its start to its deadline), for the timer's ring; null: the ring stays full.
+  int? _totalSeconds;
   final _queue = AutosaveQueue();
   final _events = EventBuffer();
   late final ExamIntegrity _integrity;
@@ -108,6 +173,31 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   /// "Save for review" marks of this sitting (question ids): the strip and the grid show them; nothing is sent.
   final Set<int> _flagged = {};
 
+  // ── the exam hall (PROCTOR_PLAN B7) ──
+  /// The frozen hall options of this attempt ([ProctorConfig.off] outside the hall: nothing below runs).
+  late ProctorConfig _proctor;
+  final _proctorApi = ProctorApi();
+
+  /// The heartbeat (`POST /attempts/{aid}/pulse` every `pulse_seconds`). It is the one timer the sitting keeps on the
+  /// server besides the autosave: the pulse IS the server's proof that the page is open (D-2411), so it is the
+  /// allowed exception to the EventOrPoll rule. It also brings the teacher's unlock back to a locked screen.
+  Timer? _pulser;
+  bool _pulsing = false;
+
+  /// The page has the student's attention (no leave reported since the last return).
+  bool _focused = true;
+
+  /// The countdown while away (the overlay); its time comes from the server's `lock_in`.
+  LeaveCountdown? _leave;
+
+  /// The countdown reached 0 (or the student came back after it): the app asks the server, it never locks itself.
+  bool _lockChecking = false;
+  final _warns = WarnCounter();
+  ProctorAction? _warnShown;
+  bool _fullscreenAsk = false;
+  bool _lockPhotoTaken = false;
+  static const _returnNoticeId = 74007;
+
   @override
   void initState() {
     super.initState();
@@ -117,14 +207,28 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     _session = '${widget.startReply['exam_session']}';
     _paper = Paper.fromJson(asMap(attempt['paper']));
     _clock = ServerClock.fromAttempt(attempt, DateTime.now(), elapsed: ServerClock.monotonic())!;
-    _locked = attempt['locked'] == true;
+    final from = DateTime.tryParse('${attempt['started_at'] ?? ''}'), to = DateTime.tryParse('${attempt['deadline_at'] ?? ''}');
+    if (from != null && to != null && to.isAfter(from)) _totalSeconds = to.difference(from).inSeconds;
+    _locked = attempt['locked'] == true || '${attempt['state']}' == 'locked';
     _lockReason = attempt['lock_reason'] as String?;
+    _proctor = ProctorConfig.fromAttempt(attempt);
+    // a resume while the server still counts a leave: the overlay picks up its `lock_in`
+    if (_proctor.active && _proctor.leave.enabled && !_locked) {
+      _leave = LeaveCountdown.fromConfig(_proctor, elapsed: ServerClock.monotonic());
+      if (_leave != null) _focused = false;
+    }
     _integrity = ExamIntegrity((kind, meta) {
       _events.add(kind, meta: meta);
-      if (_events.hasUrgent) _flushEvents();
-    })..start();
+      _onIntegrity(kind);
+      if (_events.hasUrgent || (_proctor.active && (proctorUrgentKinds.contains(kind) || kind == 'resumed'))) _flushEvents();
+    }, hall: _proctor.active)..start();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     _saver = Timer.periodic(const Duration(seconds: 4), (_) => _flush());
+    if (_proctor.active) {
+      _pulser = Timer.periodic(Duration(seconds: _proctor.pulseSeconds), (_) => _pulse());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _pulse());
+      _fullscreenAsk = kIsWeb && _proctor.fullscreen && !ExamIntegrity.isFullscreen();
+    }
     _restorePending();
     _protectScreen(true);
     LiveFocus.enterExam(this); // no must-acknowledge card over a live exam (D-977)
@@ -136,7 +240,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _resyncClock();
     // back in the app during a timed sitting: a calm word that the time kept running (redesign S-C)
-    if (state == AppLifecycleState.resumed && !_finished && _clock.timed) showAppNotice(t('رجعت؟ كمّل، وقتك ماشي', 'Back? Carry on, your time is running'));
+    if (state == AppLifecycleState.resumed && !_finished && _clock.timed) showAppNotice(t('عدتَ؟ واصل، فالوقت يمضي', 'Back? Carry on, your time is running'));
   }
 
   @override
@@ -144,6 +248,8 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     _saver?.cancel();
+    _pulser?.cancel();
+    _cancelReturnNotice();
     _integrity.stop();
     _protectScreen(false);
     LiveFocus.leaveExam(this);
@@ -189,6 +295,8 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     if (!mounted || _finished) return;
     final left = _clock.remaining();
     setState(() {});
+    final away = _leave;
+    if (away != null && away.expired && !_locked && !_lockChecking) _leaveRanOut();
     if (left == null || left > 0) return;
     // zero on the wall clock only (a sleep, or a device clock set forward): the server decides, not this device
     if (_clock.wallAhead()) {
@@ -196,6 +304,190 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     } else {
       _timeUp();
     }
+  }
+
+  // ── the exam hall: leave, heartbeat, lock ──
+
+  /// An integrity signal as the hall sees it: a leave starts the overlay at once (the server's `lock_in` replaces
+  /// its guess as soon as the reply comes), a return hides it, a full-screen exit asks for full screen again.
+  void _onIntegrity(String kind) {
+    if (!_proctor.active || _finished || !mounted) return;
+    if (proctorLeaveKinds.contains(kind)) {
+      _focused = false;
+      if (_proctor.leave.enabled && !_locked && _leave == null) {
+        setState(() => _leave = LeaveCountdown.provisional(_proctor.leave, elapsed: ServerClock.monotonic()));
+      }
+      if (kind == 'background') _showReturnNotice();
+    } else if (kind == 'resumed') {
+      _focused = true;
+      _cancelReturnNotice();
+      final ranOut = _leave?.expired ?? false;
+      setState(() {
+        _leave = null;
+        // back after the count ran out: the server answers this return; until then the lock screen asks
+        if (ranOut && _proctor.leave.consequence == ProctorConsequence.lock && !_locked) _lockChecking = true;
+      });
+    } else if (kind == 'fullscreen_exit' && kIsWeb && _proctor.fullscreen) {
+      setState(() => _fullscreenAsk = true);
+    }
+  }
+
+  /// The overlay's count reached 0 while the student is still away: show "checking" (a lock) and ask the server.
+  void _leaveRanOut() {
+    if (_proctor.leave.consequence == ProctorConsequence.lock) {
+      _lockChecking = true;
+    } else {
+      _leave = null;                                 // a flag or a warning: the server records it, the sitting goes on
+    }
+    _pulse();
+  }
+
+  /// One heartbeat. A failure (offline, throttled, a server error) never locks anything here: only the server's
+  /// answer does, and the next beat tries again.
+  Future<void> _pulse() async {
+    if (_pulsing || _finished || !_proctor.active || !mounted) return;
+    _pulsing = true;
+    try {
+      final r = await _proctorApi.pulse(_attemptId, focused: _focused, session: _session, deviceId: widget.deviceId);
+      if (!mounted || _finished) return;
+      if (!r.ok) {
+        switch (r.code) {
+          case 'attempt_locked':
+            _lockedByServer('${r.detail['reason'] ?? ''}');
+          case 'exam_session_invalid':
+            await _renewSession();
+          case 'attempt_rejected' || 'attempt_submitted' || 'attempt_auto_submitted' || 'attempt_void' || 'deadline_passed':
+            await _handleFailure(r);
+        }
+        return;
+      }
+      final p = PulseReply.fromJson(r.map);
+      _applyProctorActions(p.actions);
+      if (!mounted || _finished) return;
+      if (p.locked) {
+        final reason = '${r.map['lock_reason'] ?? ''}';
+        _lockedByServer(reason.isNotEmpty ? reason : p.actions.where((a) => a.locks).firstOrNull?.reason);
+        return;
+      }
+      setState(() {
+        if (_locked && p.state == 'in_progress') {
+          // the teacher reopened the attempt while the lock screen was up
+          _locked = false;
+          _lockReason = null;
+          _lockPhotoTaken = false;
+          showAppNotice(pxw('px_reopened'));
+        }
+        if (p.away && p.lockIn != null && !_focused && _proctor.leave.enabled) {
+          _leave = LeaveCountdown.fromServer(p.lockIn!, elapsed: ServerClock.monotonic());
+          // the server's count is at 0 but its grace runs: keep asking, the next beat locks
+          _lockChecking = p.lockIn! <= 0 && _proctor.leave.consequence == ProctorConsequence.lock;
+        } else if (!p.away) {
+          if (_focused) _leave = null;
+          _lockChecking = false;
+        }
+      });
+    } finally {
+      _pulsing = false;
+    }
+  }
+
+  /// The hall's actions of an events or pulse reply: the leave countdown, the counted warnings, a lock.
+  void _applyProctorActions(List<ProctorAction> actions) {
+    for (final a in actions) {
+      if (a.warns && a.isLeave) {
+        if (!_focused && _proctor.leave.enabled && !_locked) {
+          setState(() => _leave = LeaveCountdown.fromServer(a.lockIn!, elapsed: ServerClock.monotonic()));
+        }
+      } else if (a.warns && a.counted) {
+        if (_warns.apply([a]).isNotEmpty) setState(() => _warnShown = a);
+      } else if (a.locks) {
+        _lockedByServer(a.reason ?? a.category);
+      }
+    }
+  }
+
+  /// The server says the attempt is locked: the lock screen (a hall lock) or the banner, and the lock photo.
+  void _lockedByServer(String? reason) {
+    if (!mounted) return;
+    final r = (reason ?? '').isEmpty ? _lockReason : reason;
+    setState(() {
+      _locked = true;
+      _lockReason = r;
+      _leave = null;
+      _lockChecking = false;
+    });
+    _cancelReturnNotice();
+    if (_hallLock) closeExamSheets(context);
+    _takeLockPhoto();
+  }
+
+  /// A lock the hall decided (the leave rule or a counted rule): drawn as the full lock screen, not the banner.
+  bool get _hallLock {
+    final r = _lockReason ?? '';
+    return _locked && (_proctor.active || r == 'leave_timeout' || r.startsWith('policy:'));
+  }
+
+  /// One photo when the exam is locked, when the hall takes photos (the student's consent names the camera; the
+  /// server refuses it otherwise). Best effort: a camera that does not open just means no photo.
+  Future<void> _takeLockPhoto() async {
+    if (_lockPhotoTaken || !_proctor.evidence.photos) return;
+    _lockPhotoTaken = true;
+    ProctorCamera? cam;
+    try {
+      cam = createProctorCamera();
+      await cam.open();
+      Uint8List? jpeg;
+      for (var i = 0; i < 6 && jpeg == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        jpeg = await cam.grabJpeg(maxSide: 480);
+      }
+      if (jpeg == null) return;
+      final up = await _proctorApi.uploadEvidence(_attemptId, kind: 'locked', jpeg: jpeg, session: _session, deviceId: widget.deviceId);
+      final key = up.ok ? '${up.map['evidence_key'] ?? ''}' : '';
+      if (key.isEmpty) return;
+      await _api.events(_attemptId, [
+        {'kind': 'note', 'client_at': DateTime.now().toUtc().toIso8601String(), 'meta': {'about': 'lock_photo'}, 'evidence_key': key},
+      ], session: _session, deviceId: widget.deviceId);
+    } catch (_) {
+      // no camera, no permission, no plugin: the lock stands without a photo
+    } finally {
+      await cam?.dispose();
+    }
+  }
+
+  /// Phones: the app went to the background during a hall sitting with the leave rule: a local notification brings
+  /// the student back ("Return to the exam").
+  void _showReturnNotice() {
+    if (kIsWeb || !_proctor.leave.enabled || _locked) return;
+    try {
+      NotificationService.instance.show(
+          id: _returnNoticeId, title: pxw('px_notify_title'), body: leaveWarningText(_proctor.leave.seconds, consequence: _proctor.leave.consequence)).catchError((Object _) {});
+    } catch (_) {}
+  }
+
+  void _cancelReturnNotice() {
+    if (kIsWeb || !_proctor.active) return;
+    try {
+      NotificationService.instance.cancel(_returnNoticeId).catchError((Object _) {});
+    } catch (_) {}
+  }
+
+  /// "Back to the exam" on the overlay (a window beside the exam had the focus): the tap itself is the return.
+  void _returnTapped() {
+    if (_leave == null) return;
+    _events.add('resumed', meta: {'via': 'tap'});
+    _onIntegrity('resumed');
+    _flushEvents();
+  }
+
+  Future<void> _enterFullscreen() async {
+    final ok = await proctorEnterFullscreen();
+    if (mounted) setState(() => _fullscreenAsk = !ok);
+  }
+
+  Future<void> _leaveLocked() async {
+    await _flush();
+    if (mounted) Navigator.of(context).pop();
   }
 
   bool _resyncing = false;
@@ -275,16 +567,21 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       // will repeat (not consented, unknown kind, too many) is dropped so it cannot block the buffer
       const permanent = {'event_not_consented', 'bad_event_kind', 'too_many_events', 'event_meta_too_large', 'bad_evidence_key'};
       if (!permanent.contains(r.code) && r.code != 'attempt_locked' && !(r.code ?? '').startsWith('attempt_')) _events.requeue(events);
+      if (r.code == 'attempt_locked') _lockedByServer('${r.detail['reason'] ?? ''}');
       return;
     }
-    for (final a in actionsOf(r.map)) {
+    // the hall's fields first (the leave countdown, "1 of 2", the lock's reason); then the plain actions as before
+    final hallActions = proctorActionsOf(r.map);
+    if (_proctor.active) _applyProctorActions(hallActions);
+    for (final a in hallActions) {
+      if (_proctor.active && !a.submits && (a.isLeave || a.counted || a.locks)) continue;   // done above
       if (a.warns) {
         final what = integrityReasonText(a.category);
         setState(() => _warning = what == null
             ? t('تنبيه: سُجّل سلوك مخالف لقواعد الاختبار', 'Warning: something against the exam rules was recorded')
             : t('تنبيه: سُجّل $what', 'Warning: ${what.toLowerCase()} was recorded'));
       }
-      if (a.locks) setState(() { _locked = true; _lockReason = a.category; });
+      if (a.locks) _lockedByServer(a.reason ?? a.category);
       if (a.submits) {
         _finished = true;
         final res = await _api.attempt(_attemptId);
@@ -293,7 +590,9 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
         return;
       }
     }
-    if ('${r.map['state']}' == 'locked' && !_locked) setState(() => _locked = true);
+    if ('${r.map['state']}' == 'locked' && !_locked) _lockedByServer(null);
+    // back after the count ran out and the reply did not lock: the heartbeat asks the server once more
+    if (_lockChecking && !_locked) _pulse();
   }
 
   Future<void> _handleFailure(EngineResult r) async {
@@ -303,7 +602,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       case 'deadline_passed':
         await _timeUp();
       case 'attempt_locked':
-        setState(() { _locked = true; _lockReason = '${r.detail['reason'] ?? ''}'; });
+        _lockedByServer('${r.detail['reason'] ?? ''}');
       case 'attempt_rejected' || 'attempt_submitted' || 'attempt_auto_submitted' || 'attempt_void':
         _finished = true;
         final res = await _api.attempt(_attemptId);
@@ -420,7 +719,10 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   void _showResult(Map<String, dynamic> result) {
     _ticker?.cancel();
     _saver?.cancel();
+    _pulser?.cancel();
+    _cancelReturnNotice();
     _integrity.stop();
+    closeExamSheets(context); // the time ran out under an open sheet: the result replaces the sitting, not the sheet
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => ExamResultScreen(result: result, examTitle: widget.examTitle)));
   }
 
@@ -432,32 +734,65 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     final all = _paper.all;
     final q = all.isEmpty ? null : all[_index.clamp(0, all.length - 1)];
     final left = _clock.remaining();
+    // the exam hall: the lock screen over the paper, the counted warning and the full-screen ask above it, the leave
+    // overlay over everything
+    final lockScreen = _hallLock || (_lockChecking && !_locked);
+    final warn = _warnShown;
+    final hallNotes = lockScreen || (warn == null && !_fullscreenAsk)
+        ? null
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (warn != null)
+                ProctorWarnBanner(
+                  category: warn.category,
+                  count: warn.count!,
+                  max: warn.max!,
+                  consequence: proctorConsequenceOf(_proctor, warn.category),
+                  onClose: () => setState(() => _warnShown = null),
+                ),
+              if (warn != null && _fullscreenAsk) AppSpace.gapXs,
+              if (_fullscreenAsk) FullscreenAskBar(onEnter: _enterFullscreen),
+            ]),
+          );
+    final away = _leave;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        final leave = await appConfirm(context, message: t('إجاباتك محفوظة ويمكنك المتابعة لاحقاً. الخروج الآن؟', 'Your answers are saved and you can continue later. Leave now?'));
+        final leave = await appConfirm(context,
+            message: t('إجاباتك محفوظة ويمكنك المتابعة لاحقًا. هل تريد الخروج الآن؟', 'Your answers are saved and you can continue later. Leave now?'),
+            confirmLabel: t('خروج', 'Leave'));
         if (leave && context.mounted) {
           await _flush();
           if (context.mounted) Navigator.of(context).pop();
         }
       },
-      child: AppAreaScope(area: AppArea.exam, child: BasePage(
+      child: AppAreaScope(area: AppArea.exam, child: Stack(children: [BasePage(
         key: const ValueKey('exam.taking'),
-        appBar: AppHeader(
+        appBar: ExamSitBar(
           title: widget.examTitle,
           // Stu2Exams: where the student is under the title, a close button (the same "leave?" question as Back)
           subtitle: q == null ? null : appDigits(t('${_index + 1} من ${all.length}', '${_index + 1} of ${all.length}')),
-          leading: AppIconButton(onPressed: () => Navigator.maybePop(context), icon: Icons.close_rounded, tooltip: t('خروج', 'Leave')),
-          compact: true,
           actions: [
-            const HelpInfoButton(pageId: 'exam.taking'),
+            const HelpInfoButton(pageId: 'exam.taking', onHero: true),
             if (widget.hasPaperFile && widget.examId != null)
-              AppIconButton(onPressed: _downloadPaper, icon: Icons.file_download_rounded, tooltip: t('ملف الامتحان', 'Exam file')),
-            ExamTimerChip(remainingSeconds: left, timed: _clock.timed),
+              AppIconButton(onHero: true, onPressed: _downloadPaper, icon: Icons.file_download_rounded, tooltip: t('ملف الامتحان', 'Exam file')),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: AppSpace.xxs),
+              child: Icon(_queue.isEmpty ? Icons.cloud_done_rounded : Icons.cloud_upload_rounded,
+                  size: AppIconSize.sm,
+                  color: context.colors.onHero.withValues(alpha: _queue.isEmpty ? .85 : .6),
+                  semanticLabel: _queue.isEmpty
+                      ? t('كل الإجابات محفوظة', 'All answers saved')
+                      : t('جارٍ حفظ ${_queue.length} إجابة', 'Saving ${_queue.length} answers')),
+            ),
+            ExamTimerChip(remainingSeconds: left, timed: _clock.timed, totalSeconds: _totalSeconds),
           ],
         ),
-        child: q == null
+        child: lockScreen
+            ? ExamLockedScreen(checking: !_locked, reason: proctorLockReasonText(_lockReason), onLeave: _leaveLocked)
+            : q == null
             ? AppEmpty(icon: Icons.quiz_outlined, title: t('لا توجد أسئلة إلكترونية في هذه الورقة', 'No online questions in this paper'))
             : LayoutBuilder(builder: (context, page) {
                 final wide = page.maxWidth >= Breakpoints.desktop;
@@ -488,7 +823,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
                 );
                 final progress = ExamProgressBar(index: _index, total: all.length, answered: _paper.answeredCount, locked: _locked, lockReason: _lockReason,
                     warning: _warning, pendingSaves: _queue.length, answeredFlags: [for (final x in all) x.answered],
-                    savedFlags: [for (final x in all) _flagged.contains(x.questionId)], showHead: false, onOpenGrid: wide ? null : openGrid,
+                    savedFlags: [for (final x in all) _flagged.contains(x.questionId)], showHead: false, line: wide, onOpenGrid: wide ? null : openGrid,
                     width: wide ? AppWidth.content : AppWidth.reading);
                 final nav = ExamNavBar(
                   index: _index,
@@ -505,9 +840,10 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
                   flagged: _flagged,
                   width: wide ? AppWidth.content : AppWidth.reading,
                 );
-                if (!wide) return Column(children: [progress, question, nav]);
+                if (!wide) return Column(children: [?hallNotes, progress, question, nav]);
                 // wide (Stu2Exams web): the question, and the questions card beside it with "Hand in the exam"
                 return Column(children: [
+                  ?hallNotes,
                   progress,
                   Expanded(
                     child: ExamPageWidth(
@@ -537,7 +873,17 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
                   nav,
                 ]);
               }),
-      )),
+      ),
+        if (away != null && !_locked && !_lockChecking)
+          Positioned.fill(
+            child: LeaveWarningOverlay(
+              seconds: away.remaining(),
+              total: _proctor.leave.seconds,
+              consequence: _proctor.leave.consequence,
+              onReturn: _returnTapped,
+            ),
+          ),
+      ])),
     );
   }
 
@@ -550,12 +896,17 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
 
 // ═══════════════════════════ presentational pieces (plain values; under the layout harness) ═══════════════════════
 
-/// The time left: a paper pill in the header with tabular digits; the last five minutes on the warning tint, the last
+/// The time left (`.ex-timer`): a glass pill on the band with the digits and a ring that empties; the last five minutes on the warning tint, the last
 /// minute on the danger tint, each with its own glyph so the colour is never the only signal.
 class ExamTimerChip extends StatelessWidget {
-  const ExamTimerChip({super.key, required this.remainingSeconds, required this.timed});
+  const ExamTimerChip({super.key, required this.remainingSeconds, required this.timed, this.totalSeconds});
   final int? remainingSeconds;
+
+  /// The whole sitting: the ring shows the share that is left (null: a full ring).
+  final int? totalSeconds;
   final bool timed;
+
+  static const double _ring = 32;
 
   @override
   Widget build(BuildContext context) {
@@ -565,8 +916,10 @@ class ExamTimerChip extends StatelessWidget {
     final last = remainingSeconds! <= 60;
     final mins = (remainingSeconds! / 60).ceil();
     final tone = last ? c.danger : (urgent ? c.warning : null);
-    final fill = tone == null ? c.cardBg : appTintOn(context, tone);
-    final ink = tone == null ? c.textDark : appInkOn(context, tone, fill);
+    final fill = tone == null ? c.onHero.withValues(alpha: .1) : appTintOn(context, tone);
+    final ink = tone == null ? c.onHero : appInkOn(context, tone, fill);
+    final sun = c.kit.accent(AppAccent.sun).color;
+    final share = totalSeconds == null || totalSeconds! <= 0 ? 1.0 : (remainingSeconds! / totalSeconds!).clamp(0.0, 1.0);
     // screen readers hear the time left once a minute (the label changes per minute), not every second
     return Semantics(
       label: t('الوقت المتبقي $mins دقيقة', '$mins minutes left'),
@@ -579,21 +932,38 @@ class ExamTimerChip extends StatelessWidget {
             duration: AppMotion.of(context).base,
             curve: AppEase.out,
             constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.sm),
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xxs, AppSpace.xxs, AppSpace.xxs),
             decoration: BoxDecoration(
               color: fill,
               borderRadius: BorderRadius.circular(AppRadius.pill),
-              border: Border.all(color: tone == null ? c.divider : fill, width: AppBorder.hairline),
+              border: Border.all(color: tone == null ? c.onHero.withValues(alpha: .2) : fill, width: AppBorder.hairline),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(last ? Icons.hourglass_bottom_rounded : (urgent ? Icons.hourglass_top_rounded : Icons.timer_outlined),
-                  size: AppIconSize.sm, color: ink),
-              const SizedBox(width: AppSpace.xs),
-              Text(clockText(remainingSeconds!),
+              Text(appDigits(clockText(remainingSeconds!)),
                   key: const ValueKey('exam.timer'),
                   textDirection: TextDirection.ltr,
-                  style: AppType.label(context).copyWith(
-                      color: ink, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()])),
+                  style: AppType.bodyStrong(context).copyWith(
+                      color: ink, fontWeight: FontWeight.w700, height: 1.2, fontFeatures: const [FontFeature.tabularFigures()])),
+              const SizedBox(width: AppSpace.xs),
+              ExcludeSemantics(
+                child: SizedBox(
+                  width: _ring,
+                  height: _ring,
+                  child: Stack(alignment: Alignment.center, children: [
+                    Positioned.fill(
+                      child: CircularProgressIndicator(
+                        value: share,
+                        strokeWidth: 4,
+                        strokeCap: StrokeCap.round,
+                        color: tone == null ? sun : ink,
+                        backgroundColor: ink.withValues(alpha: .18),
+                      ),
+                    ),
+                    Icon(last ? Icons.hourglass_bottom_rounded : (urgent ? Icons.hourglass_top_rounded : Icons.schedule_rounded),
+                        size: AppIconSize.xs, color: ink),
+                  ]),
+                ),
+              ),
             ]),
           ),
         ),
@@ -606,7 +976,7 @@ class ExamTimerChip extends StatelessWidget {
 /// strip with one segment per question (answered filled, the open one ringed) — or one bar on a very long paper.
 class ExamProgressBar extends StatelessWidget {
   const ExamProgressBar({super.key, required this.index, required this.total, required this.answered, required this.locked, this.lockReason,
-      this.warning, required this.pendingSaves, this.answeredFlags, this.savedFlags, this.onOpenGrid, this.showHead = true,
+      this.warning, required this.pendingSaves, this.answeredFlags, this.savedFlags, this.onOpenGrid, this.showHead = true, this.line = false,
       this.width = AppWidth.reading});
   final int index;
   final int total;
@@ -628,6 +998,9 @@ class ExamProgressBar extends StatelessWidget {
   /// "Question 3 of 7 · 2 answered" above the strip; off where the header says where the student is.
   final bool showHead;
 
+  /// A wide page (`.ex-prog`): one thin line across the page, right under the band.
+  final bool line;
+
   /// The page's width role: the strip lines up with the page under it.
   final AppWidth width;
 
@@ -642,8 +1015,10 @@ class ExamProgressBar extends StatelessWidget {
     final c = context.colors;
     final saved = pendingSaves == 0;
     final flags = answeredFlags;
+    final note = locked || warning != null;
+    if (line && !note) return _line(context);
     return ExamPageWidth(width: width, builder: (side) => Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(side, showHead ? AppSpace.sm : AppSpace.md, side, 0),
+      padding: EdgeInsetsDirectional.fromSTEB(side, showHead ? AppSpace.sm : AppSpace.xxs, side, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (showHead) Row(children: [
           Expanded(
@@ -670,25 +1045,18 @@ class ExamProgressBar extends StatelessWidget {
                   ),
           );
           if (showHead) return strip;
-          // the strip alone (Stu2Exams): a tap opens the questions, the saved state rides at its end
-          return Row(children: [
-            Expanded(
-              child: onOpenGrid == null
-                  ? strip
-                  : Semantics(
-                      button: true,
-                      label: '${t('الأسئلة', 'Questions')}، ${t('أُجيب $answered من $total', '$answered of $total answered')}',
-                      child: InkWell(
-                        onTap: onOpenGrid,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        child: Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.sm), child: strip),
-                      ),
-                    ),
-            ),
-            const SizedBox(width: AppSpace.xs),
-            Icon(saved ? Icons.cloud_done_rounded : Icons.cloud_upload_rounded, size: AppIconSize.sm, color: saved ? c.success : c.textLight,
-                semanticLabel: saved ? t('كل الإجابات محفوظة', 'All answers saved') : t('جارٍ حفظ $pendingSaves إجابة', 'Saving $pendingSaves answers')),
-          ]);
+          // the strip alone (Stu2Exams): a tap opens the questions (the saved state rides in the band)
+          return onOpenGrid == null
+              ? Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: strip)
+              : Semantics(
+                  button: true,
+                  label: '${t('الأسئلة', 'Questions')}، ${t('أُجيب $answered من $total', '$answered of $total answered')}',
+                  child: InkWell(
+                    onTap: onOpenGrid,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    child: Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.sm), child: strip),
+                  ),
+                );
         }),
         if (locked)
           Padding(
@@ -699,6 +1067,34 @@ class ExamProgressBar extends StatelessWidget {
           Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: AppBanner(icon: Icons.warning_amber_rounded, color: c.warning, text: warning!)),
       ]),
     ));
+  }
+
+  Widget _line(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: AppSpace.xxs + AppBorder.hairline,
+        child: ColoredBox(
+          color: set.tint,
+          child: AppFill(
+            value: total == 0 ? 0 : (index + 1) / total,
+            builder: (_, v) => Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FractionallySizedBox(
+                widthFactor: v.clamp(0.0, 1.0),
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: AlignmentDirectional.centerStart, end: AlignmentDirectional.centerEnd, colors: [set.a, set.b]),
+                    borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(AppBorder.line)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -836,8 +1232,14 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
   /// An ordering list taller than this many rows scrolls inside the sheet.
   static const double _orderRowsShown = 6.5;
 
+  /// The question's number at the start of its row (`.ex-qk b`).
+  static const double _numberBox = 34;
+
   /// The unit picker beside a numeric answer.
   static const double _unitWidth = AppTouch.min * 2.5;
+
+  /// A number's box never grows past this (`.ex-num`).
+  static const double _numberWidth = 360;
 
   late TextEditingController _text;
   late List<TextEditingController> _blanks;
@@ -870,6 +1272,8 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
     final q = widget.question;
     final a = q.answer ?? const {};
     final points = q.points == q.points.roundToDouble() ? q.points.toInt().toString() : q.points.toString();
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.desktop;
+    final inline = q.type == 'fill_blank' && ExamBlankLine.fits(q.prompt, _blanks.length);
     return ExamPageWidth(
       width: AppWidth.reading,
       builder: (side) => ListView(padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, AppSpace.xl), children: [
@@ -889,13 +1293,13 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
           ),
         // the question on its own raised sheet of paper (Stu2Exams): the number, what to do and the marks, "Save for
         // review" at the end, then the prompt
-        AppCard(
-            padding: AppSpace.block,
+        ExamDeck(child: AppCard(
+            padding: EdgeInsets.all(wide ? AppSpace.lg : AppSpace.md + AppSpace.hair),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                 ExcludeSemantics(
                   child: Container(
-                    constraints: const BoxConstraints(minWidth: AppDashSize.glyph, minHeight: AppDashSize.glyph),
+                    constraints: const BoxConstraints(minWidth: _numberBox, minHeight: _numberBox),
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
                     decoration: BoxDecoration(color: AppAreaScope.of(context).tint, borderRadius: BorderRadius.circular(AppRadius.glyph)),
@@ -903,7 +1307,7 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
                         style: AppType.label(context).copyWith(color: AppAreaScope.of(context).ink, fontWeight: FontWeight.w600)),
                   ),
                 ),
-                const SizedBox(width: AppSpace.sm),
+                const SizedBox(width: AppSpace.xs),
                 Expanded(
                   child: Text(examTypeHint(q.type, points),
                       maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -917,8 +1321,10 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
                   ),
                 ],
               ]),
-              const SizedBox(height: AppSpace.md),
-              Text(q.prompt, style: AppType.section(context).copyWith(fontFamilyFallback: AppFonts.fallback)),
+              const SizedBox(height: AppSpace.sm + AppSpace.hair),
+              if (!inline)
+                ExamRichText(q.prompt,
+                    style: AppType.section(context).copyWith(fontFamilyFallback: AppFonts.fallback, fontSize: wide ? 20 : 17.5, height: 1.75, fontWeight: FontWeight.w700)),
               if (q.image != null && widget.attemptId != null) ...[
                 const SizedBox(height: AppSpace.md),
                 Center(child: QuestionImage.attempt(attemptId: widget.attemptId!, media: QuestionMedia(q.image!.id, q.image!.alt), api: widget.mediaApi)),
@@ -927,10 +1333,10 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
                 const SizedBox(height: AppSpace.md),
                 Center(child: _InlineQuestionImage(bytes: widget.imageBytes, alt: q.image!.alt)),
               ],
-              const SizedBox(height: AppSpace.lg),
+              if (!inline) const SizedBox(height: AppSpace.sm + AppSpace.hair),
               ..._body(context, q, a),
             ]),
-        ),
+        )),
       ]),
     );
   }
@@ -941,14 +1347,14 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
       case 'mcq_single':
         return [
           for (final (i, o) in q.options.indexed)
-            ExamOptionTile(text: '${o['text'] ?? o['id']}', mark: examOptionMark(i), selected: '${a['option'] ?? ''}' == '${o['id']}',
+            ExamOptionTile(text: '${o['text'] ?? o['id']}', mark: examOptionMark(i), selected: '${a['option'] ?? ''}' == '${o['id']}', last: i == q.options.length - 1,
                 onTap: enabled ? () => widget.onAnswer(encodeSingle('${o['id']}')) : null),
         ];
       case 'mcq_multi':
         final chosen = ((a['options'] as List?) ?? const []).map((e) => '$e').toSet();
         return [
           for (final (i, o) in q.options.indexed)
-            ExamOptionTile(text: '${o['text'] ?? o['id']}', mark: examOptionMark(i), selected: chosen.contains('${o['id']}'), multi: true,
+            ExamOptionTile(text: '${o['text'] ?? o['id']}', mark: examOptionMark(i), selected: chosen.contains('${o['id']}'), multi: true, last: i == q.options.length - 1,
                 onTap: enabled ? () {
                   final next = Set<String>.from(chosen);
                   next.contains('${o['id']}') ? next.remove('${o['id']}') : next.add('${o['id']}');
@@ -956,14 +1362,22 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
                 } : null),
         ];
       case 'true_false':
-        return [Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: ExamOptionTile(text: t('صح', 'True'), markIcon: Icons.check_rounded, selected: a['value'] == true,
-              onTap: enabled ? () => widget.onAnswer(encodeTrueFalse(true)) : null)),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(child: ExamOptionTile(text: t('خطأ', 'False'), markIcon: Icons.close_rounded, selected: a['value'] == false,
-              onTap: enabled ? () => widget.onAnswer(encodeTrueFalse(false)) : null)),
-        ])];
+        return [
+          ExamTrueFalse(
+              value: a['value'] is bool ? a['value'] as bool : null, onPick: enabled ? (v) => widget.onAnswer(encodeTrueFalse(v)) : null),
+        ];
       case 'fill_blank':
+        if (ExamBlankLine.fits(q.prompt, _blanks.length)) {
+          return [
+            ExamBlankLine(
+              prompt: q.prompt,
+              blanks: _blanks,
+              enabled: enabled,
+              bank: ((q.body['bank'] as List?) ?? const []).map((e) => '$e').toList(),
+              onChanged: () => widget.onAnswer(encodeBlanks([for (final b in _blanks) b.text])),
+            ),
+          ];
+        }
         return [
           for (var i = 0; i < _blanks.length; i++)
             Padding(
@@ -1010,11 +1424,50 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
         )];
       case 'numeric':
         final units = ((q.body['units'] as List?) ?? const []).map((e) => '$e').toList();
-        return [Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: AppField(controller: _text, enabled: enabled, label: t('القيمة', 'Value'), ltr: true,
-              keyboard: const TextInputType.numberWithOptions(decimal: true, signed: true),
-              onChanged: (v) => widget.onAnswer(encodeNumeric(v, unit: _unit.text)))),
-          if (units.isNotEmpty) ...[
+        final set = AppAreaScope.of(context);
+        final only = units.length == 1 ? units.first : null;
+        final edge = OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppRadius.tile), borderSide: BorderSide(color: Color.lerp(set.tint, set.a, .35)!, width: AppBorder.focus));
+        // `.ex-num`: one large box, the unit beside it
+        return [Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _numberWidth),
+              child: Semantics(
+                label: t('القيمة', 'Value'),
+                child: TextField(
+                  inputFormatters: const [AppLatinDigits()], controller: AppDigitsController(_text),
+                  enabled: enabled,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.end,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                  style: appFieldTextStyle(context).copyWith(fontSize: 22, fontWeight: FontWeight.w700),
+                  decoration: appFieldDecoration(context, enabled: enabled).copyWith(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+                    enabledBorder: edge,
+                    border: edge,
+                    disabledBorder: edge,
+                    focusedBorder: edge.copyWith(borderSide: BorderSide(color: set.a, width: AppBorder.focus)),
+                  ),
+                  onChanged: (v) => widget.onAnswer(encodeNumeric(v, unit: only ?? _unit.text)),
+                ),
+              ),
+            ),
+          ),
+          if (only != null) ...[
+            const SizedBox(width: AppSpace.xs),
+            Container(
+              constraints: const BoxConstraints(minHeight: AppTouch.primary + AppSpace.xxs, maxWidth: _unitWidth),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(only,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: set.ink, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ] else if (units.isNotEmpty) ...[
             const SizedBox(width: AppSpace.sm),
             SizedBox(width: _unitWidth, child: AppDropdown<String>(
               value: _unit.text.isEmpty ? null : _unit.text,
@@ -1052,8 +1505,11 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
 /// and the ring fills with a check that pops in (M3), so the choice reads by shape as well as colour (a square ring
 /// for a multi-choice question). A press squashes (M9).
 class ExamOptionTile extends StatelessWidget {
-  const ExamOptionTile({super.key, required this.text, required this.selected, this.mark, this.markIcon, this.multi = false, this.onTap});
+  const ExamOptionTile({super.key, required this.text, required this.selected, this.mark, this.markIcon, this.multi = false, this.last = false, this.onTap});
   final String text;
+
+  /// The last choice keeps no room under it.
+  final bool last;
   final bool selected;
   final String? mark;
   final IconData? markIcon;
@@ -1064,7 +1520,7 @@ class ExamOptionTile extends StatelessWidget {
   static const double _ringSize = AppSpace.lg + AppSpace.xxs;
 
   /// From this row width the ring at the end is drawn (below it the letter box carries the check).
-  static const double _wideFrom = AppTouch.min * 7;
+  static const double _wideFrom = AppTouch.min * 5;
 
   @override
   Widget build(BuildContext context) {
@@ -1079,7 +1535,7 @@ class ExamOptionTile extends StatelessWidget {
       width: _markSize,
       height: _markSize,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: selected ? set.a : set.tint, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+      decoration: BoxDecoration(color: selected ? set.a : Color.lerp(c.cardBg, set.tint, .8), borderRadius: BorderRadius.circular(AppRadius.glyph)),
       child: markIcon != null
           ? Icon(markIcon, size: AppIconSize.md, color: selected ? c.onHero : set.ink)
           : Text(mark ?? '', style: AppType.bodyStrong(context).copyWith(color: selected ? c.onHero : set.ink)),
@@ -1104,12 +1560,12 @@ class ExamOptionTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: selected ? set.a : c.cardBg,
         borderRadius: ringRadius,
-        border: Border.all(color: selected ? set.a : set.tint, width: AppBorder.focus),
+        border: Border.all(color: selected ? set.a : Color.lerp(set.tint, set.a, .2)!, width: AppBorder.focus),
       ),
       child: selected ? Icon(Icons.check_rounded, size: AppIconSize.sm, color: c.onHero) : null,
     );
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
+      padding: EdgeInsets.only(bottom: last ? 0 : AppSpace.sm - AppSpace.hair),
       child: Semantics(
         container: true,
         button: true,
@@ -1136,18 +1592,18 @@ class ExamOptionTile extends StatelessWidget {
                 onTap: onTap,
                 borderRadius: BorderRadius.circular(AppRadius.tile),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: AppTouch.primary),
+                  constraints: const BoxConstraints(minHeight: 56),
                   child: Padding(
-                    padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+                    padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.sm + AppSpace.hair, vertical: AppSpace.xs),
                     child: LayoutBuilder(builder: (context, box) {
                       final narrow = box.maxWidth < _wideFrom;
                       return Row(children: [
                         markFor(narrow),
                         const SizedBox(width: AppSpace.sm),
                         Expanded(
-                          child: Text(text,
-                              style: AppType.row(context).copyWith(
-                                  color: enabled || selected ? c.textDark : c.textMedium, fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
+                          child: ExamRichText(text,
+                              style: AppType.bodyStrong(context).copyWith(
+                                  fontFamilyFallback: AppFonts.fallback, fontSize: 16.5, color: enabled || selected ? c.textDark : c.textMedium, fontWeight: FontWeight.w700)),
                         ),
                         if (!narrow) ...[
                           const SizedBox(width: AppSpace.sm),
@@ -1175,15 +1631,30 @@ class _OrderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final set = AppAreaScope.of(context);
+    // the same white well as a choice: its place in the tinted box, the handle at the end (drawn by the list where a
+    // mouse drags, by the row on a phone, where the whole row is held)
+    final own = switch (Theme.of(context).platform) {
+      TargetPlatform.linux || TargetPlatform.windows || TargetPlatform.macOS => false,
+      _ => true,
+    };
     return Container(
       constraints: const BoxConstraints(minHeight: AppTouch.primary),
-      padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.xs),
-      decoration: BoxDecoration(color: c.inputBg, borderRadius: AppRadius.controlAll, border: Border.all(color: c.divider, width: AppBorder.hairline)),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.xs),
+      decoration: BoxDecoration(
+          color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.tile), border: Border.all(color: c.kit.line, width: AppBorder.strong)),
       child: Row(children: [
-        Text('$position', style: AppType.figure(context).copyWith(color: c.textMedium, fontFeatures: const [FontFeature.tabularFigures()])),
+        Container(
+          width: AppSpace.xl,
+          height: AppSpace.xl,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: set.tint, borderRadius: BorderRadius.circular(AppRadius.glyph)),
+          child: Text(appDigits('$position'),
+              style: AppType.label(context).copyWith(color: set.ink, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
+        ),
         const SizedBox(width: AppSpace.sm),
-        Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
-        Icon(Icons.drag_handle_rounded, color: c.textLight),
+        Expanded(child: ExamRichText(text, maxLines: 2, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700))),
+        if (own) Icon(Icons.drag_indicator_rounded, size: AppIconSize.md, color: c.textLight) else const SizedBox(width: AppTouch.min - AppSpace.xs),
       ]),
     );
   }
@@ -1366,7 +1837,7 @@ class _InlineQuestionImage extends StatelessWidget {
 String examTypeHint(String type, String points) {
   final what = switch (type) {
     'mcq_single' => t('اختر', 'Choose'),
-    'mcq_multi' => t('اختر كل الصح', 'Choose all that apply'),
+    'mcq_multi' => t('اختر كل الإجابات الصحيحة', 'Choose all that apply'),
     'true_false' => t('صح أو خطأ', 'True or false'),
     'fill_blank' => t('أكمل الفراغ', 'Fill the blank'),
     'matching' => t('وصّل', 'Match'),
@@ -1425,11 +1896,11 @@ class ExamSubmitSheet extends StatelessWidget {
           ]),
         );
     final mins = remainingSeconds == null ? null : (remainingSeconds! / 60).ceil();
-    return AppSheetContent(title: t('تسلّم الحين؟', 'Hand in now?'), children: [
+    return AppSheetContent(title: t('هل تسلّم الآن؟', 'Hand in now?'), children: [
       Row(children: [
-        figure(answered, t('جاوبتها', 'Answered'), AppAreaScope.of(context).tone),
+        figure(answered, t('أجبتَ عنها', 'Answered'), AppAreaScope.of(context).tone),
         const SizedBox(width: AppSpace.sm),
-        figure(left, t('باقي', 'Left'), k.live),
+        figure(left, t('المتبقية', 'Left'), left == 0 ? k.ok : k.live),
         if (saved > 0) ...[
           const SizedBox(width: AppSpace.sm),
           figure(saved, 's7e_legend_saved'.tr, k.accent(AppAccent.sun)),
@@ -1439,28 +1910,28 @@ class ExamSubmitSheet extends StatelessWidget {
         AppSpace.gapSm,
         note(Icons.warning_amber_rounded,
             left == 1
-                ? t('سؤال $firstLeft ما جاوبته، ينحسب صفر', "Question $firstLeft has no answer, it counts as zero")
-                : t('${countText(left, ar1: 'سؤال', ar2: 'سؤالين', arFew: '{n} أسئلة', arMany: '{n} سؤال', en1: '1 question', en: '{n} questions')} ما جاوبتها، تنحسب صفر',
-                    '${countText(left, ar1: 'سؤال', ar2: 'سؤالين', arFew: '{n} أسئلة', arMany: '{n} سؤال', en1: '1 question', en: '{n} questions')} with no answer count as zero'),
+                ? t('لم تُجب عن السؤال $firstLeft، وسيُحسب بصفر', "Question $firstLeft has no answer, it counts as zero")
+                : t('${countText(left, ar1: 'سؤال', ar2: 'سؤالان', arFew: '{n} أسئلة', arMany: '{n} سؤال', en1: '1 question', en: '{n} questions')} لم تُجب عنها، وستُحسب بصفر',
+                    '${countText(left, ar1: 'سؤال', ar2: 'سؤالان', arFew: '{n} أسئلة', arMany: '{n} سؤال', en1: '1 question', en: '{n} questions')} with no answer count as zero'),
             k.live),
       ],
       if (mins != null && mins > 0) ...[
         AppSpace.gapSm,
         note(
             Icons.schedule_rounded,
-            t('باقي لك ${countText(mins, ar1: 'دقيقة', ar2: 'دقيقتين', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes')}',
+            t('بقي لك ${countText(mins, ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes')}',
                 '${countText(mins, ar1: '', arFew: '', en1: '1 minute', en: '{n} minutes')} left'),
             AppAreaScope.of(context).tone),
       ],
       AppSpace.gapMd,
       // Stu2Exams: "Yes, hand in" fills the row, "Back to the questions" beside it (under it on a narrow sheet)
       LayoutBuilder(builder: (context, box) {
-        final yes = AppButton.hot(key: const ValueKey('exam.submit.confirm'), label: t('إيه، سلّم', 'Yes, hand in'), expand: true, onPressed: () => Navigator.pop(context, true));
-        final back = AppButton.secondary(label: t('ارجع للأسئلة', 'Back to the questions'), expand: true, onPressed: () => Navigator.pop(context, false));
-        if (box.maxWidth < AppTouch.min * 7 * MediaQuery.textScalerOf(context).scale(1)) {
+        final yes = AppButton.hot(key: const ValueKey('exam.submit.confirm'), label: t('نعم، سلّم', 'Yes, hand in'), expand: true, onPressed: () => Navigator.pop(context, true));
+        final back = AppButton.secondary(label: t('ارجع إلى الأسئلة', 'Back to the questions'), onPressed: () => Navigator.pop(context, false));
+        if (box.maxWidth < AppTouch.min * 5.5 * MediaQuery.textScalerOf(context).scale(1)) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [yes, AppSpace.gapXs, back]);
         }
-        return Row(children: [Expanded(flex: 3, child: yes), const SizedBox(width: AppSpace.sm), Expanded(flex: 2, child: back)]);
+        return Row(children: [Expanded(child: yes), const SizedBox(width: AppSpace.sm), ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .5), child: back)]);
       }),
     ]);
   }

@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart';
 
 const kExamPolicyPath = '/api/v1/exam-policy';
 const kAdminExamPolicyPath = '/api/v1/admin/exam-policy';
@@ -24,6 +25,8 @@ class ExamPolicy {
     this.durationMinutes = 30,
     this.maxAttempts = 1,
     this.shuffle = true,
+    this.shuffleChoices = true,
+    this.showExplanations = false,
     this.resultsPolicy = 'after_submit',
     this.resultsView = 'score',
     this.passingPercent = 50,
@@ -33,12 +36,18 @@ class ExamPolicy {
     this.allowUnlimitedAttempts = true,
     this.maxQuestions = 0,
     this.allowAnswerKey = true,
+    this.proctor = ProctorPolicyPart.fallback,
   });
 
   // defaults
   final int durationMinutes;
   final int maxAttempts;
-  final bool shuffle;
+
+  /// The questions' order per student; [shuffleChoices] is each question's choices.
+  final bool shuffle, shuffleChoices;
+
+  /// The written explanation beside the right answer (only where the answer key shows).
+  final bool showExplanations;
   final String resultsPolicy;
   final String resultsView;
   final double passingPercent;
@@ -50,6 +59,9 @@ class ExamPolicy {
   final bool allowUnlimitedAttempts;
   final int maxQuestions;
   final bool allowAnswerKey;
+
+  /// The exam hall part (`proctoring: {defaults, limits}`): what a new exam starts with and what a teacher may do.
+  final ProctorPolicyPart proctor;
 
   static const fallback = ExamPolicy();
 
@@ -69,6 +81,9 @@ class ExamPolicy {
       durationMinutes: _int(d['duration_minutes'], f.durationMinutes).clamp(1, 24 * 60),
       maxAttempts: _int(d['max_attempts'], f.maxAttempts).clamp(0, 100),
       shuffle: d['shuffle'] is bool ? d['shuffle'] as bool : f.shuffle,
+      // a server with the one switch means both
+      shuffleChoices: d['shuffle_choices'] is bool ? d['shuffle_choices'] as bool : (d['shuffle'] is bool ? d['shuffle'] as bool : f.shuffleChoices),
+      showExplanations: d['show_explanations'] == true,
       resultsPolicy: pick(d['results_policy'], kResultsPolicies, f.resultsPolicy),
       resultsView: pick(d['results_view'], kResultsViews, f.resultsView),
       passingPercent: (d['passing_percent'] is num ? (d['passing_percent'] as num).toDouble() : f.passingPercent).clamp(0, 100),
@@ -78,6 +93,7 @@ class ExamPolicy {
       allowUnlimitedAttempts: l['allow_unlimited_attempts'] != false,
       maxQuestions: _int(l['max_questions'], 0).clamp(0, 1000),
       allowAnswerKey: l['allow_answer_key'] != false,
+      proctor: ProctorPolicyPart.fromJson(j['proctoring']),
     );
   }
 
@@ -85,6 +101,8 @@ class ExamPolicy {
         'duration_minutes': durationMinutes,
         'max_attempts': maxAttempts,
         'shuffle': shuffle,
+        'shuffle_choices': shuffleChoices,
+        'show_explanations': showExplanations,
         'results_policy': resultsPolicy,
         'results_view': resultsView,
         'passing_percent': passingPercent,
@@ -103,6 +121,8 @@ class ExamPolicy {
     int? durationMinutes,
     int? maxAttempts,
     bool? shuffle,
+    bool? shuffleChoices,
+    bool? showExplanations,
     String? resultsPolicy,
     String? resultsView,
     double? passingPercent,
@@ -112,11 +132,14 @@ class ExamPolicy {
     bool? allowUnlimitedAttempts,
     int? maxQuestions,
     bool? allowAnswerKey,
+    ProctorPolicyPart? proctor,
   }) =>
       ExamPolicy(
         durationMinutes: durationMinutes ?? this.durationMinutes,
         maxAttempts: maxAttempts ?? this.maxAttempts,
         shuffle: shuffle ?? this.shuffle,
+        shuffleChoices: shuffleChoices ?? this.shuffleChoices,
+        showExplanations: showExplanations ?? this.showExplanations,
         resultsPolicy: resultsPolicy ?? this.resultsPolicy,
         resultsView: resultsView ?? this.resultsView,
         passingPercent: passingPercent ?? this.passingPercent,
@@ -126,6 +149,7 @@ class ExamPolicy {
         allowUnlimitedAttempts: allowUnlimitedAttempts ?? this.allowUnlimitedAttempts,
         maxQuestions: maxQuestions ?? this.maxQuestions,
         allowAnswerKey: allowAnswerKey ?? this.allowAnswerKey,
+        proctor: proctor ?? this.proctor,
       );
 
   /// A duration the engine accepts: at most the limit (when there is one), at least a minute.

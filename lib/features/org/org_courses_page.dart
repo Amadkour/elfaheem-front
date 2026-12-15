@@ -46,7 +46,7 @@ class OrgCoursesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.read<OrgSession>();
     // a department-scoped right is enough: the server lists those departments' courses plus the ones I teach
-    if (!s.canAny('courses')) return OrgEmpty(icon: Icons.lock_rounded, title: t('لا تملك صلاحية عرض الكورسات', 'You cannot view courses'));
+    if (!s.canAny('courses')) return OrgEmpty(icon: Icons.lock_rounded, title: t('لا تملك صلاحية عرض الدورات', 'You cannot view courses'));
     return ChangeNotifierProvider(create: (_) => OrgCoursesProvider(s)..refresh(), child: const _CoursesView());
   }
 }
@@ -215,7 +215,7 @@ class _CourseTile extends StatelessWidget {
                     builder: (_) => OrgPushedPage(title: t('الجدول الدراسي', 'Timetable'), subtitle: name, child: const OrgSchedulePage())));
               }
               if (v == 'enroll') await _enrollSheet(context, p, row);
-              if (v == 'unlink' && await confirm(context, message: t('فصل الكورس عن المؤسسة وإلغاء نشره؟ (اشتراكات الطلاب تبقى)', 'Remove this course from the organization and unpublish it? (student enrollments stay)'), danger: true)) {
+              if (v == 'unlink' && await confirm(context, message: t('فصل الدورة عن المؤسسة وإلغاء نشرها؟ (اشتراكات الطلاب تبقى)', 'Remove this course from the organization and unpublish it? (student enrollments stay)'), danger: true)) {
                 await p.unlink(asInt(row['id']));
               }
             },
@@ -503,7 +503,7 @@ Future<void> _enrollSheet(BuildContext context, OrgCoursesProvider p, Map<String
         return Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xxs, AppSpace.md, AppSpace.lg),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            SheetHeader(t('تسجيل طلاب في الكورس', 'Enroll students')),
+            SheetHeader(t('تسجيل طلاب في الدورة', 'Enroll students')),
             TextField(controller: q, onChanged: (_) => set(() {}), decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded), hintText: t('بحث', 'Search'))),
             const SizedBox(height: AppSpace.xs),
             Flexible(

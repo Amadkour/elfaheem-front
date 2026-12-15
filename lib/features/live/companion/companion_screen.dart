@@ -15,6 +15,8 @@ import 'package:livekit_client/livekit_client.dart';
 
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/live/live_config.dart';
+import 'package:flutter_education_app/features/live/live_media_plan.dart' show micCaptureFor;
 import 'package:flutter_education_app/features/live/live_room_words.dart' show liveT;
 import 'package:flutter_education_app/features/live/room/widgets/live_call_service.dart';
 import 'package:flutter_education_app/features/live/room/widgets/live_video_view.dart';
@@ -32,11 +34,11 @@ class CompanionPage extends StatefulWidget {
 class _CompanionPageState extends State<CompanionPage> {
   final CompanionApi _api = CompanionApi();
   late final Room _room = Room(
-    roomOptions: const RoomOptions(
+    roomOptions: RoomOptions(
       adaptiveStream: false,
       dynacast: true,
-      defaultCameraCaptureOptions: CameraCaptureOptions(params: VideoParametersPresets.h720_169),
-      defaultAudioCaptureOptions: AudioCaptureOptions(noiseSuppression: true, echoCancellation: true, autoGainControl: true),
+      defaultCameraCaptureOptions: const CameraCaptureOptions(params: VideoParametersPresets.h720_169),
+      defaultAudioCaptureOptions: micCaptureFor(LiveConfig.lastKnown),
     ),
   );
   EventsListener<RoomEvent>? _listener;

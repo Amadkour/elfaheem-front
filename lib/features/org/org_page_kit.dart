@@ -23,6 +23,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppChoiceChip, AppField, AppNumberField, AppSheetHeader, showAppSheet;
@@ -31,6 +32,8 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 
 import '../admin/admin_common.dart' show Field, SearchBox, t;
+import '../guest/sa_hero_page.dart' show SaHeroPage;
+import '../../design/app_area.dart' show AppArea;
 import '../../design/app_async.dart';
 
 /// The page's ONE primary action.
@@ -101,6 +104,20 @@ class OrgSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SearchBox(hint: hint, onChanged: onChanged);
+}
+
+/// The hero of an organization page that keeps the screen's own app bar (a member, a student, a signed-out person: the
+/// dashboard's header is for staff of the open organization): the title and one short line over the body, the same
+/// [SaHeroPage] every other page without the dashboard head wears. The app bar above it keeps Back, the way out and
+/// Help.
+class OrgHeroPage extends StatelessWidget {
+  const OrgHeroPage({super.key, required this.title, this.subtitle, required this.child});
+  final String title;
+  final String? subtitle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SaHeroPage(area: AppArea.home, title: title, subtitle: subtitle, child: child);
 }
 
 class OrgPageBody extends StatelessWidget {
@@ -653,7 +670,7 @@ class OrgPartPicker extends StatelessWidget {
               Expanded(
                 child: Text(cur.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
               ),
-              Text('${index + 1}/${parts.length}', style: AppType.meta(context)),
+              Text(appDigits('${index + 1}/${parts.length}'), style: AppType.meta(context)),
               const SizedBox(width: AppSpace.xxs),
               Icon(Icons.expand_more_rounded, size: 22, color: c.textMedium),
             ]),

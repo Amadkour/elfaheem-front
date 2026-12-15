@@ -13,14 +13,13 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/utils/live_events.dart' show LiveEvent;
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/marks/mark_sessions_api.dart';
@@ -35,9 +34,10 @@ import 'package:flutter_education_app/features/exams/hub/revision/revision_histo
 import 'package:flutter_education_app/features/exams/hub/revision/revision_models.dart';
 import 'package:flutter_education_app/features/exams/hub/revision/revision_papers_screen.dart';
 import 'package:flutter_education_app/features/exams/hub/revision/revision_result_panel.dart';
-import 'package:flutter_education_app/features/exams/hub/revision/revision_wizard_steps.dart' show revisionAccent;
+import '../tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
-class RevisionRunScreen extends StatefulWidget {
+class RevisionRunScreen extends StatelessWidget {
   const RevisionRunScreen({super.key, required this.info, this.api, this.camera, this.popOnFinish = false});
 
   final RevisionSession info;
@@ -48,11 +48,20 @@ class RevisionRunScreen extends StatefulWidget {
   final bool popOnFinish;
 
   @override
-  State<RevisionRunScreen> createState() => _RevisionRunScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _RevisionRunPage(this));
 }
 
-class _RevisionRunScreenState extends State<RevisionRunScreen> {
-  late final RevisionApi _api = widget.api ?? RevisionApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _RevisionRunPage extends StatefulWidget {
+  const _RevisionRunPage(this.page);
+  final RevisionRunScreen page;
+
+  @override
+  State<_RevisionRunPage> createState() => _RevisionRunScreenState();
+}
+
+class _RevisionRunScreenState extends State<_RevisionRunPage> {
+  late final RevisionApi _api = widget.page.api ?? RevisionApi();
   final _flow = RevisionFlow();
   final _bridge = GradeCaptureBridge();
   late final JobWatch _watch;
@@ -70,7 +79,7 @@ class _RevisionRunScreenState extends State<RevisionRunScreen> {
   /// A page's event can overtake the answer to the upload that created it.
   final _early = <int>{};
 
-  int get _sid => widget.info.id;
+  int get _sid => widget.page.info.id;
 
   @override
   void initState() {
@@ -199,7 +208,7 @@ class _RevisionRunScreenState extends State<RevisionRunScreen> {
           _bridge.rearm();
         } else if (action == 'apply') {
           unawaited(HapticFeedback.selectionClick());
-          showAppNotice(widget.info.excel ? t('حُدّثت الدرجة في نسخة الملف', 'The grade was updated in the sheet copy') : t('كُتبت الدرجة', 'The grade was written'));
+          showAppNotice(widget.page.info.excel ? t('حُدّثت الدرجة في نسخة الملف', 'The grade was updated in the sheet copy') : t('كُتبت الدرجة', 'The grade was written'));
         }
         _flow.removeCurrent();
         _next();
@@ -244,7 +253,7 @@ class _RevisionRunScreenState extends State<RevisionRunScreen> {
   Future<List<GradeStudent>> _loadStudents() {
     final have = _students;
     if (have != null) return Future.value(have);
-    return _studentsLoad ??= _api.students(widget.info).catchError((Object _) => const <GradeStudent>[]).then((list) {
+    return _studentsLoad ??= _api.students(widget.page.info).catchError((Object _) => const <GradeStudent>[]).then((list) {
       _studentsLoad = null;
       if (list.isNotEmpty) _students = list; // an empty answer may be a failed one: asked again next time
       return list;
@@ -279,11 +288,11 @@ class _RevisionRunScreenState extends State<RevisionRunScreen> {
   }
 
   void _finish(BuildContext ctx) {
-    if (widget.popOnFinish) {
+    if (widget.page.popOnFinish) {
       Navigator.of(ctx).maybePop();
       return;
     }
-    Navigator.of(ctx).pushReplacement(MaterialPageRoute<void>(builder: (_) => RevisionFinishScreen(sessionId: _sid, api: _api, camera: widget.camera, later: _flow.later.length)));
+    Navigator.of(ctx).pushReplacement(MaterialPageRoute<void>(builder: (_) => RevisionFinishScreen(sessionId: _sid, api: _api, camera: widget.page.camera, later: _flow.later.length)));
   }
 
   void _openPaper([int? rowId]) {
@@ -306,7 +315,7 @@ class _RevisionRunScreenState extends State<RevisionRunScreen> {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.check_circle_rounded, size: AppIconSize.xs, color: c.success),
                   const SizedBox(width: AppSpace.xs),
-                  Flexible(child: Text('${q.name} · ${q.degree}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600))),
+                  Flexible(child: Text(teaDigits('${q.name} · ${q.degree}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600))),
                 ]),
               ),
       ),
@@ -354,7 +363,7 @@ class _RevisionRunScreenState extends State<RevisionRunScreen> {
               padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(gradeRowName(r.row), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
-                Text('${i + 1} / ${_papers.length} · $status', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+                Text(appDigits('${i + 1} / ${_papers.length} · $status'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
               ]),
             ),
           ),
@@ -368,11 +377,11 @@ class _RevisionRunScreenState extends State<RevisionRunScreen> {
   @override
   Widget build(BuildContext context) {
     final a = _flow.current;
-    return Stack(fit: StackFit.expand, children: [
+    return T2Scope(child: Stack(fit: StackFit.expand, children: [
       GradeCaptureScreen(
-        session: widget.info.session,
+        session: widget.page.info.session,
         api: _api.sessions,
-        camera: widget.camera,
+        camera: widget.page.camera,
         bridge: _bridge,
         title: t('مراجعة الدرجات', 'Grade revision'),
         finishLabel: t('إنهاء', 'Finish'),
@@ -386,7 +395,7 @@ class _RevisionRunScreenState extends State<RevisionRunScreen> {
             ? RevisionResultPanel(
                 key: ValueKey('rv.panel.${a.pageId}'),
                 row: a.row,
-                session: widget.info.session,
+                session: widget.page.info.session,
                 photo: a.photo,
                 code: a.code,
                 message: a.message,
@@ -405,7 +414,7 @@ class _RevisionRunScreenState extends State<RevisionRunScreen> {
               )
             : const SizedBox.shrink(key: ValueKey('rv.panel.none')),
       ),
-    ]);
+    ]));
   }
 }
 
@@ -473,29 +482,29 @@ class _RevisionFinishScreenState extends State<RevisionFinishScreen> {
   @override
   Widget build(BuildContext context) {
     final s = _info;
-    return BasePage(
-      appBar: ScreenAppBar(title: t('ملخص المراجعة', 'Revision summary')),
-      child: _loading && s == null
-          ? const AppListSkeleton(items: 4)
-          : s == null
-              ? AppEmpty(icon: Icons.cloud_off_rounded, title: t('تعذّر فتح الجلسة', 'The session could not be opened'), actionLabel: t('إعادة المحاولة', 'Try again'), onAction: _load)
-              : RevisionFinishBody(
-                  counts: s.counts,
-                  excel: s.excel,
-                  saving: _saving,
-                  onDownload: _download,
-                  onReview: _review,
-                  onPapers: _papers,
-                  onHistory: _history,
-                  onScanMore: s.session.open ? _scanMore : null,
-                ),
+    return RevisionFinishBody(
+      loading: _loading && s == null,
+      failed: !_loading && s == null ? _load : null,
+      counts: s?.counts ?? const RevisionCounts(),
+      excel: s?.excel ?? false,
+      saving: _saving,
+      onDownload: _download,
+      onReview: _review,
+      onPapers: _papers,
+      onHistory: _history,
+      onScanMore: s != null && s.session.open ? _scanMore : null,
     );
   }
 }
 
 /// Plain values: the harness pumps it.
 class RevisionFinishBody extends StatelessWidget {
-  const RevisionFinishBody({super.key, required this.counts, required this.excel, this.saving = false, this.onDownload, this.onReview, this.onPapers, this.onHistory, this.onScanMore});
+  const RevisionFinishBody({super.key, required this.counts, required this.excel, this.saving = false, this.onDownload, this.onReview, this.onPapers, this.onHistory, this.onScanMore, this.loading = false, this.failed});
+
+  final bool loading;
+
+  /// The session could not be opened: tries again.
+  final VoidCallback? failed;
 
   final RevisionCounts counts;
   final bool excel, saving;
@@ -508,58 +517,64 @@ class RevisionFinishBody extends StatelessWidget {
     final open = counts.open;
     final reading = counts.pending;
     final (icon, tone, head, sub) = reading > 0
-        ? (Icons.hourglass_top_rounded, c.primary, t('ما زلنا نقرأ الأوراق', 'Still reading the papers'), t('تظهر النتائج هنا فور اكتمالها، ويمكنك إغلاق هذه الشاشة.', 'Results appear here as soon as they are ready. You can leave this screen.'))
+        ? (Icons.hourglass_top_rounded, AppAreaScope.of(context).ink, t('ما زلنا نقرأ الأوراق', 'Still reading the papers'), t('تظهر النتائج هنا فور اكتمالها، ويمكنك إغلاق هذه الشاشة.', 'Results appear here as soon as they are ready. You can leave this screen.'))
         : open > 0
             ? (Icons.pending_actions_rounded, c.warning, countText(open, ar1: 'ورقة واحدة تنتظر قرارك', ar2: 'ورقتان تنتظران قرارك', arFew: '$open أوراق تنتظر قرارك', arMany: '$open ورقة تنتظر قرارك', en1: '1 paper needs your decision', en: '$open papers need your decision'), t('لم يتغير شيء إلا بقرارك. راجع ما تبقّى ثم أنهِ.', 'Nothing changed without your decision. Review what is left, then finish.'))
             : (Icons.task_alt_rounded, c.success, t('انتهت المراجعة', 'The revision is done'), t('كل الأوراق المقروءة حُسمت.', 'Every paper that was read has been settled.'));
-    Widget tile(String label, int n, Color color, IconData i) => AppCard(
-          padding: const EdgeInsets.all(AppSpace.sm),
-          child: Row(children: [
-            Icon(i, color: color),
+    if (loading || failed != null) {
+      return TeaPage(bar: t('ملخص المراجعة', 'Revision summary'), title: t('ملخص المراجعة', 'Revision summary'), width: AppWidth.form, children: [
+        AppCard(
+          child: failed == null
+              ? const AppListSkeleton(items: 4)
+              : AppEmpty(icon: Icons.cloud_off_rounded, title: t('تعذّر فتح الجلسة', 'The session could not be opened'), actionLabel: t('إعادة المحاولة', 'Try again'), onAction: failed),
+        ),
+      ]);
+    }
+    Widget tile(String label, int n, Color? color, IconData i, {bool last = false}) =>
+        TeaRow(icon: i, tone: teaTone(context, color), title: label, last: last, trailing: Text(appNumber(n), style: AppType.figure(context).copyWith(color: teaTone(context, color).ink)));
+    return TeaPage(
+      bar: t('ملخص المراجعة', 'Revision summary'),
+      title: t('ملخص المراجعة', 'Revision summary'),
+      width: AppWidth.form,
+      ghosts: [
+        TeaGlass(label: t('كل الأوراق', 'All papers'), icon: Icons.layers_outlined, onTap: onPapers),
+        TeaGlass(label: t('السجل', 'History'), icon: Icons.history_rounded, onTap: onHistory),
+      ],
+      children: [
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Center(child: AppIconBox(icon: icon, tone: teaTone(context, tone), size: AppTouch.primary + AppSpace.xs)),
             AppSpace.gapSm,
-            Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
-            Text('$n', style: AppType.figure(context).copyWith(color: color)),
+            Text(teaDigits(head), key: const ValueKey('rv.finish.head'), textAlign: TextAlign.center, style: AppType.pageTitle(context)),
+            Text(sub, textAlign: TextAlign.center, style: AppType.meta(context)),
+            AppSpace.gapMd,
+            if (excel) ...[
+              AppPrimaryButton(key: const ValueKey('rv.finish.download'), label: t('تنزيل الملف المصحّح', 'Download the corrected sheet'), icon: Icons.download_rounded, busy: saving, onPressed: saving ? null : onDownload),
+              AppSpace.gapXs,
+            ],
+            if (open > 0)
+              excel
+                  ? AppButton.secondary(key: const ValueKey('rv.finish.review'), label: teaDigits(t('مراجعة ما تبقّى ($open)', 'Review what is left ($open)')), icon: Icons.fact_check_outlined, onPressed: onReview)
+                  : AppPrimaryButton(key: const ValueKey('rv.finish.review'), label: teaDigits(t('مراجعة ما تبقّى ($open)', 'Review what is left ($open)')), icon: Icons.fact_check_outlined, onPressed: onReview)
+            else if (!excel)
+              AppPrimaryButton(key: const ValueKey('rv.finish.results'), label: t('عرض النتائج', 'See the results'), icon: Icons.fact_check_outlined, onPressed: onReview),
+            if (onScanMore != null) ...[
+              AppSpace.gapXs,
+              AppButton.link(label: t('تصوير المزيد', 'Scan more'), icon: Icons.photo_camera_outlined, onPressed: onScanMore),
+            ],
           ]),
-        );
-    return Center(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: AppWidth.form.max),
-        child: ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
-          Icon(icon, size: AppIconSize.hero + AppSpace.lg, color: tone),
-          AppSpace.gapSm,
-          Text(head, key: const ValueKey('rv.finish.head'), textAlign: TextAlign.center, style: AppType.pageTitle(context)),
-          Text(sub, textAlign: TextAlign.center, style: AppType.meta(context)),
-          AppSpace.gapMd,
-          tile(t('مطابقة', 'Matched'), sum.matched, c.success, Icons.check_circle_outline_rounded),
-          AppSpace.gapXs,
-          tile(t('حُدّثت', 'Updated'), sum.updated, revisionAccent(context), Icons.edit_note_rounded),
-          AppSpace.gapXs,
-          tile(t('تم تجاهلها', 'Ignored'), sum.ignored, c.textMedium, Icons.lock_outline_rounded),
-          AppSpace.gapXs,
-          tile(t('غير مقروءة', 'Unreadable'), sum.unreadable, c.danger, Icons.warning_amber_rounded),
-          if (sum.differ > 0) ...[
-            AppSpace.gapXs,
-            tile(t('تختلف وتنتظر قرارك', 'Differ, waiting for you'), sum.differ, c.warning, Icons.compare_arrows_rounded),
-          ],
-          AppSpace.gapMd,
-          if (excel) ...[
-            AppPrimaryButton(key: const ValueKey('rv.finish.download'), label: t('تنزيل الملف المصحّح', 'Download the corrected sheet'), icon: Icons.download_rounded, busy: saving, onPressed: saving ? null : onDownload),
-            AppSpace.gapXs,
-          ],
-          if (open > 0)
-            excel
-                ? OutlinedButton.icon(key: const ValueKey('rv.finish.review'), onPressed: onReview, icon: const Icon(Icons.fact_check_outlined), label: Text(t('مراجعة ما تبقّى ($open)', 'Review what is left ($open)')))
-                : AppPrimaryButton(key: const ValueKey('rv.finish.review'), label: t('مراجعة ما تبقّى ($open)', 'Review what is left ($open)'), icon: Icons.fact_check_outlined, onPressed: onReview)
-          else if (!excel)
-            AppPrimaryButton(key: const ValueKey('rv.finish.results'), label: t('عرض النتائج', 'See the results'), icon: Icons.fact_check_outlined, onPressed: onReview),
-          AppSpace.gapXs,
-          Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-            TextButton.icon(onPressed: onPapers, icon: const Icon(Icons.layers_outlined), label: Text(t('كل الأوراق', 'All papers'))),
-            TextButton.icon(onPressed: onHistory, icon: const Icon(Icons.history_rounded), label: Text(t('السجل', 'History'))),
-            if (onScanMore != null) TextButton.icon(onPressed: onScanMore, icon: const Icon(Icons.photo_camera_outlined), label: Text(t('تصوير المزيد', 'Scan more'))),
+        ),
+        AppCard(
+          title: t('نتيجة الأوراق', 'How the papers went'),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            tile(t('مطابقة', 'Matched'), sum.matched, c.success, Icons.check_circle_outline_rounded),
+            tile(t('حُدّثت', 'Updated'), sum.updated, null, Icons.edit_note_rounded),
+            tile(t('تم تجاهلها', 'Ignored'), sum.ignored, c.textMedium, Icons.lock_outline_rounded),
+            tile(t('غير مقروءة', 'Unreadable'), sum.unreadable, c.danger, Icons.warning_amber_rounded, last: sum.differ == 0),
+            if (sum.differ > 0) tile(t('تختلف وتنتظر قرارك', 'Differ, waiting for you'), sum.differ, c.warning, Icons.compare_arrows_rounded, last: true),
           ]),
-        ]),
-      ),
+        ),
+      ],
     );
   }
 }

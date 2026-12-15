@@ -18,6 +18,7 @@ import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show pointsCodeText, pointsErrorCode;
+import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
 
 const _base = '/api/v1/me/calendar';
 const calTimeout = Duration(seconds: 25);
@@ -35,6 +36,9 @@ abstract class CalendarApi {
   Future<dynamic> cancel(int id);
   Future<dynamic> respond(int id, Map<String, dynamic> body);
   Future<dynamic> acceptProposal(int id, int attendeeId);
+
+  /// The time stays; the invitee who proposed another one is asked again.
+  Future<dynamic> ignoreProposal(int id, int attendeeId);
   Future<dynamic> busy(Map<String, dynamic> body);
   Future<dynamic> people({int? orgId, String? q});
   Future<dynamic> join(int id);
@@ -100,6 +104,10 @@ class RemoteCalendarApi implements CalendarApi {
       _api.post('$_base/meetings/$id/accept-proposal', body: {'attendee_id': attendeeId}).timeout(calTimeout);
 
   @override
+  Future<dynamic> ignoreProposal(int id, int attendeeId) =>
+      _api.post('$_base/meetings/$id/ignore-proposal', body: {'attendee_id': attendeeId}).timeout(calTimeout);
+
+  @override
   Future<dynamic> busy(Map<String, dynamic> body) => _api.post('$_base/busy', body: body).timeout(calTimeout);
 
   @override
@@ -153,6 +161,18 @@ List<Map<String, dynamic>> calBusyOf(Object e) {
   final d = ApiException.asMap(x.body)?['detail'];
   if (d is! Map || d['code'] != 'attendees_busy' || d['busy'] is! List) return const [];
   return [for (final b in d['busy'] as List) if (b is Map) Map<String, dynamic>.from(b)];
+}
+
+/// The times everyone is free of a 409 `attendees_busy` (`free_slots`, UTC; none on a repeating meeting).
+List<(DateTime, DateTime)> calFreeSlotsOf(Object e) {
+  final d = ApiException.asMap(ApiException.from(e).body)?['detail'];
+  if (d is! Map || d['free_slots'] is! List) return const [];
+  DateTime? at(Object? v) => parseUtc(v?.toString());
+  return [
+    for (final s in d['free_slots'] as List)
+      if (s is Map)
+        if ((at(s['starts_at']), at(s['ends_at'])) case (final DateTime a, final DateTime b)) (a, b),
+  ];
 }
 
 /// User-facing text of any calendar error (timeouts included).

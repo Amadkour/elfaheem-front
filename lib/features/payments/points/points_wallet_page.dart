@@ -30,6 +30,7 @@ import 'package:flutter_education_app/features/payments/points/live_plan_sheet.d
 import 'package:flutter_education_app/features/payments/points/points_api.dart';
 import 'package:flutter_education_app/features/payments/points/points_card_checkout.dart' show runCardTopup;
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/features/games/champions/champions_models.dart' show championsOff;
 import 'package:flutter_education_app/features/games/champions/champions_page.dart' show HallOfChampionsPage;
 import 'package:flutter_education_app/features/games/content/games_v4_api.dart';
@@ -305,10 +306,12 @@ class PointsBalanceCard extends StatelessWidget {
   final VoidCallback? onBuy, onWardrobe, onCoupons, onRanking;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, box) => _card(context, box.maxWidth >= 560));
+
+  Widget _card(BuildContext context, bool wide) {
     final w = wallet;
     final kit = context.colors.kit;
-    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
     final points = _BalanceTile(
       key: const ValueKey('wallet.points'),
       tone: kit.accent(AppAccent.sun),
@@ -838,7 +841,7 @@ class LedgerTile extends StatelessWidget {
   static IconData iconOf(PointsLedgerEntry e) => switch (e.kind) {
         'grant' => Icons.card_giftcard_rounded,
         'topup' => Icons.add_rounded,
-        'refund' => Icons.undo_rounded,
+        'refund' => DirIcons.undo,
         'reward' => e.refType == 'game_play' ? Icons.sports_esports_outlined : Icons.card_giftcard_rounded,
         'deduct' => Icons.remove_rounded,
         'spend' => e.refType == 'live_meeting' || e.refType == 'service_subscription'

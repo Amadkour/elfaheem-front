@@ -424,7 +424,9 @@ class _GovCouncilsPageState extends State<GovCouncilsPage> {
       body = AppRefresh(
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.only(bottom: AppSpace.xl), children: [
-          AppHero(
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, 0, AppSpace.md, AppSpace.xs),
+            child: AppHero(
             title: t('المجالس', 'Councils'),
             subtitle: t('مجلس الكلية ومجالس الأقسام: الجلسات والتصويت والمحاضر', 'The Faculty Council and the department councils: sessions, voting and minutes'),
             icon: Icons.account_balance_rounded,
@@ -432,6 +434,7 @@ class _GovCouncilsPageState extends State<GovCouncilsPage> {
               AppHeroStat(icon: Icons.groups_2_rounded, value: '${rows.length}', label: t('مجالس', 'councils')),
               AppHeroStat(icon: Icons.how_to_vote_rounded, value: '$waiting', label: t('بانتظار صوتي', 'waiting for me')),
             ],
+          ),
           ),
           // Institutions v2 phase 3: which councils exist (faculty · departments · both · none)
           if (admin)
@@ -649,7 +652,9 @@ class _GovCouncilPageState extends State<GovCouncilPage> {
         length: 4,
         initialIndex: widget.initialTab.clamp(0, 3),
         child: Column(children: [
-          AppHero(
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, 0, AppSpace.md, AppSpace.xs),
+            child: AppHero(
             title: k.name,
             subtitle: [councilLevelLabel(k.level), if (k.parentDept != null) k.parentDept!.name].join(' · '),
             icon: k.level == 'faculty' ? Icons.account_balance_rounded : Icons.groups_2_rounded,
@@ -662,6 +667,7 @@ class _GovCouncilPageState extends State<GovCouncilPage> {
                 label: t('الجلسة القادمة', 'next session'),
               ),
             ],
+          ),
           ),
           TabBar(
             isScrollable: true,

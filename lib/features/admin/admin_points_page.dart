@@ -16,10 +16,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
-import 'dart:math' as math;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_username.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
@@ -27,6 +27,8 @@ import 'package:flutter_education_app/features/payments/points/points_api.dart';
 import 'package:flutter_education_app/features/payments/points/points_wallet_page.dart' show LedgerTile, TopupTile;
 import 'admin_common.dart' show t;
 import 'sup/sup_kit.dart';
+import 'sup/sup_parts_fin.dart';
+import 'sup/sup_parts_i.dart' show SupInkCard;
 import 'admin_money_p8.dart' show p8SaveBytes;
 
 class AdminPointsPage extends StatefulWidget {
@@ -735,12 +737,34 @@ class _SettingsTab extends StatefulWidget {
 }
 
 class _SettingsTabState extends State<_SettingsTab> with AutomaticKeepAliveClientMixin {
-  PointsSettings? _s;
-  String? _error;
-  int _version = 0;
+  final _form = GlobalKey<_PointsSettingsLoaderState>();
 
   @override
   bool get wantKeepAlive => true;
+
+  Future<void> _load() async => _form.currentState?._load();
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return ListView(padding: SupPage.bodyPadding(context), children: [PointsSettingsLoader(key: _form, api: widget.api)]);
+  }
+}
+
+/// [PointsSettingsForm] with its own load and save: the Points page's Settings tab and the Rewards page's Points tab.
+class PointsSettingsLoader extends StatefulWidget {
+  const PointsSettingsLoader({super.key, this.api = const PointsApi()});
+
+  final PointsApi api;
+
+  @override
+  State<PointsSettingsLoader> createState() => _PointsSettingsLoaderState();
+}
+
+class _PointsSettingsLoaderState extends State<PointsSettingsLoader> {
+  PointsSettings? _s;
+  String? _error;
+  int _version = 0;
 
   @override
   void initState() {
@@ -760,19 +784,11 @@ class _SettingsTabState extends State<_SettingsTab> with AutomaticKeepAliveClien
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final s = _s;
     if (s == null) {
-      return ListView(padding: const EdgeInsets.all(AppSpace.md), children: [
-        if (_error == null)
-          const AppListSkeleton(items: 6, withAvatar: false)
-        else
-          AppBanner(
-              icon: Icons.error_outline_rounded,
-              text: _error!,
-              color: context.colors.danger,
-              action: IconButton(tooltip: t('أعد المحاولة', 'Try again'), onPressed: _load, icon: const Icon(Icons.refresh_rounded))),
-      ]);
+      return _error == null
+          ? const AppListSkeleton(items: 4, withAvatar: false, padding: EdgeInsets.zero)
+          : AppErrorState(message: _error, onRetry: _load);
     }
     return PointsSettingsForm(
       key: ValueKey('points_settings.$_version'),
@@ -800,7 +816,8 @@ double? _parseDecimal(String raw) {
   return s.isEmpty ? null : double.tryParse(s);
 }
 
-/// The six settings of §9. [save] returns what the server stored.
+/// The settings of §9 (SupPricing 037): the form beside a dark preview of what the plan costs, with Save on it.
+/// [save] returns what the server stored.
 class PointsSettingsForm extends StatefulWidget {
   const PointsSettingsForm({super.key, required this.initial, required this.save});
 
@@ -857,69 +874,81 @@ class _PointsSettingsFormState extends State<PointsSettingsForm> {
     }
   }
 
-  Widget _num(TextEditingController c, String label, {String? helper, bool decimal = false}) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.sm),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          AppNumberField(
-            controller: c,
-            label: label,
-            min: 0,
-            decimals: decimal ? 4 : 0,
-            step: decimal ? 0.5 : 1,
-            onChanged: (_) => setState(() => _error = null),
-          ),
-          if (helper != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.xxs),
-              child: Text(helper, style: AppType.meta(context)),
-            ),
-        ]),
+  Widget _num(TextEditingController c, String label, {String? helper, bool decimal = false}) => AppNumberField(
+        controller: c,
+        label: label,
+        helper: helper,
+        min: 0,
+        decimals: decimal ? 4 : 0,
+        step: decimal ? 0.5 : 1,
+        onChanged: (_) => setState(() => _error = null),
       );
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final v = _value;
-    final side = math.max(16.0, (MediaQuery.sizeOf(context).width - AppWidth.reading.max) / 2);
-    return ListView(padding: EdgeInsets.fromLTRB(side, AppSpace.sm, side, AppSpace.xl), children: [
-      AppSectionTitle(t('باقة الاجتماعات المباشرة للطلاب', 'Student live-meeting plan')),
-      _num(_free, t('الدقائق المجانية لكل اجتماع', 'Free minutes per meeting'),
-          helper: t('وقت البث المجاني لاجتماع ينشئه طالب بلا باقة', 'Live time a student without the plan gets per meeting')),
-      _num(_daily, t('الدقائق المجانية في اليوم', 'Free minutes per day'),
-          helper: t('مجموع الوقت المجاني لكل اجتماعات الطالب في اليوم؛ 0 = بلا حد يومي',
-              "A student's free live time per day over all meetings; 0 = no daily cap")),
-      _num(_price, t('سعر الباقة (نقاط)', 'Plan price (points)')),
-      _num(_days, t('مدة الباقة (أيام)', 'Plan length (days)')),
-      AppSectionTitle(t('النقاط', 'Points')),
-      _num(_point, t('سعر النقطة', 'Price of one point'), decimal: true),
-      Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.sm),
-        child: AppField(controller: _currency, label: t('العملة', 'Currency'), hint: 'SAR', ltr: true),
-      ),
-      _num(_min, t('أقل عدد نقاط للشحن', 'Minimum top-up (points)')),
-      AppSwitchTile(
-        key: const ValueKey('points_settings.card'),
-        icon: Icons.credit_card_rounded,
-        title: t('شراء النقاط بالبطاقة', 'Buy points by card'),
-        subtitle: t('يظهر خيار «بطاقة» عند شراء النقاط إذا كانت بوابة دفع مهيأة؛ تُضاف النقاط فور تأكيد الدفع.',
-            'Offers "Card" in Buy points when a payment gateway is set up; the points are added once the payment is confirmed.'),
-        value: _cardEnabled,
-        onChanged: _saving ? null : (v) => setState(() { _cardEnabled = v; _error = null; }),
-      ),
-      const SizedBox(height: AppSpace.xxs),
-      if (v.error == null)
-        AppBanner(
-          icon: Icons.calculate_rounded,
-          color: c.primary,
-          text: t('الباقة = ${v.pricePoints} نقطة ≈ ${moneyText(v.planMoney, v.currency)} لـ ${v.planDays} يوماً',
-              'The plan = ${v.pricePoints} points ≈ ${moneyText(v.planMoney, v.currency)} for ${v.planDays} days'),
+    final min = finMoney(pointsMoney(v.topupMin, v.pointPrice), v.currency);
+    final form = AppCard(
+      padding: const EdgeInsets.all(AppSpace.lg - AppSpace.xxs),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Text(t('إعدادات النقاط', 'Points settings'), style: AppType.section(context)),
+        AppSpace.gapMd,
+        FinPair(
+          _num(_free, t('دقائق مشمولة لكل اجتماع', 'Included minutes per meeting')),
+          _num(_daily, t('دقائق مشمولة في اليوم', 'Included minutes per day'), helper: appDigits(t('0 = بلا حد', '0 = no limit'))),
         ),
-      if (_error != null) ...[
-        const SizedBox(height: AppSpace.sm),
-        AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: c.danger),
-      ],
-      const SizedBox(height: AppSpace.md),
-      AppPrimaryButton(label: t('حفظ', 'Save'), icon: Icons.save_rounded, busy: _saving, onPressed: _saving ? null : _save),
-    ]);
+        AppSpace.gapMd,
+        FinPair(
+          _num(_price, t('سعر الباقة (نقاط)', 'Plan price (points)')),
+          _num(_days, t('مدة الباقة (أيام)', 'Plan length (days)')),
+        ),
+        AppSpace.gapMd,
+        FinPair(
+          _num(_point, t('سعر النقطة', 'Price of one point'), decimal: true),
+          _num(_min, t('أقل شحن (نقاط)', 'Minimum top-up (points)')),
+        ),
+        AppSpace.gapMd,
+        AppField(controller: _currency, label: t('العملة', 'Currency'), hint: 'EGP', ltr: true, onChanged: (_) => setState(() => _error = null)),
+        AppSpace.gapXs,
+        FinSwitchRow(
+          key: const ValueKey('points_settings.card'),
+          title: t('شراء النقاط بالبطاقة', 'Buy points by card'),
+          subtitle: t('عند إيقافه يكون الشحن بالتحويل البنكي فقط ويحتاج إلى مراجعة', 'When off, top-ups are by bank transfer only and need a review'),
+          value: _cardEnabled,
+          last: true,
+          onChanged: _saving ? null : (v) => setState(() { _cardEnabled = v; _error = null; }),
+        ),
+        if (_error != null) ...[
+          AppSpace.gapSm,
+          AppBanner(icon: Icons.error_outline_rounded, text: _error!, color: c.danger),
+        ],
+      ]),
+    );
+    final points = countText(v.pricePoints, ar1: 'نقطة واحدة', ar2: 'نقطتان', arFew: '{n} نقاط', arMany: '{n} نقطة', en1: '1 point', en: '{n} points');
+    return FinSide(
+      main: form,
+      side: SupInkCard(
+        kicker: t('معاينة', 'Preview'),
+        title: v.error == null ? t('الباقة = $points', 'The plan = $points') : t('راجع القيم', 'Check the values'),
+        titleStyle: AppType.figureLarge(context).copyWith(color: c.kit.warmOnDark),
+        children: [
+          if (v.error == null) ...[
+            Text(t('أي ${finMoney(v.planMoney, v.currency)} على الطالب', 'That is ${finMoney(v.planMoney, v.currency)} for the student'), style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
+            AppSpace.gapSm,
+            Divider(height: AppBorder.hairline, color: c.heroGlassBorder),
+            AppSpace.gapSm,
+            Text(
+              t('يرى الطالب السعر بالمال بجانب النقاط، ولا يستطيع شحن أقل من ${appNumber(v.topupMin)} نقطة ($min).',
+                  'The student sees the price in money beside the points, and cannot top up less than ${v.topupMin} points ($min).'),
+              style: AppType.label(context).copyWith(color: c.onHeroMuted, height: 1.7),
+            ),
+          ] else
+            Text(v.error!, style: AppType.label(context).copyWith(color: c.onHeroMuted)),
+          AppSpace.gapMd,
+          AppButton.hot(label: t('حفظ', 'Save'), expand: true, busy: _saving, onPressed: _saving ? null : _save),
+        ],
+      ),
+    );
   }
 }

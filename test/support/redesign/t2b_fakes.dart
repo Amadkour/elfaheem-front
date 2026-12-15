@@ -10,7 +10,7 @@ import 't2_fakes.dart';
 
 /// The teacher signed in over FakeApi: T2's routes, [extra] on top, an empty answer for anything else.
 Future<void> t2bSetUp({Map<String, FakeHandler>? extra}) async {
-  await t2SetUp(FakeApi({...t2Routes(), 'GET /api/v1/live/meeting/*': (_) => <dynamic>[], 'POST /api/v1/auth/teacher-documents/overview': (_) => t2bDocs(), 'GET /api/v1/me/public-profile': (_) => t2bPublic(), 'GET /api/v1/complaints': (_) => t2bComplaints(), 'GET /api/v1/chat/conversations': (_) => t2bChats(), ...?extra},
+  await t2SetUp(FakeApi({...t2Routes(), 'GET /api/v1/live/meeting/*': (_) => <dynamic>[], 'POST /api/v1/auth/teacher-documents/overview': (_) => t2bDocs(), 'GET /api/v1/me/public-profile': (_) => t2bPublic(), 'GET /api/v1/complaints': (_) => t2bComplaints(), 'GET /api/v1/chat/conversations': (_) => t2bChats(), 'GET /api/v1/chat/requests': (_) => t2bChatRequests(), 'GET /api/v1/chat/conversations/2': (_) => (t2bChats()['items'] as List)[1], 'GET /api/v1/chat/conversations/2/messages': (_) => t2bThread(), 'GET /api/v1/chat/people': (_) => t2bContacts(), ...?extra},
       latency: Duration.zero, fallback: (_) => <String, dynamic>{}));
 }
 
@@ -161,7 +161,17 @@ Map<String, dynamic> t2bPublic() => {
         'experience_years': 12,
         'courses_count': 4,
         'sections': ['bio', 'stats', 'courses'],
-        'stats': {'students': 640, 'live_sessions': 312, 'hours': 180, 'certificates': 215, 'rating': 4.8, 'reviews': 212},
+        'stats': {
+          'students_taught': 640, 'live_sessions': 312, 'hours': 180, 'certificates': 215, 'rating': 4.8, 'ratings_count': 212,
+          'top_courses': [
+            {'id': 41, 'name_ar': 'تحصيلي رياضيات', 'name_en': 'Maths achievement', 'students': 18},
+            {'id': 42, 'name_ar': 'الرياضيات ٣ ثانوي', 'name_en': 'Maths, grade 12', 'students': 16},
+            {'id': 43, 'name_ar': 'قدرات كمي', 'name_en': 'Quantitative reasoning', 'students': 22},
+          ],
+        },
+        'growth': [
+          for (final (m, n) in const [('2026-06', 12), ('2026-07', 18), ('2026-08', 34), ('2026-09', 52), ('2026-10', 41), ('2026-11', 47)]) {'month': m, 'students': n},
+        ],
         'courses': const [],
       },
     };
@@ -217,3 +227,61 @@ Map<String, dynamic> t2bChats() {
     'requests': {'count': 2},
   };
 }
+
+/// Two people writing to the teacher for the first time (Tea2Chat `.ch-req`).
+Map<String, dynamic> t2bChatRequests() => {
+      'items': [
+        for (final (id, name, role, body) in [
+          (31, 'بدر الشمري', 'student', _t('السلام عليكم، أريد الاستفسار عن المجموعة', 'Hello, I would like to ask about the group')),
+          (32, 'أبو تركي', 'parent', _t('متى موعد الحصة القادمة؟', 'When is the next class?')),
+        ])
+          {
+            'id': id,
+            'kind': 'direct',
+            'peer': {'id': 200 + id, 'name': name, 'role': role},
+            'unread': 1,
+            'last_message': {'id': id * 10, 'kind': 'text', 'body': body, 'sender_id': 200 + id, 'sender_name': name, 'created_at': '2026-11-24T15:00:00'},
+            'last_message_at': '2026-11-24T15:00:00',
+            'request': {'state': 'pending', 'mine': false},
+          },
+      ],
+      'count': 2,
+      'has_more': false,
+    };
+
+/// The open chat with a colleague.
+Map<String, dynamic> t2bThread() {
+  Map<String, dynamic> m(int id, bool mine, String body, String at) => {
+        'id': id,
+        'conversation_id': 2,
+        'kind': 'text',
+        'body': body,
+        'sender_id': mine ? 7 : 21,
+        'sender': {'id': mine ? 7 : 21, 'name': mine ? 'أ. سعد' : 'أ. خالد العتيبي'},
+        'mine': mine,
+        'created_at': at,
+        'attachments': const [],
+      };
+  return {
+    'items': [
+      m(17, false, _t('هل يناسبك اجتماع القسم مساء الخميس؟', 'Does a department meeting on Thursday evening suit you?'), '2026-11-24T11:40:00'),
+      m(18, true, _t('يناسبني الساعة الثامنة', 'Eight suits me'), '2026-11-24T11:52:00'),
+      m(19, true, _t('وسأجهز خطة الفصل قبلها', 'I will have the term plan ready before it'), '2026-11-24T11:53:00'),
+      m(20, false, _t('تمام، نثبت اجتماع الخميس', "Fine, let's keep Thursday's meeting"), '2026-11-24T12:05:00'),
+    ],
+    'has_more': false,
+  };
+}
+
+/// Who the teacher can write to (New message).
+Map<String, dynamic> t2bContacts() => {
+      'suggested': [
+        for (final (id, name, role, reach) in [
+          (101, 'راكان الحربي', 'student', 'direct'),
+          (102, 'نواف القحطاني', 'student', 'direct'),
+          (103, 'أم راكان', 'parent', 'direct'),
+          (21, 'أ. خالد العتيبي', 'teacher', 'request'),
+        ])
+          {'user': {'id': id, 'name': name, 'role': role}, 'relation': role, 'reach': {'state': reach}},
+      ],
+    };

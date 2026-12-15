@@ -1,0 +1,142 @@
+[
+ {
+  "section": "1. New fields on `POST /packages` and `PUT /packages/{id}",
+  "body": {
+   "subject": "quran",
+   "title": "حفظ جزء عم",
+   "sessions_count": 8,
+   "session_minutes": 45,
+   "start_date": "2030-01-10",
+   "max_students": 7,
+   "overbook": "none",
+   "price": 0,
+   "currency": "EGP",
+   "delivery": "offline",
+   "area_id": 3,
+   "arrange_with_student": true,
+   "show_phone": true
+  }
+ },
+ {
+  "section": "2. The package view (every route that returns a package)",
+  "body": {
+   "id": 12,
+   "full": false,
+   "seats_left": 5,
+   "seats_taken": null,
+   "waitlist_count": null,
+   "my_enrollment": null,
+   "retry_payment": false,
+   "area": {
+    "id": 3,
+    "name_ar": "مدينة نصر",
+    "name_en": "Nasr City",
+    "level": 2,
+    "parent_id": 1,
+    "country": "EG"
+   },
+   "area_id": 3,
+   "arrange_with_student": true,
+   "show_phone": true,
+   "hold_policy": null
+  }
+ },
+ {
+  "section": "2. The package view (every route that returns a package)",
+  "body": {
+   "status": "refund_due",
+   "position": null,
+   "hold_until": null,
+   "expires_at": null,
+   "over_capacity": false
+  }
+ },
+ {
+  "section": "4. `GET /teachers?subject=",
+  "body": {
+   "user_id": 4,
+   "name": "معلم 4",
+   "rating": 5.0,
+   "reviews_count": 1,
+   "packages_count": 9,
+   "from_price": 30.0,
+   "from_currency": "EGP",
+   "subject_packages_count": 2
+  }
+ },
+ {
+  "section": "5. `POST /packages/{id}/contact` (students only)",
+  "body": {
+   "package_id": 12,
+   "teacher_id": 4,
+   "conversation_id": 31,
+   "chat": "open",
+   "phone": "+201000000001",
+   "phone_shared": true,
+   "enrolled": false,
+   "arrange_with_student": true
+  }
+ },
+ {
+  "section": "7. Seats roster `GET /packages/{id}/enrollments` (owner, admin)",
+  "body": {
+   "items": [
+    {
+     "id": 9,
+     "student": {
+      "user_id": 7,
+      "name": "ph_s1",
+      "avatar_url": null
+     },
+     "status": "refund_due",
+     "position": null,
+     "hold_until": null,
+     "expires_at": null,
+     "over_capacity": false,
+     "holds_seat": false,
+     "paid_at": "2026-12-08T10:00:00",
+     "created_at": "2026-12-08T09:20:00"
+    }
+   ],
+   "total": 1,
+   "seats_taken": 1,
+   "max_students": 1,
+   "capacity": 1,
+   "seats_left": 0,
+   "refund_due": 1
+  }
+ },
+ {
+  "section": "8. Admin",
+  "body": {
+   "items": [
+    {
+     "payment_id": 14,
+     "amount": 50.0,
+     "currency": "EGP",
+     "provider": "paymob",
+     "gateway_id": "tx-l1",
+     "reason": "full",
+     "paid_at": "2026-12-08T10:00:00",
+     "enrollment_id": 9,
+     "enrollment_status": "refund_due",
+     "package": {
+      "id": 21,
+      "title": "حفظ جزء عم",
+      "teacher_id": 4,
+      "teacher_name": "ph_t1",
+      "status": "published",
+      "booking_kind": null,
+      "hold_policy": "strict",
+      "seat_free": false
+     },
+     "student": {
+      "user_id": 7,
+      "name": "ph_s1"
+     }
+    }
+   ],
+   "total": 1
+  }
+ }
+]

@@ -16,8 +16,8 @@
 // column (next step, interests) sit side by side.
 library;
 
-import 'package:flutter_education_app/features/guest/sa_hero_page.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -100,39 +100,61 @@ class _JourneyPageState extends State<JourneyPage> {
     return BasePage(
       key: const ValueKey(kRoadmapJourneyKey),
       appBar: ScreenAppBar(title: t('مساري التعليمي', 'My learning path')),
-      child: SaHeroPage(area: AppArea.learn, kicker: 'sa_journey_kicker'.tr, title: 'sa_journey_title'.tr, squiggle: 'sa_journey_squiggle'.tr, child: AppRefresh(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.xl),
-          children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: AppWidth.content.max),
-                child: j != null
-                    ? JourneyContent(
-                        journey: j,
-                        onOpenCourse: (c) => AppNavigator.openCourse(c.id),
-                        onPickInterests: recsOn ? _interests : null,
-                        onMoreForYou: recsOn
-                            ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecommendationsPage()))
-                            : null,
-                      )
-                    : _error != null
-                        ? AppEmpty(icon: Icons.cloud_off_rounded, title: _error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load)
-                        : _loaded
-                            ? AppEmpty(
-                                icon: Icons.route_rounded,
-                                title: t('لا مسار بعد', 'No path yet'),
-                                message: t('أكمل دورة أو اختر اهتماماتك ليظهر طريقك هنا.', 'Complete a course or pick your interests and your way shows here.'),
-                                actionLabel: recsOn ? t('اختر اهتماماتك', 'Pick your interests') : null,
-                                onAction: recsOn ? _interests : null,
-                              )
-                            : const AppListSkeleton(items: 4),
-              ),
+      child: AppAreaScope(
+        area: AppArea.learn,
+        child: LayoutBuilder(builder: (context, box) {
+          // a phone: the next step rides over the hero's lower edge (Stu1Discover); wide: it sits beside the steps
+          final phone = box.maxWidth < JourneyContent.twoColumnsFrom;
+          final next = j != null && phone ? JourneyNextCard(journey: j, onOpen: () => AppNavigator.openCourse(j.next.id)) : null;
+          final hero = AppHero(
+            kicker: 'sa_journey_kicker'.tr,
+            title: 'sa_journey_title'.tr,
+            squiggle: 'sa_journey_squiggle'.tr,
+            overlap: next != null,
+          );
+          return AppRefresh(
+            onRefresh: _load,
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: AppSpace.xl),
+              children: [
+                if (next != null)
+                  AppHeroOverlap(hero: hero, body: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: next))
+                else
+                  hero,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, 0),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: AppWidth.content.max),
+                      child: j != null
+                          ? JourneyContent(
+                              journey: j,
+                              showNext: next == null,
+                              onOpenCourse: (c) => AppNavigator.openCourse(c.id),
+                              onPickInterests: recsOn ? _interests : null,
+                              onMoreForYou: recsOn
+                                  ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecommendationsPage()))
+                                  : null,
+                            )
+                          : _error != null
+                              ? AppEmpty(icon: Icons.cloud_off_rounded, title: _error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load)
+                              : _loaded
+                                  ? AppEmpty(
+                                      icon: Icons.route_rounded,
+                                      title: t('لا مسار بعد', 'No path yet'),
+                                      message: t('أكمل دورة أو اختر اهتماماتك ليظهر طريقك هنا.', 'Complete a course or pick your interests and your way shows here.'),
+                                      actionLabel: recsOn ? t('اختر اهتماماتك', 'Pick your interests') : null,
+                                      onAction: recsOn ? _interests : null,
+                                    )
+                                  : const AppListSkeleton(items: 4),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      )),
+          );
+        }),
+      ),
     );
   }
 }
@@ -143,7 +165,10 @@ class _JourneyPageState extends State<JourneyPage> {
 ///           each step a card) · My interests and More for you
 ///   wide    the steps on the start side; the next step, My interests and More for you beside them
 class JourneyContent extends StatelessWidget {
-  const JourneyContent({super.key, required this.journey, required this.onOpenCourse, this.onPickInterests, this.onMoreForYou});
+  const JourneyContent({super.key, required this.journey, required this.onOpenCourse, this.onPickInterests, this.onMoreForYou, this.showNext = true});
+
+  /// False when the page draws the next step itself (a phone: riding over the hero).
+  final bool showNext;
 
   final Journey journey;
   final ValueChanged<RmCourse> onOpenCourse;
@@ -155,11 +180,15 @@ class JourneyContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final j = journey;
-    final next = _JourneyNextCard(journey: j, onOpen: () => onOpenCourse(j.next));
+    final next = JourneyNextCard(journey: j, onOpen: () => onOpenCourse(j.next));
     final steps = _JourneyStepsCard(journey: j, onOpen: onOpenCourse);
-    final more = onPickInterests == null && onMoreForYou == null
-        ? null
-        : _JourneyMoreCard(onPickInterests: onPickInterests, onMoreForYou: onMoreForYou);
+    // below the design's sections: the figures the hero used to carry, My interests, More for you
+    final more = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (j.total > 0) _JourneyStats(journey: j),
+      if (j.total > 0 && (onPickInterests != null || onMoreForYou != null)) AppSpace.gapLg,
+      if (onPickInterests != null || onMoreForYou != null) _JourneyMoreCard(onPickInterests: onPickInterests, onMoreForYou: onMoreForYou),
+    ]);
+    final hasMore = j.total > 0 || onPickInterests != null || onMoreForYou != null;
     return LayoutBuilder(builder: (context, box) {
       if (box.maxWidth >= twoColumnsFrom) {
         return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -169,16 +198,15 @@ class JourneyContent extends StatelessWidget {
             flex: 2,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               next,
-              if (more != null) ...[AppSpace.gapLg, more],
+              if (hasMore) ...[AppSpace.gapLg, more],
             ]),
           ),
         ]);
       }
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        next,
-        AppSpace.gapLg,
+        if (showNext) ...[next, AppSpace.gapLg],
         steps,
-        if (more != null) ...[AppSpace.gapLg, more],
+        if (hasMore) ...[AppSpace.gapLg, more],
       ]);
     });
   }
@@ -186,8 +214,8 @@ class JourneyContent extends StatelessWidget {
 
 /// The next step on the dark area card: "Your next step" · the course · teacher and where they are · the bar · the
 /// page's one forward button.
-class _JourneyNextCard extends StatelessWidget {
-  const _JourneyNextCard({required this.journey, required this.onOpen});
+class JourneyNextCard extends StatelessWidget {
+  const JourneyNextCard({super.key, required this.journey, required this.onOpen});
 
   final Journey journey;
   final VoidCallback onOpen;
@@ -271,7 +299,7 @@ class _JourneyStepsCard extends StatelessWidget {
           title: 'sa_journey_steps'.tr,
           action: j.total > 0
               ? AppStatusBadge(
-                  label: 'sa_journey_done_of'.tr.replaceAll('{done}', '${j.done}').replaceAll('{total}', '${j.total}'),
+                  label: 'sa_journey_done_of'.tr.replaceAll('{done}', appNumber(j.done)).replaceAll('{total}', appNumber(j.total)),
                   tone: AppTone.success,
                 )
               : null,
@@ -488,6 +516,23 @@ class _CardHead extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// The figures of the path under the steps (the design's hero has none): steps finished, and how much of the path.
+class _JourneyStats extends StatelessWidget {
+  const _JourneyStats({required this.journey});
+
+  final Journey journey;
+
+  @override
+  Widget build(BuildContext context) {
+    final j = journey;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: AppStatTile(icon: Icons.check_rounded, value: appNumber(j.done), label: 'sa_journey_stat_done'.tr)),
+      AppSpace.gapSm,
+      Expanded(child: AppStatTile(icon: Icons.flag_outlined, value: appPercent(j.done * 100 / j.total), label: 'sa_journey_stat_pct'.tr)),
+    ]);
+  }
 }
 
 /// "My interests" (edit → the interests sheet) and "More courses for you" (the recommendations page).

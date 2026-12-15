@@ -98,7 +98,12 @@ class LocalAddScheduleSheetState extends State<LocalAddScheduleSheet> {
         AppFieldLabel('t1_wz_day'.tr),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final w in recurrenceWeekOrder())
-            AppChip(label: recurrenceDayName(w), selected: kDayOrder[w] == _day, onTap: () => setState(() => _day = kDayOrder[w])),
+            _DayChip(
+              label: recurrenceDayName(w),
+              selected: kDayOrder[w] == _day,
+              used: widget.existing.any((s) => s.day == kDayOrder[w]),
+              onTap: () => setState(() => _day = kDayOrder[w]),
+            ),
         ]),
         const SizedBox(height: AppSpace.md),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -123,8 +128,6 @@ class LocalAddScheduleSheetState extends State<LocalAddScheduleSheet> {
         ],
         const SizedBox(height: AppSpace.lg),
         Row(children: [
-          Flexible(child: AppButton.secondary(key: const ValueKey('wizard.slot.cancel'), label: 'cancel'.tr, onPressed: () => Navigator.pop(context))),
-          const SizedBox(width: AppSpace.sm),
           Expanded(
             flex: 2,
             child: AppButton.primary(
@@ -135,8 +138,52 @@ class LocalAddScheduleSheetState extends State<LocalAddScheduleSheet> {
               onPressed: _valid ? _submit : null,
             ),
           ),
+          const SizedBox(width: AppSpace.sm),
+          Flexible(child: AppButton.secondary(key: const ValueKey('wizard.slot.cancel'), label: 'cancel'.tr, onPressed: () => Navigator.pop(context))),
         ]),
       ],
+    );
+  }
+}
+
+/// A weekday: the chosen one filled, one that already has a slot with the area's edge and ink.
+class _DayChip extends StatelessWidget {
+  const _DayChip({required this.label, required this.selected, required this.used, required this.onTap});
+
+  final String label;
+  final bool selected, used;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? set.a : c.cardBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          side: BorderSide(color: selected || used ? set.a : c.kit.line, width: AppBorder.strong),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              child: Center(
+                widthFactor: 1,
+                child: Text(label,
+                    style: AppType.label(context)
+                        .copyWith(color: selected ? c.onHero : (used ? set.ink : c.textDark), fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -168,15 +215,15 @@ class _TimeWell extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
               child: Row(children: [
-                Icon(Icons.access_time_rounded, size: AppIconSize.md, color: hasError ? c.danger : c.textMedium),
-                const SizedBox(width: AppSpace.xs),
-                Flexible(
+                Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
-                    child: Text(AppTime.clockMinutes(minutes), style: AppType.figure(context)),
+                    child: Text(AppTime.clockMinutes(minutes), style: AppType.bodyStrong(context)),
                   ),
                 ),
+                const SizedBox(width: AppSpace.xs),
+                Icon(Icons.access_time_rounded, size: AppIconSize.md, color: hasError ? c.danger : c.textMedium),
               ]),
             ),
           ),

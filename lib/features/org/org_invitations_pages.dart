@@ -34,7 +34,7 @@ import '../admin/admin_common.dart' show asMap, asMapList, asInt, t;
 import 'onboarding/onboarding_applicant.dart' show OnbApplicantPage;
 import 'org_invitations.dart';
 import 'org_page_header.dart' show OrgPushedPage;
-import 'org_page_kit.dart' show OrgFilterButton, OrgPageBody, OrgPrimaryAction;
+import 'org_page_kit.dart' show OrgHeroPage, OrgFilterButton, OrgPageBody, OrgPrimaryAction;
 import 'org_providers.dart' show OrgSession, orgBase;
 import 'org_ui.dart' show orgNameOf;
 import 'org_v3.dart';
@@ -750,7 +750,10 @@ class _OrgInviteePageState extends State<OrgInviteePage> {
       useWebCard: true,
       maxWith: 560,
       appBar: ScreenAppBar(title: t('دعوة للانضمام', 'Invitation')),
-      child: ParentComponent(
+      child: OrgHeroPage(
+        title: t('دعوة إليك', 'An invitation for you'),
+        subtitle: t('اقبلها أو اعتذر عنها', 'Accept it or decline'),
+        child: ParentComponent(
         featureKey: invitationsFeatureKey,
         child: InviteeView(
           lookup: _lookup,
@@ -770,6 +773,7 @@ class _OrgInviteePageState extends State<OrgInviteePage> {
           onRetry: _load,
           onClose: () => Navigator.of(context).maybePop(),
         ),
+      ),
       ),
     );
   }

@@ -19,6 +19,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeIconButton;
@@ -37,12 +38,17 @@ import 'package:flutter_education_app/features/exams/hub/correct/exam_correct_fl
 import 'package:flutter_education_app/features/exams/hub/grade/essay_run_screen.dart' show openEssayRunScreen;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_wizard.dart' show openExamCreateWizard;
 import 'package:flutter_education_app/features/exams/hub/deliver/exam_deliver_screen.dart' show openExamDeliver;
+import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
+import 'package:flutter_education_app/features/exams/grade_cam/grade_cam_entry.dart' show gradeCamAllowedFor;
+import 'package:flutter_education_app/features/exams/grade_cam/grade_cam_entry_row.dart';
+import 'package:provider/provider.dart' show Provider;
 import 'package:flutter_education_app/features/exams/hub/grade/grade_papers_sheet.dart' show openGradePapers;
 import 'package:flutter_education_app/features/exams/hub/hub_degrees_import_sheet.dart' show openHubDegreesImport;
 import 'package:flutter_education_app/features/exams/hub/hub_duplicate.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_entry.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_widgets.dart';
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/exams/hub/result/exam_get_result_screen.dart' show openExamGetResult;
 import 'package:flutter_education_app/features/exams/hub/revision/exam_revision_flow.dart' show openExamRevision;
 
@@ -151,7 +157,7 @@ Future<void> _hubPublish(BuildContext context, AllExam e, {VoidCallback? onDone,
   if (r.ok) onDone?.call();
 }
 
-class ExamHubScreen extends StatefulWidget {
+class ExamHubScreen extends StatelessWidget {
   const ExamHubScreen({super.key, this.orgId, this.orgName, this.initialTab = 0, this.loader, this.now});
 
   /// Opened from an organization's dashboard: only that organization's exams, and new exams are made there.
@@ -169,10 +175,19 @@ class ExamHubScreen extends StatefulWidget {
   final DateTime? now;
 
   @override
-  State<ExamHubScreen> createState() => _ExamHubScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _ExamHubPage(this));
 }
 
-class _ExamHubScreenState extends State<ExamHubScreen> {
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ExamHubPage extends StatefulWidget {
+  const _ExamHubPage(this.page);
+  final ExamHubScreen page;
+
+  @override
+  State<_ExamHubPage> createState() => _ExamHubScreenState();
+}
+
+class _ExamHubScreenState extends State<_ExamHubPage> {
   final _search = TextEditingController();
 
   /// Bumped on every change a pushed detail page draws (the list, the busy set).
@@ -206,17 +221,17 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
 
   Future<void> _load() async {
     try {
-      if (widget.loader == null) {
+      if (widget.page.loader == null) {
         final mode = AppModeController.instance;
         if (!mode.loaded) await mode.ready();
       }
-      final orgs = {...staffOrgs(), if (widget.orgId != null) widget.orgId!: widget.orgName ?? ''};
-      final d = await (widget.loader?.call() ?? loadAllExams(orgs: orgs));
+      final orgs = {...staffOrgs(), if (widget.page.orgId != null) widget.page.orgId!: widget.page.orgName ?? ''};
+      final d = await (widget.page.loader?.call() ?? loadAllExams(orgs: orgs));
       if (!mounted) return;
       _changed(() {
-        _data = hubScoped(d, widget.orgId);
+        _data = hubScoped(d, widget.page.orgId);
         _error = null;
-        _stage ??= widget.initialTab == 1 ? HubStage.finished : hubInitialStage(_data!, now: widget.now);
+        _stage ??= widget.page.initialTab == 1 ? HubStage.finished : hubInitialStage(_data!, now: widget.page.now);
         // a card whose exams are all dealt with has nothing left to show
         if (_focus != null && !_data!.exams.any((e) => hubInFocus(e, _focus!))) _focus = null;
       });
@@ -240,7 +255,7 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
 
   Future<void> _newExam() {
     final course = _courseFilter;
-    final org = widget.orgId ?? (course == null ? null : _data?.courseOrgs[course]);
+    final org = widget.page.orgId ?? (course == null ? null : _data?.courseOrgs[course]);
     return _flow(() => openExamCreateWizard(context, orgId: org, courseId: course));
   }
 
@@ -293,7 +308,7 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
               course: () => _data?.courseName(e),
               org: () => _data?.orgName(e),
               busy: () => _busy.contains(e.id),
-              now: widget.now,
+              now: widget.page.now,
               onAction: (x, a, from) => _act(x, a, from: from),
             )));
   }
@@ -301,44 +316,58 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
   /// Tea2Exams: one line on what the hub holds (the organization's name first when the hub is scoped to one).
   String? get _subtitle {
     final line = t('إلكتروني أو ورقي أو درجات من Excel، بنفس الخطوات ونفس الشكل.', 'Online, on paper or grades from Excel: the same steps and the same look.');
-    final org = widget.orgName ?? '';
+    final org = widget.page.orgName ?? '';
     return org.isEmpty ? line : '$org · $line';
   }
 
-  /// The hero's figures: exams, running now, waiting to be graded, drafts.
-  List<AppHeroStat> _stats() {
+  /// The hero's figures: exams, running now, attempts, and the pass rate (what waits to be graded when the server does
+  /// not say who passed).
+  List<TeaStat> _stats() {
     final d = _data;
     if (d == null || d.exams.isEmpty) return const [];
     final live = d.exams.where((e) => e.status != 'archived').toList();
-    final counts = hubStageCounts(d, now: widget.now);
-    final toGrade = d.exams.where((e) => hubInFocus(e, HubAttentionKind.toCorrect)).length;
+    final pass = hubPassPercent(d);
     return [
-      AppHeroStat(value: '${live.length}', label: t('اختبار', 'Exams')),
-      AppHeroStat(value: '${counts[HubStage.running] ?? 0}', label: t('جارية الحين', 'Running now')),
-      AppHeroStat(value: '$toGrade', label: t('تنتظر التصحيح', 'To grade')),
-      AppHeroStat(value: '${counts[HubStage.drafts] ?? 0}', label: t('مسودات', 'Drafts')),
+      (value: appNumber(live.length), label: t('اختبار', 'Exams')),
+      (value: appNumber(hubStageCounts(d, now: widget.page.now)[HubStage.running] ?? 0), label: t('جارية الآن', 'Running now')),
+      (value: appNumber(d.exams.fold<int>(0, (n, e) => n + e.attempts)), label: t('محاولة', 'Attempts')),
+      pass == null
+          ? (value: appNumber(d.exams.where((e) => hubInFocus(e, HubAttentionKind.toCorrect)).length), label: t('تنتظر التصحيح', 'To grade'))
+          : (value: appPercent(pass.round()), label: t('نسبة النجاح', 'Pass rate')),
     ];
+  }
+
+  /// The signed-in account's role; null where there is no auth provider (a test pumping the hub alone).
+  String? _role(BuildContext context) {
+    try {
+      return Provider.of<MyAuthProvider>(context, listen: false).currentUser?.role;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final empty = _data != null && _data!.exams.isEmpty;
-    final grade = hubGradeKinds().isEmpty
-        ? null
-        : AppButton.secondary(
-            key: const ValueKey('exam.hub.quick.grade'),
-            label: t('تصحيح أوراق', 'Grade paper sheets'),
-            icon: Icons.document_scanner_outlined,
-            onPressed: _gradePapers);
-    final hero = AppHero(
+    final canGrade = hubGradeKinds().isNotEmpty;
+    final canReview = !AppConfig.disableList.contains(kHubRevisionKey);
+    void review() => _flow(() => openExamRevision(context, orgId: widget.page.orgId));
+    // a wide page carries all three on the hero; a phone keeps the one primary there, the other two in its bar
+    final wide = teaWide(context);
+    final hero = TeaHero(
       kicker: t('الاختبارات', 'Exams'),
       title: t('كل اختبار تديره في مكان واحد', 'Every exam you run, in one place'),
       subtitle: _subtitle,
       stats: _stats(),
-      actions: [
-        // D-1134: with no exam at all the empty state carries New exam; two identical primaries on one screen was one too many
-        if (!empty) AppButton.hot(key: const ValueKey('exam.hub.new'), label: t('اختبار جديد', 'New exam'), icon: Icons.add_rounded, onPressed: _newExam),
-        ?grade,
+      // D-1134: with no exam at all the empty state carries New exam; two identical primaries on one screen was one too many
+      // the Grade Cam control room (D-2341): every non-student account, hidden by `exam.grade_cam`
+      below: gradeCamAllowedFor(_role(context)) ? GradeCamEntryRow(role: _role(context)) : null,
+      primary: empty ? null : AppButton.hot(key: const ValueKey('exam.hub.new'), label: t('اختبار جديد', 'New exam'), icon: Icons.add_rounded, onPressed: _newExam),
+      ghosts: [
+        if (canGrade)
+          TeaGlass(key: wide ? const ValueKey('exam.hub.quick.grade') : null, label: t('تصحيح أوراق', 'Grade papers'), icon: Icons.document_scanner_outlined, onTap: _gradePapers),
+        if (canReview)
+          TeaGlass(key: wide ? const ValueKey('exam.hub.start_revision') : null, label: t('مراجعة الدرجات', 'Review grades'), icon: Icons.check_rounded, onTap: review),
       ],
     );
     return T2Scope(
@@ -348,14 +377,12 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
         appBar: AppHeader(
           title: t('الاختبارات', 'Exams'),
           actions: [
-            // the hero holds two actions (New exam, Grade paper sheets); Review grades stays in the header
-            if (!AppConfig.disableList.contains(kHubRevisionKey))
+            if (!wide && canGrade)
               ChromeIconButton(
-                key: const ValueKey('exam.hub.start_revision'),
-                icon: Icons.compare_arrows_rounded,
-                label: t('مراجعة الدرجات', 'Review grades'),
-                onTap: () => _flow(() => openExamRevision(context, orgId: widget.orgId)),
-              ),
+                  key: const ValueKey('exam.hub.quick.grade'), icon: Icons.document_scanner_outlined, label: t('تصحيح أوراق', 'Grade papers'), onTap: _gradePapers),
+            if (!wide && canReview)
+              ChromeIconButton(
+                  key: const ValueKey('exam.hub.start_revision'), icon: Icons.compare_arrows_rounded, label: t('مراجعة الدرجات', 'Review grades'), onTap: review),
             AppRefreshAction(onRefresh: _load),
           ],
         ),
@@ -369,7 +396,7 @@ class _ExamHubScreenState extends State<ExamHubScreen> {
           busy: _busy,
           selectedId: _selected,
           searchController: _search,
-          now: widget.now,
+          now: widget.page.now,
           onSelect: (e) => setState(() => _selected = e.id),
           onOpen: _openPage,
           onStage: (s) => setState(() {
@@ -435,10 +462,8 @@ class HubExamPage extends StatelessWidget {
                 if (e == null)
                   AppEmpty(icon: Icons.fact_check_outlined, title: t('هذا الاختبار لم يعد في القائمة', 'This exam is no longer in the list'))
                 else
-                  AppCard(
-                    child: HubExamDetail(
-                        exam: e, course: course(), org: org(), busy: busy(), now: now, showTitle: false, onAction: (a) => onAction(e, a, (act) => whenBackOn(context, act))),
-                  ),
+                  HubExamDetail(
+                      exam: e, course: course(), org: org(), busy: busy(), now: now, showTitle: false, onAction: (a) => onAction(e, a, (act) => whenBackOn(context, act))),
               ]);
             }),
           ),

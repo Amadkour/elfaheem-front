@@ -1,0 +1,19 @@
+{
+  "gv_audio_only": {"en": "Audio only", "ar": "الاستماع فقط"},
+  "gv_audio_back": {"en": "Back to the video", "ar": "العودة إلى الفيديو"},
+  "gv_course_kicker": {"en": "This lesson is from a course", "ar": "هذا الدرس من دورة"},
+  "gv_course_open": {"en": "See the whole course", "ar": "اعرض الدورة كاملة"},
+  "gv_course_subscribe": {"en": "Subscribe to the course", "ar": "اشترك في الدورة"},
+  "gv_next_title": {"en": "Courses that come after this one", "ar": "دورات تأتي بعد هذه الدورة"},
+  "gv_end_line": {"en": "Did you like this lesson? Keep learning in the whole course.", "ar": "هل أعجبك هذا الدرس؟ أكمل التعلّم في الدورة كاملة."},
+  "gv_end_replay": {"en": "Watch again", "ar": "إعادة المشاهدة"},
+  "gv_teacher_open": {"en": "The teacher's page", "ar": "صفحة المعلّم"},
+  "gv_free": {"en": "Free", "ar": "مجانية"},
+  "gv_code_title": {"en": "This video needs an access code", "ar": "هذا الفيديو محمي برمز دخول"},
+  "gv_code_hint": {"en": "Enter the code your teacher sent you", "ar": "أدخل الرمز الذي أرسله لك المعلّم"},
+  "gv_code_field": {"en": "Access code", "ar": "رمز الدخول"},
+  "gv_code_open": {"en": "Open the video", "ar": "فتح الفيديو"},
+  "gv_code_wrong": {"en": "That code is not right. Please try again.", "ar": "الرمز غير صحيح. يُرجى المحاولة مرة أخرى."},
+  "gv_code_locked": {"en": "Too many tries. Please wait a little, then try again.", "ar": "محاولات كثيرة. يُرجى الانتظار قليلاً ثم المحاولة."},
+  "gv_code_changed": {"en": "The access code changed. Please enter the new one.", "ar": "تغيّر رمز الدخول. يُرجى إدخال الرمز الجديد."}
+}

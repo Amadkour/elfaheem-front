@@ -67,6 +67,8 @@ String? couponErrorText(String? code, [Map<String, dynamic> d = const {}]) {
   }
 
   switch (code) {
+    case 'session_unknown':
+      return _t('لم نتعرّف على جلسة هذا الجهاز. سجّل الدخول من جديد ثم أعد المحاولة.', 'We could not recognise this device\'s session. Sign in again, then retry.');
     case 'coupon_not_found':
       return _t('لا توجد قسيمة بهذا الرمز — تأكد من الأحرف', 'No coupon has this code — check the letters');
     case 'coupon_not_yours':
@@ -110,6 +112,109 @@ String? lessonPathErrorText(String? code) => switch (code) {
       _ => null,
     };
 
+/// The learning hubs' refusals (games, Quran, grammar, packages, the private choice, "hide this question", the content
+/// manager), null = not one of these codes. `d` is the error's detail.
+String? hubErrorText(String? code, [Map<String, dynamic> d = const {}]) => switch (code) {
+      // games
+      'hub_unknown' => _t('هذا القسم غير متاح في الألعاب', 'This games section is not available'),
+      'level_unknown' || 'hub_level' => _t('هذا المستوى غير متاح. اختر مستوى آخر.', 'This level is not available. Choose another one.'),
+      'rounds_out_of_range' => _t('اختر عدد جولات من القائمة', 'Choose a number of rounds from the list'),
+      'no_items' => _t('لا توجد أسئلة كافية هنا الآن. جرّب مستوى آخر.', 'There are not enough questions here right now. Try another level.'),
+      // Quran
+      'quran_hub_off' => _t('قسم القرآن مغلق في حسابك. فعّله أولاً من صفحة القرآن.', 'The Quran section is off in your account. Switch it on first from the Quran page.'),
+      'quran_text_not_loaded' => _t('نص المصحف غير متاح الآن. حاول مرة أخرى لاحقاً.', 'The Quran text is not available now. Please try again later.'),
+      'reciter_unknown' => _t('هذا القارئ غير متاح. اختر قارئاً آخر.', 'This reciter is not available. Choose another one.'),
+      'quran_surah_not_found' || 'quran_bad_surah' => _t('اختر سورة صحيحة', 'Choose a valid surah'),
+      'quran_page_not_found' => _t('صفحات المصحف من 1 إلى 604', 'The pages run from 1 to 604'),
+      'quran_juz_not_found' => _t('الأجزاء من 1 إلى 30', 'The juz run from 1 to 30'),
+      'quran_bad_range' => d['ayahs'] != null
+          ? _t('الآيات من 1 إلى ${d['ayahs']}، والبداية قبل النهاية', 'Ayahs run from 1 to ${d['ayahs']}, and the start comes before the end')
+          : d['max'] != null
+              ? _t('هذا النطاق أطول من المسموح (${d['max']})', 'This range is longer than allowed (${d['max']})')
+              : _t('البداية يجب أن تكون قبل النهاية', 'The start must come before the end'),
+      'quran_bad_ref' => _t('هذه الآية غير موجودة', 'There is no such ayah'),
+      'quran_bad_value' => _t('أحد الاختيارات غير مقبول. راجعها ثم حاول مرة أخرى.', 'One of the choices is not accepted. Check them and try again.'),
+      'quran_plan_exists' => _t('لديك خطة حفظ لهذا الجزء من قبل', 'You already have a plan for this part'),
+      'quran_plan_limit' => _t('بلغت أكبر عدد من الخطط. أرشف خطة لتبدأ أخرى.', 'You have as many plans as allowed. Archive one to start another.'),
+      'quran_plan_done' => _t('أتممت هذه الخطة بالفعل', 'This plan is already finished'),
+      'quran_plan_not_found' => _t('هذه الخطة لم تعد موجودة. حدّث الصفحة.', 'This plan is no longer there. Reload the page.'),
+      'quran_no_questions' => _t('لا توجد أسئلة لهذا الاختيار بعد. احفظ آيات أكثر أو اختر نطاقاً أوسع.',
+          'There are no questions for this choice yet. Memorise more ayat or choose a wider range.'),
+      'quran_bad_token' || 'nahw_bad_token' => _t('لم نتعرّف على هذا الاختبار. ابدأ اختباراً جديداً.', 'We could not recognise this test. Start a new one.'),
+      'quran_test_expired' || 'nahw_draw_expired' => _t('انتهى وقت هذا الاختبار. ابدأ اختباراً جديداً.', 'This test ran out of time. Start a new one.'),
+      'quran_bad_answer' => _t('تعذّرت قراءة إحدى الإجابات. راجعها ثم أرسل مرة أخرى.', 'One answer could not be read. Check it and send again.'),
+      // grammar
+      'nahw_bad_band' => _t('اختر مرحلة دراسية من القائمة', 'Choose a school stage from the list'),
+      'nahw_rule_not_found' => _t('هذه القاعدة غير متاحة', 'This rule is not available'),
+      'nahw_level_locked' => _t('اجتز المستوى السابق أولاً، ثم يفتح هذا المستوى.', 'Pass the level before it first, then this one opens.'),
+      'nahw_level_not_found' => _t('هذا المستوى غير متاح', 'This level is not available'),
+      'nahw_lesson_not_found' => _t('هذا الدرس غير متاح', 'This lesson is not available'),
+      'nahw_exercise_not_found' => _t('هذا التمرين لم يعد موجوداً', 'This exercise is no longer there'),
+      'nahw_no_questions' => _t('لا توجد أسئلة كافية لهذا الاختبار بعد', 'There are not enough questions for this test yet'),
+      'nahw_draw_changed' => _t('تغيّرت أسئلة هذا الاختبار. ابدأ اختباراً جديداً.', 'The questions of this test changed. Start a new one.'),
+      'nahw_bad_lesson' => _t('بيانات الدرس ناقصة: راجع القاعدة والأمثلة والأخطاء الشائعة', 'The lesson is incomplete: check its rule, examples and common mistakes'),
+      'nahw_bad_kind' => _t('نوع التمرين غير معروف', 'This exercise kind is not known'),
+      'nahw_key_taken' => _t('هذا الرمز مستخدم من قبل. اختر رمزاً آخر.', 'This key is already used. Choose another one.'),
+      // packages
+      'enrol_first' => _t('احجز مقعدك أولاً، ثم يمكنك مراسلة المعلم.', 'Book your seat first, then you can message the teacher.'),
+      'booking_only' => _t('هذه المجموعة تُحجز من صفحة الحجز', 'This group is booked from the booking page'),
+      'group_full' => _t('حُجز آخر مقعد قبل قليل. اختر موعداً آخر أو اطلب إشعارك عند توفر مقعد.',
+          'The last seat was just taken. Choose another time, or ask to be told when a seat is free.'),
+      'bad_value' => switch (d['field']) {
+          'location' => _t('حدّد مكان الدرس: اكتب العنوان أو اختر المنطقة أو اتفق عليه مع الطالب', 'Set the place: write it, choose an area, or arrange it with the student'),
+          'area_id' => _t('اختر منطقة من القائمة', 'Choose an area from the list'),
+          'show_phone' => _t('أضف رقم هاتفك إلى حسابك أولاً', 'Add your phone number to your account first'),
+          _ => null,
+        },
+      // the private choice (`consent_required` without a version is a parent's consent, apiErrorText)
+      'consent_required' when d['consent_version'] != null => _t('اقرأ نص الموافقة ووافق عليه أولاً', 'Read the consent text and agree to it first'),
+      'consent_outdated' => _t('تغيّر نص الموافقة. اقرأ النص الجديد ثم احفظ مرة أخرى.', 'The consent text changed. Read the new one, then save again.'),
+      'value_invalid' => _t('اختر إجابة من القائمة', 'Choose an answer from the list'),
+      'guardian_account' => _t('هذا الحساب يديره ولي الأمر، فلا نطلب فيه هذا الاختيار', 'A parent manages this account, so it is not asked this'),
+      'private_field' => _t('هذا الاختيار خاص بصاحب الحساب وحده', 'Only the owner of the account can see this'),
+      // "hide this question"
+      'report_reason_required' => _t('اختر السبب أولاً', 'Choose a reason first'),
+      'report_bad_value' => _t('تعذّر إخفاء هذا السؤال. حدّث الصفحة ثم حاول مرة أخرى.', 'This question could not be hidden. Reload the page and try again.'),
+      'question_not_found' => _t('هذا السؤال لم يعد موجوداً', 'This question is no longer there'),
+      'too_many_reports' => _t('أخفيت أسئلة كثيرة اليوم. حاول مرة أخرى غداً.', 'You hid many questions today. Try again tomorrow.'),
+      'report_not_found' => _t('هذا البلاغ لم يعد موجوداً', 'This report is no longer there'),
+      'question_not_editable' => _t('هذا السؤال يُنشأ من نص المصحف، فلا يُعدَّل: أخفِه أو أبقِه', 'This question is made from the Quran text, so it cannot be edited: hide it or keep it'),
+      // the content manager
+      'reminder_not_found' => _t('هذا التذكير لم يعد موجوداً', 'This reminder is no longer there'),
+      'note_not_found' => _t('هذه الملاحظة لم تعد موجودة', 'This note is no longer there'),
+      'content_bad_value' => contentWhyText('${d['why'] ?? ''}', d),
+      'content_conflict' || 'revision_conflict' => _t('حفظ شخص آخر تعديلاً في اللحظة نفسها. حدّث الصفحة ثم أعد التعديل.', 'Someone else saved at the same moment. Reload the page and make your change again.'),
+      'bad_import_file' => _t('الملف غير صالح: استخدم القالب (CSV أو XLSX أو JSON) بحجم أقل من 5 ميغابايت وحتى 2000 صف',
+          'This file is not valid: use the template (CSV, XLSX or JSON), under 5 MB and up to 2000 rows'),
+      'revision_not_found' => _t('هذا التغيير غير موجود في السجل', 'This change is not in the history'),
+      'revision_not_revertible' => _t('لا يمكن التراجع عن هذا التغيير من السجل. عدّله من صفحته.', 'This change cannot be undone from the history. Change it on its own page.'),
+      'revision_nothing_to_do' => _t('المحتوى على هذه الحال بالفعل', 'The content is already like this'),
+      'hub_switch_unknown' => _t('هذا المفتاح غير معروف. حدّث الصفحة.', 'This switch is not known. Reload the page.'),
+      'admin_only' => _t('هذه الصفحة لمديري المنصة فقط', 'This page is for the platform admins only'),
+      'permission_denied' => _t('لا تملك صلاحية تنفيذ هذا الإجراء', 'You do not have permission to do this'),
+      'super_admin_only' => _t('هذا الإجراء للمدير العام فقط', 'Only the super admin can do this'),
+      _ => null,
+    };
+
+/// Why a content field was refused: `content_bad_value`, and a row of an import report (`why`).
+String contentWhyText(String why, [Map<String, dynamic> d = const {}]) => switch (why) {
+      'empty' => _t('هذا الحقل مطلوب', 'This field is required'),
+      'text' => _t('اكتب نصاً في هذا الحقل', 'Write text in this field'),
+      'too_long' => d['max'] == null ? _t('النص أطول من المسموح', 'The text is too long') : _t('النص أطول من ${d['max']} حرفاً', 'The text is longer than ${d['max']} characters'),
+      'out_of_range' => d['min'] == null || d['max'] == null
+          ? _t('الرقم خارج المسموح', 'The number is out of range')
+          : _t('اكتب رقماً من ${d['min']} إلى ${d['max']}', 'Write a number from ${d['min']} to ${d['max']}'),
+      'unknown' => _t('اختر قيمة من القائمة', 'Choose a value from the list'),
+      'unknown_field' => _t('عمود غير معروف. استخدم القالب.', 'Unknown column. Use the template.'),
+      'duplicate' => _t('هذا موجود من قبل', 'This already exists'),
+      'ref' => _t('المرجع غير موجود: راجع الآية أو الحديث أو الدرس أو القاعدة', 'The reference does not exist: check the ayah, hadith, lesson or rule'),
+      'fixed' => _t('لا يمكن تغيير هذا الحقل بعد الإنشاء', 'This field cannot change after it was created'),
+      'sacred_text' => _t('لا تكتب نص القرآن هنا: استخدم رقم السورة والآية', 'Do not type Quran text here: use the surah and ayah numbers'),
+      'review_only' => _t('هذه الحالة تأتي من المراجعة فقط', 'Only a review sets this status'),
+      'surah_only' => _t('الآيات تُحدَّد لملاحظة السورة فقط', 'Ayat can be set on a surah note only'),
+      _ => _t('قيمة غير مقبولة. راجع الحقول ثم حاول مرة أخرى.', 'A value is not accepted. Check the fields and try again.'),
+    };
+
 /// A short sentence in the user's language for any [ApiException]; the server's own text when the code is unknown.
 String apiErrorText(ApiException e) {
   final d = apiErrorDetail(e);
@@ -118,6 +223,22 @@ String apiErrorText(ApiException e) {
       return featureDisabledText(d['feature']?.toString());
     case 'server_busy':                                    // 503 from the Exam Engine / RAG in-flight cap (D-038)
       return _t(ApiMessages.serverBusyAr, ApiMessages.serverBusyEn);
+    case 'column_exists':                                  // the data lab: a linked column that is shown already
+      return _t('هذا العمود موجود في الجدول', 'This column is already in the table');
+    case 'entry_exam_required':                            // enrolling needs the course's entry exam passed (A7)
+      return _t('اجتز اختبار القبول أولاً، ثم سجّل في الدورة.', 'Pass the course entry exam first, then enroll.');
+    case 'exam_not_found':
+      return _t('الاختبار غير موجود', 'The exam was not found');
+    case 'proposal_not_found':                             // a meeting's proposed time that was answered meanwhile
+      return _t('هذا الاقتراح لم يعد موجودًا. حدّث الصفحة.', 'This proposal is no longer there. Refresh the page.');
+    case 'meeting_ended':
+      return _t('انتهى هذا الاجتماع', 'This meeting has ended');
+    case 'account_not_rejected':
+      return _t('هذا الحساب ليس مرفوضًا، فلا حاجة لإرساله من جديد', 'This account was not refused, so there is nothing to send again');
+    case 'fee_not_under_review':
+      return _t('لا يوجد إيصال قيد المراجعة', 'No receipt is under review');
+    case 'unknown_stage':
+      return _t('مرحلة دراسية غير معروفة', 'Unknown school stage');
     case 'image_too_large':
       return _t('الصورة كبيرة جداً — اختر نسخة أصغر', 'This image is too large — choose a smaller copy');
     case 'bad_image':
@@ -201,8 +322,46 @@ String apiErrorText(ApiException e) {
       return _t('أنواع الملفات المسموحة: PDF و JPG و PNG و WEBP', 'The allowed file kinds are PDF, JPG, PNG and WEBP');
     case 'not_approved':
       return _t('تُفتح الباقات بعد اعتماد ملفك كمعلم من المنصة.', 'Packages open once the platform approves your teacher profile.');
+    case 'course_full':
+      return d['paid'] == true
+          ? _t('وصل مبلغك بعد اكتمال مقاعد الدورة. سيراجع فريقنا طلبك لحجز مقعد لك أو إعادة المبلغ.',
+              'Your payment arrived after the course filled up. Our team will give you a seat or refund you.')
+          : _t('اكتملت مقاعد هذه الدورة', 'This course is full');
     case 'package_full':
       return _t('اكتملت مقاعد هذه الباقة', 'This package is full');
+    // seats by request (server 0227, lib/features/courses/seats/)
+    case 'seat_mode_full':
+      return d['mode'] == 'in_person'
+          ? _t('اكتملت المقاعد الحضورية في هذه الدورة', 'The in-person seats of this course are full')
+          : _t('اكتملت مقاعد الدراسة عن بعد في هذه الدورة', 'The remote seats of this course are full');
+    case 'seat_request_required':
+      return _t('الانضمام إلى هذه الدورة يكون بطلب يقبله المعلم أولاً. أرسل طلبك من صفحة الدورة.',
+          'This course is joined by a request the teacher accepts first. Send yours from the course page.');
+    case 'seat_request_exists':
+      return _t('لديك طلب قائم لهذه الدورة', 'You already have a request for this course');
+    case 'seat_request_closed':
+      return _t('تغيّرت حالة هذا الطلب. حُدّثت القائمة.', 'This request was already answered. The list was refreshed.');
+    case 'seat_request_not_found':
+      return _t('الطلب غير موجود', 'The request was not found');
+    case 'seat_requests_off':
+      return _t('هذه الدورة لا تستقبل طلبات مقاعد', 'This course takes no seat requests');
+    case 'seat_mode_not_offered':
+      return _t('هذه الطريقة غير متاحة في هذه الدورة', 'This course does not offer that way of attending');
+    case 'capacity_below_accepted':
+      final n = int.tryParse('${d['accepted'] ?? ''}');
+      return n == null
+          ? _t('لا يمكن أن يقلّ عدد المقاعد عن عدد الطلاب المقبولين', 'The seats cannot go below the students already accepted')
+          : _t('قبلتَ $n من الطلاب بالفعل، ولا يمكن أن يقلّ عدد المقاعد عن ذلك',
+              'You already accepted $n students; the seats cannot go below that');
+    case 'capacity_in_person_required':
+      return _t('حدّد عدد المقاعد الحضورية', 'Set the number of in-person seats');
+    case 'capacity_invalid':
+      return _t('عدد المقاعد يجب أن يكون رقماً موجباً', 'The number of seats must be a positive number');
+    case 'seat_already_enrolled':
+      return _t('أنت منضم إلى هذه الدورة بالفعل', 'You are already in this course');
+    case 'seat_hold_limit':
+      return _t('حجزت مقعداً في هذه الباقة عدة مرات دون إتمام الدفع. لم يُخصم منك شيء، ويمكنك الحجز مرة أخرى بعد انتهاء المهلة.',
+          'You held a seat in this package several times without paying. You were not charged, and you can book again when the wait is over.');
     case 'package_locked':
       return _t('انضم طلاب لهذه الباقة، فلا يتغير عدد الجلسات ولا الجدول ولا تاريخ البدء.',
           'Students have joined this package, so the sessions, the schedule and the start date can no longer change.');
@@ -302,14 +461,38 @@ String apiErrorText(ApiException e) {
           'Something you did offline could not be saved, so it was dropped from the queue.');
     // a parent's view of a minor's games / Quran / grammar, or a link redeem (D-1311, D-1371)
     case 'consent_required':
-      return _t('هذا الطالب دون السن القانونية: يلزم موافقتك كولي أمر أولاً. افتح "أبنائي" واضغط "إعطاء الموافقة".',
+      return hubErrorText(e.code, d) ?? _t('هذا الطالب دون السن القانونية: يلزم موافقتك كولي أمر أولاً. افتح "أبنائي" واضغط "إعطاء الموافقة".',
           'This student is under the legal age: your consent as their parent is needed first. Open My children and tap Give consent.');
     case 'program_kind_locked':
-      return _t('لا يمكن تغيير نوع البرنامج بعد تسجيل طلاب فيه', 'The program type cannot change once the course has students');
+      return _t('لا يمكن التحويل من برنامج القرآن أو إليه بعد تسجيل طلاب فيه',
+          'A course with students cannot change to or from a Quran program');
+    // home v2: a study subject serves at least one grade
+    case 'subject_target_required':
+      return _t('اختر المرحلة والصف اللذين تخدمهما المادة الدراسية', 'Pick the stage and grade this study subject serves');
+    // home v2: "Add to my library"
+    case 'library_item_not_found':
+      return _t('هذا العنصر لم يعد متاحًا', 'This item is no longer available');
+    case 'library_students_only':
+      return _t('مكتبتي متاحة للطلاب فقط', 'My library is for students only');
     case 'WEAK_PASSWORD':
       return _t('كلمة المرور ضعيفة — 8 أحرف على الأقل', 'The password is too weak — at least 8 characters');
     case 'PHONE_TAKEN':
       return _t('رقم الهاتف مستخدم بحساب آخر', 'This phone number is already used by another account');
+    // the super admin's accounts and message tests, and a complaint's hand-over (2026-12)
+    case 'email_not_configured':
+      return _t('إرسال البريد غير مُعدّ على الخادم', 'E-mail sending is not set up on the server');
+    case 'password_required':
+      return _t('كلمة المرور مطلوبة', 'A password is needed');
+    case 'invite_not_sent':
+      return _t('تعذّر إرسال رسالة الدعوة، حاول مرة أخرى', 'The invitation could not be sent, try again');
+    case 'channel_not_configured':
+      return _t('هذه القناة غير مُعدّة على الخادم', 'This channel is not set up on the server');
+    case 'bad_receiver':
+      return _t('المستلم غير صالح لهذه القناة', 'This receiver does not fit the channel');
+    case 'test_not_sent':
+      return _t('لم يقبل مزوّد الخدمة الرسالة', 'The provider did not accept the message');
+    case 'bad_assignee':
+      return _t('تُسند الشكوى إلى مدير نشط فقط', 'A complaint can only be given to an active admin');
     case 'REAUTH_REQUIRED':
       return _t('أدخل كلمة المرور الحالية للمتابعة', 'Enter your current password to continue');
     case 'INVALID_CREDENTIALS':                            // 401 from POST /auth/login (QA M1): no such account OR wrong password
@@ -350,6 +533,8 @@ String apiErrorText(ApiException e) {
   if (coupon != null) return coupon;
   final path = lessonPathErrorText(e.code);
   if (path != null) return path;
+  final hub = hubErrorText(e.code, d);
+  if (hub != null) return hub;
   if (e.type == ApiErrorType.rateLimited) {
     return _t('طلبات كثيرة — انتظر قليلاً ثم حاول مجدداً', 'Too many requests — wait a moment and try again') + _wait(apiRetryAfter(e));
   }

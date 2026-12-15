@@ -555,7 +555,7 @@ class _CropperPageState extends State<_CropperPage> with TickerProviderStateMixi
   Widget build(BuildContext context) {
     final tool = widget.allowBackground && imageBackgroundAvailable();
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F0E),
+      backgroundColor: imageStageColor(context.colors),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,

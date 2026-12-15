@@ -1,0 +1,618 @@
+[
+ {
+  "section": "Quran hub API (task B2)",
+  "body": {
+   "text": "Tanzil.net",
+   "url": "https://tanzil.net",
+   "version": "Tanzil Uthmani 1.1 (txt-2, pause marks on)",
+   "licence": "Creative Commons Attribution 3.0. Verbatim copies only; the source must be clearly indicated with a link to https://tanzil.net; the copyright notice stays in every copy and derived file.",
+   "credit": "Quran text: Tanzil.net (https://tanzil.net)"
+  }
+ },
+ {
+  "section": "1. The text (no sign-in, read only)",
+  "body": {
+   "surahs": [
+    {
+     "number": 1,
+     "name_ar": "الفاتحة",
+     "name_en": "Al-Faatiha",
+     "ayat": 7,
+     "revelation": "meccan",
+     "juz_from": 1,
+     "page_from": 1,
+     "revelation_order": 5
+    },
+    "… 113 more"
+   ],
+   "total_ayat": 6236,
+   "pages": 604,
+   "juz": 30,
+   "text_checksum": "89a3d2f94355d6ac714d51ebe2504807964e48e21ea4942656893153b564315a",
+   "attribution": "<attribution>",
+   "checksum": "4b99d311fdfd98e26e7adcaa3357a07fe3413834"
+  }
+ },
+ {
+  "section": "1. The text (no sign-in, read only)",
+  "body": {
+   "surah": {
+    "number": 112,
+    "name_ar": "الإخلاص",
+    "name_en": "Al-Ikhlaas",
+    "ayat": 4,
+    "revelation": "meccan",
+    "juz_from": 30,
+    "page_from": 604,
+    "revelation_order": 22
+   },
+   "from": 1,
+   "to": 2,
+   "ayat": [
+    {
+     "surah": 112,
+     "ayah": 1,
+     "text": "قُلْ هُوَ ٱللَّهُ أَحَدٌ",
+     "words": [
+      "قُلْ",
+      "هُوَ",
+      "ٱللَّهُ",
+      "أَحَدٌ"
+     ],
+     "juz": 30,
+     "page": 604,
+     "hizb_quarter": 240,
+     "sajda": null,
+     "checksum": "5479eee85e42dd3315cb339a95115328f2617f0d23214c832cc38f519d6ccd35",
+     "basmala": true,
+     "audio": {
+      "url": "https://everyayah.com/data/Alafasy_64kbps/112001.mp3",
+      "start_ms": 0,
+      "end_ms": null,
+      "reciter": "alafasy"
+     }
+    },
+    "… 1 more"
+   ],
+   "count": 2,
+   "surahs": [
+    {
+     "number": 112,
+     "name_ar": "الإخلاص",
+     "name_en": "Al-Ikhlaas",
+     "ayat": 4,
+     "revelation": "meccan",
+     "juz_from": 30,
+     "page_from": 604,
+     "revelation_order": 22
+    }
+   ],
+   "basmala": "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+   "reciter": {
+    "key": "alafasy",
+    "name_ar": "مشاري العفاسي",
+    "name_en": "Mishary Alafasy"
+   },
+   "attribution": "<attribution>",
+   "checksum": "5fc83e11bd806cb3566b06edd6cef2dc217677b2"
+  }
+ },
+ {
+  "section": "1. The text (no sign-in, read only)",
+  "body": {
+   "page": 604,
+   "pages": 604,
+   "ayat": [
+    {
+     "surah": 112,
+     "ayah": 1,
+     "text": "قُلْ هُوَ ٱللَّهُ أَحَدٌ",
+     "words": [
+      "قُلْ",
+      "هُوَ",
+      "ٱللَّهُ",
+      "أَحَدٌ"
+     ],
+     "juz": 30,
+     "page": 604,
+     "hizb_quarter": 240,
+     "sajda": null,
+     "checksum": "5479eee85e42dd3315cb339a95115328f2617f0d23214c832cc38f519d6ccd35",
+     "basmala": true,
+     "audio": null
+    },
+    "… 14 more"
+   ],
+   "count": 15,
+   "surahs": [
+    {
+     "number": 112,
+     "name_ar": "الإخلاص",
+     "name_en": "Al-Ikhlaas",
+     "ayat": 4,
+     "revelation": "meccan",
+     "juz_from": 30,
+     "page_from": 604,
+     "revelation_order": 22
+    },
+    "… 2 more"
+   ],
+   "basmala": "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+   "reciter": null,
+   "attribution": "<attribution>",
+   "checksum": "d0c0d122fc45588cc58684191b510e917fd1ae5a"
+  }
+ },
+ {
+  "section": "2. The hub switch",
+  "body": {
+   "enabled": true,
+   "chosen": true,
+   "reminder_per_week": 7,
+   "reminder_kinds": [
+    "ayah"
+   ],
+   "notify": true,
+   "daily_goal_ayat": 2,
+   "features": {
+    "memorize": true,
+    "learn": true,
+    "reminders": true
+   }
+  }
+ },
+ {
+  "section": "3. Plans",
+  "body": {
+   "id": 5,
+   "scope": "surah",
+   "from_no": 112,
+   "to_no": 114,
+   "daily_goal": 2,
+   "state": "active",
+   "started_at": null,
+   "finished_at": null,
+   "ayat_total": 15,
+   "ayat_learned": 0,
+   "percent": 0.0,
+   "next": {
+    "surah": 112,
+    "ayah": 1
+   },
+   "days_left": 8,
+   "created_at": "2027-03-14T14:02:11"
+  }
+ },
+ {
+  "section": "4. Today",
+  "body": {
+   "date": "2027-03-14",
+   "new": [
+    {
+     "plan": {
+      "id": 5,
+      "scope": "surah",
+      "from_no": 112,
+      "to_no": 114,
+      "daily_goal": 2,
+      "state": "active",
+      "started_at": null,
+      "finished_at": null,
+      "ayat_total": 15,
+      "ayat_learned": 0,
+      "percent": 0.0,
+      "next": {
+       "surah": 112,
+       "ayah": 1
+      },
+      "days_left": 8,
+      "created_at": "2027-03-14T14:02:11"
+     },
+     "goal": 2,
+     "learned_today": 0,
+     "ayat": [
+      {
+       "surah": 112,
+       "ayah": 1,
+       "text": "قُلْ هُوَ ٱللَّهُ أَحَدٌ",
+       "words": [
+        "قُلْ",
+        "هُوَ",
+        "ٱللَّهُ",
+        "أَحَدٌ"
+       ],
+       "juz": 30,
+       "page": 604,
+       "hizb_quarter": 240,
+       "sajda": null,
+       "checksum": "5479eee85e42dd3315cb339a95115328f2617f0d23214c832cc38f519d6ccd35",
+       "basmala": true,
+       "audio": {
+        "url": "https://everyayah.com/data/Alafasy_64kbps/112001.mp3",
+        "start_ms": 0,
+        "end_ms": null,
+        "reciter": "alafasy"
+       }
+      },
+      {
+       "surah": 112,
+       "ayah": 2,
+       "text": "ٱللَّهُ ٱلصَّمَدُ",
+       "words": [
+        "ٱللَّهُ",
+        "ٱلصَّمَدُ"
+       ],
+       "juz": 30,
+       "page": 604,
+       "hizb_quarter": 240,
+       "sajda": null,
+       "checksum": "a30b680c0f56ff9a29c1384eac94f728f9cfd0e8f1d3798a2e4916d91e57f57e",
+       "basmala": false,
+       "audio": {
+        "url": "https://everyayah.com/data/Alafasy_64kbps/112002.mp3",
+        "start_ms": 0,
+        "end_ms": null,
+        "reciter": "alafasy"
+       }
+      }
+     ]
+    }
+   ],
+   "due": [],
+   "counts": {
+    "new": 2,
+    "due": 0,
+    "due_total": 0,
+    "learned_today": 0,
+    "goal": 2,
+    "cards": 0
+   },
+   "basmala": "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+   "attribution": "<attribution>"
+  }
+ },
+ {
+  "section": "4. Today",
+  "body": {
+   "created": 4,
+   "already": 0,
+   "cards": 4,
+   "plans": [
+    {
+     "id": 5,
+     "scope": "surah",
+     "from_no": 112,
+     "to_no": 114,
+     "daily_goal": 2,
+     "state": "active",
+     "started_at": "2027-03-14T14:02:13",
+     "finished_at": null,
+     "ayat_total": 15,
+     "ayat_learned": 4,
+     "percent": 26.7,
+     "next": {
+      "surah": 113,
+      "ayah": 1
+     },
+     "days_left": 6,
+     "created_at": "2027-03-14T14:02:11"
+    }
+   ]
+  }
+ },
+ {
+  "section": "4. Today",
+  "body": {
+   "surah": 112,
+   "ayah": 1,
+   "box": 1,
+   "due_at": null,
+   "untested": true,
+   "lapses": 0,
+   "reviews": 0,
+   "last_kind": null,
+   "last_at": null,
+   "learned_at": "2027-03-14T14:02:13"
+  }
+ },
+ {
+  "section": "5. Tests",
+  "body": {
+   "key": "missing_word:112:1",
+   "kind": "missing_word",
+   "surah": 112,
+   "ayah": 1,
+   "words": [
+    "قُلْ",
+    null,
+    "ٱللَّهُ",
+    "أَحَدٌ"
+   ],
+   "index": 1,
+   "options": [
+    "يَلِدْ",
+    "هُوَ",
+    "ٱلصَّمَدُ",
+    "كُفُوًا"
+   ],
+   "typed": true
+  }
+ },
+ {
+  "section": "5. Tests",
+  "body": {
+   "key": "next_ayah:112:1",
+   "kind": "next_ayah",
+   "surah": 112,
+   "ayah": 1,
+   "prompt": {
+    "surah": 112,
+    "ayah": 1,
+    "text": "قُلْ هُوَ ٱللَّهُ أَحَدٌ"
+   },
+   "options": [
+    "ٱللَّهُ ٱلصَّمَدُ",
+    "لَمْ يَلِدْ وَلَمْ يُولَدْ",
+    "وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ",
+    "تَبَّتْ يَدَآ أَبِى لَهَبٍ وَتَبَّ"
+   ]
+  }
+ },
+ {
+  "section": "5. Tests",
+  "body": {
+   "key": "order:112:1",
+   "kind": "order",
+   "surah": 112,
+   "ayah": 1,
+   "count": 4,
+   "options": [
+    "وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ",
+    "لَمْ يَلِدْ وَلَمْ يُولَدْ",
+    "ٱللَّهُ ٱلصَّمَدُ",
+    "قُلْ هُوَ ٱللَّهُ أَحَدٌ"
+   ]
+  }
+ },
+ {
+  "section": "5. Tests",
+  "body": {
+   "key": "which_surah:112:4",
+   "kind": "which_surah",
+   "text": "وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ",
+   "options": [
+    {
+     "number": 114,
+     "name_ar": "الناس",
+     "name_en": "An-Naas"
+    },
+    {
+     "number": 108,
+     "name_ar": "الكوثر",
+     "name_en": "Al-Kawthar"
+    },
+    {
+     "number": 112,
+     "name_ar": "الإخلاص",
+     "name_en": "Al-Ikhlaas"
+    },
+    {
+     "number": 113,
+     "name_ar": "الفلق",
+     "name_en": "Al-Falaq"
+    }
+   ]
+  }
+ },
+ {
+  "section": "5. Tests",
+  "body": {
+   "token": "eyJ1Ijo2LCJ0IjoxODA1MDMy…",
+   "questions": [
+    {
+     "key": "missing_word:112:4",
+     "kind": "missing_word",
+     "surah": 112,
+     "ayah": 4,
+     "words": [
+      "وَلَمْ",
+      null,
+      "لَّهُۥ",
+      "كُفُوًا",
+      "أَحَدٌۢ"
+     ],
+     "index": 1,
+     "options": [
+      "يَكُن",
+      "ٱلصَّمَدُ",
+      "يَلِدْ",
+      "لَمْ"
+     ],
+     "typed": true
+    },
+    "… 2 more"
+   ],
+   "count": 3,
+   "learned_only": true,
+   "expires_in_s": 10800,
+   "attribution": "<attribution>"
+  }
+ },
+ {
+  "section": "5. Tests",
+  "body": {
+   "token": "<token>",
+   "answers": [
+    {
+     "key": "missing_word:112:4",
+     "answer": 0
+    },
+    {
+     "key": "next_ayah:112:1",
+     "answer": 2
+    },
+    {
+     "key": "next_ayah:112:2",
+     "answer": 1
+    }
+   ]
+  }
+ },
+ {
+  "section": "5. Tests",
+  "body": {
+   "score": 2,
+   "total": 3,
+   "answered": 3,
+   "stars": 2,
+   "results": [
+    {
+     "key": "missing_word:112:4",
+     "kind": "missing_word",
+     "right": true,
+     "skipped": false,
+     "correct": {
+      "index": 0,
+      "word": "يَكُن"
+     },
+     "cards": [
+      {
+       "surah": 112,
+       "ayah": 4,
+       "box": 1,
+       "due_at": "2027-03-15T14:02:20",
+       "untested": false,
+       "lapses": 0,
+       "reviews": 1,
+       "last_kind": "missing_word",
+       "last_at": "2027-03-14T14:02:20",
+       "learned_at": "2027-03-14T14:02:13",
+       "moved": true
+      }
+     ]
+    },
+    {
+     "key": "next_ayah:112:1",
+     "kind": "next_ayah",
+     "right": true,
+     "skipped": false,
+     "correct": {
+      "index": 2,
+      "surah": 112,
+      "ayah": 2,
+      "text": "ٱللَّهُ ٱلصَّمَدُ"
+     },
+     "cards": [
+      {
+       "surah": 112,
+       "ayah": 2,
+       "box": 1,
+       "due_at": "2027-03-15T14:02:20",
+       "untested": false,
+       "lapses": 0,
+       "reviews": 1,
+       "last_kind": "next_ayah",
+       "last_at": "2027-03-14T14:02:20",
+       "learned_at": "2027-03-14T14:02:13",
+       "moved": true
+      }
+     ]
+    },
+    {
+     "key": "next_ayah:112:2",
+     "kind": "next_ayah",
+     "right": false,
+     "skipped": false,
+     "correct": {
+      "index": 0,
+      "surah": 112,
+      "ayah": 3,
+      "text": "لَمْ يَلِدْ وَلَمْ يُولَدْ"
+     },
+     "cards": [
+      {
+       "surah": 112,
+       "ayah": 3,
+       "box": 1,
+       "due_at": "2027-03-15T14:02:20",
+       "untested": false,
+       "lapses": 1,
+       "reviews": 1,
+       "last_kind": "next_ayah",
+       "last_at": "2027-03-14T14:02:20",
+       "learned_at": "2027-03-14T14:02:13",
+       "moved": true
+      }
+     ]
+    }
+   ],
+   "cards_moved": 3,
+   "attribution": "<attribution>"
+  }
+ },
+ {
+  "section": "6. Progress",
+  "body": {
+   "surahs": [
+    {
+     "surah": 112,
+     "memorized_ayahs": 4,
+     "total_ayahs": 4,
+     "percent": 100.0,
+     "log_ayahs": 0,
+     "card_ayahs": 4,
+     "due": 1,
+     "weak": 1
+    }
+   ],
+   "juz": [
+    {
+     "juz": 1,
+     "percent": 0.0,
+     "memorized_ayahs": 0,
+     "total_ayahs": 148
+    },
+    "… 29 more"
+   ],
+   "recent": [],
+   "recitation_days": 0,
+   "recitation_days_30d": 0,
+   "memorized_total": 4,
+   "total_ayahs": 6236,
+   "log_total": 0,
+   "cards": {
+    "total": 4,
+    "due": 1,
+    "weak": 1,
+    "by_box": {
+     "1": 4,
+     "2": 0,
+     "3": 0,
+     "4": 0,
+     "5": 0
+    }
+   },
+   "plans": [
+    {
+     "id": 5,
+     "scope": "surah",
+     "from_no": 112,
+     "to_no": 114,
+     "daily_goal": 2,
+     "state": "active",
+     "started_at": "2027-03-14T14:02:13",
+     "finished_at": null,
+     "ayat_total": 15,
+     "ayat_learned": 4,
+     "percent": 26.7,
+     "next": {
+      "surah": 113,
+      "ayah": 1
+     },
+     "days_left": 6,
+     "created_at": "2027-03-14T14:02:11"
+    }
+   ]
+  }
+ }
+]

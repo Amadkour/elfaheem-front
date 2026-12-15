@@ -37,6 +37,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:flutter_education_app/design/app_hero.dart' show AppHeroOverlap;
+import 'package:flutter_education_app/design/app_kit.dart' show AppCard;
+import 'package:flutter_education_app/design/app_search_field.dart' show AppSearchField;
 import 'package:package_info_plus/package_info_plus.dart' show PackageInfo;
 
 import '../config/app_config.dart';
@@ -47,8 +50,12 @@ import '../utils/widget/parent_component.dart';
 import 'app_async.dart';
 import 'app_blocks.dart';
 import 'app_gradients.dart' show AppGradientIcon;
+import 'kit_line_icons.dart';
 import 'app_responsive.dart';
 import 'app_tokens.dart';
+import 'app_settings_drill.dart';
+import 'app_more_grid.dart' show AppMoreBox, moreTilesOn;
+import 'app_names.dart';
 
 /// A row the settings search can read.
 abstract class AppSettingsSearchable {
@@ -182,6 +189,9 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
   /// Where a row's text starts (the group's dividers line up with it).
   static const double textStart = AppSpace.md + well + AppSpace.sm;
 
+  /// Help rows draw the design's question mark, not the shell's shield for a support agent.
+  String? _glyph() => icon == Icons.support_agent_rounded ? 'help' : kitLineGlyphForIcon(icon);
+
   @override
   String get searchText => '$label ${subtitle ?? ''} ${keywords ?? ''}';
 
@@ -206,15 +216,19 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
             Container(
               width: well,
               height: well,
+              alignment: Alignment.center, // loose: a line glyph keeps its own size
               decoration: BoxDecoration(
                 color: col.withValues(alpha: c.isDark ? 0.18 : 0.10),
                 borderRadius: AppRadius.chipAll,
               ),
               // the glyph darkened (lifted in dark mode) until it reads on the card; a brand row (no colour of its
               // own) wears the gradient glyph on its well (D-650 r3)
-              child: own == null && section == null
-                  ? AppGradientIcon(icon, size: AppIconSize.md, on: [Color.alphaBlend(col.withValues(alpha: c.isDark ? 0.18 : 0.10), c.cardBg)])
-                  : Icon(icon, size: AppIconSize.md, color: c.blockAccentInk(col, c.cardBg)),
+              // the design's line glyph where it has one (Stu2Profile `.pf-it`), else the Material icon
+              child: _glyph() != null
+                  ? KitLineIcon(_glyph()!, size: AppIconSize.md, color: c.blockAccentInk(col, c.cardBg))
+                  : own == null && section == null
+                      ? AppGradientIcon(icon, size: AppIconSize.md, on: [Color.alphaBlend(col.withValues(alpha: c.isDark ? 0.18 : 0.10), c.cardBg)])
+                      : Icon(icon, size: AppIconSize.md, color: c.blockAccentInk(col, c.cardBg)),
             ),
             const SizedBox(width: AppSpace.sm),
             Expanded(
@@ -253,10 +267,10 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
                 offset: Offset(hovered ? 0.12 : 0, 0), // Flutter mirrors the icon, the slide follows the direction
                 duration: AppMotion.of(context).fast,
                 curve: AppMotion.curve,
-                child: Icon(
-                  Icons.chevron_right_rounded, // matchTextDirection: Flutter mirrors it in RTL
-                  color: hovered ? c.textMedium : c.textLight,
-                  size: AppIconSize.lg,
+                // a thin chevron toward the reading end, drawn like the design's (mirrored in RTL)
+                child: Transform.flip(
+                  flipX: Directionality.of(context) == TextDirection.rtl,
+                  child: KitLineIcon('chevron', size: AppIconSize.md, color: hovered ? c.textMedium : c.textLight, stroke: 2),
                 ),
               ),
             ],
@@ -336,7 +350,28 @@ class AppSettingsGroup extends StatelessWidget {
     this.danger = false,
     this.spaceAbove = true,
     this.accent,
+    this.id,
+    this.featureKey,
+    this.section = 0,
+    this.badge = 0,
+    this.childrenBuilder,
   });
+
+  /// Rebuilds the rows on the category page with that page's own context (a row that shows a live value, such as a
+  /// switch, reads its provider there instead of freezing the value it had when the page was opened).
+  final List<Widget> Function(BuildContext context)? childrenBuilder;
+
+  /// The category id of a drill-down More page (route `/more/<id>`, key `more.cat.<id>`); null = never listed as one.
+  final String? id;
+
+  /// A group switch (`profile.settings`, …): the category disappears with it.
+  final String? featureKey;
+
+  /// Which card of the category list the row sits in.
+  final int section;
+
+  /// A count pill on the category row.
+  final int badge;
 
   final String title;
   final String? subtitle;
@@ -353,14 +388,19 @@ class AppSettingsGroup extends StatelessWidget {
   /// without a colour of their own wear it. Null: the editorial heading above a plain card.
   final Color? accent;
 
-  AppSettingsGroup copyWith({List<Widget>? children}) => AppSettingsGroup(
+  AppSettingsGroup copyWith({List<Widget>? children, String? id, int? section, int? badge, String? subtitle}) => AppSettingsGroup(
       key: key,
       title: title,
-      subtitle: subtitle,
+      subtitle: subtitle ?? this.subtitle,
       icon: icon,
       danger: danger,
       spaceAbove: spaceAbove,
       accent: accent,
+      id: id ?? this.id,
+      featureKey: featureKey,
+      section: section ?? this.section,
+      badge: badge ?? this.badge,
+      childrenBuilder: childrenBuilder,
       children: children ?? this.children);
 
   @override
@@ -531,7 +571,7 @@ class AppSettingsHeader extends StatelessWidget {
             : ColoredBox(
                 color: b.surface,
                 child: Center(
-                  child: Text(name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
+                  child: Text(name.isNotEmpty ? name.withoutTitle.characters.first.toUpperCase() : '?',
                       style: AppType.display(context).copyWith(color: b.accentInk(c.primary))),
                 ),
               ),
@@ -618,13 +658,34 @@ class AppSettingsPage extends StatefulWidget {
     this.gutter,
     this.columns = false,
     this.bleedHeader,
+    this.searchOnHero = false,
+    this.drill = false,
+    this.leadBoxes = const [],
+    this.exitBox,
   });
+
+  /// Drill-down mode: the body is a list of category rows (groups with an [AppSettingsGroup.id]); each opens its rows
+  /// on its own page. While `moreTilesOn` (D-2326) the list is ONE grid of boxes: [leadBoxes], the categories,
+  /// [exitBox] last. A search shows today's flat rows. Danger groups stay inline after the list (not while the grid
+  /// has an [exitBox]). Fewer than three categories stay flat.
+  final bool drill;
+
+  /// D-2326, drill mode while `moreTilesOn`: the role's shortcut boxes ahead of the category boxes.
+  final List<AppMoreBox> leadBoxes;
+
+  /// D-2326, drill mode while `moreTilesOn`: the last box (Sign out). Given, the danger groups are not drawn inline
+  /// (the caller has moved their rows into a category).
+  final AppMoreBox? exitBox;
 
   final Widget? header;
 
   /// A header drawn edge to edge over the page (the More page's hero), above [header] and outside the gutter and
   /// the content width; it runs under the status bar, so it pads for it itself. Null = none (the default).
   final Widget? bleedHeader;
+
+  /// The search is a card riding over the [bleedHeader]'s foot (an [AppHero] with its overlap); the hero then stays
+  /// while searching.
+  final bool searchOnHero;
   final List<AppSettingsGroup> groups;
   final Widget? footer;
 
@@ -657,6 +718,8 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     super.dispose();
   }
 
+  bool get _drilling => widget.drill && widget.groups.where((g) => !g.danger && g.id != null).length >= 3;
+
   int get _tileCount => widget.groups.fold(0, (n, g) => n + g.children.length);
 
   /// Groups that match [q] (every group when the query is empty).
@@ -688,14 +751,15 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
           final groups = _filtered(searchable ? q.text : '');
           final searching = searchable && q.text.trim().isNotEmpty;
           return LayoutBuilder(builder: (context, box) {
-          final two = widget.columns && box.maxWidth >= AppSettingsPage.twoColumnMin && groups.length > 1;
+          final drill = !searching && _drilling;
+          final two = !drill && widget.columns && box.maxWidth >= AppSettingsPage.twoColumnMin && groups.length > 1;
           final content = ContentBox(
               width: two ? AppWidth.content : null,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const SizedBox(height: AppSpace.lg),
-                if (widget.header != null && !searching) Padding(padding: side, child: widget.header),
-                if (searchable) ...[
-                  if (widget.header != null && !searching) const SizedBox(height: AppSpace.lg),
+                SizedBox(height: searchable && widget.searchOnHero && bleed != null ? 0 : AppSpace.lg),
+                if (bleed == null && widget.header != null && !searching) Padding(padding: side, child: widget.header),
+                if (searchable && !(widget.searchOnHero && bleed != null)) ...[
+                  if (bleed == null && widget.header != null && !searching) const SizedBox(height: AppSpace.lg),
                   Padding(
                     padding: side,
                     child: TextField(
@@ -716,6 +780,11 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                     ),
                   ),
                 ],
+                // under a hero the search comes first (the More pages' order)
+                if (bleed != null && widget.header != null && !searching) ...[
+                  if (searchable && !widget.searchOnHero) const SizedBox(height: AppSpace.md),
+                  Padding(padding: side, child: widget.header),
+                ],
                 if (groups.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
@@ -726,7 +795,22 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                     ]),
                   ),
                 // every group brings its own 32 above its heading (the editorial rhythm): nothing between them
-                if (two)
+                if (drill && (searchable || widget.header != null)) SizedBox(height: widget.searchOnHero ? AppSpace.md : AppSpace.lg),
+                if (drill)
+                  Padding(
+                    padding: side,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      AppSettingsCategoryList(
+                        groups: [for (final g in groups) if (!g.danger && g.id != null) g],
+                        onOpen: (g) => openSettingsCategory(context, g),
+                        lead: widget.leadBoxes,
+                        exit: widget.exitBox,
+                      ),
+                      for (final g in groups)
+                        if (g.danger ? !(moreTilesOn && widget.exitBox != null) : g.id == null) g,
+                    ]),
+                  )
+                else if (two)
                   Padding(
                     padding: side,
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -747,7 +831,22 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
             );
           return SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-            child: bleed == null || searching
+            child: bleed != null && searchable && widget.searchOnHero
+                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    AppHeroOverlap(
+                      hero: bleed,
+                      body: ContentBox(
+                        child: Padding(
+                          padding: side,
+                          child: AppCard(
+                            child: AppSearchField(controller: _query, hint: widget.searchHint ?? 'settings_search'.tr, onChanged: (_) {}),
+                          ),
+                        ),
+                      ),
+                    ),
+                    content,
+                  ])
+                : bleed == null || searching
                 ? content
                 : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [bleed, content]),
           );

@@ -139,8 +139,14 @@ void main() {
     await settle(tester);
   }
 
-  /// Adds a text element through the Elements tab (open by default on a computer).
+  Future<void> openTool(WidgetTester tester, String tool) async {
+    await tester.tap(find.byKey(ValueKey('cert-rail-$tool')));
+    await settle(tester, 300);
+  }
+
+  /// Adds a text element through the Text tab.
   Future<void> addText(WidgetTester tester) async {
+    await openTool(tester, 'elements');
     await tester.tap(find.byKey(const ValueKey('cert-add-Text')));
     await settle(tester, 300);
   }
@@ -312,6 +318,8 @@ void main() {
 
   testWidgets('the watermark text is a locked, faint, tilted element at the back of the page', (tester) async {
     await open(tester);
+    await openTool(tester, 'elements');
+    await tester.ensureVisible(find.byKey(const ValueKey('cert-add-Watermark text')));
     await tester.tap(find.byKey(const ValueKey('cert-add-Watermark text')));
     await settle(tester, 300);
     await save(tester);
@@ -467,6 +475,7 @@ void main() {
     await tester.tap(find.text('sig1'));
     await settle(tester, 300);
     await tester.ensureVisible(find.byKey(const ValueKey('cert-sig-clean')));
+    await tester.pump(); // the properties scroll under the open tool
     await tester.tap(find.byKey(const ValueKey('cert-sig-clean')));
     await settle(tester, 400);
     expect(find.textContaining('keeps only the cleaned image'), findsOneWidget);

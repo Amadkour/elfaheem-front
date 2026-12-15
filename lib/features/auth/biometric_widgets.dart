@@ -4,7 +4,7 @@
 // the flow helpers takes plain values, so the layout harness and the visual renders can pump it:
 //   BiometricGlyph          the hero-gradient disc with the fingerprint / face mark (the offer, the login button)
 //   AuthAccountAvatar       the remembered account's photo (or initials) in a hero-gradient ring
-//   BiometricQuickSignIn    the login card's top for a remembered account: who · "Not you?" · the big button
+//   BiometricQuickSignIn    the login card for a remembered account: who · the round button · password · "not you?"
 //   BiometricOfferSheetBody "Sign in with your fingerprint next time?" after a password sign-in
 //   maybeOfferBiometric     shows the offer once per account and phone, then enrolls (biometric.dart)
 //   biometricOutcomeNotice  the toast for a sign-in / enrolment that did not go through
@@ -16,11 +16,13 @@ import 'package:flutter/services.dart';
 
 import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
+import '../../design/app_area.dart' show AppAreaScope;
 import '../../design/app_charts.dart' show appInk;
 import '../../design/app_kit.dart' show showAppSheet;
 import '../../design/app_notice.dart';
 import '../../utils/widget/app_network_image.dart';
 import 'auth_provider.dart';
+import 'auth_shell.dart' show authGap, authSubtitle, authTitle;
 import '../../design/app_tokens.dart';
 import 'auth_widgets.dart';
 import 'biometric.dart';
@@ -140,40 +142,29 @@ class AuthAccountAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final url = imageUrl;
-    final inner = size - 6;
-    return Container(
-      width: size,
-      height: size,
-      padding: const EdgeInsets.all(2),
-      // a warm ink hairline ring (the photo is the subject, not a brand colour)
-      decoration: BoxDecoration(shape: BoxShape.circle, color: Color.lerp(c.divider, c.textDark, 0.35)),
-      child: Container(
-        padding: const EdgeInsets.all(1),
-        decoration: BoxDecoration(shape: BoxShape.circle, color: c.cardBg),
-        child: ClipOval(
-          child: SizedBox(
-            width: inner,
-            height: inner,
-            child: url != null && url.isNotEmpty
-                ? AppNetworkImage(url: url, width: inner, height: inner, fit: BoxFit.cover)
-                : ColoredBox(
-                    color: c.blockPeach,
-                    child: Center(
-                      child: Text(
-                        initials,
-                        style: authText(inner * 0.36, w: FontWeight.w600, c: c.textDark, h: 1),
-                      ),
-                    ),
+    return ClipOval(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: url != null && url.isNotEmpty
+            ? AppNetworkImage(url: url, width: size, height: size, fit: BoxFit.cover)
+            // no photo: the first letter on the warm fill (`.a1-av`)
+            : DecoratedBox(
+                decoration: BoxDecoration(gradient: c.kit.hotButton),
+                child: Center(
+                  child: Text(
+                    initials.isEmpty ? '' : initials.characters.first,
+                    style: authText(size * 0.4, w: FontWeight.w700, c: c.kit.hotFg, h: 1),
                   ),
-          ),
-        ),
+                ),
+              ),
       ),
     );
   }
 }
 
-/// The login card's top for a remembered account: avatar · name · identifier · "Not you?", then the large
-/// fingerprint / Face ID button and "or use your password" above the form.
+/// The whole sign-in for a remembered account (Stu1Auth login `state=bio`), centred: the avatar, "welcome back, name",
+/// the round fingerprint / Face ID button in its halo, "use your password" (which opens the form) and "not you?".
 class BiometricQuickSignIn extends StatelessWidget {
   const BiometricQuickSignIn({
     super.key,
@@ -185,6 +176,7 @@ class BiometricQuickSignIn extends StatelessWidget {
     this.imageUrl,
     this.busy = false,
     this.onForget,
+    this.onPassword,
   });
 
   final String name;
@@ -195,70 +187,46 @@ class BiometricQuickSignIn extends StatelessWidget {
   final bool busy;
   final VoidCallback onSignIn;
   final VoidCallback? onForget;
+  final VoidCallback? onPassword;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final link = appInk(context, c.primary);
+    final first = name.trim().split(' ').first;
+    final gap = SizedBox(height: authGap(context));
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            AuthAccountAvatar(initials: initials, imageUrl: imageUrl),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.section(context),
-                  ),
-                  if (identifier != null && identifier!.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      identifier!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: TextDirection.ltr,
-                      textAlign: AppConfig.lang == 'ar' ? TextAlign.right : TextAlign.left,
-                      style: AppType.meta(context).copyWith(height: 1.3),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (onForget != null) ...[
-              const SizedBox(width: AppSpace.xs),
-              TextButton(
-                onPressed: onForget,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(AppTouch.min, AppTouch.min),
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-                  foregroundColor: link,
-                ),
-                child: Text('bio_not_you'.tr, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: link)),
-              ),
-            ],
-          ],
+        AuthAccountAvatar(initials: initials, imageUrl: imageUrl, size: AppDashSize.avatar),
+        gap,
+        Semantics(
+          header: true,
+          child: Text('bio_welcome_name'.tr.replaceAll('{name}', first), textAlign: TextAlign.center, style: authTitle(context)),
         ),
-        const SizedBox(height: AppSpace.md),
+        const SizedBox(height: AppSpace.xxs),
+        Text(biometricHint(kind), textAlign: TextAlign.center, style: authSubtitle(context)),
+        if (identifier != null && identifier!.isNotEmpty)
+          Text(
+            identifier!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textDirection: TextDirection.ltr,
+            style: AppType.meta(context).copyWith(color: c.textMedium),
+          ),
+        const SizedBox(height: AppSpace.lg),
         BiometricSignInButton(kind: kind, busy: busy, onTap: onSignIn),
         const SizedBox(height: AppSpace.lg),
-        AuthOrDivider(label: 'bio_or_password'.tr),
-        const SizedBox(height: AppSpace.md),
+        if (onPassword != null) AuthGhostButton(key: const ValueKey('bio.password'), label: 'su_bio_password'.tr, onPressed: onPassword),
+        if (onForget != null) ...[
+          const SizedBox(height: AppSpace.xxs),
+          AuthLinks(links: [AuthLink(label: 'su_bio_other'.tr, onTap: onForget)]),
+        ],
       ],
     );
   }
 }
 
-/// The large quick sign-in: paper on a warm ink hairline (the kit's secondary), the glyph on its solid emerald disc,
-/// "Sign in with fingerprint" in ink, an arrow (a spinner while busy). 64 dp tall; a press sinks it.
+/// The round quick sign-in: the mark on the area's gradient, 104 across, in a halo of its tint (a spinner while busy).
 class BiometricSignInButton extends StatefulWidget {
   const BiometricSignInButton({super.key, required this.kind, required this.onTap, this.busy = false});
 
@@ -271,65 +239,55 @@ class BiometricSignInButton extends StatefulWidget {
 }
 
 class _BiometricSignInButtonState extends State<BiometricSignInButton> {
+  static const double _size = 104;
+
   bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final ink = c.textDark;
+    final area = AppAreaScope.of(context);
     final label = biometricActionLabel(widget.kind);
-    final r = AppRadius.cardAll;
     return Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
-      child: AnimatedScale(
-        scale: _pressed ? 0.97 : 1,
-        duration: AppMotion.of(context).fast,
-        curve: AppMotion.curve,
-        child: Material(
-          color: _pressed ? Color.lerp(c.cardBg, c.textDark, 0.05) : c.cardBg,
-          shape: RoundedRectangleBorder(
-            borderRadius: r,
-            side: BorderSide(color: Color.lerp(c.divider, c.textDark, 0.35)!, width: AppBorder.hairline),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: widget.busy
-                ? null
-                : () {
-                    HapticFeedback.lightImpact();
-                    widget.onTap();
-                  },
-            onHighlightChanged: (v) => setState(() => _pressed = v),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppTouch.primary + AppSpace.xs),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs + 2, AppSpace.xs + 2, AppSpace.md, AppSpace.xs + 2),
-                child: Row(
-                  children: [
-                    BiometricGlyph(kind: widget.kind, size: AppTouch.min - AppSpace.xxs, halo: false),
-                    const SizedBox(width: AppSpace.sm),
-                    Expanded(
-                      child: Text(
-                        label,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.bodyStrong(context).copyWith(fontSize: 15, height: 1.3),
-                      ),
+      child: Tooltip(
+        message: label,
+        child: AnimatedScale(
+          scale: _pressed ? 0.97 : 1,
+          duration: AppMotion.of(context).fast,
+          curve: AppMotion.curve,
+          child: Container(
+            padding: const EdgeInsets.all(AppSpace.xs + AppSpace.hair),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: area.tint),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Ink(
+                width: _size,
+                height: _size,
+                decoration: BoxDecoration(shape: BoxShape.circle, gradient: area.button),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: widget.busy
+                      ? null
+                      : () {
+                          HapticFeedback.lightImpact();
+                          widget.onTap();
+                        },
+                  onHighlightChanged: (v) => setState(() => _pressed = v),
+                  child: Center(
+                    child: AnimatedSwitcher(
+                      duration: AppMotion.of(context).fast,
+                      child: widget.busy
+                          ? SizedBox(
+                              key: const ValueKey('busy'),
+                              width: AppIconSize.xl,
+                              height: AppIconSize.xl,
+                              child: CircularProgressIndicator(strokeWidth: 2.6, color: area.btnFg),
+                            )
+                          : Icon(biometricIcon(widget.kind), key: const ValueKey('go'), size: AppTouch.min, color: area.btnFg),
                     ),
-                    const SizedBox(width: AppSpace.xs),
-                    SizedBox(
-                      width: AppIconSize.md,
-                      height: AppIconSize.md,
-                      child: AnimatedSwitcher(
-                        duration: AppMotion.of(context).fast,
-                        child: widget.busy
-                            ? CircularProgressIndicator(key: const ValueKey('busy'), strokeWidth: 2.2, color: appInk(context, c.primary))
-                            : Icon(Icons.arrow_forward_rounded, key: const ValueKey('go'), size: AppIconSize.md, color: ink),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -339,6 +297,13 @@ class _BiometricSignInButtonState extends State<BiometricSignInButton> {
     );
   }
 }
+
+/// "Touch the fingerprint to sign in", in the words of the phone's own sensor.
+String biometricHint(BiometricKind k) => switch (k) {
+      BiometricKind.face => 'su_bio_hint_face'.tr,
+      BiometricKind.fingerprint || BiometricKind.touchId => 'su_bio_hint_finger'.tr,
+      _ => 'su_bio_hint_any'.tr,
+    };
 
 /// "Sign in with your fingerprint next time?" — the glyph in its halo, the promise, two reassurances, Turn on /
 /// Not now.

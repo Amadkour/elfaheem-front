@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_teacher_sessions.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/courses/student/details/components/about.dart' show CourseAboutView;
 import 'package:flutter_education_app/features/courses/student/details/components/course_detail_parts.dart';
@@ -252,7 +253,7 @@ Widget _teacherSessions(BuildContext context) {
   return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      TeacherSessionsHeader(count: rows.length, onAdd: () {}),
+      CtSessionsCard(count: rows.length, onAdd: () {}, onMerge: () {}, onShared: () {}, child: const SizedBox.shrink()),
       CourseSessionsSurface(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -676,7 +677,6 @@ Widget _teacherEmpty() => Builder(
         icon: Icons.play_lesson_rounded,
         builder: (_) => Column(
           children: [
-            TeacherSessionsHeader(count: 0, onAdd: () {}),
             Padding(padding: const EdgeInsets.all(kCourseGutter), child: TeacherSessionsEmpty(onAdd: () {})),
           ],
         ),

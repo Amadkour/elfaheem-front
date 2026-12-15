@@ -68,7 +68,7 @@ void main() {
       ChatPersonTile(row: row('request'), onTap: () => taps++),
       ChatPersonTile(row: row('unavailable', reason: 'ع', reasonEn: 'Limit reached today'), onTap: () => taps++),
     ]), scale: 1));
-    expect(find.text('chat_nm_reach_direct'), findsOneWidget);
+    expect(find.text('chat_nm_write'), findsOneWidget);
     expect(find.text('chat_nm_reach_request'), findsOneWidget);
     expect(find.text('Limit reached today'), findsOneWidget);
     await tester.tap(find.text('Limit reached today'));

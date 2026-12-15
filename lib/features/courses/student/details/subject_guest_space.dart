@@ -21,7 +21,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/app_config.dart' show Trans;
+
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -61,7 +62,12 @@ class SubjectGuestSpace extends StatefulWidget {
     this.menu = const [],
     this.onBack,
     this.onRefresh,
+    this.bookHover = false,
   });
+
+  /// A resting mouse opens the book and leaving it closes it (CP1: a visitor, a supervisor, an admin); the
+  /// student who has not subscribed keeps the tap only.
+  final bool bookHover;
 
   final String title;
   final String? subject, grade;
@@ -148,14 +154,17 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
               ),
             ),
           );
-          Widget view = CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-            slivers: [
-              SliverToBoxAdapter(child: AppHeroOverlap(hero: _hero(context, phone: phone, width: width), body: body)),
-              const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
-            ],
+          final view = SubjectPageFrame(
+            bar: SubjectTopBar(title: w.title, state: 'sb_subj_browsing'.tr, onBack: w.onBack, menu: w.menu, phone: phone),
+            hero: phone ? _phoneHero(context, width - 2 * gutter) : _wideHero(context),
+            body: body,
+            phone: phone,
+            // `.pf-hero` 22 + `.pf-top` 22 - the stage's 10 (wide); 14 + 6 (phone)
+            heroTop: phone ? AppSpace.ml : AppSpace.xl + AppSpace.hair,
+            // `.pf-hero` padding-bottom 118 (wide) / 92 (phone) less the overlap, less the hint's touch room
+            heroFoot: phone ? AppSpace.sm : AppSpace.md,
+            onRefresh: w.onRefresh,
           );
-          if (w.onRefresh != null) view = AppRefresh(onRefresh: w.onRefresh!, child: view);
           final buy = phone && w.primaryLabel != null && w.onPrimary != null;
           if (!buy) return view;
           return Column(children: [Expanded(child: view), _footer(context)]);
@@ -164,82 +173,48 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
 
   // ── hero ───────────────────────────────────────────────────────────────────
 
-  Widget _hero(BuildContext context, {required bool phone, required double width}) {
-    final c = context.colors;
-    final menu = [
-      for (final a in w.menu)
-        if (a.featureKey == null || !AppConfig.disableList.contains(a.featureKey)) a,
-    ];
-    final bar = Row(children: [
-      if (w.onBack != null) AppBackButton(onPressed: w.onBack, onHero: true),
-      const Spacer(),
-      if (menu.isNotEmpty)
-        PopupMenuButton<int>(
-          tooltip: 'sb_subj_menu'.tr,
-          icon: Icon(Icons.more_vert_rounded, color: c.onHero),
-          onSelected: (i) => menu[i].onTap(),
-          itemBuilder: (_) => [
-            for (final (i, a) in menu.indexed)
-              PopupMenuItem<int>(
-                value: i,
-                child: Row(children: [
-                  Icon(a.icon, size: AppIconSize.md, color: a.color ?? c.textMedium),
-                  const SizedBox(width: AppSpace.sm),
-                  Flexible(child: Text(a.tooltip, style: AppType.row(context))),
-                ]),
-              ),
-          ],
+  /// From [Breakpoints.mobile]: the stage at the start with the book leaning back in it, the text beside it.
+  Widget _wideHero(BuildContext context) => SubjectWideHero(
+        stage: (closed) => Padding(
+          // the book sits in the middle of the 470 high stage: 35 above it at the reference
+          padding: EdgeInsets.only(top: (AppSpace.xl + AppSpace.hair + 1) * closed.width / kSubjectBookWide.width),
+          child: SubjectBookStage(
+            open: _open,
+            onToggle: _tapBook,
+            auto: w.bookHover,
+            followScroll: false,
+            closed: closed,
+            book: (face, size) => _book(face: face, size: size),
+          ),
         ),
-    ]);
-    // the closed book is half the page wide (at most AppHeroMetrics.bookMaxWide); it opens in place, its two
-    // pages sharing the row (phone) or the room beside the text (wide)
-    final inner = math.min(width - 2 * (phone ? AppSpace.md : AppSpace.lg), AppWidth.content.max);
-    // the closed book is at most half the row, so the open spread (two pages) fits it
-    final closed = subjectBookSize(math.min(subjectBookClosed(width).width, inner / 2));
-    final bookBlock = SubjectBookStage(
-      open: _open,
-      onToggle: _tapBook,
-      closed: closed,
-      book: (face, size) => _book(face: face, size: size),
-    );
-    final info = _info(context, phone: phone);
-    final content = phone
-        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            // the reference: the book centred over the text (it opens in place, its two pages sharing the row)
-            Center(child: bookBlock),
-            const SizedBox(height: AppSpace.md),
-            info,
-          ])
-        : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            // the text block sits in the middle of its side (the reference)
-            Expanded(child: Center(child: info)),
-            const SizedBox(width: AppSpace.xxl),
-            Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.md), child: bookBlock),
-          ]);
-    // D-1900: the field with the carved S bottom, like AppHero
-    return AppCarvedHead(wide: !phone, child: AppHeroSurface(
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            phone ? AppSpace.md : AppSpace.lg,
-            AppSpace.xs,
-            phone ? AppSpace.md : AppSpace.lg,
-            (phone ? AppHeroMetrics.overlapStudentPhone : AppHeroMetrics.overlapWide) + AppSpace.md + AppCarvedHead.roomOf(context, wide: !phone),
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: AppWidth.content.max),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [bar, content]),
-            ),
-          ),
+        info: _info(context, phone: false),
+      );
+
+  /// A phone: the book (160 × 220, `.pf-book` at 760 px) centred over the text; it opens in place, its spread
+  /// sharing the row.
+  Widget _phoneHero(BuildContext context, double inner) {
+    final closed = subjectBookSize(math.min(kSubjectBookSheet.width, inner / 2));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // `.pf-stage` 292 high with the 220 book in its middle
+      SizedBox(height: (AppSpace.xl + AppSpace.xxs) * closed.width / kSubjectBookSheet.width),
+      Center(
+        child: SubjectBookStage(
+          open: _open,
+          onToggle: _tapBook,
+          auto: w.bookHover,
+          followScroll: false,
+          closed: closed,
+          book: (face, size) => _book(face: face, size: size),
         ),
       ),
-    ));
+      const SizedBox(height: AppSpace.sm),
+      _info(context, phone: true),
+    ]);
   }
 
   Widget _info(BuildContext context, {required bool phone}) {
     final c = context.colors;
+    final gap = phone ? AppSpace.sm : AppSpace.sm + AppSpace.hair;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -248,35 +223,54 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
           if (w.grade != null && w.grade!.isNotEmpty) SubjectHeroPill(label: w.grade!),
           if (w.kindLabel != null) SubjectHeroPill(label: w.kindLabel!),
         ]),
-        const SizedBox(height: AppSpace.sm),
+        SizedBox(height: gap),
         Semantics(
           header: true,
-          child: Text(w.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: (phone ? AppType.headline(context) : AppType.display(context)).copyWith(color: c.onHero)),
+          child: Text(
+            w.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            // `.pf-h1` 40 (27 on a phone)
+            style: (phone
+                    ? AppType.heading(context, optical: 27, sans: 24, height: 1.4)
+                    : AppType.heading(context, optical: 40, sans: 36, height: 1.4))
+                .copyWith(color: c.onHero, fontWeight: FontWeight.w700),
+          ),
         ),
-        const SizedBox(height: AppSpace.sm),
+        SizedBox(height: gap),
         InkWell(
           onTap: w.onTeacher,
           borderRadius: BorderRadius.circular(AppRadius.pill),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            SubjectAvatar(name: w.teacher, imageUrl: w.teacherImageUrl, ring: c.heroGlassBorder,
-                size: phone ? AppDashSize.avatarSm - AppSpace.xxs : AppDashSize.ringSm),
+            SubjectAvatar(
+              name: w.teacher,
+              imageUrl: w.teacherImageUrl,
+              ring: c.heroGlassBorder,
+              gap: false,
+              size: AppSpace.xxl - AppSpace.hair,
+            ),
             const SizedBox(width: AppSpace.sm),
             Flexible(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text('bk_teacher_label'.tr, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+                Text('bk_teacher_label'.tr,
+                    style: AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .78), fontSize: 12.5)),
                 Text(w.teacher, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
+                    style: AppType.bodyStrong(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
               ]),
             ),
           ]),
         ),
         if (w.lessonsCount > 0 || w.rating != null) ...[
-          const SizedBox(height: AppSpace.md),
+          SizedBox(height: gap),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            if (w.lessonsCount > 0) SubjectHeroPill(label: sbLessons(w.lessonsCount), icon: Icons.menu_book_outlined),
+            if (w.lessonsCount > 0)
+              SubjectHeroPill(label: sbLessons(w.lessonsCount), icon: Icons.menu_book_outlined, chip: true),
             if (w.rating != null)
-              SubjectHeroPill(label: sbFill('sb_subj_rating', {'n': appDigits(w.rating!)}), icon: Icons.star_rounded),
+              SubjectHeroPill(
+                label: sbFill('sb_subj_rating', {'n': appDigits(w.rating!)}),
+                icon: Icons.star_rounded,
+                chip: true,
+              ),
           ]),
         ],
       ],
@@ -306,7 +300,10 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
     final buy = !phone && w.primaryLabel != null && w.onPrimary != null
         ? AppButton.hot(label: w.primaryLabel!, trailingIcon: Icons.arrow_forward_rounded, size: AppButtonSize.lg, onPressed: w.onPrimary)
         : null;
-    if (price == null && preview == null && buy == null && w.notes.isEmpty) return const SizedBox.shrink();
+    if (price == null && preview == null && buy == null) {
+      // only notes (the transfer-status banner, which draws nothing most of the time): never an empty white card
+      return w.notes.isEmpty ? const SizedBox.shrink() : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: w.notes);
+    }
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (phone) ...[

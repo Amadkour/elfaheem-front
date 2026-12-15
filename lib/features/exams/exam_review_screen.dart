@@ -6,13 +6,14 @@
 // one is shown next to its crop.
 import 'dart:typed_data';
 
+import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show openProctorReport;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace;
 import 'package:flutter_education_app/utils/page_return.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -37,8 +38,9 @@ import 'package:flutter_education_app/features/exams/paper/review/omr_review.dar
 import 'package:flutter_education_app/features/exams/paper/scan/omr_audience_picker.dart' show kOmrAudiencePage;
 import 'package:flutter_education_app/features/exams/paper/scan/omr_routes.dart' show OmrRoutes, openOmrReview;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import 'hub/tea_sections.dart';
 
-String _pts(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(v * 2 == (v * 2).roundToDouble() ? 1 : 2);
+String _pts(double v) => appNumber(v, decimals: v == v.roundToDouble() ? 0 : (v * 2 == (v * 2).roundToDouble() ? 1 : 2));
 
 /// Confidence as a coloured pill.
 class ConfidencePill extends StatelessWidget {
@@ -53,7 +55,7 @@ class ConfidencePill extends StatelessWidget {
     final band = confidenceBand(confidence, threshold: threshold, abstain: abstain);
     final color = switch (band) { 'high' => c.success, 'medium' => c.warning, 'low' => c.danger, _ => c.textLight };
     final label = confidence == null ? t('بلا اقتراح', 'No proposal') : t('ثقة ${(confidence! * 100).round()}%', 'Confidence ${(confidence! * 100).round()}%');
-    return AppBadgePill(abstain ? t('$label · غير متأكد', '$label · unsure') : label, color: color, icon: Icons.insights_rounded);
+    return TeaBadge(abstain ? t('$label · غير متأكد', '$label · unsure') : label, color: color, icon: Icons.insights_rounded);
   }
 }
 
@@ -73,7 +75,7 @@ class EvidenceText extends StatelessWidget {
     return SelectableText.rich(
         TextSpan(style: appText(14, c: c.textDark, h: 1.5), children: [
           for (final (s, hi) in highlightRuns(text, spans))
-            TextSpan(text: s, style: hi ? TextStyle(backgroundColor: c.primaryFill.withValues(alpha: .16), fontWeight: FontWeight.w700) : null),
+            TextSpan(text: s, style: hi ? TextStyle(backgroundColor: AppAreaScope.of(context).tint, color: AppAreaScope.of(context).ink, fontWeight: FontWeight.w600) : null),
         ]),
         textDirection: dir,
         textAlign: align);
@@ -190,19 +192,21 @@ class ReviewAnswerCard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // the confidence beside the name, or under it when the card is narrow
           LayoutBuilder(builder: (context, box) {
+            // a mark was suggested without a figure: "No proposal" would contradict it
+            final bar = item.confidence != null || item.proposedScore == null;
             final conf = ReviewConfidenceBar(confidence: item.confidence, threshold: threshold, abstain: item.abstain);
-            final side = box.maxWidth >= 480;
+            final side = box.maxWidth >= 260 * MediaQuery.textScalerOf(context).scale(1);
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AppAvatar(name: name, size: AppTouch.min),
+              TeaFace(name: name),
               AppSpace.gapSm,
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
                   AutoDirText(item.prompt, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                  if (!side) ...[const SizedBox(height: AppSpace.xxs), conf],
+                  if (bar && !side) ...[const SizedBox(height: AppSpace.xxs), conf],
                 ]),
               ),
-              if (side) ...[AppSpace.gapSm, conf],
+              if (bar && side) ...[AppSpace.gapSm, conf],
             ]);
           }),
           if (!item.isOpen || item.fromScan || item.fromPaperReader || item.abstain) ...[
@@ -236,7 +240,7 @@ class ReviewAnswerCard extends StatelessWidget {
           AppSpace.gapMd,
           LayoutBuilder(builder: (context, box) {
             final tag = AppStatusBadge(label: suggestion, tone: AppTone.brand);
-            final final_ = item.finalScore == null ? null : Text(t('النهائية ${_pts(item.finalScore!)}', 'Final ${_pts(item.finalScore!)}'), style: AppType.label(context).copyWith(color: c.kit.ok.ink, fontWeight: FontWeight.w700));
+            final final_ = item.finalScore == null ? null : Text(teaDigits(t('النهائية ${_pts(item.finalScore!)}', 'Final ${_pts(item.finalScore!)}')), style: AppType.label(context).copyWith(color: c.kit.ok.ink, fontWeight: FontWeight.w700));
             final note = why == null || item.criteria.length > 1 ? null : AutoDirText(why, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context));
             if (box.maxWidth < 640) {
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -252,7 +256,7 @@ class ReviewAnswerCard extends StatelessWidget {
               ]);
             }
             return Row(children: [
-              Flexible(child: tag),
+              ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .3), child: tag),
               AppSpace.gapSm,
               Expanded(child: note ?? const SizedBox.shrink()),
               if (final_ != null) ...[AppSpace.gapSm, final_],
@@ -286,7 +290,7 @@ class ReviewConfidenceBar extends StatelessWidget {
     final band = confidenceBand(v, threshold: threshold, abstain: abstain);
     final pct = (v * 100).round();
     return Semantics(
-      label: t('ثقة $pct%', 'Confidence $pct%'),
+      label: t('ثقة ${appPercent(pct)}', 'Confidence $pct%'),
       excludeSemantics: true,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Flexible(child: Text(t('ثقة', 'Confidence'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
@@ -302,7 +306,7 @@ class ReviewConfidenceBar extends StatelessWidget {
   }
 }
 
-String omrLtrPct(int pct) => AppConfig.lang == 'ar' ? '${String.fromCharCode(0x2066)}$pct%${String.fromCharCode(0x2069)}' : '$pct%';
+String omrLtrPct(int pct) => AppConfig.lang == 'ar' ? '${String.fromCharCode(0x2066)}${appPercent(pct)}${String.fromCharCode(0x2069)}' : '$pct%';
 
 class _CriterionRow extends StatelessWidget {
   const _CriterionRow({required this.cr});
@@ -326,7 +330,7 @@ class _CriterionRow extends StatelessWidget {
           ]),
         ),
         const SizedBox(width: 8),
-        Text('${_pts(cr.score ?? 0)}/${_pts(cr.points)}', style: appText(13, w: FontWeight.w800, c: c.textDark)),
+        Text(appDigits('${_pts(cr.score ?? 0)}/${_pts(cr.points)}'), style: appText(13, w: FontWeight.w800, c: c.textDark)),
       ]),
     );
   }
@@ -392,13 +396,13 @@ class _MarkEditorState extends State<MarkEditor> {
                 Expanded(child: Text(r.criterion, style: appText(13.5, c: c.textDark))),
                 IconButton(onPressed: (_crit[r.id] ?? 0) <= 0 ? null : () => setState(() => _crit[r.id] = (_crit[r.id]! - .5).clamp(0, r.points)),
                     icon: const Icon(Icons.remove_circle_outline_rounded), tooltip: t('أقل', 'Less')),
-                SizedBox(width: 56, child: Text('${_pts(_crit[r.id] ?? 0)}/${_pts(r.points)}', textAlign: TextAlign.center, style: appText(13.5, w: FontWeight.w800))),
+                SizedBox(width: 56, child: Text(appDigits('${_pts(_crit[r.id] ?? 0)}/${_pts(r.points)}'), textAlign: TextAlign.center, style: appText(13.5, w: FontWeight.w800))),
                 IconButton(onPressed: (_crit[r.id] ?? 0) >= r.points ? null : () => setState(() => _crit[r.id] = (_crit[r.id]! + .5).clamp(0, r.points)),
                     icon: const Icon(Icons.add_circle_outline_rounded), tooltip: t('أكثر', 'More')),
               ]),
             ),
-          Text(t('المجموع ${_pts(criteriaTotal(_crit, it.scale))} من ${_pts(it.points)}', 'Total ${_pts(criteriaTotal(_crit, it.scale))} of ${_pts(it.points)}'),
-              style: appText(14, w: FontWeight.w800, c: c.primary)),
+          Text(teaDigits(t('المجموع ${_pts(criteriaTotal(_crit, it.scale))} من ${_pts(it.points)}', 'Total ${_pts(criteriaTotal(_crit, it.scale))} of ${_pts(it.points)}')),
+              style: appText(14, w: FontWeight.w800, c: AppAreaScope.of(context).ink)),
         ] else
           Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: _score, label: t('الدرجة (من ${_pts(it.points)})', 'Score (of ${_pts(it.points)})'), min: 0, max: it.points, step: 0.5, decimals: 2)),
         if (_error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_error!, style: appText(12.5, c: c.danger))),
@@ -459,7 +463,7 @@ class _GradingPolicySheetState extends State<GradingPolicySheet> {
             value: _threshold,
             items: [
               DropdownMenuItem(value: null, child: Text(t('حد القبول الافتراضي (من القياس)', 'Default threshold (from the benchmark)'))),
-              for (final v in {0.9, 0.95, 0.98, ?_threshold}) DropdownMenuItem(value: v, child: Text(t('ثقة ≥ ${(v * 100).round()}%', 'Confidence ≥ ${(v * 100).round()}%'))),
+              for (final v in {0.9, 0.95, 0.98, ?_threshold}) DropdownMenuItem(value: v, child: Text(teaDigits(t('ثقة ≥ ${(v * 100).round()}%', 'Confidence ≥ ${(v * 100).round()}%')))),
             ],
             onChanged: (v) => setState(() => _threshold = v),
           ),
@@ -478,7 +482,7 @@ class _GradingPolicySheetState extends State<GradingPolicySheet> {
       );
 }
 
-class ExamReviewScreen extends StatefulWidget {
+class ExamReviewScreen extends StatelessWidget {
   const ExamReviewScreen({super.key, required this.examId, required this.examTitle, this.onOpenGradeReview});
   final int examId;
   final String examTitle;
@@ -491,10 +495,19 @@ class ExamReviewScreen extends StatefulWidget {
   static void Function(BuildContext context, int examId, String examTitle)? openGradeReviewHook;
 
   @override
-  State<ExamReviewScreen> createState() => _ExamReviewScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _ExamReviewPage(this));
 }
 
-class _ExamReviewScreenState extends State<ExamReviewScreen> {
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ExamReviewPage extends StatefulWidget {
+  const _ExamReviewPage(this.page);
+  final ExamReviewScreen page;
+
+  @override
+  State<_ExamReviewPage> createState() => _ExamReviewScreenState();
+}
+
+class _ExamReviewScreenState extends State<_ExamReviewPage> {
   final _api = ExamReviewApi();
   ReviewQueue? _queue;
   String _state = 'open';
@@ -520,7 +533,7 @@ class _ExamReviewScreenState extends State<ExamReviewScreen> {
     final tries = (audience: !_audienceTried, roster: !_rosterTried);
     _audienceTried = true;
     _rosterTried = true;
-    await loadExamStudentNames(widget.examId, want, _names, audience: tries.audience, roster: tries.roster);
+    await loadExamStudentNames(widget.page.examId, want, _names, audience: tries.audience, roster: tries.roster);
     if (mounted) setState(() {});
   }
 
@@ -564,13 +577,13 @@ class _ExamReviewScreenState extends State<ExamReviewScreen> {
 
   /// The OMR review page, on [it]'s own item when given (the answer the teacher clicked, not the queue's first).
   Future<void> _openSheetReview([ReviewItem? it]) async {
-    await openOmrReview(context, widget.examId,
+    await openOmrReview(context, widget.page.examId,
         focus: it == null ? null : (attemptId: it.attemptId, questionId: it.questionId, code: it.studentId == null ? it.studentLabel : null));
     if (mounted) _load();
   }
 
   Future<void> _load() async {
-    final r = await _api.review(widget.examId, state: _state);
+    final r = await _api.review(widget.page.examId, state: _state);
     if (!mounted) return;
     setState(() {
       _error = r.ok ? null : r.message;
@@ -582,19 +595,19 @@ class _ExamReviewScreenState extends State<ExamReviewScreen> {
   }
 
   Future<void> _loadAppeals() async {
-    final r = await ExamInsightsApi().examAppeals(widget.examId);
+    final r = await ExamInsightsApi().examAppeals(widget.page.examId);
     if (!mounted || !r.ok) return;
     final items = asMapList(r.map['items']).map(Appeal.fromJson).toList();
     setState(() => _appeals = items);
     final want = {for (final a in items) ?a.studentId}..removeAll(_names.keys);
     if (want.isNotEmpty) {
-      await loadExamStudentNames(widget.examId, want, _names, audience: false);
+      await loadExamStudentNames(widget.page.examId, want, _names, audience: false);
       if (mounted) setState(() {});
     }
   }
 
   void _openAppeals() => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => ExamAppealsScreen(examId: widget.examId, examTitle: widget.examTitle,
+      .push(MaterialPageRoute(builder: (_) => ExamAppealsScreen(examId: widget.page.examId, examTitle: widget.page.examTitle,
           pointsOf: {for (final it in _queue?.items ?? const <ReviewItem>[]) it.questionId: it.points})))
       .then((_) => _load());
 
@@ -620,15 +633,15 @@ class _ExamReviewScreenState extends State<ExamReviewScreen> {
   Future<void> _bulk() async {
     final q = _queue;
     if (q == null) return;
-    final dry = await _api.bulkApprove(widget.examId, minConfidence: q.threshold, dryRun: true);
+    final dry = await _api.bulkApprove(widget.page.examId, minConfidence: q.threshold, dryRun: true);
     if (!mounted) return;
     final n = dry.ok ? asInt(dry.map['approvable']) : q.approvable(q.threshold);
     final ok = await appConfirm(context,
-        message: t('اعتماد $n اقتراحاً بثقة ${(q.threshold * 100).round()}% أو أكثر؟ يُسجَّل باسمك.',
-            'Approve $n proposals with confidence ${(q.threshold * 100).round()}% or more? Recorded under your name.'),
+        message: teaDigits(t('اعتماد $n اقتراحاً بثقة ${(q.threshold * 100).round()}% أو أكثر؟ يُسجَّل باسمك.',
+            'Approve $n proposals with confidence ${(q.threshold * 100).round()}% or more? Recorded under your name.')),
         confirmLabel: t('اعتماد', 'Approve'));
     if (!ok) return;
-    final r = await _api.bulkApprove(widget.examId, minConfidence: q.threshold);
+    final r = await _api.bulkApprove(widget.page.examId, minConfidence: q.threshold);
     if (!mounted) return;
     if (!r.ok) return appToast(examCodeText(r.code ?? r.message), error: true);
     appToast(approvedProposalsText(asInt(r.map['approved'])));
@@ -636,13 +649,13 @@ class _ExamReviewScreenState extends State<ExamReviewScreen> {
   }
 
   Future<void> _policy() async {
-    final g = await _api.grading(widget.examId);
+    final g = await _api.grading(widget.page.examId);
     if (!mounted || !g.ok) return;
-    final changed = await showAppSheet<bool>(context, (_) => GradingPolicySheet(examId: widget.examId, policy: asMap(g.map['policy']), api: _api));
+    final changed = await showAppSheet<bool>(context, (_) => GradingPolicySheet(examId: widget.page.examId, policy: asMap(g.map['policy']), api: _api));
     if (changed == true) _load();
   }
 
-  void _scans({int? pageId}) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamScansScreen(examId: widget.examId, examTitle: widget.examTitle, openPageId: pageId)));
+  void _scans({int? pageId}) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamScansScreen(examId: widget.page.examId, examTitle: widget.page.examTitle, openPageId: pageId)));
 
   PopupMenuItem<String> _menuItem(String value, IconData icon, String label, {Key? key}) => PopupMenuItem<String>(
       key: key, value: value, child: Row(children: [Icon(icon, size: 20), const SizedBox(width: 12), Flexible(child: Text(label))]));
@@ -650,18 +663,18 @@ class _ExamReviewScreenState extends State<ExamReviewScreen> {
   @override
   Widget build(BuildContext context) {
     final q = _queue;
-    final gradeReview = widget.onOpenGradeReview ?? ExamReviewScreen.openGradeReviewHook ?? openGradeReviewForExam;
+    final gradeReview = widget.page.onOpenGradeReview ?? ExamReviewScreen.openGradeReviewHook ?? openGradeReviewForExam;
     return T2Scope(
       child: BasePage(
       key: const ValueKey('exam.review'),
       appBar: AppHeader(title: t('مراجعة الدرجات', 'Review grades'), actions: [
         IconButton(onPressed: _scans, icon: const Icon(Icons.document_scanner_outlined), tooltip: t('الأوراق الممسوحة', 'Scanned pages')),
         IconButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamAppealsScreen(examId: widget.examId, examTitle: widget.examTitle,
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamAppealsScreen(examId: widget.page.examId, examTitle: widget.page.examTitle,
                 pointsOf: {for (final it in _queue?.items ?? const <ReviewItem>[]) it.questionId: it.points}))),
             icon: const Icon(Icons.gavel_rounded), tooltip: t('التظلمات', 'Appeals')),
         IconButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamAnalyticsScreen(examId: widget.examId, examTitle: widget.examTitle))),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamAnalyticsScreen(examId: widget.page.examId, examTitle: widget.page.examTitle))),
             icon: const Icon(Icons.insights_rounded), tooltip: t('التحليلات', 'Analytics')),
         // the less frequent tools in one menu, so the bar fits a 320 px phone
         PopupMenuButton<String>(
@@ -671,15 +684,17 @@ class _ExamReviewScreenState extends State<ExamReviewScreen> {
           onSelected: (v) {
             switch (v) {
               case 'log':
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamGradeLogScreen(examId: widget.examId, examTitle: widget.examTitle)));
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamGradeLogScreen(examId: widget.page.examId, examTitle: widget.page.examTitle)));
               case 'camera':
-                gradeReview(context, widget.examId, widget.examTitle);
+                gradeReview(context, widget.page.examId, widget.page.examTitle);
               case 'policy':
                 _policy();
               case 'offline':
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => OfflineExamPanel(examId: widget.examId, title: widget.examTitle))).then((_) => _load());
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => OfflineExamPanel(examId: widget.page.examId, title: widget.page.examTitle))).then((_) => _load());
               case 'memory':
                 _memory();
+              case 'proctor':
+                openProctorReport(context, examId: widget.page.examId, examTitle: widget.page.examTitle);
             }
           },
           itemBuilder: (_) => [
@@ -689,13 +704,15 @@ class _ExamReviewScreenState extends State<ExamReviewScreen> {
             _menuItem('policy', Icons.tune_rounded, t('سياسة التصحيح', 'Grading policy')),
             _menuItem('offline', Icons.offline_pin_rounded, t('الاختبار دون اتصال', 'Offline sitting')),
             _menuItem('memory', Icons.psychology_alt_outlined, t('ذاكرة الإجابات', 'Answer memory'), key: const ValueKey('review.memoryMenu')),
+            if (!AppConfig.disableList.contains('exam.proctor.report'))
+              _menuItem('proctor', Icons.visibility_outlined, t('تقرير المراقبة', 'Proctoring report'), key: const ValueKey('review.proctorReport')),
           ],
         ),
       ]),
       child: AppRefresh(
         onRefresh: _load,
         child: ReviewPageView(
-          examTitle: widget.examTitle,
+          examTitle: widget.page.examTitle,
           queue: q,
           error: _error,
           state: _state,
@@ -767,67 +784,64 @@ class ReviewPageView extends StatelessWidget {
     final total = waiting + done;
     final approvable = q == null || q.doubleMarking ? 0 : q.approvable(q.threshold);
     final open = appeals ?? const <Appeal>[];
-    final hero = AppHero(
+    final hero = TeaHero(
       kicker: t('مراجعة الدرجات', 'Review grades'),
       title: examTitle,
-      subtitle: t('الذكاء اقترح درجة لكل إجابة. بدأنا بالأقل ثقة عشان تراجعها أول.', 'The grader suggested a mark for every answer. The least sure come first, so you check them first.'),
-      statsOnPhone: true,
+      subtitle: t('اقترح المصحّح الذكي درجة لكل إجابة. بدأنا بالأقل ثقة لتراجعها أولًا.', 'The grader suggested a mark for every answer. The least sure come first, so you check them first.'),
       stats: q == null
           ? const []
           : [
-              AppHeroStat(value: '$total', label: t('إجابة', 'Answers')),
-              AppHeroStat(value: '$waiting', label: t('تنتظرك', 'Waiting for you')),
-              AppHeroStat(value: '$approvable', label: t('ثقة عالية', 'High confidence')),
-              if (appeals != null) AppHeroStat(value: '${open.length}', label: t('اعتراضات', 'Appeals')),
+              (value: appNumber(total), label: t('إجابة', 'Answers')),
+              (value: appNumber(waiting), label: t('تنتظرك', 'Waiting for you')),
+              (value: appNumber(approvable), label: t('ثقة عالية', 'High confidence')),
+              if (appeals != null) (value: appNumber(open.length), label: t('اعتراضات', 'Appeals')),
             ],
-      actions: [
-        if (approvable > 0 && onBulk != null)
-          AppButton.hot(key: const ValueKey('review.bulk'), label: bulkApproveLabel(approvable), icon: Icons.done_all_rounded, onPressed: onBulk),
-      ],
+      primary: approvable > 0 && onBulk != null
+          ? AppButton.hot(key: const ValueKey('review.bulk'), label: bulkApproveLabel(approvable), icon: Icons.check_rounded, onPressed: onBulk)
+          : null,
     );
     final main = <Widget>[
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        AppChip(label: t('المفتوحة', 'Open'), selected: state == 'open', onTap: () => onState?.call('open')),
-        AppChip(label: t('الكل', 'All'), selected: state == 'all', onTap: () => onState?.call('all')),
-      ]),
-      AppSpace.gapSm,
-      if (error != null) AppBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
+      if (error != null) TeaBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
       if (q == null && error == null) const AppListSkeleton(items: 3),
       if (q != null && q.items.isEmpty) AppEmpty(icon: Icons.task_alt_rounded, title: t('لا توجد إجابات تنتظر التصحيح', 'Nothing waits for marking')),
       ...cards,
+      // which answers: under the list, so the first one to check is the first thing on the page
+      if (q != null)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.secondary(
+              key: const ValueKey('review.state'),
+              size: AppButtonSize.sm,
+              icon: state == 'open' ? Icons.done_all_rounded : Icons.filter_alt_outlined,
+              label: state == 'open' ? t('اعرض المعتمدة أيضًا', 'Show approved ones too') : t('المفتوحة فقط', 'Open ones only'),
+              onPressed: () => onState?.call(state == 'open' ? 'all' : 'open')),
+        ),
     ];
     final rail = <Widget>[
       if (q != null)
         AppCard(
           key: const ValueKey('review.progress'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _RailHead(t('التقدّم', 'Progress'), trailing: Text(t('$done من $total', '$done of $total'), style: AppType.meta(context))),
+            _RailHead(t('التقدّم', 'Progress'), trailing: Text(teaDigits(t('${appNumber(done)} من ${appNumber(total)}', '$done of $total')), style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700))),
             AppSpace.gapSm,
             AppProgressBar(value: done.toDouble(), max: total == 0 ? 1 : total.toDouble(), height: AppSpace.xs),
             AppSpace.gapXs,
-            _Kv(t('اعتمدتها', 'Approved'), '$done'),
-            _Kv(t('تنتظرك', 'Waiting for you'), '$waiting'),
+            TeaKv(label: t('اعتمدتها', 'Approved'), value: appNumber(done)),
+            TeaKv(label: t('تنتظرك', 'Waiting for you'), value: appNumber(waiting), last: true),
           ]),
         ),
       if (open.isNotEmpty)
         AppCard(
           key: const ValueKey('review.appeals'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _RailHead(t('اعتراضات الطلاب', 'Student appeals'), trailing: AppStatusBadge(label: '${open.length}', tone: AppTone.warning, dense: true)),
-            for (final a in open.take(4))
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.sm),
-                child: Row(children: [
-                  AppAvatar(name: _appealName(a), size: AppIconSize.xl),
-                  AppSpace.gapSm,
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(_appealName(a), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-                      Text(a.reason.trim().isEmpty ? a.questionLabel : '${a.questionLabel}: «${a.reason.trim()}»', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                    ]),
-                  ),
-                  AppButton.ghost(label: t('راجع', 'Review'), size: AppButtonSize.sm, onPressed: onAppeals),
-                ]),
+            _RailHead(t('اعتراضات الطلاب', 'Student appeals'), trailing: TeaTag(appNumber(open.length), tone: c.kit.warmTone)),
+            for (final (i, a) in open.take(4).indexed)
+              TeaRow(
+                leading: TeaFace(name: _appealName(a)),
+                title: _appealName(a),
+                subtitle: appDigits(a.reason.trim().isEmpty ? a.questionLabel : '${a.questionLabel}: «${a.reason.trim()}»'),
+                last: i == open.length.clamp(0, 4) - 1,
+                trailing: TeaLink(t('راجع', 'Review'), plain: true, onTap: onAppeals),
               ),
           ]),
         ),
@@ -837,33 +851,17 @@ class ReviewPageView extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _RailHead(t('أوراق التظليل', 'Scanned sheets')),
             AppSpace.gapXs,
-            Text(t('بعض هذه الإجابات قُرئت من أوراق ممسوحة، شوف القص جنب كل إجابة.', 'Some of these answers were read from scanned papers: see the crop next to each answer.'),
+            Text(t('بعض هذه الإجابات قُرئت من أوراق ممسوحة، انظر إلى المقتطف بجانب كل إجابة.', 'Some of these answers were read from scanned papers: see the crop next to each answer.'),
                 style: AppType.meta(context).copyWith(height: 1.5)),
             AppSpace.gapSm,
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppButton.secondary(label: t('مراجعة القراءة', 'Review the reading'), icon: Icons.document_scanner_outlined, size: AppButtonSize.sm, onPressed: onSheets),
-            ),
+            AppButton.secondary(label: t('مراجعة القراءة', 'Review the reading'), icon: Icons.document_scanner_outlined, expand: true, onPressed: onSheets),
           ]),
         ),
     ];
     return T2HeroScroll(
       hero: hero,
       children: [
-        LayoutBuilder(builder: (context, box) {
-          Widget col(List<Widget> w, {double gap = AppSpace.md}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (var i = 0; i < w.length; i++) ...[if (i > 0) SizedBox(height: gap), w[i]],
-              ]);
-          final list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: main);
-          if (box.maxWidth < Breakpoints.desktop || rail.isEmpty) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [list, if (rail.isNotEmpty) ...[AppSpace.gapSm, col(rail)]]);
-          }
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(flex: 2, child: list),
-            AppSpace.gapMd,
-            Expanded(child: col(rail)),
-          ]);
-        }),
+        TeaSplit(main: [Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: main)], aside: rail),
       ],
     );
   }
@@ -895,20 +893,6 @@ class _RailHead extends StatelessWidget {
         Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
         ?trailing,
       ]);
-}
-
-class _Kv extends StatelessWidget {
-  const _Kv(this.label, this.value);
-  final String label, value;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-        child: Row(children: [
-          Expanded(child: Text(label, style: AppType.body(context))),
-          Text(value, style: AppType.bodyStrong(context)),
-        ]),
-      );
 }
 
 /// "Locks after: <session>" on an exam card (plain values; under the layout harness). [name] null = still loading.
@@ -1022,60 +1006,50 @@ class _EngineReviewSectionState extends State<EngineReviewSection> with PageRetu
   Widget build(BuildContext context) {
     if (!_ready && (_reason == null || !widget.showCreate)) return const SizedBox.shrink();
     final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppSectionTitle(t('اختبارات المقرر', 'Course exams'),
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        TeaHead(t('اختبارات المقرر', 'Course exams'),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(
-                  onPressed: _ready ? () => _open(QuestionBankScreen(orgId: _orgId, courseId: widget.courseId)) : null,
-                  icon: const Icon(Icons.quiz_outlined),
-                  tooltip: t('بنك الأسئلة', 'Question bank')),
-              if (widget.showCreate)
-                IconButton(onPressed: _ready ? _quick : null, icon: Icon(Icons.add_circle_outline_rounded, color: _ready ? c.primary : c.textLight), tooltip: t('اختبار جديد', 'New exam')),
+              TeaRound(icon: Icons.quiz_outlined, tooltip: t('بنك الأسئلة', 'Question bank'), onTap: _ready ? () => _open(QuestionBankScreen(orgId: _orgId, courseId: widget.courseId)) : null),
+              if (widget.showCreate) TeaRound(icon: Icons.add_rounded, tooltip: t('اختبار جديد', 'New exam'), onTap: _ready ? _quick : null),
             ])),
         if (!_ready)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.sm),
-            child: AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: t('لا يمكن إنشاء اختبار الآن: $_reason', 'Can\'t create an exam right now: $_reason')),
-          ),
+          TeaBanner(icon: Icons.info_outline_rounded, color: c.warning, text: t('لا يمكن إنشاء اختبار الآن: $_reason', 'Can\'t create an exam right now: $_reason')),
         if (widget.showEmpty && _ready && _items.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.sm),
-            child: Text(t('لا اختبارات لهذا المقرر بعد. أنشئ أولها بزر +', 'No exams for this course yet. Create the first one with the + button'),
-                style: appText(13, c: c.textMedium)),
-          ),
+          Text(t('لا اختبارات لهذا المقرر بعد. أنشئ أولها بزر +', 'No exams for this course yet. Create the first one with the + button'), style: AppType.meta(context)),
         // every exam at its natural height: the hub scrolls them with the rest of the tab (a box of a quarter of the
         // screen cut the list after two and a half rows, with empty space under it)
-        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final e in _items)
-              AppCard(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 6, 10),
-                onTap: e['status'] == 'draft'
-                    ? () => _edit(asInt(e['id']))
-                    : () => _open(ExamResultsScreen(examId: asInt(e['id']), examTitle: '${e['title'] ?? ''}', courseId: widget.courseId)),
-                child: Row(children: [
-                  Icon(e['status'] == 'draft' ? Icons.edit_note_rounded : Icons.rate_review_outlined, color: c.primary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${e['title'] ?? ''}', style: appText(14, w: FontWeight.w700, c: c.textDark), maxLines: 2, overflow: TextOverflow.ellipsis),
-                      Text(examStatusLabel('${e['status'] ?? ''}'), style: appText(12, c: c.textMedium)),
-                      if (asMap(e['settings'])['session_id'] != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: SessionLockChip(name: _sessionNames[asInt(asMap(e['settings'])['session_id'])]),
-                        ),
+        for (final e in _items)
+          InkWell(
+            onTap: e['status'] == 'draft'
+                ? () => _edit(asInt(e['id']))
+                : () => _open(ExamResultsScreen(examId: asInt(e['id']), examTitle: '${e['title'] ?? ''}', courseId: widget.courseId)),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+              decoration: e == _items.last ? null : BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+              child: Row(children: [
+                AppIconBox(icon: e['status'] == 'draft' ? Icons.edit_note_rounded : Icons.rate_review_outlined, tone: AppAreaScope.of(context).tone, size: TeaRow.glyph),
+                AppSpace.gapSm,
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${e['title'] ?? ''}', style: AppType.bodyStrong(context), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    // the attempts sit under the title: beside it they pushed the row past a phone's width
+                    Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      Text(examStatusLabel('${e['status'] ?? ''}'), style: AppType.meta(context)),
+                      if (e['status'] != 'draft') TeaBadge(omrAttemptsText(asInt(asMap(e['attempts'])['total'])), color: c.textMedium),
                     ]),
-                  ),
-                  const SizedBox(width: 8),
-                  if (e['status'] != 'draft')
-                    AppBadgePill(omrAttemptsText(asInt(asMap(e['attempts'])['total'])), color: c.textMedium),
-                  IconButton(onPressed: () => _edit(asInt(e['id'])), icon: Icon(Icons.edit_outlined, color: c.textMedium), tooltip: t('تعديل', 'Edit')),
-                ]),
-              ),
-        ]),
+                    if (asMap(e['settings'])['session_id'] != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpace.xxs),
+                        child: SessionLockChip(name: _sessionNames[asInt(asMap(e['settings'])['session_id'])]),
+                      ),
+                  ]),
+                ),
+                AppSpace.gapXs,
+                IconButton(onPressed: () => _edit(asInt(e['id'])), icon: Icon(Icons.edit_outlined, color: c.textMedium), tooltip: t('تعديل', 'Edit')),
+              ]),
+            ),
+          ),
       ]),
     );
   }

@@ -1,34 +1,41 @@
 // lib/features/admin/governance/admin_roles_page.dart
 //
-// The super admin's roles and permissions editor (docs/redesign/api/governance.md §3). Two tabs:
-//   Roles   the built-in Super admin and Admin (locked: never edited or deleted) and the custom roles; a role opens
-//           its editor (both names, then its permissions as grouped AppSwitch rows); "New role" opens an empty one.
-//   Admins  every admin with their role (a dropdown; a super admin always has everything).
-// Kill switch `admin.roles`. Only the super admin opens it (the server answers 403 super_admin_only otherwise).
+// The super admin's roles and permissions page (docs/redesign/api/governance.md §3):
+//   the table     a row per permission area, a column per role, a mark per cell; a role's name picks it
+//   the side card the picked role: what it is for, who has it, Edit and Copy (a built-in role can only be copied)
+//   the admins    every admin with their role (a dropdown; a super admin always has everything)
+// A role is edited in a side sheet: its names, then per area none / part / all, with the area's own switches under
+// "part". Kill switch `admin.roles`. Only the super admin opens it (the server answers 403 super_admin_only otherwise).
 //
-// RolePermissionsEditor is the plain-values part (tested by the layout harness).
+// RolesMatrix, RoleCard and RolePermissionsEditor are the plain-values parts (tested by the layout harness).
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 
 import '../adm_kit.dart' show admRole;
+import '../admin_common.dart' show t;
+import '../admin_list.dart' show AdminAvatar;
 import '../cfg_common.dart';
 import '../sup/sup_kit.dart';
-import '../sup/sup_parts_d.dart' show SupPanel;
-import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import '../sup/sup_parts_e.dart' show SupNote;
+import '../sup/sup_parts_fin.dart';
 import 'gov_api.dart';
+import 'role_reach.dart';
 
 String _permCount(int n) =>
     countText(n, ar1: 'صلاحية واحدة', ar2: 'صلاحيتان', arFew: '{n} صلاحيات', arMany: '{n} صلاحية', en1: 'One permission', en: '{n} permissions');
 
-String _adminCount(int n) =>
-    countText(n, ar1: 'مدير واحد', ar2: 'مديران', arFew: '{n} مديرين', arMany: '{n} مديرًا', en1: 'One admin', en: '{n} admins');
+String _tagRole(AdminRoleModel r) => r.builtin ? r.key : 'custom';
 
-/// The permission groups of a role as switch rows; [onChanged] null = read only (a built-in role).
-class RolePermissionsEditor extends StatelessWidget {
+/// The permission areas of a role: per area none / part / all, and its own switches while it is neither; [onChanged]
+/// null = read only (a built-in role).
+class RolePermissionsEditor extends StatefulWidget {
   const RolePermissionsEditor({super.key, required this.catalog, required this.selected, this.onChanged});
 
   final List<PermGroup> catalog;
@@ -36,24 +43,74 @@ class RolePermissionsEditor extends StatelessWidget {
   final void Function(String key, bool on)? onChanged;
 
   @override
+  State<RolePermissionsEditor> createState() => _RolePermissionsEditorState();
+}
+
+class _RolePermissionsEditorState extends State<RolePermissionsEditor> {
+  /// Areas opened with "part" whose switches are all on or all off at the moment.
+  final _open = <String>{};
+
+  void _pick(PermGroup g, int i) {
+    setState(() => i == 1 ? _open.add(g.id) : _open.remove(g.id));
+    if (i == 1) return;
+    for (final it in g.items) {
+      final on = i == 2;
+      if (widget.selected.contains(it.key) != on) widget.onChanged?.call(it.key, on);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      for (var g = 0; g < catalog.length; g++) ...[
-        if (g > 0) AppSpace.gapMd,
-        SupCard(
-          title: catalog[g].title,
-          subtitle: '${catalog[g].items.where((i) => selected.contains(i.key)).length} / ${catalog[g].items.length}',
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            for (final it in catalog[g].items)
-              AppSwitchTile(
-                key: ValueKey('roles.perm.${it.key}'),
-                title: it.title,
-                value: selected.contains(it.key),
-                onChanged: onChanged == null ? null : (v) => onChanged!(it.key, v),
-              ),
-          ]),
-        ),
-      ],
+      for (final g in widget.catalog)
+        Builder(builder: (context) {
+          final reach = reachOf(widget.selected, g);
+          final part = reach == RoleReach.part || _open.contains(g.id);
+          final head = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(g.title, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+            Text(g.items.map((i) => i.title).join(t('، ', ', ')), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+          ]);
+          final pick = IgnorePointer(
+            ignoring: widget.onChanged == null,
+            child: AppTabs(
+              key: ValueKey('roles.area.${g.id}'),
+              hug: !phone,
+              expand: phone,
+              items: [AppTabItem(t('لا', 'None')), AppTabItem(t('جزئي', 'Part')), AppTabItem(t('كامل', 'Full'))],
+              index: part ? 1 : (reach == RoleReach.full ? 2 : 0),
+              onChanged: (i) => _pick(g, i),
+            ),
+          );
+          return Container(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              if (phone) ...[head, AppSpace.gapXs, pick] else Row(children: [Expanded(child: head), AppSpace.gapSm, pick]),
+              if (part)
+                Container(
+                  margin: const EdgeInsets.only(top: AppSpace.xs),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                  decoration: BoxDecoration(color: c.kit.well, borderRadius: AppRadius.controlAll),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                    for (final it in g.items)
+                      AppSwitchTile(
+                        key: ValueKey('roles.perm.${it.key}'),
+                        title: it.title,
+                        value: widget.selected.contains(it.key),
+                        onChanged: widget.onChanged == null
+                            ? null
+                            : (v) {
+                                setState(() => _open.add(g.id)); // stays open when the last one goes on or off
+                                widget.onChanged!(it.key, v);
+                              },
+                      ),
+                  ]),
+                ),
+            ]),
+          );
+        }),
     ]);
   }
 }
@@ -69,7 +126,7 @@ class _AdminRolesPageState extends State<AdminRolesPage> {
   final _api = GovApi();
   RolesOverview? _data;
   Object? _error;
-  int _tab = 0;
+  int? _picked;
   int? _assigning;
 
   @override
@@ -96,11 +153,17 @@ class _AdminRolesPageState extends State<AdminRolesPage> {
     }
   }
 
-  Future<void> _open(AdminRoleModel? role) async {
+  /// The role the side card shows: the picked one, else the first custom role, else the first.
+  AdminRoleModel? get _shown {
+    final roles = _data?.roles ?? const <AdminRoleModel>[];
+    return roles.where((r) => r.id == _picked).firstOrNull ?? roles.where((r) => !r.builtin).firstOrNull ?? roles.firstOrNull;
+  }
+
+  Future<void> _edit(AdminRoleModel? role, {AdminRoleModel? from}) async {
     final d = _data;
     if (d == null) return;
-    final changed = await Navigator.of(context)
-        .push<bool>(MaterialPageRoute(builder: (_) => AdminRoleEditorPage(role: role, catalog: d.catalog, api: _api)));
+    final changed = await showFinSheet<bool>(
+        context, (_) => AdminRoleSheet(role: role, from: from, catalog: d.catalog, api: _api, descriptions: d.descriptions));
     if (changed == true) _load();
   }
 
@@ -117,123 +180,194 @@ class _AdminRolesPageState extends State<AdminRolesPage> {
     }
   }
 
-  List<Widget> _roles(RolesOverview d) => [
-        RolesMatrix(roles: d.roles, catalog: d.catalog, onOpen: _open),
-        AppSpace.gapMd,
-        SupPanel(title: 'ow_ro_tab_roles'.tr, children: [
-          for (final r in d.roles)
-            AppTile(
-              key: ValueKey('roles.role.${r.key}'),
-              icon: r.builtin ? Icons.lock_rounded : Icons.badge_rounded,
-              title: r.name,
-              subtitle: [_permCount(r.permissions.length), _adminCount(r.adminsCount)].join(' · '),
-              trailing: r.builtin ? AppStatusBadge(label: 'ow_ro_builtin'.tr, dense: true) : null,
-              onTap: () => _open(r),
-            ),
-        ]),
-      ];
-
-  List<Widget> _admins(RolesOverview d) {
+  Widget _admins(RolesOverview d) {
     final choices = [for (final r in d.roles) if (r.key != 'super_admin') r];
-    return [
-      if (d.admins.isEmpty) AppEmpty(icon: Icons.group_off_rounded, title: 'ow_ro_no_admins'.tr),
-      for (var i = 0; i < d.admins.length; i++) ...[
-        if (i > 0) AppSpace.gapSm,
-        AppCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Text(d.admins[i].name, style: AppType.section(context), maxLines: 2, overflow: TextOverflow.ellipsis),
-            AppSpace.gapXs,
-            if (d.admins[i].isSuper)
-              Text('ow_ro_super_fixed'.tr, style: AppType.meta(context))
-            else
-              AppDropdown<int>(
-                key: ValueKey('roles.assign.${d.admins[i].id}'),
-                value: d.admins[i].roleId,
-                enabled: _assigning == null,
-                decoration: InputDecoration(labelText: 'ow_ro_role'.tr),
-                items: [for (final r in choices) DropdownMenuItem(value: r.id, child: Text(r.name))],
-                onChanged: (v) {
-                  if (v == null || v == d.admins[i].roleId) return;
-                  final role = choices.firstWhere((r) => r.id == v);
-                  _assign(d.admins[i], role.builtin ? null : v);
-                },
-              ),
-          ]),
-        ),
-      ],
-    ];
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Text(t('المشرفون وأدوارهم', 'Admins and their roles'), style: AppType.section(context)),
+        AppSpace.gapSm,
+        if (d.admins.isEmpty) AppEmpty(icon: Icons.group_off_rounded, title: 'ow_ro_no_admins'.tr),
+        for (var i = 0; i < d.admins.length; i++) ...[
+          if (i > 0) const FinDashLine(),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+            child: () {
+              final a = d.admins[i];
+              final who = FinPerson(name: a.name, line: a.isSuper ? 'ow_ro_super_fixed'.tr : null);
+              final pick = a.isSuper
+                  ? null
+                  : AppDropdown<int>(
+                      key: ValueKey('roles.assign.${a.id}'),
+                      value: a.roleId,
+                      enabled: _assigning == null,
+                      hint: Text('ow_ro_role'.tr),
+                      items: [for (final r in choices) DropdownMenuItem(value: r.id, child: Text(r.name))],
+                      onChanged: (v) {
+                        if (v == null || v == a.roleId) return;
+                        final role = choices.firstWhere((r) => r.id == v);
+                        _assign(a, role.builtin ? null : v);
+                      },
+                    );
+              return Row(children: [
+                Expanded(flex: 3, child: who),
+                AppSpace.gapSm,
+                Expanded(
+                    flex: 2,
+                    child: pick ??
+                        Align(alignment: AlignmentDirectional.centerEnd, child: FinRoleTag(role: 'super_admin', label: 'admin_role_super_admin'.tr))),
+              ]);
+            }(),
+          ),
+        ],
+      ]),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final d = _data;
     final custom = d?.roles.where((r) => !r.builtin).length ?? 0;
+    final role = _shown;
     return SupPage(
       pageKey: const ValueKey(kAdminRolesKey),
       role: admRole(context),
       title: 'ow_ro_title'.tr,
-      kicker: 'ow_gov_kicker'.tr,
-      headline: 'ow_ro_head'.tr,
-      line: 'ow_ro_line'.tr,
+      kicker: 'ow_ro_title'.tr,
+      headline: t('من يستطيع فعل ماذا، في نظرة واحدة', 'Who can do what, at a glance'),
+      line: t('المشرف العام وحده يعدّل الأدوار، والخادم يتحقق من كل صلاحية.', 'Only the super admin edits roles; the server checks every permission.'),
       actions: [
         if (d != null)
-          AppButton.hot(key: const ValueKey('roles.new'), label: 'ow_ro_new'.tr, icon: Icons.add_rounded, onPressed: () => _open(null)),
+          AppButton.hot(key: const ValueKey('roles.new'), label: 'ow_ro_new'.tr, icon: Icons.add_rounded, onPressed: () => _edit(null)),
       ],
       stats: [
-        if (d != null) AppHeroStat(value: '${d.roles.length}', label: 'ow_ro_tab_roles'.tr),
-        if (d != null) AppHeroStat(value: '${d.roles.length - custom}', label: 'ow_ro_builtin'.tr),
-        if (d != null) AppHeroStat(value: '$custom', label: 'ow_ro_custom'.tr),
-        if (d != null) AppHeroStat(value: '${d.catalog.length}', label: 'a2i_ro_areas'.tr),
+        if (d != null) AppHeroStat(value: appNumber(d.roles.length), label: t('أدوار', 'Roles')),
+        if (d != null) AppHeroStat(value: appNumber(d.roles.length - custom), label: t('أساسية', 'Built-in')),
+        if (d != null) AppHeroStat(value: appNumber(custom), label: t('مخصصة', 'Custom')),
+        if (d != null) AppHeroStat(value: appNumber(d.catalog.length), label: 'a2i_ro_areas'.tr),
       ],
-      tabs: [AppTabItem('ow_ro_tab_roles'.tr), AppTabItem('ow_ro_tab_admins'.tr)],
-      tab: _tab,
-      onTab: (i) => setState(() => _tab = i),
       onRefresh: _load,
       helpPageId: 'admin.users',
-      width: AppWidth.content,
       body: _error != null && d == null
           ? cfgErrorState(_error, onRetry: _load)
           : d == null
               ? const AppListSkeleton(withAvatar: false)
-              : ListView(padding: SupPage.bodyPadding(context), children: _tab == 0 ? _roles(d) : _admins(d)),
+              : ListView(padding: SupPage.bodyPadding(context), children: [
+                  LayoutBuilder(builder: (context, box) {
+                    final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                      if (role != null) ...[
+                        RoleCard(
+                          role: role,
+                          members: [for (final a in d.admins) if (a.roleId == role.id || (role.key == 'super_admin' && a.isSuper)) a.name],
+                          onEdit: role.builtin ? null : () => _edit(role),
+                          onCopy: () => _edit(null, from: role),
+                        ),
+                        AppSpace.gapMd,
+                      ],
+                      SupNote(
+                        tone: AppTone.info,
+                        icon: Icons.help_outline_rounded,
+                        dense: true,
+                        text: t('الأدوار الأساسية ثابتة. انسخ أحدها ثم عدّل النسخة.', 'Built-in roles are fixed. Copy one, then edit the copy.'),
+                      ),
+                    ]);
+                    final table = RolesMatrix(roles: d.roles, catalog: d.catalog, picked: role?.id, onOpen: (r) => setState(() => _picked = r.id));
+                    if (box.maxWidth < AppWidth.strip * 1.9) {
+                      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [table, AppSpace.gapMd, side]);
+                    }
+                    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: table),
+                      AppSpace.gapMd,
+                      SizedBox(width: AppWidth.control, child: side),
+                    ]);
+                  }),
+                  AppSpace.gapMd,
+                  _admins(d),
+                ]),
     );
   }
 }
 
-/// One role's editor: both names and the permission switches; Save, and Delete for a custom role. Pops true when
-/// something changed.
-class AdminRoleEditorPage extends StatefulWidget {
-  const AdminRoleEditorPage({super.key, required this.role, required this.catalog, required this.api});
+/// The picked role: what it is for, who has it, Edit and Copy.
+class RoleCard extends StatelessWidget {
+  const RoleCard({super.key, required this.role, required this.members, required this.onCopy, this.onEdit});
 
-  final AdminRoleModel? role;
-  final List<PermGroup> catalog;
-  final GovApi api;
+  final AdminRoleModel role;
+  final List<String> members;
+  final VoidCallback onCopy;
+  final VoidCallback? onEdit;
 
   @override
-  State<AdminRoleEditorPage> createState() => _AdminRoleEditorPageState();
+  Widget build(BuildContext context) {
+    final about = role.description;
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Text('${t('الدور', 'Role')}: ${role.name}', style: AppType.section(context)),
+        AppSpace.gapSm,
+        Text(
+          about != null && about.isNotEmpty ? about : (role.builtin ? 'ow_ro_locked'.tr : '${t('دور مخصص', 'Custom role')}: ${_permCount(role.permissions.length)}'),
+          style: AppType.body(context).copyWith(color: context.colors.textMedium),
+        ),
+        AppSpace.gapSm,
+        if (members.isEmpty)
+          Text(t('لا أحد يحمل هذا الدور بعد', 'Nobody has this role yet'), style: AppType.meta(context))
+        else
+          Row(children: [
+            for (final m in members.take(3)) Padding(padding: const EdgeInsetsDirectional.only(end: AppSpace.xxs), child: AdminAvatar(name: finBareName(m), size: AppSpace.xl - AppSpace.hair)),
+            AppSpace.gapXs,
+            Expanded(
+              child: Text(
+                members.length == 1
+                    ? members.first
+                    : countText(members.length - 1,
+                        ar1: '${members.first} وشخص آخر',
+                        ar2: '${members.first} واثنان آخران',
+                        arFew: '${members.first} و{n} آخرون',
+                        arMany: '${members.first} و{n} آخرون',
+                        en1: '${members.first} and one more',
+                        en: '${members.first} and {n} more'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.meta(context),
+              ),
+            ),
+          ]),
+        AppSpace.gapMd,
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          if (onEdit != null)
+            AppButton.primary(key: const ValueKey('roles.edit'), label: t('تعديل الدور', 'Edit the role'), icon: Icons.edit_outlined, size: AppButtonSize.sm, onPressed: onEdit),
+          AppButton.secondary(key: const ValueKey('roles.copy'), label: t('نسخ', 'Copy'), icon: Icons.copy_rounded, size: AppButtonSize.sm, onPressed: onCopy),
+        ]),
+      ]),
+    );
+  }
 }
 
-class _AdminRoleEditorPageState extends State<AdminRoleEditorPage> {
-  late final _ar = TextEditingController(text: widget.role?.nameAr ?? '');
-  late final _en = TextEditingController(text: widget.role?.nameEn ?? '');
-  late Set<String> _perms = {...?widget.role?.permissions};
+/// A role's side sheet: its names, its description (on a server that keeps one), its permissions; Save, and Delete for
+/// a saved role. [from] starts a new role as a copy of another. Pops true when something changed.
+class AdminRoleSheet extends StatefulWidget {
+  const AdminRoleSheet({super.key, required this.role, required this.catalog, required this.api, this.from, this.descriptions = false});
+
+  final AdminRoleModel? role, from;
+  final List<PermGroup> catalog;
+  final GovApi api;
+  final bool descriptions;
+
+  @override
+  State<AdminRoleSheet> createState() => _AdminRoleSheetState();
+}
+
+class _AdminRoleSheetState extends State<AdminRoleSheet> {
+  late final _ar = TextEditingController(text: widget.role?.nameAr ?? (widget.from == null ? '' : 'نسخة من ${widget.from!.nameAr}'));
+  late final _en = TextEditingController(text: widget.role?.nameEn ?? (widget.from == null ? '' : 'Copy of ${widget.from!.nameEn}'));
+  late final _about = TextEditingController(text: (widget.role ?? widget.from)?.description ?? '');
+  late Set<String> _perms = {...?(widget.role ?? widget.from)?.permissions};
   bool _busy = false;
-
-  bool get _locked => widget.role?.builtin ?? false;
-
-  bool get _dirty {
-    final r = widget.role;
-    if (_locked) return false;
-    if (r == null) return _ar.text.trim().isNotEmpty || _en.text.trim().isNotEmpty || _perms.isNotEmpty;
-    return _ar.text.trim() != r.nameAr || _en.text.trim() != r.nameEn || !_sameSet(_perms, r.permissions.toSet());
-  }
-
-  static bool _sameSet(Set<String> a, Set<String> b) => a.length == b.length && a.containsAll(b);
 
   @override
   void dispose() {
     _ar.dispose();
     _en.dispose();
+    _about.dispose();
     super.dispose();
   }
 
@@ -245,13 +379,14 @@ class _AdminRoleEditorPageState extends State<AdminRoleEditorPage> {
       showAppNotice('ow_ro_name_short'.tr, error: true);
       return;
     }
+    final about = widget.descriptions ? _about.text.trim() : null;
     setState(() => _busy = true);
     try {
       final r = widget.role;
       if (r == null) {
-        await widget.api.createRole(ar, en, _ordered);
+        await widget.api.createRole(ar, en, _ordered, description: about);
       } else {
-        await widget.api.updateRole(r.id, ar, en, _ordered);
+        await widget.api.updateRole(r.id, ar, en, _ordered, description: about);
       }
       showAppNotice('ow_ro_saved'.tr);
       if (mounted) Navigator.of(context).pop(true);
@@ -281,130 +416,87 @@ class _AdminRoleEditorPageState extends State<AdminRoleEditorPage> {
   @override
   Widget build(BuildContext context) {
     final r = widget.role;
-    return SupPage(
-      role: admRole(context),
-      title: r == null ? 'ow_ro_new'.tr : r.name,
-      kicker: 'ow_ro_title'.tr,
-      headline: r == null ? 'ow_ro_new_head'.tr : r.name,
-      line: _locked ? 'ow_ro_locked'.tr : _permCount(_perms.length),
-      dirty: _dirty,
-      width: AppWidth.form,
+    return FinSheet(
+      title: r == null ? 'ow_ro_new'.tr : '${t('تعديل الدور', 'Edit the role')}: ${r.name}',
       actions: [
-        if (!_locked) cfgSaveButton(dirty: _dirty, busy: _busy, onSave: _save),
-        if (r != null && !_locked) SupHeroButton(label: 'ow_ro_delete'.tr, icon: Icons.delete_outline_rounded, onTap: _busy ? null : _delete),
+        AppButton.primary(
+            key: const ValueKey('roles.save'), label: t('حفظ الدور', 'Save the role'), icon: Icons.check_rounded, busy: _busy, onPressed: _busy ? null : _save),
+        AppButton.secondary(label: 'cancel'.tr, onPressed: _busy ? null : () => Navigator.of(context).maybePop()),
       ],
-      body: ListView(padding: SupPage.bodyPadding(context), children: [
-        SupCard(
-          title: 'ow_ro_names'.tr,
-          icon: Icons.badge_rounded,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            AppField(
-                key: const ValueKey('roles.name_ar'),
-                controller: _ar,
-                label: 'ow_ro_name_ar'.tr,
-                required: true,
-                readOnly: _locked,
-                maxLength: 120,
-                onChanged: (_) => setState(() {})),
-            AppSpace.gapSm,
-            AppField(
-                key: const ValueKey('roles.name_en'),
-                controller: _en,
-                label: 'ow_ro_name_en'.tr,
-                readOnly: _locked,
-                ltr: true,
-                maxLength: 120,
-                onChanged: (_) => setState(() {})),
-          ]),
-        ),
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        AppField(key: const ValueKey('roles.name_ar'), controller: _ar, label: t('اسم الدور', 'Role name (Arabic)'), required: true),
         AppSpace.gapMd,
+        if (widget.descriptions) ...[
+          AppField(key: const ValueKey('roles.about'), controller: _about, label: t('الوصف', 'Description'), maxLines: 2),
+          AppSpace.gapMd,
+        ],
+        AppFieldLabel(t('الصلاحيات', 'Permissions')),
         RolePermissionsEditor(
           catalog: widget.catalog,
           selected: _perms,
-          onChanged: _locked ? null : (k, on) => setState(() => _perms = on ? ({..._perms, k}) : ({..._perms}..remove(k))),
+          onChanged: (k, on) => setState(() => _perms = on ? ({..._perms, k}) : ({..._perms}..remove(k))),
         ),
+        AppSpace.gapMd,
+        AppField(key: const ValueKey('roles.name_en'), controller: _en, label: 'ow_ro_name_en'.tr, ltr: true),
+        if (r != null) ...[
+          AppSpace.gapMd,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.danger(
+                key: const ValueKey('roles.delete'), label: 'ow_ro_delete'.tr, icon: Icons.delete_outline_rounded, size: AppButtonSize.sm, onPressed: _busy ? null : _delete),
+          ),
+        ],
       ]),
     );
   }
 }
 
-/// How much of a permission group a role holds: all of it, part of it, or none.
-enum RoleReach { full, part, none }
-
-RoleReach roleReach(AdminRoleModel role, PermGroup g) {
-  final n = g.items.where((i) => role.permissions.contains(i.key)).length;
-  return n == 0 ? RoleReach.none : (n == g.items.length ? RoleReach.full : RoleReach.part);
-}
-
-/// The permissions at a glance: a row per permission group, a column per role, a mark per cell. A role's name opens
-/// its editor. Wider than the screen, it scrolls sideways.
+/// The permissions at a glance: a row per permission area, a column per role, a mark per cell. A role's name picks it.
+/// Wider than the screen, it scrolls sideways.
 class RolesMatrix extends StatelessWidget {
-  const RolesMatrix({super.key, required this.roles, required this.catalog, required this.onOpen});
+  const RolesMatrix({super.key, required this.roles, required this.catalog, required this.onOpen, this.picked});
 
   final List<AdminRoleModel> roles;
   final List<PermGroup> catalog;
   final ValueChanged<AdminRoleModel> onOpen;
+  final int? picked;
 
   static const double _areaWidth = AppWidth.chip;
-  static const double _roleWidth = AppWidth.chip * .6;
-
-  Widget _mark(BuildContext context, RoleReach r) {
-    final c = context.colors;
-    final (tone, icon, label) = switch (r) {
-      RoleReach.full => (c.kit.ok, Icons.check_rounded, 'a2i_ro_full'.tr),
-      RoleReach.part => (c.kit.accent(AppAccent.sky), Icons.visibility_outlined, 'a2i_ro_part'.tr),
-      RoleReach.none => (KitTone(c.kit.line, c.kit.well, c.textLight), Icons.close_rounded, 'a2i_ro_none'.tr),
-    };
-    final solid = r == RoleReach.full;
-    return Semantics(
-      label: label,
-      child: Container(
-        width: AppDashSize.glyph * .8,
-        height: AppDashSize.glyph * .8,
-        decoration: BoxDecoration(
-          color: solid ? tone.color : tone.tint,
-          borderRadius: BorderRadius.circular(AppRadius.chip),
-        ),
-        child: Icon(icon, size: AppIconSize.sm, color: solid ? c.onHero : tone.ink),
-      ),
-    );
-  }
-
-  Widget _legend(BuildContext context) => Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xs, children: [
-        for (final r in RoleReach.values)
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Transform.scale(scale: .8, child: _mark(context, r)),
-            const SizedBox(width: AppSpace.xxs),
-            Text(switch (r) { RoleReach.full => 'a2i_ro_full'.tr, RoleReach.part => 'a2i_ro_part'.tr, RoleReach.none => 'a2i_ro_none'.tr },
-                style: AppType.meta(context)),
-          ]),
-      ]);
+  static const double _roleWidth = AppWidth.chip * .56;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final line = BorderSide(color: c.kit.line);
+    final line = BorderSide(color: c.kit.line, width: AppBorder.hairline);
     Widget table(double width) => SizedBox(
           width: width,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+              decoration: BoxDecoration(border: Border(bottom: line)),
               child: Row(children: [
-                Expanded(child: Text('a2i_ro_area'.tr, style: AppType.meta(context))),
+                Expanded(child: Text('a2i_ro_area'.tr, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600))),
                 for (final r in roles)
                   SizedBox(
                     width: _roleWidth,
                     child: Center(
-                      child: InkWell(
-                        key: ValueKey('roles.col.${r.key}'),
-                        borderRadius: BorderRadius.circular(AppRadius.control),
-                        onTap: () => onOpen(r),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs, vertical: AppSpace.xxs),
-                          child: AppStatusBadge(
-                            label: r.name,
-                            tone: r.key == 'super_admin' ? AppTone.brand : (r.builtin ? AppTone.info : AppTone.neutral),
-                            dense: true,
+                      child: Semantics(
+                        button: true,
+                        selected: r.id == picked,
+                        child: InkWell(
+                          key: ValueKey('roles.col.${r.key}'),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          onTap: () => onOpen(r),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: AppTouch.min, minWidth: AppTouch.min),
+                            child: Center(
+                              widthFactor: 1,
+                              heightFactor: 1,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: AppSpace.hair),
+                                child: FinRoleTag(role: _tagRole(r), label: r.name),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -414,28 +506,40 @@ class RolesMatrix extends StatelessWidget {
             ),
             for (final g in catalog)
               Container(
-                decoration: BoxDecoration(border: Border(top: line)),
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+                decoration: BoxDecoration(border: Border(bottom: line)),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm - AppSpace.hair),
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(g.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-                      Text(g.items.map((i) => i.title).join(AppConfig.lang == 'ar' ? '، ' : ', '),
-                          maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                      Text(g.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                      Text(g.items.map((i) => i.title).join(t('، ', ', ')), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
                     ]),
                   ),
-                  for (final r in roles) SizedBox(width: _roleWidth, child: Center(child: _mark(context, roleReach(r, g)))),
+                  for (final r in roles) SizedBox(width: _roleWidth, child: Center(child: RoleReachMark(reachOf(r.permissions, g)))),
                 ]),
               ),
           ]),
         );
-    return SupPanel(title: 'a2i_ro_matrix'.tr, children: [
-      _legend(context),
-      LayoutBuilder(builder: (context, box) {
-        final need = _areaWidth + roles.length * _roleWidth;
-        if (box.maxWidth >= need) return table(box.maxWidth);
-        return AppHScroll(child: table(need));
-      }),
-    ]);
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Text('a2i_ro_matrix'.tr, style: AppType.section(context)),
+        AppSpace.gapSm,
+        Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xs, children: [
+          for (final r in RoleReach.values)
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              RoleReachMark(r, small: true),
+              const SizedBox(width: AppSpace.xxs + AppSpace.hair),
+              Text(reachText(r), style: AppType.meta(context)),
+            ]),
+        ]),
+        AppSpace.gapXs,
+        LayoutBuilder(builder: (context, box) {
+          // on a phone two roles show whole beside the areas, the rest scroll
+          final need = (box.maxWidth - 2 * _roleWidth).clamp(_areaWidth * .8, _areaWidth) + roles.length * _roleWidth;
+          if (box.maxWidth >= need) return table(box.maxWidth);
+          return AppHScroll(child: table(need));
+        }),
+      ]),
+    );
   }
 }

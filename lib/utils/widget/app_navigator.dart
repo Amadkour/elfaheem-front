@@ -56,6 +56,8 @@ import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dar
 import 'package:flutter_education_app/features/exams/exam_notice.dart' deferred as exam_notice;
 import 'package:flutter_education_app/features/exams/hub/result/parent_grades_link.dart' deferred as parent_grades_link;
 import 'package:flutter_education_app/features/teachers/teachers_links.dart' deferred as teachers_links;
+import 'package:flutter_education_app/features/hubs/hub_links.dart' deferred as hub_links;
+import 'package:flutter_education_app/features/hubs/games_hub.dart' show requestedGameHub;
 import '../../features/admin/app_releases/app_releases_page.dart' show AppReleasesPage, kAppReleasesFeatureKey;
 import 'package:flutter_education_app/core/home/me_home.dart' show MeHomeService;
 import 'package:flutter_education_app/features/games/champions/champions_models.dart' show ChampionScope, HomeChampion, championsOff;
@@ -69,6 +71,32 @@ class AppNavigator {
 
   /// AppShell listens to this: set it to a ShellPage.id (e.g. 'profile') to switch tab.
   static final ValueNotifier<String?> requestedTab = ValueNotifier<String?>(null);
+
+  /// The More page of the open role listens to this (AppMoreCategoryHost): set it to a category id ('learning',
+  /// 'prefs', …) and the page opens that category, then clears it. An id the page does not list is dropped.
+  static final ValueNotifier<String?> requestedMoreCategory = ValueNotifier<String?>(null);
+
+  /// Opens More's category [id] of the role home on screen (re-fires when the same id is asked twice).
+  static void openMoreCategory(String id) {
+    requestedMoreCategory.value = null;
+    requestedMoreCategory.value = id;
+  }
+
+  /// `/more/<id>` (a reload, a shared link, the address bar) → the category id; null for any other route name.
+  static String? moreCategoryOf(String? routeName) {
+    if (routeName == null) return null;
+    final segs = (Uri.tryParse(routeName)?.pathSegments ?? const <String>[]).where((s) => s.isNotEmpty).toList();
+    if (segs.length != 2 || segs[0] != 'more') return null;
+    return segs[1];
+  }
+
+  /// The tab that holds More for [role] (its page lists the categories).
+  static String moreTabFor(String? role) => switch (role) {
+        'parent' => 'pl_tab_more',
+        'admin' || 'super-admin' || 'developer' => 'admin_more',
+        'org-admin' || 'org-staff' => 'ws_profile',
+        _ => 'profile',
+      };
 
   /// Teachers have their own course screen. Set this once (e.g. in main()) to build it:
   ///   AppNavigator.teacherCourseBuilder = (course) => TeacherCourseScreen(course: course);
@@ -226,6 +254,7 @@ class AppNavigator {
       case 'exam_notice': // an appeal / results published / batch or session done (D-247): the screen it points at
       case 'omr_batch': // scan batch done (data.module)
       case 'mark_session': // grade-review session done
+      case 'exam_proctor': // the exam hall locked a sitting (PROCTOR_PLAN BZ)
       case 'exam_appeal':
       case 'exam_result':
       case 'exam_results':
@@ -522,9 +551,20 @@ class AppNavigator {
         await _deferred('teachers_links', teachers_links.loadLibrary,
             () => teachers_links.openTeachersModule(nav, module, targetId: targetId, role: ctx.read<MyAuthProvider>().currentUser?.role));
         return;
+      case 'question_report': // hubs R1: many students hid a question (admins) → the content manager on that report
+        await _deferred('hub_links', hub_links.loadLibrary,
+            () => hub_links.openQuestionReport(nav, targetId, role: ctx.read<MyAuthProvider>().currentUser?.role));
+        return;
+      case 'games_hub': // a game hub of the Games tab: kind culture | nahw | quran
+        final hub = kind ?? '${data['hub'] ?? ''}';
+        requestedGameHub.value = const {'culture', 'nahw', 'quran'}.contains(hub) ? hub : null;
+        return openModule('games');
       case 'profile': // the account tab (N10: '/profile' used to open the edit-account form)
       case 'my_courses':
       case 'games': // V5 E4d: a come-back nudge (link {module: games}) → the student's Games tab
+      case 'store': // "tell me when" (core/notify_me.dart): buying is open again / a Quran teacher is available
+      case 'quran': // and the daily reminder (type quran_reminder)
+      case 'nahw':
       // These are tabs inside the dashboards: pop to the root and ask the AppShell to switch (the shell then shows
       // that tab's root page, D-081).
         root.popUntil((r) => r.isFirst);
@@ -571,6 +611,13 @@ class AppNavigator {
     return const {'teacher_profile', 'teacher_review', 'package_review'}.contains(t) ? t : null;
   }
 
+  /// The hubs' notification types when the server names no module for them.
+  static String? _hubsModule(Object? type) => switch ('${type ?? ''}'.toLowerCase()) {
+        'quran_reminder' => 'quran',
+        'question_report' => 'question_report',
+        _ => null,
+      };
+
   /// Notification list tap / push tap. Asks the server where the notification points (the answer also marks it
   /// read). Returns false when the server could not be asked (a push then routes by its own data). [type] and
   /// [relatedId] (the list row's `related_type` / `related_id`) route what the server answers no module for.
@@ -587,12 +634,13 @@ class AppNavigator {
       final module = r['module']?.toString() ??
           link?.module ??
           pointsModuleFor((r['type'] ?? r['related_type'])?.toString()) ??
-          _teachersModule(r['type'] ?? r['related_type'] ?? type);
+          _teachersModule(r['type'] ?? r['related_type'] ?? type) ??
+          _hubsModule(r['type'] ?? r['related_type'] ?? type);
       final courseId = int.tryParse('${r['course_id'] ?? ''}');
       final orgId = int.tryParse('${r['org_id'] ?? ''}') ?? link?.orgId;
       if (orgId != null && await _openOrgFirst(orgId, module == null && courseId == null)) return true;
       await openModule(module,
-          targetId: courseId ?? int.tryParse('${r['target_id'] ?? ''}') ?? link?.id ?? (_teachersModule(type) != null ? relatedId : null),
+          targetId: courseId ?? int.tryParse('${r['target_id'] ?? ''}') ?? link?.id ?? (_teachersModule(type) != null || module == 'question_report' ? relatedId : null),
           orgId: orgId,
           kind: (r['kind'] ?? r['related_type'])?.toString(),
           data: Map<String, dynamic>.from(r),
@@ -672,10 +720,11 @@ class AppNavigator {
     final module = data['module']?.toString() ??
         (data['type'] == 'engagement_nudge' ? 'games' : null) ?? // V5 E4d: a nudge push without its module
         _teachersModule(data['type']) ??
+        _hubsModule(data['type']) ??
         (profile ? 'course_profile' : (timetable ? 'org_timetable' : (data['type'] == 'exam_notice' ? 'exam_notice' : data['type'] == 'org_invitation' ? 'org_invitation' : data['type'] == 'org_onboarding' ? 'org_onboarding' : pointsModuleFor(data['type']?.toString()))));
     final govPush = (module ?? '').startsWith('org_');        // governance pushes carry {module, id}
     final rewardsPush = module == 'games_champions' || module == 'rewards'; // Games v3 pushes carry {module, id}
-    final target = int.tryParse('${data['target_id'] ?? data['course_id'] ?? (module == 'org_onboarding' ? data['case_id'] ?? data['related_id'] : null) ?? (profile || timetable || govPush || rewardsPush ? data['id'] : null) ?? (module == 'org_invitation' ? data['related_id'] : null) ?? (module == 'package_review' ? data['id'] : null) ?? (module == 'teacher_review' ? data['teacher_id'] : null) ?? ''}') ?? _examIdFromRef(data['exam_ref']);
+    final target = int.tryParse('${data['target_id'] ?? data['course_id'] ?? (module == 'org_onboarding' ? data['case_id'] ?? data['related_id'] : null) ?? (profile || timetable || govPush || rewardsPush ? data['id'] : null) ?? (module == 'org_invitation' ? data['related_id'] : null) ?? (module == 'package_review' || module == 'question_report' ? data['id'] : null) ?? (module == 'teacher_review' ? data['teacher_id'] : null) ?? ''}') ?? _examIdFromRef(data['exam_ref']);
     final orgId = int.tryParse('${data['org_id'] ?? ''}');
     if (orgId != null && await _openOrgFirst(orgId, module == null && target == null)) return;
     if (module != null) {

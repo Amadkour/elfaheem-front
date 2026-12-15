@@ -473,13 +473,7 @@ void main() {
   });
 
   group('the edge tab (R3)', () {
-    test('no tab while a role shell top bar (sidebar / rail) carries the assistant button', () {
-      expect(appAssistantEdgeTabShown(sideChrome: 0), isTrue, reason: 'phone bottom bar, or no shell');
-      expect(appAssistantEdgeTabShown(sideChrome: 67), isFalse, reason: 'tablet rail');
-      expect(appAssistantEdgeTabShown(sideChrome: 240), isFalse, reason: 'desktop sidebar');
-    });
-
-    test('a wide window without a shell docks it in the bottom end corner', () {
+    test('a wide window docks it in the bottom end corner', () {
       expect(AppAssistantSpot.fallback(rtl: true, wide: true).fraction, 1.0);
       expect(AppAssistantSpot.fallback(rtl: true, wide: true).left, isTrue);
       expect(AppAssistantSpot.fallback(rtl: false).fraction, lessThan(1.0), reason: 'phones keep it above the FAB strip');

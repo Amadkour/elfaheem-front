@@ -33,7 +33,7 @@ import 'package:flutter_education_app/design/app_contrast.dart' show ensureContr
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
 import 'package:flutter_education_app/design/motion/motion_budget.dart' show ScreenLoop;
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppCard, AppSpace, AppRadius, AppType, AppIconSize, AppBorder, AppShadow, AppTouch, AppMotion, AppBlockColors, AppBlockTone,
+    show AppSpace, AppRadius, AppType, AppIconSize, AppBorder, AppShadow, AppTouch, AppMotion, AppBlockColors, AppBlockTone,
         appInk, appInkOn, appInkOnFill, appTintOn;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase, AppPressScale, appMotionOff;
 import 'package:flutter_education_app/utils/helpers.dart';
@@ -832,12 +832,7 @@ class CourseSessionTile extends StatelessWidget {
     this.panel,
     this.wide = false,
     this.group,
-    this.numbered = false,
   });
-
-  /// The teacher's card list (Tea1Course, T1): no timeline rail, a number badge leads the card and the kind / state
-  /// chips sit under the meta line. The student's timeline keeps its rail.
-  final bool numbered;
 
   final CourseSessionView data;
   final CourseSessionRail rail;
@@ -854,23 +849,6 @@ class CourseSessionTile extends StatelessWidget {
 
   /// A month header drawn above the row, on the line ([courseSessionGroups]).
   final String? group;
-
-  /// Kind and state words of the numbered card ("Live" · "Done").
-  Widget _numberedChips(BuildContext context, Color surface) {
-    final c = context.colors;
-    final kind = switch (data.kind) {
-      CourseSessionKind.live => _Chip(label: _t('مباشر', 'Live'), tone: c.live, on: surface),
-      CourseSessionKind.section => _Chip(label: _t('سكشن', 'Section'), tone: c.purple, on: surface),
-      CourseSessionKind.recorded => _Chip(label: _t('مسجّل', 'Recorded'), tone: c.primary, on: surface),
-    };
-    final state = switch (data.state) {
-      CourseSessionState.live => _Chip(label: _t('مباشر الآن', 'Live now'), tone: c.live, on: surface, live: true),
-      CourseSessionState.next => _Chip(label: _t('التالية', 'Up next'), tone: c.primary, on: surface),
-      CourseSessionState.done => _Chip(label: _t('انتهت', 'Done'), tone: c.success, on: surface),
-      _ => null,
-    };
-    return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [?state, kind]);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -912,11 +890,10 @@ class CourseSessionTile extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (chip != null && !numbered) ...[chip, const SizedBox(height: AppSpace.xs - 2)],
+        if (chip != null) ...[chip, const SizedBox(height: AppSpace.xs - 2)],
         title,
         const SizedBox(height: AppSpace.xs - 2),
         _Meta(data: data, color: metaColor, tone: tone, on: surface),
-        if (numbered) ...[const SizedBox(height: AppSpace.xs), _numberedChips(context, surface)],
         if (wide && data.subtitle != null && data.subtitle!.trim().isNotEmpty && !done) ...[
           const SizedBox(height: AppSpace.xs - 2),
           Text(
@@ -968,16 +945,14 @@ class CourseSessionTile extends StatelessWidget {
             children: [
               Padding(
                 padding: EdgeInsets.only(top: (_tileSize - tile) / 2),
-                child: numbered
-                    ? _NumberBadge(number: data.number, state: s, size: tile)
-                    : CourseSessionKindTile(
-                        kind: data.kind,
-                        state: s,
-                        size: tile,
-                        on: surface,
-                        // the picture needs width: a narrow card keeps the square tile and its title room
-                        imageUrl: box.maxWidth >= 340 ? data.thumbnailUrl : null,
-                      ),
+                child: CourseSessionKindTile(
+                  kind: data.kind,
+                  state: s,
+                  size: tile,
+                  on: surface,
+                  // the picture needs width: a narrow card keeps the square tile and its title room
+                  imageUrl: box.maxWidth >= 340 ? data.thumbnailUrl : null,
+                ),
               ),
               const SizedBox(width: AppSpace.sm),
               Expanded(child: body),
@@ -1023,7 +998,7 @@ class CourseSessionTile extends StatelessWidget {
       ),
     );
 
-    final line = numbered ? Padding(padding: const EdgeInsets.symmetric(vertical: _rowGap), child: card) : _Rail(
+    final line = _Rail(
       rail: group != null ? (top: CourseRailTone.plain, bottom: rail.bottom) : rail,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: _rowGap),
@@ -1053,7 +1028,7 @@ class CourseSessionTile extends StatelessWidget {
 
     return Semantics(
       container: true,
-      child: group == null || numbered
+      child: group == null
           ? line
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1062,39 +1037,6 @@ class CourseSessionTile extends StatelessWidget {
                 line,
               ],
             ),
-    );
-  }
-}
-
-/// The number of a session on the teacher's card: green when it is done, the primary tint when it is next, the danger
-/// tint while it is live, neutral otherwise.
-class _NumberBadge extends StatelessWidget {
-  const _NumberBadge({required this.number, required this.state, required this.size});
-
-  final int number;
-  final CourseSessionState state;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final base = switch (state) {
-      CourseSessionState.done => c.success,
-      CourseSessionState.live => c.live,
-      CourseSessionState.next => c.primary,
-      _ => null,
-    };
-    final fill = base == null ? c.inputBg : appTintOn(context, base, surface: c.cardBg);
-    final ink = base == null ? c.textMedium : appInkOn(context, base, fill);
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppRadius.control), color: fill),
-      child: Text(
-        '$number',
-        style: AppType.section(context).copyWith(color: ink, fontWeight: FontWeight.w700, height: 1),
-      ),
     );
   }
 }
@@ -1320,62 +1262,6 @@ class CourseSessionAction extends StatelessWidget {
   }
 }
 
-/// The teacher's online meetings above the timeline (D-1725, was the lone "Repeating meeting" link of D-1575): a
-/// titled block with the two ways to meet the course's students — **Meet now** (a live meeting that starts at once,
-/// the students invited) and **Repeating meeting** (the meeting form with the course preset, online, a weekly repeat
-/// on). A null callback hides its button (its kill switch: `live.quick_meeting` / `calendar.recurring`); both null
-/// draw nothing. The host shows it to the course's teacher only.
-class CourseMeetingActions extends StatelessWidget {
-  const CourseMeetingActions({super.key, required this.onMeetNow, required this.onRepeating, this.starting = false});
-
-  final VoidCallback? onMeetNow;
-  final VoidCallback? onRepeating;
-
-  /// "Meet now" is creating its meeting.
-  final bool starting;
-
-  @override
-  Widget build(BuildContext context) {
-    if (onMeetNow == null && onRepeating == null) return const SizedBox.shrink();
-    final c = context.colors;
-    return AppCard(
-      key: const ValueKey('course_sessions.meetings'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.video_call_rounded, size: AppIconSize.lg, color: c.primary),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('course_meet_title'.tr, style: AppType.row(context).copyWith(color: c.textDark)),
-              const SizedBox(height: AppSpace.xxs),
-              Text('course_meet_hint'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
-            ]),
-          ),
-        ]),
-        const SizedBox(height: AppSpace.xs),
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-          if (onMeetNow != null)
-            CourseSessionAction(
-              key: const ValueKey('course_sessions.meet_now'),
-              label: 'course_meet_now'.tr,
-              icon: Icons.videocam_rounded,
-              filled: true,
-              loading: starting,
-              onTap: onMeetNow,
-            ),
-          if (onRepeating != null)
-            CourseSessionAction(
-              key: const ValueKey('course_sessions.repeating_meeting'),
-              label: 'course_meet_repeating'.tr,
-              icon: Icons.event_repeat_rounded,
-              onTap: onRepeating,
-            ),
-        ]),
-      ]),
-    );
-  }
-}
-
 /// The expand chevron at a row's end (student) — turns while the materials are open.
 class CourseSessionChevron extends StatelessWidget {
   const CourseSessionChevron({super.key, required this.open});
@@ -1393,49 +1279,4 @@ class CourseSessionChevron extends StatelessWidget {
       child: Icon(Icons.expand_more_rounded, size: AppIconSize.lg, color: context.colors.textMedium),
     ),
   );
-}
-
-/// The "materials" panel a row opens (header + the role's grid), aligned with the row's text.
-class CourseSessionPanel extends StatelessWidget {
-  const CourseSessionPanel({super.key, required this.child, this.title, this.action, this.footer});
-
-  final Widget child;
-  final String? title;
-
-  /// At the header's end (the teacher's "Add material").
-  final Widget? action;
-
-  /// Under the grid (the session rating).
-  final Widget? footer;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.xxs / 2, bottom: AppSpace.xxs),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.divider),
-          const SizedBox(height: AppSpace.sm),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title ?? _t('المواد', 'Materials'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.label(context).copyWith(fontWeight: FontWeight.w600),
-                ),
-              ),
-              ?action,
-            ],
-          ),
-          const SizedBox(height: AppSpace.sm - 2),
-          child,
-          if (footer != null) ...[const SizedBox(height: AppSpace.sm - 2), footer!],
-        ],
-      ),
-    );
-  }
 }

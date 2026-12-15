@@ -85,10 +85,13 @@ Future<void> _loadHelpLocal(BuildContext context, String user) =>
     HelpService.instance.loadLocal(userKey: user, orgId: _orgOfContext(), helpRole: helpRoleOfContext(context));
 
 class HelpInfoButton extends StatefulWidget {
-  const HelpInfoButton({super.key, required this.pageId, this.autoTour = true});
+  const HelpInfoButton({super.key, required this.pageId, this.autoTour = true, this.onHero = false});
 
   /// The page's stable id (`AppRoutes` ids, `home.<role>/<tab>`, or an id from the help seed).
   final String pageId;
+
+  /// Drawn on a hero: the kit's round glass button ([AppIconButton.onHero]) instead of the top bar's chrome button.
+  final bool onHero;
 
   /// Offer the guided tour on the first visit of a page that has one and whose targets are on screen.
   final bool autoTour;
@@ -159,11 +162,18 @@ class _HelpInfoButtonState extends State<HelpInfoButton> {
     final label = AppConfig.lang == 'ar' ? 'معلومات عن هذه الصفحة' : 'About this page';
     return ParentComponent(
       featureKey: helpInfoFeatureKey,
-      child: ChromeIconButton(
-        icon: Icons.info_outline_rounded,
-        label: label,
-        onTap: () => unawaited(showHelpForPage(context, widget.pageId)),
-      ),
+      child: widget.onHero
+          ? AppIconButton(
+              icon: Icons.info_outline_rounded,
+              tooltip: label,
+              onHero: true,
+              onPressed: () => unawaited(showHelpForPage(context, widget.pageId)),
+            )
+          : ChromeIconButton(
+              icon: Icons.info_outline_rounded,
+              label: label,
+              onTap: () => unawaited(showHelpForPage(context, widget.pageId)),
+            ),
     );
   }
 }

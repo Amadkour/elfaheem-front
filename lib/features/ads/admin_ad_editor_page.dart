@@ -26,6 +26,7 @@ import '../admin/admin_common.dart';
 import '../admin/sup/sup_kit.dart';
 import '../admin/sup/sup_parts_e.dart';
 import '../admin/sup/sup_parts_e_ads.dart';
+import '../courses/teacher/wizard/wizard_kit.dart' show WzDashedBox;
 import '../org/org_providers.dart';
 import '../org/org_ui.dart' show orgPickAndUpload;
 import 'ads_pages.dart' show AdCard, adPages, adminApproveAd, adminRejectAd, kAdminAdsBase;
@@ -193,12 +194,14 @@ class _AdminAdEditorPageState extends State<AdminAdEditorPage> {
       line: _headLine(),
       dirty: _dirty && !_busy,
       helpPageId: 'admin.ads',
+      ride: true,
       actions: [
         if (_pending) ...[
-          SupHeroButton(key: const ValueKey('sup_ad_editor.reject'), label: 'a2e_ads_reject'.tr, onTap: _busy ? null : _reject),
+          SupHeroButton(key: const ValueKey('sup_ad_editor.reject'), label: 'a2e_ads_reject'.tr, icon: Icons.close_rounded, onTap: _busy ? null : _reject),
           AppButton.primary(
             key: const ValueKey('sup_ad_editor.approve'),
             label: 'a2e_ads_approve_publish'.tr,
+            glyph: 'tick',
             busy: _busy,
             onPressed: _busy ? null : _approve,
           ),
@@ -206,7 +209,7 @@ class _AdminAdEditorPageState extends State<AdminAdEditorPage> {
           AppButton.primary(
             key: const ValueKey('sup_ad_editor.save'),
             label: _ad == null ? 'a2e_ads_publish'.tr : 'save'.tr,
-            icon: Icons.check_rounded,
+            glyph: 'tick',
             busy: _busy,
             onPressed: _busy ? null : _save,
           ),
@@ -215,7 +218,7 @@ class _AdminAdEditorPageState extends State<AdminAdEditorPage> {
       body: ListView(padding: SupPage.bodyPadding(context), children: [
         SupSplit(
           sideWidth: AppWidth.control * .95,
-          main: [_content(context), _showing(context), if (_pending) _saveRow()],
+          main: [_content(context), _showing(context), if (_pending && _dirty) _saveRow()],
           side: [_preview(context)],
         ),
       ]),
@@ -255,15 +258,14 @@ class _AdminAdEditorPageState extends State<AdminAdEditorPage> {
       ),
       AppSpace.gapMd,
       AppField(controller: _title, label: t('العنوان', 'Title')),
-      AppField(controller: _body, label: 'a2e_ads_ed_short'.tr, maxLines: 2),
+      AppField(controller: _body, label: 'a2e_ads_ed_short'.tr),
       if (_mediaType == 'video') AppField(controller: _media, label: t('رابط الفيديو', 'Video link'), ltr: true),
       if (_mediaType != 'link')
-        Material(
-          color: c.inputBg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.tile),
-            side: BorderSide(color: c.divider, width: AppBorder.strong),
-          ),
+        WzDashedBox(
+          radius: AppRadius.tile,
+          child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(AppRadius.tile),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: const ValueKey('sup_ad_editor.upload'),
@@ -271,7 +273,7 @@ class _AdminAdEditorPageState extends State<AdminAdEditorPage> {
             child: Padding(
               padding: const EdgeInsets.all(AppSpace.md),
               child: Column(children: [
-                SupGlyph(_mediaType == 'video' ? Icons.videocam_outlined : Icons.image_outlined, tone: AppTone.brand),
+                SupGlyph(_mediaType == 'video' ? Icons.videocam_outlined : Icons.image_outlined, tone: AppTone.gold),
                 AppSpace.gapXs,
                 Text(
                   file ?? (_mediaType == 'video' ? 'a2e_ads_ed_pick_video'.tr : 'a2e_ads_ed_pick_image'.tr),
@@ -293,12 +295,12 @@ class _AdminAdEditorPageState extends State<AdminAdEditorPage> {
             ),
           ),
         ),
+        ),
     ]);
   }
 
   Widget _showing(BuildContext context) {
-    final c = context.colors;
-    String date(DateTime? d, String empty) => d == null ? empty : shortDate(d.toIso8601String());
+    String date(DateTime? d, String empty) => d == null ? empty : AppTime.wall(d, pattern: d.year == DateTime.now().year ? 'd MMMM' : 'd MMMM y');
     final target = AppPicker<String>(
       label: 'a2e_ads_ed_on_tap'.tr,
       value: _targetType,
@@ -373,25 +375,8 @@ class _AdminAdEditorPageState extends State<AdminAdEditorPage> {
       ),
     ];
     return SupBox(title: 'a2e_ads_ed_showing'.tr, children: [
-      LayoutBuilder(builder: (context, box) {
-        if (box.maxWidth < AppWidth.control * 1.4) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (var i = 0; i < cells.length; i++) ...[if (i > 0) AppSpace.gapSm, cells[i]],
-          ]);
-        }
-        return Column(children: [
-          for (var i = 0; i < cells.length; i += 2) ...[
-            if (i > 0) AppSpace.gapSm,
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: cells[i]),
-              AppSpace.gapSm,
-              Expanded(child: cells[i + 1]),
-            ]),
-          ],
-        ]);
-      }),
+      SupFields(cells, cols: 2),
       AppSpace.gapSm,
-      Divider(height: AppBorder.hairline, color: c.divider),
       AppSwitchTile(
         key: const ValueKey('sup_ad_editor.active'),
         title: 'a2e_ads_ed_active'.tr,
@@ -421,7 +406,15 @@ class _AdminAdEditorPageState extends State<AdminAdEditorPage> {
             offset: const Offset(0, -AppSpace.sm),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-              child: SizedBox(height: AppSpace.xxl * 3.2, child: IgnorePointer(child: AdCard(ad: _draft))),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.tile),
+                child: SizedBox(
+                  height: AppSpace.xxl * 3.2,
+                  child: _draft['media_type'] == 'image' && '${_draft['media_url'] ?? ''}'.isNotEmpty
+                      ? IgnorePointer(child: AdCard(ad: _draft))
+                      : _PreviewSlide(ad: _draft),
+                ),
+              ),
             ),
           ),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -443,5 +436,46 @@ class _AdminAdEditorPageState extends State<AdminAdEditorPage> {
         ]),
       ),
     ]);
+  }
+}
+
+/// The ad's slide inside the preview's phone: its gradient, the "Ad" mark, the title and the line.
+class _PreviewSlide extends StatelessWidget {
+  const _PreviewSlide({required this.ad});
+
+  final Map<String, dynamic> ad;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: supAdGradient(context, ad),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.sm),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Align(
+            alignment: AlignmentDirectional.topEnd,
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: c.heroShade.withValues(alpha: .3), borderRadius: BorderRadius.circular(AppRadius.pill)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.hair),
+                child: Text(t('إعلان', 'Ad'), style: AppType.meta(context).copyWith(color: c.onHero)),
+              ),
+            ),
+          ),
+          const Spacer(),
+          Text('${ad['title'] ?? ''}',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
+          if ('${ad['body'] ?? ''}'.isNotEmpty)
+            Text('${ad['body']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+        ]),
+      ),
+    );
   }
 }

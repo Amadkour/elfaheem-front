@@ -17,13 +17,14 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/app_config.dart';
-import '../../utils/widget/primary_button.dart';
 import 'admin_common.dart';
 import 'admin_fee_rates.dart';
 import 'admin_fees_page.dart';
 import 'admin_subscriptions_page.dart';
 import 'sup/sup_kit.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'sup/sup_parts_d.dart' show SupConsequence, SupGlyph, SupGrid, SupOptionCard, SupPanel, showSupConfirm;
+import 'sup/sup_parts_fin.dart' show FinPair, finPct;
 import 'admin_providers.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
@@ -55,13 +56,6 @@ int? _int(String? s) {
   return t.isEmpty ? null : int.tryParse(t);
 }
 
-/// 10.0 → "10", 1.9 → "1.9"
-String _pct(Object? v) {
-  final d = (v as num?)?.toDouble();
-  if (d == null) return '—';
-  return d.truncateToDouble() == d ? d.toStringAsFixed(0) : d.toString();
-}
-
 IconData _methodIcon(String m) => switch (m) {
   'card' => Icons.credit_card_rounded,
   'bank_transfer' => Icons.account_balance_rounded,
@@ -86,7 +80,7 @@ class AdminPaymentsPage extends StatelessWidget {
       ChangeNotifierProvider(create: (_) => AdminSettingsProvider()..load()),
       ChangeNotifierProvider(create: (_) => AdminPaymentMethodsProvider()..load()),
       ChangeNotifierProvider(create: (_) => AdminFeeRatesProvider()..load()),
-      ChangeNotifierProvider(create: (_) => AdminSubscriptionsProvider()..loadAll()),
+      ChangeNotifierProvider(create: (_) => AdminSubscriptionsProvider()..loadPlans()..loadCounts()),
     ],
     child: _View(initialTab: initialTab),
   );
@@ -120,7 +114,7 @@ class _ViewState extends State<_View> {
       icon: Icons.credit_card_rounded,
       confirmLabel: 'a2i_gw_ok'.tr,
       message: _t(
-        'ستُوجَّه كل مدفوعات البطاقة القادمة عبر «${_gatewayName(value)}» بدلًا من «${_gatewayName(s.defaultProvider)}» (إلا الكورسات التي لها بوابة خاصة). متابعة؟',
+        'ستُوجَّه كل مدفوعات البطاقة القادمة عبر «${_gatewayName(value)}» بدلًا من «${_gatewayName(s.defaultProvider)}» (إلا الدورات التي لها بوابة خاصة). متابعة؟',
         'Every new card payment will go through "${_gatewayName(value)}" instead of "${_gatewayName(s.defaultProvider)}" (except courses with their own gateway). Continue?',
       ),
       consequences: [SupConsequence('a2i_past_kept'.tr)],
@@ -145,7 +139,7 @@ class _ViewState extends State<_View> {
     final pm = context.read<AdminPaymentMethodsProvider>();
     final fr = context.read<AdminFeeRatesProvider>();
     final sub = context.read<AdminSubscriptionsProvider>();
-    await Future.wait([s.load(), pm.load(), fr.load(), sub.loadAll()]);
+    await Future.wait([s.load(), pm.load(), fr.load(), sub.loadPlans(), sub.loadCounts()]);
   }
 
   void _openFees() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeesPage())).then((_) {
@@ -154,7 +148,11 @@ class _ViewState extends State<_View> {
       });
 
   void _openRequests() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminSubscriptionsPage())).then((_) {
-        if (mounted) context.read<AdminSubscriptionsProvider>().loadAll();
+        if (mounted) {
+          context.read<AdminSubscriptionsProvider>()
+            ..loadPlans()
+            ..loadCounts();
+        }
       });
 
   @override
@@ -177,10 +175,10 @@ class _ViewState extends State<_View> {
       final enabledCount = pm.items.where((m) => asBool(m['enabled'])).length;
       final platformPct = fr.platform.isNotEmpty ? fr.platform['percent'] : s.platformFee;
       stats.addAll([
-        AppHeroStat(value: '$enabledCount', label: 'a2i_stat_methods_on'.tr),
+        AppHeroStat(value: appNumber(enabledCount), label: 'a2i_stat_methods_on'.tr),
         AppHeroStat(value: _gatewayName(gateway), label: 'a2i_stat_gateway'.tr),
         AppHeroStat(
-            value: platformPct == null ? 'admin_server_default'.tr : '${_pct(platformPct)}%',
+            value: platformPct == null ? 'admin_server_default'.tr : finPct(asDouble(platformPct)),
             label: _t('رسوم المنصة', 'Platform fee')),
         if (sub.settingsLoaded)
           AppHeroStat(value: sub.required ? 'a2i_required'.tr : 'a2i_optional'.tr, label: 'a2i_stat_subs'.tr),
@@ -193,7 +191,7 @@ class _ViewState extends State<_View> {
     }
 
     return SupPage(
-      title: 'apm_title'.tr,
+      title: 'a2_methods_kicker'.tr,
       kicker: 'a2_methods_kicker'.tr,
       headline: 'a2_methods_head'.tr,
       line: 'a2_methods_line'.tr,
@@ -203,7 +201,7 @@ class _ViewState extends State<_View> {
         SupHeroButton(label: 'a2i_fees_moved'.tr, icon: Icons.percent_rounded, onTap: _openFees),
       ],
       stats: stats,
-      tabs: [supTab('admin_payment_methods'.tr), supTab('a2_subscriptions'.tr, count: sub.total)],
+      tabs: [supTab('admin_payment_methods'.tr), supTab('a2_subscriptions'.tr, count: sub.pending)],
       tab: _tab,
       onTab: (i) => setState(() => _tab = i),
       body: body,
@@ -227,7 +225,7 @@ class _MethodsTab extends StatelessWidget {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SupPanel(title: 'admin_default_card_gateway'.tr, children: [
-        SupGrid(columns: 3, min: AppWidth.strip * 1.4, children: [
+        SupGrid(columns: 3, min: AppWidth.strip * 1.6, children: [
           for (final g in <(String?, String, String)>[
             ('moyasar', 'Moyasar', 'a2i_gw_moyasar'.tr),
             ('paymob', 'Paymob', 'a2i_gw_paymob'.tr),
@@ -237,10 +235,11 @@ class _MethodsTab extends StatelessWidget {
               title: g.$2,
               subtitle: busy && gateway == g.$1 ? 'a2i_saving'.tr : g.$3,
               selected: gateway == g.$1,
+              leading: _GatewayMark(g.$1),
               onTap: busy ? null : () => onPick(g.$1),
             ),
         ]),
-        Text(_t('تغيير البوابة يطلب تأكيدك، وينطبق على الدفعات الجديدة بس. كل دورة تقدر يكون لها بوابتها.',
+        Text(_t('تغيير البوابة يطلب تأكيدك، وينطبق على الدفعات الجديدة فقط. ويمكن لكل دورة أن تكون لها بوابتها.',
             'Switching asks you first and applies to new payments only. Each course can have its own gateway.'),
             style: AppType.meta(context)),
       ]),
@@ -255,7 +254,7 @@ class _MethodsTab extends StatelessWidget {
           else
             Column(children: [for (final m in pm.items) _MethodCard(m)]),
           Text(
-            _t('إنستاباي يظهر للطلاب بالجنيه المصري بس. Apple Pay وGoogle Pay بيظهروا على الموبايل بس، ولما بوابة الدفع تدعمهم. رسومهم في صفحة الرسوم.',
+            _t('إنستاباي يظهر لمن يدفع بالجنيه المصري فقط. وتظهر Apple Pay وGoogle Pay على الجوال فقط، حين تدعمهما بوابة الدفع. ورسومهما في صفحة الرسوم.',
                 'InstaPay is only shown to students paying in EGP. Apple Pay / Google Pay show on mobile only, and only when the gateway supports them. Set their fees on the Fees page.'),
             style: AppType.meta(context),
           ),
@@ -269,6 +268,30 @@ class _MethodsTab extends StatelessWidget {
 //  Method card: header (icon, summary, status, switch) that expands into the editor
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// A gateway's mark: its initial on a coloured tile (a server for "as set on the server").
+class _GatewayMark extends StatelessWidget {
+  const _GatewayMark(this.gateway);
+  final String? gateway;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = switch (gateway) { 'moyasar' => c.kit.accent(AppAccent.sky), 'paymob' => c.kit.accent(AppAccent.grape), _ => KitTone(c.textMedium, c.kit.well, c.textMedium) };
+    return Container(
+      width: AppDashSize.glyph,
+      height: AppDashSize.glyph,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: gateway == null ? tone.tint : tone.ink,
+        borderRadius: BorderRadius.circular(AppRadius.glyph),
+      ),
+      child: gateway == null
+          ? Icon(Icons.dns_outlined, size: AppIconSize.md, color: tone.ink)
+          : Text(gateway == 'moyasar' ? 'M' : 'P', style: AppType.bodyStrong(context).copyWith(color: c.cardBg)),
+    );
+  }
+}
+
 class _MethodCard extends StatefulWidget {
   const _MethodCard(this.m);
   final Map<String, dynamic> m;
@@ -278,7 +301,8 @@ class _MethodCard extends StatefulWidget {
 }
 
 class _MethodCardState extends State<_MethodCard> {
-  bool _open = false;
+  /// The bank transfer's account stands open while it is on (the reference); the others open with a tap.
+  late bool _open = asStr(widget.m['method']) == 'bank_transfer' && asBool(widget.m['enabled']);
   bool _busy = false; // a save is in flight: the switch ignores taps (no double fire)
 
   Future<void> _toggle(AdminPaymentMethodsProvider p, String method, String label, bool v, bool incomplete) async {
@@ -313,14 +337,25 @@ class _MethodCardState extends State<_MethodCard> {
     }
   }
 
+  static String _brandName(String b) => switch (b) {
+        'mada' => _t('مدى', 'mada'),
+        'visa' => _t('فيزا', 'Visa'),
+        'mastercard' => _t('ماستركارد', 'Mastercard'),
+        'apple_pay' => 'Apple Pay',
+        'google_pay' => 'Google Pay',
+        _ => b,
+      };
+
   /// One-line, human summary + whether required details are missing.
   ({String text, bool incomplete}) _summary(Map<String, dynamic> m, String method) {
+    if (m['supported'] == false) return (text: _t('البوابة الافتراضية لا تدعمها حاليًا', 'The default gateway does not support it now'), incomplete: false);
     String tail(String v) => v.length <= 4 ? v : '•••• ${v.substring(v.length - 4)}';
     switch (method) {
       case 'bank_transfer':
         final iban = asStr(m['iban']).trim();
         if (iban.isEmpty) return (text: 'admin_method_details_required'.tr, incomplete: true);
         final bank = asStr(m['bank_name']).trim();
+        if (_open) return (text: _t('يحوّل الطالب ويرفع الإيصال، وأنتم تراجعونه', 'The student transfers and uploads the receipt, you review it'), incomplete: false);
         return (text: [if (bank.isNotEmpty) bank, tail(iban)].join('  ·  '), incomplete: false);
       case 'instapay':
         final id = asStr(m['instapay_id']).trim();
@@ -328,11 +363,18 @@ class _MethodCardState extends State<_MethodCard> {
         return (text: id, incomplete: false);
       case 'apple_pay' || 'google_pay':
         return (
-        text: _t('محفظة رقمية — تظهر فقط إذا كانت البوابة تدعمها', 'Digital wallet — shown only when the gateway supports it'),
+        text: method == 'apple_pay'
+            ? _t('تظهر على آيفون حين تدعمها البوابة', 'Shown on iPhone when the gateway supports it')
+            : _t('تظهر على أندرويد حين تدعمها البوابة', 'Shown on Android when the gateway supports it'),
         incomplete: false,
         );
       default:
-        return (text: _t('عبر البوابة الافتراضية', 'Via the default gateway'), incomplete: false);
+        // what the default gateway really takes (`supported` on the card item), else the usual three
+        final brands = m['supported'] is List ? [for (final b in m['supported'] as List) _brandName('$b')] : const <String>[];
+        if (brands.isNotEmpty) {
+          return (text: _t('${brands.join('، ')} عبر البوابة الافتراضية', '${brands.join(', ')} through the default gateway'), incomplete: false);
+        }
+        return (text: _t('مدى وفيزا وماستركارد عبر البوابة الافتراضية', 'mada, Visa and Mastercard through the default gateway'), incomplete: false);
     }
   }
 
@@ -352,7 +394,7 @@ class _MethodCardState extends State<_MethodCard> {
       decoration: BoxDecoration(
         color: c.cardBg,
         borderRadius: radius,
-        border: Border.all(color: c.divider, width: AppBorder.strong),
+        border: Border.all(color: c.kit.line, width: AppBorder.hairline),
       ),
       // Transparent Material = ink surface for the InkWell inside the decorated box.
       child: Material(
@@ -365,11 +407,15 @@ class _MethodCardState extends State<_MethodCard> {
             child: Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.sm, AppSpace.sm),
               child: Row(children: [
-                SupGlyph(_methodIcon(method), enabled ? c.kit.accent(AppAccent.sky) : KitTone(c.textLight, c.kit.well, c.textLight)),
+                SupGlyph(_methodIcon(method), KitTone(c.textDark, c.kit.well, enabled ? c.textDark : c.textLight)),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(asStr(m['label']), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+                    Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      Text(asStr(m['label']), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+                      // the server says when the gateway cannot take it (optional `supported`)
+                      if (m['supported'] == false) AppStatusBadge(label: _t('غير مدعوم', 'Not supported'), dense: true),
+                    ]),
                     Row(children: [
                       if (summary.incomplete) ...[
                         Icon(Icons.warning_amber_rounded, size: AppIconSize.xs, color: warn),
@@ -380,7 +426,7 @@ class _MethodCardState extends State<_MethodCard> {
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: Text(summary.text,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               textDirection: method == 'instapay' && !summary.incomplete ? TextDirection.ltr : null,
                               style: AppType.meta(context).copyWith(color: summary.incomplete ? warn : c.textLight)),
@@ -408,13 +454,10 @@ class _MethodCardState extends State<_MethodCard> {
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
             child: _open
-                ? Column(children: [
-              Divider(height: 1, color: c.divider),
-              Padding(
-                padding: const EdgeInsets.all(AppSpace.md),
-                child: _MethodForm(key: ValueKey('form_$method'), method: method, item: m),
-              ),
-            ])
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xxs, AppSpace.md, AppSpace.md),
+                    child: _MethodForm(key: ValueKey('form_$method'), method: method, item: m),
+                  )
                 : const SizedBox(width: double.infinity),
           ),
         ]),
@@ -548,192 +591,82 @@ class _MethodFormState extends State<_MethodForm> {
 
   // ── builders ────────────────────────────────────────────────────────────
 
-  Widget _field(
-      TextEditingController ctrl,
-      String labelKey, {
-        int maxLines = 1,
-        TextInputType? keyboard,
-        String? Function(String?)? validator,
-        String? helperKey,
-        bool ltr = false,
-        IconData? icon,
-      }) =>
-      TextFormField(
-        controller: ctrl,
-        maxLines: maxLines,
-        minLines: maxLines > 1 ? 3 : 1,
-        keyboardType: keyboard,
-        validator: validator,
-        textDirection: ltr ? TextDirection.ltr : null,
-        decoration: InputDecoration(
-          labelText: labelKey.tr,
-          helperText: helperKey?.tr,
-          helperMaxLines: 2,
-          prefixIcon: icon == null ? null : Icon(icon, size: 20),
-          alignLabelWithHint: maxLines > 1,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
-        ),
-      );
+  bool _more = false;
 
-  Widget _numberField(TextEditingController ctrl, String labelKey, {int decimals = 0, num? max, String? Function(String?)? validator, String? helperKey}) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        AppNumberField(controller: ctrl, label: labelKey.tr, min: 0, max: max, decimals: decimals, validator: validator),
-        if (helperKey != null)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpace.xxs),
-            child: Text(helperKey.tr, style: AppType.meta(context)),
-          ),
-      ]);
+  Widget _field(TextEditingController ctrl, String labelKey, {int maxLines = 1, bool ltr = false}) =>
+      AppField(controller: ctrl, label: labelKey.tr, maxLines: maxLines, ltr: ltr);
 
-  Widget _switchTile(String labelKey, bool value, ValueChanged<bool> onChanged) {
-    final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        border: Border.all(color: c.divider),
+  Widget _number(TextEditingController ctrl, String labelKey, {int decimals = 0, num? max, String? Function(String?)? validator, String? helperKey}) =>
+      AppNumberField(controller: ctrl, label: labelKey.tr, min: 0, max: max, decimals: decimals, validator: validator, helper: helperKey?.tr);
+
+  /// What the student must send with the transfer, as one choice.
+  Widget _required() {
+    final v = (_reqPhone ? 1 : 0) + (_reqRef ? 2 : 0);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      AppFieldLabel(_t('المطلوب من الطالب', 'Asked of the student')),
+      AppDropdown<int>(
+        value: v,
+        items: [
+          for (final (i, label) in [
+            (0, _t('صورة الإيصال', 'The receipt')),
+            (1, _t('صورة الإيصال + رقم المُرسِل', 'The receipt + sender phone')),
+            (2, _t('صورة الإيصال + رقم العملية', 'The receipt + transfer reference')),
+            (3, _t('صورة الإيصال + الرقمان معًا', 'The receipt + both numbers')),
+          ])
+            DropdownMenuItem(value: i, child: Text(label, overflow: TextOverflow.ellipsis)),
+        ],
+        onChanged: (x) => setState(() {
+          _reqPhone = (x ?? 0) & 1 == 1;
+          _reqRef = (x ?? 0) & 2 == 2;
+        }),
       ),
-      child: AppSwitchTile(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
-        value: value,
-        activeColor: c.primary,
-        onChanged: onChanged,
-        title: labelKey.tr,
-        dense: true,
-      ),
-    );
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final names = FinPair(_field(_labelAr, 'apm_label_ar'), _field(_labelEn, 'apm_label_en', ltr: true));
+    final rows = <Widget>[
+      if (_isBank) ...[
+        FinPair(_field(_accountName, 'apm_account_name'), _field(_iban, 'apm_iban', ltr: true)),
+      ],
+      if (_isInstapay) ...[
+        _field(_instapayId, 'apm_instapay_id', ltr: true),
+        Text('apm_instapay_egp_note'.tr, style: AppType.meta(context)),
+      ],
+      if (_isManual) ...[
+        FinPair(_field(_insAr, 'apm_instructions_ar', maxLines: 2), _required()),
+        FinPair(
+          FinPair(
+            _number(_min, 'apm_min_amount', decimals: 2, validator: _optionalAmount),
+            _number(_max, 'apm_max_amount', decimals: 2, validator: _maxAmount),
+          ),
+          _number(_window, 'apm_window', max: 1440, validator: _windowMinutes, helperKey: 'apm_window_hint'),
+        ),
+        if (_more) ...[
+          names,
+          if (_isBank) FinPair(_field(_bankName, 'apm_bank_name'), _field(_swift, 'apm_swift', ltr: true)),
+          _field(_insEn, 'apm_instructions_en', maxLines: 2, ltr: true),
+        ],
+      ] else ...[
+        names,
+        if (!_isWallet) FinPair(_field(_insAr, 'apm_instructions_ar', maxLines: 3), _field(_insEn, 'apm_instructions_en', maxLines: 3, ltr: true)),
+      ],
+    ];
     return Form(
       key: _formKey,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _Group(
-          icon: Icons.edit_note_rounded,
-          title: 'apm_section_display'.tr,
-          children: [
-            _Pair(
-              _field(_labelAr, 'apm_label_ar'),
-              _field(_labelEn, 'apm_label_en', ltr: true),
+        for (final w in rows) ...[w, AppSpace.gapMd],
+        Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
+          AppButton.primary(label: 'apm_save'.tr, icon: Icons.check_rounded, size: AppButtonSize.sm, busy: _busy, onPressed: _busy ? null : _save),
+          if (_isManual)
+            AppButton.ghost(
+              label: _more ? _t('إخفاء بقية الحقول', 'Hide the other fields') : _t('بقية الحقول: الاسم والبنك والإنجليزية', 'Other fields: names, bank, English'),
+              size: AppButtonSize.sm,
+              onPressed: () => setState(() => _more = !_more),
             ),
-            if (!_isWallet)
-              _Pair(
-                _field(_insAr, 'apm_instructions_ar', maxLines: 5),
-                _field(_insEn, 'apm_instructions_en', maxLines: 5, ltr: true),
-              ),
-          ],
-        ),
-        if (_isBank) ...[
-          const SizedBox(height: AppSpace.md),
-          _Group(
-            icon: Icons.account_balance_rounded,
-            title: 'apm_section_receiving'.tr,
-            children: [
-              _Pair(
-                _field(_bankName, 'apm_bank_name'),
-                _field(_accountName, 'apm_account_name'),
-              ),
-              _Pair(
-                _field(_iban, 'apm_iban', ltr: true),
-                _field(_swift, 'apm_swift', ltr: true),
-              ),
-            ],
-          ),
-        ],
-        if (_isInstapay) ...[
-          const SizedBox(height: AppSpace.md),
-          _Group(
-            icon: Icons.qr_code_2_rounded,
-            title: 'apm_section_receiving'.tr,
-            children: [
-              _field(_instapayId, 'apm_instapay_id', ltr: true),
-              Text('apm_instapay_egp_note'.tr,
-                  style: AppType.meta(context).copyWith(color: c.textLight)),
-            ],
-          ),
-        ],
-        if (_isManual) ...[
-          const SizedBox(height: AppSpace.md),
-          _Group(
-            icon: Icons.rule_rounded,
-            title: 'apm_section_requirements'.tr,
-            children: [
-              _Pair(
-                _switchTile('apm_require_phone', _reqPhone, (v) => setState(() => _reqPhone = v)),
-                _switchTile('apm_require_reference', _reqRef, (v) => setState(() => _reqRef = v)),
-              ),
-              _Pair(
-                _numberField(_min, 'apm_min_amount', decimals: 2, validator: _optionalAmount, helperKey: 'apm_amount_hint'),
-                _numberField(_max, 'apm_max_amount', decimals: 2, validator: _maxAmount, helperKey: 'apm_amount_hint'),
-              ),
-              _numberField(_window, 'apm_window', max: 1440, validator: _windowMinutes, helperKey: 'apm_window_hint'),
-            ],
-          ),
-        ],
-        const SizedBox(height: AppSpace.md),
-        PrimaryButton(label: 'apm_save'.tr, isLoading: _busy, onPressed: _save),
-      ]),
-    );
-  }
-}
-
-/// A soft, titled block that groups related fields (children are spaced 12px apart).
-class _Group extends StatelessWidget {
-  const _Group({required this.icon, required this.title, required this.children});
-  final IconData icon;
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.md),
-      decoration: BoxDecoration(
-        color: c.primaryWash,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: c.divider),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: c.primaryFill.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(AppRadius.chip),
-            ),
-            child: Icon(icon, size: 17, color: c.primary),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Text(title,
-                style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
-          ),
         ]),
-        for (final w in children) ...[const SizedBox(height: AppSpace.sm), w],
       ]),
     );
   }
-}
-
-/// Two widgets side by side on wide screens, stacked on phones.
-class _Pair extends StatelessWidget {
-  const _Pair(this.a, this.b);
-  final Widget a;
-  final Widget b;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
-    if (box.maxWidth < 560) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: AppSpace.sm), b]);
-    }
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(child: a),
-      const SizedBox(width: AppSpace.sm),
-      Expanded(child: b),
-    ]);
-  });
 }

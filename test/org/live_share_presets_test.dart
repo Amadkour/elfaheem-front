@@ -62,6 +62,16 @@ void main() {
       expect(SharePreset.detail.tuned(LiveConfig.defaults).maxFps, 15);
     });
 
+    test('screen_max: Detail takes it, Motion never goes above 720', () {
+      final hi = LiveConfig.parse({'screen_max': '1440p'}), lo = LiveConfig.parse({'screen_max': '720p'});
+      expect(SharePreset.detail.tuned(hi).sizeFor(2560, 1440), (2560, 1440));
+      expect(SharePreset.detail.tuned(hi).sizeFor(3840, 2160), (2560, 1440));
+      expect(SharePreset.detail.tuned(lo).sizeFor(1920, 1080), (1280, 720));
+      expect(SharePreset.motion.tuned(hi).shortSide, 720);
+      expect(SharePreset.motion.tuned(hi).maxPixels, SharePreset.motion.maxPixels);
+      expect(SharePreset.detail.tuned(LiveConfig.parse({'screen_max': '4k'})).shortSide, 1080);
+    });
+
     test('publish options: two layers (the half-size one for weak viewers) with the preset encoding', () {
       final o = SharePreset.detail.publishOptions;
       expect(o.simulcast, isTrue);

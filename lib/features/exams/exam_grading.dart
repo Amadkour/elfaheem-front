@@ -67,7 +67,7 @@ class PublishOutcome {
 /// One answer of the student's result (`answers` of `GET /attempts/{id}/result`).
 class ResultAnswer {
   ResultAnswer({required this.questionId, required this.position, required this.type, required this.prompt, this.yourAnswer,
-      this.score, this.max, this.voided, this.correctAnswer, this.hasCorrect = false});
+      this.score, this.max, this.voided, this.correctAnswer, this.hasCorrect = false, this.explanation});
   final int questionId;
   final int position;
   final String type;
@@ -83,6 +83,9 @@ class ResultAnswer {
   /// `correct_answer` was sent (only for the "answers + key" view).
   final bool hasCorrect;
 
+  /// Why that is the right answer (an exam with `show_explanations`, beside the key only).
+  final String? explanation;
+
   bool get isVoided => voided != null;
 
   factory ResultAnswer.fromJson(Map<String, dynamic> j) {
@@ -93,6 +96,7 @@ class ResultAnswer {
       questionId: asInt(j['question_id']), position: asInt(j['position']), type: '${j['type'] ?? ''}', prompt: '${j['prompt'] ?? ''}',
       yourAnswer: j['your_answer'], score: d('score'), max: d('max'), voided: mode, correctAnswer: j['correct_answer'],
       hasCorrect: j.containsKey('correct_answer') && j['correct_answer'] != null,
+      explanation: '${j['explanation'] ?? ''}'.trim().isEmpty ? null : '${j['explanation']}'.trim(),
     );
   }
 }

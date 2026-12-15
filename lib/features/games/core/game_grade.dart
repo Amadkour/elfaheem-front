@@ -320,11 +320,11 @@ class GradeState {
     return EntryResult(counted: true, points: pts, ms: ms);
   }
 
-  GradeResult result() {
+  GradeResult result({int? max}) {
     if (counted == 0) throw const BadTrace('empty');
     return GradeResult(
       score: score,
-      maxScore: maxScore,
+      maxScore: max ?? maxScore,
       counted: counted,
       durationMs: lastMs,
       end: end,
@@ -334,8 +334,9 @@ class GradeState {
   }
 }
 
-/// Grades a whole trace against the draw's items; throws [BadTrace] when it is refused.
-GradeResult gradeTrace(List<GameItem> items, Object? trace) {
+/// Grades a whole trace against the draw's items; throws [BadTrace] when it is refused. [max] replaces the items' own
+/// total (a ladder that ended early, a question the learner hid: GameDeck.max).
+GradeResult gradeTrace(List<GameItem> items, Object? trace, {int? max}) {
   if (trace is! List || trace.isEmpty || trace.length > kMaxTrace) throw const BadTrace('trace');
   final st = GradeState(items);
   for (var pos = 0; pos < trace.length; pos++) {
@@ -343,7 +344,7 @@ GradeResult gradeTrace(List<GameItem> items, Object? trace) {
     if (e is! Map) throw const BadTrace('entry');
     st.add(e, last: pos == trace.length - 1);
   }
-  return st.result();
+  return st.result(max: max);
 }
 
 /// 3 stars at 90 %, 2 at 60 %, 1 at 30 % (integer maths).

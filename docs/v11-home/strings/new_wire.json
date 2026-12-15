@@ -1,0 +1,14 @@
+{
+  "admin_filter_role_developer": {
+    "en": "Developer",
+    "ar": "مطوّر"
+  },
+  "dev_note": {
+    "en": "Reason (optional)",
+    "ar": "السبب (اختياري)"
+  },
+  "dev_note_hint": {
+    "en": "For example: I bought a new phone",
+    "ar": "مثال: اشتريت هاتفًا جديدًا"
+  }
+}

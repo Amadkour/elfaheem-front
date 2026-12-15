@@ -16,6 +16,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/core/edu/edu_countries.dart';
@@ -23,6 +24,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/admin/admin_page.dart';
+import 'package:flutter_education_app/features/games/admin/v4/items_api.dart' show itemDifficultyName;
 import 'package:flutter_education_app/features/learn_kit/learn_kit.dart' show LearnMark;
 
 import '../nahw_exercise_view.dart';
@@ -1102,7 +1104,7 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
         AppSpace.gapXs,
         for (var i = 0; i < _options.length; i++)
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: _arabic(_options[i], key: ValueKey('nahw.admin.option.$i'), label: t('الضبط ${i + 1}', 'Ending ${i + 1}'))),
+            Expanded(child: _arabic(_options[i], key: ValueKey('nahw.admin.option.$i'), label: t('الضبط ${appNumber(i + 1)}', 'Ending ${i + 1}'))),
             _removeButton(_options.length > 2 ? () => _removeOption(i) : null),
           ]),
         Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
@@ -1157,7 +1159,7 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
       AppSpace.gapXs,
       for (var i = 0; i < _options.length; i++)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: _arabic(_options[i], key: ValueKey('nahw.admin.option.$i'), label: t('الخيار ${i + 1}', 'Choice ${i + 1}'))),
+          Expanded(child: _arabic(_options[i], key: ValueKey('nahw.admin.option.$i'), label: t('الخيار ${appNumber(i + 1)}', 'Choice ${i + 1}'))),
           _removeButton(_options.length > 2 ? () => _removeOption(i) : null),
         ]),
       Align(
@@ -1175,7 +1177,7 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
           for (var i = 0; i < _options.length; i++)
             DropdownMenuItem(
               value: i,
-              child: Text(_options[i].text.trim().isEmpty ? t('الخيار ${i + 1}', 'Option ${i + 1}') : _options[i].text,
+              child: Text(_options[i].text.trim().isEmpty ? t('الخيار ${appNumber(i + 1)}', 'Option ${i + 1}') : _options[i].text,
                   overflow: TextOverflow.ellipsis),
             ),
         ],
@@ -1191,7 +1193,7 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
               child: AppField(
                 key: ValueKey('nahw.admin.option.$i'),
                 controller: _options[i],
-                label: t('الخيار ${i + 1}', 'Option ${i + 1}'),
+                label: t('الخيار ${appNumber(i + 1)}', 'Option ${i + 1}'),
                 onChanged: (_) => _changed(),
               ),
             ),
@@ -1212,7 +1214,7 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
             for (var i = 0; i < _options.length; i++)
               DropdownMenuItem(
                 value: i,
-                child: Text(_options[i].text.trim().isEmpty ? t('الخيار ${i + 1}', 'Option ${i + 1}') : _options[i].text,
+                child: Text(_options[i].text.trim().isEmpty ? t('الخيار ${appNumber(i + 1)}', 'Option ${i + 1}') : _options[i].text,
                     overflow: TextOverflow.ellipsis),
               ),
           ],
@@ -1229,7 +1231,7 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
               child: AppField(
                 key: ValueKey('nahw.admin.cat.$i'),
                 controller: _cats[i].$1,
-                label: t('القسم ${i + 1} بالعربية', 'Category ${i + 1} (Arabic)'),
+                label: t('القسم ${appNumber(i + 1)} بالعربية', 'Category ${i + 1} (Arabic)'),
                 onChanged: (_) => _changed(),
               ),
             ),
@@ -1260,7 +1262,7 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
                   child: AppField(
                     key: ValueKey('nahw.admin.item.$i'),
                     controller: _items[i],
-                    label: t('الكلمة ${i + 1}', 'Word ${i + 1}'),
+                    label: t('الكلمة ${appNumber(i + 1)}', 'Word ${i + 1}'),
                     onChanged: (_) => _changed(),
                   ),
                 ),
@@ -1273,7 +1275,7 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
                   for (var k = 0; k < d.categories.length; k++)
                     DropdownMenuItem(
                       value: d.categories[k].key,
-                      child: Text(_cats[k].$1.text.trim().isEmpty ? t('القسم ${k + 1}', 'Category ${k + 1}') : _cats[k].$1.text,
+                      child: Text(_cats[k].$1.text.trim().isEmpty ? t('القسم ${appNumber(k + 1)}', 'Category ${k + 1}') : _cats[k].$1.text,
                           overflow: TextOverflow.ellipsis),
                     ),
                 ],
@@ -1373,6 +1375,19 @@ class _NahwExerciseEditorState extends State<NahwExerciseEditor> with _Saving<Na
             _ => t('في التدريب: يرى الطالب الشرح بعد كل إجابة.', 'In the practice: the student sees the explanation after every answer.'),
           },
           style: AppType.meta(context),
+        ),
+        AppSpace.gapSm,
+        Text(t('الصعوبة', 'Difficulty'), style: AppType.label(context)),
+        AppSpace.gapXs,
+        AppDropdown<int>(
+          key: const ValueKey('nahw.admin.difficulty'),
+          value: d.difficulty,
+          items: [
+            for (var i = 1; i <= 5; i++) DropdownMenuItem(value: i, child: Text(itemDifficultyName(i), overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (v) {
+            if (v != null) _changed(() => d.difficulty = v);
+          },
         ),
         AppSpace.gapSm,
         AppField(

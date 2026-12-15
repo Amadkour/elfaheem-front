@@ -15,6 +15,7 @@ import 'package:flutter_education_app/features/auth/verified_screen.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
+import 'org_page_kit.dart' show OrgHeroPage;
 import '../admin/admin_common.dart';
 import 'org_common.dart';
 import 'org_creation_fee.dart';
@@ -195,7 +196,10 @@ class _OrgApplicationScreenState extends State<OrgApplicationScreen> {
       useWebCard: true,
       maxWith: 720,
       appBar: ScreenAppBar(title: t('تسجيل مؤسسة تعليمية', 'Register an institution')),
-      child: ListView(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxl), children: [
+      child: OrgHeroPage(
+        title: t('سجّل مؤسستك', 'Register your institution'),
+        subtitle: t('أرسل بيانات مؤسستك لتراجعها إدارة المنصة', 'Send your details for the platform team to review'),
+        child: ListView(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxl), children: [
         AppBanner(
             icon: Icons.info_outline_rounded,
             text: t('١) أرسل الطلب  ٢) أكّد بريدك بالكود  ٣) يراجع فريق المنصة بيانات المؤسسة. لا تُفتح لوحة الإدارة قبل الاعتماد، ويمكنك تعديل الطلب أثناء المراجعة.',
@@ -252,6 +256,7 @@ class _OrgApplicationScreenState extends State<OrgApplicationScreen> {
           ),
         AppButton.primary(label: t('إرسال الطلب', 'Send the application'), icon: Icons.send_rounded, expand: true, busy: _busy, onPressed: _busy ? null : _submit),
       ]),
+      ),
     );
   }
 }

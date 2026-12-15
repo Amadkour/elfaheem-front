@@ -6,6 +6,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_chip.dart' show EntityGuardedChip;
 
@@ -264,7 +265,7 @@ class _CertListDetailPageState extends State<CertListDetailPage> {
 
   Future<void> _issueAll() async {
     final ok = await appConfirm(context,
-        message: 'ci_issue_list_confirm'.tr.replaceAll('{n}', '${_list?.rows.length ?? _list?.count ?? 0}'),
+        message: 'ci_issue_list_confirm'.tr.replaceAll('{n}', appDigits('${_list?.rows.length ?? _list?.count ?? 0}')),
         confirmLabel: 'ci_issue_list'.tr);
     if (!ok || !mounted) return;
     setState(() => _busy = true);
@@ -421,18 +422,18 @@ class CertListBody extends StatelessWidget {
     final c = context.colors;
     final rows = list?.rows ?? const <Map<String, dynamic>>[];
     final header = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      Text('ci_people_n'.tr.replaceAll('{n}', '${rows.isEmpty ? (list?.count ?? 0) : rows.length}'), style: AppType.meta(context)),
+      Text('ci_people_n'.tr.replaceAll('{n}', appDigits('${rows.isEmpty ? (list?.count ?? 0) : rows.length}')), style: AppType.meta(context)),
       const SizedBox(height: AppSpace.sm),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        FilledButton.icon(
+        AppButton.primary(
           onPressed: busy ? null : onAddPerson,
-          icon: const Icon(Icons.person_add_alt_1_rounded, size: AppIconSize.md),
-          label: Text('ci_add_person'.tr),
+          icon: Icons.person_add_alt_1_rounded,
+          label: 'ci_add_person'.tr,
         ),
-        OutlinedButton.icon(
+        AppButton.secondary(
           onPressed: busy || !canIssue || rows.isEmpty ? null : onIssueAll,
-          icon: const Icon(Icons.workspace_premium_outlined, size: AppIconSize.md),
-          label: Text('ci_issue_list'.tr),
+          glyph: 'cert',
+          label: 'ci_issue_list'.tr,
         ),
       ]),
       if (!canIssue) ...[

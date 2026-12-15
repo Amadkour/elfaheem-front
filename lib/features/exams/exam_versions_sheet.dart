@@ -9,6 +9,7 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_versions.dart';
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show versionsBubbleText;
+import 'hub/tea_sections.dart';
 
 /// Opens the sheet; the versions after it (null when closed without generating).
 /// [initialCount]: the number to start from when none are made yet (what the exam's plan asked for).
@@ -48,11 +49,8 @@ class VersionsForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    Widget stepper(int value, int min, int max, ValueChanged<int> on, {Key? k}) => Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(onPressed: value > min ? () => on(value - 1) : null, icon: const Icon(Icons.remove_circle_outline_rounded), tooltip: t('أقل', 'Less')),
-          SizedBox(width: 36, child: Text('$value', key: k, textAlign: TextAlign.center, style: appText(17, w: FontWeight.w800, c: c.textDark))),
-          IconButton(onPressed: value < max ? () => on(value + 1) : null, icon: const Icon(Icons.add_circle_outline_rounded), tooltip: t('أكثر', 'More')),
-        ]);
+    Widget stepper(int value, int min, int max, ValueChanged<int> on, {Key? k}) => TeaStepper(
+        value: '$value', valueKey: k, less: t('أقل', 'Less'), more: t('أكثر', 'More'), onMinus: value > min ? () => on(value - 1) : null, onPlus: value < max ? () => on(value + 1) : null);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         Expanded(child: Text(t('كم نموذجًا؟', 'How many versions?'), style: appText(14, w: FontWeight.w700, c: c.textDark))),
@@ -76,10 +74,8 @@ class VersionsForm extends StatelessWidget {
         const SizedBox(height: AppSpace.md),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final v in versions)
-            Chip(
-              label: Text('${t('نموذج', 'Version')} ${v.code}${v.copies == null ? '' : ' · ${v.copies}'}', overflow: TextOverflow.ellipsis),
-              avatar: Icon(versionShuffled(v, versions.first) ? Icons.shuffle_rounded : Icons.format_list_numbered_rounded, size: 16),
-            ),
+            TeaBadge(teaDigits('${t('نموذج', 'Version')} ${v.code}${v.copies == null ? '' : ' · ${v.copies}'}'),
+                icon: versionShuffled(v, versions.first) ? Icons.shuffle_rounded : Icons.format_list_numbered_rounded, color: AppAreaScope.of(context).ink),
         ]),
       ],
       const SizedBox(height: AppSpace.md),
@@ -139,7 +135,7 @@ class _ExamVersionsSheetState extends State<ExamVersionsSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => AppSheetContent(title: t('نماذج الاختبار', 'Exam versions'), children: [
+  Widget build(BuildContext context) => AppSheetContent(icon: Icons.shuffle_rounded, title: t('نماذج الاختبار', 'Exam versions'), children: [
         VersionsForm(
           count: _count,
           shuffleQuestions: _q,
@@ -159,7 +155,7 @@ class _ExamVersionsSheetState extends State<ExamVersionsSheet> {
         if (_result != null && _warnings.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.sm),
-            child: OutlinedButton(onPressed: () => Navigator.of(context).pop(_result), child: Text(t('تم', 'Done'))),
+            child: AppButton.secondary(label: t('تم', 'Done'), onPressed: () => Navigator.of(context).pop(_result)),
           ),
       ]);
 }

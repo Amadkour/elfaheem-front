@@ -29,6 +29,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asMapList, t;
 import 'package:flutter_education_app/features/rag/rag_learning.dart' show LearningApi, kRagLearningFeatureKey;
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart' show kProctorPresets;
 import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/exam_all_screen.dart' show staffOrgs;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
@@ -58,10 +59,17 @@ import 'package:flutter_education_app/features/exams/hub/create/exam_create_logi
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_parts.dart';
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_prefs.dart';
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_sync.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_scope.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_scope_step.dart';
+import 'package:flutter_education_app/features/exams/exam_gen_api.dart' show ExamGenV2Api, GenJob, genResumableOf;
+import 'package:flutter_education_app/features/exams/hub/create/marks_exam_sheet.dart' show openMarksExamSheet;
 import 'package:flutter_education_app/features/exams/hub/create/offline_steps.dart';
+import 'package:flutter_education_app/features/exams/hub/hub_degrees_import_sheet.dart' show openHubDegreesImport;
+import 'package:flutter_education_app/features/exams/hub/hub_logic.dart' show kHubImportKey;
 import 'package:flutter_education_app/features/exams/hub/create/paper_preview.dart';
 import 'package:flutter_education_app/features/exams/hub/create/question_sources.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
+import '../tea_sections.dart';
 
 /// Opens the wizard. [courseId] / [orgId] fix or narrow where the exam goes.
 Future<void> openExamCreateWizard(BuildContext context, {int? orgId, int? courseId}) async {
@@ -91,8 +99,8 @@ List<NewExamPlace> createPlaces(AllExamsData data, Map<int, String> orgs, {int? 
 /// The sheet types as the wizard needs them, so a render can hand them over without a server.
 typedef CreateTemplates = ({List<OmrTemplateItem>? items, String? error});
 
-class ExamCreateWizard extends StatefulWidget {
-  const ExamCreateWizard({super.key, this.orgId, this.courseId, this.sync, this.placesLoader, this.templatesLoader, this.initialPlan, this.initialStep, this.startedQuestions});
+class ExamCreateWizard extends StatelessWidget {
+  const ExamCreateWizard({super.key, this.orgId, this.courseId, this.sync, this.placesLoader, this.templatesLoader, this.initialPlan, this.initialStep, this.startedQuestions, this.genApi});
   final int? orgId;
   final int? courseId;
 
@@ -103,16 +111,26 @@ class ExamCreateWizard extends StatefulWidget {
   final ExamCreatePlan? initialPlan;
   final CreateStep? initialStep;
   final bool? startedQuestions;
+  final ExamGenV2Api? genApi;
 
   @override
-  State<ExamCreateWizard> createState() => _ExamCreateWizardState();
+  Widget build(BuildContext context) => T2Scope(child: _ExamCreateWizardPage(this));
 }
 
-class _ExamCreateWizardState extends State<ExamCreateWizard> {
-  late final ExamCreateSync _sync = widget.sync ?? ExamCreateSync();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _ExamCreateWizardPage extends StatefulWidget {
+  const _ExamCreateWizardPage(this.page);
+  final ExamCreateWizard page;
+
+  @override
+  State<_ExamCreateWizardPage> createState() => _ExamCreateWizardState();
+}
+
+class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
+  late final ExamCreateSync _sync = widget.page.sync ?? ExamCreateSync();
   late final ExamAuthoringApi _api = _sync.api;
   final _setupApi = ExamSetupApi();
-  late final ExamCreatePlan _plan = widget.initialPlan ?? ExamCreatePlan(title: quickKindTitle(QuickKind.quiz));
+  late final ExamCreatePlan _plan = widget.page.initialPlan ?? ExamCreatePlan(title: quickKindTitle(QuickKind.quiz));
   final _review = ExamGenReview();
   late final _learning = LearningApi();
   late final _title = TextEditingController(text: _plan.exam.title);
@@ -145,6 +163,15 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
   List<LockSession> _sessions = const [];
   int? _sessionsFor;
 
+  // scope / certificate pickers (PROCTOR_PLAN A5)
+  final _scopeApi = ExamScopeApi();
+  List<ScopeSession> _scopeSessions = const [];
+  List<ScopeVideo> _scopeVideos = const [];
+  List<ScopeCertificate> _certs = const [];
+  int? _scopeFor;
+  int? _videosFor;
+  bool _loadingVideos = false;
+
   // template
   List<OmrTemplateItem>? _templates;
   List<OmrTemplateItem> _pending = const [];
@@ -152,9 +179,13 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
   bool _justSent = false;
 
   // questions
-  late bool _started = widget.startedQuestions ?? _plan.hasContent;
+  late bool _started = widget.page.startedQuestions ?? _plan.hasContent;
   String _genNotice = '';
   bool _feedbackSent = false;
+
+  /// The course's generation that is still running, or finished and not taken (the bar above the list).
+  GenJob? _genJob;
+  bool _genLooking = false, _genOpen = false;
 
   // the end
   bool _published = false;
@@ -169,7 +200,21 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
   @override
   void initState() {
     super.initState();
+    _seedProctor();
     _load();
+  }
+
+  /// A new exam starts from the platform's (or the organization's) hall defaults; a platform that never chose one gives
+  /// `off`, and then the wizard proposes `standard` (device check + leave lock, owner decision 12). Custom defaults, or
+  /// a teacher who may not change the hall, keep what the server seeds (nothing is sent).
+  bool get _hallOn => !AppConfig.disableList.contains('exam.proctor');
+
+  void _seedProctor() {
+    if (_plan.proctorPreset != null || !_hallOn) return;
+    final part = ExamPolicy.current.proctor;
+    final d = part.defaults.preset;
+    if (!part.limits.teacherCanChange || !kProctorPresets.contains(d)) return;
+    _plan.proctorPreset = d == 'off' ? 'standard' : d;
   }
 
   @override
@@ -183,7 +228,7 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
     if (!mode.loaded) await mode.ready();
     final orgs = staffOrgs();
     final data = await loadAllExams(orgs: orgs);
-    return (createPlaces(data, orgs, orgId: widget.orgId), orgs);
+    return (createPlaces(data, orgs, orgId: widget.page.orgId), orgs);
   }
 
   Future<void> _load() async {
@@ -191,14 +236,14 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
       _loading = true;
       _loadError = null;
     });
-    final fixedCourse = widget.courseId;
+    final fixedCourse = widget.page.courseId;
     _plan.answerSheetOn = _answerSheetOn;
     try {
-      if (widget.initialPlan != null && widget.placesLoader == null) {
+      if (widget.page.initialPlan != null && widget.page.placesLoader == null) {
         _places = const [];
         _whereNeeded = false;
       } else {
-        final (places, orgs) = await (widget.placesLoader?.call() ?? _loadPlaces());
+        final (places, orgs) = await (widget.page.placesLoader?.call() ?? _loadPlaces());
         if (!mounted) return;
         _places = places;
         _orgNames = orgs;
@@ -206,7 +251,7 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
       final places = _places ?? const <NewExamPlace>[];
       if (fixedCourse != null) {
         final known = places.where((p) => p.courseId == fixedCourse).firstOrNull;
-        _plan.setPlace(known ?? (courseId: fixedCourse, orgId: widget.orgId, name: ''));
+        _plan.setPlace(known ?? (courseId: fixedCourse, orgId: widget.page.orgId, name: ''));
         _whereNeeded = false;
       } else if (places.length == 1) {
         _plan.setPlace(places.first);
@@ -222,13 +267,13 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
         return;
       }
       // only the course's name was missing: the wizard works without it
-      _plan.setPlace((courseId: fixedCourse, orgId: widget.orgId, name: ''));
+      _plan.setPlace((courseId: fixedCourse, orgId: widget.page.orgId, name: ''));
       _whereNeeded = false;
     }
     if (!mounted) return;
     unawaited(_remember());   // never holds the first step back: a slow store only means nothing is preselected
     final steps = _steps;
-    final initial = widget.initialStep;
+    final initial = widget.page.initialStep;
     setState(() {
       _loading = false;
       _step = initial != null && steps.contains(initial) ? initial : steps.first;
@@ -268,7 +313,29 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
   void _enter(CreateStep s) {
     if (s == CreateStep.layout) _ensureLayout();
     if (s == CreateStep.template && _templates == null) _loadTemplates();
-    if (s == CreateStep.publish) _loadSessions();
+    if (s == CreateStep.where || s == CreateStep.publish) unawaited(_loadScopeLists());
+    if (s == CreateStep.publish && !_scopeOn) _loadSessions();    // with the scope on, the Where step asked it
+    if (s == CreateStep.questions) unawaited(_followGen());
+  }
+
+  /// Finds the course's running generation and follows it while this page is open. Quiet: without it there is no bar.
+  Future<void> _followGen() async {
+    final course = _plan.exam.courseId;
+    if (course == null || !_canGenerate || _genLooking || _genOpen) return;
+    if (widget.page.genApi == null && widget.page.sync != null) return;   // a render without a server
+    final api = widget.page.genApi ?? ExamGenV2Api();
+    _genLooking = true;
+    final r = await api.list(course);
+    final job = r.ok ? genResumableOf(r.map, courseId: course) : null;
+    if (mounted && !_genOpen) setState(() => _genJob = job);
+    if (job != null && job.active && mounted && !_genOpen) {
+      await api.waitFor(job.id,
+          cancelled: () => !mounted || _genOpen || _plan.exam.courseId != course,
+          onJob: (j) {
+            if (mounted && !_genOpen) setState(() => _genJob = j.resumable ? j : null);
+          });
+    }
+    _genLooking = false;
   }
 
   /// Online or on paper: every other answer is kept, so a sheet chosen earlier stays chosen on the way back.
@@ -284,6 +351,85 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
     final best = recommendedPaperLayout(mix, omrOn: _omrOn);
     if (l == best) return;
     setState(() => _plan.setLayout(best));
+  }
+
+  bool get _scopeOn => !AppConfig.disableList.contains(kExamScopeFeatureKey);
+  bool get _certOn => !AppConfig.disableList.contains(kExamCertificateLinkFeatureKey);
+  bool get _entryOn => !AppConfig.disableList.contains(kCourseEntryExamFeatureKey);
+
+  /// The course's sessions and certificates for the pickers (once per course).
+  Future<void> _loadScopeLists() async {
+    final id = _plan.exam.courseId;
+    if (id == null || id == _scopeFor || !(_scopeOn || _certOn)) return;
+    _scopeFor = id;
+    final sessions = _scopeOn ? await _scopeApi.sessions(id) : const <ScopeSession>[];
+    final certs = _certOn ? await _scopeApi.certificates(id) : const <ScopeCertificate>[];
+    if (!mounted || _scopeFor != id) return;
+    setState(() {
+      _scopeSessions = sessions;
+      _certs = certs;
+    });
+  }
+
+  Future<void> _loadVideos(int sessionId) async {
+    if (sessionId == _videosFor) return;
+    _videosFor = sessionId;
+    setState(() {
+      _loadingVideos = true;
+      _scopeVideos = const [];
+    });
+    final v = await _scopeApi.videos(sessionId);
+    if (!mounted || _videosFor != sessionId) return;
+    setState(() {
+      _scopeVideos = v;
+      _loadingVideos = false;
+    });
+  }
+
+  void _setScope(ExamScopeRef s) {
+    setState(() => _plan.exam.scope = s);
+    if (s.kind == ExamScopeKind.material && s.sessionId != null) unawaited(_loadVideos(s.sessionId!));
+  }
+
+  /// The Where step: the place, then (for a course) what in it the exam is about.
+  Widget _whereBody() {
+    final where = CreateWhereBody(places: _places, selected: _plan.place, orgNames: _orgNames, onPick: (p) {
+      setState(() => _plan.setPlace(p));
+      unawaited(_loadScopeLists());
+    });
+    if (!_scopeOn || !_plan.hasCourse) return where;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      where,
+      const SizedBox(height: AppSpace.md),
+      ExamScopePicker(
+        key: const ValueKey('create.scope'),
+        scope: _plan.exam.scope,
+        sessions: _scopeSessions,
+        videos: _scopeVideos,
+        loadingVideos: _loadingVideos,
+        locked: _plan.exam.isEntry,
+        onChanged: _setScope,
+      ),
+    ]);
+  }
+
+  /// The Settings step's two extras: the certificate on passing and "this is the course's entry exam".
+  Widget _scopeExtras() {
+    final hasCourse = _plan.hasCourse;
+    final entry = _entryOn && hasCourse;
+    final cert = _certOn && hasCourse;
+    if (!entry && !cert) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (cert) ExamCertificatePicker(certificates: _certs, selected: _plan.exam.certificateId, onChanged: (v) => setState(() => _plan.exam.certificateId = v)),
+      if (entry)
+        EntryExamSwitch(
+          value: _plan.exam.isEntry,
+          enabled: !_plan.isPaper,
+          reason: _plan.isPaper ? examScopeCodeText('entry_online_only') : null,
+          onChanged: (v) => setState(() => _plan.exam.setEntry(v)),
+        ),
+      const SizedBox(height: AppSpace.sm),
+    ]);
   }
 
   Future<void> _loadSessions() async {
@@ -441,8 +587,8 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
     setState(() => _templatesError = null);
     List<OmrTemplateItem>? got;
     String? error;
-    if (widget.templatesLoader != null) {
-      final r = await widget.templatesLoader!();
+    if (widget.page.templatesLoader != null) {
+      final r = await widget.page.templatesLoader!();
       got = r.items;
       error = r.error;
     } else {
@@ -509,8 +655,15 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
 
   Future<void> _generate() async {
     final q = _plan.exam;
+    _genOpen = true;   // the generator follows the job itself while it is open
     final got = await openExamGenerator(context, courseId: q.courseId!, orgId: q.orgId, avoidPrompts: [for (final x in q.questions) x.prompt]);
-    if (got == null || got.items.isEmpty || !mounted) return;
+    _genOpen = false;
+    if (!mounted) return;
+    if (got == null || got.items.isEmpty) {
+      unawaited(_followGen());   // closed while it was still writing: the bar shows how far it is
+      return;
+    }
+    setState(() => _genJob = null);
     _review.track(got);
     setState(() {
       for (final x in got.questions) {
@@ -524,6 +677,18 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
     showAppNotice(_plan.isBubble && cant > 0
         ? t('أُضيف ${questionsCountText(got.items.length)}، منها ${questionsCountText(cant)} لا تناسب ورقة التظليل', '${questionsCountText(got.items.length)} added; ${questionsCountText(cant)} do not fit a bubble sheet')
         : t('أُضيف ${questionsCountText(got.items.length)}. راجعها قبل النشر', '${questionsCountText(got.items.length)} added. Review them before publishing'));
+  }
+
+  /// An exam held outside: make it, then the hub's one totals import. The wizard is done either way.
+  Future<void> _marksFromExcel() async {
+    final made = await openMarksExamSheet(context, api: _api, courseId: _plan.exam.courseId!, orgId: _plan.exam.orgId, title: _plan.exam.title);
+    if (made == null || !mounted) return;
+    final saved = await openHubDegreesImport(context, examId: made.id, title: made.title);
+    if (!mounted) return;
+    if (!saved) {
+      showAppNotice(t('بقي الاختبار في صفحة الاختبارات، واستورد درجاته متى شئت', 'The exam is on the Exams page; import its marks whenever you like'));
+    }
+    Navigator.of(context).pop();
   }
 
   Future<void> _pickFile() async {
@@ -605,8 +770,8 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
       final ok = await appConfirm(context,
           danger: true,
           confirmLabel: t('استخدم الملف', 'Use the file'),
-          message: t('ملف الامتحان يُطبع كما هو، فتُحذف من هذا الاختبار ${questionsCountText(_plan.held.length)} مستوردة. أسئلتك المكتوبة تبقى محفوظة.',
-              'The exam file prints as it is, so ${questionsCountText(_plan.held.length)} imported into this exam will be removed. Your written questions are kept.'));
+          message: teaDigits(t('ملف الامتحان يُطبع كما هو، فتُحذف من هذا الاختبار ${questionsCountText(_plan.held.length)} مستوردة. أسئلتك المكتوبة تبقى محفوظة.',
+              'The exam file prints as it is, so ${questionsCountText(_plan.held.length)} imported into this exam will be removed. Your written questions are kept.')));
       if (!ok || !mounted) return;
       for (final h in List.of(_plan.held)) {
         await _removeHeld(h);
@@ -726,7 +891,7 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
       onFollow: () => nav.pushReplacement(MaterialPageRoute(builder: (_) => ExamResultsScreen(examId: id, examTitle: q.title.trim(), courseId: q.courseId))),
       onShare: () async {
         await Clipboard.setData(ClipboardData(
-            text: t('الاختبار «${q.title.trim()}» متاح الآن في $where على NextBrain.', 'The exam "${q.title.trim()}" is now open in $where on NextBrain.')));
+            text: teaDigits(t('الاختبار «${q.title.trim()}» متاح الآن في $where على NextBrain.', 'The exam "${q.title.trim()}" is now open in $where on NextBrain.'))));
         showAppNotice(t('نسخنا الرسالة. الصقها حيث تكلّم طلابك.', 'Message copied. Paste it wherever you talk to your students.'));
       },
     );
@@ -765,7 +930,7 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
       error: _error,
       hint: ready ? null : _hint(),
       body: _body(),
-      primaryLabel: last ? (_plan.isElectronic ? t('انشر الاختبار', 'Publish the exam') : t('أنشئ وجهّز الطباعة', 'Create and print')) : t('متابعة', 'Continue'),
+      primaryLabel: last ? (_plan.isElectronic ? t('انشر الاختبار', 'Publish the exam') : t('أنشئ وجهّز الطباعة', 'Create and print')) : t('التالي', 'Next'),
       primaryIcon: last && _plan.isElectronic ? Icons.send_rounded : null,
       // the questions step takes the press even when not ready: it is what shows which question needs what
       onPrimary: _busy || !(ready || _step == CreateStep.questions) ? null : _next,
@@ -773,7 +938,8 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
       backLabel: i == 0 ? t('إغلاق', 'Close') : t('رجوع', 'Back'),
       onBack: _busy ? null : _back,
       onClose: _askLeave,
-      estimate: createEstimate(_plan),
+      // the questions and their marks have a line of their own once that step is done
+      estimate: i > steps.indexOf(CreateStep.questions) ? createEstimate(_plan).where((e) => e.$1 != questionsWord() && e.$1 != totalWord()).toList() : createEstimate(_plan),
     );
   }
 
@@ -781,9 +947,9 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
 
   (String, String?) _texts() => switch (_step) {
         CreateStep.where => (t('لأي مقرر هذا الاختبار؟', 'Where does this exam belong?'), t('يحدد المكان طلاب الاختبار', 'The place decides who the students are')),
-        CreateStep.answer => (t('كيف يُؤدّى الاختبار؟', 'How is the exam taken?'), t('على التطبيق أو ورقيًا', 'In the app, or on paper')),
-        CreateStep.questions => (t('الأسئلة', 'The questions'), null),
-        CreateStep.layout => (t('أين يجيب الطلاب؟', 'Where do students answer?'), t('اخترنا الأنسب لأسئلتك، ويمكنك تغييره', 'We picked the best fit for your questions; you can change it')),
+        CreateStep.answer => (t('كيف يُؤدّى الاختبار؟', 'How is the exam taken?'), null),
+        CreateStep.questions => (t('ما الأسئلة؟', 'What are the questions?'), null),
+        CreateStep.layout => (t('أين يجيب الطلاب؟', 'Where do students answer?'), null),
         CreateStep.template => (t('نموذج ورقة التظليل', 'The bubble form'), t('ورقة جاهزة، أو استورد ورقة لديك، أو صمّم ورقة جديدة', 'A ready sheet, one you already have, or a new design')),
         CreateStep.publish => (t('متى وكيف يفتح؟', 'When and how does it open?'), null),
         CreateStep.sheets => (t('كم نسخة تُطبع؟', 'Which copies are printed?'), t('نسخة عامة واحدة، أو نسخة باسم كل طالب', 'One generic copy, or one named for each student')),
@@ -803,12 +969,25 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
       };
 
   Widget _body() => switch (_step) {
-        CreateStep.where => CreateWhereBody(places: _places, selected: _plan.place, orgNames: _orgNames, onPick: (p) => setState(() => _plan.setPlace(p))),
+        CreateStep.where => _whereBody(),
         CreateStep.answer => CreateAnswerBody(
             formats: kCreateModes,
             value: _plan.answer == null ? null : createModeOf(_plan.answer!),
             lastUsed: _lastAnswer == null ? null : createModeOf(_lastAnswer!),
-            onPick: (v) => setState(() => _pickMode(v)),
+            onPick: (v) => setState(() {
+              // leaving the "exam file" card: back to questions in the app, the file stays for the way back
+              if (_plan.exam.isFile && _plan.isElectronic) _plan.exam.source = QuickSource.questions;
+              _pickMode(v);
+            }),
+            file: _plan.exam.isFile && _plan.isElectronic,
+            onFile: _plan.held.isNotEmpty
+                ? null
+                : () => setState(() {
+                      _plan.exam.source = QuickSource.file;
+                      _started = true;
+                      _pickMode(AnswerFormat.online);
+                    }),
+            onMarks: _plan.hasCourse && !_busy && !AppConfig.disableList.contains(kHubImportKey) ? _marksFromExcel : null,
           ),
         CreateStep.questions => _questionsBody(),
         CreateStep.layout => CreateLayoutBody(
@@ -997,12 +1176,27 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
   Widget _questionsBody() {
     final c = context.colors;
     final q = _plan.exam;
+    final job = _genJob;
+    final jobBar = job == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.md),
+            child: CreateGenJobBar(
+              key: const ValueKey('create.gen_job'),
+              ready: job.progress.readyCount,
+              total: job.progress.total,
+              percent: job.progress.percent,
+              running: job.active,
+              onTap: _busy ? null : _generate,
+            ),
+          );
     // the layout follows the questions (D-697): only an exam made the D-661 way, its bubble sheet chosen first, is held to it
     final bubble = _plan.isBubble && _plan.layout == null;
     if (!_started) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (bubble) ...[const CreateBubbleRules(), const SizedBox(height: AppSpace.md)],
         if (_plan.answerBooklet) ...[const CreateTableRules(), const SizedBox(height: AppSpace.md)],
+        ?jobBar,
         CreateQuestionWayBody(onPick: _way, hasCourse: _plan.hasCourse, canGenerate: _canGenerate, canImportForms: quickFormsAvailable, bubble: bubble),
       ]);
     }
@@ -1013,7 +1207,7 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
       const SizedBox(height: AppSpace.sm),
       if (bubble) ...[const CreateBubbleRules(), const SizedBox(height: AppSpace.sm)],
       if (bubble && _plan.answerSheetOn) ...[
-        AppBanner(
+        TeaBanner(
           key: const ValueKey('create.bubble.written'),
           icon: Icons.edit_note_rounded,
           text: t('الأسئلة الكتابية (رقم، كلمة، إجابة قصيرة أو طويلة) تُطبع في ورقة إجابة منفصلة يقرؤها الماسح.',
@@ -1032,24 +1226,27 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
         CreatePaperFileChoice(usingFile: true, questionsKept: q.questions.length, onTap: _busy ? null : () => _setSource(QuickSource.questions)),
       ] else ...[
         if (_genNotice.isNotEmpty)
-          Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: _genNotice)),
-        Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: QuestionSourcesSummary(counts: _plan.originCounts)),
-        ..._questionRows(perQ),
-        if (q.questions.isEmpty && _plan.held.isEmpty)
-          AppEmpty(icon: Icons.post_add_rounded, title: t('أضف أول سؤال', 'Add the first question'), message: t('اكتب سؤالًا من الأسفل، أو أضف أسئلة من مصدر آخر', 'Write one below, or add questions from another source')),
-        const SizedBox(height: AppSpace.xxs),
-        Text(t('اكتب سؤالًا', 'Write a question'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600)),
-        const SizedBox(height: AppSpace.xs),
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          for (final ty in bubble ? [...kBubbleQuestionTypes, if (_plan.answerSheetOn) ...kWrittenQuestionTypes] : quickQuestionTypes)
-            AppPill(key: ValueKey('create.add.$ty'), icon: quickTypeIcon(ty), label: quickTypeLabel(ty), onTap: () => setState(() => q.questions.add(QuickQuestion.ofType(ty)))),
-        ]),
-        const SizedBox(height: AppSpace.md),
+          Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: TeaBanner(icon: Icons.info_outline_rounded, color: c.warning, text: _genNotice)),
         CreateSourceBar(
+          bubble: bubble,
+          onWrite: _busy ? null : () => _addQuestion('mcq_single'),
           onGenerate: _plan.hasCourse && _canGenerate && !_busy ? _generate : null,
           onForms: quickFormsAvailable && !_busy ? _importForms : null,
           onExcel: _busy ? null : _importExcel,
         ),
+        const SizedBox(height: AppSpace.md),
+        ?jobBar,
+        QuestionListHead(count: _plan.questionCount, total: marksCountText(_plan.totalPoints)),
+        AppSpace.gapSm,
+        ..._questionRows(perQ),
+        if (q.questions.isEmpty && _plan.held.isEmpty)
+          AppEmpty(icon: Icons.post_add_rounded, title: t('أضف أول سؤال', 'Add the first question'), message: t('اكتب سؤالًا، أو أضف أسئلة من مصدر آخر', 'Write one, or add questions from another source')),
+        Text(t('أضف سؤالًا من نوع', 'Add a question of type'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600)),
+        const SizedBox(height: AppSpace.xs),
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          for (final ty in bubble ? [...kBubbleQuestionTypes, if (_plan.answerSheetOn) ...kWrittenQuestionTypes] : quickQuestionTypes)
+            AppChip(key: ValueKey('create.add.$ty'), icon: quickTypeIcon(ty), label: quickTypeLabel(ty), onTap: () => _addQuestion(ty)),
+        ]),
         if (!bubble) ...[
           const SizedBox(height: AppSpace.md),
           CreatePaperFileChoice(usingFile: false, onTap: _busy ? null : () => _setSource(QuickSource.file)),
@@ -1057,16 +1254,27 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
       ],
       if (_tried && rawErrors.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),
-        AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: rawErrors.map(quickCodeText).join('\n')),
+        TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: rawErrors.map(quickCodeText).join('\n')),
       ],
       if (_tried && rawErrors.isEmpty && perQ.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),
-        AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: t('أكمل الأسئلة المعلّمة', 'Complete the marked questions')),
+        TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: t('أكمل الأسئلة المعلّمة', 'Complete the marked questions')),
       ],
     ]);
   }
 
-  /// The one list (D-717): written questions as editable cards, held ones (imports) as compact cards, each with where it
+  /// The written questions open for editing; the others are closed rows. A new one opens, one with a problem stays open.
+  final Set<QuickQuestion> _editing = Set.identity();
+
+  void _addQuestion(String type) => setState(() {
+        final x = QuickQuestion.ofType(type);
+        _plan.exam.questions.add(x);
+        _editing
+          ..clear()
+          ..add(x);
+      });
+
+  /// The one list (D-717): written questions as rows that open to their editor, held ones (imports) as compact cards, each with where it
   /// came from and up / down; numbered in the exam's order.
   List<Widget> _questionRows(Map<int, List<String>> perQ) {
     final q = _plan.exam;
@@ -1094,10 +1302,13 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
       }
       final x = e.local!;
       final i = q.questions.indexOf(x);
+      final hasProblem = (perQ[i] ?? const []).isNotEmpty;
+      if (x.prompt.trim().isEmpty || hasProblem) _editing.add(x); // stays open while it is typed into
+      final open = _editing.contains(x);
+      final remove = _reviewing(x) ? () => _reject(x) : () => setState(() => q.questions.remove(x));
       out.add(Padding(
         padding: const EdgeInsets.only(bottom: AppSpace.sm),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          CreateEntryStrip(key: ValueKey('create.entry.$k'), origin: _plan.originOf(x), onUp: up, onDown: down),
           if (_reviewing(x))
             GenReviewBar(
               key: ObjectKey(_review.of(x)),
@@ -1108,7 +1319,28 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
               meta: genMetaOf(x),
               onRegenerate: genMetaOf(x) == null ? null : () => _regenerate(x),
             ),
-          QuickQuestionCard(
+          if (!open)
+            QuestionRowCard(
+              key: ValueKey('create.entry.$k'),
+              number: k + 1,
+              prompt: x.prompt,
+              type: x.type,
+              origin: _plan.originOf(x),
+              marks: marksCountText(x.points),
+              onUp: up,
+              onDown: down,
+              onRemove: remove,
+              editKey: ValueKey('create.entry.$k.edit'),
+              onEdit: () => setState(() => _editing.add(x)),
+            )
+          else ...[
+            CreateEntryStrip(
+                key: ValueKey('create.entry.$k'),
+                origin: _plan.originOf(x),
+                onUp: up,
+                onDown: down,
+                onDone: hasProblem || x.prompt.trim().isEmpty ? null : () => setState(() => _editing.remove(x))),
+            QuickQuestionCard(
             key: ObjectKey(x),
             index: k,
             question: x,
@@ -1116,8 +1348,9 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
             courseId: q.courseId,
             errors: perQ[i] ?? const [],
             onChanged: () => setState(() {}),
-            onRemove: _reviewing(x) ? () => _reject(x) : () => setState(() => q.questions.remove(x)),
-          ),
+            onRemove: remove,
+            ),
+          ],
         ]),
       ));
     }
@@ -1128,6 +1361,7 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
     final c = context.colors;
     final errors = publishStepErrors(_plan);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _scopeExtras(),
       CreatePublishBody(
         plan: _plan,
         onPaperPlan: (v) => setState(() {
@@ -1137,11 +1371,14 @@ class _ExamCreateWizardState extends State<ExamCreateWizard> {
         onVersions: (n) => setState(() => _plan.versions = n),
         onShuffleQuestions: (v) => setState(() => _plan.shuffleQuestions = v),
         onShuffleOptions: (v) => setState(() => _plan.shuffleOptions = v),
-        electronicDetail: QuickAdvancedPanel(exam: _plan.exam, sessions: _sessions, onChanged: () => setState(() {}), onFullEditor: _busy ? null : _openEditor),
+        electronicDetail: QuickAdvancedPanel(open: true, totalText: marksCountText(_plan.totalPoints), exam: _plan.exam, sessions: _sessions, lessonLock: !_scopeOn, onChanged: () => setState(() {}), onFullEditor: _busy ? null : _openEditor),
+        proctorPreset: _plan.proctorPreset ?? ExamPolicy.current.proctor.defaults.preset,
+        onProctorPreset: _hallOn ? (v) => setState(() => _plan.proctorPreset = v) : null,
+        proctorLimits: ExamPolicy.current.proctor.limits,
       ),
       if (errors.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),
-        AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: errors.map(quickCodeText).join('\n')),
+        TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: errors.map(quickCodeText).join('\n')),
       ],
     ]);
   }

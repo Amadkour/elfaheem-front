@@ -20,6 +20,7 @@
 //   ScreenIcon · SectionLabel · StyledDropdown · LangRow · LangDropdown
 // ─────────────────────────────────────────────────────────────────────────────
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
@@ -35,7 +36,7 @@ import 'package:flutter_education_app/design/app_gradients.dart'
     show AppBrandInk, AppBrandLabel, AppBrandPanel, AppBrandSpan, AppGradientIcon, BrandInk;
 import 'package:flutter_education_app/design/app_inputs.dart'
     show validateEmail, kEmailRegex, appFieldDecoration, appFieldTextStyle, appFieldFocusInk;
-import 'package:flutter_education_app/design/app_area.dart' show AppAreaScope;
+import 'package:flutter_education_app/design/app_area.dart' show AppAreaScope, KitTone;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp, AppEase, AppJelly, AppPressScale;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
@@ -111,7 +112,10 @@ class AuthLogoTile extends StatelessWidget {
 /// The app's name as an editorial wordmark (the boot splash's) + its tagline, as the admin set them (fallbacks
 /// before the first fetch). Ink on the canvas or on a block; [onHero] is kept for older callers.
 class AuthBrandName extends StatelessWidget {
-  const AuthBrandName({super.key, this.onHero = true, this.large = false, this.ink, this.muted});
+  const AuthBrandName({super.key, this.onHero = true, this.large = false, this.ink, this.muted, this.tagline = true});
+
+  /// false = the name alone (the auth hero: the tagline sits at the foot of the wide panel).
+  final bool tagline;
 
   final bool onHero;
   final bool large;
@@ -137,7 +141,7 @@ class AuthBrandName extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: (large ? AppType.pageTitle(context) : AppType.section(context)).copyWith(color: ink ?? c.textDark, height: 1.1),
             ),
-            Text(
+            if (tagline) Text(
               id.tagline.isNotEmpty ? id.tagline : 'learning_platform'.tr,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -575,6 +579,15 @@ InputDecoration authInputDecoration(
   return base.copyWith(errorMaxLines: 3);
 }
 
+/// [d] with the error edge on every state while [refused] (the design's `.k-in.err`).
+InputDecoration authRefused(BuildContext context, InputDecoration d, bool refused) => !refused
+    ? d
+    : d.copyWith(
+        enabledBorder: d.errorBorder,
+        focusedBorder: d.focusedErrorBorder ?? d.errorBorder,
+        fillColor: Color.lerp(context.colors.cardBg, context.colors.kit.error.tint, .4),
+      );
+
 /// The style of what the person types (the kit's field text).
 TextStyle authFieldText(BuildContext context) => appFieldTextStyle(context);
 
@@ -592,6 +605,9 @@ class IconTextField extends StatelessWidget {
   final TextCapitalization textCapitalization;
   final bool autocorrect;
 
+  /// The whole form was refused (a wrong sign-in): the well wears the error edge, with no line under it.
+  final bool refused;
+
   const IconTextField({
     super.key,
     required this.controller,
@@ -604,6 +620,7 @@ class IconTextField extends StatelessWidget {
     this.onSubmitted,
     this.textCapitalization = TextCapitalization.none,
     this.autocorrect = true,
+    this.refused = false,
   });
 
   @override
@@ -613,7 +630,7 @@ class IconTextField extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         SectionLabel(label: label),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.xxs + AppSpace.hair),
         TextFormField(
           controller: controller,
           keyboardType: keyboard,
@@ -624,7 +641,7 @@ class IconTextField extends StatelessWidget {
           autocorrect: autocorrect,
           style: authFieldText(context),
           cursorColor: context.colors.primary,
-          decoration: authInputDecoration(context, hint: hint ?? label, icon: icon),
+          decoration: authRefused(context, authInputDecoration(context, hint: hint ?? label, icon: icon), refused),
           validator: (v) => (v == null || v.isEmpty) ? '$label is required' : null,
         ),
       ],
@@ -644,8 +661,12 @@ class IconPasswordField extends StatefulWidget {
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
 
+  /// See [IconTextField.refused].
+  final bool refused;
+
   const IconPasswordField({
     super.key,
+    this.refused = false,
     required this.controller,
     required this.label,
     this.obscure,
@@ -679,7 +700,7 @@ class _IconPasswordFieldState extends State<IconPasswordField> {
       mainAxisSize: MainAxisSize.min,
       children: [
         SectionLabel(label: widget.label),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.xxs + AppSpace.hair),
         TextFormField(
           controller: widget.controller,
           obscureText: _obscure,
@@ -693,7 +714,7 @@ class _IconPasswordFieldState extends State<IconPasswordField> {
           keyboardType: TextInputType.visiblePassword,
           style: authFieldText(context),
           cursorColor: c.primary,
-          decoration: authInputDecoration(
+          decoration: authRefused(context, authInputDecoration(
             context,
             hint: '••••••••',
             icon: Icons.lock_outline_rounded,
@@ -708,14 +729,14 @@ class _IconPasswordFieldState extends State<IconPasswordField> {
                 duration: authDuration(context, 180),
                 transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
                 child: Icon(
-                  _obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                  _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                   key: ValueKey(_obscure),
                   size: 20,
                   color: c.textLight,
                 ),
               ),
             ),
-          ),
+          ), widget.refused),
           validator: (v) => (v == null || v.isEmpty) ? '${widget.label} is required' : null,
         ),
       ],
@@ -756,7 +777,7 @@ class _AuthEmailFieldState extends State<AuthEmailField> {
       mainAxisSize: MainAxisSize.min,
       children: [
         SectionLabel(label: widget.label),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.xxs + AppSpace.hair),
         TextFormField(
           controller: widget.controller,
           keyboardType: TextInputType.emailAddress,
@@ -934,7 +955,7 @@ class _AuthButtonState extends State<AuthButton> {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.center,
-      style: AppType.bodyStrong(context).copyWith(color: fg, fontSize: 15, height: 1.2),
+      style: AppType.bodyStrong(context).copyWith(color: fg, fontSize: 15, fontWeight: FontWeight.w700, height: 1.2),
     );
     final icon = widget.icon == null ? null : Icon(widget.icon, size: AppIconSize.md, color: fg);
     final content = AnimatedSwitcher(
@@ -994,7 +1015,8 @@ class _AuthButtonState extends State<AuthButton> {
                   : null,
               style: ButtonStyle(
                 padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: AppSpace.lg)),
-                minimumSize: const WidgetStatePropertyAll(Size(AppTouch.primary, AppTouch.primary)),
+                // `.a1-big`: 52 high
+                minimumSize: const WidgetStatePropertyAll(Size(AppTouch.primary, AppTouch.min + AppSpace.xxs)),
                 elevation: const WidgetStatePropertyAll(0),
                 shadowColor: const WidgetStatePropertyAll(Colors.transparent),
                 splashFactory: NoSplash.splashFactory,
@@ -1095,23 +1117,228 @@ class LinkRow extends StatelessWidget {
   });
 
   @override
+  Widget build(BuildContext context) => AuthLinks(text: message, links: [AuthLink(label: linkText, onTap: onTap)]);
+}
+
+/// The card's last row (`.a1-links`): an optional quiet text, then bold links in the area's ink with a small dot
+/// between them.
+class AuthLinks extends StatelessWidget {
+  const AuthLinks({super.key, this.text, required this.links});
+
+  final String? text;
+  final List<Widget> links;
+
+  @override
   Widget build(BuildContext context) {
-    final ink = appInk(context, context.colors.primary);
+    final c = context.colors;
     return Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(message, style: AppType.body(context)),
-        TextButton(
-          onPressed: onTap,
-          style: TextButton.styleFrom(
-            minimumSize: const Size(AppTouch.min, AppTouch.min),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-            foregroundColor: ink,
+        if (text != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: AppSpace.xxs),
+            child: Text(text!, style: AppType.label(context).copyWith(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.textMedium)),
           ),
-          child: Text(linkText, style: AppType.bodyStrong(context).copyWith(color: ink)),
-        ),
+        for (var i = 0; i < links.length; i++)
+          if (i == 0)
+            links[i]
+          else
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              ExcludeSemantics(
+                child: Container(
+                  width: AppSpace.xxs,
+                  height: AppSpace.xxs,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: c.kit.fieldEdge),
+                ),
+              ),
+              Flexible(child: links[i]),
+            ]),
       ],
+    );
+  }
+}
+
+/// One link of [AuthLinks] (48 dp): the area's readable ink, or [color].
+class AuthLink extends StatelessWidget {
+  const AuthLink({super.key, required this.label, required this.onTap, this.color});
+
+  final String label;
+  final VoidCallback? onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = color ?? appInk(context, AppAreaScope.of(context).ink);
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(AppTouch.min, AppTouch.min),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+        foregroundColor: ink,
+      ),
+      child: Text(label,
+          textAlign: TextAlign.center,
+          style: AppType.label(context).copyWith(fontSize: 13.5, fontWeight: FontWeight.w700, color: ink)),
+    );
+  }
+}
+
+/// The card's second action (`.k-btn.gh`): paper on the field's edge, 48 high, full width.
+class AuthGhostButton extends StatelessWidget {
+  const AuthGhostButton({super.key, required this.label, required this.onPressed, this.icon, this.expand = true, this.accent = false});
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final bool expand;
+
+  /// The words in the area's ink (the parent pages' second button).
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ink = accent ? appInk(context, AppAreaScope.of(context).ink) : c.textDark;
+    final text = Text(label,
+        textAlign: TextAlign.center,
+        style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700, height: 1.3, color: ink));
+    final button = OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(AppTouch.min, AppTouch.min),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.ml, vertical: AppSpace.xs),
+        foregroundColor: c.textDark,
+        backgroundColor: c.cardBg,
+        side: BorderSide(color: c.kit.fieldEdge, width: AppBorder.strong),
+        shape: const StadiumBorder(),
+      ),
+      child: icon == null
+          ? text
+          : Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, size: AppIconSize.md, color: ink),
+              const SizedBox(width: AppSpace.xs),
+              Flexible(child: text),
+            ]),
+    );
+    return expand ? SizedBox(width: double.infinity, child: button) : button;
+  }
+}
+
+/// The round close of an auth sheet's header (a 38 plate in a 48 target).
+class AuthSheetClose extends StatelessWidget {
+  const AuthSheetClose({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return IconButton(
+      tooltip: 'close'.tr,
+      onPressed: onTap,
+      constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+      padding: EdgeInsets.zero,
+      icon: Container(
+        width: AppTouch.min - AppSpace.xs,
+        height: AppTouch.min - AppSpace.xs,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: c.kit.well),
+        child: Icon(Icons.close_rounded, size: AppIconSize.md, color: c.textDark),
+      ),
+    );
+  }
+}
+
+/// A box of the area's tint with a dashed edge (the parent's code tile, the username).
+class AuthDashedBox extends StatelessWidget {
+  const AuthDashedBox({super.key, required this.child, this.radius = AppRadius.tile, this.fill, this.edge, this.stroke = AppBorder.focus});
+
+  final double stroke;
+
+  final Widget child;
+  final double radius;
+  final Color? fill, edge;
+
+  @override
+  Widget build(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    return CustomPaint(
+      foregroundPainter: _DashedEdge(edge ?? set.a.withValues(alpha: .45), radius, stroke),
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: fill ?? set.tint, borderRadius: BorderRadius.circular(radius)),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _DashedEdge extends CustomPainter {
+  _DashedEdge(this.color, this.radius, this.stroke);
+
+  final Color color;
+  final double radius, stroke;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const dash = 6.0, gap = 4.0;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(AppBorder.hairline), Radius.circular(radius)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += dash + gap) {
+        canvas.drawPath(m.extractPath(d, d + dash), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedEdge old) => old.color != color || old.radius != radius || old.stroke != stroke;
+}
+
+/// The card's message (`.a1-alert`): the tone's tint, its icon and the line in bold in its ink, no edge.
+class AuthAlert extends StatelessWidget {
+  const AuthAlert({super.key, required this.text, this.icon = Icons.error_outline_rounded, this.tone, this.title, this.edge = false});
+
+  final String text;
+
+  /// A bold first line; [text] is then the quieter second one.
+  final String? title;
+  final IconData icon;
+
+  /// Default: the error tone.
+  final KitTone? tone;
+
+  /// The parent pages' note wears an edge in its colour (`.gt-note.y`).
+  final bool edge;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tone ?? context.colors.kit.error;
+    final style = AppType.label(context).copyWith(fontSize: 13.5, height: 1.6, color: t.ink);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md - AppSpace.hair, vertical: AppSpace.sm),
+      decoration: BoxDecoration(
+        color: edge ? Color.lerp(t.tint, context.colors.cardBg, .55) : t.tint,
+        borderRadius: BorderRadius.circular(AppRadius.nav),
+        border: edge ? Border.all(color: t.color.withValues(alpha: .6), width: AppBorder.strong) : null,
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.hair),
+          child: Icon(icon, size: AppIconSize.md - AppSpace.hair, color: t.ink),
+        ),
+        const SizedBox(width: AppSpace.xs + AppSpace.hair),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            if (title != null) Text(title!, style: style.copyWith(fontWeight: FontWeight.w700)),
+            Text(text, style: style.copyWith(fontWeight: title == null ? FontWeight.w700 : FontWeight.w500)),
+          ]),
+        ),
+      ]),
     );
   }
 }
@@ -1129,11 +1356,11 @@ class AuthOrDivider extends StatelessWidget {
     return Row(
       children: [
         line(),
-        Flexible(
-          flex: 3,
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 220),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-            child: Text(label, textAlign: TextAlign.center, style: AppType.meta(context)),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + AppSpace.hair),
+            child: Text(label, textAlign: TextAlign.center, style: AppType.meta(context).copyWith(fontSize: 12.5)),
           ),
         ),
         line(),
@@ -1160,52 +1387,37 @@ class AuthPasswordStrength extends StatelessWidget {
     final d = AppMotion.of(context).slow;
     return Semantics(
       label: '${title ?? ''} $label',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          Row(
-            children: [
-              for (var i = 0; i < 4; i++) ...[
-                if (i > 0) const SizedBox(width: AppSpace.xxs),
-                Expanded(
-                  child: AnimatedContainer(
-                    duration: d,
-                    curve: AppEase.out,
-                    height: AppSpace.xxs,
-                    decoration: BoxDecoration(
-                      color: i < strength ? color : c.divider,
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: AppSpace.xs),
-          Row(
-            children: [
-              if (title != null)
-                Expanded(child: Text(title!, style: AppType.meta(context)))
-              else
-                const Spacer(),
-              const SizedBox(width: AppSpace.xs),
-              Flexible(
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: AnimatedSwitcher(
-                    duration: d,
-                    child: Text(
-                      label,
-                      key: ValueKey(label),
-                      textAlign: TextAlign.end,
-                      style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: appInk(context, color)),
-                    ),
-                  ),
+          for (var i = 0; i < 4; i++) ...[
+            if (i > 0) const SizedBox(width: AppSpace.xxs),
+            Expanded(
+              child: AnimatedContainer(
+                duration: d,
+                curve: AppEase.out,
+                height: AppSpace.xxs + AppBorder.hairline,
+                decoration: BoxDecoration(
+                  color: i < strength ? color : c.kit.track,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
+          if (label.isNotEmpty) ...[
+            const SizedBox(width: AppSpace.xs),
+            // a long word wraps instead of pushing the segments out
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: AppTouch.min * 3),
+              child: AnimatedSwitcher(
+                duration: d,
+                child: Text(
+                  label,
+                  key: ValueKey(label),
+                  style: AppType.meta(context).copyWith(fontSize: 12.5, fontWeight: FontWeight.w700, color: appInk(context, color)),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1272,15 +1484,23 @@ class AuthOtpBox extends StatelessWidget {
     this.focused = false,
     this.filled = false,
     this.error = false,
-    this.height = 64,
+    this.height,
   });
 
   final Widget child;
   final bool focused, filled, error;
-  final double height;
+
+  /// null = the design's box height of the width.
+  final double? height;
+
+  static bool _wide(BuildContext context) => MediaQuery.sizeOf(context).width >= 700;
+
+  /// The design's box (`.a1-otp span`): 44 x 54 with 6 between on a phone, 50 x 58 with 9 between wide.
+  static Size sizeOf(BuildContext context) => _wide(context) ? const Size(50, 58) : const Size(44, 54);
+  static double gapOf(BuildContext context) => _wide(context) ? AppSpace.xs + AppBorder.hairline : AppSpace.xxs + AppSpace.hair;
 
   /// The digit style: the large figure role (tabular digits).
-  static TextStyle digitStyle(BuildContext context) => AppType.figureLarge(context).copyWith(height: 1.0);
+  static TextStyle digitStyle(BuildContext context) => AppType.figureLarge(context).copyWith(fontSize: _wide(context) ? 24 : 21, fontWeight: FontWeight.w700, height: 1.0);
 
   @override
   Widget build(BuildContext context) {
@@ -1294,7 +1514,8 @@ class AuthOtpBox extends StatelessWidget {
       border = appFieldFocusInk(context);
       bg = c.inputBg;
     } else if (filled) {
-      border = Color.lerp(c.divider, c.textDark, 0.35)!;
+      // the design's filled box: a sky-ish border on paper
+      border = Color.lerp(c.divider, appFieldFocusInk(context), 0.45)!;
       bg = c.cardBg;
     } else {
       border = c.divider;
@@ -1303,11 +1524,14 @@ class AuthOtpBox extends StatelessWidget {
     return AnimatedContainer(
       duration: AppMotion.of(context).fast,
       curve: AppEase.out,
-      height: height,
+      height: height ?? sizeOf(context).height,
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: AppRadius.controlAll,
-        border: Border.all(color: border, width: focused || error ? AppBorder.focus : AppBorder.hairline),
+        borderRadius: BorderRadius.circular(AppRadius.nav),
+        border: Border.all(color: border, width: AppBorder.focus),
+        boxShadow: focused && !error
+            ? [BoxShadow(color: border.withValues(alpha: .15), spreadRadius: AppSpace.xxs)]
+            : const [],
       ),
       child: child,
     );
@@ -1361,7 +1585,8 @@ class SectionLabel extends StatelessWidget {
   const SectionLabel({super.key, required this.label});
 
   @override
-  Widget build(BuildContext context) => Text(label, style: AppType.label(context).copyWith(height: 1.3));
+  Widget build(BuildContext context) => Text(label,
+      style: AppType.label(context).copyWith(fontSize: 13.5, fontWeight: FontWeight.w700, color: context.colors.textDark, height: 1.3));
 }
 
 // ── 9. Progress bar (step indicator) ─────────────────────────────────────────
@@ -1381,7 +1606,7 @@ class ProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Semantics(
-      label: AppConfig.lang == 'ar' ? 'الخطوة ${currentStep + 1} من $totalSteps' : 'Step ${currentStep + 1} of $totalSteps',
+      label: appDigits(AppConfig.lang == 'ar' ? 'الخطوة ${currentStep + 1} من $totalSteps' : 'Step ${currentStep + 1} of $totalSteps'),
       child: Row(
         children: List.generate(totalSteps, (i) {
           final done = i <= currentStep;

@@ -11,6 +11,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart' show omrLtr, omrNum;
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_data.dart';
+import '../tea_sections.dart';
 
 String _v(double? v) => v == null ? '—' : omrNum(v);
 
@@ -27,7 +28,7 @@ class _Count extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
       decoration: BoxDecoration(color: (color ?? c.textMedium).withValues(alpha: .10), borderRadius: BorderRadius.circular(AppRadius.chip)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text('$value', style: AppType.section(context)),
+        Text(teaDigits('$value'), style: AppType.section(context)),
         Text(label, style: AppType.meta(context)),
       ]),
     );
@@ -44,27 +45,27 @@ class ResultLabDiff extends StatelessWidget {
     final c = context.colors;
     final p = preview;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      Text(t('العمود: «${p.label}»${p.max == null ? '' : ' من ${omrLtr(_v(p.max))}'}', 'Column: "${p.label}"${p.max == null ? '' : ' out of ${_v(p.max)}'}'), style: AppType.bodyStrong(context)),
+      Text(teaDigits(t('العمود: «${p.label}»${p.max == null ? '' : ' من ${omrLtr(_v(p.max))}'}', 'Column: "${p.label}"${p.max == null ? '' : ' out of ${_v(p.max)}'}')), style: AppType.bodyStrong(context)),
       const SizedBox(height: AppSpace.xs),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        _Count(t('ستتغير', 'Will change'), p.changes.length, color: c.primary),
+        _Count(t('ستتغير', 'Will change'), p.changes.length, color: AppAreaScope.of(context).ink),
         _Count(t('بلا تغيير', 'Unchanged'), p.unchanged),
         if (p.held > 0) _Count(t('محجوزة حتى التصحيح', 'Held until marked'), p.held, color: c.warning),
         if (p.unmatched.isNotEmpty) _Count(t('خارج المقرر', 'Not in the course'), p.unmatched.length, color: c.danger),
       ]),
       if (p.scaled) ...[
         const SizedBox(height: AppSpace.sm),
-        AppBanner(
+        TeaBanner(
           icon: Icons.straighten_rounded,
-          text: t('الاختبار من ${omrLtr(_v(p.examMax))} والعمود من ${omrLtr(_v(p.max))}، فتُحوَّل كل درجة بالنسبة نفسها.', 'The exam is out of ${_v(p.examMax)} and the column out of ${_v(p.max)}, so every mark is scaled by the same ratio.'),
+          text: teaDigits(t('الاختبار من ${omrLtr(_v(p.examMax))} والعمود من ${omrLtr(_v(p.max))}، فتُحوَّل كل درجة بالنسبة نفسها.', 'The exam is out of ${_v(p.examMax)} and the column out of ${_v(p.max)}, so every mark is scaled by the same ratio.')),
         ),
       ],
       if (p.overwrites > 0) ...[
         const SizedBox(height: AppSpace.sm),
-        AppBanner(
+        TeaBanner(
           icon: Icons.warning_amber_rounded,
           color: c.warning,
-          text: t('ستُستبدل ${p.overwrites} من الدرجات الموجودة في هذا العمود.', '${p.overwrites} existing marks in this column will be replaced.'),
+          text: teaDigits(t('ستُستبدل ${p.overwrites} من الدرجات الموجودة في هذا العمود.', '${p.overwrites} existing marks in this column will be replaced.')),
         ),
       ],
       if (p.changes.isNotEmpty) ...[
@@ -95,7 +96,7 @@ class ResultLabDiff extends StatelessWidget {
       ],
       if (p.unmatched.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),
-        Text(t('ليسوا في هذا المقرر ولن تُكتب درجاتهم: ${p.unmatched.take(6).join('، ')}${p.unmatched.length > 6 ? '…' : ''}', 'Not in this course, so not written: ${p.unmatched.take(6).join(', ')}${p.unmatched.length > 6 ? '…' : ''}'),
+        Text(teaDigits(t('ليسوا في هذا المقرر ولن تُكتب درجاتهم: ${p.unmatched.take(6).join('، ')}${p.unmatched.length > 6 ? '…' : ''}', 'Not in this course, so not written: ${p.unmatched.take(6).join(', ')}${p.unmatched.length > 6 ? '…' : ''}')),
             style: AppType.meta(context).copyWith(height: 1.45)),
       ],
     ]);
@@ -194,7 +195,7 @@ class _DataLabSheetState extends State<_DataLabSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = _preview;
-    return AppSheetContent(title: t('الكتابة في Data Lab', 'Write to the Data Lab'), children: [
+    return AppSheetContent(icon: Icons.table_chart_rounded, title: t('الكتابة في Data Lab', 'Write to the Data Lab'), children: [
       if (p == null) ...[
         Text(t('أين تُكتب الدرجات؟', 'Where should the marks go?'), style: AppType.bodyStrong(context)),
         const SizedBox(height: AppSpace.xs),
@@ -213,7 +214,7 @@ class _DataLabSheetState extends State<_DataLabSheet> {
         ResultLabDiff(preview: p),
       if (_error != null) ...[
         const SizedBox(height: AppSpace.sm),
-        AppBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
+        TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
       ],
       const SizedBox(height: AppSpace.md),
       if (p == null)
@@ -226,7 +227,7 @@ class _DataLabSheetState extends State<_DataLabSheet> {
           busy: _busy,
           onPressed: _busy || p.changes.isEmpty ? null : _apply,
         ),
-        TextButton(onPressed: _busy ? null : () => setState(() => _preview = null), child: Text(t('اختيار عمود آخر', 'Choose another column'))),
+        AppButton.link(label: t('اختيار عمود آخر', 'Choose another column'), onPressed: _busy ? null : () => setState(() => _preview = null)),
       ],
     ]);
   }

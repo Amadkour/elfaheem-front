@@ -27,6 +27,8 @@ import 'package:flutter_education_app/features/exams/legacy/student/student_exam
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMapList;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show ExamEngineApi;
+import 'package:flutter_education_app/features/exams/exam_link_parts.dart' show ExamLinksOf;
+import 'package:flutter_education_app/features/exams/exam_links.dart' show ExamLinksStore;
 // the exam builder and the exam player are parts of their own on the web (2026-12-03): naming them here kept the
 // whole authoring stack in main.dart.js for every visitor; they download on the tap
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
@@ -39,6 +41,7 @@ import 'package:flutter_education_app/utils/widget/rating_widget.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_sessions.dart';
 import 'package:flutter_education_app/features/sessions/teacher/components/guest_link_sheet.dart';
 import 'package:flutter_education_app/features/sessions/teacher/components/session_options_sheet.dart';
+import 'package:flutter_education_app/features/sessions/teacher/components/sessions_section.dart' show mergeCourseVideos;
 import 'package:flutter_education_app/features/courses/student/details/course_detail_provider.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/attendance/analysis/teacher/teacher_attendance_screen.dart';
@@ -50,7 +53,8 @@ import 'package:flutter_education_app/features/sessions/material/components/sess
 import 'package:flutter_education_app/features/sessions/material/components/session_shared_widgets.dart';
 import 'package:flutter_education_app/features/sessions/material/lesson_material_page.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_attendance_flag.dart' show courseAttendanceFlagAvailable, setSessionAttendanceFlag;
-import '../../../design/app_async.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_teacher_sessions.dart';
+import 'package:flutter_education_app/features/sessions/material/session_material_model.dart' show SessionMaterialModel;
 
 class SessionMaterialCard extends StatefulWidget {
   final TeacherSessionItem session;
@@ -409,6 +413,27 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
     });
   }
 
+  /// The session exam the gate button already draws (its id), so the chip does not repeat it.
+  Set<int> _gateExamIds() {
+    try {
+      final e = context.read<StudentExamProvider>().examForSession('${_session.courseId}', _session.id);
+      final id = e == null ? null : int.tryParse('${e.id}');
+      return id == null ? const {} : {id};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// The exam-links of this session that are left to draw (empty = no chip row, no gap).
+  List<int> _examLinkIds() {
+    if (widget.isTeacher || _isLocked) return const [];
+    final skip = _gateExamIds();
+    return [
+      for (final l in ExamLinksStore.instance.peek(_session.courseId).forSession(_session.id))
+        if (!skip.contains(l.examId)) l.examId,
+    ];
+  }
+
   /// The student's exam attached to this session (drives the "Start exam" action under the row).
   bool _hasStudentExam() {
     if (widget.isTeacher || _isLocked) return false;
@@ -483,6 +508,9 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
               CourseSessionAction(icon: icon, label: label, tone: color, onTap: onTap),
           callback: prov.refresh,
         ),
+      // A6: the exams the teacher tied to this lesson / live session (exam-links), besides the gate button
+      if (_examLinkIds().isNotEmpty)
+        ExamLinksOf(courseId: _session.courseId, sessionId: _session.id, skipExamIds: _gateExamIds()),
     ];
     final uploading = prov.isUploadingMaterial(_session.id);
     if (items.isEmpty && widget.footer == null && !uploading) return null;
@@ -544,6 +572,8 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
           _openAddExam();
         case 'material':
           showAddMaterialSheet(context, sessionId: _session.id);
+        case kSessionMergeOptionId:
+          mergeCourseVideos(context, prov, sessionId: _session.id);
         case 'edit':
           _showEditSessionDialog();
         case 'delete':
@@ -557,7 +587,7 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
         icon: live ? Icons.stop_circle_outlined : Icons.videocam_rounded,
         label: live ? 'end_session'.tr : 'meet_now'.tr,
         danger: live,
-        good: !live,
+        live: !live,
       ),
       if (guest) SessionOption(id: 'guest', icon: Icons.link_rounded, label: 'guest_link_title'.tr),
       if (!AppConfig.disableList.contains(kShareLinksKey))
@@ -571,18 +601,21 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
       SessionOption(id: 'exams', icon: Icons.quiz_outlined, label: 'exams'.tr),
       SessionOption(id: 'new_exam', icon: Icons.add_task_rounded, label: 'new_exam'.tr),
       SessionOption(id: 'material', icon: Icons.attach_file_rounded, label: 'add_material'.tr),
+      if (_session.totalMaterial > 0) ?sessionMergeOption(),
       SessionOption(id: 'edit', icon: Icons.tune_rounded, label: 'edit_session'.tr),
       SessionOption(id: 'delete', icon: Icons.delete_outline_rounded, label: 'delete_session'.tr, danger: true),
     ];
-    return AppAsyncTap(onTap: () async {
-        final v = await showSessionOptionsSheet(context, title: _session.name, options: options);
-        if (v != null && mounted) act(v);
-      }, builder: (busy, run) => IconButton(
-      tooltip: _tt('خيارات الحصة', 'Session options'),
-      constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-      icon: busy ? const AppBusySpinner(size: AppIconSize.sm) : Icon(Icons.more_vert_rounded, color: c.textLight, size: AppIconSize.md),
-      onPressed: run,
-    ));
+    return Builder(
+      builder: (anchor) => CtIconButton(
+        key: ValueKey('session_menu.${_session.id}'),
+        tooltip: _tt('خيارات الحصة', 'Class options'),
+        onTap: () async {
+          final v = await showSessionOptionsMenu(anchor, options: options);
+          if (v != null && mounted) act(v);
+        },
+        child: Icon(Icons.more_vert_rounded, color: c.textDark, size: AppIconSize.md),
+      ),
+    );
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────
@@ -607,8 +640,8 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
         : (widget.liveType ?? _session.isLive) || _session.isLiveActive
         ? CourseSessionKind.live
         : CourseSessionKind.recorded;
-    // Teachers can always open a row (its panel holds "Add material"); students only when there is something in it.
-    final expandable = !_isLocked && (widget.isTeacher || _session.totalMaterial > 0 || hasExam);
+    // a student's row opens only when there is something in it
+    final expandable = !_isLocked && (_session.totalMaterial > 0 || hasExam);
 
     final data = CourseSessionView(
       number: widget.sessionNumber,
@@ -625,63 +658,56 @@ class _SessionMaterialCardState extends State<SessionMaterialCard>
       thumbnailUrl: _session.thumbnailUrl,
     );
 
-    final drag = widget.isTeacher && widget.dragIndex != null;
-    final Widget? trailing = widget.isTeacher
-        ? Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _teacherMenu(prov),
-              if (drag && wide)
-                ReorderableDragStartListener(
-                  index: widget.dragIndex!,
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.grab,
-                    child: SizedBox(
-                      width: 32,
-                      height: 44,
-                      child: Icon(Icons.drag_indicator_rounded, size: 20, color: context.colors.textLight),
-                    ),
-                  ),
-                ),
-            ],
-          )
-        : expandable
-        ? const CourseSessionChevron(open: false)
-        : null;
+    if (widget.isTeacher) return _teacherRow(prov, data, materials, examGate, wide: wide);
 
-    Widget tile = CourseSessionTile(
+    // rebuilt when the course's exam-links arrive (one call by the course page, A6)
+    final tile = ListenableBuilder(
+      listenable: ExamLinksStore.instance,
+      builder: (_, _) => CourseSessionTile(
+        data: data,
+        rail: widget.rail,
+        group: widget.group,
+        wide: wide,
+        onTap: _isLocked ? _showLockedMessage : (expandable ? _toggleExpanded : null),
+        trailing: expandable ? const CourseSessionChevron(open: false) : null,
+        below: _isLocked ? null : _below(prov),
+      ),
+    );
+    return KeyedSubtree(key: ValueKey('session_row:${_session.id}'), child: tile);
+  }
+
+  /// The teacher's row (Tea1Course): the materials open inside it as a grid.
+  Widget _teacherRow(TeacherCourseScreenProvider prov, CourseSessionView data, List<SessionMaterialModel> materials, SessionExamGate? examGate,
+      {required bool wide}) {
+    final drag = widget.dragIndex;
+    Widget tile = CtSessionRow(
       data: data,
-      rail: widget.rail,
-      group: widget.group,
-      wide: wide,
-      numbered: widget.isTeacher,
-      onTap: _isLocked ? _showLockedMessage : (expandable ? _toggleExpanded : null),
-      trailing: trailing,
-      below: _isLocked ? null : _below(prov),
-      panel: expandable
-          ? !widget.isTeacher
-              ? null
-              : SizeTransition(
-              sizeFactor: _expandAnim,
-              child: CourseSessionPanel(
-                title: 'attachments'.tr,
-                action: widget.isTeacher ? AddMaterialButton(sessionId: _session.id) : null,
-                footer: _ratingFooter(),
-                child: SessionMaterialGrid(
-                  isLoading: prov.isLoading && !(prov.materialLoaded[_session.id] ?? false),
-                  session: _session,
-                  materials: materials,
-                  columns: context.width > 800 ? 2 : 1,
-                  isTeacher: widget.isTeacher,
-                  examGate: examGate,
-                  onOpenExam: _openSessionExam,
-                ),
-              ),
-            )
-          : null,
+      open: _expanded,
+      onTap: _toggleExpanded,
+      menu: _teacherMenu(prov),
+      grip: drag == null || !wide
+          ? null
+          : (glyph) => ReorderableDragStartListener(index: drag, child: MouseRegion(cursor: SystemMouseCursors.grab, child: glyph)),
+      below: _below(prov),
+      panel: SizeTransition(
+        sizeFactor: _expandAnim,
+        child: CtSessionPanel(
+          action: AddMaterialButton(sessionId: _session.id),
+          footer: _ratingFooter(),
+          child: SessionMaterialGrid(
+            isLoading: prov.isLoading && !(prov.materialLoaded[_session.id] ?? false),
+            session: _session,
+            materials: materials,
+            columns: 1,
+            isTeacher: true,
+            examGate: examGate,
+            onOpenExam: _openSessionExam,
+          ),
+        ),
+      ),
     );
     // phones: a long press anywhere on the row picks it up to reorder
-    if (drag && !wide) tile = ReorderableDelayedDragStartListener(index: widget.dragIndex!, child: tile);
+    if (drag != null && !wide) tile = ReorderableDelayedDragStartListener(index: drag, child: tile);
     return KeyedSubtree(key: ValueKey('session_row:${_session.id}'), child: tile);
   }
 }

@@ -10,6 +10,7 @@
 // that is not a tab here is pushed as a page.
 library;
 
+import 'package:flutter_education_app/design/app_more_grid.dart' show moreTilesOn;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/attention/attention_service.dart' show AttentionTabs;
@@ -227,7 +228,7 @@ List<(String, DashboardItem)> wsShellItems(WsController ws, {bool phone = false}
     (WsTabs.alerts, DashboardItem(Icons.notifications_none_rounded, Icons.notifications_rounded, t('التنبيهات', 'Alerts'), null,
         OrgShellTab(title: t('التنبيهات', 'Alerts'), helpPageId: 'home.org/ws_alerts', child: const WsAlertsTab()),
         badge: ws.alertCounts.unread)),
-    (WsTabs.profile, DashboardItem(Icons.person_outline_rounded, Icons.person_rounded, t('الملف الشخصي', 'Profile'), null,
-        OrgShellTab(title: t('الملف الشخصي', 'Profile'), helpPageId: 'home.org/ws_profile', child: const WsProfileTab()))),
+    (WsTabs.profile, DashboardItem(Icons.person_outline_rounded, Icons.person_rounded, moreTilesOn ? t('المزيد', 'More') : t('الملف الشخصي', 'Profile'), null,
+        OrgShellTab(title: moreTilesOn ? t('المزيد', 'More') : t('الملف الشخصي', 'Profile'), helpPageId: 'home.org/ws_profile', child: const WsProfileTab()))),
   ];
 }

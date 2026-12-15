@@ -20,6 +20,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart' show FormData, RequestOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/design/app_notice.dart' show appNoticeTopOverlay;
 import 'package:flutter_education_app/features/exams/paper/scan/omr_camera.dart';
@@ -176,14 +177,14 @@ void main() {
       expect(omrResultTitle(OmrTier.accept, 0), 'تمت القراءة بنجاح');
       expect(omrResultTitle(OmrTier.flags, 1), 'تمت القراءة، وسؤال واحد للمراجعة');
       expect(omrResultTitle(OmrTier.flags, 2), 'تمت القراءة، وسؤالان للمراجعة');
-      expect(omrResultTitle(OmrTier.flags, 3), 'تمت القراءة، و3 أسئلة للمراجعة');
-      expect(omrResultTitle(OmrTier.flags, 11), 'تمت القراءة، و11 سؤالًا للمراجعة');
-      expect(omrResultTitle(OmrTier.flags, 100), 'تمت القراءة، و100 سؤال للمراجعة');
-      expect(omrResultTitle(OmrTier.retake, 11), 'تمت القراءة جزئيًا، و11 سؤالًا للمراجعة');
+      expect(omrResultTitle(OmrTier.flags, 3), appDigits('تمت القراءة، و3 أسئلة للمراجعة'));
+      expect(omrResultTitle(OmrTier.flags, 11), appDigits('تمت القراءة، و11 سؤالًا للمراجعة'));
+      expect(omrResultTitle(OmrTier.flags, 100), appDigits('تمت القراءة، و100 سؤال للمراجعة'));
+      expect(omrResultTitle(OmrTier.retake, 11), appDigits('تمت القراءة جزئيًا، و11 سؤالًا للمراجعة'));
       expect(omrResultTitle(OmrTier.flags, 0, student: OmrStudentNeed.choose), 'تمت القراءة — اختر الطالب');
       expect(omrResultTitle(OmrTier.reject, 0), 'تعذّرت قراءة الورقة');
       expect(omrReadOkText(2), 'قُرئت ورقتان بنجاح');
-      expect(omrReadOkText(12), 'قُرئت 12 ورقة بنجاح');
+      expect(omrReadOkText(12), appDigits('قُرئت 12 ورقة بنجاح'));
       AppConfig.lang = 'en';
       expect(omrReadOkText(1), '1 paper read successfully');
     });
@@ -500,8 +501,8 @@ void main() {
         AppConfig.lang = lang;
         final titles = {
           'capture_accept': lang == 'ar' ? 'تمت القراءة بنجاح' : 'Read successfully',
-          'capture_flags': lang == 'ar' ? 'تمت القراءة، و3 أسئلة للمراجعة' : 'Read with 3 questions to review',
-          'capture_retake': lang == 'ar' ? 'تمت القراءة جزئيًا، و5 أسئلة للمراجعة' : 'Read in part — 5 questions to review',
+          'capture_flags': lang == 'ar' ? appDigits('تمت القراءة، و3 أسئلة للمراجعة') : 'Read with 3 questions to review',
+          'capture_retake': lang == 'ar' ? appDigits('تمت القراءة جزئيًا، و5 أسئلة للمراجعة') : 'Read in part — 5 questions to review',
           'capture_reject': lang == 'ar' ? 'تعذّرت قراءة الورقة' : "Couldn't read this paper",
         };
         for (final MapEntry(key: name, value: title) in titles.entries) {

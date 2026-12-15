@@ -7,6 +7,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
 import '../../design/app_contrast.dart' show ensureContrast;
+import 'kit_palette_defaults.dart' show kKitOneBrandHero;
 
 /// "#AARRGGBB", the shape the theme cache writes.
 String kitHex(Color c) => '#${c.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}';
@@ -94,6 +95,7 @@ class KitAccentSet {
     required this.b,
     required this.heroA,
     required this.heroMid,
+    this.heroEnd,
     required this.tint,
     required this.ink,
     required this.tintDark,
@@ -108,6 +110,7 @@ class KitAccentSet {
         b: _leaf(j, 'b', fb.b),
         heroA: _leaf(j, 'hero_a', fb.heroA),
         heroMid: _leaf(j, 'hero_mid', fb.heroMid),
+        heroEnd: kitParse(j['hero_end']) ?? fb.heroEnd,
         tint: _leaf(j, 'tint', fb.tint),
         ink: _leaf(j, 'ink', fb.ink),
         tintDark: _leaf(j, 'tint_dark', fb.tintDark),
@@ -119,11 +122,16 @@ class KitAccentSet {
 
   final Color a, b, heroA, heroMid, tint, ink, tintDark, inkDark, btnA, btnB, btnFg;
 
+  /// v11 review 2 (optional, D-2030): the hero's end stop, a non-brand area's own deep colour; null or `brand.deep` =
+  /// the mode's deep end (`deep` / `deep_dark`).
+  final Color? heroEnd;
+
   Map<String, dynamic> toJson() => {
         'a': kitHex(a),
         'b': kitHex(b),
         'hero_a': kitHex(heroA),
         'hero_mid': kitHex(heroMid),
+        if (heroEnd != null) 'hero_end': kitHex(heroEnd!),
         'tint': kitHex(tint),
         'ink': kitHex(ink),
         'tint_dark': kitHex(tintDark),
@@ -189,6 +197,8 @@ class KitBrand {
     this.decoA,
     this.decoB,
     this.avatarA,
+    this.botA,
+    this.botB,
     this.woodA,
     this.woodB,
     this.woodEdge,
@@ -263,6 +273,8 @@ class KitBrand {
         decoA: _optional(j, 'deco_a', fb.decoA),
         decoB: _optional(j, 'deco_b', fb.decoB),
         avatarA: _optional(j, 'avatar_a', fb.avatarA),
+        botA: _optional(j, 'bot_a', fb.botA),
+        botB: _optional(j, 'bot_b', fb.botB),
         woodA: _optional(j, 'wood_a', fb.woodA),
         woodB: _optional(j, 'wood_b', fb.woodB),
         woodEdge: _optional(j, 'wood_edge', fb.woodEdge),
@@ -286,7 +298,7 @@ class KitBrand {
         hotB: hotB, hotFg: hotFg, heroDarkA: heroDarkA, heroDarkMid: heroDarkMid, deepDark: deepDark,
         navSel: navSel, navSelFg: navSelFg, navHover: navHover, glowA: glowA, glowB: glowB,
         cta: cta, ctaHover: ctaHover, ctaFg: ctaFg,
-        fieldA: fieldA, fieldMid: fieldMid, decoA: decoA, decoB: decoB, avatarA: avatarA,
+        fieldA: fieldA, fieldMid: fieldMid, decoA: decoA, decoB: decoB, avatarA: avatarA, botA: botA, botB: botB,
         woodA: woodA, woodB: woodB, woodEdge: woodEdge,
         woodLight: woodLight, woodDark: woodDark,
       );
@@ -357,6 +369,10 @@ class KitBrand {
   final Color? decoA;
   final Color? decoB;
   final Color? avatarA;
+
+  /// The floating assistant face's two gradient colours; a palette without them uses [primary] and [hotA].
+  final Color? botA;
+  final Color? botB;
   final Color? woodA;
   final Color? woodB;
   final Color? woodEdge;
@@ -417,6 +433,8 @@ class KitBrand {
         if (decoA != null) 'deco_a': kitHex(decoA!),
         if (decoB != null) 'deco_b': kitHex(decoB!),
         if (avatarA != null) 'avatar_a': kitHex(avatarA!),
+        if (botA != null) 'bot_a': kitHex(botA!),
+        if (botB != null) 'bot_b': kitHex(botB!),
         if (woodA != null) 'wood_a': kitHex(woodA!),
         if (woodB != null) 'wood_b': kitHex(woodB!),
         if (woodEdge != null) 'wood_edge': kitHex(woodEdge!),
@@ -677,6 +695,7 @@ class KitSet {
     required this.btnFg,
     Color? mark,
     this.gradient = false,
+    this.role = false,
   }) : mark = mark ?? a;
 
   final Color a, b, heroA, heroMid, heroEnd, tint, ink, btnA, btnB, btnFg;
@@ -687,22 +706,32 @@ class KitSet {
   /// The kit is a gradient kit ([KitColors.gradient]): the hero stops are three distinct colours.
   final bool gradient;
 
+  /// A role accent (teacher, parent, admin, super), not a student area.
+  final bool role;
+
+  /// The positions of [heroStops]: a role hero is the design's base hero (accent -> field_mid at .48 -> deep,
+  /// D-2031), an area hero 0 · .45 · 1.
+  List<double> get heroStopsAt => role ? const [0, .48, 1] : const [0, .45, 1];
+
   KitTone get tone => KitTone(mark, tint, ink);
 
   /// RadialGradient stops 0 · 0.45 · 1.
   List<Color> get heroStops => gradient ? [heroA, heroMid, heroEnd] : [heroA, heroMid, heroA];
 
-  /// 120°: btnA -> btnB.
-  LinearGradient get button => LinearGradient(begin: _from120, end: _to120, colors: [btnA, btnA]);
+  /// 120°: btnA -> btnB -> btnA under a gradient kit (the design's three-stop button, D-2029); flat btnA otherwise
+  /// (D-1920).
+  LinearGradient get button =>
+      LinearGradient(begin: _from120, end: _to120, colors: gradient ? [btnA, btnB, btnA] : [btnA, btnA]);
 
   @override
   bool operator ==(Object other) =>
       other is KitSet && other.a == a && other.b == b && other.heroA == heroA && other.heroMid == heroMid &&
       other.heroEnd == heroEnd && other.tint == tint && other.ink == ink && other.btnA == btnA &&
-      other.btnB == btnB && other.btnFg == btnFg && other.mark == mark && other.gradient == gradient;
+      other.btnB == btnB && other.btnFg == btnFg && other.mark == mark && other.gradient == gradient &&
+      other.role == role;
 
   @override
-  int get hashCode => Object.hash(a, b, heroA, heroMid, heroEnd, tint, ink, btnA, btnB, btnFg, mark, gradient);
+  int get hashCode => Object.hash(a, b, heroA, heroMid, heroEnd, tint, ink, btnA, btnB, btnFg, mark, gradient, role);
 }
 
 // 120° in CSS terms (0° = up, clockwise): from the bottom-left towards the top-right, a little flatter than 45°.
@@ -740,6 +769,10 @@ class KitColors {
   Color get warmOnDark => _b.warmOnDark;
   Color get topBar => _b.topBar;
   Color get hotA => _b.hotA;
+
+  /// The assistant face's two colours (palette `bot_a` / `bot_b`; else primary and hotA).
+  Color get botA => _b.botA ?? _b.primary;
+  Color get botB => _b.botB ?? _b.hotA;
   Color get hotB => _b.hotB;
   Color get hotFg => _b.hotFg;
 
@@ -876,8 +909,9 @@ class KitColors {
   KitTone get hotTone =>
       dark ? KitTone(_b.hot, _b.hotTintDark, _b.hotInkDark) : KitTone(_b.hot, _b.hotTint, _b.hotInk);
 
-  /// The forward button: hotA -> hotB at 120°.
-  LinearGradient get hotButton => LinearGradient(begin: _from120, end: _to120, colors: [_b.hotB, _b.hotB]);
+  /// The forward button, 120°: hotA -> hotB -> hotA under a gradient kit (D-2029); flat hotB otherwise (D-1920).
+  LinearGradient get hotButton => LinearGradient(
+      begin: _from120, end: _to120, colors: gradient ? [_b.hotA, _b.hotB, _b.hotA] : [_b.hotB, _b.hotB]);
 
   // surfaces of the new widgets
   Color get well => dark && surfaces != null ? surfaces!.inputBg : _b.well;
@@ -894,19 +928,24 @@ class KitColors {
   /// A set that starts on the brand primary is a brand hero: it draws the field's flat colour. Every other hero is
   /// flat on its own start colour, darkened only until white reads on it at 6:1 (D-1920: no hero gradient; the old
   /// middle stop leaned toward the petrol ink and turned the orange / yellow heroes brown).
-  KitSet _set(KitAccentSet s) {
-    final brandHero = s.heroA == _b.primary;
-    final flat = brandHero ? field.first : ensureContrast(s.heroA, const [Color(0xFFFFFFFF)], min: 6.0);
-    // a gradient kit keeps the set's own middle stop (a brand hero in dark mode takes the dark field's)
-    final heroA = gradient ? (brandHero ? field.first : s.heroA) : flat;
-    final heroMid = gradient ? (brandHero && dark ? field[1] : s.heroMid) : flat;
+  ///
+  /// Under a gradient kit (D-2030 / D-2031): a set whose start is the primary or the field's bright corner is a brand
+  /// hero and draws the field (the dark field in dark mode); a middle stop equal to the field's (every role hero) follows
+  /// the mode's field; [KitAccentSet.heroEnd] is a non-brand area's own end, kept in both modes (it is dark already).
+  KitSet _set(KitAccentSet s, {bool role = false, KitAccentSet? hero}) {
+    final h = hero ?? s; // whose hero stops are drawn
+    final brandHero = h.heroA == _b.primary || (gradient && h.heroA == _b.fieldA);
+    final flat = brandHero ? field.first : ensureContrast(h.heroA, const [Color(0xFFFFFFFF)], min: 6.0);
+    final heroA = gradient ? (brandHero ? field.first : h.heroA) : flat;
+    final heroMid = gradient ? ((brandHero && dark) || h.heroMid == _b.fieldMid ? field[1] : h.heroMid) : flat;
     return KitSet(
       a: s.a,
       b: s.b,
       heroA: heroA,
       heroMid: heroMid,
-      heroEnd: heroEnd,
+      heroEnd: gradient && !brandHero && h.heroEnd != null && h.heroEnd != _b.deep ? h.heroEnd! : heroEnd,
       gradient: gradient,
+      role: role,
       tint: dark ? s.tintDark : s.tint,
       ink: dark ? s.inkDark : s.ink,
       btnA: s.btnA,
@@ -916,9 +955,15 @@ class KitColors {
     );
   }
 
-  KitSet area(AppArea a) => _set(palette.areas[a.name]!);
+  /// The product draws every hero in the brand field ([kKitOneBrandHero], the owner, D-2210): each student area wears
+  /// the home's set (the palette keeps its own set per area, unused there) and a role keeps its accent and buttons under
+  /// the home's hero. Off = the design's own hero per area and role.
+  bool get _oneHero => gradient && kKitOneBrandHero;
 
-  KitSet role(AppRoleAccent r) => _set(palette.roles[r.key]!);
+  KitSet area(AppArea a) => _set(palette.areas[(_oneHero ? AppArea.home : a).name]!);
+
+  KitSet role(AppRoleAccent r) =>
+      _set(palette.roles[r.key]!, role: true, hero: _oneHero ? palette.areas[AppArea.home.name] : null);
 
   /// Unknown / null key -> 'other'.
   ({KitTone tone, Color fg}) subject(String? key) {

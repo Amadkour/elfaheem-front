@@ -5,7 +5,6 @@
 //   TeacherCourseDetails      the Details tab: about · who it's for / where (with the address, D-1315) · rating ·
 //                             content produced · schedule · prerequisites ·
 //                             tools · certificates (each with its manage action)
-//   TeacherSessionsHeader     the Sessions tab's header (count + Add session)
 //   TeacherSessionsEmpty      no session yet: the first-session call to action
 //
 // (The old desktop side card — status, rating, price, Add session, Edit course — is folded into the course page's
@@ -39,9 +38,16 @@ class TeacherCourseDetails extends StatelessWidget {
     this.rating,
     this.onManageSchedule,
     this.onManageCertificate,
+    this.framed = true,
+    this.showWeeklySchedule = true,
   });
 
   final TeacherCourse course;
+
+  /// False inside a desk box: no outer padding / paper and no "About" title (the box says it); the weekly schedule
+  /// is [showWeeklySchedule] (the Home tab already shows it).
+  final bool framed;
+  final bool showWeeklySchedule;
 
   /// The rating widget (it loads the reviews itself; left out in layout tests).
   final Widget? rating;
@@ -53,7 +59,7 @@ class TeacherCourseDetails extends StatelessWidget {
     final c = context.colors;
     final description = ((AppConfig.lang == 'ar' ? course.descriptionAr : course.descriptionEn) ?? '').trim();
     final planned = course.expectedHours;
-    final showSchedule = course.type != 'recorded' || course.schedules.isNotEmpty;
+    final showSchedule = showWeeklySchedule && (course.type != 'recorded' || course.schedules.isNotEmpty);
     final empty = description.isEmpty &&
         course.setup.isEmpty &&
         rating == null &&
@@ -65,9 +71,8 @@ class TeacherCourseDetails extends StatelessWidget {
     final body = AppType.body(context);
 
     // ONE card, its sections split by hairlines; colour only where it means something
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xxs, kCourseGutter, AppSpace.xs),
-      child: CourseInfoGroup(
+    final group = CourseInfoGroup(
+        framed: framed,
         children: [
           if (empty)
             CourseInfoSection(
@@ -82,7 +87,12 @@ class TeacherCourseDetails extends StatelessWidget {
                 ),
               ],
             ),
-          if (description.isNotEmpty)
+          if (description.isNotEmpty && !framed)
+            Padding(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Text(description, style: body.copyWith(height: 1.7)),
+            ),
+          if (description.isNotEmpty && framed)
             CourseInfoSection(
               title: _t('عن الدورة', 'About the course'),
               icon: Icons.info_outline_rounded,
@@ -180,7 +190,11 @@ class TeacherCourseDetails extends StatelessWidget {
               ],
             ),
         ],
-      ),
+    );
+    if (!framed) return group;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xxs, kCourseGutter, AppSpace.xs),
+      child: group,
     );
   }
 }
@@ -259,33 +273,7 @@ class _ManageButton extends StatelessWidget {
 // Sessions tab: header and empty state
 // ─────────────────────────────────────────────────────────────────────────────
 
-class TeacherSessionsHeader extends StatelessWidget {
-  const TeacherSessionsHeader({super.key, required this.count, this.onAdd});
-
-  final int count;
-
-  /// null: no button — the course page's header carries New session (D-943).
-  final VoidCallback? onAdd;
-
-  /// The widest the header's button gets beside a long title.
-  static const double _actionMax = 200;
-
-  @override
-  Widget build(BuildContext context) {
-    return CourseSectionHeader(
-      title: _t('الحصص', 'Classes'),
-      count: count,
-      trailing: count == 0 || onAdd == null
-          ? null
-          : ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _actionMax),
-              child: AppButton.tonal(label: 'add_session_btn'.tr, icon: Icons.add_rounded, size: AppButtonSize.sm, onPressed: onAdd),
-            ),
-    );
-  }
-}
-
-/// No session yet: the drawn plate, an editorial headline, one line of direction and ONE action, on a paper card.
+/// No session yet: the drawn plate, a headline, one line of direction and ONE action (inside the Classes card).
 class TeacherSessionsEmpty extends StatelessWidget {
   const TeacherSessionsEmpty({super.key, required this.onAdd});
 
@@ -296,8 +284,8 @@ class TeacherSessionsEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xl, AppSpace.lg, AppSpace.lg),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _measure),

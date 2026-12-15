@@ -16,9 +16,14 @@ Map<String, dynamic> a2Overview() => {
       'pending_subscriptions': 0,
       'active_subscriptions': 2180,
       'subscription_required': true,
-      'income_by_currency': {'SAR': 3310000.0},
-      'collected_by_currency': {'SAR': 3480000.0},
-      'subscription_income_by_currency': {'SAR': 920000.0},
+      'income_by_currency': {'EGP': 3310000.0},
+      'collected_by_currency': {'EGP': 3480000.0},
+      'subscription_income_by_currency': {'EGP': 920000.0},
+      'store_income_by_currency': {'EGP': 310000.0},
+      'ads_income_by_currency': {'EGP': 96000.0},
+      'parents': 4120,
+      'active_today': 5230,
+      'live_now': {'sessions': 14, 'meetings': 3, 'top_session_title': 'الفيزياء: قوانين نيوتن'},
       'organizations': null,
       'series': [
         for (var i = 0; i < 30; i++)
@@ -26,7 +31,7 @@ Map<String, dynamic> a2Overview() => {
             'date': '2026-11-${(i + 1).toString().padLeft(2, '0')}',
             'signups': 80 + (i * 37) % 70,
             'enrollments': 45 + (i * 53) % 40,
-            'revenue': {'SAR': 13500.0 + (i * 911) % 6000 + i * 120},
+            'revenue': {'EGP': 13500.0 + (i * 911) % 6000 + i * 120},
             'live_sessions': 58 + i % 9,
             'complaints': i % 3 == 0 ? 2 : 1,
           },
@@ -35,6 +40,9 @@ Map<String, dynamic> a2Overview() => {
         {'key': 'transfers_pending', 'severity': 'warning', 'count': 12, 'deep_link': '/admin/transfers'},
         {'key': 'teacher_documents_pending', 'severity': 'info', 'count': 4, 'deep_link': '/admin/teachers/documents'},
         {'key': 'jobs_failed_24h', 'severity': 'danger', 'count': 3, 'deep_link': '/admin/ops/jobs', 'by_kind': {'outbox': 2, 'schedule_run': 1}},
+        {'key': 'ads_pending', 'severity': 'info', 'count': 4, 'deep_link': '/admin/ads', 'oldest_at': '2026-11-28T08:00:00', 'amount': 1200.0, 'currency': 'EGP'},
+        {'key': 'store_refunds_pending', 'severity': 'warning', 'count': 2, 'deep_link': '/admin/store/orders', 'oldest_at': null, 'amount': null, 'currency': null},
+        {'key': 'release_ready', 'severity': 'info', 'count': 1, 'deep_link': '/admin/app-releases', 'oldest_at': null, 'version': '3.8.0', 'platform': 'android'},
         {'key': 'otp_provider_unconfigured', 'severity': 'warning', 'count': 1, 'deep_link': '/admin/settings/otp'},
       ],
       'realtime': {'events_24h': 28410},
@@ -53,7 +61,7 @@ AdminAssistantHealth a2Assistant() => const AdminAssistantHealth(
 Map<String, dynamic> a2IncomeBreakdown() => {
       'currencies': [
         {
-          'currency': 'SAR',
+          'currency': 'EGP',
           'count': 6214,
           'course_income': 398400.0,
           'platform_fee': 67730.0,
@@ -66,19 +74,19 @@ Map<String, dynamic> a2IncomeBreakdown() => {
         },
       ],
       'by_plan': [
-        {'currency': 'SAR', 'plan': 'monthly', 'count': 3100, 'course_income': 180000.0, 'collected': 212000.0},
-        {'currency': 'SAR', 'plan': 'six_months', 'count': 900, 'course_income': 101000.0, 'collected': 124800.0},
-        {'currency': 'SAR', 'plan': 'yearly', 'count': 300, 'course_income': 60000.0, 'collected': 71200.0},
+        {'currency': 'EGP', 'plan': 'monthly', 'count': 3100, 'course_income': 180000.0, 'collected': 212000.0},
+        {'currency': 'EGP', 'plan': 'six_months', 'count': 900, 'course_income': 101000.0, 'collected': 124800.0},
+        {'currency': 'EGP', 'plan': 'yearly', 'count': 300, 'course_income': 60000.0, 'collected': 71200.0},
       ],
       'by_method': [
-        {'currency': 'SAR', 'method': 'card', 'count': 4100, 'collected': 301000.0, 'gateway_fee': 7000.0},
-        {'currency': 'SAR', 'method': 'bank_transfer', 'count': 1200, 'collected': 98000.0, 'gateway_fee': 0.0},
+        {'currency': 'EGP', 'method': 'card', 'count': 4100, 'collected': 301000.0, 'gateway_fee': 7000.0},
+        {'currency': 'EGP', 'method': 'bank_transfer', 'count': 1200, 'collected': 98000.0, 'gateway_fee': 0.0},
       ],
       'top_courses': [
-        {'currency': 'SAR', 'course_id': 41, 'name': 'الرياضيات ٣ ث', 'count': 420, 'collected': 54600.0},
-        {'currency': 'SAR', 'course_id': 42, 'name': 'الفيزياء ٢ ث', 'count': 310, 'collected': 40300.0},
+        {'currency': 'EGP', 'course_id': 41, 'name': 'الرياضيات ٣ ث', 'count': 420, 'collected': 54600.0},
+        {'currency': 'EGP', 'course_id': 42, 'name': 'الفيزياء ٢ ث', 'count': 310, 'collected': 40300.0},
       ],
       'subscriptions': [
-        {'plan': 'monthly', 'currency': 'SAR', 'count': 1800, 'amount': 81000.0},
+        {'plan': 'monthly', 'currency': 'EGP', 'count': 1800, 'amount': 81000.0},
       ],
     };

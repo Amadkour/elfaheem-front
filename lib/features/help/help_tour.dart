@@ -11,6 +11,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -234,7 +235,7 @@ class HelpTourProgress extends StatelessWidget {
     final c = context.colors;
     final motion = AppMotion.of(context);
     return Row(children: [
-      Text('${index + 1} / $count', style: AppType.meta(context).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+      Text(appDigits('${index + 1} / $count'), style: AppType.meta(context).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
       const SizedBox(width: AppSpace.sm),
       Expanded(
         child: ExcludeSemantics(

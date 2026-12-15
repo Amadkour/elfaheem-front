@@ -23,6 +23,7 @@
 //   UnifiedInbox       the embeddable list (segment chips + cards)
 library;
 
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -32,6 +33,7 @@ import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/inbox_badge.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/kit_line_icons.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/courses/student/details/course_detail_screen.dart';
@@ -138,10 +140,12 @@ List<InboxItem> sortInbox(List<InboxItem> items, DateTime now) {
 /// "3 min" · "5 h" · "2 d" (translated units).
 String inboxSpan(Duration d) {
   final m = d.inMinutes.abs();
-  if (m < 60) return 'inbox_unit_m'.tr.replaceAll('{n}', '${m < 1 ? 1 : m}');
+  if (m < 60) {
+    return countText(m < 1 ? 1 : m, ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 min', en: '{n} min');
+  }
   final h = d.inHours.abs();
-  if (h < 48) return 'inbox_unit_h'.tr.replaceAll('{n}', '$h');
-  return 'inbox_unit_d'.tr.replaceAll('{n}', '${d.inDays.abs()}');
+  if (h < 48) return countText(h, ar1: 'ساعة', ar2: 'ساعتان', arFew: '{n} ساعات', arMany: '{n} ساعة', en1: '1 h', en: '{n} h');
+  return countText(d.inDays.abs(), ar1: 'يوم', ar2: 'يومان', arFew: '{n} أيام', arMany: '{n} يومًا', en1: '1 d', en: '{n} d');
 }
 
 /// "Due in 5 h" / "Overdue by 2 d" / "Ends in 3 d" — null when there is no deadline.
@@ -149,11 +153,11 @@ String? inboxCountdown(InboxItem x, DateTime now) {
   final due = x.dueAt;
   if (due == null) return null;
   final left = due.difference(now);
-  if (x.kind == 'ad') return left.isNegative ? null : 'inbox_ends_in'.tr.replaceAll('{t}', inboxSpan(left));
-  if (x.kind == 'exam') return left.isNegative ? null : 'inbox_starts_in'.tr.replaceAll('{t}', inboxSpan(left));
+  if (x.kind == 'ad') return left.isNegative ? null : 'inbox_ends_in'.tr.replaceAll('{t}', appDigits(inboxSpan(left)));
+  if (x.kind == 'exam') return left.isNegative ? null : 'inbox_starts_in'.tr.replaceAll('{t}', appDigits(inboxSpan(left)));
   return left.isNegative
-      ? 'inbox_overdue_by'.tr.replaceAll('{t}', inboxSpan(left))
-      : 'inbox_due_in'.tr.replaceAll('{t}', inboxSpan(left));
+      ? 'inbox_overdue_by'.tr.replaceAll('{t}', appDigits(inboxSpan(left)))
+      : 'inbox_due_in'.tr.replaceAll('{t}', appDigits(inboxSpan(left)));
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -493,9 +497,9 @@ class InboxActionRow extends StatelessWidget {
     final pillText = x.segment == InboxSegment.done
         ? (x.createdAt == null ? null : relTime(x.createdAt!.toUtc().toIso8601String()))
         : countdown ?? (x.createdAt == null ? null : relTime(x.createdAt!.toUtc().toIso8601String()));
-    final pillTone = overdue ? k.error : (u == 'due_soon' ? k.warn : null);
+    final pillTone = overdue ? k.live : (u == 'due_soon' ? k.warn : null);
     final box = switch (x.kind) {
-      'form' => k.error,
+      'form' => k.live,
       'exam' => k.accent(AppAccent.grape),
       'availability' => k.accent(AppAccent.sky),
       'complaint_reply' => k.accent(AppAccent.pink),
@@ -525,9 +529,9 @@ class InboxActionRow extends StatelessWidget {
             decoration: !boxed
                 ? null
                 : BoxDecoration(
-                    color: overdue ? k.error.tint : c.cardBg,
+                    color: overdue ? Color.lerp(c.cardBg, k.live.tint, .4) : c.cardBg,
                     borderRadius: AppRadius.cardAll,
-                    border: Border.all(color: overdue ? k.error.color.withValues(alpha: 0.35) : k.line, width: AppBorder.hairline),
+                    border: Border.all(color: overdue ? k.live.color.withValues(alpha: 0.35) : k.line, width: AppBorder.strong),
                   ),
             child: Padding(
               padding: boxed ? const EdgeInsets.all(AppSpace.md) : const EdgeInsets.symmetric(vertical: AppSpace.sm),
@@ -552,7 +556,7 @@ class InboxActionRow extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpace.xxs),
                     ],
-                    Text(_title(x), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+                    Text(_title(x), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
                     const SizedBox(height: AppSpace.xxs / 2),
                     Text(boxed ? meta : (pillText == null ? meta : appDigits(pillText)),
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
@@ -846,14 +850,13 @@ class InboxSegmentList extends StatelessWidget {
           Widget rowOf(InboxItem x) => x.kind == 'ad' ? _inboxRow(context, c, x, () => _open(context, x))
               : InboxActionRow(item: x, onTap: () => _open(context, x));
           final recent = segments.contains(InboxSegment.todo) && !segments.contains(InboxSegment.done)
-              ? c.of(InboxSegment.done).take(2).toList()
+              ? c.of(InboxSegment.done).take(3).toList()
               : const <InboxItem>[];
           body = Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            child: StuTwoColumns(main: [
               if (filled.isEmpty) AppCard(child: empty ?? _segmentEmpty(segments.first)),
-              for (final (gi, (s, rows)) in filled.indexed) ...[
-                if (gi > 0) AppSpace.gapMd,
+              for (final (gi, (s, rows)) in filled.indexed)
                 AppCard(
                   title: inboxSegmentLabel(s),
                   action: s == InboxSegment.todo
@@ -862,30 +865,14 @@ class InboxSegmentList extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     for (final (i, x) in rows.indexed) ...[
                       if (i > 0) s == InboxSegment.done
-                          ? Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: context.colors.kit.line)
+                          ? const StuDashLine()
                           : AppSpace.gapSm,
                       gi == 0 ? AppReveal(index: i, group: 'inbox-${s.name}', cap: 5, child: rowOf(x)) : rowOf(x),
                     ],
                   ]),
                 ),
-              ],
-              if (recent.isNotEmpty) ...[
-                AppSpace.gapMd,
-                AppCard(
-                  title: 'sc_inbox_done_lately'.tr,
-                  action: onAllDone == null
-                      ? null
-                      : Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: AppButton.ghost(label: 'sc_inbox_all'.tr, size: AppButtonSize.sm, onPressed: onAllDone)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    for (final (i, x) in recent.indexed) ...[
-                      if (i > 0) Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: context.colors.kit.line),
-                      rowOf(x),
-                    ],
-                  ]),
-                ),
-              ],
+            ], side: [
+              if (recent.isNotEmpty) InboxDoneLately(controller: c, onAll: onAllDone, onOpen: (x) => _open(context, x)),
             ]),
           );
         } else if (filled.isEmpty) {
@@ -1071,7 +1058,7 @@ class InboxEntry extends StatelessWidget {
                         height: AppIconSize.hero,
                         // tonal, never a solid emerald tile (D-630): the count pill says that something waits
                         decoration: BoxDecoration(color: c.blockEmerald, borderRadius: BorderRadius.circular(AppRadius.control)),
-                        child: Icon(Icons.inbox_rounded, size: AppIconSize.md, color: c.blockAccentInk(c.primary, c.blockEmerald)),
+                        child: kitIcon(Icons.inbox_outlined, size: AppIconSize.md, color: c.blockAccentInk(c.primary, c.blockEmerald)),
                       ),
                       const SizedBox(width: AppSpace.sm),
                       Expanded(
@@ -1094,7 +1081,7 @@ class InboxEntry extends StatelessWidget {
                           constraints: const BoxConstraints(minWidth: AppSpace.lg + AppSpace.xxs),
                           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs - 1),
                           decoration: BoxDecoration(color: tone.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.pill)),
-                          child: Text(actionable > 99 ? '99+' : '$actionable',
+                          child: Text(appDigits(actionable > 99 ? '99+' : '$actionable'),
                               textAlign: TextAlign.center,
                               style: appText(13, w: FontWeight.w600, c: ink).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
                         ),
@@ -1344,4 +1331,34 @@ Future<void> _openAd(BuildContext context, InboxItem x) async {
   } else if (x.data['media_type'] == 'video' && '${x.data['media_url'] ?? ''}'.isNotEmpty) {
     await openExternalLink('${x.data['media_url']}');
   }
+}
+
+/// "Done lately" (Stu1Comm): the last three finished items and "All", beside To do and beside the notifications.
+class InboxDoneLately extends StatelessWidget {
+  const InboxDoneLately({super.key, required this.controller, this.onAll, this.onOpen});
+
+  final InboxController controller;
+  final VoidCallback? onAll;
+
+  /// Null: the item opens by itself.
+  final void Function(InboxItem item)? onOpen;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final recent = controller.of(InboxSegment.done).take(3).toList();
+          if (recent.isEmpty) return const SizedBox.shrink();
+          return AppCard(
+            title: 'sc_inbox_done_lately'.tr,
+            action: onAll == null ? null : Align(alignment: AlignmentDirectional.centerEnd, child: StuLink('sc_inbox_all'.tr, onTap: onAll)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, x) in recent.indexed) ...[
+                if (i > 0) const StuDashLine(),
+                InboxActionRow(item: x, onTap: () => onOpen == null ? openInboxItem(context, x) : onOpen!(x)),
+              ],
+            ]),
+          );
+        },
+      );
 }

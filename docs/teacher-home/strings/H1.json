@@ -1,0 +1,7 @@
+{
+  "th2_needs_title": {"en": "Needs your attention", "ar": "يحتاج انتباهك"},
+  "th2_today_title": {"en": "Today's schedule", "ar": "جدول اليوم"},
+  "th2_needs_chip_a11y": {"en": "Needs your attention, {n}", "ar": "يحتاج انتباهك، {n}"},
+  "th2_today_chip_a11y": {"en": "Today's schedule, {n}", "ar": "جدول اليوم، {n}"},
+  "th2_today_live_now": {"en": "A class is live now", "ar": "حصة تُبث الآن"}
+}

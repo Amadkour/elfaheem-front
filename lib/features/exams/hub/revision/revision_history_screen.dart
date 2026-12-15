@@ -6,14 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/utils/widget/app_bar.dart';
-import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/admin/admin_money_p8.dart' show p8SaveBytes;
 import 'package:flutter_education_app/features/exams/hub/revision/revision_api.dart';
 import 'package:flutter_education_app/features/exams/hub/revision/revision_models.dart';
 import 'package:flutter_education_app/features/exams/hub/revision/revision_wizard_steps.dart' show revisionAccent;
+import '../tea_sections.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// `sheet.xlsx`: the teacher's own file with the applied changes written in.
 Future<bool> downloadCorrectedSheet(RevisionApi api, RevisionSession s) async {
@@ -28,17 +28,26 @@ Future<bool> downloadCorrectedSheet(RevisionApi api, RevisionSession s) async {
   }
 }
 
-class RevisionHistoryScreen extends StatefulWidget {
+class RevisionHistoryScreen extends StatelessWidget {
   const RevisionHistoryScreen({super.key, required this.sessionId, this.api});
   final int sessionId;
   final RevisionApi? api;
 
   @override
-  State<RevisionHistoryScreen> createState() => _RevisionHistoryScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _RevisionHistoryPage(this));
 }
 
-class _RevisionHistoryScreenState extends State<RevisionHistoryScreen> {
-  late final RevisionApi _api = widget.api ?? RevisionApi();
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _RevisionHistoryPage extends StatefulWidget {
+  const _RevisionHistoryPage(this.page);
+  final RevisionHistoryScreen page;
+
+  @override
+  State<_RevisionHistoryPage> createState() => _RevisionHistoryScreenState();
+}
+
+class _RevisionHistoryScreenState extends State<_RevisionHistoryPage> {
+  late final RevisionApi _api = widget.page.api ?? RevisionApi();
   final _items = <RevisionHistoryItem>[];
   int? _next;
   bool _loading = true, _more = false, _failed = false;
@@ -58,7 +67,7 @@ class _RevisionHistoryScreenState extends State<RevisionHistoryScreen> {
         _failed = false;
       }
     });
-    final p = await _api.history(widget.sessionId, before: more ? _next : null);
+    final p = await _api.history(widget.page.sessionId, before: more ? _next : null);
     if (!mounted) return;
     setState(() {
       _loading = _more = false;
@@ -75,35 +84,35 @@ class _RevisionHistoryScreenState extends State<RevisionHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return BasePage(
-      appBar: ScreenAppBar(title: t('سجل القرارات', 'Decision history'), actions: [AppRefreshAction(onRefresh: _load)]),
-      child: Builder(builder: (context) {
-        if (_loading) return const AppListSkeleton(items: 6);
-        if (_failed) return AppEmpty(icon: Icons.cloud_off_rounded, title: t('تعذّر تحميل السجل', 'The history could not be loaded'), actionLabel: t('إعادة المحاولة', 'Try again'), onAction: _load);
-        if (_items.isEmpty) {
-          return AppEmpty(icon: Icons.history_rounded, title: t('لا قرارات بعد', 'No decisions yet'), message: t('كل تحديث أو تجاهل أو إعادة تصوير يظهر هنا مع صاحبه ووقته.', 'Every update, ignore or retake appears here with who did it and when.'));
-        }
-        return AppRefresh(
-          onRefresh: _load,
-          child: ListView.separated(
-            padding: const EdgeInsets.all(AppSpace.md),
-            itemCount: _items.length + (_next != null ? 1 : 0),
-            separatorBuilder: (_, _) => AppSpace.gapXs,
-            itemBuilder: (_, i) {
-              if (i >= _items.length) {
-                return Center(child: TextButton.icon(key: const ValueKey('rv.history.more'), onPressed: _more ? null : () => _load(more: true), icon: const Icon(Icons.expand_more_rounded), label: Text(t('تحميل المزيد', 'Load more'))));
-              }
-              return RevisionHistoryTile(key: ValueKey('rv.history.${_items[i].id}'), item: _items[i]);
-            },
-          ),
-        );
-      }),
+    return TeaPage(
+      bar: t('سجل القرارات', 'Decision history'),
+      barActions: [AppRefreshAction(onRefresh: _load)],
+      title: t('سجل القرارات', 'Decision history'),
+      subtitle: t('كل قرار في هذه المراجعة مع صاحبه ووقته', 'Every decision of this revision, with who and when'),
+      width: AppWidth.reading,
+      onRefresh: _load,
+      children: [
+        AppCard(
+          child: _loading
+              ? const AppListSkeleton(items: 6)
+              : _failed
+                  ? AppEmpty(icon: Icons.cloud_off_rounded, title: t('تعذّر تحميل السجل', 'The history could not be loaded'), actionLabel: t('إعادة المحاولة', 'Try again'), onAction: _load)
+                  : _items.isEmpty
+                      ? AppEmpty(icon: Icons.history_rounded, title: t('لا قرارات بعد', 'No decisions yet'), message: t('كل تحديث أو تجاهل أو إعادة تصوير يظهر هنا مع صاحبه ووقته.', 'Every update, ignore or retake appears here with who did it and when.'))
+                      : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                          for (final x in _items) RevisionHistoryTile(key: ValueKey('rv.history.${x.id}'), item: x, last: x == _items.last),
+                          if (_next != null)
+                            Center(child: AppButton.link(key: const ValueKey('rv.history.more'), label: t('تحميل المزيد', 'Load more'), icon: Icons.expand_more_rounded, onPressed: _more ? null : () => _load(more: true))),
+                        ]),
+        ),
+      ],
     );
   }
 }
 
 class RevisionHistoryTile extends StatelessWidget {
-  const RevisionHistoryTile({super.key, required this.item});
+  const RevisionHistoryTile({super.key, required this.item, this.last = true});
+  final bool last;
   final RevisionHistoryItem item;
 
   @override
@@ -121,10 +130,11 @@ class RevisionHistoryTile extends StatelessWidget {
       if ((item.byName ?? '').isNotEmpty) item.byName!,
       if (item.at != null) AppTime.dateTime(item.at!),
     ].join(' · ');
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.sm),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+      decoration: last ? null : BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: tone),
+        AppIconBox(icon: icon, tone: teaTone(context, tone), size: TeaRow.glyph),
         AppSpace.gapSm,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

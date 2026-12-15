@@ -1,38 +1,60 @@
-// lib/features/quran/quran_tab.dart — the student's Quran tab (Learning Hub Phase 6, D-1347; kill switch
-// `student_tab_quran`): find a memorization teacher, open their card, book one of their programs.
+// lib/features/quran/quran_tab.dart — the student's Quran home, the ONE door to the section (kill switch
+// `student_tab_quran`). Top to bottom: "Your journey with the Quran" (the progress and today's reminder in one card,
+// quran_journey.dart), "Start from here" (the suggested next step and the doors Read · Memorise · Review · Learn ·
+// Play · Teachers, quran_doors.dart, each opened through quran_routes.dart), the daily lessons, then a small strip of
+// memorisation teachers whose "More" opens the full list with its filters (quran_teachers_page.dart).
 //
-//   QuranTab           the tab: GET /api/v1/quran/teachers with the gender / goal / session-type filters, the
-//                      "My progress" button (students; a guest is asked to sign in)
+//   QuranTab           GET /me/quran/hub (the student's own switch), /me/quran/progress, /quran/teachers and, while
+//                      the reminders are on, /me/reminder/next (the request HubReminderSlot made; it moved here so the
+//                      journey block knows whether a reminder is there). The switch off = the switch card, with the
+//                      doors that work without it. The state stays in this widget: never on the device. A guest is
+//                      asked to sign in by the doors that need an account. `quranHubEpoch` = the hub is read again.
+//                      Where the person stopped reading comes from the device (QuranReading), never from a request
 //   QuranBrowseView    the tab's body with plain values (test/ui/quran_layout_test.dart): Stu2Quran `screen=quran`
-//   QuranFilterChips   the design's one row of filter chips (the view's filters)
+//   QuranFilterChips   the design's one row of filter chips (the full list's filters)
 //   QuranFilterBar     (kept; no longer on the tab) THE course filter bar's pattern (CourseFilterBar): a "Filters" button + the active chips and a
 //                      sheet on a phone, one row of fields on a desktop, the result count and "Clear"
-//   QuranTeacherCard   one teacher in the list
+//   QuranTeacherCard   one teacher in the full list
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart' show StuFramed;
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/api_error_text.dart';
+import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/games/games_api.dart' show gamesOff;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
+import 'package:flutter_education_app/features/hubs/games_hub.dart' show gamesHubMixOff;
+import 'package:flutter_education_app/features/hubs/quran_hub.dart' show QuranHubApi, QuranHubProgress, QuranHubState, quranMemorizeOff;
+import 'package:flutter_education_app/features/hubs/reminder_card.dart' show HubReminderCard, hubReminderOff, hubReminderSeen;
+import 'package:flutter_education_app/features/hubs/reminders_hub.dart' show HubReminder, ReminderAyah, RemindersHubApi;
+import 'package:flutter_education_app/features/profile/private/quran_settings_page.dart' show openQuranSettings, quranHubChanged, quranHubEpoch;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
+import 'package:flutter_education_app/features/quran/reader/quran_place.dart' show QuranPlace, QuranReading, quranAyatText;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/quran/quran_api.dart';
 import 'package:flutter_education_app/features/quran/quran_models.dart';
-import 'package:flutter_education_app/features/quran/quran_progress.dart';
-import 'package:flutter_education_app/features/quran/quran_teacher_page.dart';
+import 'package:flutter_education_app/features/quran/quran_doors.dart';
+import 'package:flutter_education_app/features/quran/quran_journey.dart';
+import 'package:flutter_education_app/features/quran/quran_routes.dart';
+import 'package:flutter_education_app/features/quran/quran_teacher_page.dart' show quranShowsPackages;
+import 'package:flutter_education_app/features/quran/quran_teachers_page.dart';
 import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' show openSelfLearning;
 import 'package:flutter_education_app/features/self_learning/sl_daily_cards.dart';
 import 'package:flutter_education_app/features/self_learning/sl_models.dart' show SlState;
 import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart' show StuLearnHero, StuPhoneTools;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
-import 'package:flutter_education_app/design/app_motion_kit.dart' show AppInkRing;
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show packagesText, teacherInitialName;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
+import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show TeacherRatingLine;
 
 /// [gender] `f` = the list is filtered to women teachers: the Arabic counts them in the feminine.
 String quranTeacherCountText(int n, {String? gender}) => gender == 'f'
@@ -56,9 +78,11 @@ String quranTeacherCountText(int n, {String? gender}) => gender == 'f'
     en0: 'No teachers');
 
 class QuranTab extends StatefulWidget {
-  const QuranTab({super.key, this.api});
+  const QuranTab({super.key, this.api, this.hub, this.reminders});
 
   final QuranApi? api;
+  final QuranHubApi? hub;
+  final RemindersHubApi? reminders;
 
   @override
   State<QuranTab> createState() => _QuranTabState();
@@ -66,65 +90,188 @@ class QuranTab extends StatefulWidget {
 
 class _QuranTabState extends State<QuranTab> {
   late final QuranApi _api = widget.api ?? QuranApi();
+  late final QuranHubApi _hubApi = widget.hub ?? QuranHubApi();
+  late final RemindersHubApi _remApi = widget.reminders ?? RemindersHubApi();
 
-  QuranFilters _filters = QuranFilters.empty;
-  List<QuranTeacher> _items = const [];
-  int _total = 0;
-  String _matching = 'off';
-  bool _loading = true;
-  String? _error;
-  int _seq = 0;
+  /// The student's own switch (null: not answered yet, a failure, or a guest).
+  QuranHubState? _hub;
+  bool _hubLoading = !GuestState.active;
+  bool _turningOn = false;
+
+  /// The unfiltered list: the home's strip and the full page's first answer.
+  QuranTeacherList? _teachers;
+  QuranHubProgress? _progress;
+  bool _progressLoading = !GuestState.active;
+  HubReminder? _reminder;
+
+  /// Where the person stopped reading (this device; null: nowhere yet, a guest, "view as").
+  QuranPlace? _place;
+  String? _owner;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadHub();
+    _loadProgress();
+    _owner = QuranReading.ownerOf(context);
+    QuranReading.restore(_owner).then((_) => _readPlace(), onError: (Object _) {});
+    quranHubEpoch.addListener(_hubChanged);
+  }
+
+  @override
+  void dispose() {
+    quranHubEpoch.removeListener(_hubChanged);
+    super.dispose();
+  }
+
+  void _readPlace() {
+    if (mounted) setState(() => _place = QuranReading.placeOf(_owner));
+  }
+
+  /// The section or its reminder was changed on another page (the settings, the private choice).
+  void _hubChanged() {
+    if (!_turningOn) _loadHub();
   }
 
   Future<void> _load() async {
-    final seq = ++_seq;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
     try {
-      final r = await _api.teachers(_filters);
-      if (!mounted || seq != _seq) return;
-      setState(() {
-        _items = r.items;
-        _total = r.total;
-        _matching = r.genderMatching;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted || seq != _seq) return;
-      setState(() {
-        _loading = false;
-        _error = quranErrorText(e);
-      });
+      final r = await _api.teachers(QuranFilters.empty);
+      if (mounted) setState(() => _teachers = r);
+    } catch (_) {
+      // the strip is simply not drawn; the full page says what is wrong itself
     }
   }
 
-  void _onFilters(QuranFilters f) {
-    if (f == _filters) return;
-    setState(() => _filters = f);
-    _load();
+  // the journey's figures; a guest or a failed call draws the first step
+  Future<void> _loadProgress() async {
+    if (GuestState.active) return;
+    try {
+      final p = await _hubApi.progress();
+      if (mounted) setState(() => _progress = p);
+    } catch (_) {
+    } finally {
+      if (mounted && _progressLoading) setState(() => _progressLoading = false);
+    }
   }
 
-  void _open(QuranTeacher it) => Navigator.of(context).push(MaterialPageRoute<void>(
-        settings: RouteSettings(name: '/quran/teachers/${it.userId}'),
-        builder: (_) => QuranTeacherPage(teacherId: it.userId, initial: it, api: _api),
-      ));
+  /// A failure leaves the doors open: each page behind them says what is wrong itself.
+  Future<void> _loadHub() async {
+    if (GuestState.active) return;
+    try {
+      final h = await _hubApi.hub();
+      if (!mounted) return;
+      setState(() => _hub = h);
+      _loadReminder(h);
+    } catch (_) {
+    } finally {
+      if (mounted && _hubLoading) setState(() => _hubLoading = false);
+    }
+  }
 
-  void _openProgress() => GuestGuard.run(
-      context,
-      () => Navigator.of(context).push(MaterialPageRoute<void>(
-            settings: const RouteSettings(name: '/quran/progress'),
-            builder: (_) => QuranProgressPage.mine(api: _api),
-          )));
+  /// Today's reminder, read again with the hub (what HubReminderSlot did).
+  Future<void> _loadReminder(QuranHubState h) async {
+    if (!h.enabled || !h.reminders || h.reminderPerWeek <= 0 || hubReminderOff()) {
+      if (_reminder != null) setState(() => _reminder = null);
+      return;
+    }
+    try {
+      final s = await _remApi.next();
+      if (mounted) setState(() => _reminder = s.reminder);
+    } catch (_) {}
+  }
+
+  Future<void> _turnOn() async {
+    if (offlineBlocked()) return;
+    setState(() => _turningOn = true);
+    try {
+      final h = await _hubApi.saveHub(enabled: true);
+      if (!mounted) return;
+      setState(() => _hub = h);
+      _loadReminder(h);
+      quranHubChanged(); // the home's reminder
+      showAppNotice('hub_q_on_ok'.tr);
+    } catch (e) {
+      if (mounted) showAppNotice(apiErrorText(ApiException.from(e)), error: true);
+    } finally {
+      if (mounted) setState(() => _turningOn = false);
+    }
+  }
+
+  Future<void> _refresh() => Future.wait([_load(), _loadHub(), _loadProgress()]);
+
+  /// Opens a page, then reads again what it may have changed (the plans' page has the switch too).
+  Future<void> _visit(Future<void> Function(BuildContext) open) async {
+    await open(context);
+    if (!mounted) return;
+    _loadProgress();
+    if (_hub?.enabled != true) _loadHub();
+  }
+
+  /// Opens the mushaf, then looks again where the person stopped.
+  Future<void> _read(Future<void> Function(BuildContext) open) async {
+    await open(context);
+    _readPlace();
+  }
+
+  void _openTeachers() => openQuranTeachers(context, api: _api, initial: _teachers);
+
+  /// The suggested first card: today's memorisation of an active plan, else continue reading where the person stopped.
+  QuranNextStep? _next(bool memo) {
+    final plan = !memo || !quranTodayReady
+        ? null
+        : _progress?.plans.where((p) => p.state == 'active' && p.next != null).firstOrNull;
+    if (plan != null) {
+      final goal = appDigits(quranAyatText(plan.dailyGoal));
+      return QuranNextStep(
+        id: 'today',
+        icon: Icons.auto_stories_rounded,
+        title: 'hub_q_today'.tr,
+        sub: 'hub_q_tab_today_goal'.tr.replaceAll('{n}', goal),
+        onTap: () => _visit((c) => openQuranToday(c, planId: plan.id)),
+      );
+    }
+    final at = _place;
+    if (at == null) return null;
+    return QuranNextStep(
+      id: 'read',
+      icon: Icons.menu_book_rounded,
+      title: 'hub_q_continue'.tr,
+      sub: quranPlaceLine(at, QuranHubApi.cachedSurahs),
+      onTap: () => _read((c) => openQuranReader(c, at)),
+    );
+  }
+
+  Widget _doors() {
+    if (_hubLoading) return const AppListSkeleton(items: 2, padding: EdgeInsets.zero);
+    final h = _hub;
+    final on = h?.enabled != false;
+    final memo = on && !quranMemorizeOff() && h?.memorize != false;
+    final doors = QuranDoors(
+      onRead: () => _read(openQuranIndex),
+      onMemorize: memo ? () => _visit(openQuranPlans) : null,
+      onReview: memo && quranReviewReady ? () => _visit(openQuranReview) : null,
+      onLearn: quranLearnReady && h?.learn != false ? () => openQuranLearn(context) : null,
+      onGames: on && !gamesOff() && !gamesHubMixOff() ? () => openQuranGames(context) : null,
+      onTeachers: _openTeachers,
+      due: _progress?.cardsDue ?? 0,
+      next: _next(memo),
+    );
+    if (on) return doors;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      QuranHubOffCard(onTurnOn: _turnOn, busy: _turningOn),
+      const SizedBox(height: AppSpace.md),
+      doors,
+    ]);
+  }
+
+  void _openProgress() => _visit(openQuranProgress);
 
   @override
   Widget build(BuildContext context) {
+    final h = _hub;
+    // the reminder is drawn only while the switch that asked for it is still on
+    final reminder = h != null && h.enabled && h.reminders && h.reminderPerWeek > 0 && !hubReminderOff() ? _reminder : null;
     return SdArea(
       area: AppArea.quran,
       child: BasePage(
@@ -133,33 +280,29 @@ class _QuranTabState extends State<QuranTab> {
           title: 'sd_quran_title'.tr,
           showBack: false,
           actions: [
-            AppIconButton(
-              key: const ValueKey('quran.progress'),
-              tooltip: t('تقدّمي في الحفظ', 'My memorization'),
-              icon: Icons.auto_graph_rounded,
-              onPressed: _openProgress,
-            ),
-            const StuPhoneTools(),
+            if (StuPhoneTools.on(context)) const StuPhoneTools(),
           ],
         ),
         child: SafeArea(
           child: SlStoreBuilder(
             builder: (context, daily) => QuranBrowseView(
-            filters: _filters,
-            onFilters: _onFilters,
-            items: _items,
-            total: _loading ? null : _total,
-            genderMatching: _matching,
-            loading: _loading,
-            error: _error,
-            onOpen: _open,
-            onRetry: _load,
-            onRefresh: _load,
-            onProgress: _openProgress,
-            // today's Quran / tajweed / fiqh progress; the lesson and the reviews are on the daily page (D-1603)
-            daily: daily,
-            onDaily: () => openSelfLearning(context),
-          ),
+              onRefresh: _refresh,
+              doors: _doors(),
+              onProgress: _openProgress,
+              progress: _progress?.base,
+              progressLoading: _progressLoading,
+              due: _progress?.cardsDue ?? 0,
+              reminder: reminder,
+              onReminderSeen: (id) => hubReminderSeen(id, api: _remApi),
+              onReminderRead: (a) => _read((c) => openQuranReader(c, QuranPlace.surah(a.surah, ayah: a.from))),
+              onReminderSettings: () => openQuranSettings(context),
+              teachers: _teachers?.items ?? const [],
+              onOpenTeacher: (it) => openQuranTeacher(context, it, _api),
+              onMoreTeachers: _openTeachers,
+              // today's Quran / tajweed / fiqh progress; the lesson and the reviews are on the daily page (D-1603)
+              daily: daily,
+              onDaily: () => openSelfLearning(context),
+            ),
           ),
         ),
       ),
@@ -168,32 +311,47 @@ class _QuranTabState extends State<QuranTab> {
 }
 
 /// The browse body with plain values (Stu2Quran `screen=quran`): the hero with the play-and-learn switch ("القرآن",
-/// on wide the kicker line and the "My memorization" pill), on a phone the memorization card riding up over it, the
-/// daily lessons card, then "معلمو القرآن" with the count, one row of filter chips and the teacher cards.
+/// on wide the kicker line), then, riding up over it, "Your journey with the Quran" (progress + today's reminder),
+/// "Start from here" (the suggested step and the doors), the daily lessons card and the teachers' strip.
 /// Calm area: the hero wipes in (M6), nothing loops, no sound, no images of living beings.
 class QuranBrowseView extends StatelessWidget {
   const QuranBrowseView({
     super.key,
-    required this.filters,
-    required this.onFilters,
-    required this.items,
-    this.total,
-    this.genderMatching = 'off',
-    this.loading = false,
-    this.error,
-    this.onOpen,
-    this.onRetry,
-    this.onRefresh,
+    this.progress,
+    this.progressLoading = false,
+    this.due = 0,
     this.onProgress,
-    this.top,
+    this.reminder,
+    this.onReminderSeen,
+    this.onReminderRead,
+    this.onReminderSettings,
+    this.doors,
     this.daily,
     this.onDaily,
+    this.teachers = const [],
+    this.onOpenTeacher,
+    this.onMoreTeachers,
+    this.onRefresh,
     this.learnTabs,
     this.onLearnTab,
   });
 
-  /// Drawn under the memorization card, before the daily lessons.
-  final Widget? top;
+  /// The memorized totals (null: a guest, nothing yet or a failed call: the first step).
+  final QuranProgress? progress;
+  final bool progressLoading;
+
+  /// Ayat due for review today.
+  final int due;
+  final VoidCallback? onProgress;
+
+  /// Today's reminder (null: none, or switched off); drawn inside the journey block.
+  final HubReminder? reminder;
+  final ValueChanged<int>? onReminderSeen;
+  final void Function(ReminderAyah ayah)? onReminderRead;
+  final VoidCallback? onReminderSettings;
+
+  /// "Start from here" (QuranDoors, the switch card above it while the section is off).
+  final Widget? doors;
 
   /// The daily lessons (null: off, a guest, or not loaded: no card).
   final SlState? daily;
@@ -201,24 +359,18 @@ class QuranBrowseView extends StatelessWidget {
   /// Opens the daily lessons page.
   final VoidCallback? onDaily;
 
+  /// The unfiltered teachers: the strip shows five and "More" (none: no strip).
+  final List<QuranTeacher> teachers;
+  final ValueChanged<QuranTeacher>? onOpenTeacher;
+  final VoidCallback? onMoreTeachers;
+  final Future<void> Function()? onRefresh;
+
   /// The hero switch's tabs and tap (tests; default: the dashboard's).
   final List<String>? learnTabs;
   final ValueChanged<String>? onLearnTab;
 
-  final QuranFilters filters;
-  final ValueChanged<QuranFilters> onFilters;
-  final List<QuranTeacher> items;
-  final int? total;
-  final String genderMatching;
-  final bool loading;
-  final String? error;
-  final ValueChanged<QuranTeacher>? onOpen;
-  final VoidCallback? onRetry, onProgress;
-  final Future<void> Function()? onRefresh;
-
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
     final hero = StuLearnHero(
       current: 'quran',
@@ -229,176 +381,39 @@ class QuranBrowseView extends StatelessWidget {
         kicker: wide ? 's7q_quran_kicker'.tr : null,
         title: 'sd_quran_title'.tr,
         subtitle: 'sd_quran_sub'.tr,
-        headAction: wide && onProgress != null
-            ? QuranHeroPill(
-                key: const ValueKey('quran.progress.card'),
-                icon: Icons.bar_chart_rounded,
-                label: 's7q_memo'.tr,
-                onTap: onProgress!,
-              )
-            : null,
       ),
     );
-    final Widget body;
-    if (loading && items.isEmpty) {
-      body = const AppListSkeleton(items: 4, padding: EdgeInsets.zero);
-    } else if (error != null) {
-      body = AppErrorState(message: error, onRetry: onRetry);
-    } else if (items.isEmpty) {
-      body = AppEmpty(
-        key: const ValueKey('quran.empty'),
-        icon: Icons.menu_book_outlined,
-        title: filters.isEmpty ? 'sd_quran_empty_title'.tr : t('لا يوجد معلمون لهذه الاختيارات', 'No teachers for these choices'),
-        message: filters.isEmpty ? 'sd_quran_empty_msg'.tr : t('غيّر الاختيارات أو امسح التصفية.', 'Change the choices or clear the filters.'),
-        actionLabel: filters.isEmpty ? null : t('امسح التصفية', 'Clear the filters'),
-        onAction: filters.isEmpty ? null : () => onFilters(QuranFilters.empty),
-      );
-    } else {
-      body = LayoutBuilder(builder: (context, box) {
-        // the design's three columns on a wide page, one on a phone
-        final cols = box.maxWidth >= Breakpoints.contentMax ? 3 : (box.maxWidth >= Breakpoints.mobile ? 2 : 1);
-        final rows = <Widget>[];
-        for (var i = 0; i < items.length; i += cols) {
-          if (i > 0) rows.add(const SizedBox(height: AppSpace.sm));
-          rows.add(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (var j = i; j < i + cols; j++) ...[
-                if (j > i) const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: j < items.length ? QuranTeacherCard(teacher: items[j], onTap: () => onOpen?.call(items[j])) : const SizedBox.shrink(),
-                ),
-              ],
-            ]));
-        }
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: rows);
-      });
-    }
-    final n = total;
-    final teachers = AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text('sd_quran_teachers'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
-            ),
-          ),
-          if (n != null && n > 0) ...[
-            const SizedBox(width: AppSpace.xs),
-            Semantics(
-              liveRegion: true,
-              child: Text(quranTeacherCountText(n, gender: filters.gender),
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-            ),
-          ],
-        ]),
-        const SizedBox(height: AppSpace.sm),
-        QuranFilterChips(value: filters, onChanged: onFilters),
-        if (genderMatching == 'same') ...[
-          const SizedBox(height: AppSpace.sm),
-          AppBanner(
-            icon: Icons.info_outline_rounded,
-            text: t('الحجز متاح مع معلم من نفس جنس الطالب فقط.', 'Booking is open only with a teacher of the student\'s gender.'),
-          ),
-        ],
-        const SizedBox(height: AppSpace.md),
-        body,
-      ]),
-    );
+    final r = reminder;
     final d = daily;
-    final dailyCard = d == null ? null : SlDailyLessonsCard(state: d, subjects: const ['quran', 'tajweed', 'fiqh'], onOpen: onDaily);
+    const gap = SizedBox(height: AppSpace.lg);
     final list = SdHeroList(hero: hero, width: AppWidth.wide, children: [
-      if (!wide) ...[QuranMemoCard(key: const ValueKey('quran.progress.card'), onTap: onProgress), const SizedBox(height: AppSpace.md)],
-      if (top != null) ...[top!, const SizedBox(height: AppSpace.md)],
-      if (dailyCard != null && (d!.on || slInviteCard(d, onDaily) != null)) ...[dailyCard, const SizedBox(height: AppSpace.md)],
-      teachers,
+      QuranJourneyCard(
+        progress: progress,
+        loading: progressLoading,
+        due: due,
+        onProgress: onProgress,
+        reminder: r == null
+            ? null
+            : HubReminderCard(
+                key: ValueKey('quran.reminder.${r.id}'),
+                reminder: r,
+                bare: true,
+                onSeen: onReminderSeen,
+                onRead: onReminderRead,
+                onSettings: onReminderSettings,
+              ),
+      ),
+      if (doors != null) ...[gap, doors!],
+      if (d != null && (d.on || slInviteCard(d, onDaily) != null)) ...[
+        gap,
+        SlDailyLessonsCard(state: d, subjects: const ['quran', 'tajweed', 'fiqh'], onOpen: onDaily),
+      ],
+      if (teachers.isNotEmpty && onOpenTeacher != null) ...[
+        gap,
+        QuranTeachersStrip(teachers: teachers, onOpen: onOpenTeacher!, onMore: onMoreTeachers),
+      ],
     ]);
     return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
-  }
-}
-
-/// The glass pill on the hero (wide): "My memorization".
-class QuranHeroPill extends StatelessWidget {
-  const QuranHeroPill({super.key, required this.icon, required this.label, required this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final shape = BorderRadius.circular(AppRadius.pill);
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: Material(
-        color: c.heroGlass,
-        shape: RoundedRectangleBorder(borderRadius: shape, side: BorderSide(color: c.heroGlassBorder, width: AppBorder.hairline)),
-        child: InkWell(
-          borderRadius: shape,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppTouch.min),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, size: AppIconSize.sm, color: c.onHero),
-                const SizedBox(width: AppSpace.xs),
-                Flexible(
-                  child: Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The phone's memorization card under the hero: the ring with the mushaf glyph, "My memorization", the chevron.
-/// (The design's figures need the progress call, which the tab does not make: the card names the page instead.)
-class QuranMemoCard extends StatelessWidget {
-  const QuranMemoCard({super.key, this.onTap});
-
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final mint = c.kit.accent(AppAccent.mint);
-    return AppCard(
-      onTap: onTap,
-      child: Semantics(
-        button: onTap != null,
-        label: 's7q_memo'.tr,
-        excludeSemantics: true,
-        child: Row(children: [
-          AppInkRing(
-            value: 0,
-            color: mint.color,
-            track: mint.tint,
-            size: AppDashSize.avatarSm,
-            stroke: AppBorder.line * 2,
-            center: Icon(Icons.menu_book_outlined, size: AppIconSize.md, color: appInkOn(context, mint.ink, c.cardBg)),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('s7q_memo'.tr,
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.textDark)),
-              Text('sd_quran_progress_sub'.tr,
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-            ]),
-          ),
-          if (onTap != null) Icon(Icons.chevron_right_rounded, color: c.textLight),
-        ]),
-      ),
-    );
   }
 }
 
@@ -642,6 +657,30 @@ class _QuranFilterSheetState extends State<_QuranFilterSheet> {
 
 /// One teacher (Stu2Quran's `.qr-tc`): the initial disc, the name, "Verified", the ijazah line; the goal and session
 /// tags; the lowest program price at the start and "Profile" at the end (or why it is not open).
+/// The teacher's initial on a filled circle whose colour follows the id (Stu2Quran: each card its own tone).
+class QuranTeacherInitial extends StatelessWidget {
+  const QuranTeacherInitial({super.key, required this.name, required this.id});
+
+  final String name;
+  final int id;
+
+  static const _tones = [AppAccent.mint, AppAccent.sky, AppAccent.sun, AppAccent.grape, AppAccent.pink];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tone = c.kit.accent(_tones[id.abs() % _tones.length]);
+    return Container(
+      width: AppDashSize.avatarSm,
+      height: AppDashSize.avatarSm,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [tone.color, tone.ink])),
+      child: Text(name.trim().isEmpty ? '?' : name.withoutTitle.characters.first,
+          style: AppType.bodyStrong(context).copyWith(fontSize: AppDashSize.avatarSm * 0.42, color: c.onHero)),
+    );
+  }
+}
+
 class QuranTeacherCard extends StatelessWidget {
   const QuranTeacherCard({super.key, required this.teacher, this.onTap});
 
@@ -679,18 +718,20 @@ class QuranTeacherCard extends StatelessWidget {
             ? AppStatusBadge(label: t('لا برامج متاحة الآن', 'No programs open now'), icon: Icons.event_busy_rounded, dense: true)
             : AppButton(
                 label: 's7q_profile'.tr,
-                variant: AppButtonVariant.ghost,
+                variant: AppButtonVariant.secondary,
                 size: AppButtonSize.sm,
                 onPressed: onTap,
               );
-    return AppCard(
+    return StuFramed(
       key: ValueKey('quran.teacher.${tr.userId}'),
-      variant: AppCardVariant.flat,
       padding: AppSpace.card,
+      color: blocked || noPrograms ? c.kit.well : null,
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          AppAvatar(name: teacherInitialName(tr.name), url: tr.avatarUrl, size: AppDashSize.avatarSm),
+          (tr.avatarUrl ?? '').isNotEmpty
+              ? AppAvatar(name: teacherInitialName(tr.name), url: tr.avatarUrl, size: AppDashSize.avatarSm)
+              : QuranTeacherInitial(name: teacherInitialName(tr.name), id: tr.userId),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -737,11 +778,15 @@ class QuranTeacherCard extends StatelessWidget {
             ),
         ]),
         const SizedBox(height: AppSpace.sm),
+        if (tr.rating != null && tr.reviewsCount > 0) ...[
+          TeacherRatingLine(rating: tr.rating, count: tr.reviewsCount),
+          const SizedBox(height: AppSpace.xs),
+        ],
         Row(children: [
           Expanded(
             child: price == null
                 ? const SizedBox.shrink()
-                : Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                : Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: AppSpace.xs),
           Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, child: end)),

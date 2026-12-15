@@ -25,6 +25,7 @@ import 'package:flutter_education_app/features/exams/paper/scan/omr_camera.dart'
 import 'package:flutter_education_app/features/exams/paper/scan/omr_paper_result.dart';
 import 'package:flutter_education_app/features/exams/paper/scan/omr_scan.dart' show OmrBatchProgress, OmrHintTone, OmrPageResult, OmrTier, omrTextKey;
 import 'package:flutter_education_app/features/exams/paper/omr_counts.dart';
+import '../../hub/tea_sections.dart';
 
 /// A4 portrait: width / height of the guide.
 const kSheetAspect = 210 / 297;
@@ -464,7 +465,7 @@ class ScannerControls extends StatelessWidget {
           decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.onHero, width: 4)),
           child: Container(
             decoration: BoxDecoration(shape: BoxShape.circle, color: busy ? c.onHero.withValues(alpha: .4) : c.onHero),
-            child: busy ? Center(child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3, color: c.primary))) : null,
+            child: busy ? Center(child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3, color: AppAreaScope.of(context).ink))) : null,
           ),
         ),
       ),
@@ -523,17 +524,7 @@ class ScannerControls extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: onFinish == null
                   ? const SizedBox.shrink()
-                  : FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(AppTouch.min, AppTouch.min),
-                        backgroundColor: c.heroShade.withValues(alpha: .8),
-                        foregroundColor: c.onHero,
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-                      ),
-                      onPressed: onFinish,
-                      icon: const Icon(Icons.done_all_rounded, size: 20),
-                      label: Text(finishLabel ?? t('إنهاء', 'Finish'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ),
+                  : AppButton.onHero(label: finishLabel ?? t('إنهاء', 'Finish'), icon: Icons.done_all_rounded, onPressed: onFinish),
             ),
           ),
           const SizedBox(width: AppSpace.sm),
@@ -651,12 +642,7 @@ class CaptureResultCard extends StatelessWidget {
               const SizedBox(height: AppSpace.md),
               SizedBox(
                 height: AppTouch.primary,
-                child: FilledButton.icon(
-                  key: const ValueKey('omr.retake'),
-                  onPressed: onRetake,
-                  icon: const Icon(Icons.camera_alt_rounded),
-                  label: Text(t('إعادة التصوير', 'Retake'), style: appText(16, w: FontWeight.w800, c: c.onHero)),
-                ),
+                child: AppButton.primary(key: const ValueKey('omr.retake'), label: t('إعادة التصوير', 'Retake'), icon: Icons.camera_alt_rounded, onPressed: onRetake),
               ),
             ],
           ]),
@@ -732,30 +718,14 @@ class CaptureResultCard extends StatelessWidget {
               const SizedBox(height: AppSpace.md),
               SizedBox(
                 height: AppTouch.primary,
-                child: FilledButton.icon(
-                  key: const ValueKey('omr.retake'),
-                  onPressed: onRetake,
-                  icon: const Icon(Icons.camera_alt_rounded),
-                  label: Text(t('إعادة التصوير', 'Retake'), style: appText(16, w: FontWeight.w800, c: c.onHero)),
-                ),
+                child: AppButton.primary(key: const ValueKey('omr.retake'), label: t('إعادة التصوير', 'Retake'), icon: Icons.camera_alt_rounded, onPressed: onRetake),
               ),
             ] else if (r.tier == OmrTier.retake && onRetake != null) ...[
               const SizedBox(height: AppSpace.sm),
               Wrap(alignment: WrapAlignment.end, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                 if (onDismiss != null)
-                  TextButton(
-                    key: const ValueKey('omr.keep'),
-                    style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-                    onPressed: onDismiss,
-                    child: Text(t('متابعة', 'Carry on')),
-                  ),
-                FilledButton.tonalIcon(
-                  key: const ValueKey('omr.retake.soft'),
-                  style: FilledButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-                  onPressed: onRetake,
-                  icon: const Icon(Icons.camera_alt_rounded, size: 20),
-                  label: Text(t('إعادة التصوير', 'Retake')),
-                ),
+                  AppButton.link(key: const ValueKey('omr.keep'), label: t('متابعة', 'Carry on'), onPressed: onDismiss),
+                AppButton.tonal(key: const ValueKey('omr.retake.soft'), label: t('إعادة التصوير', 'Retake'), icon: Icons.camera_alt_rounded, onPressed: onRetake),
               ]),
             ],
           ]),
@@ -787,12 +757,7 @@ class RetakeTargetPill extends StatelessWidget {
               child: Text(t('الصورة التالية تحلّ محل السابقة', 'The next photo replaces the earlier one'),
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(13, w: FontWeight.w600, c: c.onHero)),
             ),
-            TextButton(
-              key: const ValueKey('omr.retake.cancel'),
-              style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), foregroundColor: c.onHero),
-              onPressed: onCancel,
-              child: Text(t('إلغاء', 'Cancel'), style: appText(13, w: FontWeight.w800, c: c.onHero)),
-            ),
+            AppButton.onHero(key: const ValueKey('omr.retake.cancel'), label: t('إلغاء', 'Cancel'), onPressed: onCancel),
           ]),
         ),
       ),
@@ -864,8 +829,8 @@ class CameraProblemView extends StatelessWidget {
               child: Container(
                 width: 84,
                 height: 84,
-                decoration: BoxDecoration(color: c.primaryTint, shape: BoxShape.circle),
-                child: Icon(icon, color: c.primary, size: 40),
+                decoration: BoxDecoration(color: AppAreaScope.of(context).tint, shape: BoxShape.circle),
+                child: Icon(icon, color: AppAreaScope.of(context).ink, size: 40),
               ),
             ),
             const SizedBox(height: AppSpace.md),
@@ -879,28 +844,15 @@ class CameraProblemView extends StatelessWidget {
             ],
             if (onRetry != null && issue != OmrCameraIssue.noCamera && issue != OmrCameraIssue.unsupported) ...[
               (onSettings != null && issue == OmrCameraIssue.blocked)
-                  ? OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-                      onPressed: onRetry,
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: Text(t('إعادة المحاولة', 'Try again')))
+                  ? AppButton.secondary(label: t('إعادة المحاولة', 'Try again'), icon: Icons.refresh_rounded, expand: true, onPressed: onRetry)
                   : AppPrimaryButton(label: t('إعادة المحاولة', 'Try again'), icon: Icons.refresh_rounded, onPressed: onRetry),
               const SizedBox(height: AppSpace.sm),
             ],
             if (onUpload != null)
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-                onPressed: onUpload,
-                icon: const Icon(Icons.upload_file_rounded),
-                label: Text(t('رفع صور أو PDF بدلًا من ذلك', 'Upload images or PDFs instead')),
-              ),
+              AppButton.secondary(label: t('رفع صور أو PDF بدلًا من ذلك', 'Upload images or PDFs instead'), icon: Icons.upload_file_rounded, expand: true, onPressed: onUpload),
             if (onClose != null) ...[
               const SizedBox(height: AppSpace.xs),
-              TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-                onPressed: onClose,
-                child: Text(t('رجوع', 'Back')),
-              ),
+              AppButton.link(label: t('رجوع', 'Back'), expand: true, onPressed: onClose),
             ],
           ]),
         ),
@@ -993,22 +945,19 @@ class ScanProgressView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final frac = total <= 0 ? (finished ? 1.0 : 0.0) : (done / total).clamp(0.0, 1.0).toDouble();
-    Widget count(IconData icon, int n, String label, Color color) => AppStatChip(icon: icon, value: '$n', label: label, color: color);
+    Widget count(IconData icon, int n, String label, Color color) => AppStatChip(icon: icon, value: teaDigits('$n'), label: label, color: color);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(color: (finished ? c.success : c.primaryFill).withValues(alpha: .12), shape: BoxShape.circle),
-              child: Icon(finished ? Icons.task_alt_rounded : (camera ? Icons.photo_camera_outlined : Icons.document_scanner_outlined),
-                  color: finished ? c.success : c.primary),
-            ),
+            AppIconBox(
+                icon: finished ? Icons.task_alt_rounded : (camera ? Icons.photo_camera_outlined : Icons.document_scanner_outlined),
+                tone: finished ? c.kit.ok : null,
+                size: AppTouch.min),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Semantics(liveRegion: true, child: Text(headline, style: appText(18, w: FontWeight.w800, c: c.textDark, h: 1.25))),
+                Semantics(liveRegion: true, child: Text(teaDigits(headline), style: AppType.section(context))),
                 const SizedBox(height: 2),
                 Text(
                   finished
@@ -1020,7 +969,7 @@ class ScanProgressView extends StatelessWidget {
             ),
           ]),
           const SizedBox(height: AppSpace.md),
-          AppProgressBar(value: frac * 100, height: 8, color: finished ? c.success : c.primary),
+          AppProgressBar(value: frac * 100, height: 8, color: finished ? c.success : AppAreaScope.of(context).ink),
           const SizedBox(height: AppSpace.md),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             count(Icons.check_circle_outline_rounded, graded, t('صُححت', 'Graded'), c.success),
@@ -1031,7 +980,7 @@ class ScanProgressView extends StatelessWidget {
           if (duplicates > 0) ...[
             const SizedBox(height: AppSpace.sm),
             Text(
-              t('${omrPagesText(duplicates)} مرفوعة من قبل وتم تخطيها', '$duplicates page${duplicates == 1 ? ' was' : 's were'} already uploaded and skipped'),
+              teaDigits(t('${omrPagesText(duplicates)} مرفوعة من قبل وتم تخطيها', '$duplicates page${duplicates == 1 ? ' was' : 's were'} already uploaded and skipped')),
               style: appText(13, c: c.textMedium),
             ),
           ],
@@ -1039,14 +988,19 @@ class ScanProgressView extends StatelessWidget {
       ),
       if (rejectedPages.isNotEmpty) ...[
         const SizedBox(height: AppSpace.md),
-        AppSectionTitle(t('أوراق تحتاج صورة أوضح', 'Papers that need a clearer image'),
-            subtitle: t('لم تُصحَّح هذه الأوراق. ارفع صورة أوضح لكل منها.', 'These papers were not graded. Upload a clearer image of each.')),
-        for (final r in rejectedPages)
-          _RejectedTile(
-            row: r,
-            onReplace: onReplace == null ? null : () => onReplace!(r.pageId),
-            onPreview: onPreview == null || r.result?.previewUrl == null ? null : () => onPreview!(r.pageId, r.result!),
-          ),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            TeaHead(t('أوراق تحتاج صورة أوضح', 'Papers that need a clearer image'),
+                subtitle: t('لم تُصحَّح هذه الأوراق. ارفع صورة أوضح لكل منها.', 'These papers were not graded. Upload a clearer image of each.')),
+            AppSpace.gapSm,
+            for (final r in rejectedPages)
+              _RejectedTile(
+                row: r,
+                onReplace: onReplace == null ? null : () => onReplace!(r.pageId),
+                onPreview: onPreview == null || r.result?.previewUrl == null ? null : () => onPreview!(r.pageId, r.result!),
+              ),
+          ]),
+        ),
       ],
       if (papers.isNotEmpty) ...[
         const SizedBox(height: AppSpace.md),
@@ -1058,26 +1012,11 @@ class ScanProgressView extends StatelessWidget {
       const SizedBox(height: AppSpace.md),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
         if (onReview != null && review > 0)
-          FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-            onPressed: onReview,
-            icon: const Icon(Icons.rate_review_outlined),
-            label: Text(t('مراجعة $review', 'Review $review')),
-          ),
+          AppButton.primary(label: t('مراجعة $review', 'Review $review'), icon: Icons.rate_review_outlined, onPressed: onReview),
         if (onResults != null)
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-            onPressed: onResults,
-            icon: const Icon(Icons.leaderboard_outlined),
-            label: Text(t('النتائج', 'Results')),
-          ),
+          AppButton.secondary(label: t('النتائج', 'Results'), icon: Icons.leaderboard_outlined, onPressed: onResults),
         if (onMore != null)
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-            onPressed: onMore,
-            icon: Icon(camera ? Icons.photo_camera_outlined : Icons.upload_file_rounded),
-            label: Text(camera ? t('تصوير المزيد', 'Scan more') : t('رفع المزيد', 'Upload more')),
-          ),
+          AppButton.secondary(label: camera ? t('تصوير المزيد', 'Scan more') : t('رفع المزيد', 'Upload more'), icon: camera ? Icons.photo_camera_outlined : Icons.upload_file_rounded, onPressed: onMore),
       ]),
     ]);
   }
@@ -1094,9 +1033,9 @@ class _RejectedTile extends StatelessWidget {
     final c = context.colors;
     final rep = row.replacement;
     final (Color? pillColor, String? pill) = switch (rep) {
-      'uploading' => (c.primary, t('يُفحص البديل…', 'Checking the new image…')),
+      'uploading' => (AppAreaScope.of(context).ink, t('يُفحص البديل…', 'Checking the new image…')),
       'refused' => (c.danger, t('رُفضت الصورة البديلة', 'The new image was refused')),
-      'processing' => (c.primary, t('قُبلت — يُقرأ البديل…', 'Accepted — reading the new image…')),
+      'processing' => (AppAreaScope.of(context).ink, t('قُبلت — يُقرأ البديل…', 'Accepted — reading the new image…')),
       'processed' => (c.success, t('استُبدلت وصُححت', 'Replaced and graded')),
       'review' => (c.warning, t('استُبدلت — تحتاج مراجعة', 'Replaced — needs review')),
       'rejected' => (c.danger, t('رُفض البديل أيضًا', 'The new image was refused too')),
@@ -1114,11 +1053,11 @@ class _RejectedTile extends StatelessWidget {
     final tips = [for (final x in res?.tipTexts ?? const <String>[]) if (seen.add(omrTextKey(x))) x];
     final how = tips.isNotEmpty || res != null ? tips : [if (row.instruction.isNotEmpty && seen.add(omrTextKey(row.instruction))) row.instruction];
     final where = [if (headline != row.text && (row.label ?? '').isNotEmpty) row.label!];
-    return AppCard(
+    return TeaBox(
       margin: const EdgeInsets.only(bottom: AppSpace.xs),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(settled ? Icons.check_circle_rounded : Icons.image_not_supported_outlined, color: settled ? c.success : c.danger),
+          AppIconBox(icon: settled ? Icons.check_circle_rounded : Icons.image_not_supported_outlined, tone: settled ? c.kit.ok : c.kit.error, size: TeaRow.glyph),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1139,7 +1078,7 @@ class _RejectedTile extends StatelessWidget {
               ],
               if (pill != null) ...[
                 const SizedBox(height: AppSpace.xs),
-                AppBadgePill(pill, color: pillColor),
+                TeaBadge(pill, color: pillColor),
               ],
               if (row.replacementText != null && row.replacementText!.isNotEmpty) ...[
                 const SizedBox(height: AppSpace.xxs),
@@ -1157,21 +1096,9 @@ class _RejectedTile extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           Wrap(alignment: WrapAlignment.end, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             if (onPreview != null)
-              TextButton.icon(
-                key: ValueKey('omr.paper.preview.${row.pageId}'),
-                style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-                onPressed: onPreview,
-                icon: const Icon(Icons.image_search_rounded, size: 20),
-                label: Text(t('معاينة', 'Preview')),
-              ),
+              AppButton.link(key: ValueKey('omr.paper.preview.${row.pageId}'), label: t('معاينة', 'Preview'), icon: Icons.image_search_rounded, onPressed: onPreview),
             if (onReplace != null && !settled && rep != 'uploading' && rep != 'processing')
-              FilledButton.tonalIcon(
-                key: ValueKey('omr.replace.${row.pageId}'),
-                style: FilledButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-                onPressed: onReplace,
-                icon: const Icon(Icons.find_replace_rounded),
-                label: Text(t('استبدال هذه الورقة', 'Replace this paper')),
-              ),
+              AppButton.tonal(key: ValueKey('omr.replace.${row.pageId}'), label: t('استبدال هذه الورقة', 'Replace this paper'), icon: Icons.find_replace_rounded, onPressed: onReplace),
           ]),
         ],
       ]),
@@ -1205,31 +1132,26 @@ class OmrToolsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppSectionTitle(title ?? t('ورقة التظليل', 'Bubble sheet'),
+    return AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      TeaHead(title ?? t('ورقة التظليل', 'Bubble sheet'),
           subtitle: subtitle ?? t('اطبع الأوراق، ثم صوّرها أو ارفعها — تُصحَّح تلقائيًا', 'Print the sheets, then scan or upload them — they are graded for you')),
+      AppSpace.gapSm,
       for (final e in entries)
         Opacity(
           opacity: e.onTap == null && busy != e.id ? .6 : 1,
-          child: AppCard(
+          child: TeaBox(
             key: ValueKey('omr.tool.${e.id}'),
             margin: const EdgeInsets.only(bottom: AppSpace.xs),
             onTap: busy == null ? e.onTap : null,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: AppTouch.min),
               child: Row(children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(color: c.primaryTint, borderRadius: BorderRadius.circular(AppRadius.chip)),
-                  child: Icon(e.icon, color: appInk(context, c.primary)),
-                ),
+                AppIconBox(icon: e.icon, size: TeaRow.glyph),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(e.title, style: appText(14.5, w: FontWeight.w700, c: c.textDark)),
-                    const SizedBox(height: 2),
-                    Text(e.note ?? e.subtitle, style: appText(12.5, c: c.textMedium, h: 1.3)),
+                    Text(e.title, style: AppType.bodyStrong(context)),
+                    Text(e.note ?? e.subtitle, style: AppType.meta(context)),
                   ]),
                 ),
                 const SizedBox(width: AppSpace.xs),
@@ -1241,7 +1163,7 @@ class OmrToolsPanel extends StatelessWidget {
             ),
           ),
         ),
-    ]);
+    ]));
   }
 }
 
@@ -1278,8 +1200,9 @@ class OmrBatchesPanel extends StatelessWidget {
     if (batches.isEmpty) return const SizedBox.shrink();
     final shown = expanded ? batches : batches.take(kOmrLatestBatches).toList();
     final canExpand = !expanded && (batches.length > kOmrLatestBatches || hasMore);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppSectionTitle(expanded ? t('كل الدفعات', 'All batches') : t('آخر الدفعات', 'Latest batches')),
+    return AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      TeaHead(expanded ? t('كل الدفعات', 'All batches') : t('آخر الدفعات', 'Latest batches')),
+      AppSpace.gapSm,
       for (final b in shown) _BatchCard(batch: b, onTap: () => onOpen(b)),
       if (canExpand && onShowAll != null)
         _MoreButton(
@@ -1291,7 +1214,7 @@ class OmrBatchesPanel extends StatelessWidget {
             icon: Icons.history_rounded,
             busy: loadingMore,
             onTap: onMore!),
-    ]);
+    ]));
   }
 }
 
@@ -1309,13 +1232,7 @@ class _MoreButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: TextButton.icon(
-        key: id,
-        style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-        onPressed: busy ? null : onTap,
-        icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(icon),
-        label: Text(label),
-      ),
+      child: AppButton.link(key: id, label: label, icon: icon, busy: busy, onPressed: busy ? null : onTap),
     );
   }
 }
@@ -1329,24 +1246,24 @@ class _BatchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final b = batch;
-    return AppCard(
+    return TeaBox(
       key: ValueKey('omr.batch.${b.batchId}'),
       margin: const EdgeInsets.only(bottom: AppSpace.xs),
       onTap: onTap,
       child: Row(children: [
-        Icon(b.kind == 'camera' ? Icons.photo_camera_outlined : Icons.document_scanner_outlined, color: b.finished ? c.success : c.primary),
+        AppIconBox(icon: b.kind == 'camera' ? Icons.photo_camera_outlined : Icons.document_scanner_outlined, tone: b.finished ? c.kit.ok : null, size: TeaRow.glyph),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(b.text, style: appText(14, w: FontWeight.w700, c: c.textDark)),
-            Text(b.whenText, key: ValueKey('omr.batch.when.${b.batchId}'), style: appText(12.5, c: c.textMedium)),
+            Text(teaDigits(b.text), style: AppType.bodyStrong(context)),
+            Text(teaDigits(b.whenText), key: ValueKey('omr.batch.when.${b.batchId}'), style: AppType.meta(context)),
             const SizedBox(height: AppSpace.xxs),
-            AppProgressBar(value: b.fraction * 100, height: 5, color: b.finished ? c.success : c.primary),
+            AppProgressBar(value: b.fraction * 100, height: 5, color: b.finished ? c.success : AppAreaScope.of(context).ink),
             if (b.review > 0 || b.rejected > 0) ...[
               const SizedBox(height: AppSpace.xs),
               Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
-                if (b.review > 0) AppBadgePill(t('${b.review} للمراجعة', '${b.review} to review'), color: c.warning),
-                if (b.rejected > 0) AppBadgePill(t('${b.rejected} مرفوضة', '${b.rejected} rejected'), color: c.danger),
+                if (b.review > 0) TeaBadge(t('${b.review} للمراجعة', '${b.review} to review'), color: c.warning),
+                if (b.rejected > 0) TeaBadge(t('${b.rejected} مرفوضة', '${b.rejected} rejected'), color: c.danger),
               ]),
             ],
           ]),

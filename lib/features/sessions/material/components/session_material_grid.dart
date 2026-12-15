@@ -5,6 +5,7 @@
 // teacher edit / delete dialogs.
 // ─────────────────────────────────────────────────────────────────────────────
 import 'package:flutter_education_app/design/app_share_sheet.dart';
+import 'package:flutter_education_app/features/sessions/material/video_numbers.dart';
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -18,7 +19,9 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show showAppSheet, AppListSkeleton;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
+import 'package:flutter_education_app/design/app_kit.dart' show AppAreaScope, AppListSkeleton, showAppSheet;
+import 'package:flutter_education_app/features/courses/course_space/course_teacher_sessions.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/utils/helpers.dart';
 import 'package:flutter_education_app/utils/widget/rating_widget.dart';
@@ -35,6 +38,8 @@ import 'package:flutter_education_app/features/sessions/material/material_guest_
 import 'package:flutter_education_app/features/sessions/material/material_guest_links_sheet.dart'
     show MaterialCaptionsState, showMaterialCaptionsSheet, showMaterialGuestLinksSheet;
 import 'package:flutter_education_app/features/sessions/material/session_material_model.dart';
+import 'package:flutter_education_app/features/courses/shared_videos/shared_videos_api.dart' show sharedVideosOn;
+import 'package:flutter_education_app/features/courses/shared_videos/shared_videos_page.dart' show openSharedVideos;
 import 'package:flutter_education_app/features/sessions/material/video_thumbnail.dart' show VideoThumbImage, showVideoThumbnailSheet;
 import 'package:flutter_education_app/features/sessions/material/components/material_file_style.dart';
 import 'package:flutter_education_app/features/sessions/material/components/material_tile_parts.dart';
@@ -201,10 +206,11 @@ class SessionMaterialGrid extends StatelessWidget {
     } catch (_) {
       enrolled = true;
     }
-    final video = materials
-        .where((m) => m.type == SessionMaterialType.video || m.type == SessionMaterialType.recorded)
-        .firstOrNull;
-    final rest = [for (final m in materials) if (!identical(m, video)) m];
+    final numbers = videoNumbers(materials);
+    final allVideos = [for (final m in materials) if (isNumberedVideo(m)) m];
+    final video = allVideos.firstOrNull;
+    final moreVideos = allVideos.skip(1).toList();
+    final rest = [for (final m in materials) if (!isNumberedVideo(m)) m];
     LessonFileData file(SessionMaterialModel m) {
       final recording = m.type == SessionMaterialType.recording;
       final isVideo = m.type == SessionMaterialType.video || m.type == SessionMaterialType.recorded;
@@ -242,7 +248,18 @@ class SessionMaterialGrid extends StatelessWidget {
                     : (stopped.inSeconds / total).clamp(0.0, 1.0).toDouble(),
                 onPlay: () => _onTapMaterial(context, video, video.completed),
                 thumbnailUrl: video.thumbnailUrl,
+                number: numbers[video.id],
               ),
+        videos: [
+          for (final m in moreVideos)
+            LessonVideoRowData(
+              number: numbers[m.id]!,
+              title: materialTitle(m.name, recorded: m.type == SessionMaterialType.recorded),
+              meta: m.durationLabel.isEmpty ? null : appDigits(m.durationLabel),
+              done: m.completed,
+              onTap: () => _onTapMaterial(context, m, m.completed),
+            ),
+        ],
         files: [for (final m in rest) file(m)],
         quiz: quizOf(examGate, enrolled: enrolled, onOpen: onOpenExam),
         empty: Padding(
@@ -279,21 +296,13 @@ class SessionMaterialGrid extends StatelessWidget {
       );
     }
 
-    // Teachers: one drag-and-drop list (long-press-free: grab the handle).
+    // Teachers (Tea1Course): a grid of cards; a long press picks one up and drops it on another's place.
+    final numbers = videoNumbers(materials);
     if (isTeacher) {
-      final list = ReorderableListView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        buildDefaultDragHandles: false,
-        itemCount: materials.length,
-        onReorder: (oldIndex, newIndex) => context
-            .read<TeacherCourseScreenProvider>()
-            .reorderMaterials(session.id, oldIndex, newIndex),
-        itemBuilder: (ctx, i) => KeyedSubtree(
-          key: ValueKey('material_${materials[i].id}'),
-          child: _buildTile(ctx, materials[i], i + 1, dragIndex: i),
-        ),
-      );
+      final list = CtMaterialGrid(children: [
+        for (final (i, m) in materials.indexed)
+          KeyedSubtree(key: ValueKey('material_${m.id}'), child: _draggable(context, i, _teacherCard(context, m, numbers[m.id]))),
+      ]);
       if (!materialStudioOn) return list;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         MaterialStudioDraftsPanel(
@@ -310,7 +319,7 @@ class SessionMaterialGrid extends StatelessWidget {
         children: materials
             .asMap()
             .entries
-            .map((entry) => _buildTile(context, entry.value, entry.key + 1))
+            .map((entry) => _buildTile(context, entry.value, numbers[entry.value.id]))
             .toList(),
       );
     }
@@ -326,7 +335,7 @@ class SessionMaterialGrid extends StatelessWidget {
           children: [
             for (int j = 0; j < rowItems.length; j++) ...[
               if (j > 0) const SizedBox(width: AppSpace.sm),
-              Expanded(child: _buildTile(context, rowItems[j], i + j + 1)),
+              Expanded(child: _buildTile(context, rowItems[j], numbers[rowItems[j].id])),
             ],
             if (rowItems.length < columns) ...[
               const SizedBox(width: AppSpace.sm),
@@ -340,14 +349,126 @@ class SessionMaterialGrid extends StatelessWidget {
     return Column(children: rows);
   }
 
+  // ── Teacher card ───────────────────────────────────────────────────────────
+
+  Widget _draggable(BuildContext context, int index, Widget card) => DragTarget<int>(
+        onWillAcceptWithDetails: (d) => d.data != index,
+        // reorderMaterials takes the old onReorder index: past the dragged one, the slot after the target
+        onAcceptWithDetails: (d) =>
+            context.read<TeacherCourseScreenProvider>().reorderMaterials(session.id, d.data, d.data < index ? index + 1 : index),
+        builder: (context, over, _) => LongPressDraggable<int>(
+          data: index,
+          feedback: Material(
+            type: MaterialType.transparency,
+            child: Opacity(opacity: .9, child: SizedBox(width: AppWidth.chip, child: card)),
+          ),
+          childWhenDragging: Opacity(opacity: .35, child: card),
+          child: over.isEmpty
+              ? card
+              : DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.nav),
+                    border: Border.all(color: AppAreaScope.of(context).mark, width: AppBorder.focus),
+                  ),
+                  child: card,
+                ),
+        ),
+      );
+
+  Widget _teacherCard(BuildContext context, SessionMaterialModel m, int? number) {
+    final c = context.colors;
+    final recording = m.type == SessionMaterialType.recording;
+    final recorded = m.type == SessionMaterialType.recorded;
+    final video = m.type == SessionMaterialType.video || recorded;
+    final fileStyle = m.type == SessionMaterialType.document ? MaterialFileStyle.forExtension(m.fileExtension) : null;
+    final label = fileStyle?.label ?? (_typeLabelKeys[m.type] ?? 'material_type_link').tr;
+    final name = recording ? 'recording_in_progress'.tr : materialTitle(m.name, recorded: recorded);
+    final rating = m.rateSummary;
+    final facts = [
+      label,
+      if (!recording && m.durationLabel.isNotEmpty) appDigits(m.durationLabel) else if (!recording && m.sizeLabel.isNotEmpty) appDigits(m.sizeLabel),
+    ];
+    final color = fileStyle?.color ?? _typeColor(context, m.type);
+    return CtMaterialCard(
+      key: ValueKey('material.card.${m.id}'),
+      number: number,
+      look: recording
+          ? CtMaterialLook.recording
+          : video
+              ? CtMaterialLook.video
+              : switch (m.type) {
+                  SessionMaterialType.image => CtMaterialLook.image,
+                  SessionMaterialType.link => CtMaterialLook.link,
+                  _ => CtMaterialLook.document,
+                },
+      icon: recording
+          ? Icons.fiber_manual_record_rounded
+          : switch (m.type) {
+              SessionMaterialType.image => Icons.image_outlined,
+              SessionMaterialType.link => Icons.link_rounded,
+              SessionMaterialType.video || SessionMaterialType.recorded => Icons.videocam_outlined,
+              _ => Icons.description_outlined,
+            },
+      image: video && m.thumbnailUrl != null
+          ? VideoThumbImage(key: ValueKey('material.thumb.${m.id}'), url: m.thumbnailUrl, fallback: color.withValues(alpha: 0), child: const SizedBox.expand())
+          : null,
+      title: name,
+      meta: [
+        ...facts,
+        if (recorded) AppTime.date(m.createdAt.toUtc(), pattern: 'd MMM'),
+        if (rating != null && rating.total > 0) '${appNumber(rating.average, decimals: 1)} ★',
+      ].join(AppConfig.lang == 'ar' ? '، ' : ', '),
+      tag: video && m.captionsUrl != null ? (AppConfig.lang == 'ar' ? 'ترجمة' : 'Captions') : null,
+      onTap: recording ? null : () => _onTapMaterial(context, m, m.completed),
+      actions: [
+        if (!recording && video)
+          _CaptionsAction(
+            key: ValueKey('captions_action.${m.id}'),
+            material: m,
+            subtitle: _captionsSubtitle(m),
+            onUpload: () => _pickAndUploadCaptions(context, m),
+            onRemove: () async {
+              final prov = context.read<TeacherCourseScreenProvider>();
+              final ok = await prov.removeCaptions(session.id, m.id);
+              Helpers.showMessage(
+                ok ? 'captions_removed'.tr : (prov.errorMessage ?? 'generic_error'.tr),
+                isError: !ok,
+              );
+            },
+          ),
+        if (!recording && video && !AppConfig.disableList.contains(kMaterialGuestLinkKey))
+          CtMaterialAction(
+            key: ValueKey('material.guests.${m.id}'),
+            icon: Icons.ios_share_rounded,
+            tooltip: AppConfig.lang == 'ar' ? 'مشاركة مع ضيوف' : 'Share with guests',
+            onTap: () => showMaterialGuestLinksSheet(context, sessionId: session.id, materialId: m.id, title: m.name, onManage: _manageShared(context)),
+          ),
+        // Studio · Edit details · Share · Delete: ONE ⋯ (D-316)
+        CtMaterialAction(
+          key: ValueKey('material.more.${m.id}'),
+          icon: Icons.more_horiz_rounded,
+          tooltip: MaterialMoreButton.label,
+          onTap: () => _showOptions(
+            context,
+            m,
+            icon: MaterialIconWidget(icon: _typeIcons[m.type] ?? Icons.attach_file_rounded, color: color, isCompleted: false, badge: fileStyle?.badge, badgeTextColor: fileStyle?.badgeTextColor, size: 44),
+            color: color,
+            facts: facts,
+          ),
+        ),
+      ],
+      footer: recording ? Align(alignment: AlignmentDirectional.centerStart, child: _LiveDotBadge(color: c.live)) : null,
+    );
+  }
+
   // ── Tile ───────────────────────────────────────────────────────────────────
 
   Widget _buildTile(
     BuildContext context,
     SessionMaterialModel m,
-    int index, {
-    int? dragIndex,
-  }) {
+    int? number,
+  ) {
     final c = context.colors;
     final isRecording = m.type == SessionMaterialType.recording;
     final isRecorded = m.type == SessionMaterialType.recorded;
@@ -408,7 +529,7 @@ class SessionMaterialGrid extends StatelessWidget {
         completed: isCompleted,
         accent: color,
         child: Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.sm, isTeacher ? AppSpace.xxs : AppSpace.sm, AppSpace.sm),
+          padding: EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.sm),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -439,7 +560,7 @@ class SessionMaterialGrid extends StatelessWidget {
                           )
                         : typeTile(),
                   ),
-                  PositionedDirectional(top: 0, start: 0, child: MaterialIndexBadge(index: index)),
+                  if (number != null) PositionedDirectional(top: 0, start: 0, child: MaterialIndexBadge(index: number)),
                 ],
               ),
 
@@ -498,56 +619,8 @@ class SessionMaterialGrid extends StatelessWidget {
                   ),
                 ),
               ),
-              // ── Trailing: teacher actions / student open indicator ──
-              if (isTeacher)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (dragIndex != null)
-                      ReorderableDragStartListener(
-                        index: dragIndex,
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.grab,
-                          child: SizedBox(
-                            width: AppSpace.xl + AppSpace.xxs,
-                            height: AppTouch.min,
-                            child: Icon(Icons.drag_indicator_rounded, size: AppIconSize.md, color: c.textLight),
-                          ),
-                        ),
-                      ),
-                    if (!isRecording && isVideo)
-                      _CaptionsAction(
-                        key: ValueKey('captions_action.${m.id}'),
-                        material: m,
-                        subtitle: _captionsSubtitle(m),
-                        onUpload: () => _pickAndUploadCaptions(context, m),
-                        onRemove: () async {
-                          final prov = context.read<TeacherCourseScreenProvider>();
-                          final ok = await prov.removeCaptions(session.id, m.id);
-                          Helpers.showMessage(
-                            ok ? 'captions_removed'.tr : (prov.errorMessage ?? 'generic_error'.tr),
-                            isError: !ok,
-                          );
-                        },
-                      ),
-                    // Studio · Edit details · Share · Delete: ONE ⋯ (D-316)
-                    MaterialMoreButton(
-                      key: ValueKey('material.more.${m.id}'),
-                      onTap: () => _showOptions(
-                        context,
-                        m,
-                        icon: typeTile(),
-                        color: color,
-                        facts: [
-                          fileStyle?.label ?? labelKey.tr,
-                          if (m.sizeLabel.isNotEmpty && !isRecording) m.sizeLabel,
-                          if (m.durationLabel.isNotEmpty && !isRecording) m.durationLabel,
-                        ],
-                      ),
-                    ),
-                  ],
-                )
-              else if (!isRecording)
+              // ── Trailing: the open indicator ──
+              if (!isRecording)
                 SizedBox(
                   height: AppTouch.min,
                   child: Row(
@@ -638,6 +711,23 @@ class SessionMaterialGrid extends StatelessWidget {
     final changed = await openMaterialStudio(null,
         navigator: nav, replaceTop: replaceTop, sessionId: m.sessionId == 0 ? session.id : m.sessionId, materialId: m.id);
     if (changed) reload?.call();
+  }
+
+  /// The guest-links sheet's foot row (D-2332): the course's «فيديوهات مُشاركة»; null outside the teacher's course page
+  /// or while `materials.shared_videos` is off.
+  VoidCallback? _manageShared(BuildContext context) {
+    if (!sharedVideosOn) return null;
+    try {
+      final p = context.read<TeacherCourseScreenProvider>();
+      final nav = Navigator.of(context);
+      return () {
+        final c = p.course;
+        final ar = AppConfig.lang == 'ar';
+        openSharedVideos(nav.context, courseId: c.id, courseName: (ar ? c.titleAr : c.titleEn) ?? c.titleEn ?? c.titleAr ?? '');
+      };
+    } catch (_) {
+      return null;
+    }
   }
 
   void _reloadMaterials(BuildContext context) => _reloader(context)?.call();
@@ -748,7 +838,7 @@ class SessionMaterialGrid extends StatelessWidget {
       case 'share':
         shareAppLink(context, AppLink.material(m.id), title: m.name, subtitle: session.name);
       case 'guests':
-        await showMaterialGuestLinksSheet(context, sessionId: session.id, materialId: m.id, title: m.name);
+        await showMaterialGuestLinksSheet(context, sessionId: session.id, materialId: m.id, title: m.name, onManage: _manageShared(context));
       case 'delete':
         _showDeleteDialog(context, m);
     }
@@ -1410,6 +1500,7 @@ class _CaptionsActionState extends State<_CaptionsAction> {
           : _failed
               ? MaterialCaptionsState.failed
               : MaterialCaptionsState.none,
+      captionsUrl: _url,
       onUpload: widget.onUpload,
       onGenerate: _generate,
       onRemove: widget.onRemove,
@@ -1422,14 +1513,15 @@ class _CaptionsActionState extends State<_CaptionsAction> {
     if (_busy || _pending) {
       return Tooltip(
         message: (_status == 'processing' ? 'captions_status_processing' : 'captions_status_queued').tr,
-        child: SizedBox.square(
-          dimension: AppTouch.min,
+        child: SizedBox(
+          width: AppIconSize.xl,
+          height: AppTouch.min,
           child: Center(
             child: SizedBox(
               key: const ValueKey('captions.pending'),
               width: AppIconSize.md - 2,
               height: AppIconSize.md - 2,
-              child: CircularProgressIndicator(strokeWidth: 2, color: c.primary),
+              child: CircularProgressIndicator(strokeWidth: 2, color: AppAreaScope.of(context).mark),
             ),
           ),
         ),
@@ -1440,7 +1532,7 @@ class _CaptionsActionState extends State<_CaptionsAction> {
     final VoidCallback onTap;
     if (_url != null) {
       icon = Icons.closed_caption_rounded;
-      color = c.primary;
+      color = AppAreaScope.of(context).ink;
       onTap = _showOptions;
     } else if (_failed) {
       icon = Icons.closed_caption_disabled_rounded;
@@ -1451,12 +1543,7 @@ class _CaptionsActionState extends State<_CaptionsAction> {
       color = c.textMedium;
       onTap = _showOptions;
     }
-    return IconButton(
-      tooltip: 'captions_title'.tr,
-      onPressed: onTap,
-      constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-      icon: Icon(icon, size: AppIconSize.md + 2, color: color),
-    );
+    return CtMaterialAction(icon: icon, tooltip: 'captions_title'.tr, color: color, onTap: onTap);
   }
 }
 

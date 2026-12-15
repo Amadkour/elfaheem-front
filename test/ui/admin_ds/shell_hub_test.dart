@@ -13,17 +13,27 @@ import 'package:flutter_education_app/features/admin/admin_services_hub.dart';
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_provider.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/profile/compalints/complaint_provider.dart';
+import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/fake_api.dart';
 import '../layout_harness.dart';
+
+/// Lets the hub's requests and their time limits end.
+Future<void> _end(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 40));
+}
 
 void main() {
   late StorageService storage;
 
   setUpAll(() => translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>);
   setUp(() async {
+    final api = FakeApi(const {}, latency: Duration.zero)..install(); // the hub asks for its figures
+    addTearDown(api.uninstall);
     SharedPreferences.setMockInitialValues({});
     storage = await StorageService.getInstance();
     AppConfig.lang = 'en';
@@ -35,6 +45,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => LangProvider(storage: storage)),
           ChangeNotifierProvider(create: (_) => AdminPendingPayoutsProvider()),
           ChangeNotifierProvider(create: (_) => TeacherTransfersProvider()),
+          ChangeNotifierProvider(create: (_) => TeacherDeviceRequestsProvider()),
           ChangeNotifierProvider(create: (_) => ComplaintProvider()),
         ],
         child: child,
@@ -76,6 +87,7 @@ void main() {
     expect(find.text('Flags'), findsNothing);
     expect(find.text('Terms & conditions'), findsNothing);
     expect(find.textContaining('shared links'), findsOneWidget); // the export centre says what it is
+    await _end(tester);
   });
 
   testWidgets('people hub: requirements are called notices, send message has its own icon', (tester) async {
@@ -84,11 +96,13 @@ void main() {
     expect(find.text('Notices to acknowledge'), findsOneWidget);
     final groups = AdminServicesHub.filter(const [], 'x');
     expect(groups, isEmpty);
+    await _end(tester);
   });
 
   testWidgets('every hub lays out at every size and language', (tester) async {
     for (final g in ['people', 'approvals', 'finance', 'learning', 'support', 'config']) {
       await expectNoLayoutErrors(tester, () => withProviders(AdminServicesHub(groupId: g)));
     }
+    await _end(tester);
   });
 }

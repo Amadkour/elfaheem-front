@@ -1,0 +1,54 @@
+{
+  "ads_t_list": {
+    "en": "All ads",
+    "ar": "كل الإعلانات"
+  },
+  "ads_hero_sub": {
+    "en": "Your ad appears on the students' home page after the team reviews it.",
+    "ar": "يظهر إعلانك في الصفحة الرئيسية للطلاب بعد مراجعة الإدارة."
+  },
+  "ads_reject_reason": {
+    "en": "Reason:",
+    "ar": "السبب:"
+  },
+  "t2_edit_payout_t": {
+    "en": "How you receive your earnings",
+    "ar": "طريقة استلام الأرباح"
+  },
+  "t2_edit_payout_none": {
+    "en": "No withdrawal account yet. Add one to receive your earnings.",
+    "ar": "لا يوجد حساب سحب بعد. أضف حسابًا لتستلم أرباحك."
+  },
+  "t2_edit_payout_manage": {
+    "en": "Manage withdrawal accounts",
+    "ar": "إدارة حسابات السحب"
+  },
+  "t2_edit_note": {
+    "en": "Your name and bio appear on your public profile and on the pages of your courses.",
+    "ar": "يظهر اسمك ونبذتك في ملفك العام وفي صفحات دوراتك."
+  },
+  "ads_dur": {
+    "en": "Duration",
+    "ar": "المدة"
+  },
+  "ads_dur_less": {
+    "en": "Fewer days",
+    "ar": "أقل"
+  },
+  "ads_dur_more": {
+    "en": "More days",
+    "ar": "أكثر"
+  },
+  "ads_cost": {
+    "en": "Cost",
+    "ar": "التكلفة"
+  },
+  "ads_cost_line": {
+    "en": "{days} days x {price} per day",
+    "ar": "{days} يومًا × {price} لليوم"
+  },
+  "ads_preview": {
+    "en": "Preview",
+    "ar": "معاينة"
+  }
+}

@@ -103,6 +103,7 @@ class StudentCheckInProvider extends ChangeNotifier {
   Set<RadioKind> requiredRadios = const {};
 
   String _lastCode = '';
+  bool _scanned = false;
 
   /// Re-reads the radios (no prompts) — called when the app returns from system settings. When the last
   /// attempt stopped only because something was switched off and it is on now, it continues by itself.
@@ -112,7 +113,7 @@ class StudentCheckInProvider extends ChangeNotifier {
     final o = outcome;
     if (o != null && o.fix.isNotEmpty && !busy &&
         o.fix.every((k) => radios.of(k) != false)) {
-      await submit(_lastCode);
+      await submit(_lastCode, scanned: _scanned);
     }
   }
 
@@ -256,10 +257,11 @@ class StudentCheckInProvider extends ChangeNotifier {
   // ── main flow ─────────────────────────────────────────────────────────
   /// [viaClassmate]: the student chose "with a classmate's help" (owner 2026-11-27): skip the internet path and send
   /// through a nearby classmate's phone (the relay); the classmate is never named to the student.
-  Future<void> submit(String rawCode, {bool viaClassmate = false}) async {
+  Future<void> submit(String rawCode, {bool viaClassmate = false, bool scanned = false}) async {
     if (busy) return;
     final code = rawCode.trim();
     _lastCode = code;
+    _scanned = scanned;
     reset();
     // An empty code is allowed: sessions identified by classmates only need none. Whether it is
     // required is checked once the window (and its method) is known.
@@ -608,6 +610,7 @@ class StudentCheckInProvider extends ChangeNotifier {
       createdAtMs: DateTime.now().millisecondsSinceEpoch,
       witnesses: witnesses,
       evidence: evidence,
+      scanned: _scanned && code.isNotEmpty,
     );
   }
 

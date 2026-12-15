@@ -150,5 +150,6 @@ void main() {
               child: GamesSettingsBody(reciters: rs, selectedReciter: 'alafasy', onReciter: (_) {}, onSample: (_) {}, ageBand: '10-13', ageEditable: false),
             ));
     await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: GamesSettingsBody(reciters: null, selectedReciter: null, ageBand: null, ageEditable: true, onAge: (_) {})));
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: AgeAskBody(value: '14-17', onChanged: (_) {})));
   });
 }

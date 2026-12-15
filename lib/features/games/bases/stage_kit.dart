@@ -8,6 +8,7 @@
 //                       (calm: never red; a wrong answer is a soft amber)
 //   StageTile           a big tactile answer tile: a solid edge that presses in, states idle / selected / correct /
 //                       wrong / dim / hint, light haptics
+//   (both are pressed with the keyboard too: stage_keys.dart, which StageFrame puts around every round)
 //   StageReact          a bump (right) or a shake (wrong) on a counter change; nothing moves under Reduce motion
 //   StageProgress       the slim progress bar + "3 / 8" of a round
 //   StageListenButton   plays an item's recitation; StageReciterSwitch the quick reciter switch (CONTRACT §9)
@@ -33,6 +34,8 @@ import 'package:flutter_education_app/features/games/core/game_session.dart';
 import 'package:flutter_education_app/features/games/core/game_template.dart' show MechanicKind;
 import 'package:flutter_education_app/features/games/shell/game_shell.dart' show GameSessionShell;
 import 'package:flutter_education_app/features/games/shell/game_sounds.dart';
+
+import 'stage_keys.dart';
 
 final RegExp _arabic = RegExp(r'[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]');
 
@@ -174,6 +177,8 @@ class StageTile extends StatefulWidget {
     this.minHeight = AppTouch.primary + 8,
     this.semanticsLabel,
     this.expand = true,
+    this.digit,
+    this.enter = false,
   });
 
   final Widget child;
@@ -188,6 +193,10 @@ class StageTile extends StatefulWidget {
 
   /// The label fills the tile (a list of answers); false = the tile is as wide as its label (a word in a wrap).
   final bool expand;
+
+  /// The number key of the tile, and whether Enter presses it while nothing is marked ([StageFocus]).
+  final int? digit;
+  final bool enter;
 
   @override
   State<StageTile> createState() => _StageTileState();
@@ -250,6 +259,11 @@ class _StageTileState extends State<StageTile> {
         ]),
       ),
     );
+    void press() {
+      GameFeedback.instance.vibrate(GameHaptic.select);
+      widget.onTap!();
+    }
+
     return Semantics(
       button: widget.onTap != null,
       label: widget.semanticsLabel,
@@ -260,20 +274,22 @@ class _StageTileState extends State<StageTile> {
         onPointerCancel: (_) => _set(false),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap == null
-              ? null
-              : () {
-                  GameFeedback.instance.vibrate(GameHaptic.select);
-                  widget.onTap!();
-                },
-          child: Padding(padding: EdgeInsets.only(bottom: e), child: tile),
+          onTap: widget.onTap == null ? null : press,
+          child: StageFocus(
+            onTap: widget.onTap == null || st == StageTileState.dim ? null : press,
+            digit: widget.digit,
+            enter: widget.enter,
+            radius: sf.radius,
+            child: Padding(padding: EdgeInsets.only(bottom: e), child: tile),
+          ),
         ),
       ),
     );
   }
 }
 
-/// The slim progress bar of a round with "3 / 8".
+/// The round's progress. v11 S9: the HUD of [GameSessionShell] draws the one counter and the one bar, so the stage draws
+/// nothing here (the widget stays so each stage keeps its slot and its call).
 class StageProgress extends StatelessWidget {
   const StageProgress({super.key, required this.surface, required this.done, required this.total, this.current});
   final StageSurface surface;
@@ -283,43 +299,7 @@ class StageProgress extends StatelessWidget {
   final int? current;
 
   @override
-  Widget build(BuildContext context) {
-    final f = total <= 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
-    final ms = appMotionOff(context) ? 0 : 420;
-    return Semantics(
-      label: t('$done من $total', '$done of $total'),
-      excludeSemantics: true,
-      child: Row(children: [
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: Container(
-              height: 12,
-              color: surface.tint(surface.ink, 0.1),
-              alignment: AlignmentDirectional.centerStart,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: f),
-                duration: Duration(milliseconds: ms),
-                curve: Curves.easeOutCubic,
-                builder: (_, v, _) => FractionallySizedBox(
-                  widthFactor: v.clamp(0.0, 1.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                      gradient: LinearGradient(colors: [surface.accent, surface.gold]),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        AppSpace.gapSm,
-        Text('${math.min(current ?? done + 1, total)} / $total',
-            textDirection: TextDirection.ltr, style: appText(13, w: FontWeight.w700, c: surface.onSky)),
-      ]),
-    );
-  }
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// Replays an item's recitation. Pulses softly while a recitation plays.
@@ -335,7 +315,8 @@ class StageListenButton extends StatelessWidget {
       builder: (context, playing, _) => Semantics(
         button: true,
         label: t('استمع', 'Listen'),
-        child: GestureDetector(
+        child: StageTap(
+          radius: AppTouch.min / 2,
           onTap: () {
             GameFeedback.instance.vibrate(GameHaptic.select);
             onPressed();
@@ -410,23 +391,25 @@ class _StageReciterSwitchState extends State<StageReciterSwitch> {
       (ctx) => Padding(
         padding: const EdgeInsets.all(AppSpace.md),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(t('اختر القارئ', 'Choose the reciter'), style: appText(18, w: FontWeight.w700, c: ctx.colors.textDark)),
+          Text(t('اختر القارئ', 'Choose the reciter'), style: AppType.section(ctx)),
           AppSpace.gapSm,
           for (final r in items)
-            ListTile(
-              key: ValueKey('reciter-${r.key}'),
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(r.key == cur ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                  color: ctx.colors.primary),
-              title: Text(AppConfig.lang == 'ar' ? r.nameAr : r.nameEn),
-              trailing: r.sample == null
-                  ? null
-                  : IconButton(
-                      tooltip: t('استمع', 'Listen'),
-                      icon: const Icon(Icons.play_circle_outline_rounded),
-                      onPressed: () => GameAudio.instance.playSample(r),
-                    ),
-              onTap: () => Navigator.pop(ctx, r.key),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.xs),
+              child: AppTile(
+                key: ValueKey('reciter-${r.key}'),
+                icon: r.key == cur ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                selected: r.key == cur,
+                title: AppConfig.lang == 'ar' ? r.nameAr : r.nameEn,
+                trailing: r.sample == null
+                    ? null
+                    : IconButton(
+                        tooltip: t('استمع', 'Listen'),
+                        icon: const Icon(Icons.play_circle_outline_rounded),
+                        onPressed: () => GameAudio.instance.playSample(r),
+                      ),
+                onTap: () => Navigator.pop(ctx, r.key),
+              ),
             ),
         ]),
       ),
@@ -453,7 +436,8 @@ class _StageReciterSwitchState extends State<StageReciterSwitch> {
     return Semantics(
       button: true,
       label: t('تغيير القارئ', 'Change the reciter'),
-      child: GestureDetector(
+      child: StageTap(
+        radius: AppTouch.min / 2,
         onTap: _open,
         child: Container(
           constraints: const BoxConstraints(minHeight: AppTouch.min),
@@ -525,7 +509,7 @@ class StageFrame extends StatelessWidget {
         theme: theme,
         child: SafeArea(
           // the shell's timer, lamp and pause sit on the painted sky
-          child: GameSessionShell(session: session, kinds: kinds, onHint: onHint, silent: silent, onScene: theme.onSky, fxUnder: fxUnder, child: child),
+          child: GameSessionShell(session: session, kinds: kinds, onHint: onHint, silent: silent, onScene: theme.onSky, fxUnder: fxUnder, child: StageKeys(session: session, child: child)),
         ),
       ),
     );

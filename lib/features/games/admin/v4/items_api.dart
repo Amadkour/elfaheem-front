@@ -2,7 +2,7 @@
 // Every path is a literal `/api/v1/…` (test/contract/ checks each against the server's routes). Items stay plain
 // maps: the server is the validator and answers 422 `bad_game_item {field, why}`.
 //
-//   GET    /api/v1/admin/games/v4/items?subject_id&topic&type&status&difficulty&q&skip&limit  {items, total, has_more}
+//   GET    /api/v1/admin/games/v4/items?subject_id&topic&type&status&difficulty&stage&q&skip&limit  {items, total, has_more}
 //   POST   /api/v1/admin/games/v4/items            → the item + `resolved`        POST …/items/check → {resolved}
 //   GET | PUT | DELETE /api/v1/admin/games/v4/items/{id}
 //   POST   /api/v1/admin/games/v4/items/bulk       {ids, set?, delete?} → {changed, skipped}
@@ -14,6 +14,7 @@
 library;
 
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/games/games_api.dart' show gamesErrorText;
 
@@ -55,13 +56,20 @@ String itemStatusName(String k) => switch (k) {
       _ => k,
     };
 
+/// The language of a question kept once per language; null = one row for both.
+String? itemLangName(Object? lang) => switch (lang) {
+      'ar' => t('بالعربية', 'Arabic'),
+      'en' => t('بالإنجليزية', 'English'),
+      _ => null,
+    };
+
 /// A difficulty 1..5 in words (the number stays, so it matches the filters and the files).
 String itemDifficultyName(int d) => switch (d) {
-      1 => t('1 · سهل جداً', '1 · very easy'),
-      2 => t('2 · سهل', '2 · easy'),
-      3 => t('3 · متوسط', '3 · medium'),
-      4 => t('4 · صعب', '4 · hard'),
-      5 => t('5 · صعب جداً', '5 · very hard'),
+      1 => t('${appDigits('1')} · سهل جداً', '1 · very easy'),
+      2 => t('${appDigits('2')} · سهل', '2 · easy'),
+      3 => t('${appDigits('3')} · متوسط', '3 · medium'),
+      4 => t('${appDigits('4')} · صعب', '4 · hard'),
+      5 => t('${appDigits('5')} · صعب جداً', '5 · very hard'),
       _ => '$d',
     };
 
@@ -150,6 +158,7 @@ class ItemsV4Api {
     String? type,
     String? status,
     int? difficulty,
+    String? stage,
     String? q,
     int skip = 0,
     int limit = 50,
@@ -157,6 +166,7 @@ class ItemsV4Api {
     final j = await _api.get('/api/v1/admin/games/v4/items', queryParams: {
       if (subjectId != null) 'subject_id': subjectId,
       if (topic != null && topic.isNotEmpty) 'topic': topic,
+      if (stage != null) 'stage': stage,
       if (type != null) 'type': type,
       if (status != null) 'status': status,
       if (difficulty != null) 'difficulty': difficulty,

@@ -34,11 +34,12 @@ import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/features/admin/adm_frame.dart';
 import 'package:flutter_education_app/features/admin/adm_kit.dart' show AdmPage;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/admin/admin_page.dart';
-import 'package:flutter_education_app/features/admin/sup/sup_kit.dart' show SupMenuItem, SupMoreButton, SupPage;
-import 'package:flutter_education_app/features/admin/sup/sup_parts_e.dart' show SupMiniStat, supGridOf;
+import 'package:flutter_education_app/features/admin/sup/sup_kit.dart' show SupMenuItem, SupMoreButton;
 import 'package:flutter_education_app/features/games/admin/v4/hub_api.dart' show GamesHub, GamesV4AdminApi;
 import 'package:flutter_education_app/features/games/admin/game_config_draft.dart';
 import 'package:flutter_education_app/features/games/admin/games_admin_api.dart';
@@ -231,28 +232,18 @@ class _GamesAdminPageState extends State<GamesAdminPage> {
     final hub = _hub;
     final narrowed = _q.trim().isNotEmpty || _category != null;
     final categories = <String>{for (final g in games ?? const <GameSummary>[]) if (g.category.isNotEmpty) g.category}.toList();
-    final header = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      Row(children: [
-        Expanded(
-          child: AppSearchField(
-            key: const ValueKey('games.admin.search'),
-            hint: 'a2l_g_search'.tr,
-            onChanged: (v) => setState(() => _q = v),
-          ),
-        ),
-        const SizedBox(width: AppSpace.sm),
-        GamesCategoryFilter(
-          value: _category,
-          categories: categories,
-          onChanged: (v) => setState(() => _category = v),
-        ),
-      ]),
-      AppSpace.gapSm,
-      Text(narrowed ? 'a2l_g_hint_narrowed'.tr : 'a2l_g_hint'.tr, style: AppType.meta(context)),
-      AppSpace.gapSm,
-    ]);
+    final hint = Text(narrowed ? 'a2l_g_hint_narrowed'.tr : 'a2l_g_hint'.tr, style: AppType.meta(context));
+    GameSummary? selected;
+    if (shown != null && shown.isNotEmpty) selected = shown.firstWhere((g) => g.id == _selectedId, orElse: () => shown.first);
+    final sel = selected;
+    Widget detail(GameSummary g) => GameAdminDetail(
+          key: ValueKey('games.admin.detail.${g.id}'),
+          game: g,
+          onEdit: () => _edit(g),
+        );
     return AdmPage(
-      width: AppWidth.wide,
+      width: AppWidth.full,
+      ride: true,
       title: t('الألعاب التعليمية', 'Educational games'),
       kicker: t('الألعاب التعليمية', 'Educational games'),
       headline: games == null ? t('الألعاب التعليمية', 'Educational games') : _headline(games),
@@ -264,16 +255,17 @@ class _GamesAdminPageState extends State<GamesAdminPage> {
       stats: games == null
           ? const []
           : [
-              AppHeroStat(value: '${games.where((g) => g.published).length}', label: t('منشورة', 'Published')),
-              if (hub != null) AppHeroStat(value: '${hub.playsToday}', label: 'a2l_g_stat_today'.tr),
-              if (hub != null) AppHeroStat(value: '${hub.completionPct.round()}%', label: 'a2l_g_stat_done'.tr),
-              AppHeroStat(value: '${games.where((g) => g.status == 'hidden').length}', label: t('مخفية', 'Hidden')),
+              AppHeroStat(value: appNumber(games.where((g) => g.published).length), label: t('منشورة', 'Published')),
+              if (hub != null) AppHeroStat(value: appNumber(hub.playsToday), label: 'a2l_g_stat_today'.tr),
+              if (hub != null) AppHeroStat(value: appPercent(hub.completionPct.round()), label: 'a2l_g_stat_done'.tr),
+              AppHeroStat(value: appNumber(games.where((g) => g.status == 'hidden').length), label: t('مخفية', 'Hidden')),
             ],
       actions: [
         AppButton.hot(
           key: const ValueKey('games.admin.add'),
           label: 'a2l_g_new'.tr,
           icon: Icons.add_rounded,
+          expand: MediaQuery.sizeOf(context).width < AppWidth.strip + AppWidth.chip,
           onPressed: games == null ? null : () => _edit(),
         ),
         SupMoreButton(
@@ -281,55 +273,43 @@ class _GamesAdminPageState extends State<GamesAdminPage> {
           items: [SupMenuItem(label: t('تجربة الأصوات', 'Sound check'), icon: Icons.graphic_eq_rounded, onTap: _soundCheck)],
         ),
       ],
-      body: LayoutBuilder(builder: (context, box) {
-        final split = box.maxWidth >= kGamesAdminSplitWidth;
-        GameSummary? selected;
-        if (split && shown != null && shown.isNotEmpty) {
-          selected = shown.firstWhere((g) => g.id == _selectedId, orElse: () => shown.first);
-        }
-        final list = GamesAdminListBody(
-          games: shown,
-          error: _error,
-          busy: _busy,
-          header: header,
-          selectedId: selected?.id,
-          onRetry: _load,
-          onToggle: _toggle,
-          // a wide window shows the tapped game in the side panel; a phone opens its editor
-          onEdit: split ? (g) => setState(() => _selectedId = g.id) : _edit,
-          onDelete: _delete,
-          onReorder: narrowed ? null : _reorder,
-          padding: SupPage.bodyPadding(context),
-        );
-        if (!split) return list;
-        final pad = SupPage.bodyPadding(context);
-        final sel = selected;
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: list),
-          SizedBox(
-            width: AppWidth.control + AppSpace.xxl,
-            child: SingleChildScrollView(
-              primary: false,
-              padding: EdgeInsetsDirectional.only(top: pad.top, end: pad.left, bottom: pad.bottom),
-              child: sel == null
-                  ? const SizedBox.shrink()
-                  : GameAdminDetail(
-                      key: ValueKey('games.admin.detail.${sel.id}'),
-                      game: sel,
-                      busy: _busy.contains(sel.id),
-                      onEdit: () => _edit(sel),
-                      onDelete: () => _delete(sel),
-                    ),
+      body: AdmSplit(
+        paneWidth: AppWidth.control + AppSpace.xxl,
+        pane: sel == null ? null : detail(sel),
+        children: (context, split) => [
+          AdmListCard(children: [
+            AdmToolbar(
+              search: AppSearchField(
+                key: const ValueKey('games.admin.search'),
+                hint: 'a2l_g_search'.tr,
+                onChanged: (v) => setState(() => _q = v),
+              ),
+              trailing: [
+                GamesCategoryFilter(value: _category, categories: categories, onChanged: (v) => setState(() => _category = v)),
+              ],
             ),
-          ),
-        ]);
-      }),
+            hint,
+            GamesAdminListBody(
+              games: shown,
+              error: _error,
+              busy: _busy,
+              shrink: true,
+              padding: EdgeInsets.zero,
+              selectedId: split ? sel?.id : null,
+              onRetry: _load,
+              onToggle: _toggle,
+              // a wide window shows the tapped game in the side panel; a phone opens it as a page
+              onOpen: split ? (g) => setState(() => _selectedId = g.id) : (g) => admPushPane<void>(context, title: g.title, builder: (_) => detail(g)),
+              onEdit: _edit,
+              onDelete: _delete,
+              onReorder: narrowed ? null : _reorder,
+            ),
+          ]),
+        ],
+      ),
     );
   }
 }
-
-/// From this body width the games page shows the tapped game beside the list (the reference's web layout).
-const double kGamesAdminSplitWidth = AppWidth.control + AppWidth.strip + AppSpace.xl;
 
 /// The Games v4 hub's kill switch (its `/hub` figures are behind it).
 const String kGamesHubFeatureKey = 'admin.games_content';
@@ -388,10 +368,18 @@ class GamesAdminListBody extends StatelessWidget {
     this.padding,
     this.onRetry,
     this.onToggle,
+    this.onOpen,
     this.onEdit,
     this.onDelete,
     this.onReorder,
+    this.shrink = false,
   });
+
+  /// It stands in a card of a page that scrolls by itself.
+  final bool shrink;
+
+  /// A row's tap; null: the tap edits.
+  final ValueChanged<GameSummary>? onOpen;
 
   /// Null: loading.
   final List<GameSummary>? games;
@@ -427,6 +415,7 @@ class GamesAdminListBody extends StatelessWidget {
       );
     }
     if (state != null) {
+      if (shrink) return state;
       return ListView(padding: pad, children: [?header, state]);
     }
     final list = g!;
@@ -435,12 +424,14 @@ class GamesAdminListBody extends StatelessWidget {
       key: const ValueKey('games.admin.list'),
       buildDefaultDragHandles: false,
       padding: pad,
+      shrinkWrap: shrink,
+      physics: shrink ? const NeverScrollableScrollPhysics() : null,
       header: header,
       itemCount: list.length,
       onReorder: (a, b) => reorder?.call(a, b),
       itemBuilder: (context, i) => Padding(
         key: ValueKey('games.admin.row.${list[i].id}'),
-        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+        padding: EdgeInsets.only(bottom: shrink && list[i] == list.last ? 0 : AppSpace.sm),
         child: GameAdminRow(
           game: list[i],
           index: i,
@@ -450,6 +441,11 @@ class GamesAdminListBody extends StatelessWidget {
           onToggle: onToggle == null ? null : (v) => onToggle!(list[i], v),
           onEdit: onEdit == null ? null : () => onEdit!(list[i]),
           onDelete: onDelete == null ? null : () => onDelete!(list[i]),
+          onOpen: onOpen == null ? null : () => onOpen!(list[i]),
+          // the same order by menu: a long list in a card does not scroll under a drag
+          onTop: reorder == null || i == 0 ? null : () => reorder(i, 0),
+          onUp: reorder == null || i == 0 ? null : () => reorder(i, i - 1),
+          onDown: reorder == null || i == list.length - 1 ? null : () => reorder(i, i + 2),
         ),
       ),
     );
@@ -465,11 +461,14 @@ class GameAdminGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final well = gameThemeColors(context, game.theme);
+    final (from, to) = AdmBook.colorsOf(context, game.id);
     final cover = game.coverUrl;
-    final glyph = ColoredBox(color: well.surface, child: Icon(gameEngineIcon(game.engine), color: well.ink, size: AppIconSize.lg));
+    final glyph = DecoratedBox(
+      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [from, to])),
+      child: Icon(gameEngineIcon(game.engine), color: context.colors.onHero, size: AppIconSize.lg),
+    );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.tile),
+      borderRadius: BorderRadius.circular(AppRadius.glyph),
       child: SizedBox.square(
         dimension: size,
         child: cover == null
@@ -492,15 +491,19 @@ class GameAdminRow extends StatelessWidget {
     this.selected = false,
     this.canReorder = true,
     this.onToggle,
+    this.onOpen,
     this.onEdit,
     this.onDelete,
+    this.onTop,
+    this.onUp,
+    this.onDown,
   });
 
   final GameSummary game;
   final int index;
   final bool busy, selected, canReorder;
   final ValueChanged<bool>? onToggle;
-  final VoidCallback? onEdit, onDelete;
+  final VoidCallback? onOpen, onEdit, onDelete, onTop, onUp, onDown;
 
   @override
   Widget build(BuildContext context) {
@@ -513,13 +516,14 @@ class GameAdminRow extends StatelessWidget {
       // the switch says published / hidden; a draft says so in words
       if (game.status == 'draft') gameStatusName(game.status),
     ].join(t('، ', ', '));
-    // a phone row (N13): the switch moves into the menu ("Publish" / "Hide"), so the title and its meta keep the room
-    return AppCard(
-      onTap: onEdit,
-      highlight: selected,
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xxs, AppSpace.sm, AppSpace.sm, AppSpace.sm),
+    // a phone row has the switch and no play count; under 280 px (N13) the switch moves into the menu too
+    return AdmPickBox(
+      onTap: onOpen ?? onEdit,
+      selected: selected,
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xxs, AppSpace.xs + AppSpace.hair, AppSpace.xxs, AppSpace.xs + AppSpace.hair),
       child: LayoutBuilder(builder: (context, box) {
-        final roomy = box.maxWidth >= AppWidth.chip * 2;
+        final wide = box.maxWidth >= AppWidth.control;
+        final roomy = box.maxWidth >= AppWidth.chip * 1.75;
         return Row(children: [
           ReorderableDragStartListener(
             index: index,
@@ -533,21 +537,21 @@ class GameAdminRow extends StatelessWidget {
               ),
             ),
           ),
-          GameAdminGlyph(game: game, size: AppTouch.min + AppSpace.xs),
+          GameAdminGlyph(game: game, size: AppTouch.min + AppSpace.xxs),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               // the admin's own text keeps its direction (an Arabic title in the English interface, S13)
               AutoDirText(game.title.isEmpty ? game.key : game.title,
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: game.published ? c.textDark : c.textLight)),
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
               const SizedBox(height: AppSpace.xxs),
               Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             ]),
           ),
           // the reference's play count beside the switch: every finished play (the admin list sends it)
-          if (roomy && game.plays != null) ...[
-            Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(appCompactNumber(game.plays!), maxLines: 1, style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+          if (wide && game.plays != null) ...[
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(appNumber(game.plays!), maxLines: 1, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
               Text(gamePlaysWord(game.plays!), maxLines: 1, style: AppType.meta(context)),
             ]),
             const SizedBox(width: AppSpace.sm),
@@ -565,6 +569,9 @@ class GameAdminRow extends StatelessWidget {
             onSelected: (v) => switch (v) {
               'toggle' => onToggle?.call(!game.published),
               'edit' => onEdit?.call(),
+              'top' => onTop?.call(),
+              'up' => onUp?.call(),
+              'down' => onDown?.call(),
               _ => onDelete?.call(),
             },
             itemBuilder: (_) => [
@@ -575,6 +582,9 @@ class GameAdminRow extends StatelessWidget {
                   child: Text(game.published ? t('إخفاء عن الطلاب', 'Hide from students') : t('نشر', 'Publish')),
                 ),
               PopupMenuItem(value: 'edit', enabled: onEdit != null, child: Text(t('تعديل', 'Edit'))),
+              if (onTop != null) PopupMenuItem(value: 'top', child: Text('ad6_g_top'.tr)),
+              if (onUp != null) PopupMenuItem(value: 'up', child: Text('ad6_g_up'.tr)),
+              if (onDown != null) PopupMenuItem(value: 'down', child: Text('ad6_g_down'.tr)),
               PopupMenuItem(value: 'delete', enabled: onDelete != null, child: Text(t('حذف', 'Delete'))),
             ],
           ),
@@ -585,13 +595,12 @@ class GameAdminRow extends StatelessWidget {
 }
 
 /// The wide page's side panel (the reference's game card): the title and status, a live preview played by the engine,
-/// the facts, then Edit / Delete.
+/// the facts, then Edit and Try it again (Delete is in the row's menu).
 class GameAdminDetail extends StatefulWidget {
-  const GameAdminDetail({super.key, required this.game, this.busy = false, this.onEdit, this.onDelete});
+  const GameAdminDetail({super.key, required this.game, this.onEdit});
 
   final GameSummary game;
-  final bool busy;
-  final VoidCallback? onEdit, onDelete;
+  final VoidCallback? onEdit;
 
   @override
   State<GameAdminDetail> createState() => _GameAdminDetailState();
@@ -610,15 +619,15 @@ class _GameAdminDetailState extends State<GameAdminDetail> {
       (t('النوع', 'Type'), gameEngineName(g.engine)),
       if (g.category.isNotEmpty) (t('المادة', 'Subject'), gameCategoryName(g.category)),
       if (g.difficulty.isNotEmpty) (t('الصعوبة', 'Difficulty'), gameDifficultyName(g.difficulty)),
-      ('a2l_g_fact_points'.tr, '${g.pointsReward}'),
-      if (steps > 0) (t('الأسئلة', 'Questions'), '$steps'),
+      ('a2l_g_fact_points'.tr, appNumber(g.pointsReward)),
+      if (steps > 0) (t('الأسئلة', 'Questions'), countText(steps, ar1: 'سؤال واحد', ar2: 'سؤالان', arFew: '{n} أسئلة', arMany: '{n} سؤالًا', en1: '1 question', en: '{n} questions')),
       if ((g.level ?? '').isNotEmpty) (t('المستوى', 'Level'), g.level!),
       // v9: what the server recorded for this game (the admin list only)
       if (g.plays != null)
         ('v9_g_played'.tr,
-            countText(g.plays!, ar0: 'ولا مرة', ar1: 'مرة', ar2: 'مرتين', arFew: '{n} مرات', arMany: '{n} مرة', en0: 'Never', en1: 'Once', en: '{n} times')),
-      if (g.playsToday != null) ('a2l_g_stat_today'.tr, '${g.playsToday}'),
-      if (g.completionPct != null) ('a2l_g_stat_done'.tr, '${g.completionPct!.round()}%'),
+            countText(g.plays!, ar0: 'لم تُلعب بعد', ar1: 'مرة واحدة', ar2: 'مرتان', arFew: '{n} مرات', arMany: '{n} مرة', en0: 'Never', en1: 'Once', en: '{n} times')),
+      if (g.playsToday != null) ('a2l_g_stat_today'.tr, appNumber(g.playsToday!)),
+      if (g.completionPct != null) ('a2l_g_stat_done'.tr, appPercent(g.completionPct!.round())),
     ];
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -636,49 +645,51 @@ class _GameAdminDetailState extends State<GameAdminDetail> {
         ]),
         AppSpace.gapSm,
         if (spec != null && steps > 0) ...[
-          Row(children: [
-            Expanded(child: Text(t('معاينة مباشرة', 'Live preview'), style: AppType.label(context).copyWith(color: c.textMedium))),
-            IconButton(
-              key: const ValueKey('games.admin.replay'),
-              tooltip: t('ابدأ المعاينة من جديد', 'Restart the preview'),
-              icon: const Icon(Icons.replay_rounded, size: AppIconSize.md),
-              onPressed: () => setState(() => _round++),
+          // the reference's dark stage, with the real game playing on it
+          Container(
+            padding: const EdgeInsets.all(AppSpace.md),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              gradient: RadialGradient(
+                center: const Alignment(.6, -1),
+                radius: 1.4,
+                colors: [c.kit.accent(AppAccent.grape).color, c.kit.field.first],
+                stops: const [0, .7],
+              ),
             ),
-          ]),
-          GameRound(
-            key: ValueKey('games.admin.preview.${g.id}.$_round'),
-            spec: spec,
-            config: g.config,
-            theme: g.theme,
-            category: g.category,
-            showMute: false,
-            onFinished: (_, _) => setState(() => _round++),
+            child: GameRound(
+              key: ValueKey('games.admin.preview.${g.id}.$_round'),
+              spec: spec,
+              config: g.config,
+              theme: g.theme,
+              category: g.category,
+              showMute: false,
+              onFinished: (_, _) => setState(() => _round++),
+            ),
           ),
           AppSpace.gapMd,
         ],
-        LayoutBuilder(
-          builder: (context, box) => supGridOf(box.maxWidth, [
-            for (final f in facts) SupMiniStat(label: f.$1, value: f.$2, ltr: false),
-          ], min: AppWidth.chip * .8, max: 2, gap: AppSpace.xs),
-        ),
+        AdmFactGrid(facts: [for (final f in facts) AdmFact(label: f.$1, value: f.$2, plain: true)]),
         AppSpace.gapMd,
         Row(children: [
           Expanded(
             child: AppButton.primary(
               key: const ValueKey('games.admin.detail.edit'),
-              label: t('تعديل اللعبة', 'Edit the game'),
+              label: 'ad6_g_edit'.tr,
               icon: Icons.edit_rounded,
               expand: true,
               onPressed: widget.onEdit,
             ),
           ),
-          const SizedBox(width: AppSpace.xs),
-          AppButton.danger(
-            key: const ValueKey('games.admin.detail.delete'),
-            label: t('حذف', 'Delete'),
-            dangerOutline: true,
-            onPressed: widget.busy ? null : widget.onDelete,
-          ),
+          if (spec != null && steps > 0) ...[
+            const SizedBox(width: AppSpace.xs),
+            AppButton.secondary(
+              key: const ValueKey('games.admin.replay'),
+              label: 'ad6_g_try'.tr,
+              icon: Icons.play_arrow_rounded,
+              onPressed: () => setState(() => _round++),
+            ),
+          ],
         ]),
       ]),
     );
@@ -736,13 +747,13 @@ class GameEditorPage extends StatelessWidget {
   }
 }
 
-/// The engines the form offers: the server's that this app can edit (null = the app's own list), always under the
+/// The engines a NEW game can use (none of [kRetiredEngines]; a game that has one keeps it): the server's that this app can edit (null = the app's own list), always under the
 /// app's own names ([kGameEngines]), so the type menu, the lists and the student's filter call a type the same thing
 /// (D-1673).
 List<GameAdminEngine> gameEditorEngines(List<GameAdminEngine>? server) {
   GameAdminEngine named(String e) => (key: e, nameAr: kGameEngines[e]?.nameAr ?? e, nameEn: kGameEngines[e]?.nameEn ?? e);
-  if (server == null || server.isEmpty) return [for (final e in kGameEngineForms.keys) named(e)];
-  return [for (final s in server) if (kGameEngineForms.containsKey(s.key) && kGameEngines.containsKey(s.key)) named(s.key)];
+  if (server == null || server.isEmpty) return [for (final e in kGameEngineForms.keys) if (!kRetiredEngines.contains(e)) named(e)];
+  return [for (final s in server) if (!kRetiredEngines.contains(s.key) && kGameEngineForms.containsKey(s.key) && kGameEngines.containsKey(s.key)) named(s.key)];
 }
 
 class GameEditorForm extends StatefulWidget {

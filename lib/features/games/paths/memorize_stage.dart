@@ -4,7 +4,8 @@
 //   MemorizeView        plain values + a [PathPlayer]: the passage on a mushaf page (read-only, the Quran role,
 //                       right to left, each ayah closed by its numbered mark), the ayah being recited on a soft
 //                       wash, a tap on an ayah plays it, and a bar with play / pause, the ayah before / after,
-//                       repeat (1 · 3 · 5 · ∞), speed (0.75 · 1 · 1.25) and the hide-words test
+//                       repeat (1 · 3 · 5 · ∞), speed (0.75 · 1 · 1.25) and the hide-words test. The Quran section's
+//                       daily session (quran/memo/quran_today_session.dart) leads it step by step: [MemorizeView.hide]
 //
 // HARD RULE: the text is the server's. It is drawn by `AyahText` and by nothing else; hiding a word only makes its
 // ink transparent (the string and its layout stay). No red, no shake, no burst on this page.
@@ -17,6 +18,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/games/bases/stage_kit.dart' show quranFontGate;
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
@@ -155,7 +157,50 @@ class _MemorizeStagePageState extends State<MemorizeStagePage> {
 }
 
 class MemorizeView extends StatefulWidget {
-  const MemorizeView({super.key, required this.detail, required this.player, this.onDone, this.saving = false, this.canDownload});
+  const MemorizeView({
+    super.key,
+    required this.detail,
+    required this.player,
+    this.onDone,
+    this.saving = false,
+    this.canDownload,
+    this.hero,
+    this.lead,
+    this.hide,
+    this.hideOf,
+    this.transport = true,
+    this.shown = const {},
+    this.onAyah,
+    this.ayahHint,
+    this.doneLabel,
+    this.doneIcon = Icons.check_rounded,
+    this.after = const [],
+  });
+
+  /// The page's hero, and the card that rides up over it in place of the hint line (both or neither).
+  final Widget? hero, lead;
+
+  /// How many words are hidden when the page decides it (0..[kHideAll]); the bar then has no hide button. Null = the
+  /// learner steps through it with that button.
+  final int? hide;
+
+  /// How much of ayah i is hidden, when the page decides it per ayah (wins over [hide] and [shown]).
+  final int Function(int index)? hideOf;
+
+  /// False = the page plays the recitation itself: no player bar, and a tap on an ayah does not play it.
+  final bool transport;
+
+  /// The ayat (by index) shown in full in spite of [hide].
+  final Set<int> shown;
+
+  /// What a tap on an ayah does instead of playing it, and how a screen reader names that.
+  final ValueChanged<int>? onAyah;
+  final String? ayahHint;
+
+  /// The words and the icon of the button that calls [onDone] (null: "I've memorised it"), and what follows it.
+  final String? doneLabel;
+  final IconData doneIcon;
+  final List<Widget> after;
 
   final PathDetail detail;
   final PathPlayer player;
@@ -172,7 +217,8 @@ class MemorizeView extends StatefulWidget {
 enum _Offline { idle, busy, saved }
 
 class _MemorizeViewState extends State<MemorizeView> {
-  int _hide = 0;
+  int _ownHide = 0;
+  int get _hide => widget.hide ?? _ownHide;
   _Offline _offline = _Offline.idle;
   final Map<int, GlobalKey> _keys = {};
   int? _shown;
@@ -250,13 +296,11 @@ class _MemorizeViewState extends State<MemorizeView> {
         final size = wide ? 26.0 : 22.0;
         // the page's reading column, centred on a wide window (the bar's controls line up with it)
         final side = (box.maxWidth - AppWidth.reading.inside(box.maxWidth)) / 2;
-        return Column(children: [
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(side, AppSpace.sm, side, AppSpace.lg),
-              children: [
-                Text(translate('v5_path_memorize_hint'),
-                    textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium)),
+        final hero = widget.hero;
+        final children = [
+                widget.lead ??
+                    Text(translate('v5_path_memorize_hint'),
+                        textAlign: TextAlign.center, style: AppType.body(context).copyWith(color: c.textMedium)),
                 const SizedBox(height: AppSpace.sm),
                 MushafFrame(
                   title: d.path.title,
@@ -269,10 +313,13 @@ class _MemorizeViewState extends State<MemorizeView> {
                         index: i,
                         ayah: a,
                         size: size,
-                        hide: _hide,
+                        hide: widget.hideOf?.call(i) ?? (widget.shown.contains(i) ? 0 : _hide),
                         active: _p.current == i,
                         playing: _p.playing && _p.current == i,
-                        onTap: _p.hasAudioAt(i) ? () => _p.play(i) : null,
+                        hint: widget.ayahHint,
+                        onTap: widget.onAyah != null
+                            ? () => widget.onAyah!(i)
+                            : (widget.transport && _p.hasAudioAt(i) ? () => _p.play(i) : null),
                       ),
                   ]),
                 ),
@@ -289,24 +336,38 @@ class _MemorizeViewState extends State<MemorizeView> {
                 ],
                 AppButton.primary(
                   key: const ValueKey('v5.path.memorized'),
-                  label: translate('v5_path_memorized'),
-                  icon: Icons.check_rounded,
+                  label: widget.doneLabel ?? translate('v5_path_memorized'),
+                  icon: widget.doneIcon,
                   expand: true,
                   busy: widget.saving,
                   onPressed: widget.onDone,
                 ),
+                ...widget.after,
                 const SizedBox(height: AppSpace.sm),
                 PathAttribution(detail: d),
-              ],
+        ];
+        return Column(children: [
+          Expanded(
+            child: hero == null
+                ? ListView(padding: EdgeInsets.fromLTRB(side, AppSpace.sm, side, AppSpace.lg), children: children)
+                : ListView(padding: const EdgeInsets.only(bottom: AppSpace.lg), children: [
+                    AppHeroOverlap(
+                      hero: hero,
+                      body: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: side),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children),
+                      ),
+                    ),
+                  ]),
+          ),
+          if (widget.transport)
+            _PlayerBar(
+              player: _p,
+              wide: wide,
+              side: side,
+              hide: _hide,
+              onHide: widget.hide != null ? null : () => setState(() => _ownHide = (_ownHide + 1) % (kHideLevels + 1)),
             ),
-          ),
-          _PlayerBar(
-            player: _p,
-            wide: wide,
-            side: side,
-            hide: _hide,
-            onHide: () => setState(() => _hide = (_hide + 1) % (kHideLevels + 1)),
-          ),
         ]);
       }),
     );
@@ -323,6 +384,7 @@ class _AyahRow extends StatelessWidget {
     required this.active,
     required this.playing,
     this.onTap,
+    this.hint,
   });
 
   final int index;
@@ -331,6 +393,7 @@ class _AyahRow extends StatelessWidget {
   final int hide;
   final bool active, playing;
   final VoidCallback? onTap;
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
@@ -343,7 +406,7 @@ class _AyahRow extends StatelessWidget {
       selected: active,
       // a screen reader reads the ayah itself; with words hidden it only names the ayah
       label: hide > 0 ? '$number, ${translate('v5_path_hidden_words')}' : '$number. ${ayah.text}',
-      hint: onTap != null ? translate('v5_path_tap_listen') : null,
+      hint: onTap != null ? (hint ?? translate('v5_path_tap_listen')) : null,
       onTap: onTap,
       excludeSemantics: true,
       child: Padding(
@@ -386,7 +449,9 @@ class _PlayerBar extends StatelessWidget {
   /// The page's side margin.
   final double side;
   final int hide;
-  final VoidCallback onHide;
+
+  /// Null = the page hides the words itself: no button.
+  final VoidCallback? onHide;
 
   @override
   Widget build(BuildContext context) {
@@ -413,7 +478,8 @@ class _PlayerBar extends StatelessWidget {
             ? () => p.setSpeed(GameAudio.recitationSpeeds[(GameAudio.recitationSpeeds.indexOf(p.speed) + 1) % GameAudio.recitationSpeeds.length])
             : null,
       ),
-      PathCyclePill(
+      if (onHide != null)
+        PathCyclePill(
         key: const ValueKey('v5.path.hide'),
         label: translate('v5_path_hide'),
         value: translate('v5_path_hide_$hide'),
@@ -426,7 +492,7 @@ class _PlayerBar extends StatelessWidget {
     final transport = Row(mainAxisSize: MainAxisSize.min, children: [
       AppIconButton(
         key: const ValueKey('v5.path.prev'),
-        icon: Icons.skip_previous_rounded,
+        icon: DirIcons.skipPrevious,
         tooltip: translate('v5_path_prev'),
         onPressed: has ? () => p.step(-1) : null,
       ),
@@ -456,13 +522,13 @@ class _PlayerBar extends StatelessWidget {
       const SizedBox(width: AppSpace.xs),
       AppIconButton(
         key: const ValueKey('v5.path.next'),
-        icon: Icons.skip_next_rounded,
+        icon: DirIcons.skipNext,
         tooltip: translate('v5_path_next_ayah'),
         onPressed: has ? () => p.step(1) : null,
       ),
     ]);
-    // playback controls keep one order in every language (Material: media controls are not mirrored)
-    final controls = Directionality(textDirection: TextDirection.ltr, child: transport);
+    // the order follows the reading direction: in Arabic the next ayah is on the left
+    final controls = transport;
     return Container(
       decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
       padding: EdgeInsets.fromLTRB(side, AppSpace.xs, side, AppSpace.xs),

@@ -15,6 +15,7 @@ import 'dart:developer';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/utils/live_events.dart';
 
 import 'admin_common.dart';
@@ -170,6 +171,18 @@ class AdminFinanceProvider extends ChangeNotifier {
   final historyFilters = FinanceFilters();
   final payoutFilters = FinanceFilters();
 
+  /// The queue's search and sort row is open (the ⋮ menu).
+  bool searchPending = false;
+
+  void togglePendingSearch() {
+    searchPending = !searchPending;
+    if (!searchPending && pendingFilters.search.isNotEmpty) {
+      pendingFilters.search = '';
+      load(0);
+    }
+    notifyListeners();
+  }
+
   /// Pending transfers right now (tab badge) — not affected by the search box.
   int pendingBadge = 0;
 
@@ -233,7 +246,7 @@ class AdminFinanceProvider extends ChangeNotifier {
     try {
       String d(DateTime x) =>
           '${x.year}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
-      final now = DateTime.now();
+      final now = AppTime.now();
       final res = asMap(
         await _api.get(
           '$_base/summary',

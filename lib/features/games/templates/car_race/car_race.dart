@@ -510,6 +510,7 @@ class CarRaceViewState extends State<CarRaceView> {
     garage.equipped.addListener(_onWear);
     if (!widget.silent && !calm) unawaited(garage.load());
     s.addListener(_onSession);
+    s.onLeave = _leave;
     _nextItem();
   }
 
@@ -543,11 +544,18 @@ class CarRaceViewState extends State<CarRaceView> {
 
   // ---- the flow ----
 
+  /// The learner hid this question (GameSession.onLeave): on to the next one, with no answer.
+  void _leave() {
+    if (!mounted || s.finished) return;
+    _again = false;
+    unawaited(_stopAudio());
+    _nextItem();
+  }
+
   void _nextItem() {
-    for (var i = _item + 1; i < s.items.length; i++) {
-      if (!carRaceSupports(s.items[i])) continue;
+    final i = s.next(_item, where: (it) => carRaceSupports(it) && buildCarGates(it, seed: s.seed).isNotEmpty);
+    if (i >= 0) {
       final gates = buildCarGates(s.items[i], seed: s.seed);
-      if (gates.isEmpty) continue;
       _item = i;
       _gates = gates;
       _gate = 0;

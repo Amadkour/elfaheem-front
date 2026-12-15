@@ -1,0 +1,79 @@
+[
+ {
+  "section": "1. The student",
+  "body": {
+   "source": "game_item",
+   "ref": 812,
+   "reason": "wrong_answer",
+   "note": "الإجابة الصحيحة هي ب"
+  }
+ },
+ {
+  "section": "1. The student",
+  "body": {
+   "source": "game_item",
+   "ref": "812",
+   "refs": [
+    "812",
+    "813"
+   ],
+   "hidden": true,
+   "reason": "wrong_answer",
+   "note": "الإجابة الصحيحة هي ب"
+  }
+ },
+ {
+  "section": "3. The admin (`learning.manage`, else 403)",
+  "body": {
+   "items": [
+    {
+     "id": 41,
+     "source": "game_item",
+     "ref": "812",
+     "refs": [
+      "812",
+      "813"
+     ],
+     "status": "waiting",
+     "reports": 6,
+     "viewers": 11,
+     "share": 54.5,
+     "reasons": {
+      "wrong_answer": 3,
+      "unclear": 2,
+      "typo": 1
+     },
+     "last_report_at": "2026-12-08T09:10:11",
+     "alerted_at": "2026-12-08T09:10:11",
+     "decision": null,
+     "reviewed_at": null,
+     "reviewed_by": null,
+     "question": {
+      "editable": true,
+      "deleted": false,
+      "subject": {
+       "id": 3,
+       "key": "math",
+       "name_ar": "الرياضيات",
+       "name_en": "Math"
+      },
+      "items": [
+       "the item as GET /admin/games/v4/items/{id} gives it, one per language copy"
+      ]
+     }
+    }
+   ],
+   "total": 1,
+   "has_more": false,
+   "counts": {
+    "waiting": 1,
+    "open": 2,
+    "decided": 0
+   },
+   "rule": {
+    "min_reports": 3,
+    "share": 30
+   }
+  }
+ }
+]

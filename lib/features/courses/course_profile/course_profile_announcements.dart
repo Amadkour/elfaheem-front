@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -95,42 +96,47 @@ class _CpAnnouncementsTabState extends State<CpAnnouncementsTab> {
       );
     } else {
       body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final a in _items)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.sm),
-            child: CpAnnouncementCard(item: a, onDelete: a['can_delete'] == true && !p.readOnly ? () => _delete(a) : null),
-          ),
+        for (final (i, a) in _items.indexed) ...[
+          if (i > 0) AppSpace.gapSm,
+          CpAnnouncementCard(item: a, onDelete: a['can_delete'] == true && !p.readOnly ? () => _delete(a) : null),
+        ],
       ]);
     }
     return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= 900 && canPost;
+      final wide = box.maxWidth >= 860 && canPost;
       final list = AppCard(
-        title: t('الإعلانات', 'Announcements'),
-        action: wide || !canPost
-            ? (_items.isEmpty ? null : ClCountChip('${_items.length}'))
-            : AppPill(icon: Icons.campaign_rounded, label: t('إعلان جديد', 'New'), onTap: _compose),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(
-              canPost
-                  ? t('يصل الإعلان لطلاب الدورة كإشعار', 'Students get each announcement as a notification')
-                  : t('آخر ما نشره فريق التدريس', 'Latest from the teaching team'),
-              style: AppType.meta(context)),
+          ClHead(
+            title: t('الإعلانات', 'Announcements'),
+            count: _items.isEmpty ? null : appNumber(_items.length),
+            trailing: wide || !canPost
+                ? null
+                : AppButton.primary(
+                    key: const ValueKey('announcements.new'),
+                    size: AppButtonSize.sm,
+                    icon: Icons.add_rounded,
+                    label: t('إعلان جديد', 'New announcement'),
+                    onPressed: _compose,
+                  ),
+          ),
           AppSpace.gapSm,
           body,
         ]),
       );
-      if (!wide) return list;
-      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(flex: 3, child: list),
-        AppSpace.gapMd,
-        Expanded(
-          flex: 2,
-          child: AppCard(
-            title: t('إعلان جديد', 'New announcement'),
-            action: Icon(Icons.campaign_outlined, size: AppIconSize.md, color: context.colors.textLight),
-            child: _Composer(profile: p, onPosted: _posted),
+      return ClColumns(main: [
+        list,
+      ], side: [
+        if (wide)
+          AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ClHead(
+                title: t('إعلان جديد', 'New announcement'),
+                trailing: Icon(Icons.campaign_outlined, size: AppIconSize.lg, color: context.colors.textDark),
+              ),
+              AppSpace.gapSm,
+              _Composer(profile: p, onPosted: _posted),
+            ]),
           ),
-        ),
       ]);
     });
   }
@@ -146,49 +152,60 @@ class CpAnnouncementCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final track = '${item['track'] ?? 'all'}';
-    final tone = switch (track) { 'section' => c.purple, 'lecture' => c.primary, _ => c.accent };
+    final set = AppAreaScope.of(context);
     final when = orgParseUtc(item['created_at']);
     final author = _map(item['author'])['name'];
     final body = '${item['body'] ?? ''}'.trim();
-    final aud = cpAudienceLabel(track);
+    final aud = cpAudienceLabel('${item['track'] ?? 'all'}');
     final pinned = item['pinned'] == true;
     final seen = item['seen_count'] is num ? (item['seen_count'] as num).toInt() : null;
     final total = item['audience_count'] is num ? (item['audience_count'] as num).toInt() : null;
+    final meta = AppType.meta(context).copyWith(color: c.textLight);
+    // a very narrow phone (or large text): the time goes under the text
+    final tight = MediaQuery.sizeOf(context).width / MediaQuery.textScalerOf(context).scale(1) < 340;
     return Container(
       padding: EdgeInsets.all(compact ? AppSpace.sm : AppSpace.md),
       decoration: BoxDecoration(
-        color: pinned ? Color.alphaBlend(c.primaryTint, c.cardBg) : c.cardBg,
-        borderRadius: AppRadius.cardAll,
-        border: Border.all(color: pinned ? c.primary : c.divider, width: pinned ? AppBorder.strong : AppBorder.hairline),
+        color: c.cardBg,
+        gradient: pinned
+            ? LinearGradient(
+                begin: AlignmentDirectional.topStart,
+                end: AlignmentDirectional.bottomEnd,
+                colors: [Color.alphaBlend(set.tint.withValues(alpha: .45), c.cardBg), c.cardBg],
+              )
+            : null,
+        borderRadius: BorderRadius.circular(AppRadius.nav),
+        border: Border.all(color: pinned ? Color.lerp(set.tint, set.mark, .3)! : c.kit.line, width: AppBorder.strong),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(
             child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              if (pinned) AppTag(t('مثبّت', 'Pinned'), c.primary, icon: Icons.push_pin_rounded),
-              AppTag(t(aud.$1, aud.$2), tone),
-              if (when != null) Text(AppTime.dateTime(when), style: AppType.meta(context)),
+              if (pinned) ClTag(t('مثبّت', 'Pinned'), set.tone, icon: Icons.push_pin_outlined),
+              ClQuietTag(t(aud.$1, aud.$2)),
             ]),
           ),
-          if (onDelete != null) AppIconButton(icon: Icons.delete_outline_rounded, tooltip: t('حذف', 'Delete'), onPressed: onDelete),
+          if (when != null && !tight) ...[AppSpace.gapXs, Tooltip(message: AppTime.dateTime(when), child: Text(clAgo(when), style: meta))],
+          if (onDelete != null)
+            AppIconButton(icon: Icons.delete_outline_rounded, tooltip: t('حذف', 'Delete'), onPressed: onDelete),
         ]),
         AppSpace.gapXs,
-        Text('${item['title'] ?? ''}', maxLines: compact ? 1 : 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+        Text('${item['title'] ?? ''}', maxLines: compact ? 1 : 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
         if (body.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xxs),
           Text(body, maxLines: compact ? 2 : 8, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textMedium)),
         ],
-        if (!compact && (author != null || seen != null)) ...[
+        if ((tight && when != null) || !compact && (author != null || seen != null)) ...[
           AppSpace.gapXs,
-          Row(children: [
-            if (seen != null && total != null) ...[
-              Icon(Icons.visibility_outlined, size: AppIconSize.sm, color: c.textLight),
-              const SizedBox(width: AppSpace.xxs),
-              Text(t('شافه $seen من $total', 'Seen by $seen of $total'), style: AppType.meta(context)),
-              AppSpace.gapXs,
-            ],
-            if (author != null) Expanded(child: Text('$author', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+          Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (tight && when != null) Text(clAgo(when), style: meta),
+            if (!compact && seen != null && total != null)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.visibility_outlined, size: AppIconSize.sm, color: c.textLight),
+                const SizedBox(width: AppSpace.xxs),
+                Flexible(child: Text(t('شاهده ${appNumber(seen)} من ${appNumber(total)}', 'Seen by $seen of $total'), style: meta)),
+              ]),
+            if (!compact && author != null) Text('$author', maxLines: 1, overflow: TextOverflow.ellipsis, style: meta),
           ]),
         ],
       ]),
@@ -257,30 +274,30 @@ class _ComposerState extends State<_Composer> {
       AppField(controller: _title, label: t('العنوان', 'Title')),
       AppSpace.gapSm,
       AppField(controller: _body, label: t('النص', 'Message'), maxLines: 5),
-      AppSpace.gapMd,
+      AppSpace.gapSm,
       Text(t('الجمهور', 'Audience'), style: AppType.label(context)),
       AppSpace.gapXs,
-      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        for (final k in tracks)
-          AppChoiceChip(
-            label: t(cpAudienceLabel(k).$1, cpAudienceLabel(k).$2),
-            selected: _track == k,
-            onTap: () => setState(() => _track = k),
-          ),
-      ]),
+      AppDropdown<String>(
+        key: const ValueKey('announcements.audience'),
+        value: _track,
+        enabled: tracks.length > 1,
+        items: [for (final k in tracks) DropdownMenuItem(value: k, child: Text(t(cpAudienceLabel(k).$1, cpAudienceLabel(k).$2)))],
+        onChanged: (v) => setState(() => _track = v ?? _track),
+      ),
       if (_taOnly) ...[
         AppSpace.gapXs,
         Text(t('صلاحيتك تشمل طلاب السكاشن والمعامل', 'Your rights cover section & lab students'), style: AppType.meta(context).copyWith(color: c.textLight)),
       ],
       AppSpace.gapXs,
       AppSwitchTile(
-        title: t('أرسل إشعار للطلاب', 'Notify the students'),
+        title: t('إرسال إشعار إلى الطلاب', 'Notify the students'),
         value: _notify,
         onChanged: (v) => setState(() => _notify = v),
       ),
+      if (widget.profile.role != 'ta') const ClDashRule(),
       if (widget.profile.role != 'ta')
         AppSwitchTile(
-          title: t('ثبّته فوق', 'Pin it on top'),
+          title: t('تثبيته في الأعلى', 'Pin it on top'),
           value: _pinned,
           onChanged: (v) => setState(() => _pinned = v),
         ),

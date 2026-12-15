@@ -92,6 +92,14 @@ void main() {
     return (api, dl);
   }
 
+  /// Opens a task's sheet from its card: its models are there.
+  Future<void> openRole(WidgetTester tester, String role) async {
+    final card = find.byKey(ValueKey('role_$role'));
+    await _reveal(tester, card);
+    await tester.tapAt(tester.getTopLeft(card) + const Offset(60, 24));
+    await _settle(tester);
+  }
+
   Future<void> finish(WidgetTester tester, ModelDownloads dl) async {
     dl.unwatch();
     await tester.pumpWidget(const SizedBox());
@@ -113,14 +121,15 @@ void main() {
     await tester.pumpWidget(_app(AiModelsPage(downloads: dl, stream: _stream())));
     await _settle(tester);
 
+    await openRole(tester, 'generation');
     final activate = find.byKey(const ValueKey('activate_23'));
     await _reveal(tester, activate);
     await tester.tap(activate);
     await _settle(tester);
     // ignore: avoid_print
-    expect(find.text('Activate this model for Generation?'), findsOneWidget);
+    expect(find.text('Activate gen-good for Generation?'), findsOneWidget);
     expect(find.textContaining('Health test: Passed · 500 / s · '), findsOneWidget);
-    expect(find.text('Active now: qwen3-1.7b · int4 — kept so you can roll back.'), findsOneWidget); // its q4 / q5 builds share the name
+    expect(find.text('qwen3-1.7b · int4 becomes the previous model; you can go back to it in one tap'), findsOneWidget); // its q4 / q5 builds share the name
     expect(find.byKey(const ValueKey('embedding_warning')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('confirm_activate')));
@@ -145,16 +154,17 @@ void main() {
     });
     await tester.pumpWidget(_app(AiModelsPage(downloads: dl, stream: _stream())));
     await _settle(tester);
+    await openRole(tester, 'embedding');
     final activate = find.byKey(const ValueKey('activate_38'));
     await _reveal(tester, activate);
     await tester.tap(activate);
     await _settle(tester);
 
-    expect(find.text('Activate this model for Embedding?'), findsOneWidget);
+    expect(find.textContaining(' for Embedding?'), findsOneWidget);
     expect(find.byKey(const ValueKey('embedding_warning')), findsOneWidget);
     expect(find.text('This changes how documents are indexed. The RAG index must be rebuilt. Rebuild now in the background or later?'),
         findsOneWidget);
-    expect(find.text('1230 items (1200 chunks + 30 saved answers) · time not known yet — measured on this model\'s first rebuild here'),
+    expect(find.text('1,230 items (1,200 chunks + 30 saved answers) · time not known yet — measured on this model\'s first rebuild here'),
         findsOneWidget);
     expect(find.byKey(const ValueKey('reindex_now')), findsOneWidget);
 
@@ -179,16 +189,17 @@ void main() {
     });
     await tester.pumpWidget(_app(AiModelsPage(downloads: dl, stream: _stream())));
     await _settle(tester);
+    await openRole(tester, 'embedding');
     final activate = find.byKey(const ValueKey('activate_43'));
     await _reveal(tester, activate);
     await tester.tap(activate);
     await _settle(tester);
 
-    expect(find.text('Activate this model for Embedding?'), findsOneWidget);
+    expect(find.textContaining(' for Embedding?'), findsOneWidget);
     expect(find.byKey(const ValueKey('embedding_warning')), findsNothing);
     expect(find.byKey(const ValueKey('reindex_now')), findsNothing);
     expect(find.byKey(const ValueKey('vectors_ready')), findsOneWidget);
-    expect(find.textContaining('already built for every document (1200 chunks + 30 saved answers)'), findsOneWidget);
+    expect(find.textContaining('already built for every document (1,200 chunks + 30 saved answers)'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('confirm_activate')));
     await _settle(tester);
@@ -227,6 +238,7 @@ void main() {
     });
     await tester.pumpWidget(_app(AiModelsPage(downloads: dl, stream: _stream())));
     await _settle(tester);
+    await openRole(tester, 'generation');
     final menu = find.byKey(const ValueKey('menu_23'));
     await _reveal(tester, menu);
     await tester.tap(menu);

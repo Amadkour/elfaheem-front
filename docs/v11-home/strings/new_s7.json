@@ -1,0 +1,54 @@
+{
+  "s7r_stat_items": {
+    "en": "My items",
+    "ar": "عناصري"
+  },
+  "s7r_stat_device": {
+    "en": "On my device",
+    "ar": "على جهازي"
+  },
+  "s7r_stat_space": {
+    "en": "Space",
+    "ar": "المساحة"
+  },
+  "s7r_stat_orders": {
+    "en": "Orders",
+    "ar": "الطلبات"
+  },
+  "s7r_tab_files": {
+    "en": "My books and courses",
+    "ar": "الكتب والدورات"
+  },
+  "s7r_kind_books": {
+    "en": "Books",
+    "ar": "الكتب"
+  },
+  "s7r_kind_courses": {
+    "en": "Courses",
+    "ar": "الدورات"
+  },
+  "s7r_course_tag": {
+    "en": "Course",
+    "ar": "دورة"
+  },
+  "s7r_open": {
+    "en": "Open",
+    "ar": "افتح"
+  },
+  "s7r_my_going_1": {
+    "en": "You have 1 course going",
+    "ar": "لديك دورة جارية"
+  },
+  "s7r_my_going_2": {
+    "en": "You have 2 courses going",
+    "ar": "لديك دورتان جاريتان"
+  },
+  "s7r_my_going_few": {
+    "en": "You have {n} courses going",
+    "ar": "لديك {n} دورات جارية"
+  },
+  "s7r_my_going_many": {
+    "en": "You have {n} courses going",
+    "ar": "لديك {n} دورة جارية"
+  }
+}

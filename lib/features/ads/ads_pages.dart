@@ -20,14 +20,19 @@ import 'package:flutter_education_app/core/share/external_link.dart';
 import '../admin/admin_common.dart';
 import '../admin/admin_labels.dart' show disposeAfterRoute;
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_responsive.dart';
 import '../org/org_providers.dart';
 import '../org/org_ui.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart' show T2bDropZone;
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_e.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_parts_e_ads.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_f.dart' show supGrid;
 import 'admin_ad_editor_page.dart';
 import 'package:flutter_education_app/core/startup_gate.dart';
 
@@ -134,7 +139,7 @@ class _HomeAdsSliderState extends State<HomeAdsSlider> {
           Navigator.of(context).push(MaterialPageRoute(settings: RouteSettings(name: '/course-detail', arguments: course), builder: (_) => CourseDetailScreen(course: course)));
         }
       } catch (_) {
-        toast(t('تعذّر فتح الكورس', 'Could not open the course'), error: true);
+        toast(t('تعذّر فتح الدورة', 'Could not open the course'), error: true);
       }
     } else if (type == 'page' && value.startsWith('/')) {
       // an ad pointing to Downloads is for the app: on the web it opens nothing
@@ -401,7 +406,14 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
   DateTime? start = DateTime.tryParse('${edit?['starts_at'] ?? ''}'), end = DateTime.tryParse('${edit?['ends_at'] ?? ''}');
   bool active = edit?['is_active'] != false, busy = false, saved = false;
   Map<String, dynamic>? quote;
-  bool uploading = false;
+  bool uploading = false, quoting = false;
+  var days = 14;
+  if (teacher && edit == null) {
+    start = DateTime.now();
+    end = start.add(Duration(days: days));
+  } else if (start != null && end != null) {
+    days = end.difference(start).inDays.clamp(1, 365);
+  }
   // every course the ad may open: published courses (platform) / own courses (teacher)
   List<Map<String, dynamic>> courses = const [];
   try {
@@ -425,24 +437,43 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
           await requote();
         }
 
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xxs, AppSpace.lg, AppSpace.lg),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SheetHeader(edit == null ? t('إعلان جديد', 'New ad') : t('تعديل الإعلان', 'Edit ad')),
-            ChoiceRow<String>(label: t('النوع', 'Type'),
-                options: {'image': t('صورة', 'Image'), 'video': t('فيديو', 'Video'), 'link': t('رابط / نص', 'Link / text')},
-                value: mediaType, onChanged: (v) => set(() => mediaType = v)),
-            Field(controller: title, label: t('العنوان', 'Title')),
-            Field(controller: body, label: t('وصف قصير', 'Short text'), maxLines: 2),
+        if (teacher && quote == null && !quoting && start != null && end != null) {
+          quoting = true;
+          Future.microtask(requote);
+        }
+        final kinds = ['image', 'video', 'link'];
+        final sheet = AppSheetContent(
+          title: edit == null ? t('إعلان جديد', 'New ad') : t('تعديل الإعلان', 'Edit ad'),
+          icon: Icons.campaign_outlined,
+          tone: AppTone.warning,
+          children: [
+            AppFieldLabel(t('نوع الإعلان', 'Ad type')),
+            AppTabs(
+              expand: true,
+              items: [AppTabItem(t('صورة', 'Image')), AppTabItem(t('فيديو', 'Video')), AppTabItem(t('نص ورابط', 'Text and link'))],
+              index: kinds.indexOf(mediaType).clamp(0, 2),
+              onChanged: (i) => set(() => mediaType = kinds[i]),
+            ),
+            AppSpace.gapSm,
+            AppField(controller: title, label: t('العنوان', 'Title')),
+            AppSpace.gapSm,
+            AppField(controller: body, label: t('وصف قصير', 'Short text'), maxLines: 2),
+            AppSpace.gapSm,
+            if (teacher)
+              ListenableBuilder(
+                listenable: Listenable.merge([title, body]),
+                builder: (context, _) => _AdPreview(title: title.text, body: body.text),
+              ),
             if (mediaType == 'image')
-              AppButton.secondary(
-                onPressed: () async {
+              T2bDropZone(
+                onTap: () async {
                   final r = await orgPickAndUpload('/api/v1/ads/media', extensions: const ['png', 'jpg', 'jpeg', 'webp'],
                       context: ctx, cropShape: CropShape.wide, allowTransparent: false); // the server stores a JPEG
                   if (r != null) set(() => media.text = '${r['url']}');
                 },
-                icon: media.text.isEmpty ? Icons.add_photo_alternate_rounded : Icons.check_circle_rounded,
+                icon: media.text.isEmpty ? Icons.image_outlined : Icons.check_circle_rounded,
                 label: media.text.isEmpty ? t('رفع صورة الإعلان', 'Upload the ad image') : t('تغيير الصورة', 'Change image'),
+                line: t('JPG أو PNG', 'JPG or PNG'),
               ),
             if (mediaType == 'video') ...[
               // a link (YouTube / Vimeo / file URL) OR a video from this device (mp4 / webm / mov, up to 60 MB)
@@ -463,16 +494,23 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
               ),
             ],
             AppSpace.gapXs,
-            ChoiceRow<String>(label: t('عند الضغط', 'On tap'),
-                options: {'none': t('لا شيء', 'Nothing'), 'url': t('رابط خارجي', 'External link'), 'course': t('كورس', 'Course'), 'page': t('صفحة في التطبيق', 'App page')},
-                value: targetType, onChanged: (v) => set(() {
-                  targetType = v;
-                  target.clear();
-                })),
+            AppFieldLabel(t('عند الضغط', 'On tap')),
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+              for (final e in {'course': t('يفتح دورة', 'Opens a course'), 'page': t('صفحة في التطبيق', 'App page'), 'url': t('رابط خارجي', 'External link'), 'none': t('لا شيء', 'Nothing')}.entries)
+                AppChoiceChip(
+                  label: e.value,
+                  selected: targetType == e.key,
+                  onTap: () => set(() {
+                    targetType = e.key;
+                    target.clear();
+                  }),
+                ),
+            ]),
+            AppSpace.gapSm,
             if (targetType == 'url') Field(controller: target, label: 'https://…', ltr: true),
             if (targetType == 'course')
               OrgPickField<String>(
-                label: t('الكورس', 'Course'),
+                label: t('الدورة', 'Course'),
                 icon: Icons.menu_book_rounded,
                 value: target.text.isEmpty ? null : target.text,
                 options: {for (final co in courses) '${co['id']}': '${co['title']}'},
@@ -494,8 +532,25 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
                       onTap: () => set(() => roles.contains(e.key) ? roles.remove(e.key) : roles.add(e.key))),
               ]),
             ] else
-              Text(t('يظهر لطلاب كورساتك فقط', 'Shown to the students of your courses only'), style: AppType.meta(ctx).copyWith(color: c.textMedium)),
+              Text(t('يظهر لطلاب دوراتك فقط', 'Shown to the students of your courses only'), style: AppType.meta(ctx).copyWith(color: c.textMedium)),
             AppSpace.gapSm,
+            if (teacher) ...[
+              AppFieldLabel('ads_dur'.tr),
+              _AdDuration(
+                days: days,
+                onChanged: (d) {
+                  set(() {
+                    days = d;
+                    start = DateTime.now();
+                    end = start!.add(Duration(days: d));
+                    quote = null;
+                    quoting = false;
+                  });
+                },
+              ),
+              AppSpace.gapSm,
+              _AdCost(cost: quote?['cost'], days: days, currency: quote?['currency']),
+            ] else
             Row(children: [
               Expanded(
                   child: AppButton.secondary(
@@ -509,19 +564,14 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
                       onPressed: () => pickDate(false),
                       label: end == null ? t('ينتهي', 'Ends') : shortDate(end!.toIso8601String()))),
             ]),
-            if (teacher && quote != null)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.sm),
-                child: AppStatusBadge(
-                    label: t('التكلفة: ${quote!['cost']} (${quote!['days']} يوم)', 'Cost: ${quote!['cost']} (${quote!['days']} days)'),
-                    icon: Icons.payments_rounded,
-                    tone: AppTone.warning),
-              ),
             if (!teacher) AppSwitchTile(title: t('مفعّل', 'Active'), value: active, onChanged: (v) => set(() => active = v)),
-            AppSpace.gapMd,
-            AppButton.primary(
+          ],
+          footer: Row(children: [
+              Expanded(
+                child: AppButton.primary(
               expand: true,
               busy: busy,
+              icon: teacher && edit == null ? Icons.send_outlined : null,
               label: teacher && edit == null ? t('إرسال للمراجعة', 'Send for review') : t('حفظ', 'Save'),
               onPressed: () async {
                 set(() => busy = true);
@@ -540,11 +590,136 @@ Future<bool> showAdEditor(BuildContext context, {required String base, Map<Strin
                   Navigator.pop(ctx);
                 }
               },
-            ),
-          ]),
+                ),
+              ),
+              AppSpace.gapSm,
+              AppButton.secondary(label: 'cancel'.tr, onPressed: () => Navigator.pop(ctx)),
+            ]),
         );
+        return teacher ? T2Scope(child: sheet) : sheet;
       }));
   return saved;
+}
+
+/// An ad without a picture in a list row: a gradient of the ad's own accent with its title (Tea2Money ads).
+class _AdThumb extends StatelessWidget {
+  const _AdThumb({required this.ad});
+
+  final Map<String, dynamic> ad;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final accents = AppAccent.values;
+    final fill = c.kit.accent(accents[asInt(ad['id']).abs() % accents.length]).color;
+    final ink = appInkOnFill(context, fill);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.chip),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [fill, Color.lerp(fill, c.kit.deep, .3)!]),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.xs),
+          child: Align(
+            alignment: AlignmentDirectional.bottomStart,
+            child: Text('${ad['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The live preview of a new ad (Tea2Money adnew): the title and the line on the brand field.
+class _AdPreview extends StatelessWidget {
+  const _AdPreview({required this.title, required this.body});
+
+  final String title, body;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final set = AppAreaScope.of(context);
+    final ink = c.onHero;
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [set.a, c.kit.deep]),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+          decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          child: Text('ads_preview'.tr, style: AppType.overline(context).copyWith(color: ink)),
+        ),
+        const SizedBox(height: AppSpace.xs),
+        Text(title.trim().isEmpty ? t('عنوان الإعلان', 'Ad title') : title,
+            maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: ink)),
+        if (body.trim().isNotEmpty)
+          Text(body, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+      ]),
+    );
+  }
+}
+
+/// How long the ad runs: a stepper in days (1 to 90).
+class _AdDuration extends StatelessWidget {
+  const _AdDuration({required this.days, required this.onChanged});
+
+  final int days;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: c.kit.line, width: AppBorder.strong),
+      ),
+      child: Row(children: [
+        AppIconButton(icon: Icons.remove_rounded, tooltip: 'ads_dur_less'.tr, onPressed: days > 1 ? () => onChanged(days - 1) : null),
+        Expanded(
+          child: Text('${appNumber(days)} ${countText(days, ar1: 'يوم', ar2: 'يومان', arFew: 'أيام', arMany: 'يومًا', en1: 'day', en: 'days')}',
+              textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+        ),
+        AppIconButton(glyph: 'addline', tooltip: 'ads_dur_more'.tr, onPressed: days < 90 ? () => onChanged(days + 1) : null),
+      ]),
+    );
+  }
+}
+
+/// The cost of the run, from the server's quote (null while it is on its way).
+class _AdCost extends StatelessWidget {
+  const _AdCost({required this.cost, required this.days, this.currency});
+
+  final Object? cost, currency;
+  final int days;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = context.colors.kit.primaryTone;
+    final n = cost is num ? cost as num : null;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('ads_cost'.tr, style: AppType.meta(context).copyWith(color: tone.ink)),
+            if (n != null && days > 0)
+              Text(trp('ads_cost_line', {'days': appNumber(days), 'price': supAdMoney(n / days, currency)}), style: AppType.meta(context)),
+          ]),
+        ),
+        Text(n == null ? '…' : supAdMoney(n, currency), style: AppType.figure(context).copyWith(color: tone.ink)),
+      ]),
+    );
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -692,6 +867,7 @@ class _AdminAdsViewState extends State<_AdminAdsView> {
       kicker: 'a2e_ads_kicker'.tr,
       headline: 'a2e_ads_head'.tr,
       line: 'a2e_ads_line'.tr,
+      ride: true,
       onRefresh: p.isLoading ? null : () => _refresh(p),
       updatedAt: _loadedAt,
       actions: [
@@ -704,7 +880,7 @@ class _AdminAdsViewState extends State<_AdminAdsView> {
         AppButton.primary(
           key: const ValueKey('sup_ads.new'),
           label: t('إعلان جديد', 'New ad'),
-          icon: Icons.add_rounded,
+          glyph: 'addline',
           onPressed: () => _edit(p),
         ),
       ],
@@ -717,8 +893,8 @@ class _AdminAdsViewState extends State<_AdminAdsView> {
                 label: 'a2e_ads_s_wait'.tr,
                 delta: waitingPaid > 0 ? 'a2e_ads_s_paid'.tr.replaceAll('{n}', appCompactNumber(waitingPaid)) : null,
               ),
-              AppHeroStat(value: appCompactNumber(views), label: 'a2e_ads_s_views'.tr),
-              AppHeroStat(value: supAdNum(income), label: 'a2e_ads_s_income'.tr),
+              AppHeroStat(value: appNumber(views), label: 'a2e_ads_s_views'.tr),
+              AppHeroStat(value: supAdMoney(income, p.rows.map((a) => a['currency']).nonNulls.firstOrNull), label: 'a2e_ads_s_income'.tr),
             ],
       tabs: [
         supTab('a2e_ads_t_all'.tr),
@@ -746,7 +922,7 @@ class _AdminAdsViewState extends State<_AdminAdsView> {
         }
         return ListView(padding: SupPage.bodyPadding(context), children: [
           LayoutBuilder(
-            builder: (context, box) => supGridOf(
+            builder: (context, box) => supGrid(
               box.maxWidth,
               [
                 for (final a in rows)
@@ -759,7 +935,7 @@ class _AdminAdsViewState extends State<_AdminAdsView> {
                     onDelete: () => _delete(p, a),
                   ),
               ],
-              min: AppWidth.chip * 1.45,
+              cell: AppWidth.chip * 1.5,
               max: 4,
             ),
           ),
@@ -812,6 +988,7 @@ class _AdminAdsViewState extends State<_AdminAdsView> {
 
         return SingleChildScrollView(
           child: SupAdSettingsView(
+            currency: s['currency'] as String?,
             enabled: enabled,
             approval: approval,
             price: price,
@@ -862,6 +1039,7 @@ class _TeacherAdsPageState extends State<TeacherAdsPage> {
   List<Map<String, dynamic>>? _items;
   Map<String, dynamic>? _settings;
   String? _blocked;
+  int _filter = 0;
 
   @override
   void initState() {
@@ -903,8 +1081,38 @@ class _TeacherAdsPageState extends State<TeacherAdsPage> {
     final items = _items ?? const <Map<String, dynamic>>[];
     num sum(String k) => items.fold<num>(0, (s, a) => s + (a[k] is num ? a[k] as num : 0));
     final views = sum('impressions'), clicks = sum('clicks');
-    final active = items.where((a) => a['is_active'] != false && '${a['status']}' == 'approved').length;
+    bool live(Map<String, dynamic> a) => a['is_active'] != false && '${a['status']}' == 'approved';
+    final active = items.where(live).length;
     final ready = _blocked == null && _items != null;
+    bool shown(Map<String, dynamic> a) => switch (_filter) {
+          1 => live(a),
+          2 => '${a['status']}' == 'pending',
+          3 => '${a['status']}' == 'rejected',
+          _ => true,
+        };
+    final rows = items.where(shown).toList();
+    int count(int f) => items.where((a) => switch (f) {
+          1 => live(a),
+          2 => '${a['status']}' == 'pending',
+          3 => '${a['status']}' == 'rejected',
+          _ => true,
+        }).length;
+
+    final newAd = ready && items.isNotEmpty
+        ? AppButton.hot(key: const ValueKey('teacher_ads.new'), label: t('إعلان جديد', 'New ad'), glyph: 'addline', onPressed: _create)
+        : null;
+    // the states sit beside "All ads" on a wide page (Tea2Money ads)
+    final wide = context.isDesktop;
+    final chips = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+      for (final (i, label) in [(0, 'a2e_ads_t_all'.tr), (1, 'a2e_ads_t_live'.tr), (2, 'a2e_ads_t_wait'.tr), (3, 'a2e_ads_t_rejected'.tr)])
+        AppChip(
+          key: ValueKey('teacher_ads.filter.$i'),
+          label: label,
+          count: count(i),
+          selected: _filter == i,
+          onTap: () => setState(() => _filter = i),
+        ),
+    ]);
 
     final List<Widget> body;
     if (_blocked != null) {
@@ -927,14 +1135,18 @@ class _TeacherAdsPageState extends State<TeacherAdsPage> {
           )
         else
           AppCard(
-            title: t('كل الإعلانات', 'All ads'),
-            child: T2TileGrid(maxColumns: 3, minTile: 300, children: [
-              for (var i = 0; i < items.length; i++)
+            title: 'ads_t_list'.tr,
+            action: wide ? chips : null,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (!wide) ...[chips, const SizedBox(height: AppSpace.sm)],
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0) const SizedBox(height: AppSpace.sm),
                 AppReveal(
                   index: i,
                   group: 'teacher-ads',
-                  child: _TeacherAdTile(ad: items[i], onEdit: () => _edit(items[i]), onDelete: () => _delete(items[i])),
+                  child: _TeacherAdTile(ad: rows[i], onEdit: () => _edit(rows[i]), onDelete: () => _delete(rows[i])),
                 ),
+              ],
             ]),
           ),
       ];
@@ -944,16 +1156,17 @@ class _TeacherAdsPageState extends State<TeacherAdsPage> {
       title: t('إعلاناتي', 'My ads'),
       onRefresh: _load,
       hero: AppHero(
+        kicker: t('إعلاناتي', 'My ads'),
         title: t('أعلن عن دوراتك لطلابك', 'Promote your courses to your students'),
-        actions: [
-          if (ready && items.isNotEmpty) AppButton.hot(label: t('إعلان جديد', 'New ad'), icon: Icons.add_rounded, onPressed: _create),
-        ],
+        subtitle: 'ads_hero_sub'.tr,
+        headAction: wide ? newAd : null,
+        actions: [if (!wide) ?newAd],
         stats: ready && items.isNotEmpty
             ? [
-                AppHeroStat(value: '$active', label: t('نشطة الحين', 'Running now')),
-                AppHeroStat(value: '$views', label: t('مشاهدة', 'Views')),
-                AppHeroStat(value: '$clicks', label: t('نقرة', 'Clicks')),
-                AppHeroStat(value: views > 0 ? '${(clicks / views * 100).toStringAsFixed(1)}%' : '—', label: t('نسبة النقر', 'Click rate')),
+                AppHeroStat(value: appNumber(active), label: t('نشطة الآن', 'Running now')),
+                AppHeroStat(value: appNumber(views), label: t('مشاهدة', 'Views')),
+                AppHeroStat(value: appNumber(clicks), label: t('نقرة', 'Clicks')),
+                AppHeroStat(value: views > 0 ? appPercent(clicks / views * 100, decimals: 1) : '—', label: t('نسبة النقر', 'Click rate')),
               ]
             : const [],
       ),
@@ -971,6 +1184,7 @@ class _AdTerms extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = context.colors.kit.primaryTone;
+    final price = settings['price_per_day'];
     return Container(
       padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
@@ -979,8 +1193,8 @@ class _AdTerms extends StatelessWidget {
         const SizedBox(width: AppSpace.xs),
         Expanded(
           child: Text(
-              t('السعر ${settings['price_per_day']} لليوم${settings['requires_approval'] == true ? '، ويراجع فريق المنصة كل إعلان' : ''}',
-                  'Price ${settings['price_per_day']} per day${settings['requires_approval'] == true ? ', every ad is reviewed' : ''}'),
+              t('السعر ${price is num ? supAdMoney(price, settings['currency']) : price} لليوم${settings['requires_approval'] == true ? '، ويراجع فريق المنصة كل إعلان' : ''}',
+                  'Price ${price is num ? supAdMoney(price, settings['currency']) : price} per day${settings['requires_approval'] == true ? ', every ad is reviewed' : ''}'),
               style: AppType.label(context).copyWith(color: tone.ink)),
         ),
       ]),
@@ -988,7 +1202,8 @@ class _AdTerms extends StatelessWidget {
   }
 }
 
-/// One of the teacher's ads: the banner, its status and kind, the title, the figures, edit and delete.
+/// One of the teacher's ads as a row: the banner on the start side, the status and kind chips, the title and its
+/// line, the figures, then edit and delete. On a phone the figures and the buttons drop under the text.
 class _TeacherAdTile extends StatelessWidget {
   const _TeacherAdTile({required this.ad, required this.onEdit, required this.onDelete});
 
@@ -1002,13 +1217,55 @@ class _TeacherAdTile extends StatelessWidget {
     final cost = ad['cost'];
     final kind = switch ('${ad['media_type']}') {
       'video' => t('فيديو', 'Video'),
-      'link' => t('رابط', 'Link'),
+      'link' => t('نص ورابط', 'Text and link'),
       _ => t('صورة', 'Image'),
     };
-    Widget figure(String value, String label) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(value, style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark, fontFeatures: const [FontFeature.tabularFigures()])),
+    final ctr = ad['ctr'];
+    final noData = st == 'pending' || st == 'rejected';
+    Widget figure(String value, String label) => Column(crossAxisAlignment: CrossAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+          Text(noData ? '—' : value,
+              style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark, fontFeatures: const [FontFeature.tabularFigures()])),
           Text(label, style: AppType.meta(context)),
         ]);
+    final figures = Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xs, children: [
+      figure(appNumber(asInt(ad['impressions'])), t('مشاهدة', 'Views')),
+      figure(appNumber(asInt(ad['clicks'])), t('نقرة', 'Clicks')),
+      figure(ctr is num ? appPercent(ctr, decimals: 1) : '—', t('نسبة النقر', 'Click rate')),
+    ]);
+    final actions = Row(mainAxisSize: MainAxisSize.min, children: [
+      AppIconButton(glyph: 'edit', tooltip: t('تعديل', 'Edit'), onPressed: onEdit),
+      AppIconButton(glyph: 'trash', danger: true, tooltip: t('حذف', 'Delete'), onPressed: onDelete),
+    ]);
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+        AppStatusBadge(label: _adStatusLabel(st), tone: _adTone(st), dense: true),
+        if (ad['is_active'] == false && st != 'rejected') AppStatusBadge(label: t('متوقف', 'Off'), tone: AppTone.neutral, dense: true),
+        AppStatusBadge(label: kind, tone: AppTone.neutral, dense: true),
+        if (cost is num && cost > 0)
+          AppStatusBadge(
+              label: supAdMoney(cost, ad['currency']),
+              icon: ad['paid'] == true ? Icons.check_circle_rounded : Icons.payments_rounded,
+              tone: ad['paid'] == true ? AppTone.success : AppTone.warning,
+              dense: true),
+      ]),
+      const SizedBox(height: AppSpace.xs),
+      Text('${ad['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
+      if ('${ad['body'] ?? ''}'.isNotEmpty) Text('${ad['body']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+      if (st == 'rejected' && '${ad['review_note'] ?? ''}'.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.xxs),
+          child: Text('${'ads_reject_reason'.tr} ${ad['review_note']}', style: AppType.meta(context).copyWith(color: c.danger)),
+        ),
+    ]);
+    Widget face(double width, double height) => InkWell(
+      onTap: onEdit,
+      borderRadius: BorderRadius.circular(AppRadius.chip),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: '${ad['media_url'] ?? ''}'.isNotEmpty && ad['media_type'] == 'image' ? AdCard(ad: ad, compact: true) : _AdThumb(ad: ad),
+      ),
+    );
     return Container(
       padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(
@@ -1016,41 +1273,26 @@ class _TeacherAdTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.tile),
         border: Border.all(color: c.kit.line, width: AppBorder.strong),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        InkWell(
-          onTap: onEdit,
-          borderRadius: BorderRadius.circular(AppRadius.tile),
-          child: AspectRatio(aspectRatio: 16 / 5, child: AdCard(ad: ad, compact: true)),
-        ),
-        const SizedBox(height: AppSpace.sm),
-        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
-          AppStatusBadge(label: _adStatusLabel(st), tone: _adTone(st), dense: true),
-          if (ad['is_active'] == false && st != 'rejected') AppStatusBadge(label: t('متوقف', 'Off'), tone: AppTone.neutral, dense: true),
-          AppStatusBadge(label: kind, tone: AppTone.neutral, dense: true),
-          if (cost is num && cost > 0)
-            AppStatusBadge(
-                label: '$cost',
-                icon: ad['paid'] == true ? Icons.check_circle_rounded : Icons.payments_rounded,
-                tone: ad['paid'] == true ? AppTone.success : AppTone.warning,
-                dense: true),
-        ]),
-        const SizedBox(height: AppSpace.xs),
-        Text('${ad['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
-        if ('${ad['body'] ?? ''}'.isNotEmpty)
-          Text('${ad['body']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-        const SizedBox(height: AppSpace.sm),
-        Row(children: [
-          Expanded(
-            child: Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xs, children: [
-              figure('${ad['impressions'] ?? 0}', t('مشاهدة', 'Views')),
-              figure('${ad['clicks'] ?? 0}', t('نقرة', 'Clicks')),
-              figure('${ad['ctr'] ?? 0}%', t('نسبة النقر', 'Click rate')),
-            ]),
-          ),
-          AppIconButton(icon: Icons.edit_outlined, tooltip: t('تعديل', 'Edit'), onPressed: onEdit),
-          AppIconButton(icon: Icons.delete_outline_rounded, tooltip: t('حذف', 'Delete'), onPressed: onDelete),
-        ]),
-      ]),
+      child: LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < 560) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            face(double.infinity, AppWidth.chip * .6),
+            const SizedBox(height: AppSpace.sm),
+            text,
+            const SizedBox(height: AppSpace.sm),
+            Row(children: [Expanded(child: figures), actions]),
+          ]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          face(AppWidth.chip * .8, AppWidth.chip * .5),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(child: text),
+          const SizedBox(width: AppSpace.md),
+          figures,
+          const SizedBox(width: AppSpace.md),
+          actions,
+        ]);
+      }),
     );
   }
 }

@@ -53,6 +53,21 @@ void main() {
         ]));
   });
 
+  testWidgets('conversation tiles: every peer role tag, selected row, own-gradient bubble', (t) async {
+    ChatConversation withRole(String role) => ChatConversation(
+          id: 5,
+          kind: 'direct',
+          peer: ChatPerson(id: 9, name: longName, role: role),
+          last: ChatLastMessage(id: 9, kind: 'text', body: 'ok', senderId: 9, createdAt: now),
+          lastAt: now,
+          unread: 150,
+        );
+    await expectNoLayoutErrors(t, () => Column(children: [
+          for (final r in ['teacher', 'parent', 'admin', 'student']) ChatConversationTile(conversation: withRole(r), myId: 1, selected: r == 'parent', now: now),
+          ChatBubble(message: m(1, 'short'), mine: true, tick: ChatTick.read),
+        ]));
+  });
+
   testWidgets('bubbles', (t) async {
     await expectNoLayoutErrors(t, () => ListView(padding: const EdgeInsets.all(8), children: [
           ChatBubble(message: m(1, 'short'), mine: false, showSender: true),

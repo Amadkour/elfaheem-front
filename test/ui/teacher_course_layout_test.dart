@@ -2,6 +2,7 @@
 // 320×640 and 1400×900, ar / en, textScaler 1.3.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_teacher_sessions.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/add_item_dialog.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
@@ -100,8 +101,7 @@ void main() {
       () => SingleChildScrollView(
         child: Column(
           children: [
-            TeacherSessionsHeader(count: 148, onAdd: () {}),
-            TeacherSessionsHeader(count: 0, onAdd: () {}),
+            CtSessionsCard(count: 148, lectures: 120, sections: 28, onFilter: (_) {}, onAdd: () {}, reorder: true, child: const SizedBox(height: 40)),
             Padding(
               padding: const EdgeInsets.all(kCourseGutter),
               child: TeacherSessionsEmpty(onAdd: () {}),

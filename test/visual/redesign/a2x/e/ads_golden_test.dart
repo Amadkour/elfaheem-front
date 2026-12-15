@@ -75,6 +75,7 @@ void main() {
         'ads_settings',
         () => _sheet(
           SupAdSettingsView(
+            currency: 'EGP',
             enabled: true,
             approval: true,
             price: TextEditingController(text: '15'),
@@ -103,13 +104,13 @@ void main() {
         'ads_send',
         () => _sheet(SupConfirmView(
           icon: Icons.send_rounded,
-          title: 'ترسل الرسالة لـ 15840 شخص الحين؟',
+          title: 'ترسل الرسالة إلى 15840 شخصًا الآن؟',
           message: '«الفصل الثاني يبدأ الأحد»، نافذة مع زر',
           consequences: const [
-            SupConseq('النافذة تطلع مرة وحدة، أول ما يفتح كل شخص التطبيق', tone: AppTone.info),
-            SupConseq('الإرسال يشتغل في الخلفية، والجمهور الكبير ياخذ كم دقيقة', tone: AppTone.info),
+            SupConseq('تظهر النافذة مرة واحدة، عند أول فتح للتطبيق', tone: AppTone.info),
+            SupConseq('يعمل الإرسال في الخلفية، والجمهور الكبير يستغرق بضع دقائق', tone: AppTone.info),
           ],
-          confirmLabel: 'إرسال لـ 15840',
+          confirmLabel: 'إرسال إلى 15840',
           onConfirm: () {},
           onCancel: () {},
         )),

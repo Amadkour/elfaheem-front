@@ -186,7 +186,7 @@ class StudentLinkCodeView extends StatelessWidget {
             AppButton.primary(
               key: const ValueKey('link.share'),
               label: 'sd_link_send'.tr,
-              icon: Icons.share_outlined,
+              glyph: 'share',
               onPressed: onShare,
             ),
             AppButton.secondary(
@@ -195,7 +195,7 @@ class StudentLinkCodeView extends StatelessWidget {
               busy: busy,
               onPressed: busy ? null : onGenerate,
             ),
-            AppButton.ghost(key: const ValueKey('link.copy'), label: 'pl_copy'.tr, icon: Icons.copy_rounded, onPressed: onCopy),
+            AppButton.ghost(key: const ValueKey('link.copy'), label: 'pl_copy'.tr, glyph: 'copy', onPressed: onCopy),
           ]),
         ] else ...[
           AppEmpty(
@@ -260,7 +260,7 @@ class _Initial extends StatelessWidget {
         height: AppDashSize.glyph,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: tone.color, shape: BoxShape.circle),
-        child: Text(n.isEmpty ? '؟' : n.characters.first, style: AppType.section(context).copyWith(color: context.colors.onHero)),
+        child: Text(n.isEmpty ? '؟' : n.withoutTitle.characters.first, style: AppType.section(context).copyWith(color: context.colors.onHero)),
       ),
     );
   }

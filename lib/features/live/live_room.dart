@@ -36,6 +36,9 @@ import 'package:flutter_education_app/features/sessions/teacher/model/live_respo
 import 'package:flutter_education_app/features/live/live_config.dart';
 import 'package:flutter_education_app/features/live/live_room_words.dart' show liveT;
 import 'package:flutter_education_app/features/live/live_time_limit.dart' show parseLiveFreeMinutes, parseLiveTimeLimit, parseNaiveUtc;
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
 
 /// Kill-switch keys of the feature (ParentComponent / AppConfig.disableList).
 const String kLiveLobbyFeatureKey = 'live.lobby';
@@ -126,7 +129,13 @@ class LiveLink {
     this.createdAt,
     this.direct = false,
     this.seriesId,
+    this.uses,
+    this.lastUsedAt,
   });
+
+  /// How many times guests came in through it, and the last time; null when the server does not count.
+  final int? uses;
+  final DateTime? lastUsedAt;
 
   /// The link of a repeating meeting (`series_id`, D-1720): the same URL for every date.
   final int? seriesId;
@@ -150,7 +159,19 @@ class LiveLink {
         createdAt: DateTime.tryParse('${j['created_at'] ?? ''}'),
         direct: j['direct'] == true,
         seriesId: (j['series_id'] as num?)?.toInt(),
+        uses: (j['uses'] as num?)?.toInt(),
+        lastUsedAt: parseUtc(j['last_used_at']?.toString()),
       );
+}
+
+/// "Used 8 times, last on 3 December" under a link; null when the server does not count.
+String? liveLinkUsesText(int? uses, DateTime? last) {
+  if (uses == null) return null;
+  if (uses <= 0) return t('لم يُستخدم بعد', 'Not used yet');
+  final n = countText(uses,
+      ar1: 'استُخدم مرة واحدة', ar2: 'استُخدم مرتين', arFew: 'استُخدم {n} مرات', arMany: 'استُخدم {n} مرة', en1: 'Used once', en: 'Used {n} times');
+  if (last == null) return n;
+  return t('$n، آخرها ${AppTime.date(last)}', '$n, last on ${AppTime.date(last)}');
 }
 
 class LivePolicy {
@@ -206,6 +227,7 @@ class LobbyRequest {
     this.userId,
     this.imageUrl,
     this.requestedAt,
+    this.lateMinutes,
   });
 
   /// `request_id` as the server sends it (kept as text: it goes straight back into the admit / reject path).
@@ -216,6 +238,9 @@ class LobbyRequest {
   final String? imageUrl;
   final DateTime? requestedAt;
 
+  /// `late_minutes`: how long after the class started the student asked (null: on time, or the server does not say).
+  final int? lateMinutes;
+
   factory LobbyRequest.fromJson(Map<String, dynamic> j) {
     final img = '${j['image_url'] ?? ''}'.trim();
     return LobbyRequest(
@@ -225,6 +250,7 @@ class LobbyRequest {
       userId: int.tryParse('${j['user_id'] ?? ''}'),
       imageUrl: img.isEmpty ? null : img,
       requestedAt: DateTime.tryParse('${j['requested_at'] ?? j['created_at'] ?? ''}'),
+      lateMinutes: (j['late_minutes'] as num?)?.toInt(),
     );
   }
 

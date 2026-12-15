@@ -9,7 +9,12 @@
 //                     is owned or buying is off, the page with its checkout otherwise
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/core/notify_me.dart';
+import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -25,6 +30,7 @@ import 'package:flutter_education_app/features/store/store_checkout.dart';
 import 'package:flutter_education_app/features/store/store_library.dart';
 import 'package:flutter_education_app/features/store/store_models.dart';
 import 'package:flutter_education_app/features/store/store_widgets.dart';
+import 'package:flutter_education_app/features/home/student/library_saves.dart' show LibrarySaveButton;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -72,6 +78,7 @@ class StoreItemPage extends StatefulWidget {
 class _StoreItemPageState extends State<StoreItemPage> {
   late final StoreApi _api = widget.api ?? StoreApi();
   StoreItem? _item;
+  List<StoreItem> _more = const [];
   bool _loading = true;
   String? _error;
   bool _offline = false;
@@ -108,6 +115,7 @@ class _StoreItemPageState extends State<StoreItemPage> {
         _item = it;
         _loading = false;
       });
+      unawaited(_loadMore(it));
       if (widget.openCheckout && !_resumed) {
         _resumed = true;
         if (storeResumeAction(owned: it.owned, disabled: AppConfig.disableList) == StoreResumeAction.checkout) {
@@ -125,6 +133,19 @@ class _StoreItemPageState extends State<StoreItemPage> {
       });
     }
   }
+
+  /// "More from the store": the same subject first; nothing is drawn when it fails or is empty.
+  Future<void> _loadMore(StoreItem it) async {
+    try {
+      final r = await _api.items(StoreQuery(subjectId: it.subjectId), limit: 8);
+      if (mounted) setState(() => _more = [for (final x in r.items) if (x.id != it.id) x].take(4).toList());
+    } catch (_) {}
+  }
+
+  void _openOther(StoreItem it) => Navigator.of(context).push(MaterialPageRoute<void>(
+        settings: RouteSettings(name: '/store/item/${it.id}'),
+        builder: (_) => StoreItemPage(itemId: it.id, api: _api),
+      ));
 
   Future<void> _buy() async {
     final it = _item;
@@ -183,8 +204,11 @@ class _StoreItemPageState extends State<StoreItemPage> {
                     : AppErrorState(message: _error, onRetry: _load))
             : StoreItemView(
                 item: it,
+                more: _more,
+                onOpenMore: _openOther,
                 inCart: StoreCart.instance.contains(it.id),
                 buyOff: storeBuyOff(),
+                notify: NotifyMeButton(kind: NotifyMeKind.storeBuying, label: 'w3_notify_store'.tr, expand: true),
                 onBuy: _onBuy,
                 onToggleCart: _toggleCart,
                 onPreview: it.previewUrl == null || it.previewIsImage ? null : _preview,
@@ -202,12 +226,22 @@ class StoreItemView extends StatelessWidget {
   const StoreItemView({
     super.key,
     required this.item,
+    this.more = const [],
+    this.onOpenMore,
     this.inCart = false,
     this.buyOff = false,
+    this.notify,
     this.onBuy,
     this.onToggleCart,
     this.onPreview,
   });
+
+  /// "Tell me when buying is open", under the "buying is off" line (core/notify_me.dart).
+  final Widget? notify;
+
+  /// Other items beside it (the same subject first).
+  final List<StoreItem> more;
+  final ValueChanged<StoreItem>? onOpenMore;
 
   final StoreItem item;
   final bool inCart, buyOff;
@@ -234,15 +268,13 @@ class StoreItemView extends StatelessWidget {
         if (!price.isFree) Text(t('شامل الضريبة', 'Including VAT'), style: AppType.meta(context)),
         Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: AppSpace.xs, children: [
           Text(appDigits(price.isFree ? 'sd_no_fee'.tr : storeShortMoney(price.gross, price.currency)),
-              style: AppType.figureLarge(context).copyWith(color: c.textDark, fontWeight: FontWeight.w800)),
+              style: AppType.display(context).copyWith(color: c.textDark, fontWeight: FontWeight.w800)),
           if (item.pointsPrice != null && !price.isFree)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpace.xxs),
               child: Text(appDigits('sd_or_points'.tr.replaceAll('{n}', '${item.pointsPrice}')), style: AppType.meta(context)),
             ),
         ]),
-        if (!price.isFree && price.vatPercent > 0)
-          Text(appDigits('${t('ضريبة القيمة المضافة', 'VAT')} (${price.vatPercentText})'), style: AppType.meta(context)),
       ]),
     );
     final buyCard = AppCard(
@@ -251,25 +283,32 @@ class StoreItemView extends StatelessWidget {
         const SizedBox(height: AppSpace.md),
         _actions(context),
         if (item.previewUrl != null && !item.previewIsImage)
-          AppButton.ghost(
+          // a plain link under the buttons (Stu2Store: "افتح المعاينة، ١٢ صفحة")
+          InkWell(
             key: const ValueKey('store.item.preview'),
-            label: t('افتح المعاينة', 'Open the preview'),
-            icon: Icons.visibility_outlined,
-            expand: true,
-            onPressed: onPreview,
+            onTap: onPreview,
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppTouch.min),
+              child: Center(
+                child: Text(
+                    appDigits([t('افتح المعاينة', 'Open the preview'), if ((item.previewPages ?? 0) > 0) storePagesText(item.previewPages!)].join(t('، ', ', '))),
+                    style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+              ),
+            ),
           ),
       ]),
     );
     final perks = AppCard(
-      variant: AppCardVariant.flat,
-      child: AppRules(items: [
-        (icon: Icons.download_rounded, text: 'sd_store_offline'.tr),
+      child: StuRules(tone: sun, items: [
+        (icon: Icons.download_outlined, text: 'sd_store_offline'.tr),
         (icon: Icons.sync_rounded, text: 'sd_store_updates'.tr),
         (icon: Icons.lock_outline_rounded, text: 'sd_store_yours'.tr),
       ]),
     );
     final facts = [
       if (item.pages != null && item.pages! > 0) (appDigits('${item.pages}'), t('صفحة', 'pages')),
+      if (item.contents.isNotEmpty) (appDigits('${item.contents.length}'), t('أجزاء', 'parts')),
       if (item.fileSize > 0) (storeSizeText(item.fileSize), t('حجم الملف', 'file size')),
     ];
     final about = item.description.trim().isEmpty && facts.isEmpty
@@ -283,7 +322,7 @@ class StoreItemView extends StatelessWidget {
               ),
               if (item.description.trim().isNotEmpty) ...[
                 const SizedBox(height: AppSpace.sm),
-                Text(item.description, style: AppType.body(context).copyWith(color: c.textMedium, height: 1.8)),
+                StoreAbout(item.description),
               ],
               if (facts.isNotEmpty) ...[
                 const SizedBox(height: AppSpace.md),
@@ -295,6 +334,7 @@ class StoreItemView extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(AppRadius.tile),
+                          color: kit.well,
                           border: Border.all(color: kit.line, width: AppBorder.strong),
                         ),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -317,15 +357,69 @@ class StoreItemView extends StatelessWidget {
             ),
           )
         : null;
+    final contents = item.contents.isEmpty
+        ? null
+        : AppCard(
+            title: 'stu_st_contents'.tr,
+            action: onPreview == null ? null : Align(alignment: AlignmentDirectional.centerEnd, child: StuLink('stu_st_preview'.tr, onTap: onPreview)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, x) in item.contents.indexed) ...[
+                if (i > 0) const StuDashLine(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+                  child: Row(children: [
+                    Expanded(
+                        child: Text(appDigits('${i + 1}. ${x.title}'), style: AppType.label(context).copyWith(color: c.textDark, fontSize: 14, fontWeight: FontWeight.w700))),
+                    if (x.inPreview) ...[
+                      const SizedBox(width: AppSpace.xs),
+                      AppStatusBadge(label: 'stu_st_in_preview'.tr, tone: AppTone.success, dense: true),
+                    ],
+                    if (x.page != null) ...[
+                      const SizedBox(width: AppSpace.sm),
+                      Text(appDigits('${t('ص', 'p.')} ${x.page}'), style: AppType.meta(context)),
+                    ],
+                  ]),
+                ),
+              ],
+            ]),
+          );
+    final others = more.isEmpty
+        ? null
+        : AppCard(
+            title: (item.ownerName.isEmpty ? 'stu_st_more' : 'stu_st_more_owner').tr,
+            child: LayoutBuilder(builder: (context, box) {
+              final cols = box.maxWidth >= 520 ? 4 : 2;
+              final w = (box.maxWidth - (cols - 1) * AppSpace.sm) / cols;
+              return Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
+                for (final x in more)
+                  SizedBox(
+                    width: w,
+                    child: StuFramed(
+                      key: ValueKey('store.more.${x.id}'),
+                      onTap: onOpenMore == null ? null : () => onOpenMore!(x),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                        AspectRatio(aspectRatio: 3 / 4, child: StoreBookCover(item: x)),
+                        const SizedBox(height: AppSpace.sm),
+                        Text(appDigits(x.price.isFree ? 'sd_no_fee'.tr : storeShortMoney(x.price.gross, x.price.currency)),
+                            semanticsLabel: '${x.title}, ${storeCardPrice(x)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.bodyStrong(context).copyWith(color: c.textDark, fontWeight: FontWeight.w800)),
+                      ]),
+                    ),
+                  ),
+              ]);
+            }),
+          );
     final body = LayoutBuilder(builder: (context, box) {
       List<Widget> gap(List<Widget?> xs) => [
             for (final (i, x) in xs.whereType<Widget>().indexed) ...[if (i > 0) const SizedBox(height: AppSpace.ml), x],
           ];
       if (box.maxWidth < _twoFrom) {
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: gap([buyCard, perks, about, preview]));
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: gap([buyCard, perks, about, contents, preview, others]));
       }
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: gap([about, preview]))),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: gap([about, contents, preview, others]))),
         const SizedBox(width: AppSpace.ml),
         SizedBox(
           width: AppWidth.control,
@@ -362,12 +456,18 @@ class StoreItemView extends StatelessWidget {
       );
     }
     if (buyOff) {
-      return AppBanner(
-        key: const ValueKey('store.item.off'),
-        icon: Icons.warning_amber_rounded,
-        text: 's7m_item_off'.tr,
-        color: c.warning,
-      );
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        AppBanner(
+          key: const ValueKey('store.item.off'),
+          icon: Icons.warning_amber_rounded,
+          text: 's7m_item_off'.tr,
+          color: c.warning,
+        ),
+        ?notify,
+        // "Add to my library" (home v2): keep the book on the bookcase until it can be bought
+        const SizedBox(height: AppSpace.sm),
+        LibrarySaveButton(kind: 'book', id: item.id, expand: true),
+      ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AppButton.hot(
@@ -387,6 +487,9 @@ class StoreItemView extends StatelessWidget {
         size: AppButtonSize.lg,
         onPressed: onToggleCart,
       ),
+      // "Add to my library" (home v2): the book stands on the home's bookcase, marked saved, until it is bought
+      const SizedBox(height: AppSpace.sm),
+      LibrarySaveButton(kind: 'book', id: item.id, expand: true),
     ]);
   }
 }
@@ -403,20 +506,32 @@ class StoreItemHero extends StatelessWidget {
     final c = context.colors;
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
     final sun = c.kit.accent(AppAccent.sun);
-    final meta = [
-      if (item.pages != null && item.pages! > 0) storePagesText(item.pages!),
-      if (item.fileSize > 0) storeSizeText(item.fileSize),
-    ].join((AppConfig.lang == 'ar' ? '، ' : ', '));
-    final coverW = wide ? AppDashSize.courseTile : AppDashSize.avatar * 1.15;
+    final comma = AppConfig.lang == 'ar' ? '، ' : ', ';
+    final meta = item.ownerName.isNotEmpty
+        ? item.ownerName
+        : [
+            if (item.pages != null && item.pages! > 0) storePagesText(item.pages!),
+            if (item.fileSize > 0) storeSizeText(item.fileSize),
+          ].join(comma);
+    final place = [if (item.subjectName.isNotEmpty) item.subjectName, if (item.gradeName.isNotEmpty) item.gradeName].join(comma);
+    Widget glass(String text, {IconData? icon}) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+          decoration: BoxDecoration(color: c.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+        );
+    final coverW = wide ? AppDashSize.courseTile : AppDashSize.avatar * 1.1;
     final side = wide ? AppSpace.lg : AppSpace.md;
     final overlap = AppHeroOverlap.defaultOverlap(context);
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
-        decoration: BoxDecoration(color: sun.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
-        child: Text(storeKindLabel(item.kind),
-            maxLines: 1, style: AppType.label(context).copyWith(color: sun.ink, fontWeight: FontWeight.w700)),
-      ),
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+          decoration: BoxDecoration(color: sun.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+          child: Text(storeKindLabel(item.kind),
+              maxLines: 1, style: AppType.label(context).copyWith(color: sun.ink, fontWeight: FontWeight.w700)),
+        ),
+        if (place.isNotEmpty) glass(place),
+      ]),
       const SizedBox(height: AppSpace.xs),
       Semantics(
         header: true,
@@ -428,6 +543,10 @@ class StoreItemHero extends StatelessWidget {
       if (meta.isNotEmpty) ...[
         const SizedBox(height: AppSpace.xs),
         Text(appDigits(meta), style: AppType.body(context).copyWith(color: c.onHero.withValues(alpha: .85))),
+      ],
+      if (wide && item.updatedAt != null) ...[
+        const SizedBox(height: AppSpace.sm),
+        glass(appDigits('stu_st_updated'.tr.replaceAll('{when}', AppTime.date(item.updatedAt!, pattern: 'MMMM y')))),
       ],
     ]);
     return AppCarvedHead(
@@ -457,5 +576,39 @@ class StoreItemHero extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The description: four lines, then "More".
+class StoreAbout extends StatefulWidget {
+  const StoreAbout(this.text, {super.key});
+  final String text;
+
+  @override
+  State<StoreAbout> createState() => _StoreAboutState();
+}
+
+class _StoreAboutState extends State<StoreAbout> {
+  bool _open = false;
+  static const int _lines = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppType.body(context).copyWith(color: context.colors.textMedium, height: 1.8);
+    return LayoutBuilder(builder: (context, box) {
+      final p = TextPainter(
+          text: TextSpan(text: widget.text, style: style),
+          maxLines: _lines,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context))
+        ..layout(maxWidth: box.maxWidth);
+      final long = p.didExceedMaxLines;
+      p.dispose();
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(widget.text, maxLines: _open ? null : _lines, overflow: _open ? null : TextOverflow.ellipsis, style: style),
+        if (long)
+          StuLink((_open ? 'stu_st_less' : 'stu_st_all').tr, ink: context.colors.textDark, onTap: () => setState(() => _open = !_open)),
+      ]);
+    });
   }
 }

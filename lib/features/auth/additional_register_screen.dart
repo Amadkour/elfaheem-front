@@ -4,11 +4,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 library;
 
+import 'package:flutter_education_app/features/profile/components/photo_source_sheet.dart';
 import '../../design/app_tokens.dart';
-import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'package:flutter_education_app/design/app_number_field.dart';
 import 'package:flutter_education_app/design/app_back_button.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -698,94 +697,12 @@ class _UploadButton extends StatelessWidget {
     );
   }
 
-  void _showPicker(BuildContext context) {
-    final c = context.colors;
-    showAppSideSheet(
-      context,
-      withCloseBar: true,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Gallery/camera don't make sense as separate concepts on
-              // web — the browser file picker (below) already covers it.
-              if (!kIsWeb)
-                ListTile(
-                  leading: _iconBubble(
-                    Icons.photo_library_outlined,
-                    c.primary,
-                    c.primaryTint,
-                  ),
-                  title: Text(
-                    'pick_from_gallery'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontWeight: FontWeight.w600,
-                      color: c.textDark,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    onPick(ImageSource.gallery);
-                  },
-                ),
-              if (!kIsWeb)
-                ListTile(
-                  leading: _iconBubble(
-                    Icons.camera_alt_outlined,
-                    c.accent,
-                    c.accentTint,
-                  ),
-                  title: Text(
-                    'take_photo'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontWeight: FontWeight.w600,
-                      color: c.textDark,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    onPick(ImageSource.camera);
-                  },
-                ),
-              ListTile(
-                leading: _iconBubble(
-                  Icons.folder_open_outlined,
-                  c.textLight,
-                  c.inputBg,
-                ),
-                title: Text(
-                  'browse_file_pdf_or_image'.tr,
-                  style: TextStyle(
-                    fontFamily: AppFonts.display,
-                    fontWeight: FontWeight.w600,
-                    color: c.textDark,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  onPickFile();
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _iconBubble(IconData icon, Color fg, Color bg) => Container(
-    width: 40,
-    height: 40,
-    decoration: BoxDecoration(
-      color: bg,
-      borderRadius: AppRadius.chipAll,
-    ),
-    child: Icon(icon, color: fg),
-  );
+  void _showPicker(BuildContext context) => showPhotoSourceSheet(
+        context,
+        onGallery: () => onPick(ImageSource.gallery),
+        onCamera: () => onPick(ImageSource.camera),
+        onFile: onPickFile,
+      );
 }
 
 // ── Already-uploaded custom doc row (from overview.customDocuments) ───────────
@@ -1005,56 +922,11 @@ class _CustomDocEntryRow extends StatelessWidget {
     );
   }
 
-  void _showPicker(BuildContext context, {required String email}) {
-    final c = context.colors;
-    showAppSideSheet(
-      context,
-      withCloseBar: true,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Gallery doesn't make sense as a separate concept on web —
-              // the browser file picker (below) already covers it.
-              if (!kIsWeb)
-                ListTile(
-                  leading: Icon(Icons.photo_library_outlined, color: c.primary),
-                  title: Text(
-                    'pick_from_gallery'.tr,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontWeight: FontWeight.w600,
-                      color: c.textDark,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    provider.pickAndUploadCustom(index, email: email);
-                  },
-                ),
-              ListTile(
-                leading: Icon(Icons.folder_open_outlined, color: c.textLight),
-                title: Text(
-                  'browse_file_pdf_or_image'.tr,
-                  style: TextStyle(
-                    fontFamily: AppFonts.display,
-                    fontWeight: FontWeight.w600,
-                    color: c.textDark,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  provider.pickAndUploadCustomFile(index, email: email);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  void _showPicker(BuildContext context, {required String email}) => showPhotoSourceSheet(
+        context,
+        onGallery: () => provider.pickAndUploadCustom(index, email: email),
+        onFile: () => provider.pickAndUploadCustomFile(index, email: email),
+      );
 }
 
 // ── + Add another document button ─────────────────────────────────────────────

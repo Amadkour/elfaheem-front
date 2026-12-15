@@ -1,0 +1,50 @@
+{
+  "sa_home_guest_sub": {
+    "en": "Browse at your own pace and watch the first lesson of any course.",
+    "ar": "تصفّح بحرّية، وشاهد الدرس الأول من أي دورة."
+  },
+  "sa_guest_promo_sub": {
+    "en": "Keep your progress, favourites and timetable.",
+    "ar": "لتحفظ تقدّمك ومفضّلتك وجدولك."
+  },
+  "sa_guest_courses": {
+    "en": "Courses for your grade",
+    "ar": "دورات لصفّك"
+  },
+  "sa_guest_all_courses": {
+    "en": "All courses",
+    "ar": "كل الدورات"
+  },
+  "sa_guest_chip_all": {
+    "en": "All",
+    "ar": "الكل"
+  },
+  "sa_guest_chip_online": {
+    "en": "Online",
+    "ar": "عن بُعد"
+  },
+  "sa_guest_chip_person": {
+    "en": "In person",
+    "ar": "حضوري"
+  },
+  "sa_guest_delivery_both": {
+    "en": "Online and in person",
+    "ar": "عن بُعد وحضوري"
+  },
+  "sa_guest_feature_tag": {
+    "en": "Featured course",
+    "ar": "دورة مميّزة"
+  },
+  "sa_guest_feature_cta": {
+    "en": "View course",
+    "ar": "عرض الدورة"
+  },
+  "sa_journey_stat_done": {
+    "en": "Steps finished",
+    "ar": "خطوات أنهيتَها"
+  },
+  "sa_journey_stat_pct": {
+    "en": "Of the path",
+    "ar": "من المسار"
+  }
+}

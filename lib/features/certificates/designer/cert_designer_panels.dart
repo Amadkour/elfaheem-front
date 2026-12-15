@@ -30,6 +30,7 @@ import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/studio/studio.dart';
 
 import 'package:flutter_education_app/features/certificates/designer/certificate_design_models.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 
 /// One property change of the selected element: `edit((f) => f.copyWith(size: 30), label: 'size')`.
 typedef CertFieldEdit = void Function(CertField Function(CertField f) change, {String label, bool coalesce});
@@ -973,7 +974,7 @@ class _CertFieldPropsState extends State<CertFieldProps> {
   static Widget? _counter(BuildContext context,
       {required int currentLength, required bool isFocused, required int? maxLength}) {
     if (maxLength == null || currentLength < maxLength * 0.8) return null;
-    return Text('$currentLength / $maxLength', style: AppType.meta(context));
+    return Text(appDigits('$currentLength / $maxLength'), style: AppType.meta(context));
   }
 
   Widget _captionField(TextEditingController ctl, FocusNode focus, String label, ValueChanged<String> onChanged) =>
@@ -1675,7 +1676,7 @@ class _CustomFieldDialogState extends State<_CustomFieldDialog> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return AlertDialog(
+    return AppAlertDialog(
       title: Text('certd_custom_field_title'.tr, style: AppType.section(context)),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1687,6 +1688,7 @@ class _CustomFieldDialogState extends State<_CustomFieldDialog> {
               controller: _key,
               autofocus: true,
               maxLength: 40,
+              buildCounter: appFieldCounter,
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9_{}]'))],
               style: appText(14, w: FontWeight.w600, c: c.textDark),
               decoration: InputDecoration(
@@ -1707,6 +1709,7 @@ class _CustomFieldDialogState extends State<_CustomFieldDialog> {
           TextField(
             controller: _sample,
             maxLength: 300,
+            buildCounter: appFieldCounter,
             style: appText(14, w: FontWeight.w500, c: c.textDark),
             decoration: InputDecoration(labelText: 'certd_custom_field_sample'.tr),
             onSubmitted: (_) => _submit(),

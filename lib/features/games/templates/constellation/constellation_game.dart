@@ -110,6 +110,9 @@ class ConstellationGame extends FlameGame with GuardedFlame {
   int _trailN = 0;
   Offset? _downAt;
 
+  /// The star the keyboard marks, or -1.
+  int _focus = -1;
+
   // ---- sparks (at most 24)
   static const int _maxSparks = 24;
   final List<double> _sx = List.filled(_maxSparks, 0), _sy = List.filled(_maxSparks, 0);
@@ -140,6 +143,7 @@ class ConstellationGame extends FlameGame with GuardedFlame {
     _bottom = bottom;
     _anchor = -1;
     _hintStar = -1;
+    _focus = -1;
     _finger = null;
     _revealT = -1;
     _threads.clear();
@@ -336,7 +340,63 @@ class ConstellationGame extends FlameGame with GuardedFlame {
 
   bool get _can => round != null && !revealing && (canPlay?.call() ?? true);
 
+  /// The star the keyboard marks (an open one), or null.
+  int? get focused => _focus >= 0 && _focus < _pos.length && !(round?.isLinked(_focus) ?? true) ? _focus : null;
+
+  /// An arrow: to the nearest open star on that side of the screen; with nothing marked, the first one of the page's
+  /// reading order ([rtl]: from the right), and for the second half of a pair the nearest star it may join.
+  void moveFocus(Offset dir, {bool rtl = false}) {
+    final r = round;
+    if (r == null || !_can || _pos.length != r.stars.length) return;
+    final open = [for (var i = 0; i < _pos.length; i++) if (!r.isLinked(i)) i];
+    if (open.isEmpty) return;
+    final cur = focused;
+    if (cur == null) {
+      final from = r.isPair ? -1 : r.tail;
+      if (from >= 0) {
+        _focus = _nearest(open, _pos[from]);
+        return;
+      }
+      _focus = open.reduce((a, b) {
+        final dy = _pos[a].dy - _pos[b].dy;
+        if (dy.abs() > _r * 2) return dy < 0 ? a : b;
+        return (_pos[a].dx < _pos[b].dx) == rtl ? b : a;
+      });
+      return;
+    }
+    var bestScore = double.infinity;
+    for (final i in open) {
+      final d = _pos[i] - _pos[cur];
+      final along = d.dx * dir.dx + d.dy * dir.dy;
+      if (i == cur || along <= 4) continue;
+      final score = along + (d.dx * dir.dy - d.dy * dir.dx).abs() * 2;
+      if (score < bestScore) {
+        bestScore = score;
+        _focus = i;
+      }
+    }
+  }
+
+  int _nearest(List<int> of, Offset p) => of.reduce((a, b) => (_pos[a] - p).distance <= (_pos[b] - p).distance ? a : b);
+
+  /// Enter / Space: reaches the marked star as a tap would; skips the drawing. False = nothing is marked.
+  bool chooseFocused() {
+    if (revealing) {
+      _skipReveal();
+      return true;
+    }
+    final i = focused, r = round;
+    if (i == null || r == null || !_can) return false;
+    _commit(i);
+    if (!r.isPair || _anchor < 0) return true;
+    final over = [for (var k = 0; k < _pos.length; k++) if (r.stars[k].side != r.stars[_anchor].side && !r.isLinked(k)) k];
+    if (over.isNotEmpty) _focus = _nearest(over, _pos[_anchor]);
+    return true;
+  }
+
   void pointerDown(Offset p) {
+    // a finger or the mouse took over
+    _focus = -1;
     if (revealing) {
       _skipReveal();
       return;
@@ -769,6 +829,15 @@ class ConstellationGame extends FlameGame with GuardedFlame {
       canvas.drawCircle(Offset.zero, 0.55, _stroke);
     }
     canvas.restore();
+    if (i == focused && !revealing) {
+      // the keyboard's mark: a still ring, light inside dark, clear of the star's own glow
+      for (final (k, col) in [night.star, night.ground].indexed) {
+        _stroke
+          ..color = col
+          ..strokeWidth = 3;
+        canvas.drawCircle(c, math.max(_r * 1.35, 22) + k * 3, _stroke);
+      }
+    }
     final sh = _shimmer[i];
     if (sh > 0) {
       final k = 1 - sh / 0.9;
@@ -796,10 +865,11 @@ class ConstellationGame extends FlameGame with GuardedFlame {
     canvas.scale(lab.scale);
     _plate.color = night.chip.withValues(alpha: (lit ? 0.84 : 0.9) * a);
     canvas.drawRRect(lab.chip, _plate);
-    if (lit) {
+    final marked = i == focused && !revealing;
+    if (lit || marked) {
       _stroke
-        ..color = night.gold.withValues(alpha: 0.5 * a)
-        ..strokeWidth = 1;
+        ..color = marked ? night.star : night.gold.withValues(alpha: 0.5 * a)
+        ..strokeWidth = marked ? 3 : 1;
       canvas.drawRRect(lab.chip, _stroke);
     }
     final tp = lit ? lab.lit : lab.plain;

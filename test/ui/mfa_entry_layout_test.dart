@@ -155,7 +155,7 @@ void main() {
       ), scale: 1));
       await t.tap(find.text('go'));
       await t.pumpAndSettle();
-      expect(find.textContaining('"Mona"'), findsOneWidget, reason: 'the question names the user');
+      expect(find.textContaining('Mona'), findsOneWidget, reason: 'the question names the user');
       await t.tap(yes ? find.text('Reset') : find.byKey(const ValueKey('sup_confirm.cancel')));
       await t.pumpAndSettle();
       await t.pumpWidget(const SizedBox());

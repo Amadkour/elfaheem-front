@@ -14,8 +14,8 @@
 //                                share · allow / revoke drawing · remove), the row in flight shows a spinner.
 //   showLiveParticipantControls  opens it (showAppSheet), confirms Remove (appConfirm), closes on success.
 //   LiveParticipantControlsButton the ⋮ of a participant row in the room's panel (48 px, labelled).
-//   LiveHostControlsBar          the participants panel's host strip on the dark room backdrop (LivePalette):
-//                                Mute all · End for everyone · the Lock room toggle with its state.
+//   LiveHostControlsBar          the footer of the participants' card (Tea1Live): Mute all · Lock / Open the room ·
+//                                End for everyone, three equal buttons.
 //   LiveHostControlsHeader       the bar wired to the controller (confirms End for everyone).
 //
 // Kill switches: everything but the lock under `live.teacher_controls`, the lock under `live.room_lock`
@@ -26,6 +26,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -36,7 +37,7 @@ import 'package:flutter_education_app/features/live/room/widgets/live_palette.da
 import 'package:flutter_education_app/features/live/live_controls_api.dart';
 import 'package:flutter_education_app/features/live/live_room.dart';
 import 'package:flutter_education_app/features/live/live_room_words.dart';
-import 'package:flutter_education_app/core/display/app_fonts.dart';
+import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
 
 /// Sends the annotation permission packet to one participant (the annotation layer owns its format).
 typedef LiveDrawingPermissionSender = Future<void> Function(String identity, bool allow);
@@ -485,9 +486,9 @@ class LiveParticipantControlsButton extends StatelessWidget {
 // Host bar (participants panel)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// The participants panel's host strip, drawn on the dark room backdrop (LivePalette, derived from the app theme).
-/// [locked] null = not known yet (the toggle shows unlocked and stays usable). [onLockChanged] null hides the lock
-/// row (no route on an older server); [onEndForAll] null hides End for everyone. [enabled] false disables all.
+/// The footer of the participants' card, drawn on the dark room backdrop (LivePalette, derived from the app theme).
+/// [locked] null = not known yet (the button offers the lock and stays usable). [onLockChanged] null hides the lock
+/// button (no route on an older server); [onEndForAll] null hides End for everyone. [enabled] false disables all.
 class LiveHostControlsBar extends StatelessWidget {
   const LiveHostControlsBar({
     super.key,
@@ -499,7 +500,15 @@ class LiveHostControlsBar extends StatelessWidget {
     this.lockBusy = false,
     this.endBusy = false,
     this.enabled = true,
+    this.muteAllLabel,
+    this.gated = true,
   });
+
+  /// "Mute all" by default.
+  final String? muteAllLabel;
+
+  /// Under the teacher controls' kill switch (false: the older "mute every guest").
+  final bool gated;
 
   final VoidCallback onMuteAll;
   final ValueChanged<bool>? onLockChanged;
@@ -514,155 +523,115 @@ class LiveHostControlsBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final anyBusy = muteAllBusy || lockBusy || endBusy;
     final isLocked = locked ?? false;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: LivePalette.hairline))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        ParentComponent(
-          featureKey: kLiveTeacherControlsFeatureKey,
-          child: Wrap(spacing: 8, runSpacing: 8, children: [
-            _LiveBarButton(
-              key: const ValueKey('live_controls.mute_all'),
-              icon: Icons.mic_off_rounded,
-              label: t('كتم الجميع', 'Mute all'),
-              color: LivePalette.warning,
-              busy: muteAllBusy,
-              onTap: enabled && !anyBusy ? onMuteAll : null,
-            ),
-            if (onEndForAll != null)
-              _LiveBarButton(
-                key: const ValueKey('live_controls.end_for_all'),
-                icon: Icons.call_end_rounded,
-                label: t('إنهاء للجميع', 'End for everyone'),
-                color: LivePalette.danger,
-                busy: endBusy,
-                onTap: enabled && !anyBusy ? onEndForAll : null,
-              ),
-          ]),
+    final off = AppConfig.disableList;
+    final mayControl = !gated || !off.contains(kLiveTeacherControlsFeatureKey);
+    final buttons = [
+      if (mayControl)
+        _LiveBarButton(
+          key: const ValueKey('live_controls.mute_all'),
+          icon: Icons.mic_off_outlined,
+          label: muteAllLabel ?? t('كتم الجميع', 'Mute all'),
+          busy: muteAllBusy,
+          onTap: enabled && !anyBusy ? onMuteAll : null,
         ),
-        if (onLockChanged != null)
-          ParentComponent(
-            featureKey: kLiveRoomLockFeatureKey,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: _LiveLockRow(
-                locked: isLocked,
-                busy: lockBusy,
-                onChanged: enabled && !(muteAllBusy || endBusy) && !lockBusy ? onLockChanged : null,
-              ),
-            ),
-          ),
+      if (onLockChanged != null && !off.contains(kLiveRoomLockFeatureKey))
+        _LiveBarButton(
+          key: const ValueKey('live_controls.lock'),
+          icon: isLocked ? Icons.lock_open_rounded : Icons.lock_outline_rounded,
+          label: isLocked ? t('فتح الغرفة', 'Open the room') : t('قفل الغرفة', 'Lock the room'),
+          toggled: isLocked,
+          busy: lockBusy,
+          onTap: enabled && !anyBusy ? () => onLockChanged!(!isLocked) : null,
+        ),
+      if (mayControl && onEndForAll != null)
+        _LiveBarButton(
+          key: const ValueKey('live_controls.end_for_all'),
+          icon: Icons.call_end_outlined,
+          label: t('إنهاء للجميع', 'End for everyone'),
+          danger: true,
+          busy: endBusy,
+          onTap: enabled && !anyBusy ? onEndForAll : null,
+        ),
+    ];
+    if (buttons.isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: LivePalette.hairline))),
+      child: Row(children: [
+        for (final (i, b) in buttons.indexed) ...[if (i > 0) const SizedBox(width: AppSpace.xs), Expanded(child: b)],
       ]),
     );
   }
 }
 
+/// The visible height of a footer button (Tea1Live); its target is 48.
+const double _kFooterButton = 38;
+
 class _LiveBarButton extends StatelessWidget {
-  const _LiveBarButton({super.key, required this.icon, required this.label, required this.color, required this.onTap, this.busy = false});
+  const _LiveBarButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+    this.toggled,
+    this.busy = false,
+  });
 
   final IconData icon;
   final String label;
-  final Color color;
   final VoidCallback? onTap;
+  final bool danger;
+  final bool? toggled;
   final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final on = onTap != null;
+    final red = LivePalette.danger;
+    final ink = danger ? Color.alphaBlend(LivePalette.ink(.45), red) : LivePalette.textHigh;
     return Semantics(
       button: true,
       enabled: on,
+      toggled: toggled,
       label: label,
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Opacity(
-            opacity: on || busy ? 1 : 0.5,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: color.withValues(alpha: 0.4)),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          height: AppTouch.min,
+          child: Center(
+            child: AppPressScale(
+              enabled: on,
+              scale: .97,
+              child: Opacity(
+                opacity: on || busy ? 1 : 0.5,
+                child: Container(
+                  height: _kFooterButton,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+                  decoration: BoxDecoration(
+                    color: danger ? red.withValues(alpha: .2) : LivePalette.ink(.08),
+                    borderRadius: BorderRadius.circular(AppSpace.sm),
+                    border: Border.all(color: danger ? red.withValues(alpha: .4) : LivePalette.ink(.14)),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (busy)
+                        SizedBox.square(
+                          dimension: AppIconSize.xs,
+                          child: CircularProgressIndicator(strokeWidth: AppBorder.focus, color: ink),
+                        )
+                      else
+                        Icon(icon, size: AppIconSize.sm, color: ink),
+                      const SizedBox(width: AppSpace.xxs),
+                      Text(label, maxLines: 1, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w700, color: ink)),
+                    ]),
+                  ),
+                ),
               ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (busy)
-                  SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: color))
-                else
-                  Icon(icon, size: 18, color: color),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontFamily: AppFonts.family, fontSize: 13, fontWeight: FontWeight.w700, color: LivePalette.textHigh)),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LiveLockRow extends StatelessWidget {
-  const _LiveLockRow({required this.locked, required this.onChanged, this.busy = false});
-
-  final bool locked;
-  final ValueChanged<bool>? onChanged;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) {
-    final title = t('قفل الغرفة', 'Lock room');
-    final sub = locked
-        ? t('مقفلة: لا ينضم أحد جديد', 'Locked: nobody new can join')
-        : t('مفتوحة: يمكن للمدعوين الانضمام', 'Open: invited people can join');
-    final col = locked ? LivePalette.warning : LivePalette.textMid;
-    return Semantics(
-      key: const ValueKey('live_controls.lock'),
-      toggled: locked,
-      enabled: onChanged != null,
-      label: '$title. $sub',
-      excludeSemantics: true,
-      onTap: onChanged == null ? null : () => onChanged!(!locked),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onChanged == null ? null : () => onChanged!(!locked),
-          borderRadius: BorderRadius.circular(12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: Row(children: [
-                Icon(locked ? Icons.lock_rounded : Icons.lock_open_rounded, size: 20, color: col),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: AppFonts.family, fontSize: 13, fontWeight: FontWeight.w700, color: LivePalette.textHigh)),
-                    Text(sub,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: AppFonts.family, fontSize: 11, color: col)),
-                  ]),
-                ),
-                const SizedBox(width: 8),
-                if (busy)
-                  const SizedBox(
-                      width: AppSwitch.width,
-                      child: Center(child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: LivePalette.textMid))))
-                else
-                  AppSwitch(value: locked, onChanged: onChanged, activeColor: LivePalette.warning),
-              ]),
             ),
           ),
         ),

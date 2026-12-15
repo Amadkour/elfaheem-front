@@ -7,6 +7,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_view.dart';
+import 'package:flutter_education_app/features/profile/public_profile/teacher_public_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../auth/profile_link_test.dart' show courseJson, teacherJson;
@@ -167,6 +168,20 @@ void main() {
             mine: m, onPublic: (_) {}, onField: (_, _) {}, onEdit: () {}, onShare: () {}, onAccount: () {}, onDocuments: () {}));
   });
 
+  testWidgets('the website card switch of a teacher', (tester) async {
+    MyPublicProfile mine(Object? card) => MyPublicProfile.fromJson({
+          'settings': {'is_public': true, 'landing_card': ?card},
+        })!;
+    expect(mine(null).landingCard, isNull, reason: 'a server without it, or not a teacher');
+    expect(mine(true).landingCard, isTrue);
+    await expectNoLayoutErrors(tester, () => ProfileLandingCard(value: false, onChanged: (_) {}));
+    bool? sent;
+    await tester.pumpWidget(layoutHost(ProfileLandingCard(value: false, onChanged: (v) => sent = v), scale: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(const ValueKey('profile.landing_card')));
+    expect(sent, isTrue);
+  });
+
   testWidgets('owner panel: student blocked, guest join card', (tester) async {
     final m = owner(student: true);
     await pump(tester, found(studentJson()),
@@ -192,7 +207,7 @@ void main() {
       scale: 1,
     ));
     await tester.pump(const Duration(seconds: 2));
-    expect(find.text('In numbers'), findsOneWidget);
+    expect(find.byType(TeacherPublicCard), findsOneWidget);
     expect(find.text('Growth'), findsOneWidget);
     expect(find.text('Most joined'), findsOneWidget);
     expect(find.text('78%'), findsOneWidget);

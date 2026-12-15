@@ -260,7 +260,6 @@ class _ExportLayoutPageState extends State<ExportLayoutPage> {
           ChoiceChip(
             key: ValueKey('layout-tab-$l'),
             label: Text(l == 'ar' ? t('التصميم العربي', 'Arabic design') : t('التصميم الإنجليزي', 'English design')),
-            labelStyle: appText(12.5, w: FontWeight.w700, c: c.textDark),
             selected: _flow.lang == l,
             onSelected: (_) => _flow.setTab(l),
           ),
@@ -370,7 +369,7 @@ class _ExportLayoutPageState extends State<ExportLayoutPage> {
   Future<void> _leaveWhileBusy() async {
     final choice = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => AppAlertDialog(
         title: Text(t('الملف قيد الإنشاء', 'The file is being made')),
         content: Text(t('يمكن أن يكتمل التصدير في الخلفية ويُحفظ الملف عند جاهزيته، أو تلغيه الآن.', 'The export can finish in the background and the file is saved when it is ready, or you can cancel it now.')),
         actions: [
@@ -475,7 +474,7 @@ class _TemplateNameDialogState extends State<_TemplateNameDialog> {
   void _done() => Navigator.of(context).pop((_name.text.trim(), _scope));
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => AppAlertDialog(
         title: Text(t('حفظ كقالب', 'Save as a template')),
         content: SizedBox(
           width: 420,
@@ -485,6 +484,7 @@ class _TemplateNameDialogState extends State<_TemplateNameDialog> {
               controller: _name,
               autofocus: true,
               maxLength: 120,
+              buildCounter: appFieldCounter,
               decoration: InputDecoration(labelText: t('اسم القالب', 'Template name')),
               onSubmitted: (_) => _done(),
             ),

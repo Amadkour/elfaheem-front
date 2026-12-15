@@ -29,6 +29,7 @@ import 'package:flutter_education_app/utils/widget/app_navigator.dart' show AppN
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import '../admin/admin_common.dart' show asInt, asMap, asMapList, asStr, t;
+import 'org_page_kit.dart' show OrgHeroPage;
 import 'org_v3.dart' show orgParseUtc;
 
 const kActionInboxPath = '/api/v1/me/action-inbox';
@@ -368,6 +369,15 @@ class _NeedsMyActionPageState extends State<NeedsMyActionPage> {
       ),
     );
     if (widget.embedded) return body;
-    return BasePage(useWebCard: true, width: AppWidth.reading, appBar: ScreenAppBar(title: t('ينتظر إجرائي', 'Needs my action')), child: body);
+    return BasePage(
+      useWebCard: true,
+      width: AppWidth.reading,
+      appBar: ScreenAppBar(title: t('ينتظر إجرائي', 'Needs my action')),
+      child: OrgHeroPage(
+        title: t('ما ينتظر إجراءك', 'Waiting for you'),
+        subtitle: t('طلبات ونماذج وتصويتات تحتاج منك ردّاً', 'Requests, forms and votes that need your answer'),
+        child: body,
+      ),
+    );
   }
 }

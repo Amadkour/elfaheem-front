@@ -25,7 +25,7 @@ import 'package:flutter_education_app/features/exams/paper/scan/omr_scan.dart';
   final c = context.colors;
   return switch (tier) {
     OmrTier.accept => (c.success, Icons.check_circle_rounded),
-    OmrTier.flags => (c.primary, Icons.rate_review_rounded),
+    OmrTier.flags => (AppAreaScope.of(context).ink, Icons.rate_review_rounded),
     OmrTier.retake => (c.warning, Icons.camera_enhance_rounded),
     OmrTier.reject => (c.danger, Icons.error_rounded),
   };
@@ -209,22 +209,11 @@ class OmrPreviewView extends StatelessWidget {
       if (onRetake != null) ...[
         result.tier == OmrTier.reject
             ? AppPrimaryButton(key: const ValueKey('omr.preview.retake'), label: retakeLabel ?? t('إعادة التصوير', 'Retake'), icon: Icons.camera_alt_rounded, onPressed: onRetake)
-            : FilledButton.tonalIcon(
-                key: const ValueKey('omr.preview.retake'),
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-                onPressed: onRetake,
-                icon: const Icon(Icons.camera_alt_rounded),
-                label: Text(retakeLabel ?? t('إعادة التصوير', 'Retake')),
-              ),
+            : AppButton.tonal(key: const ValueKey('omr.preview.retake'), label: retakeLabel ?? t('إعادة التصوير', 'Retake'), icon: Icons.camera_alt_rounded, expand: true, onPressed: onRetake),
         const SizedBox(height: AppSpace.xs),
       ],
       if (onClose != null)
-        OutlinedButton(
-          key: const ValueKey('omr.preview.close'),
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-          onPressed: onClose,
-          child: Text(result.graded ? t('الاحتفاظ بها', 'Keep it') : t('إغلاق', 'Close')),
-        ),
+        AppButton.secondary(key: const ValueKey('omr.preview.close'), label: result.graded ? t('الاحتفاظ بها', 'Keep it') : t('إغلاق', 'Close'), expand: true, onPressed: onClose),
     ]);
   }
 }
@@ -253,7 +242,7 @@ Future<bool> showOmrPreview(BuildContext context,
     {required OmrPageResult result, Uint8List? bytes, Future<Uint8List?> Function()? load, bool retake = false, String? retakeLabel}) async {
   final r = await showAppSheet<bool>(
       context,
-      (ctx) => AppSheetContent(title: t('الصورة بعد التحسين', 'The improved photo'), children: [
+      (ctx) => AppSheetContent(icon: Icons.auto_fix_high_rounded, title: t('الصورة بعد التحسين', 'The improved photo'), children: [
             _PreviewLoader(
               result: result,
               bytes: bytes,
@@ -413,13 +402,7 @@ class OmrPaperTile extends StatelessWidget {
           const SizedBox(height: AppSpace.xs),
           Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             if (onPreview != null && r.previewUrl != null)
-              TextButton.icon(
-                key: ValueKey('omr.paper.preview.${row.pageId}'),
-                style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-                onPressed: onPreview,
-                icon: const Icon(Icons.image_search_rounded, size: 20),
-                label: Text(t('معاينة', 'Preview')),
-              ),
+              AppButton.link(key: ValueKey('omr.paper.preview.${row.pageId}'), label: t('معاينة', 'Preview'), icon: Icons.image_search_rounded, onPressed: onPreview),
             if (row.replacing)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
@@ -430,13 +413,7 @@ class OmrPaperTile extends StatelessWidget {
                 ]),
               )
             else if (replace)
-              FilledButton.tonalIcon(
-                key: ValueKey('omr.paper.replace.${row.pageId}'),
-                style: FilledButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min)),
-                onPressed: onReplace,
-                icon: const Icon(Icons.find_replace_rounded),
-                label: Text(t('استبدال هذه الورقة', 'Replace this paper')),
-              ),
+              AppButton.tonal(key: ValueKey('omr.paper.replace.${row.pageId}'), label: t('استبدال هذه الورقة', 'Replace this paper'), icon: Icons.find_replace_rounded, onPressed: onReplace),
           ]),
         ],
       ]),
@@ -492,7 +469,7 @@ class _OmrPaperResultsState extends State<OmrPaperResults> {
               Icon(Icons.check_circle_rounded, color: appInk(context, c.success)),
               const SizedBox(width: AppSpace.sm),
               Expanded(child: Text(omrReadOkText(ok.length), style: appText(14.5, w: FontWeight.w700, c: c.textDark))),
-              Text(_showOk ? t('إخفاء', 'Hide') : t('عرض', 'Show'), style: appText(13, w: FontWeight.w700, c: appInk(context, c.primary))),
+              Text(_showOk ? t('إخفاء', 'Hide') : t('عرض', 'Show'), style: appText(13, w: FontWeight.w700, c: appInk(context, AppAreaScope.of(context).ink))),
               Icon(_showOk ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: c.textMedium),
             ]),
           ),

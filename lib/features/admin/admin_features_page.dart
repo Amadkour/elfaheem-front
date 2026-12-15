@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import '../org/org_v3.dart';
@@ -28,13 +29,14 @@ import 'admin_ai_controls.dart' show AiControlsSection;
 import 'admin_common.dart' show asMap, asMapList, t;
 import 'admin_feature_guide.dart' show AdminFeatureGuidePage;
 import 'admin_labels.dart' show disposeAfterRoute;
+import 'feature_user_access_sheet.dart' show showFeatureUserAccess;
 import 'cfg_common.dart';
 import 'sup/sup_kit.dart';
 import 'sup/sup_parts_d.dart';
 
 const _catalog = '/api/v1/admin/features/catalog';
 const _features = '/api/v1/admin/features';
-const _platformNames = {'android': 'Android', 'ios': 'iOS', 'web': 'Web'};
+Map<String, String> get _platformNames => {'android': t('أندرويد', 'Android'), 'ios': t('آيفون', 'iPhone'), 'web': t('الويب', 'Web')};
 
 class AdminFeaturesPage extends StatefulWidget {
   const AdminFeaturesPage({super.key, this.embedded = false, this.onChanged});
@@ -253,15 +255,13 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
     final edge = BorderSide(color: c.divider, width: AppBorder.hairline);
     final radius = Radius.circular(AppRadius.card);
 
-    final tools = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppWidth.control),
-        child: AppSearchField(
-          hint: 'a2d_feat_search'.tr,
-          dense: true,
-          onChanged: (v) => setState(() => _q = v),
-        ),
-      ),
+    final filters = (_group == null ? 0 : 1) + (_orgOnly ? 1 : 0);
+    final search = AppSearchField(
+      hint: t('الاسم أو المفتاح أو الوصف', 'Name, key or description'),
+      dense: true,
+      onChanged: (v) => setState(() => _q = v),
+    );
+    final buttons = <Widget>[
       AppChoiceChip(label: t('الكل', 'All'), selected: _state == _State.all, onTap: () => setState(() => _state = _State.all)),
       AppChoiceChip(label: t('ظاهرة', 'Shown'), selected: _state == _State.on, onTap: () => setState(() => _state = _State.on)),
       AppChoiceChip(
@@ -270,32 +270,30 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
           selected: _state == _State.off,
           onTap: () => setState(() => _state = _State.off)),
       AppChoiceChip(
-          label: t('بيد المؤسسات', 'Org-managed'), selected: _orgOnly, onTap: () => setState(() => _orgOnly = !_orgOnly)),
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppWidth.chip + AppSpace.xxl),
-        child: AppPicker<String>(
-          label: t('المجموعة', 'Group'),
-          value: _group,
-          allowNone: true,
-          noneLabel: t('كل المجموعات', 'All groups'),
-          options: {for (final tb in _tabs) '${tb['id']}': '${_groupNames['${tb['id']}']} (${tb['count']})'},
-          onChanged: (v) => setState(() => _group = v),
-        ),
-      ),
+          key: const ValueKey('features.filter'),
+          label: t('تصفية', 'Filter'),
+          icon: Icons.tune_rounded,
+          count: filters == 0 ? null : filters,
+          selected: filters > 0,
+          onTap: _openFilter),
       if (_super)
-        AppButton.ghost(
+        AppButton.secondary(
             key: const ValueKey('features.new'),
             label: t('ميزة جديدة', 'New feature'),
             icon: Icons.add_rounded,
             size: AppButtonSize.sm,
             onPressed: _openCreate),
-      if (widget.embedded)
-        AppButton.ghost(
-            label: t('دليل الميزات', 'Features guide'),
-            icon: Icons.menu_book_rounded,
-            size: AppButtonSize.sm,
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminFeatureGuidePage()))),
-    ]);
+    ];
+    final tools = wide
+        ? Row(children: [
+            Expanded(child: search),
+            for (final b in buttons) ...[AppSpace.gapXs, b],
+          ])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            search,
+            AppSpace.gapXs,
+            Wrap(spacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: buttons),
+          ]);
 
     Widget head = Container(
       padding: const EdgeInsets.fromLTRB(pad, pad, pad, AppSpace.sm),
@@ -330,7 +328,7 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
     return AppRefresh(
       onRefresh: _refresh,
       child: CustomScrollView(primary: true, slivers: [
-        SliverPadding(padding: EdgeInsets.fromLTRB(gutter, AppSpace.md, gutter, 0), sliver: SliverToBoxAdapter(child: head)),
+        SliverPadding(padding: EdgeInsets.fromLTRB(gutter, widget.embedded ? 0 : AppSpace.md, gutter, 0), sliver: SliverToBoxAdapter(child: head)),
         if (shown.isEmpty)
           SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: gutter),
@@ -379,6 +377,49 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
     );
   }
 
+  /// The two rarer filters: the group and what organization admins may control.
+  Future<void> _openFilter() => showAppSheet<void>(
+        context,
+        (ctx) => StatefulBuilder(builder: (ctx, set) {
+          void change(VoidCallback fn) {
+            setState(fn);
+            set(() {});
+          }
+
+          return SupSheet(
+            title: t('تصفية الميزات', 'Filter features'),
+            footer: [
+              AppButton.primary(label: t('تم', 'Done'), icon: Icons.check_rounded, onPressed: () => Navigator.pop(ctx)),
+              AppButton.secondary(
+                  label: t('مسح', 'Clear'),
+                  onPressed: () => change(() {
+                        _group = null;
+                        _orgOnly = false;
+                      })),
+            ],
+            children: [
+              AppPicker<String>(
+                label: t('المجموعة', 'Group'),
+                value: _group,
+                allowNone: true,
+                noneLabel: t('كل المجموعات', 'All groups'),
+                options: {
+                  for (final tb in _tabs)
+                    '${tb['id']}': [_groupNames['${tb['id']}'], if (tb['count'] is num) '(${appNumber(tb['count'] as num)})'].join(' '),
+                },
+                onChanged: (v) => change(() => _group = v),
+              ),
+              SupSwitchRow(
+                title: t('التي تتحكم بها المؤسسات فقط', 'Only those organizations control'),
+                value: _orgOnly,
+                last: true,
+                onChanged: (v) => change(() => _orgOnly = v),
+              ),
+            ],
+          );
+        }),
+      );
+
   Widget _toggle(Map<String, dynamic> f) => AppSwitch(
         value: f['hidden'] != true,
         semanticLabel: _title(f),
@@ -423,11 +464,14 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
     Widget line(String label, Widget value) => Container(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
           constraints: const BoxConstraints(minHeight: AppSpace.xl),
-          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
-          child: Row(children: [
-            Text(label, style: AppType.meta(context)),
-            AppSpace.gapSm,
-            Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: value)),
+          child: Column(children: [
+            const SupDashedLine(),
+            const SizedBox(height: AppSpace.xxs),
+            Row(children: [
+              Text(label, style: AppType.meta(context)),
+              AppSpace.gapSm,
+              Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: value)),
+            ]),
           ]),
         );
     return Padding(
@@ -487,6 +531,7 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
                 onPlatform: (p, v) => run(() => _setVisible(f, v, platforms: [p])),
                 onAllAdmins: (v) => run(() => _setAccess(f, v)),
                 onOrg: (v) => run(() => _setOrg(f, v)),
+                onWhoCanUse: _super ? () => showFeatureUserAccess(ctx, featureKey: '${f['key']}', title: _title(f)) : null,
                 onGuide: () => Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => const AdminFeatureGuidePage())),
                 onDelete: () async {
                   Navigator.pop(ctx);
@@ -611,6 +656,7 @@ class FeatureDetailView extends StatelessWidget {
     required this.onSave,
     required this.onCancel,
     this.onGuide,
+    this.onWhoCanUse,
     this.onDelete,
     this.busy = false,
     this.isSuper = true,
@@ -629,6 +675,9 @@ class FeatureDetailView extends StatelessWidget {
   final ValueChanged<bool> onAllAdmins, onOrg;
   final VoidCallback onSave, onCancel;
   final VoidCallback? onGuide, onDelete;
+
+  /// Opens the per-user access sheet (everyone / only these people / everyone except); null hides the row.
+  final VoidCallback? onWhoCanUse;
   final bool busy, isSuper, allAdmins, orgManaged, deletable;
 
   @override
@@ -638,11 +687,18 @@ class FeatureDetailView extends StatelessWidget {
           padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.xxs),
           child: Text(s, style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w700)),
         );
-    return AppSheetContent(
+    return SupSheet(
+      fill: true,
       title: title,
       subtitle: 'a2d_feat_sheet_sub'.tr,
+      footer: [
+        if (isSuper) AppButton.primary(label: 'a2d_save'.tr, icon: Icons.check_rounded, onPressed: onSave),
+        AppButton.secondary(label: 'a2d_cancel'.tr, onPressed: onCancel),
+      ],
       children: [
-        Text(featureKey, textDirection: TextDirection.ltr, textAlign: TextAlign.start, style: AppType.meta(context)),
+        Text(featureKey, textDirection: TextDirection.ltr,
+            textAlign: Directionality.of(context) == TextDirection.rtl ? TextAlign.right : TextAlign.left,
+            style: AppType.meta(context)),
         sec('a2d_col_places'.tr),
         for (var i = 0; i < platforms.length; i++)
           SupSwitchRow(
@@ -663,23 +719,16 @@ class FeatureDetailView extends StatelessWidget {
           ),
         if (isSuper) ...[
           sec('a2d_feat_who'.tr),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppTabs(
-              hug: true,
-              items: [AppTabItem('a2d_feat_who_super'.tr), AppTabItem('a2d_feat_who_all'.tr)],
-              index: allAdmins ? 1 : 0,
-              onChanged: (i) => onAllAdmins(i == 1),
+          SupSegment<bool>(
+            options: {false: 'a2d_feat_who_super'.tr, true: 'a2d_feat_who_all'.tr},
+            value: allAdmins,
+            onChanged: onAllAdmins,
+          ),
+          if (onWhoCanUse != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton.secondary(key: const ValueKey('features.who_can_use'), label: t('من يستطيع استخدامها', 'Who can use it'), icon: Icons.groups_2_outlined, onPressed: onWhoCanUse),
             ),
-          ),
-          SupSwitchRow(
-            title: t('مديرو المؤسسات', 'Organization admins'),
-            subtitle: t('يمكنهم إيقافها داخل مؤسستهم فقط. إيقافك هنا يغلب دائماً.',
-                'They may switch it off inside their organization only. Your OFF here always wins.'),
-            value: orgManaged,
-            last: true,
-            onChanged: onOrg,
-          ),
           sec(t('الوصف', 'Description')),
           AppField(controller: descAr, label: t('بالعربية', 'Arabic'), maxLines: 3),
           AppField(controller: descEn, label: t('بالإنجليزية', 'English'), maxLines: 3, ltr: true),
@@ -689,20 +738,21 @@ class FeatureDetailView extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: AppButton.ghost(label: 'a2d_feat_guide'.tr, size: AppButtonSize.sm, onPressed: onGuide),
           ),
+        if (isSuper)
+          SupSwitchRow(
+            title: t('مديرو المؤسسات', 'Organization admins'),
+            subtitle: t('يمكنهم إيقافها داخل مؤسستهم فقط. إيقافك هنا يغلب دائماً.',
+                'They may switch it off inside their organization only. Your OFF here always wins.'),
+            value: orgManaged,
+            last: true,
+            onChanged: onOrg,
+          ),
         if (isSuper && deletable && onDelete != null)
           AppButton.danger(
               dangerOutline: true, icon: Icons.delete_outline_rounded, label: t('حذف الميزة', 'Delete feature'), onPressed: onDelete)
         else if (isSuper)
           Text(t('ميزة أساسية في التطبيق — يمكن إخفاؤها ولا يمكن حذفها.', 'A built-in feature — it can be hidden but not deleted.'),
               style: AppType.meta(context)),
-        AppSpace.gapMd,
-        Row(children: [
-          if (isSuper) ...[
-            Expanded(child: AppButton.primary(label: 'a2d_save'.tr, icon: Icons.check_rounded, expand: true, onPressed: onSave)),
-            AppSpace.gapSm,
-          ],
-          Expanded(child: AppButton.secondary(label: 'a2d_cancel'.tr, expand: true, onPressed: onCancel)),
-        ]),
       ],
     );
   }

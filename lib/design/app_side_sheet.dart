@@ -27,6 +27,13 @@
 // it is still moving, and a fast fling down (or a drop past half) dismisses it. The side panel is the full-height
 // drawer of the design, flush to the end edge, 520 wide; it slides in 450 ms. The dialog fades and grows from 96 % in
 // 220 ms (D-710). Reduce motion: no slide, growth or blur (the drag itself still follows the finger).
+//
+// The gradient kit (the v11 design, K5): every `sheet-*` state of the reference on the web is the drawer — the
+// filter (Stu1Discover 037), the exam code (Stu2Exams 069), sign in (Stu1Public 027), the new chat (Stu1Comm 058),
+// the checkout (Stu2Store 097), the terms (Stu1Auth 015) — even the short ones, so there `auto` opens the side panel
+// from Breakpoints.mobile up (D-710's dialog stays for the other palettes and for an explicit `dialog`). The panel is
+// square (`.k-drawer`: no radius), its shadow falls on the page (24 px out, 60 blur, the deep ink at 35 %), and the
+// page behind dims to the deep ink at 50 % with a 3 px blur (`.k-dim`). Phones keep the bottom sheet (`.m-sheet`).
 library;
 
 import 'dart:ui' show ImageFilter;
@@ -37,6 +44,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
+import 'app_area.dart' show AppAreaScope;
 import 'app_motion_kit.dart' show AppEase, AppMotionSpec, appPeekSheetStyle;
 import 'app_responsive.dart';
 import 'app_tokens.dart';
@@ -61,6 +69,8 @@ double appSideSheetWidth(double screen, {double preferred = 520}) =>
 /// charcoal) at 42 %, 64 % in dark mode — never a neutral black over the warm canvas.
 Color appScrimColor(BuildContext context) {
   final c = context.colors;
+  // the kit's `.k-dim`: the deep brand ink at 50 %
+  if (c.kit.gradient && !c.isDark) return c.kit.deep.withValues(alpha: 0.5);
   return c.shadowTone.withValues(alpha: c.isDark ? 0.64 : 0.42);
 }
 
@@ -72,7 +82,8 @@ enum AppSheetMode { auto, dialog, side, bottom }
 AppSheetMode appSheetPlacement(BuildContext context, AppSheetMode mode) {
   final wide = appSheetIsSide(context);
   return switch (mode) {
-    AppSheetMode.auto => wide ? AppSheetMode.dialog : AppSheetMode.bottom,
+    // the gradient kit: the reference's web sheets are all the drawer (see the file header)
+    AppSheetMode.auto => wide ? (context.colors.kit.gradient ? AppSheetMode.side : AppSheetMode.dialog) : AppSheetMode.bottom,
     AppSheetMode.side => wide ? AppSheetMode.side : AppSheetMode.bottom,
     AppSheetMode.dialog => AppSheetMode.dialog,
     AppSheetMode.bottom => AppSheetMode.bottom,
@@ -98,6 +109,7 @@ Future<T?> showAppSideSheet<T>(
   bool useRootNavigator = false,
   RouteSettings? routeSettings,
 }) {
+  final scoped = AppAreaScope.keeper(context);
   final place = appSheetPlacement(context, mode);
   if (place == AppSheetMode.bottom) {
     return _showPhoneSheet<T>(context, builder, dismissible: dismissible, useRootNavigator: useRootNavigator, routeSettings: routeSettings);
@@ -112,8 +124,7 @@ Future<T?> showAppSideSheet<T>(
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: appScrimColor(context),
       transitionDuration: motion.off ? Duration.zero : _dialogIn,
-      pageBuilder: (ctx, _, _) =>
-          AppDialogSheetFrame(width: width ?? appSheetDialogWidth, withCloseBar: withCloseBar, builder: builder),
+      pageBuilder: (ctx, _, _) => scoped(AppDialogSheetFrame(width: width ?? appSheetDialogWidth, withCloseBar: withCloseBar, builder: builder)),
       transitionBuilder: (ctx, anim, _, child) {
         final curved = CurvedAnimation(parent: anim, curve: AppEase.out, reverseCurve: _dialogOut);
         return FadeTransition(
@@ -132,7 +143,8 @@ Future<T?> showAppSideSheet<T>(
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: appScrimColor(context),
     transitionDuration: motion.off ? Duration.zero : _sideIn,
-    pageBuilder: (ctx, _, _) => AppSideSheetFrame(width: width ?? 520, withCloseBar: withCloseBar, builder: builder),
+    pageBuilder: (ctx, _, _) =>
+        scoped(AppSideSheetFrame(width: width ?? 520, withCloseBar: withCloseBar, builder: builder)),
     transitionBuilder: (ctx, anim, _, child) {
       final curved = CurvedAnimation(parent: anim, curve: AppMotionSpec.drawerCurve, reverseCurve: _sideOut);
       return SlideTransition(
@@ -250,15 +262,26 @@ class AppSideSheetFrame extends StatelessWidget {
   final WidgetBuilder builder;
   final bool withCloseBar;
 
+  /// The kit's page blur behind the drawer (`.k-dim`).
+  static const double kitBlur = 3;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // the design's drawer: flush to the end edge, full height, the sheet radius on its inner (start) side only
-    const radius = BorderRadiusDirectional.horizontal(start: Radius.circular(AppRadius.sheet));
+    final g = c.kit.gradient;
+    // the design's drawer: flush to the end edge, full height; the kit's is square, the others keep the sheet radius
+    // on their inner (start) side
+    final BorderRadiusGeometry radius =
+        g ? BorderRadius.zero : const BorderRadiusDirectional.horizontal(start: Radius.circular(AppRadius.sheet));
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final shadow = g
+        // `.k-drawer`: 24 px toward the page, 60 blur, the deep ink at 35 %
+        ? [BoxShadow(color: c.kit.deep.withValues(alpha: 0.35), blurRadius: 60, offset: Offset(rtl ? 24 : -24, 0))]
+        : AppElevation.of(context, 4);
     final insets = MediaQuery.viewInsetsOf(context).bottom;
     return _SheetScope(
       child: LayoutBuilder(builder: (context, box) {
-        return Align(
+        final panel = Align(
           alignment: AlignmentDirectional.centerEnd,
           child: Padding(
             padding: EdgeInsets.only(bottom: insets),
@@ -267,12 +290,12 @@ class AppSideSheetFrame extends StatelessWidget {
               width: appSideSheetWidth(box.maxWidth, preferred: width),
               height: double.infinity,
               child: DecoratedBox(
-                decoration: BoxDecoration(borderRadius: radius, boxShadow: AppElevation.of(context, 4)),
+                decoration: BoxDecoration(borderRadius: radius, boxShadow: shadow),
                 child: Material(
                   color: c.cardBg,
                   surfaceTintColor: Colors.transparent,
                   clipBehavior: Clip.antiAlias,
-                  shape: const RoundedRectangleBorder(borderRadius: radius),
+                  shape: RoundedRectangleBorder(borderRadius: radius),
                   child: SafeArea(
                     left: false,
                     right: false,
@@ -283,6 +306,18 @@ class AppSideSheetFrame extends StatelessWidget {
             ),
           ),
         );
+        if (!g || AppMotion.of(context).off) return panel;
+        return Stack(children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: kitBlur, sigmaY: kitBlur),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+          panel,
+        ]);
       }),
     );
   }
@@ -340,6 +375,7 @@ Future<T?> _showPhoneSheet<T>(
   bool useRootNavigator = false,
   RouteSettings? routeSettings,
 }) {
+  final scoped = AppAreaScope.keeper(context);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
@@ -384,7 +420,7 @@ Future<T?> _showPhoneSheet<T>(
                 child: MediaQuery.removeViewInsets(
                   context: ctx,
                   removeBottom: true,
-                  child: SafeArea(top: false, child: Builder(builder: builder)),
+                  child: SafeArea(top: false, child: scoped(Builder(builder: builder))),
                 ),
               ),
             ]),
@@ -487,10 +523,12 @@ Future<T?> showAppModalSheet<T>({
       routeSettings: routeSettings,
     );
   }
+  final scoped = AppAreaScope.keeper(context);
   return showModalBottomSheet<T>(
     context: context,
-    builder: (ctx) => AppSheetBackdrop(
-      child: AppSheetPeekFiller(color: backgroundColor ?? ctx.colors.cardBg, child: builder(ctx)),
+    builder: (ctx) => scoped(AppSheetBackdrop(
+        child: AppSheetPeekFiller(color: backgroundColor ?? ctx.colors.cardBg, child: Builder(builder: builder)),
+      ),
     ),
     isDismissible: isDismissible,
     enableDrag: enableDrag,

@@ -23,7 +23,7 @@ OmrCamera createPlatformCamera() => _WebCamera();
 
 int _seq = 0;
 
-class _WebCamera implements OmrCamera, OmrFineCamera {
+class _WebCamera implements OmrCamera, OmrFineCamera, OmrFullFrameCamera {
   _WebCamera() : _viewType = 'nb-omr-camera-${_seq++}' {
     _video
       ..autoplay = true
@@ -236,6 +236,9 @@ class _WebCamera implements OmrCamera, OmrFineCamera {
 
   @override
   Future<Uint8List?> photo() => _grab(1 << 14, 0.92);
+
+  @override
+  Future<Uint8List?> frameFull() => _grab(1 << 14, 0.92);
 
   @override
   bool get canTorch => _canTorch;

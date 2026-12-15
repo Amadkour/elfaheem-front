@@ -54,7 +54,7 @@ void main() {
       'default_org_id': 4,
     }, mode: AppMode.organization, orgId: 4);
     AppConfig.lang = 'en';
-    await tester.pumpWidget(_themed(const MaterialApp(home: Scaffold(body: Center(child: ContextSwitcher())))));
+    await tester.pumpWidget(_themed(const MaterialApp(home: Scaffold(body: Center(child: ContextSwitcher(keep: true))))));
     await tester.pump();
     final size = tester.getSize(find.byKey(const ValueKey('ctx.pill')));
     expect(size.height, greaterThanOrEqualTo(48));
@@ -76,7 +76,7 @@ void main() {
     addTearDown(() => ctl.refreshFailed = false);
     await expectNoLayoutErrors(
       tester,
-      () => const ContextSwitcher(),
+      () => const ContextSwitcher(keep: true),
       act: (t) async {
         await t.tap(find.byKey(const ValueKey('ctx.pill')));
         await t.pump(const Duration(milliseconds: 400));

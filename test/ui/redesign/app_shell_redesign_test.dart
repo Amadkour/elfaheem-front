@@ -227,6 +227,22 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('wide top bar: the tools end at the end edge of the bar, with the search open to its side', (tester) async {
+    await size(tester, const Size(1360, 900));
+    for (final rtl in const [true, false]) {
+      AppConfig.lang = rtl ? 'ar' : 'en';
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(host(
+          AppCommandPaletteScope(onOpen: () {}, child: AppShell(width: 1360, currentIndex: 0, onTap: (_) {}, items: tabs(5))),
+          rtl: rtl));
+      await tester.pump();
+      final bar = tester.getRect(find.byKey(const ValueKey('app.shell.top')));
+      final tools = tester.getRect(find.descendant(of: find.byKey(const ValueKey('app.shell.top')), matching: find.byType(FittedBox)).last);
+      final gap = rtl ? tools.left - bar.left : bar.right - tools.right;
+      expect(gap, lessThan(60), reason: 'rtl $rtl');
+    }
+  });
+
   testWidgets('settings page: the full-bleed header runs edge to edge over the groups', (tester) async {
     Widget page() => AppSettingsPage(
           bleedHeader: Container(key: const ValueKey('bleed'), height: 120, color: const Color(0xFF00897B)),

@@ -1,5 +1,16 @@
 // lib/features/home/teacher/home_screen.dart — the INSTRUCTOR home (Track B.5).
 //
+//   teacher home v2 (the student home's reading order): the hero holds the greeting with Go live, the figures and
+//   the count chips (round 2, D-2320 / D-2323, teacher_home_peek.dart; solid pills that read as buttons) — "Needs
+//   your attention", "Today's schedule" and "Payment requests", each opening its side panel (a bottom sheet on
+//   phones): the to-do list (else the pending counts, else all caught up), today's sessions (the running one first
+//   with Enter room) and the money rows (transfer receipts to confirm, the payout on its way). Kill switch
+//   `teacher_home.hero_chips`: off → round 1's two glass panels on the hero ("Your tasks" · "Today") and the money
+//   card back in the body. The body is ONE column at every width: live now · the first steps (a first visit) · "My
+//   library", the bookcase of my courses and books (/me/home `shelf`, teacher_home_shelf.dart; the course tiles when
+//   it is absent / off) · profile review · ads · organizations. The inbox left the home (D-2323): the bell opens it
+//   and carries the unread count. The notes below are the older layout's, kept for the parts that did not move.
+//
 //   header      TeacherHomeHero: the forest greeting card (D-631) — time chip · the avatar ring (the day's sessions
 //               done) · "Good morning, name" · the day line · Go live as its ONE call to action · ContextSwitcher;
 //               on desktop it sits beside the Today card at one height (the premium dashboard layout)
@@ -34,7 +45,6 @@ import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter_education_app/core/personal_access.dart' show PersonalAccess, enablePersonalFix, enablePersonalLabel;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/home/teacher/add_class_materials_page.dart' show openAddClassMaterials;
-import 'package:flutter/rendering.dart';
 import 'package:flutter_education_app/core/app_identity.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/home/me_home.dart' show MeHomeService, MeLiveRoom, MeOnboardingItem;
@@ -52,22 +62,20 @@ import 'package:flutter_education_app/features/org/org_home_tab.dart' show homeT
 // (OrgMemberHome is built through deferredOrgMemberHome)
 import 'package:flutter_education_app/features/org/org_member_today.dart' show orgTodayEpoch;
 import 'package:flutter_education_app/features/courses/course_list_card.dart';
+import 'package:flutter_education_app/features/courses/teacher/courses_screen.dart' show teacherPlanPrice;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
-import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
+import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 import 'package:flutter_education_app/features/courses/course_scope.dart' show CourseScope;
 import 'package:flutter_education_app/features/help/help_info_button.dart';
-import 'package:flutter_education_app/features/messaging/inbox/inbox_page.dart' show kInboxFeatureKey;
-import 'package:flutter_education_app/features/messaging/inbox/unified_inbox.dart'
-    show InboxEntry, InboxEntryCard, InboxItem, InboxScreen, inboxEntryCounts, inboxEntryShown;
 import 'package:flutter_education_app/features/home/teacher/dashboard/Teacher_dashboard_provider.dart';
 import 'package:flutter_education_app/features/home/student/home_live.dart' show joinHomeLiveRoom;
 import 'package:flutter_education_app/features/home/teacher/t1_home_parts.dart';
 import 'package:flutter_education_app/features/home/teacher/t1_home_cards.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/features/teachers/teacher_onboarding.dart' show TeacherHubPage;
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_screen.dart' show TeacherTransfersScreen;
 import 'package:flutter_education_app/features/live/meeting_links_page.dart' show openMeetingLinks, kMeetingLinksFeatureKey;
-import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Columns, T2Scope;
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
@@ -76,6 +84,12 @@ import 'package:flutter_education_app/features/home/teacher/go_live.dart' show k
 import 'package:flutter_education_app/features/home/teacher/go_live_sheet.dart' show GoLiveEntry;
 import 'package:flutter_education_app/features/home/teacher/queue_work_items.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_home_extra.dart';
+import 'package:flutter_education_app/features/home/teacher/teacher_home_shelf.dart';
+import 'package:flutter_education_app/features/home/student/home_hero_panels.dart' show StudentHeroPanels;
+import 'package:flutter_education_app/features/home/teacher/teacher_home_peek.dart';
+import 'package:flutter_education_app/features/store/manage/store_manage_api.dart' show kStoreManageFeatureKey;
+import 'package:flutter_education_app/features/store/manage/store_manage_pages.dart' show StoreManagePage;
+import 'package:flutter_education_app/features/store/store_item_page.dart' show StoreItemPage;
 import 'package:flutter_education_app/features/home/home_application_card.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_home_provider.dart';
 import 'package:flutter_education_app/features/profile/teacher/payout/teacher_payouts_screen.dart';
@@ -94,6 +108,7 @@ import 'package:flutter_education_app/features/courses/teacher/component/teacher
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
 import 'package:flutter_education_app/design/quick_meeting_entry.dart';
+import 'package:flutter_education_app/features/admin/sup/sup_parts_fin.dart' show finMoney;
 
 // The older rating row still reaches the instructor profile through this file.
 export 'package:flutter_education_app/features/home/teacher/legacy_stats_row.dart' show StatsRow;
@@ -232,11 +247,6 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
     return t == null || _todoGone.isEmpty ? t : t.without(_todoGone);
   }
 
-  Future<void> _openInbox() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InboxScreen()));
-    if (mounted) context.read<TeacherHomeProvider>().refreshSilently();
-  }
-
   Future<void> _refresh() async {
     AppModeController.instance.refresh(); // beside the dashboard (it was asked only after it answered)
     await context.read<TeacherHomeProvider>().init();
@@ -268,7 +278,6 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
             payoutWaiting: (provider.extra?.pendingPayout ?? 0) > 0,
             todoCount: _todo(provider)?.totalCount,
             todoHigh: _todo(provider)?.highCount ?? 0,
-            inboxWaiting: (provider.extra?.inboxPreview ?? const []).any((x) => '${x['segment'] ?? 'todo'}' == 'todo'),
             loaded: provider.loaded,
             orgTodo: _orgTodo(),
           );
@@ -294,19 +303,18 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
               secondary: AppConfig.disableList.contains(kMeetingLinksFeatureKey)
                   ? null
                   : T1GlassButton(icon: Icons.videocam_outlined, label: t('روابط الاجتماعات', 'Meeting links'), onTap: () => openMeetingLinks(context)),
-              // the top bar carries these on desktop / tablet: drawn here on phones only (M7); while the inbox entry
-              // is on the page it carries the count (to-dos + unread), so the bell stays plain
-              // (v7 shell) one set for every teacher phone header: meet, calendar, messages, the bell, the avatar menu
-              // (help, refresh, the switcher inside it); the inbox entry on the page carries the to-dos, so the bell
-              // counts the unread only while it is there
+              // the top bar carries these on desktop / tablet: drawn here on phones only (M7). (v7 shell) one set
+              // for every teacher phone header: meet, calendar, messages, the bell, the avatar menu (help, refresh,
+              // the switcher inside it). The inbox has no entry on the page (D-2323): the bell opens it and always
+              // carries the unread count
               shellActions: [
                 ShellPhoneTools(
                   helpPageId: 'home.teacher',
                   onRefresh: provider.refreshSilently,
-                  unread: provider.extra != null && !isOrg && !AppConfig.disableList.contains(kInboxFeatureKey) ? 0 : unread,
+                  unread: unread,
                 ),
               ],
-              switcher: const ContextSwitcher(),
+              switcher: homeContextSwitcher(),
               switcherOnPhone: isOrg, // Individual mode: under the hero's chips (TeacherHomeBody.switcher)
               // Go live is the hero's one call to action (the live red; "Back to the live" while a room of mine runs)
               goLive: quickLive
@@ -381,13 +389,17 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
                         onOpenCourseId: _openCourseId,
                         onNewCourse: _newCourse,
                         onOpenEarnings: _openEarnings,
-                        onOpenInbox: _openInbox,
                         onOpenTransfers: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TeacherTransfersScreen())),
                         onOpenMeetings: AppConfig.disableList.contains(kMeetingLinksFeatureKey) ? null : () => openMeetingLinks(context),
                         onSetupProfile: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TeacherHubPage())),
                         onOpenApplication: (x) => openHomeApplication(context, x, onClosed: provider.init),
                         greeting: greeting,
-                        switcher: const ContextSwitcher(),
+                        switcher: homeContextSwitcher(),
+                        onOpenBook: (id) => Navigator.of(context).push(MaterialPageRoute<void>(
+                            settings: RouteSettings(name: '/store/$id'), builder: (_) => StoreItemPage(itemId: id))),
+                        onOpenStore: AppConfig.disableList.contains(kStoreManageFeatureKey)
+                            ? null
+                            : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StoreManagePage())),
                       ),
                   ),
               ],
@@ -410,9 +422,9 @@ int _orgTodo() {
 
 /// The greeting's one line: today's sessions, what is live (or the next start), the counts that wait — the same
 /// counts the page's pills show ([orgTodo]: the open organization's on an older server without /me/home, M6), never
-/// "nothing waiting" next to them. [inboxWaiting]: the inbox preview lists a to-do (it has no pill of its own).
+/// "nothing waiting" next to them.
 String teacherDaySummary(List<ScheduleSession> schedule, Map<String, int> pending, int liveMeetings,
-    {bool payoutWaiting = false, int orgTodo = 0, bool inboxWaiting = false, int? todoCount}) {
+    {bool payoutWaiting = false, int orgTodo = 0, int? todoCount}) {
   final today = [...schedule.where((s) => s.isToday)]..sort((a, b) => a.startMin.compareTo(b.startMin));
   final live = schedule.where((s) => s.isOngoing || s.isLive).length + liveMeetings;
   final now = DateTime.now().toUtc();
@@ -423,7 +435,7 @@ String teacherDaySummary(List<ScheduleSession> schedule, Map<String, int> pendin
     live: live,
     // D-1100: the queue card's own count when the automatic to-do list is on (every count once, the same number)
     todo: todoCount ?? p('attendance_missing') + p('grading') + p('materials_missing') + p('enrollment_requests') + orgTodo,
-    othersWaiting: payoutWaiting || inboxWaiting,
+    othersWaiting: payoutWaiting,
     nextAt: next == null ? null : AppTime.time(teacherSessionUtc(next, next.startTime)),
   );
 }
@@ -501,7 +513,7 @@ class TeacherHomeHero extends StatelessWidget {
       ...actions,
       if (!HomeHeader.shellTopBar(context)) ...[...shellActions, if (helpPageId != null) HelpInfoButton(pageId: helpPageId!)],
     ];
-    final initial = name.trim().isEmpty ? '' : name.trim().characters.first.toUpperCase();
+    final initial = name.trim().isEmpty ? '' : name.withoutTitle.characters.first.toUpperCase();
     return Padding(
       padding: padding,
       child: ValueListenableBuilder<int>(
@@ -577,14 +589,23 @@ class TeacherGreeting extends StatelessWidget {
             ? null
             : Text(subtitle!, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.onHeroMuted));
         if (!phone) {
-          // Tea1Home web: the greeting line, the headline and the day on the start side; the meeting links and Go live
-          // at the end, the switcher under them
-          final cta = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            ...actions,
-            ?secondary,
-            if (goLive != null) IntrinsicWidth(child: goLive!),
-          ]);
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // Tea1Home web (`.k-row` align flex-end, gap 18): the greeting line, the headline and the day on the start
+          // side; ONE button group at the end, level with the day line: [the workspace pill] · the meeting links (glass)
+          // · Go live (the live gradient). The workspace pill joins the group the way the student greeting carries it.
+          final cta = Wrap(
+            spacing: AppSpace.xs + AppSpace.xxs / 2,
+            runSpacing: AppSpace.xs,
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ?sync,
+              ?switcher,
+              ...actions,
+              ?secondary,
+              if (goLive != null) IntrinsicWidth(child: goLive!),
+            ],
+          );
+          return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 if (title != null) ...[
@@ -595,17 +616,8 @@ class TeacherGreeting extends StatelessWidget {
                 if (line != null) ...[const SizedBox(height: AppSpace.sm), line],
               ]),
             ),
-            const SizedBox(width: AppSpace.lg),
-            Flexible(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                const SizedBox(height: AppSpace.xl),
-                cta,
-                if (switcher != null || sync != null) ...[
-                  const SizedBox(height: AppSpace.sm),
-                  Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [?sync, ?switcher]),
-                ],
-              ]),
-            ),
+            const SizedBox(width: AppSpace.md + AppSpace.xxs / 2),
+            Flexible(child: cta),
           ]);
         }
         // Tea1Home phone: the app mark and the page's name, the round buttons at the end; the headline, the day, Go live
@@ -672,14 +684,13 @@ TeacherHeroLine teacherHeroLine({
   bool payoutWaiting = false,
   int? todoCount,
   int todoHigh = 0,
-  bool inboxWaiting = false,
   bool loaded = true,
   int orgTodo = 0,
 }) {
   // Tea1Home: the line names the to-dos ("4 tasks wait for you, 2 of them urgent.") when the list is on
   final tasks = (todoCount ?? 0) > 0 ? teacherTasksLine(todoCount!, todoHigh) : null;
   final summary = loaded
-      ? tasks ?? teacherDaySummary(schedule, pending, liveMeetings, payoutWaiting: payoutWaiting, orgTodo: orgTodo, todoCount: todoCount, inboxWaiting: inboxWaiting)
+      ? tasks ?? teacherDaySummary(schedule, pending, liveMeetings, payoutWaiting: payoutWaiting, orgTodo: orgTodo, todoCount: todoCount)
       : null;
   if (!loaded) return TeacherHeroLine(title: HomeHeader.greetingLine(name));
   final today = teacherTodaySessions(schedule);
@@ -688,19 +699,19 @@ TeacherHeroLine teacherHeroLine({
     final after = today.where((s) => s != running && !(s.isOngoing || s.isLive) && s.startMin >= running.startMin).length;
     final title = after > 0
         ? countText(after,
-                ar1: 'حصة {c} شغّالة الحين، وعندك حصة بعدها',
-                ar2: 'حصة {c} شغّالة الحين، وعندك حصتين بعدها',
-                arFew: 'حصة {c} شغّالة الحين، وعندك {n} حصص بعدها',
-                arMany: 'حصة {c} شغّالة الحين، وعندك {n} حصة بعدها',
+                ar1: 'حصة {c} جارية الآن، ولديك حصة بعدها',
+                ar2: 'حصة {c} جارية الآن، ولديك حصتان بعدها',
+                arFew: 'حصة {c} جارية الآن، ولديك {n} حصص بعدها',
+                arMany: 'حصة {c} جارية الآن، ولديك {n} حصة بعدها',
                 en1: '{c} is live now, and you have one session after it',
                 en: '{c} is live now, and you have {n} sessions after it')
-            .replaceAll('{n}', '$after')
+            .replaceAll('{n}', appNumber(after))
         : 't1_hm_h_live_last'.tr;
     return TeacherHeroLine(title: title.replaceAll('{c}', running.courseName), subtitle: summary, live: true);
   }
   if (courses.isEmpty) return TeacherHeroLine(title: _firstHeadline(), subtitle: 't1_hm_h_first_sub'.tr, first: true);
   final waiting = todoCount ?? pending.values.fold<int>(0, (a, b) => a + b);
-  if (today.isEmpty && liveMeetings == 0 && waiting == 0 && !inboxWaiting) {
+  if (today.isEmpty && liveMeetings == 0 && waiting == 0) {
     final coming = [...schedule.where((s) => !s.isToday)]..sort((a, b) => teacherSessionUtc(a, a.startTime).compareTo(teacherSessionUtc(b, b.startTime)));
     final at = coming.isEmpty ? null : teacherSessionUtc(coming.first, coming.first.startTime);
     return TeacherHeroLine(
@@ -745,7 +756,6 @@ class TeacherHomeBody extends StatelessWidget {
     this.staleError,
     this.onRetry,
     this.onOpenEarnings,
-    this.onOpenInbox,
     this.onOpenTransfers,
     this.onOpenMeetings,
     this.onSetupProfile,
@@ -760,7 +770,14 @@ class TeacherHomeBody extends StatelessWidget {
     this.onSeeAllTodo,
     this.greeting,
     this.switcher,
+    this.onOpenBook,
+    this.onOpenStore,
   });
+
+  /// A book on the bookcase (its store page) and the head's "My store items"; null = no link (the bookcase's books
+  /// then open the store items).
+  final ValueChanged<int>? onOpenBook;
+  final VoidCallback? onOpenStore;
 
   /// The context switcher: under the hero's chips on a phone (the wide greeting carries it beside Go live).
   final Widget? switcher;
@@ -801,7 +818,6 @@ class TeacherHomeBody extends StatelessWidget {
   final ValueChanged<int> onOpenCourseId;
   final VoidCallback onNewCourse;
   final VoidCallback? onOpenEarnings;
-  final VoidCallback? onOpenInbox;
 
   /// The hero's quick-access chips: the bank-transfer requests and the meeting links (null = no chip).
   final VoidCallback? onOpenTransfers, onOpenMeetings;
@@ -812,7 +828,7 @@ class TeacherHomeBody extends StatelessWidget {
   /// A case of "Your application" (from [extra]'s `onboarding`) → its applicant page (D-1210).
   final ValueChanged<MeOnboardingItem>? onOpenApplication;
 
-  /// Ads / organizations / the self-fetching inbox entry (network widgets) — off in layout tests.
+  /// Ads / organizations (network widgets) — off in layout tests.
   final bool showFeeds;
 
   /// "Enter room" on the session that runs now; null = the pre-join page (openTeacherPreJoin).
@@ -854,14 +870,9 @@ class TeacherHomeBody extends StatelessWidget {
     final payout = extra?.pendingPayout;
     final hasPayout = payout != null && payout > 0;
     final needs = p('attendance_missing') + p('grading') + p('materials_missing') + p('enrollment_requests') + (hasPayout ? 1 : 0);
-    final inboxCounts = inboxEntryCounts(
-      [for (final raw in extra?.inboxPreview ?? const <Map<String, dynamic>>[]) InboxItem(raw)],
-      counts: extra?.inboxCounts ?? const {},
-      now: now,
-    );
-    // ── v7 (Tea1Home): the hero (head · four figures · quick chips) · live now · [the tasks card · my courses · the
-    //    ads | today's classes · the inbox · money]. Every count is drawn once: the tasks card carries the to-do
-    //    counts, the hero the figures, Today the day.
+    // ── v7 (Tea1Home): the hero (head · four figures · count chips) · live now · the library · the profile review ·
+    //    the ads, one column (D-2323). Every count is drawn once: the chips carry the to-dos, the day and the
+    //    transfers, the hero the figures.
     final s = stats;
     final published = courses.where((x) => x.isPublished).length;
     final earnings = extra?.earningsMonth;
@@ -873,40 +884,56 @@ class TeacherHomeBody extends StatelessWidget {
     final currency = courses.isEmpty ? null : (AppConfig.lang == 'ar' ? courses.first.currency.symbol : courses.first.currency.code);
     final List<Widget> figures;
     if (wide) {
+      // Tea1Home `.th-stat` ×4: students over the last days' bars · the rating "of n ratings" over five stars · the
+      // month's earnings with the trend against last month · the coming classes over the week strip. A new teacher
+      // reads a quiet hint where the picture would be.
+      final series = extra?.enrollmentSeries ?? const <double>[];
+      final ratings = courses.fold<int>(0, (a, x) => a + (x.rateSummary?.total ?? 0));
+      final lastMonth = extra?.earningsLastMonth;
+      final trend = earnings != null && lastMonth != null && lastMonth > 0 ? (earnings - lastMonth) / lastMonth * 100 : null;
+      final weekNow = teacherWeekStrip(schedule, now: now);
       figures = [
         T1FigureCard(
           icon: Icons.people_outline_rounded,
           label: 'home_students'.tr,
           value: firstTime && s.totalStudents == 0 ? '•' : teacherFigure(s.totalStudents),
-          footer: extra == null || extra!.enrollmentSeries.isEmpty ? null : AppSparkline(extra!.enrollmentSeries, color: c.onHero, surface: c.heroGlass, height: AppSpace.lg, fill: false),
+          footer: firstTime
+              ? T1Trend(text: 't1_hm_students_hint'.tr)
+              : series.isEmpty
+                  ? null
+                  : T1MiniBars(values: series.length > 14 ? series.sublist(series.length - 14) : series, label: 'home_students'.tr),
           onTap: toAnalysis,
         ),
         T1FigureCard(
           icon: Icons.star_outline_rounded,
           label: 'home_rating'.tr,
-          value: s.overallRating > 0 ? appDigits(s.overallRating.toStringAsFixed(1)) : '–',
-          footer: s.overallRating > 0 ? T1Stars(rating: s.overallRating) : null,
+          value: s.overallRating > 0 ? appNumber(s.overallRating, decimals: 1) : '–',
+          unit: s.overallRating > 0 && ratings > 0 ? 't1_hm_of_ratings'.tr.replaceAll('{n}', appNumber(ratings)) : null,
+          footer: s.overallRating > 0 ? T1Stars(rating: s.overallRating) : (firstTime ? T1Trend(text: 't1_hm_rating_hint'.tr) : null),
           onTap: toAnalysis,
         ),
         T1FigureCard(
           icon: Icons.account_balance_wallet_outlined,
-          label: earnings != null ? 't1_hm_earnings_month'.tr : 'home_t_published'.tr,
+          label: earnings != null || firstTime ? 't1_hm_earnings_month'.tr : 'home_t_published'.tr,
           value: earnings != null ? teacherFigure(earnings) : (firstTime ? '•' : appDigits('$published')),
           unit: earnings != null ? currency : null,
+          footer: trend != null
+              ? T1Trend(pct: trend, text: 't1_hm_vs_last_month'.tr)
+              : (firstTime ? T1Trend(text: 't1_hm_earnings_hint'.tr) : null),
           onTap: toAnalysis,
         ),
         T1FigureCard(
           icon: Icons.calendar_today_outlined,
           label: 't1_hm_upcoming'.tr,
           value: firstTime ? '•' : appDigits('$week'),
-          footer: firstTime ? null : T1WeekBars(counts: teacherWeekCounts(schedule, now: now), letters: teacherWeekLetters(now: now)),
+          footer: T1WeekBars(counts: firstTime ? List.filled(7, 0) : weekNow.counts, letters: weekNow.letters, today: firstTime ? -1 : weekNow.today),
           onTap: toSchedule,
         ),
       ];
     } else {
       figures = [
         T1Figure(value: firstTime && s.totalStudents == 0 ? '•' : teacherFigure(s.totalStudents), label: 'home_students'.tr, onTap: toAnalysis),
-        T1Figure(value: s.overallRating > 0 ? appDigits(s.overallRating.toStringAsFixed(1)) : '–', label: 'home_rating'.tr, onTap: toAnalysis),
+        T1Figure(value: s.overallRating > 0 ? appNumber(s.overallRating, decimals: 1) : '–', label: 'home_rating'.tr, onTap: toAnalysis),
         T1Figure(
           value: earnings != null ? teacherFigure(earnings) : (firstTime ? '•' : appDigits('$published')),
           label: earnings != null ? 't1_hm_earnings_month'.tr : 'home_t_published'.tr,
@@ -916,78 +943,72 @@ class TeacherHomeBody extends StatelessWidget {
       ];
     }
 
-    // ── the tasks: the automatic to-do list (D-303), else the "needs you" counts, else "You're all caught up" with
-    //    the next session — ALWAYS the one highlighted card
+    // ── the hero's two glass panels (teacher home v2, like the student's): "Needs you" = the to-do list's top three,
+    //    else the pending counts, else "all caught up" with the next session; "Today" = today's sessions, the
+    //    running one with "Enter the room" (long-press: the guest link). Every count is drawn here once (the payout
+    //    is the money card's).
     final hasTodo = todoList != null && todoList.items.isNotEmpty;
     final needsNoPayout = needs - (hasPayout ? 1 : 0);
-    final queue = hasTodo
-        ? ParentComponent(
-            featureKey: 'teacher_home.todo',
-            child: T1TasksCard(
-              list: todoList,
-              onOpenItem: onOpenTodo ?? (_) {},
-              onMenu: onTodoMenu ?? (_, _) {},
-              onSeeAll: onSeeAllTodo,
-              wide: wide, // the wide body: the tasks column is roomy enough for the action beside the text
-            ),
-          )
-        : HomeQueueCard(
-            title: 'home_tasks'.tr,
-            icon: Icons.checklist_rounded,
-            count: needs,
-            empty: needsNoPayout == 0,
-            emptyState: T1CaughtUp(
-              message: nextLine == null ? null : 't1_hm_calm_done_sub'.tr.replaceAll('{next}', nextLine),
-              checked: ['t1_hm_checked_attendance'.tr, 't1_hm_checked_grading'.tr, 't1_hm_checked_requests'.tr],
-              payout: hasPayout ? 't1_hm_payout_due'.tr.replaceAll('{n}', appCompactNumber(payout)) : null,
-            ),
-            child: HomeStatStrip(padding: EdgeInsets.zero, items: [
-              HomeStat(icon: Icons.how_to_reg_outlined, label: 'home_t_attendance'.tr, count: p('attendance_missing'), tone: c.warning, onTap: () => onTab(1)),
-              HomeStat(icon: Icons.grading_rounded, label: 'home_t_grading'.tr, count: p('grading'), tone: c.primary, onTap: () => onTab(1)),
-              HomeStat(icon: Icons.upload_file_outlined, label: 'home_t_material'.tr, count: p('materials_missing'), tone: c.accent2, onTap: () => openAddClassMaterials(context, courses: courses)),
-              HomeStat(icon: Icons.person_add_alt_outlined, label: 'home_t_requests'.tr, count: p('enrollment_requests'), tone: c.primary, onTap: () => onTab(1)),
-              HomeStat(
-                icon: Icons.payments_outlined,
-                label: 'home_t_payout_pending'.tr,
-                count: hasPayout ? 1 : 0,
-                value: hasPayout ? appCompactNumber(payout) : '0',
-                tone: c.success,
-                onTap: onOpenEarnings,
-              ),
-            ]),
-          );
-
-    // ── today's classes: a time column and a bar per class; the running one carries "Enter the room" (long-press: the
-    //    guest link). A free day is ONE line naming the next class.
-    final todayCard = ParentComponent(
+    final needRows = [
+      TeacherNeed(icon: Icons.how_to_reg_outlined, label: 'home_t_attendance'.tr, count: p('attendance_missing'), onTap: () => onTab(1)),
+      TeacherNeed(icon: Icons.grading_rounded, label: 'home_t_grading'.tr, count: p('grading'), onTap: () => onTab(1)),
+      TeacherNeed(icon: Icons.upload_file_outlined, label: 'home_t_material'.tr, count: p('materials_missing'), onTap: () => openAddClassMaterials(context, courses: courses)),
+      TeacherNeed(icon: Icons.person_add_alt_outlined, label: 'home_t_requests'.tr, count: p('enrollment_requests'), onTap: () => onTab(1)),
+    ];
+    final needsSeeAll = hasTodo ? onSeeAllTodo : (needsNoPayout > 0 ? () => onTab(1) : null);
+    final caughtUpLine = nextLine == null ? null : 't1_hm_calm_done_sub'.tr.replaceAll('{next}', nextLine);
+    final needsPanel = TeacherNeedsPanel(
+      todo: hasTodo ? todoList : null,
+      needs: needRows,
+      onOpenTodo: onOpenTodo,
+      onSeeAll: needsSeeAll,
+      caughtUpLine: caughtUpLine,
+    );
+    final todayPanel = ParentComponent(
       key: const ValueKey('teacher_home_schedule'),
-      child: T1TodayCard(
-        rows: [
+      child: TeacherTodayPanel(
+        slots: [
           for (final x in today)
-            T1TodayRow(
-              start: AppTime.time(teacherSessionUtc(x, x.startTime)),
-              end: AppTime.time(teacherSessionUtc(x, x.endTime)),
+            TeacherTodaySlot(
+              time: AppTime.clockOf(teacherSessionUtc(x, x.startTime)),
               title: x.courseName,
-              subtitle: x.maxStudents == null ? null : teacherStudentsText(x.maxStudents!),
+              sub: x.isOngoing || x.isLive
+                  ? 't1_hm_live_short'.tr
+                  : [AppTime.time(teacherSessionUtc(x, x.endTime)), if (x.maxStudents != null) teacherStudentsText(x.maxStudents!)].join(' · '),
               live: x.isOngoing || x.isLive,
               onTap: () => onOpenCourseId(x.courseId),
               onEnter: x.isOngoing || x.isLive ? () => enterRoom(x) : null,
-              onEnterLongPress: x.isOngoing || x.isLive ? () => openTeacherGuestLink(context, x) : null,
+              onGuestLink: x.isOngoing || x.isLive ? () => openTeacherGuestLink(context, x) : null,
             ),
         ],
-        empty: freeDay,
+        freeLine: freeDay,
         onSchedule: toSchedule,
       ),
     );
 
-    // ── inbox: ONE slim entry, only while it holds something (its count is the actionable one)
-    final unread = extra?.notificationsUnread ?? 0;
-    final inboxShown = extra != null && inboxEntryShown(inboxCounts, unread: unread);
-
-    // ── money: the bank-transfer receipts to confirm and the payout on its way, each opening its page
+    // ── money: the bank-transfer receipts to confirm and the payout on its way, each opening its page — the
+    //    "Payment requests" chip's panel (D-2323), the money card in the body with the chips switched off
+    final transfers = extra?.transfers;
     final moneyRows = [
       if (onOpenTransfers != null && !firstTime)
-        T1MoneyRow(icon: Icons.receipt_long_outlined, tone: c.warning, title: 'transfer_requests_title'.tr, subtitle: 't1_hm_money_transfers_sub'.tr, onTap: onOpenTransfers),
+        T1MoneyRow(
+          icon: Icons.receipt_long_outlined,
+          tone: c.warning,
+          title: (transfers?.count ?? 0) == 0
+              ? 'transfer_requests_title'.tr
+              : countText(transfers!.count,
+                  ar1: 'طلب دفع بالتحويل', ar2: 'طلبا دفع بالتحويل', arFew: '{n} طلبات دفع بالتحويل', arMany: '{n} طلب دفع بالتحويل', en1: '1 transfer to confirm', en: '{n} transfers to confirm'),
+          subtitle: transfers == null
+              ? 't1_hm_money_transfers_sub'.tr
+              : transfers.count == 0
+                  ? 'w3_tr_none'.tr
+                  : [
+                      'w3_tr_waiting'.tr,
+                      if (transfers.sum case final double s) finMoney(s, transfers.currency),
+                    ].join(t('، ', ', ')),
+          names: transfers?.names ?? const [],
+          onTap: onOpenTransfers,
+        ),
       if (hasPayout)
         T1MoneyRow(
           icon: Icons.account_balance_wallet_outlined,
@@ -998,43 +1019,99 @@ class TeacherHomeBody extends StatelessWidget {
         ),
     ];
 
+    // ── round 2 (D-2320): the same two sets as two count chips on the hero, each opening its side panel, and the
+    //    money rows as the third (D-2323); the panels above (and the money card in the body) stay the fallback of
+    //    `teacher_home.hero_chips` switched off. Each count is drawn once, on its chip.
+    Widget heroPanels;
+    if (teacherHeroChipsOn) {
+      final live = today.where((x) => x.isOngoing || x.isLive).toList();
+      final byClock = [...live, ...today.where((x) => !live.contains(x))];
+      final todayRows = [
+        for (final x in byClock)
+          T1TodayRow(
+            start: AppTime.clockOf(teacherSessionUtc(x, x.startTime)),
+            end: AppTime.clockOf(teacherSessionUtc(x, x.endTime)),
+            title: x.courseName,
+            subtitle: x.isOngoing || x.isLive
+                ? null
+                : [AppTime.time(teacherSessionUtc(x, x.endTime)), if (x.maxStudents != null) teacherStudentsText(x.maxStudents!)].join(' · '),
+            live: x.isOngoing || x.isLive,
+            onTap: () => onOpenCourseId(x.courseId),
+            onEnter: x.isOngoing || x.isLive ? () => enterRoom(x) : null,
+            onEnterLongPress: x.isOngoing || x.isLive ? () => openTeacherGuestLink(context, x) : null,
+          ),
+      ];
+      // the needs chip leaves only with the to-do switched off and nothing pending (the key is teacher_todo_page's
+    // kTeacherTodoFeatureKey, a deferred library)
+      final needsChip = !(todoList == null && needsNoPayout == 0 && AppConfig.disableList.contains('teacher_home.todo'));
+      heroPanels = TeacherHeroPeekBar(
+        needsCount: todoList?.totalCount ?? needsNoPayout,
+        needsUrgent: (todoList?.highCount ?? 0) > 0,
+        todayCount: today.length,
+        todayLive: live.isNotEmpty,
+        moneyCount: transfers?.count ?? 0,
+        onMoney: moneyRows.isEmpty ? null : () => showTeacherMoneyPeek(context, rows: moneyRows, onEarnings: hasPayout ? onOpenEarnings : null),
+        onNeeds: needsChip
+            ? () => showTeacherNeedsPeek(
+                  context,
+                  todo: hasTodo ? todoList : null,
+                  needs: needRows,
+                  onOpenTodo: onOpenTodo,
+                  onTodoMenu: onTodoMenu,
+                  onSeeAll: needsSeeAll,
+                  caughtUpLine: caughtUpLine,
+                )
+            : null,
+        onToday: () => showTeacherTodayPeek(context, rows: todayRows, freeLine: freeDay, onSchedule: toSchedule),
+      );
+    } else {
+      heroPanels = StudentHeroPanels(needs: needsPanel, today: todayPanel);
+    }
+
     // ── my courses: the ones that matter as course tiles (a sideways row on phones), "Published: n" in the head
     final focus = teacherCourseFocus(courses);
-    Widget tile(TeacherCourse x) => _TeacherCourseTile(course: x, onTap: () => onOpenCourse(x));
+    // "Live now" · "Today 7:30" · "Sunday 4:00": the course's next class
+    String? nextOf(TeacherCourse x) {
+      final mine = [...schedule.where((s) => s.courseId == x.id)]..sort((a, b) => teacherSessionUtc(a, a.startTime).compareTo(teacherSessionUtc(b, b.startTime)));
+      if (mine.isEmpty) return null;
+      if (mine.any((s) => s.isLive || s.isOngoing)) return 't1_hm_live_short'.tr;
+      final at = teacherSessionUtc(mine.first, mine.first.startTime);
+      return '${mine.first.isToday ? 't1_hm_age_today'.tr : AppTime.date(at, pattern: 'EEEE')} ${AppTime.time(at)}';
+    }
+
+    Widget tile(TeacherCourse x) => _TeacherCourseTile(course: x, next: nextOf(x), onTap: () => onOpenCourse(x));
     final coursesCard = T1Card(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         T1CardHead(
           title: 't1_hm_my_courses'.tr,
           pills: [if (courses.isNotEmpty) T1CountPill(text: 't1_hm_published_n'.tr.replaceAll('{n}', '$published'), tone: c.primary)],
-          link: courses.isEmpty ? null : 't1_hm_all_courses_n'.tr.replaceAll('{n}', '${courses.length}'),
+          link: courses.isEmpty ? null : 't1_hm_all_courses_n'.tr.replaceAll('{n}', appNumber(courses.length)),
           onLink: () => onTab(1),
         ),
         const SizedBox(height: AppSpace.sm),
         if (courses.isEmpty)
-          AppEmpty(
-            icon: Icons.auto_stories_rounded,
-            title: 't1_hm_first_course'.tr,
-            message: 't1_hm_first_course_sub'.tr,
-            actionLabel: 'hs_add_course'.tr,
-            onAction: onNewCourse,
-          )
+          T1FirstCourse(onNew: onNewCourse, onHelp: () => showHelpForPage(context, 'teacher.course_editor'))
         else
           ParentComponent(
             key: const ValueKey('teacher_home_courses_row'),
             child: wide
-                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    for (var k = 0; k < 3; k++) ...[
-                      if (k > 0) const SizedBox(width: AppSpace.sm),
-                      Expanded(child: k < focus.length ? tile(focus[k]) : const SizedBox.shrink()),
-                    ],
-                  ])
-                : SizedBox(
-                    height: CourseListCard.tileHeight(context, _kTile),
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: math.min(focus.length, 6),
-                      separatorBuilder: (_, _) => const SizedBox(width: AppSpace.sm),
-                      itemBuilder: (_, k) => SizedBox(width: _kTile, child: tile(focus[k])),
+                ? IntrinsicHeight(
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      for (var k = 0; k < 3; k++) ...[
+                        if (k > 0) const SizedBox(width: AppSpace.sm),
+                        Expanded(child: k < focus.length ? tile(focus[k]) : const SizedBox.shrink()),
+                      ],
+                    ]),
+                  )
+                : SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: IntrinsicHeight(
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        for (var k = 0; k < math.min(focus.length, 6); k++) ...[
+                          if (k > 0) const SizedBox(width: AppSpace.sm),
+                          SizedBox(width: _kTile, child: tile(focus[k])),
+                        ],
+                      ]),
                     ),
                   ),
           ),
@@ -1052,21 +1129,14 @@ class TeacherHomeBody extends StatelessWidget {
     final apps = extra?.onboarding ?? const <MeOnboardingItem>[];
     final needsAction = apps.isNotEmpty && homeApplicationNeedsAction(apps);
 
-    // the hero's chips (phones; the wide hero carries the meeting links beside Go live): the transfers, my busiest
-    // course, the meeting links
-    String courseName(TeacherCourse x) {
-      final ar = x.titleAr ?? '', en = x.titleEn ?? '';
-      return AppConfig.lang == 'ar' ? (ar.isEmpty ? en : ar) : (en.isEmpty ? ar : en);
-    }
-
+    // the hero's chips (phones; the wide hero carries the meeting links beside Go live): the meeting links only —
+    // the transfers are the money card's, the courses the bookcase's
     final chips = <Widget>[
-      if (onOpenTransfers != null && !firstTime) T1Chip(icon: Icons.receipt_long_outlined, label: 'transfer_requests_title'.tr, tone: c.warning, onTap: onOpenTransfers),
-      for (final x in focus.take(1)) T1Chip(icon: Icons.calculate_outlined, label: courseName(x), tone: c.primary, onTap: () => onOpenCourse(x)),
       if (onOpenMeetings != null) T1Chip(icon: Icons.videocam_outlined, label: t('روابط الاجتماعات', 'Meeting links'), tone: c.accent2, onTap: onOpenMeetings),
     ];
 
-    // a first visit: the tasks card is the three first steps (the course form from step two on)
-    final Widget queueCard = firstTime && !hasTodo && needsNoPayout == 0
+    // a first visit: the three first steps (the course form from step two on), the body's first card
+    final Widget? firstSteps = firstTime && !hasTodo && needsNoPayout == 0
         ? HomeQueueCard(
             title: 'home_tasks'.tr,
             icon: Icons.checklist_rounded,
@@ -1076,42 +1146,55 @@ class TeacherHomeBody extends StatelessWidget {
               T1Step(title: 't1_hm_step3'.tr, body: 't1_hm_step3_sub'.tr, onTap: onNewCourse),
             ]),
           )
-        : queue;
+        : null;
 
-    final work = T2Columns(
-      from: 900,
-      startFlex: 2,
-      endFlex: 1,
-      start: [
-        HomeEntrance(index: 1, child: queueCard),
-        coursesCard,
-        if (showFeeds) const HomeAdsSlider(padding: EdgeInsets.zero),
-      ],
-      end: [
-        HomeEntrance(index: 2, child: todayCard),
-        if (inboxShown) InboxEntry(counts: inboxCounts, unread: unread, onTap: onOpenInbox, padding: EdgeInsets.zero),
-        if (extra == null && showFeeds) const InboxEntryCard(padding: EdgeInsets.zero),
-        if (moneyRows.isNotEmpty) T1MoneyCard(rows: moneyRows, onEarnings: onOpenEarnings),
-      ],
-    );
+    // "My library": the bookcase of my courses and books (the /me/home `shelf`); the course tiles stay the answer of an
+    // older server, an empty shelf (the first course card) and `teacher_home.library` switched off
+    // the money card only with the hero chips switched off (on, it is the "Payment requests" chip's panel)
+    final money = moneyRows.isEmpty || teacherHeroChipsOn ? null : T1MoneyCard(rows: moneyRows, onEarnings: onOpenEarnings);
+    final shelf = extra?.shelf;
+    final Widget library = shelf != null && !shelf.isEmpty && !AppConfig.disableList.contains(kTeacherLibraryFeatureKey)
+        ? ParentComponent(
+            featureKey: kTeacherLibraryFeatureKey,
+            child: TeacherShelfSection(
+              shelf: shelf,
+              onOpenCourse: onOpenCourseId,
+              onOpenBook: onOpenBook,
+              onNewCourse: onNewCourse,
+              onStore: onOpenStore,
+              onAllCourses: teacherTabOn(1) ? () => onTab(1) : null,
+            ),
+          )
+        : coursesCard;
+
+    // ONE column at every width (D-2323): the bookcase, then (chips off) the money card, then the profile review
+    final gap = wide ? AppSpace.lg : AppSpace.md;
+    final blocks = <Widget>[
+      ?firstSteps,
+      HomeEntrance(index: 2, child: library),
+      ?money,
+      if (extra?.review case final TeacherProfileReview r) T1ProfileReviewCard(rejected: r.rejected, progress: r.progress, onOpen: onSetupProfile),
+      if (showFeeds) const HomeAdsSlider(padding: EdgeInsets.zero),
+    ];
 
     return T1HomeHero(
       head: greeting ?? const SizedBox.shrink(),
       stats: figures,
+      panels: HomeEntrance(index: 1, child: heroPanels),
       chips: wide ? const [] : chips,
       footer: wide ? null : switcher,
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (stale != null) ...[stale, const SizedBox(height: AppSpace.md)],
+        if (stale != null) ...[stale, SizedBox(height: gap)],
         for (final r in liveNow) ...[
           T1LiveCard(room: r, onJoin: () => joinHomeLiveRoom(context, r)),
-          const SizedBox(height: AppSpace.md),
+          SizedBox(height: gap),
         ],
-        if (needsAction) ...[HomeApplicationCard(items: apps, onOpen: onOpenApplication), const SizedBox(height: AppSpace.md)],
-        work,
-        if (apps.isNotEmpty && !needsAction) ...[const SizedBox(height: AppSpace.md), HomeApplicationCard(items: apps, onOpen: onOpenApplication)],
+        if (needsAction) ...[HomeApplicationCard(items: apps, onOpen: onOpenApplication), SizedBox(height: gap)],
+        for (final (i, b) in blocks.indexed) ...[if (i > 0) SizedBox(height: gap), b],
+        if (apps.isNotEmpty && !needsAction) ...[SizedBox(height: gap), HomeApplicationCard(items: apps, onOpen: onOpenApplication)],
         if (showFeeds)
-          const ParentComponent(
-            child: Padding(key: ValueKey('teacher_home_org'), padding: EdgeInsets.only(top: AppSpace.md), child: HomeOrgMix()),
+          ParentComponent(
+            child: Padding(key: const ValueKey('teacher_home_org'), padding: EdgeInsets.only(top: gap), child: const HomeOrgMix()),
           ),
         const SizedBox(height: AppSpace.lg),
       ]),
@@ -1119,39 +1202,32 @@ class TeacherHomeBody extends StatelessWidget {
   }
 }
 
-/// A figure in full with its thousands grouped ("12,450"), in the platform's digits.
-String teacherFigure(num n) {
-  final whole = n.round();
-  final raw = whole.abs().toString();
-  final b = StringBuffer();
-  for (var i = 0; i < raw.length; i++) {
-    if (i > 0 && (raw.length - i) % 3 == 0) b.write(',');
-    b.write(raw[i]);
-  }
-  return appDigits('${whole < 0 ? '-' : ''}$b');
-}
+/// A figure in full with its thousands grouped ("12,450" · "١٢٬٤٥٠"), through [appNumber].
+String teacherFigure(num n) => appNumber(n.round());
 
 /// "9 students" in the app's language.
 String teacherStudentsText(int n) =>
     countText(n, ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students').replaceAll('{n}', appDigits('$n'));
 
-/// Classes per day over the next seven days, today first.
-List<int> teacherWeekCounts(List<ScheduleSession> schedule, {DateTime? now}) {
+/// This calendar week as the "Upcoming classes" strip draws it (Tea1Home `.th-week`): Sunday first, classes per day,
+/// the day letters and today's index.
+({List<int> counts, List<String> letters, int today}) teacherWeekStrip(List<ScheduleSession> schedule, {DateTime? now}) {
   final t = AppTime.toZone((now ?? DateTime.now()).toUtc());
-  final from = DateTime(t.year, t.month, t.day);
-  final out = List<int>.filled(7, 0);
+  final day = DateTime(t.year, t.month, t.day);
+  final today = day.weekday % 7; // Sunday 0 … Saturday 6
+  final from = day.subtract(Duration(days: today));
+  final counts = List<int>.filled(7, 0);
   for (final x in schedule) {
     final w = AppTime.toZone(teacherSessionUtc(x, x.startTime));
     final d = DateTime(w.year, w.month, w.day).difference(from).inDays;
-    if (d >= 0 && d < 7) out[d]++;
+    if (d >= 0 && d < 7) counts[d]++;
   }
-  return out;
-}
-
-/// The next seven days' letters, today first ("ح ن ث …" / "S M T …").
-List<String> teacherWeekLetters({DateTime? now}) {
-  final t = (now ?? DateTime.now()).toUtc();
-  return [for (var i = 0; i < 7; i++) AppTime.date(t.add(Duration(days: i)), pattern: 'EEEEE')];
+  final utc = (now ?? DateTime.now()).toUtc();
+  return (
+    counts: counts,
+    letters: [for (var i = 0; i < 7; i++) AppTime.date(utc.add(Duration(days: i - today)), pattern: 'EEEEE')],
+    today: today,
+  );
 }
 
 /// Sessions in the next seven days (today included): the "This week" figure of the instructor's home.
@@ -1170,38 +1246,34 @@ const double _kTile = AppDashSize.courseTile;
 
 
 
-/// One of my courses as the shared course tile: the cover (or its initial art), the status chip, live / recorded,
-/// students · sessions · rating.
+/// One of my courses as the home's tile: how it is taught, subject and price, students, the next class (or "Draft").
 class _TeacherCourseTile extends StatelessWidget {
-  const _TeacherCourseTile({required this.course, required this.onTap});
+  const _TeacherCourseTile({required this.course, required this.onTap, this.next});
   final TeacherCourse course;
+  final String? next;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final x = course;
+    final isAr = AppConfig.lang == 'ar';
     final ar = x.titleAr ?? '', en = x.titleEn ?? '';
-    return CourseListCard(
-      shape: CourseCardShape.tile,
-      title: AppConfig.lang == 'ar' ? (ar.isEmpty ? en : ar) : (en.isEmpty ? ar : en),
-      imageUrl: x.imageUrl,
-      chip: CourseCoverChip.status(context, published: x.isPublished),
-      meta: [x.type == 'live' ? 'course_list_live'.tr : 'course_list_recorded'.tr, if (x.effectivePrice > 0) coursePriceLabel(x.currency, x.effectivePrice)],
+    final title = isAr ? (ar.isEmpty ? en : ar) : (en.isEmpty ? ar : en);
+    final subject = x.category == null ? null : (isAr ? x.category!.nameAr : x.category!.nameEn);
+    final cover = TeacherCourseCover(subjectKey: courseSubjectKeyOf(title, subject: subject), seed: title, muted: !x.isPublished, glyph: AppIconSize.lg, glyphAtEnd: true);
+    return T1CourseTile(
+      title: title,
+      cover: x.imageUrl.trim().isEmpty ? cover : AppNetworkImage(url: x.imageUrl, width: double.infinity, fit: BoxFit.cover, borderRadius: BorderRadius.zero, fallback: cover),
+      tag: x.type == 'live' ? 'course_list_live'.tr : 'course_list_recorded'.tr,
+      tagTone: x.type == 'live' ? AppTone.danger : AppTone.brand,
+      meta: [?subject, if (x.effectivePrice > 0) teacherPlanPrice(x)].join(isAr ? '، ' : ', '),
+      students: teacherStudentsText(x.studentsCount),
+      next: x.isPublished ? next : 'status_draft'.tr,
       isPrivate: x.isPrivate,
-      footer: CourseStatsFooter(
-        students: x.studentsCount,
-        sessions: x.sessionsCount,
-        rating: x.rateSummary != null && x.rateSummary!.total > 0 ? x.rateSummary!.average : null,
-      ),
       onTap: onTap,
     );
   }
 }
-
-
-
-
-
 
 /// The courses with the most students first, drafts last.
 List<TeacherCourse> teacherCourseFocus(List<TeacherCourse> all) => [...all]

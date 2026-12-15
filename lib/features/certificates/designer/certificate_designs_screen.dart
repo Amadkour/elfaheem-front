@@ -26,8 +26,9 @@ import 'package:flutter_education_app/features/certificates/designer/certificate
 import 'package:flutter_education_app/features/certificates/studio/cert_engine_studio.dart' show openCertificateStudio;
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppAreaScope, AppButton, AppCard, AppEmpty, AppElevation, AppHero, AppHeroStat, AppListSkeleton, AppType, AppSpace,
-        AppRadius, AppIconSize, AppBorder, AppTouch, appInk;
+    show AppAlertDialog, AppAreaScope, AppButton, AppCard, AppChip, AppDashSize, AppEmpty, AppElevation, AppHero, AppHeroStat, AppListSkeleton,
+        AppType, AppSpace, AppRadius, AppIconSize, AppBorder, AppTouch, appInk;
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppReveal, AppTilt;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry;
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_flow.dart' show openCertIssueFlow;
@@ -37,6 +38,7 @@ import 'package:flutter_education_app/features/certificates/issue/cert_verify_lo
 import 'package:flutter_education_app/features/certificates/issue/cert_verify_page.dart' show openCertVerify;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import 'package:flutter_education_app/features/certificates/cert_hub.dart';
 
 class CertificateDesignsProvider extends BaseProvider {
   final ApiClient _api;
@@ -123,6 +125,14 @@ class CertificateDesignsProvider extends BaseProvider {
 bool certSameDefaultScope(CertDesign a, CertDesign b) =>
     a.orgId != null ? a.orgId == b.orgId : (b.orgId == null && a.ownerId == b.ownerId);
 
+/// The design's accent from its theme (a `#RRGGBB` string), null when it has none.
+Color? _accentOf(CertDesign d) {
+  final t = d.extra['theme'];
+  final hex = t is Map ? t['color'] : null;
+  if (hex is! String || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(hex)) return null;
+  return Color(0xFF000000 | int.parse(hex.substring(1), radix: 16));
+}
+
 /// THE default design of its scope (`apply_all`).
 bool certIsDefault(CertDesign d) => d.extra['apply_all'] == true;
 
@@ -171,23 +181,15 @@ class _View extends StatelessWidget {
         onAction: () => _open(context),
       );
     } else {
-      designs = T2TileGrid(
-        maxColumns: 4,
-        minTile: 240,
-        children: [
-          for (var i = 0; i < p.items.length; i++)
-            // the page's one orchestrated entrance: the first cards rise in once
-            AppReveal(
-              index: i,
-              group: 'cert.designs',
-              child: _DesignCard(
-                design: p.items[i],
-                certificateId: certificateId,
-                orgId: orgId,
-                onOpen: () => _open(context, designId: p.items[i].id),
-              ),
-            ),
-        ],
+      designs = _DesignsGrid(
+        items: p.items,
+        onNew: () => _open(context),
+        cardOf: (d) => _DesignCard(
+          design: d,
+          certificateId: certificateId,
+          orgId: orgId,
+          onOpen: () => _open(context, designId: d.id),
+        ),
       );
     }
 
@@ -236,27 +238,166 @@ class _View extends StatelessWidget {
     return T2HeroPage(
       title: 'cert_designs_title'.tr,
       onRefresh: () => p.load(orgId: orgId),
-      hero: AppHero(
-        kicker: 't2_cert_kicker'.tr,
-        title: 't2_certd_title'.tr,
-        stats: p.items.isEmpty ? const [] : [AppHeroStat(value: '${p.items.length}', label: 't2_certd_stat'.tr)],
-        actions: [
-          if (standalone && def != null)
-            ParentComponent(
-              featureKey: 'certificates.standalone',
-              child: AppButton.hot(
-                label: 't2_certd_issue'.tr,
-                icon: Icons.workspace_premium_outlined,
-                onPressed: () => openCertIssueFlow(context, designId: def.id, designName: def.name, orgId: orgId),
-              ),
+      hero: standalone
+          ? CertHubHero(
+              tab: CertHubTab.designs,
+              orgId: orgId,
+              title: 't2_certd_title'.tr,
+              subtitle: 't7_designs_sub'.tr,
+            )
+          : AppHero(
+              kicker: 't2_cert_kicker'.tr,
+              title: 't2_certd_title'.tr,
+              stats: p.items.isEmpty ? const [] : [AppHeroStat(value: appNumber(p.items.length), label: 't2_certd_stat'.tr)],
+              actions: [AppButton.secondary(label: 'cert_new_design'.tr, glyph: 'addline', onPressed: () => _open(context))],
             ),
-          AppButton.secondary(label: 'cert_new_design'.tr, icon: Icons.add_rounded, onPressed: () => _open(context)),
-        ],
-      ),
       children: [
         if (standalone) T2TileGrid(maxColumns: 4, minTile: 200, children: shortcuts),
         AppCard(title: 't2_certd_mine'.tr, child: designs),
       ],
+    );
+  }
+}
+
+/// The designs card's body: the language filter, then the designs with a dashed "New design" tile first.
+class _DesignsGrid extends StatefulWidget {
+  const _DesignsGrid({required this.items, required this.cardOf, required this.onNew});
+
+  final List<CertDesign> items;
+  final Widget Function(CertDesign d) cardOf;
+  final VoidCallback onNew;
+
+  @override
+  State<_DesignsGrid> createState() => _DesignsGridState();
+}
+
+class _DesignsGridState extends State<_DesignsGrid> {
+  String _lang = 'all';
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = [for (final d in widget.items) if (_lang == 'all' || d.langs.contains(_lang)) d];
+    final tiles = <Widget>[
+      _NewDesignTile(onTap: widget.onNew),
+      for (var i = 0; i < shown.length; i++)
+        // the page's one orchestrated entrance: the first cards rise in once
+        AppReveal(index: i, group: 'cert.designs', child: widget.cardOf(shown[i])),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
+        AppChip(label: 't7_lang_all'.tr, selected: _lang == 'all', count: widget.items.length, onTap: () => setState(() => _lang = 'all')),
+        AppChip(label: 'certd_lang_ar'.tr, selected: _lang == 'ar', onTap: () => setState(() => _lang = 'ar')),
+        AppChip(label: 'certd_lang_en'.tr, selected: _lang == 'en', onTap: () => setState(() => _lang = 'en')),
+      ]),
+      AppSpace.gapMd,
+      T2TileGrid(maxColumns: 4, minTile: 240, children: tiles),
+    ]);
+  }
+}
+
+/// The dashed first tile: start a design.
+class _NewDesignTile extends StatelessWidget {
+  const _NewDesignTile({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = c.kit.primaryTone;
+    final radius = BorderRadius.circular(AppRadius.tile);
+    return Semantics(
+      button: true,
+      label: 'cert_new_design'.tr,
+      excludeSemantics: true,
+      child: CustomPaint(
+        foregroundPainter: _DashedBorder(color: t.color.withValues(alpha: .45), radius: AppRadius.tile),
+        child: Material(
+          color: t.tint.withValues(alpha: .45),
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppDashSize.courseTile),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.md),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    width: AppDashSize.avatarSm,
+                    height: AppDashSize.avatarSm,
+                    decoration: BoxDecoration(color: t.tint, borderRadius: BorderRadius.circular(AppRadius.card)),
+                    child: Icon(Icons.add_rounded, color: t.ink, size: AppIconSize.xl),
+                  ),
+                  AppSpace.gapSm,
+                  Text('cert_new_design'.tr, textAlign: TextAlign.center, style: AppType.section(context).copyWith(color: t.ink)),
+                  const SizedBox(height: AppSpace.xxs),
+                  Text('t7_new_design_sub'.tr, textAlign: TextAlign.center, style: AppType.meta(context)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBorder extends CustomPainter {
+  const _DashedBorder({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppBorder.focus;
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 10) {
+        canvas.drawPath(m.extractPath(d, (d + 6).clamp(0, m.length)), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorder old) => old.color != color || old.radius != radius;
+}
+
+/// A small certificate drawn from plain values (the design's own accent on paper): a frame, a medallion and three
+/// lines. The list only has the design's colours, not a picture of it.
+class CertMiniSheet extends StatelessWidget {
+  const CertMiniSheet({super.key, required this.accent});
+
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget line(double w) => Container(
+        width: w,
+        height: AppSpace.xxs,
+        decoration: BoxDecoration(color: c.textLight.withValues(alpha: .5), borderRadius: BorderRadius.circular(AppRadius.pill)));
+    return ExcludeSemantics(
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.xs),
+        decoration: BoxDecoration(color: c.cardBg, boxShadow: AppElevation.of(context, 2)),
+        child: Container(
+          decoration: BoxDecoration(border: Border.all(color: accent, width: AppBorder.focus)),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+            Container(width: AppSpace.md, height: AppSpace.md, decoration: BoxDecoration(color: accent, shape: BoxShape.circle)),
+            AppSpace.gapXs,
+            Container(width: AppSpace.xxl, height: AppSpace.xs, decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(AppRadius.pill))),
+            AppSpace.gapXs,
+            line(AppSpace.xxl),
+            const SizedBox(height: AppSpace.xxs),
+            line(AppSpace.xl),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -307,7 +448,7 @@ class _DesignCard extends StatelessWidget {
                   child: Container(
                     decoration: BoxDecoration(color: c.cardBg, boxShadow: AppElevation.of(context, 2)),
                     child: design.backgroundUrl == null
-                        ? Icon(Icons.workspace_premium_outlined, color: c.textLight, size: AppIconSize.xl)
+                        ? CertMiniSheet(accent: _accentOf(design) ?? c.kit.warn.color)
                         : Image.network(design.backgroundUrl!, fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => Icon(Icons.broken_image_outlined, color: c.textLight)),
                   ),
@@ -343,6 +484,12 @@ class _DesignCard extends StatelessWidget {
               )
             else if (design.canEdit)
               PopupMenuButton<String>(
+                icon: Container(
+                  width: AppTouch.min - AppSpace.xs,
+                  height: AppTouch.min - AppSpace.xs,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: c.cardBg, border: Border.all(color: c.kit.line, width: AppBorder.strong)),
+                  child: Icon(Icons.more_horiz_rounded, size: AppIconSize.md, color: c.textDark),
+                ),
                 onSelected: (v) async {
                   if (v == 'edit') {
                     onOpen();
@@ -357,7 +504,7 @@ class _DesignCard extends StatelessWidget {
                   } else if (v == 'delete') {
                     final ok = await showDialog<bool>(
                       context: context,
-                      builder: (ctx) => AlertDialog(
+                      builder: (ctx) => AppAlertDialog(
                         title: Text('cert_delete_design_title'.tr),
                         content: Text('cert_delete_design_body'.tr),
                         actions: [
@@ -387,7 +534,7 @@ class _DesignCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.sm),
               child: AppButton.secondary(
                 expand: true,
-                icon: Icons.workspace_premium_outlined,
+                glyph: 'cert',
                 label: 'ci_issue_action'.tr,
                 onPressed: busy
                     ? null
@@ -400,7 +547,7 @@ class _DesignCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.sm),
             child: AppButton.primary(
               expand: true,
-              icon: Icons.check_rounded,
+              glyph: 'tick',
               label: 'cert_use_design'.tr,
               onPressed: busy
                   ? null

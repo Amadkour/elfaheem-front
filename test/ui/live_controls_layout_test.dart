@@ -77,7 +77,8 @@ void main() {
         expect(find.byKey(const ValueKey('live_room.hand')), findsNothing);
         final endX = t.getCenter(find.byKey(const ValueKey('live_room.end'))).dx;
         final micX = t.getCenter(find.byKey(const ValueKey('live_room.mic'))).dx;
-        expect(endX, greaterThan(micX));
+        // the pill follows the reading direction, End last
+        expect(endX, AppConfig.lang == 'ar' ? lessThan(micX) : greaterThan(micX));
         await t.tap(more);
         await t.pump(const Duration(milliseconds: 400));
         expect(find.byKey(const ValueKey('live_room.hand.sheet')), findsOneWidget);
@@ -91,8 +92,8 @@ void main() {
         final endX = t.getCenter(find.byKey(const ValueKey('live_room.end'))).dx;
         final reactX = t.getCenter(find.byKey(const ValueKey('live_room.reactions'))).dx;
         expect(endX, greaterThan(reactX));
-        // device chevron opens the picker
-        await t.tap(find.byKey(const ValueKey('live_room.mic.devices')));
+        // a long press (or a right click) opens the picker
+        await t.longPress(find.byKey(const ValueKey('live_room.mic')));
         await t.pump(const Duration(milliseconds: 400));
         expect(find.text('USB headset'), findsOneWidget);
         await t.tapAt(const Offset(5, 5));
@@ -127,12 +128,13 @@ void main() {
       for (final k in gone) {
         expect(find.byKey(ValueKey(k)), findsNothing, reason: k);
       }
-      expect(find.byKey(const ValueKey('live_room.lobby')), findsOneWidget);
+      expect(find.byKey(const ValueKey('live_room.lobby')), findsNothing, reason: 'on the top row, and in More on a phone');
       expect(find.byKey(const ValueKey('live_room.chat')), findsOneWidget, reason: 'the chat is pinned');
       final more = find.byKey(const ValueKey('live_room.more'));
       if (more.evaluate().isNotEmpty) {
         await t.tap(more);
         await t.pump(const Duration(milliseconds: 400));
+        expect(find.byKey(const ValueKey('live_room.lobby.sheet')), findsOneWidget);
         for (final k in gone) {
           expect(find.byKey(ValueKey('$k.sheet')), findsNothing, reason: '$k.sheet');
         }

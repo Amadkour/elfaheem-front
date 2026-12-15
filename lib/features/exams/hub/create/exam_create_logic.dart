@@ -86,6 +86,10 @@ class ExamCreatePlan {
   bool shuffleQuestions = true;
   bool shuffleOptions = true;
 
+  /// The exam hall preset of an electronic exam (PROCTOR_PLAN B8 / BZ): `off`, `standard` or `strict`; null = the server's
+  /// own seed is kept (nothing is sent).
+  String? proctorPreset;
+
   // the answer sheets (D-687, kept by D-697)
   BubbleSource bubbleSource = BubbleSource.print;
 
@@ -267,6 +271,8 @@ class ExamCreatePlan {
       ..description = o.description
       ..poolSize = o.poolSize
       ..shuffle = o.shuffle
+      ..shuffleChoices = o.shuffleChoices
+      ..showExplanations = o.showExplanations
       ..highStakes = o.highStakes
       ..resultsPolicy = o.resultsPolicy
       ..resultsView = o.resultsView
@@ -320,6 +326,7 @@ class ExamCreatePlan {
 
   /// Keeps the choices consistent after any change, and the exam's own mode in step with them.
   void normalize() {
+    if (isPaper && exam.isEntry) exam.setEntry(false);   // an entry exam is taken online (PROCTOR_PLAN §3.1)
     exam.mode = isBubble || isPaper ? QuickMode.offline : (isElectronic ? QuickMode.online : exam.mode);
     if (isPaper) paperPlan = effectiveCopies == SheetCopies.personal && !exam.isFile ? PaperPlan.personal : PaperPlan.versions;
     if (paperPlan == PaperPlan.personal && !personalAllowed) paperPlan = PaperPlan.versions;
@@ -533,7 +540,7 @@ List<AnswerFormat> answerFormatsFor({required bool omrOn}) => [for (final f in A
 AnswerFormat createModeOf(AnswerFormat f) => f == AnswerFormat.online ? AnswerFormat.online : AnswerFormat.onPaper;
 
 String answerFormatLabel(AnswerFormat f) => switch (f) {
-      AnswerFormat.online => t('على التطبيق', 'Online'),
+      AnswerFormat.online => t('إلكتروني', 'Online'),
       AnswerFormat.onPaper => t('ورقي', 'On paper'),
       AnswerFormat.table => t('جدول إجابة', 'Answer table'),
       AnswerFormat.bubble => t('ورقة تظليل', 'Bubble sheet'),
@@ -541,9 +548,8 @@ String answerFormatLabel(AnswerFormat f) => switch (f) {
 
 /// One line under each choice: what it means for the students and for the marking.
 String answerFormatHint(AnswerFormat f) => switch (f) {
-      AnswerFormat.online => t('يجيب الطلاب على التطبيق، والتصحيح تلقائي', 'Students answer in the app; marking is automatic'),
-      AnswerFormat.onPaper => t('يُطبع الاختبار ويُجاب عليه ورقيًا. تختار ورقة الإجابة بعد كتابة الأسئلة',
-          'The exam is printed and answered on paper. You choose the answer sheet after writing the questions'),
+      AnswerFormat.online => t('يحلّونه في التطبيق ويُصحَّح تلقائيًا', 'Students answer in the app; marking is automatic'),
+      AnswerFormat.onPaper => t('تطبعه، وتُصحَّح أوراق التظليل بالكاميرا', 'You print it; bubble sheets are marked with the camera'),
       AnswerFormat.table => t('ورقة أسئلة وجدول إجابة منفصل، والمقالي في كراسة الإجابة', 'A question paper and a separate answer table; essays go in the booklet'),
       AnswerFormat.bubble => t('يظلل الطالب إجابته وتُصحَّح بالمسح', 'Students shade their answers, marked by scanning'),
     };
@@ -580,10 +586,13 @@ String? _publishValue(ExamCreatePlan p) {
   return '${t('ورقي', 'Paper')} · ${versionsCountText(p.effectiveVersions)}';
 }
 
+String questionsWord() => t('الأسئلة', 'Questions');
+String totalWord() => t('الدرجة الكلية', 'Total marks');
+
 /// The live estimate: (label, value), only what can honestly be counted.
 List<(String, String)> createEstimate(ExamCreatePlan p) => [
-      if (p.questionCount > 0) (t('الأسئلة', 'Questions'), '${p.questionCount}'),
-      if (p.totalPoints > 0) (t('الدرجة الكلية', 'Total marks'), fmtPoints(p.totalPoints)),
+      if (p.questionCount > 0) (questionsWord(), '${p.questionCount}'),
+      if (p.totalPoints > 0) (totalWord(), fmtPoints(p.totalPoints)),
       if (p.isPaper && p.paperPlan == PaperPlan.versions && (p.questionCount > 0 || p.effectiveVersions > 1)) (t('النماذج', 'Versions'), '${p.effectiveVersions}'),
       if (p.isElectronic) (t('المدة', 'Duration'), omrMinutesText(p.exam.durationMinutes)),
     ];

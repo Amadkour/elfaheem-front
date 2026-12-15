@@ -13,13 +13,14 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/hub/correct/sheet_models.dart';
 import 'package:flutter_education_app/features/exams/hub/correct/sheet_painter.dart';
+import '../tea_sections.dart';
 
 /// Below this width the photo is the whole screen and the questions open in a sheet.
 const kSheetSidePanelWidth = 900.0;
 
 SheetMarkColors sheetMarkColors(BuildContext context) {
   final c = context.colors;
-  return SheetMarkColors(right: c.success, wrong: c.danger, open: c.warning, key: c.primary, chip: c.heroShade, onChip: c.onHero);
+  return SheetMarkColors(right: c.success, wrong: c.danger, open: c.warning, key: AppAreaScope.of(context).ink, chip: c.heroShade, onChip: c.onHero);
 }
 
 /// "Question 7"'s list row, the degree and how it went, in words as well as in colour.
@@ -128,7 +129,7 @@ class _ScanSweepState extends State<_ScanSweep> with SingleTickerProviderStateMi
 
   @override
   Widget build(BuildContext context) {
-    final tone = context.colors.primary;
+    final tone = AppAreaScope.of(context).ink;
     return AnimatedBuilder(animation: _c, builder: (_, _) => CustomPaint(painter: _SweepPainter(_c.value, tone)));
   }
 }
@@ -222,7 +223,7 @@ class _CountChip extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: AppIconSize.sm, color: color),
           const SizedBox(width: AppSpace.xxs),
-          Text(value, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.onHero)),
+          Text(teaDigits(value), style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.onHero)),
         ]),
       ),
     );
@@ -274,7 +275,7 @@ class SheetTopStrip extends StatelessWidget {
             flex: 3,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(name, key: const ValueKey('sheet.name'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
-              if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+              if (sub.isNotEmpty) Text(teaDigits(sub), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
             ]),
           ),
           const SizedBox(width: AppSpace.sm),
@@ -291,7 +292,7 @@ class SheetTopStrip extends StatelessWidget {
                 child: ExcludeSemantics(
                 child: Directionality(textDirection: TextDirection.ltr, child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, mainAxisSize: MainAxisSize.min, children: [
                   Text(score == null ? '–' : sheetNum(score!), key: const ValueKey('sheet.total'), style: AppType.figureLarge(context).copyWith(color: c.onHero, height: 1.05)),
-                  if (max != null) Text(' / ${sheetNum(max!)}', style: AppType.bodyStrong(context).copyWith(color: c.onHeroMuted)),
+                  if (max != null) Text(teaDigits(' / ${sheetNum(max!)}'), style: AppType.bodyStrong(context).copyWith(color: c.onHeroMuted)),
                 ])),
                 ),
               ),
@@ -316,7 +317,7 @@ class SheetTopStrip extends StatelessWidget {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.rate_review_rounded, size: AppIconSize.sm, color: c.charcoalDark),
                       const SizedBox(width: AppSpace.xxs),
-                      Text(t('$review للمراجعة', '$review to review'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.charcoalDark)),
+                      Text(teaDigits(t('$review للمراجعة', '$review to review')), style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.charcoalDark)),
                     ]),
                   ),
                 ),
@@ -339,7 +340,6 @@ class SheetBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return LayoutBuilder(builder: (context, box) {
       final tight = box.maxWidth < 420;
       return _Glass(
@@ -353,31 +353,16 @@ class SheetBottomBar extends StatelessWidget {
           if (onFinish != null)
             tight
                 ? _RoundButton(key: const ValueKey('sheet.finish'), icon: Icons.done_all_rounded, label: t('إنهاء', 'Finish'), onTap: onFinish)
-                : TextButton.icon(
-                    key: const ValueKey('sheet.finish'),
-                    style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), foregroundColor: c.onHero),
-                    onPressed: onFinish,
-                    icon: const Icon(Icons.done_all_rounded, size: AppIconSize.md),
-                    label: Text(t('إنهاء', 'Finish'), maxLines: 1),
-                  ),
+                : AppButton.onHero(key: const ValueKey('sheet.finish'), label: t('إنهاء', 'Finish'), icon: Icons.done_all_rounded, onPressed: onFinish),
           const SizedBox(width: AppSpace.xxs),
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerEnd,
-              child: FilledButton(
+              child: AppButton.primary(
                 key: const ValueKey('sheet.next'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(AppTouch.min, AppTouch.min),
-                  padding: EdgeInsets.symmetric(horizontal: tight ? AppSpace.xs : AppSpace.md),
-                  backgroundColor: c.primaryFill,
-                  foregroundColor: c.onHero,
-                ),
+                label: nextIsCamera ? t('الورقة التالية', 'Next paper') : t('التالي', 'Next'),
+                icon: nextIsCamera ? Icons.photo_camera_rounded : Icons.arrow_forward_rounded,
                 onPressed: onNext,
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(nextIsCamera ? Icons.photo_camera_rounded : Icons.arrow_forward_rounded, size: AppIconSize.md),
-                  const SizedBox(width: AppSpace.xxs),
-                  Flexible(child: Text(nextIsCamera ? t('الورقة التالية', 'Next paper') : t('التالي', 'Next'), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                ]),
               ),
             ),
           ),
@@ -427,7 +412,7 @@ class SheetQuestionsList extends StatelessWidget {
             onTap: onQuestion == null ? null : () => onQuestion!(q.n),
             child: Container(
               constraints: const BoxConstraints(minHeight: AppTouch.primary),
-              color: q.n == focusN ? c.primaryTint : null,
+              color: q.n == focusN ? AppAreaScope.of(context).tint : null,
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
               child: ExcludeSemantics(
                 child: Row(children: [
@@ -435,7 +420,7 @@ class SheetQuestionsList extends StatelessWidget {
                   const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(t('السؤال ${q.n}', 'Question ${q.n}'), style: AppType.bodyStrong(context)),
+                      Text(teaDigits(t('السؤال ${q.n}', 'Question ${q.n}')), style: AppType.bodyStrong(context)),
                       Text(
                         q.isCorrect == true
                             ? t('إجابة الطالب: ${sheetAnswerText(q.selected)}', 'Answer: ${sheetAnswerText(q.selected)}')
@@ -472,7 +457,7 @@ class SheetLegend extends StatelessWidget {
     return Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, children: [
       item(Icons.check_box_outlined, c.success, t('إجابة صحيحة', 'Right answer')),
       item(Icons.disabled_by_default_outlined, c.danger, t('إجابة خاطئة', 'Wrong answer')),
-      item(Icons.crop_din_rounded, c.primary, t('المتقطع: الإجابة الصحيحة', 'Dashed: the right answer')),
+      item(Icons.crop_din_rounded, AppAreaScope.of(context).ink, t('المتقطع: الإجابة الصحيحة', 'Dashed: the right answer')),
     ]);
   }
 }
@@ -749,12 +734,7 @@ class _ErrorNote extends StatelessWidget {
           Text(message, style: AppType.bodyStrong(context).copyWith(height: 1.35)),
           if (onRetry != null) ...[
             const SizedBox(height: AppSpace.sm),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppTouch.min)),
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(t('إعادة المحاولة', 'Try again')),
-            ),
+            AppButton.secondary(label: t('إعادة المحاولة', 'Try again'), icon: Icons.refresh_rounded, expand: true, onPressed: onRetry),
           ],
         ]),
       ),

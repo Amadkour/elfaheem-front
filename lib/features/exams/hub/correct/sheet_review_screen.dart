@@ -18,6 +18,7 @@ import 'package:flutter_education_app/features/exams/paper/review/omr_review_pag
 import 'package:flutter_education_app/features/exams/paper/scan/omr_scan.dart';
 import 'package:flutter_education_app/features/exams/hub/correct/sheet_models.dart';
 import 'package:flutter_education_app/features/exams/hub/correct/sheet_review_parts.dart';
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 
 /// How the person left the paper.
 enum SheetExitKind { nextPaper, retake, finish }
@@ -50,7 +51,7 @@ Future<SheetExit?> openSheetReview(
       transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
     ));
 
-class SheetReviewScreen extends StatefulWidget {
+class SheetReviewScreen extends StatelessWidget {
   const SheetReviewScreen({
     super.key,
     required this.examId,
@@ -87,13 +88,22 @@ class SheetReviewScreen extends StatefulWidget {
   final LiveStreamHandle? liveStream;
 
   @override
-  State<SheetReviewScreen> createState() => _SheetReviewScreenState();
+  Widget build(BuildContext context) => T2Scope(child: _SheetReviewPage(this));
 }
 
-class _SheetReviewScreenState extends State<SheetReviewScreen> {
-  late final SheetApi _api = widget.api ?? SheetApi();
-  late final OmrScanApi _scan = widget.scanApi ?? OmrScanApi();
-  late final JobWatch _watch = JobWatch(kind: kOmrScanJobKind, id: '${widget.batchId}', bus: widget.liveBus, stream: widget.liveStream);
+/// The page under the teacher's scope: what it opens from its own context (sheets, dialogs) keeps the teacher's colour.
+class _SheetReviewPage extends StatefulWidget {
+  const _SheetReviewPage(this.page);
+  final SheetReviewScreen page;
+
+  @override
+  State<_SheetReviewPage> createState() => _SheetReviewScreenState();
+}
+
+class _SheetReviewScreenState extends State<_SheetReviewPage> {
+  late final SheetApi _api = widget.page.api ?? SheetApi();
+  late final OmrScanApi _scan = widget.page.scanApi ?? OmrScanApi();
+  late final JobWatch _watch = JobWatch(kind: kOmrScanJobKind, id: '${widget.page.batchId}', bus: widget.page.liveBus, stream: widget.page.liveStream);
 
   List<SheetRow> _rows = const [];
   int _index = 0;
@@ -106,13 +116,13 @@ class _SheetReviewScreenState extends State<SheetReviewScreen> {
   int? _focusN;
   DateTime _lastRows = DateTime.fromMillisecondsSinceEpoch(0);
 
-  int? get _pageId => _rows.isEmpty ? widget.pageId : _rows[_index].pageId;
+  int? get _pageId => _rows.isEmpty ? widget.page.pageId : _rows[_index].pageId;
   SheetView? get _view => _pageId == null ? null : _views[_pageId!];
 
   @override
   void initState() {
     super.initState();
-    if (widget.pageId != null && widget.photo != null) _remember(widget.pageId!, widget.photo!);
+    if (widget.page.pageId != null && widget.page.photo != null) _remember(widget.page.pageId!, widget.page.photo!);
     unawaited(_start());
   }
 
@@ -139,7 +149,7 @@ class _SheetReviewScreenState extends State<SheetReviewScreen> {
   }
 
   Future<void> _loadRows() async {
-    final r = await _api.sheets(widget.examId, widget.batchId);
+    final r = await _api.sheets(widget.page.examId, widget.page.batchId);
     _lastRows = DateTime.now();
     if (!mounted || !r.ok) return;
     final rows = sheetRowsOf(r.map);
@@ -148,7 +158,7 @@ class _SheetReviewScreenState extends State<SheetReviewScreen> {
     final hasIt = rows.indexWhere((x) => x.pageId == keep);
     setState(() {
       _rows = rows;
-      _index = hasIt >= 0 ? hasIt : sheetIndexOf(rows, widget.pageId);
+      _index = hasIt >= 0 ? hasIt : sheetIndexOf(rows, widget.page.pageId);
     });
   }
 
@@ -164,7 +174,7 @@ class _SheetReviewScreenState extends State<SheetReviewScreen> {
 
   /// One read of the sheet; called when it opens and when its page turned final.
   Future<void> _readSheet(int pageId, {bool retryPhoto = true}) async {
-    final r = await _api.sheet(widget.examId, pageId);
+    final r = await _api.sheet(widget.page.examId, pageId);
     if (!mounted) return;
     if (!r.ok) {
       if (r.code == 'exam_not_bubble') {
@@ -259,9 +269,9 @@ class _SheetReviewScreenState extends State<SheetReviewScreen> {
 
   Future<void> _openPaper(int pageId, int? n) async {
     final nav = Navigator.of(context);
-    final picked = await nav.push<int>(MaterialPageRoute<int>(builder: (_) => OmrPaperPage(examId: widget.examId, pageId: pageId, focusN: n)));
+    final picked = await nav.push<int>(MaterialPageRoute<int>(builder: (_) => OmrPaperPage(examId: widget.page.examId, pageId: pageId, focusN: n)));
     if (picked != null && mounted) {
-      await nav.push<void>(MaterialPageRoute<void>(builder: (_) => OmrReviewPage(examId: widget.examId, initialItemId: picked)));
+      await nav.push<void>(MaterialPageRoute<void>(builder: (_) => OmrReviewPage(examId: widget.page.examId, initialItemId: picked)));
     }
     if (!mounted) return;
     _views.remove(pageId);
@@ -277,7 +287,7 @@ class _SheetReviewScreenState extends State<SheetReviewScreen> {
     final lastOpensCamera = sheetNextOpensCamera(_index, count);
     final name = _rows.isNotEmpty ? (_rows[_index].studentName ?? t('تُقرأ الورقة', 'Reading this paper')) : t('تُقرأ الورقة', 'Reading this paper');
     final position = count == 0 ? null : t('الورقة ${_index + 1} من $count', 'Paper ${_index + 1} of $count');
-    final canRetake = widget.canShoot && id != null && ((v?.dead ?? false) || (widget.suggestRetake && id == widget.pageId));
+    final canRetake = widget.page.canShoot && id != null && ((v?.dead ?? false) || (widget.page.suggestRetake && id == widget.page.pageId));
     return Scaffold(
       body: SheetReviewView(
         waitingName: name,
@@ -289,15 +299,15 @@ class _SheetReviewScreenState extends State<SheetReviewScreen> {
         focusN: _focusN,
         onBack: () => Navigator.of(context).maybePop(),
         onPrev: isFirst ? null : () => _go(-1),
-        onNext: lastOpensCamera && !widget.canShoot ? null : _next,
-        nextIsCamera: lastOpensCamera && widget.canShoot,
+        onNext: lastOpensCamera && !widget.page.canShoot ? null : _next,
+        nextIsCamera: lastOpensCamera && widget.page.canShoot,
         onFinish: _finish,
         onQuestion: _correct,
         onReview: id == null ? null : () => _openPaper(id, null),
         onRetake: canRetake ? _retake : null,
         onRetry: id == null ? null : () => _readSheet(id),
         onWritten: () => Navigator.of(context).pushReplacement(
-            MaterialPageRoute<void>(builder: (_) => ExamScansScreen(examId: widget.examId, examTitle: widget.examTitle))),
+            MaterialPageRoute<void>(builder: (_) => ExamScansScreen(examId: widget.page.examId, examTitle: widget.page.examTitle))),
       ),
     );
   }

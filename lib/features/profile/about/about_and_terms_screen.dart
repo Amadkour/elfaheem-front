@@ -30,13 +30,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_identity.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
-    show AppBorder, AppCard, AppEmpty, AppIconBox, AppRefresh, AppSpace, AppTabItem, AppTabs, AppType, appText;
+    show AppBorder, AppButton, AppButtonSize, AppCard, AppEmpty, AppIconBox, AppIconSize, AppRadius, AppRefresh, AppSpace, AppTouch, AppTabItem, AppTabs, AppType, appText;
 import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistant;
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
+import 'package:flutter_education_app/features/hubs/sources_page.dart' show openSourcesPage;
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/helpers.dart';
@@ -45,6 +46,43 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/profile/about/about_terms_model.dart';
 import 'package:flutter_education_app/features/profile/about/about_terms_parts.dart';
 import 'package:flutter_education_app/features/profile/about/about_terms_provider.dart';
+
+/// The About hero's foot: the app's logo and the version pills, on glass.
+class _AboutHeroFacts extends StatelessWidget {
+  const _AboutHeroFacts({this.logoUrl, required this.version, required this.updateAvailable});
+
+  final String? logoUrl;
+  final String version;
+  final bool updateAvailable;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget pill(IconData icon, String label) => Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xxs, AppSpace.sm, AppSpace.xxs),
+          decoration: BoxDecoration(
+            color: c.heroGlass,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: AppIconSize.xs, color: c.onHeroMuted),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero))),
+          ]),
+        );
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      AboutLogoTile(logoUrl: logoUrl, size: AppTouch.primary + AppSpace.md),
+      const SizedBox(width: AppSpace.md),
+      Expanded(
+        child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          if (version.isNotEmpty) pill(Icons.tag_rounded, '${'about_version'.tr} $version'),
+          if (updateAvailable) pill(Icons.system_update_rounded, 'about_update_available'.tr),
+        ]),
+      ),
+    ]);
+  }
+}
 
 /// Width of the reading column (≈ 70 characters a line at 16 px).
 const _readingMax = 760.0;
@@ -212,7 +250,16 @@ class _TermsScreenState extends State<TermsScreen> {
           showBack: Navigator.of(context).canPop(), // the public /terms and /privacy links open with nothing behind them
           actions: canAsk && doc != null ? [AskAboutPageAction(onTap: _ask)] : null,
         ),
-        child: SafeArea(child: SaHeroPage(area: AppArea.me, kicker: 'sa_legal_kicker'.tr, title: title, child: _body(p, canAsk))),
+        child: SafeArea(
+          child: SaHeroPage(
+            area: AppArea.me,
+            // the design's head: when it was last updated, the short name, the plain line under it
+            kicker: (doc?.meta?.lastUpdated ?? '').isNotEmpty ? '${'legal_effective'.tr} ${doc!.meta!.lastUpdated}' : 'sa_legal_kicker'.tr,
+            title: (_privacy ? 'sa_legal_privacy' : 'sa_legal_terms').tr,
+            subtitle: doc == null ? null : (doc.intro.isNotEmpty ? doc.intro : (_privacy ? 'privacy_intro'.tr : 'terms_intro'.tr)),
+            child: _body(p, canAsk),
+          ),
+        ),
       ),
     );
   }
@@ -268,14 +315,11 @@ class _TermsScreenState extends State<TermsScreen> {
     final updated = meta?.lastUpdated ?? '';
     final version = meta?.version ?? '';
     final minutes = readingMinutes([for (final s in sections) '${s.title} ${s.body}']);
-    final intro = terms.intro.isNotEmpty ? terms.intro : (_privacy ? 'privacy_intro'.tr : 'terms_intro'.tr);
 
     // redesign (S-A2): the intro and the facts in one quiet block under the segment
     final head = ParentComponent(
       featureKey: 'terms.header',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(intro, style: AppType.body(context).copyWith(color: c.textMedium)),
-        AppSpace.gapSm,
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           if (updated.isNotEmpty) ReadingMetaPill(icon: Icons.update_rounded, label: '${'legal_effective'.tr} $updated'),
           if (version.isNotEmpty) ReadingMetaPill(icon: Icons.tag_rounded, label: '${'about_version'.tr} $version'),
@@ -496,7 +540,28 @@ class _AboutScreenState extends State<AboutScreen> {
       child: BasePage(
         key: const ValueKey('about'),
         appBar: ScreenAppBar(title: 'about_us'.tr, showBack: Navigator.of(context).canPop()),
-        child: SafeArea(child: _body(p)),
+        child: SafeArea(
+          // the area hero: the app's name, its tagline, the logo and the version pills; the body is white cards under it
+          child: ListenableBuilder(
+            listenable: AppIdentity.instance,
+            builder: (context, _) {
+              final id = AppIdentity.instance;
+              final info = p.about?.info;
+              final name = (info?.name ?? '').isNotEmpty ? info!.name : id.name;
+              return SaHeroPage(
+                area: AppArea.me,
+                title: name.isNotEmpty ? name : 'about_us'.tr,
+                subtitle: (info?.tagline ?? '').isNotEmpty ? info!.tagline : null,
+                bottom: _AboutHeroFacts(
+                  logoUrl: info?.logoUrl,
+                  version: id.installedVersion,
+                  updateAvailable: id.updateAvailable,
+                ),
+                child: _body(p),
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -540,18 +605,8 @@ class _AboutScreenState extends State<AboutScreen> {
           return LayoutBuilder(builder: (context, box) {
             final side = math.max(16.0, (box.maxWidth - _readingMax) / 2);
             return ListView(
-              padding: EdgeInsets.fromLTRB(side, 8, side, 40),
+              padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, 40),
               children: [
-                block(
-                  'about.hero',
-                  AboutHeroCard(
-                    name: name,
-                    tagline: info?.tagline,
-                    logoUrl: info?.logoUrl,
-                    version: id.installedVersion,
-                    updateAvailable: id.updateAvailable,
-                  ),
-                ),
                 if (about.stats.isNotEmpty) block('about.stats', AboutStatsCard(stats: about.stats)),
                 if ((info?.mission ?? '').isNotEmpty)
                   block('about.mission',
@@ -561,7 +616,7 @@ class _AboutScreenState extends State<AboutScreen> {
                       titled('about_features'.tr, 'about_features_sub'.tr, AboutFeatureGrid(features: about.features))),
                 if (about.team.isNotEmpty)
                   block('about.team',
-                      titled('about_team'.tr, 'about_team_sub'.tr, AboutTeamRow(team: about.team, onZoom: _zoom))),
+                      AppCard(child: titled('about_team'.tr, 'about_team_sub'.tr, AboutTeamRow(team: about.team, onZoom: _zoom)))),
                 block(
                   'about.contact',
                   AboutSupportCard(
@@ -582,6 +637,14 @@ class _AboutScreenState extends State<AboutScreen> {
                 Text('about_developed_by'.tr,
                     key: const ValueKey('about.developer'),
                     textAlign: TextAlign.center, style: appText(12.5, w: FontWeight.w500, c: c.textLight, h: 1.4)),
+                Center(
+                  child: AppButton.ghost(
+                    key: const ValueKey('about.sources'),
+                    label: 'hub_src_title'.tr,
+                    size: AppButtonSize.sm,
+                    onPressed: () => openSourcesPage(context),
+                  ),
+                ),
               ],
             );
           });

@@ -20,7 +20,7 @@ String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
 Map<String, dynamic> stuChats() {
   Map<String, dynamic> c(int id, int peer, String name, String role, String body, String at,
-          {int unread = 0, bool online = false, bool mine = false}) =>
+          {int unread = 0, bool online = false, bool mine = false, bool announce = false}) =>
       {
         'id': id,
         'kind': 'direct',
@@ -28,6 +28,7 @@ Map<String, dynamic> stuChats() {
         'online': online,
         'unread': unread,
         'pinned': false,
+        if (announce) 'announce_only': true,
         'last_message': {
           'id': id * 10,
           'kind': 'text',
@@ -41,15 +42,15 @@ Map<String, dynamic> stuChats() {
   return {
     'items': [
       c(1, 9, _t('أ. ماجد الشهري', 'Mr. Majed Al-Shehri'), 'teacher', _t('وضحت الحين، الله يعطيك العافية', 'Clear now, thank you'),
-          '2026-11-25T13:30:00', online: true, mine: true),
+          _day(0, '02:30:00'), online: true, mine: true),
       c(2, 9, _t('إعلانات أ. ماجد', "Mr. Majed's announcements"), 'teacher', _t('الواجب: صفحة ٢٨ قبل الثلاثاء', 'Homework: page 28 before Tuesday'),
-          '2026-11-25T13:18:00', unread: 2),
+          _day(0, '02:18:00'), unread: 2, announce: true),
       c(3, 11, _t('أ. فهد المطيري', 'Mr. Fahad Al-Mutairi'), 'teacher', _t('صححت واجب قوانين نيوتن، شغلك حلو', "I marked the Newton's laws homework, nice work"),
-          '2026-11-24T18:00:00', unread: 1),
+          _day(-1, '07:00:00'), unread: 1),
       c(4, 30, _t('عبدالله العنزي', 'Abdullah Al-Anazi'), 'parent', _t('لا تتأخر الليلة يا فيصل', "Don't be late tonight, Faisal"),
-          '2026-11-24T15:00:00'),
+          _day(-1, '04:00:00')),
       c(5, 31, _t('سلطان المطيري', 'Sultan Al-Mutairi'), 'student', _t('تمام، نتقابل في الاجتماع الخميس', "OK, see you at Thursday's meeting"),
-          '2026-11-22T15:00:00'),
+          _day(-3, '04:00:00')),
     ],
     'has_more': false,
     'total': 5,
@@ -57,6 +58,10 @@ Map<String, dynamic> stuChats() {
     'requests': {'count': 1},
   };
 }
+
+/// [days] from today at a wall clock, so "today" and "yesterday" read as they do for a person.
+String _day(int days, String clock) =>
+    '${DateTime.now().toUtc().add(Duration(days: days)).toIso8601String().substring(0, 10)}T$clock';
 
 void main() {
   late StorageService storage;

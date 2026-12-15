@@ -17,6 +17,8 @@
 // 30-vs-30 needs a 60-row series (open point in docs/polish/dashboards.md).
 library;
 
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
 import 'admin_common.dart' show asBool, asDouble, asInt, asMap, asMapList, asStr;
 
 /// Percent change of the second half of [values] against the first half (null without a base).
@@ -61,7 +63,7 @@ class AdminAssistantHealth {
   String get noAnswerText => noAnswerRate == null ? '—' : '${(noAnswerRate! * 100).round()}%';
 
   /// "850 ms" / "12.4 s" / "—".
-  String get p50Text => p50Ms == null ? '—' : (p50Ms! < 1000 ? '$p50Ms ms' : '${(p50Ms! / 1000).toStringAsFixed(1)} s');
+  String get p50Text => p50Ms == null ? '—' : (p50Ms! < 1000 ? '$p50Ms ${AppConfig.lang == 'ar' ? 'مللي ث' : 'ms'}' : '${(p50Ms! / 1000).toStringAsFixed(1)} ${AppConfig.lang == 'ar' ? 'ث' : 's'}');
 }
 
 class AdminDayPoint {
@@ -107,9 +109,15 @@ class AdminAlert {
     required this.count,
     this.deepLink = '',
     this.byKind = const {},
+    this.jobs = const [],
     this.days,
     this.title,
     this.hint,
+    this.oldestAt,
+    this.amount,
+    this.currency,
+    this.version,
+    this.platform,
   });
 
   factory AdminAlert.fromJson(Map<String, dynamic> j) => AdminAlert(
@@ -118,7 +126,13 @@ class AdminAlert {
         count: asInt(j['count']),
         deepLink: asStr(j['deep_link']),
         byKind: asMap(j['by_kind']).map((k, v) => MapEntry(k, asInt(v))),
+        jobs: asMapList(j['jobs']),
         days: j['days'] == null ? null : asInt(j['days']),
+        oldestAt: parseUtc(j['oldest_at']),
+        amount: j['amount'] is num ? (j['amount'] as num).toDouble() : null,
+        currency: asStr(j['currency']).isEmpty ? null : asStr(j['currency']),
+        version: asStr(j['version']).isEmpty ? null : asStr(j['version']),
+        platform: asStr(j['platform']).isEmpty ? null : asStr(j['platform']),
       );
 
   final String key;
@@ -131,6 +145,9 @@ class AdminAlert {
   /// `jobs_failed_24h`: failures per job kind.
   final Map<String, int> byKind;
 
+  /// The failed jobs themselves, `{id, kind, title, reason, failed_at, count, can_retry}` (a newer server; need_last).
+  final List<Map<String, dynamic>> jobs;
+
   /// `payouts_overdue`: the age that makes a payout overdue.
   final int? days;
 
@@ -138,11 +155,32 @@ class AdminAlert {
   /// app's own text for [key].
   final String? title, hint;
 
+  /// Since when the oldest one waits (UTC), and the money it is about ([amount] only in one [currency]).
+  final DateTime? oldestAt;
+  final double? amount;
+  final String? currency;
+
+  /// `release_ready`: the newest version that waits to be published, and its platform.
+  final String? version, platform;
+
   /// An alert of the assistant (rag_alerts.dart `ragAdminAlert`): one row per open alert, no count.
   bool get isRag => key.startsWith('rag.');
 
   bool get isDanger => severity == 'danger';
   bool get isWarning => severity == 'warning';
+}
+
+/// The rooms open right now (`live_now`). Who is connected is not recorded, so there is no such figure.
+class AdminLiveNow {
+  const AdminLiveNow({this.sessions = 0, this.meetings = 0, this.topTitle = ''});
+
+  factory AdminLiveNow.fromJson(Map<String, dynamic> j) =>
+      AdminLiveNow(sessions: asInt(j['sessions']), meetings: asInt(j['meetings']), topTitle: asStr(j['top_session_title']));
+
+  final int sessions, meetings;
+
+  /// The newest open class.
+  final String topTitle;
 }
 
 class AdminHomeData {
@@ -170,7 +208,16 @@ class AdminHomeData {
     this.admins = 0,
     this.activeStudents = 0,
     this.subscriptionIncomeByCurrency = const {},
+    this.storeIncomeByCurrency = const {},
+    this.adsIncomeByCurrency = const {},
+    this.liveNow,
+    this.parents,
+    this.activeToday,
+    this.analytics = const {},
   });
+
+  /// The analytics page's optional numbers (`sup/sup_analytics_extra.dart`); empty on a server without them.
+  final Map<String, dynamic> analytics;
 
   /// Tolerant of every missing key: an empty map gives a home with every block hidden.
   factory AdminHomeData.fromOverview(Map<String, dynamic> j) {
@@ -178,6 +225,7 @@ class AdminHomeData {
     final orgs = j['organizations'] is Map ? asMap(j['organizations']) : null;
     final rt = j['realtime'] is Map ? asMap(j['realtime']) : null;
     return AdminHomeData(
+      analytics: asMap(j['analytics']),
       students: asInt(j['students']),
       teachers: asInt(j['teachers']),
       courses: asInt(j['courses']),
@@ -201,6 +249,11 @@ class AdminHomeData {
       admins: asInt(j['admins']),
       activeStudents: asInt(j['active_students']),
       subscriptionIncomeByCurrency: money('subscription_income_by_currency'),
+      storeIncomeByCurrency: money('store_income_by_currency'),
+      adsIncomeByCurrency: money('ads_income_by_currency'),
+      liveNow: j['live_now'] is Map ? AdminLiveNow.fromJson(asMap(j['live_now'])) : null,
+      parents: j['parents'] == null ? null : asInt(j['parents']),
+      activeToday: j['active_today'] == null ? null : asInt(j['active_today']),
     );
   }
 
@@ -228,6 +281,13 @@ class AdminHomeData {
   /// Admins and super admins; active student accounts; subscription income (active + expired), per currency.
   final int admins, activeStudents;
   final Map<String, double> subscriptionIncomeByCurrency;
+
+  /// Store sales and teachers' ads, all time, per currency.
+  final Map<String, double> storeIncomeByCurrency, adsIncomeByCurrency;
+
+  /// The rooms open now, the parents, and the people who used the app today (UTC); null = an older server.
+  final AdminLiveNow? liveNow;
+  final int? parents, activeToday;
 
   int get users => students + teachers;
   bool get hasOrganizations => orgTotal != null;
@@ -302,6 +362,11 @@ class AdminHomeData {
       admins: admins,
       activeStudents: activeStudents,
       subscriptionIncomeByCurrency: subscriptionIncomeByCurrency,
+      storeIncomeByCurrency: storeIncomeByCurrency,
+      adsIncomeByCurrency: adsIncomeByCurrency,
+      liveNow: liveNow,
+      parents: parents,
+      activeToday: activeToday,
     );
   }
 
@@ -314,6 +379,7 @@ class AdminHomeData {
 
   /// Failed background jobs in 24 h (0 when the server reports none).
   int get jobsFailed24h => alert('jobs_failed_24h')?.count ?? 0;
+  List<Map<String, dynamic>> get jobsFailedRows => alert('jobs_failed_24h')?.jobs ?? const [];
   Map<String, int> get jobsFailedByKind => alert('jobs_failed_24h')?.byKind ?? const {};
 
   /// What the "Needs you" grid draws beside the alerts: a count the alerts already carry is drawn ONCE.

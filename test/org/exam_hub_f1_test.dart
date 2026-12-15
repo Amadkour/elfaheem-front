@@ -231,7 +231,7 @@ void main() {
     });
     test('Arabic', () {
       AppConfig.lang = 'ar';
-      expect(hubStatusText(_e(1, status: 'draft'), now: _now), 'مسودة: 12 سؤالاً، لم تُرسل للطلاب بعد');
+      expect(hubStatusText(_e(1, status: 'draft'), now: _now), 'مسودة: ١٢ سؤالاً، لم تُرسل للطلاب بعد');
       expect(hubNextLabel(_e(1, status: 'draft')), 'أرسل للطلاب');
     });
   });

@@ -20,6 +20,17 @@ import 'package:flutter_education_app/features/payments/enrollment/checkout_web_
 
 enum EnrollStep { method, verifying, pending, success, failed }
 
+/// 409 `course_full` (back, 2026-12-08), never a failed payment.
+enum SeatRefusal {
+  none,
+
+  /// No seat, nothing was charged.
+  full,
+
+  /// The money arrived and the course had filled: the team gives a seat or returns it ([EnrollStep.pending]).
+  paidInReview,
+}
+
 abstract class PaymentFlowProvider extends BaseProvider {
   PaymentFlowProvider({ApiClient? api}) : api = api ?? ApiClient();
 
@@ -49,7 +60,46 @@ abstract class PaymentFlowProvider extends BaseProvider {
     if (!_disposed) notifyListeners();
   }
 
-  void setStep(EnrollStep step, {String? reason}) {
+  SeatRefusal get seatRefusal => _seatRefusal;
+  SeatRefusal _seatRefusal = SeatRefusal.none;
+
+  /// Keeps a `course_full` refusal and shows its step; false = another error. [charged]: the money had already left the
+  /// student when the call was made, so it is never "nothing was charged" whatever the answer carries.
+  @protected
+  bool keepCourseFull(ApiException e, {bool charged = false}) {
+    if (e.code != 'course_full') return false;
+    if (charged || apiErrorDetail(e)['paid'] == true) {
+      showPaidInReview();
+    } else {
+      _go(courseFullStep, courseFullText, SeatRefusal.full);
+    }
+    return true;
+  }
+
+  @protected
+  void showPaidInReview() => _go(EnrollStep.pending, null, SeatRefusal.paidInReview);
+
+  /// Where "the course is full, nothing was charged" is said, and its words.
+  @protected
+  EnrollStep get courseFullStep => EnrollStep.failed;
+  @protected
+  String get courseFullText => 'u6_course_full_body'.tr;
+
+  /// [run] for a call the server may refuse with `course_full`; null on any failure (see [seatRefusal]).
+  @protected
+  Future<T?> runSeat<T>(Future<T> Function() fn, {bool charged = false}) => run(() async {
+        try {
+          return await fn();
+        } on ApiException catch (e) {
+          keepCourseFull(e, charged: charged);
+          rethrow;
+        }
+      });
+
+  void setStep(EnrollStep step, {String? reason}) => _go(step, reason, SeatRefusal.none);
+
+  void _go(EnrollStep step, String? reason, SeatRefusal seat) {
+    _seatRefusal = seat;
     _step = step;
     _failureReason = reason;
     safeNotify();
@@ -65,6 +115,23 @@ abstract class PaymentFlowProvider extends BaseProvider {
 
   @protected
   bool get handledCheckoutError => false;
+
+  /// The student's first class, once the server told it with the paid payment.
+  FirstClass? get firstClass => _firstClass;
+  FirstClass? _firstClass;
+
+  /// The success page, then its first class (one read; without it the page simply has no ticket).
+  @protected
+  Future<void> succeed(int? paymentId) async {
+    setStep(EnrollStep.success);
+    if (paymentId == null || _firstClass != null) return;
+    try {
+      final f = FirstClass.maybe(asJsonMap(await api.get('/api/v1/payments/$paymentId'))?['first_class']);
+      if (f == null || isDisposed) return;
+      _firstClass = f;
+      safeNotify();
+    } catch (_) {}
+  }
 
   // ── Config ────────────────────────────────────────────────────────────────
 
@@ -94,11 +161,11 @@ abstract class PaymentFlowProvider extends BaseProvider {
         try {
           return body == null ? await api.post(path) : await api.post(path, body: body);
         } on ApiException catch (e) {
-          onCheckoutError(e);
+          if (!keepCourseFull(e)) onCheckoutError(e);
           rethrow;
         }
       }));
-      if (session == null && handledCheckoutError) return;
+      if (session == null && (handledCheckoutError || _seatRefusal != SeatRefusal.none)) return;
 
       if (session == null) {
         setStep(EnrollStep.failed, reason: 'payment_session_create_failed'.tr);
@@ -143,7 +210,6 @@ abstract class PaymentFlowProvider extends BaseProvider {
   /// The result page's status → the step. "paid" is the page's word only (S6): success is shown once
   /// `GET /api/v1/payments/{id}` says `completed` for every payment of the checkout; an unconfirmed or unreadable
   /// payment shows the pending step (the enrolment follows the server's verified callback), a failed one the failure.
-  @visibleForTesting
   Future<void> handleCheckoutResult(String status, List<int> paymentIds) async {
     switch (status) {
       case 'paid':
@@ -180,6 +246,7 @@ abstract class PaymentFlowProvider extends BaseProvider {
         try {
           final j = asJsonMap(await api.get('/api/v1/payments/$id'));
           statuses.add(j?['status']?.toString());
+          _firstClass ??= FirstClass.maybe(j?['first_class']);
         } catch (_) {
           statuses.add(null); // unreadable now: not a success, maybe the next read
         }

@@ -8,11 +8,17 @@
 //                         record's ONE open link, no address, no account (D-842)
 //   GuestRecordView       the guest's own page (no account): loading · not available · the card (title, the course
 //                         of a lesson video, who shared it, length, message, expiry, "view only") with the player
-//                         slot or Play (a recording's guest link, D-315, and a course video's, D-841)
+//                         slot or Play (a recording's guest link, D-315, and a course video's, D-841); the card's
+//                         watermark drifts over the playing video
+//   GuestWatermark        the teacher's name (and the site) drifting slowly over the picture, parked under Reduce
+//                         motion — a screen recording in a browser still carries who shared it (teacher-home C3)
 library;
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -240,7 +246,11 @@ class GuestRecordView extends StatelessWidget {
     this.onRetry,
     this.showImage = true,
     this.footer,
+    this.below,
   });
+
+  /// Between the card and the footer: the lesson's course and the next courses, or the teacher's link (D-2329).
+  final Widget? below;
 
   /// Under the card: the soft "create an account / sign in" invitation for a signed-out guest (D-844).
   final Widget? footer;
@@ -276,8 +286,12 @@ class GuestRecordView extends StatelessWidget {
             aspectRatio: 16 / 9,
             child: ColoredBox(
               color: c.heroShade,
-              child: player ??
-                  Stack(fit: StackFit.expand, children: [
+              child: player != null
+                  ? Stack(fit: StackFit.expand, children: [
+                      player!,
+                      if ((r.watermark ?? '').isNotEmpty) GuestWatermark(text: r.watermark!, site: guestWatermarkSite()),
+                    ])
+                  : Stack(fit: StackFit.expand, children: [
                     if (showImage && r.coverUrl != null)
                       Image.network(r.coverUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
                     Center(
@@ -345,6 +359,10 @@ class GuestRecordView extends StatelessWidget {
                   : t('الرابط شخصي لك وصالح حتى ${AppTime.date(r.expiresAt!)}.', 'This personal link works until ${AppTime.date(r.expiresAt!)}.'),
           style: AppType.meta(context).copyWith(color: c.textLight),
         ),
+        if (below != null) ...[
+          const SizedBox(height: AppSpace.md),
+          below!,
+        ],
         if (footer != null) ...[
           const SizedBox(height: AppSpace.md),
           footer!,
@@ -355,6 +373,76 @@ class GuestRecordView extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: AppWidth.reading.max),
         child: Padding(padding: const EdgeInsets.all(AppSpace.md), child: body),
+      ),
+    );
+  }
+}
+
+/// The site the page is served from (the web), shown after the name; '' in the phone apps.
+String guestWatermarkSite() {
+  final h = Uri.base.host;
+  return Uri.base.scheme.startsWith('http') && h.isNotEmpty ? h : '';
+}
+
+/// [text] (and [site]) drifting slowly over a playing video, never in the way of a tap. One slow loop: a closed path
+/// over the picture in [period], parked at one place under Reduce motion and while another page is on top.
+class GuestWatermark extends StatefulWidget {
+  const GuestWatermark({super.key, required this.text, this.site = '', this.period = const Duration(seconds: 48)});
+
+  final String text;
+  final String site;
+  final Duration period;
+
+  @override
+  State<GuestWatermark> createState() => _GuestWatermarkState();
+}
+
+class _GuestWatermarkState extends State<GuestWatermark> with SingleTickerProviderStateMixin {
+  late final AnimationController _drift = AnimationController(vsync: this, duration: widget.period);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    syncMotionLoop(context, _drift, rest: 0.125);
+  }
+
+  @override
+  void dispose() {
+    _drift.dispose();
+    super.dispose();
+  }
+
+  /// A closed figure (2 : 3) over the picture, kept off the edges and the control bar.
+  static Alignment _at(double v) {
+    final a = 2 * math.pi * v;
+    return Alignment(0.72 * math.sin(2 * a), -0.15 + 0.55 * math.sin(3 * a + 0.9));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final label = widget.site.isEmpty ? widget.text : '${widget.text} · ${widget.site}';
+    final style = AppType.meta(context).copyWith(
+      color: c.onHero.withValues(alpha: 0.38),
+      fontWeight: FontWeight.w700,
+      shadows: [Shadow(color: c.heroShade.withValues(alpha: 0.5), blurRadius: AppSpace.xxs)],
+    );
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: _drift,
+            builder: (context, child) => Align(alignment: _at(_drift.value), child: child),
+            child: Transform.rotate(
+              key: const ValueKey('records.guest.watermark'),
+              angle: -0.18,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.sm),
+                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: Directionality.of(context), style: style),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

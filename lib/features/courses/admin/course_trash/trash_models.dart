@@ -76,7 +76,19 @@ class TrashItem {
     this.paidStudents = 0,
     this.sessions = 0,
     this.payments = 0,
+    this.purgeAt,
+    this.canSkipStudents = false,
+    this.expiredStudents = 0,
   });
+
+  /// When it is erased by itself, on a server that empties the trash (optional).
+  final DateTime? purgeAt;
+
+  /// The server can bring the content back without its students (optional).
+  final bool canSkipStudents;
+
+  /// Students whose subscription ended while the course was in the trash (optional).
+  final int expiredStudents;
 
   final int courseId;
   final String nameAr;
@@ -114,6 +126,9 @@ class TrashItem {
       paidStudents: csInt(m['paid_students']),
       sessions: csInt(m['sessions']),
       payments: csInt(m['payments']),
+      purgeAt: csTime(m['purge_at']),
+      canSkipStudents: m['can_skip_students'] == true,
+      expiredStudents: csInt(m['expired_students']),
     );
   }
 }
@@ -215,7 +230,13 @@ class PurgedItem {
 
 /// A page of either list.
 class TrashPage<T> {
-  const TrashPage({this.items = const [], this.total = 0, this.page = 1, this.size = 20});
+  const TrashPage({this.items = const [], this.total = 0, this.page = 1, this.size = 20, this.retentionDays, this.purgedThisYear});
+
+  /// How many days a course waits before it is erased by itself (optional).
+  final int? retentionDays;
+
+  /// Courses deleted for good since the year began (optional).
+  final int? purgedThisYear;
   final List<T> items;
   final int total;
   final int page;
@@ -230,6 +251,8 @@ class TrashPage<T> {
       total: csInt(m['total']),
       page: csInt(m['page'], 1),
       size: csInt(m['size'], 20),
+      retentionDays: m['retention_days'] is num ? (m['retention_days'] as num).toInt() : null,
+      purgedThisYear: m['purged_this_year'] is num ? (m['purged_this_year'] as num).toInt() : null,
     );
   }
 }

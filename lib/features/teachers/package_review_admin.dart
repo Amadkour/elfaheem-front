@@ -1,4 +1,5 @@
-// lib/features/teachers/package_review_admin.dart — SUPER ADMIN: the package review queue (V5 T5; plan decisions
+// lib/features/teachers/package_review_admin.dart — the package review queue, for a super admin or an admin whose role
+// holds `packages.review` (approvals/packages_right.dart; the approvals inbox has the same queue as a tab) (V5 T5; plan decisions
 // 11 – 13: packages are reviewed by super admins only, an approved package's edit waits while the approved copy stays
 // live).
 //
@@ -27,9 +28,11 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart' show apiErrorDetail;
 import 'package:flutter_education_app/core/plural.dart' as plural;
+import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/adm_kit.dart' show admRole;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/admin/approvals/packages_right.dart';
 import 'package:flutter_education_app/features/admin/sup/sup_kit.dart';
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
@@ -180,6 +183,9 @@ String packageFieldLabel(String f) => switch (f) {
       'duration_weeks' => t('المدة بالأسابيع', 'Length in weeks'),
       'outline' => t('المنهج', 'Outline'),
       'cover_url' => t('الغلاف', 'Cover'),
+      'area_id' => t('المنطقة', 'Area'),
+      'arrange_with_student' => t('الموعد بالاتفاق مع الطالب', 'Time agreed with the student'),
+      'show_phone' => t('إظهار رقم الهاتف', 'Show the phone number'),
       _ => f,
     };
 
@@ -227,7 +233,7 @@ String packageFieldValue(String f, Object? v, {int sessions = 0, String currency
     case 'cover_url':
       return t('صورة غلاف', 'A cover image');
     default:
-      return '$v';
+      return v is bool ? (v ? t('نعم', 'Yes') : t('لا', 'No')) : '$v';
   }
 }
 
@@ -359,7 +365,7 @@ class _PackageReviewQueuePageState extends State<PackageReviewQueuePage> {
       headline: pending == null
           ? t('باقات المعلمين قبل ما يراها الطلاب', 'Teacher packages before students see them')
           : plural.countText(pending,
-              ar0: 'ما فيه باقات تنتظر المراجعة',
+              ar0: 'لا توجد باقات تنتظر المراجعة',
               ar1: 'باقة واحدة تنتظر المراجعة',
               ar2: 'باقتان تنتظران المراجعة',
               arFew: '{n} باقات تنتظر المراجعة',
@@ -496,7 +502,7 @@ class _PackageReviewDetailPageState extends State<_PackageReviewDetailPage> {
       context,
       (ctx) => AppSheetContent(
         title: _item.isChanges ? t('رفض التعديلات', 'Reject the changes') : t('رفض الباقة', 'Reject the package'),
-        icon: Icons.undo_rounded,
+        icon: DirIcons.undo,
         tone: AppTone.danger,
         children: const [PackageRejectForm()],
       ),
@@ -537,6 +543,7 @@ class _PackageReviewDetailPageState extends State<_PackageReviewDetailPage> {
   @override
   Widget build(BuildContext context) {
     final it = _item;
+    final can = canReviewPackages(context);
     return SupPage(
       role: admRole(context),
       width: AppWidth.content,
@@ -549,8 +556,8 @@ class _PackageReviewDetailPageState extends State<_PackageReviewDetailPage> {
           item: it,
           busy: _busy,
           error: _error,
-          onApprove: it.waiting ? _approve : null,
-          onReject: it.waiting ? _reject : null,
+          onApprove: it.waiting && can ? _approve : null,
+          onReject: it.waiting && can ? _reject : null,
         ),
       ),
     );
@@ -675,7 +682,7 @@ class PackageReviewDetail extends StatelessWidget {
             AppButton.danger(
               key: const ValueKey('package.review.reject'),
               label: t('ارفض مع السبب', 'Reject with a reason'),
-              icon: Icons.undo_rounded,
+              icon: DirIcons.undo,
               onPressed: busy ? null : onReject,
             ),
           ],
