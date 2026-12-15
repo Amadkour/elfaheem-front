@@ -42,6 +42,9 @@ class _NativeCamera implements ProctorCamera {
   @override
   void Function()? onEnded;
 
+  @override
+  Object? get webVideo => null;
+
   rtc.MediaStreamTrack? get _track {
     final v = _stream?.getVideoTracks();
     return (v == null || v.isEmpty) ? null : v.first;

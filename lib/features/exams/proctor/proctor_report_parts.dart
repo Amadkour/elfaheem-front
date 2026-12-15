@@ -195,7 +195,7 @@ class ProctorReportBody extends StatelessWidget {
         child: report.rows.isEmpty
             ? Text(t('لم يُسجَّل أي حدث', 'No events were recorded'), style: AppType.body(context).copyWith(color: c.textMedium))
             : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                for (final r in report.rows) ProctorTimelineTile(key: ValueKey('proctor.row.${r.id}'), row: r, photo: photo),
+                for (final r in report.rows) ProctorTimelineTile(key: ValueKey('proctor.row.${r.id}'), row: r, photo: photo, underReview: report.needsReview),
               ]),
       ),
     ]);
@@ -204,8 +204,9 @@ class ProctorReportBody extends StatelessWidget {
 
 /// One event on the timeline.
 class ProctorTimelineTile extends StatelessWidget {
-  const ProctorTimelineTile({super.key, required this.row, this.photo});
+  const ProctorTimelineTile({super.key, required this.row, this.photo, this.underReview = false});
   final ProctorTimelineRow row;
+  final bool underReview;
   final Widget Function(ProctorTimelineRow row)? photo;
 
   @override
@@ -230,12 +231,27 @@ class ProctorTimelineTile extends StatelessWidget {
             if (row.photoReady) ...[
               AppSpace.gapXs,
               photo?.call(row) ?? const ProctorPhotoPlaceholder(),
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.xs),
+                child: Text(proctorKeptText(row, underReview), style: AppType.meta(context)),
+              ),
+            ] else if (row.photoPurged) ...[
+              AppSpace.gapXs,
+              const ProctorPhotoPurged(),
             ],
           ]),
         ),
       ]),
     );
   }
+}
+
+/// "Kept until <date>" through AppTime; while the integrity review is open the date is not fixed.
+String proctorKeptText(ProctorTimelineRow row, bool underReview) {
+  if (underReview) return t('تُحفظ الصورة حتى يُحسم الاعتراض', 'Kept until the review is decided');
+  final d = row.photoKeptUntil;
+  if (d == null) return t('الصورة محفوظة', 'The photo is kept');
+  return appDigits(t('محفوظة حتى ${AppTime.date(d)}', 'Kept until ${AppTime.date(d)}'));
 }
 
 /// One evidence photo from plain values: a skeleton while [loading], the placeholder strip when the bytes are missing
@@ -259,12 +275,10 @@ class ProctorPhotoThumb extends StatelessWidget {
         label: t('صورة المراقبة، اضغط للتكبير', 'Proctoring photo, tap to enlarge'),
         child: InkWell(
           borderRadius: AppRadius.chipAll,
-          onTap: () => showDialog<void>(
-            context: context,
-            builder: (ctx) => Dialog(
-              clipBehavior: Clip.antiAlias,
-              child: InteractiveViewer(child: Image.memory(b, fit: BoxFit.contain, gaplessPlayback: true)),
-            ),
+          onTap: () => showAppDialog<void>(
+            context,
+            title: t('صورة المراقبة', 'Proctoring photo'),
+            body: InteractiveViewer(child: Image.memory(b, fit: BoxFit.contain, gaplessPlayback: true)),
           ),
           child: ClipRRect(
             borderRadius: AppRadius.chipAll,
@@ -277,7 +291,26 @@ class ProctorPhotoThumb extends StatelessWidget {
   }
 }
 
-/// The strip drawn when a photo cannot be shown (not loaded, purged, or unreadable).
+/// The strip drawn when a photo was deleted after the retention period.
+class ProctorPhotoPurged extends StatelessWidget {
+  const ProctorPhotoPurged({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+      decoration: BoxDecoration(color: c.kit.well, borderRadius: AppRadius.chipAll),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.delete_outline, size: AppIconSize.sm, color: c.textMedium),
+        AppSpace.gapXs,
+        Flexible(child: Text(t('حُذفت الصورة بعد انتهاء مدة الحفظ', 'Deleted after the retention period'), style: AppType.body(context).copyWith(color: c.textMedium))),
+      ]),
+    );
+  }
+}
+
+/// The strip drawn when a photo cannot be shown (the request failed or the picture is unreadable).
 class ProctorPhotoPlaceholder extends StatelessWidget {
   const ProctorPhotoPlaceholder({super.key});
 
@@ -288,9 +321,9 @@ class ProctorPhotoPlaceholder extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
       decoration: BoxDecoration(color: c.kit.well, borderRadius: AppRadius.chipAll),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.photo_camera_outlined, size: AppIconSize.sm, color: c.textMedium),
+        Icon(Icons.broken_image_outlined, size: AppIconSize.sm, color: c.textMedium),
         AppSpace.gapXs,
-        Flexible(child: Text(t('صورة محفوظة', 'A photo is kept'), style: AppType.body(context).copyWith(color: c.textMedium))),
+        Flexible(child: Text(t('تعذّر عرض الصورة', 'The photo could not be shown'), style: AppType.body(context).copyWith(color: c.textMedium))),
       ]),
     );
   }

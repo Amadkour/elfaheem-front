@@ -242,8 +242,23 @@ class EventBuffer {
   final List<Map<String, dynamic>> _events = [];
   static const urgent = {'other_app', 'screenshot', 'multiple_faces'};
 
-  void add(String kind, {Map<String, dynamic>? meta}) {
-    _events.add({'kind': kind, 'client_at': DateTime.now().toUtc().toIso8601String(), if (meta != null) 'meta': meta});
+  /// [at]: when it happened (default now); [evidenceKey]: the uploaded evidence photo of this event.
+  void add(String kind, {Map<String, dynamic>? meta, DateTime? at, String? evidenceKey}) {
+    _events.add({
+      'kind': kind,
+      'client_at': (at ?? DateTime.now()).toUtc().toIso8601String(),
+      'meta': ?meta,
+      if (evidenceKey != null && evidenceKey.isNotEmpty) 'evidence_key': evidenceKey,
+    });
+  }
+
+  /// An event already in its wire form (the hall's `ProctorSessionEvent.toJson()`, with its own `client_at` and
+  /// `evidence_key`); ignored without a `kind`, stamped now without a `client_at`.
+  void addRaw(Map<String, dynamic> event) {
+    final kind = '${event['kind'] ?? ''}';
+    if (kind.isEmpty) return;
+    final at = event['client_at'];
+    _events.add({...event, 'client_at': at == null || '$at'.isEmpty ? DateTime.now().toUtc().toIso8601String() : '$at'});
   }
 
   bool get isEmpty => _events.isEmpty;

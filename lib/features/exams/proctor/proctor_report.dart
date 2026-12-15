@@ -83,6 +83,10 @@ List<ProctorAttemptItem> filterProctorAttempts(List<ProctorAttemptItem> items, P
       ProctorFilter.flagged => [for (final i in items) if (i.flagged) i],
     };
 
+/// Photos are kept 60 days after the event, and while the attempt's integrity review is open until it is decided (at most 180).
+const int proctorEvidenceRetentionDays = 60;
+const int proctorEvidenceReviewMaxDays = 180;
+
 /// One timeline row of `GET /attempts/{aid}/report`.
 class ProctorTimelineRow {
   const ProctorTimelineRow({
@@ -108,6 +112,12 @@ class ProctorTimelineRow {
 
   /// A photo that can still be asked for.
   bool get photoReady => hasEvidence && (evidenceName ?? '').isNotEmpty;
+
+  /// The retention job deleted the photo (`meta.evidence_purged`, D-2413).
+  bool get photoPurged => !photoReady && meta['evidence_purged'] == true;
+
+  /// The day the photo is deleted: the event + 60 days (the platform's evidence limit); null when the time is unknown.
+  DateTime? get photoKeptUntil => at?.add(const Duration(days: proctorEvidenceRetentionDays));
 
   factory ProctorTimelineRow.fromJson(Map<String, dynamic> j) {
     final cons = '${j['consequence'] ?? ''}'.trim();

@@ -55,6 +55,9 @@ class _WebCamera implements ProctorCamera {
   void Function()? onEnded;
 
   @override
+  Object? get webVideo => _video;
+
+  @override
   Future<void> open() async {
     final nav = web.window.navigator;
     if (!nav.has('mediaDevices') || !web.window.isSecureContext) throw const ProctorCameraException(ProctorCameraIssue.unsupported);

@@ -439,6 +439,8 @@ workflows:
           set -euo pipefail
           # dart2js minifies the web build; --obfuscate / --split-debug-info do not apply to web
           # served at https://nextbrain.site/app/ (D-270); MSYS_NO_PATHCONV: Git Bash (the Windows runner) would rewrite /app/
+          # exam hall face check: the pinned MediaPipe files into web/proctor/mp/ (gitignored, sha256 checked)
+          bash scripts/proctor/fetch_mediapipe.sh
           MSYS_NO_PATHCONV=1 flutter build web --release --base-href /app/ \
             --dart-define=API_BASE_URL=https://nextbrain.site/api \
             --dart-define=LIVEKIT_URL=wss://nextbrain.site/livekit \
