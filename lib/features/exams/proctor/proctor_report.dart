@@ -2,6 +2,7 @@
 // engine's JSON, the filters, the timeline's kind counts, and every kind in words and an icon. Nothing here draws.
 // The engine knows no names: a student is `{id}` and the screen resolves it (`loadExamStudentNames`).
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asBool, asInt, asMap, asMapList, t;
@@ -15,6 +16,34 @@ DateTime? _utc(dynamic v) {
   final d = DateTime.tryParse(s);
   if (d == null) return null;
   return d.isUtc ? d : DateTime.utc(d.year, d.month, d.day, d.hour, d.minute, d.second, d.millisecond);
+}
+
+/// The phone used as camera or mic (`companion` and `handoffs` of the report and of the list, companion K3). Null when
+/// the engine sends neither key, so an older engine shows nothing new.
+class ProctorCompanion {
+  const ProctorCompanion({this.used = false, this.sources = const [], this.drops = 0, this.phoneLabel, this.handoffs = 0});
+
+  final bool used;
+  final List<String> sources;
+  final int drops, handoffs;
+  final String? phoneLabel;
+
+  bool get camera => sources.contains('camera');
+
+  static ProctorCompanion? fromJson(Map<String, dynamic> j) {
+    final co = j['companion'];
+    if (co is! Map && j['handoffs'] == null) return null;
+    final m = asMap(co);
+    final src = m['sources'];
+    final label = '${m['phone_label'] ?? ''}'.trim();
+    return ProctorCompanion(
+      used: asBool(m['used']),
+      sources: src is List ? [for (final s in src) '$s'] : const [],
+      drops: asInt(m['drops']),
+      phoneLabel: label.isEmpty ? null : label,
+      handoffs: asInt(j['handoffs']),
+    );
+  }
 }
 
 /// One row of `GET /exams/{id}/proctoring/attempts`.
@@ -31,6 +60,7 @@ class ProctorAttemptItem {
     this.needsReview = false,
     this.photos = 0,
     this.startedAt,
+    this.companion,
   });
 
   final int attemptId, studentId, attemptNo, riskScore, photos;
@@ -39,6 +69,7 @@ class ProctorAttemptItem {
   final String? lockReason;
   final DateTime? lockedAt, startedAt;
   final bool needsReview;
+  final ProctorCompanion? companion;
 
   bool get locked => state == 'locked';
 
@@ -61,6 +92,7 @@ class ProctorAttemptItem {
       needsReview: asBool(j['needs_review']),
       photos: asInt(j['photos']),
       startedAt: _utc(j['started_at']),
+      companion: ProctorCompanion.fromJson(j),
     );
   }
 }
@@ -110,6 +142,15 @@ class ProctorTimelineRow {
   /// The teacher's own unlock note (an `unlocked` mark with its reason), not something the student did.
   bool get isUnlock => kind == 'note' && meta['unlocked'] == true;
 
+  /// A `companion_lost` written when the link ended (the phone was closed or left), not a drop in the exam.
+  bool get companionEnded => kind == 'companion_lost' && meta['ended'] == true;
+
+  /// A note the engine writes when the phone came back (`seconds` = how long it was out of reach).
+  bool get companionBack => kind == 'note' && meta['companion_back'] == true;
+
+  /// A note the engine writes while the core cannot be reached: the phone is not known to be out, nothing is counted.
+  bool get companionUnknown => kind == 'note' && meta['companion_unknown'] == true;
+
   /// A photo that can still be asked for.
   bool get photoReady => hasEvidence && (evidenceName ?? '').isNotEmpty;
 
@@ -145,6 +186,7 @@ class ProctorReport {
     this.lockReason,
     this.rows = const [],
     this.options = ProctorOptions.off,
+    this.companion,
   });
 
   final int attemptId, studentId, riskScore;
@@ -156,8 +198,31 @@ class ProctorReport {
   /// The settings frozen when the attempt started.
   final ProctorOptions options;
 
+  /// The phone as camera / mic and the handoffs; null for an engine without them.
+  final ProctorCompanion? companion;
+
   bool get locked => state == 'locked';
   int get photoCount => rows.where((r) => r.hasEvidence).length;
+
+  /// The seconds the phone was out of reach, read from the timeline. A loss that came back is logged by its
+  /// `companion_back` note with its full length; a loss that never came back keeps the last `companion_lost` seconds,
+  /// until the link ends (that row carries no seconds, so it only closes the loss).
+  int get companionLostSeconds {
+    var total = 0;
+    int? open;
+    for (final r in rows) {
+      if (r.kind == 'companion_lost' && !r.companionEnded) {
+        open = asInt(r.meta['seconds']);
+      } else if (r.companionEnded) {
+        total += open ?? 0;
+        open = null;
+      } else if (r.companionBack) {
+        total += asInt(r.meta['seconds']);
+        open = null;
+      }
+    }
+    return total + (open ?? 0);
+  }
 
   /// kind → how many rows, in the order each kind first appears (notes left out).
   Map<String, int> get kindCounts {
@@ -187,6 +252,7 @@ class ProctorReport {
       lockReason: reason.isEmpty ? null : reason,
       rows: rows,
       options: ProctorOptions.fromJson(j['proctoring']),
+      companion: ProctorCompanion.fromJson(j),
     );
   }
 }
@@ -203,9 +269,17 @@ IconData proctorKindIcon(String kind) => switch (kind) {
       'no_face' => Icons.face_retouching_off_rounded,
       'multiple_faces' => Icons.groups_outlined,
       'start' => Icons.photo_camera_outlined,
+      'companion_lost' => Icons.phone_disabled_rounded,
       'note' => Icons.edit_note_rounded,
       _ => Icons.flag_outlined,
     };
+
+/// The icon of one timeline row: the phone's own notes get a phone, everything else its kind's icon.
+IconData proctorTimelineIcon(ProctorTimelineRow row) {
+  if (row.companionBack) return Icons.phone_android_rounded;
+  if (row.companionUnknown) return Icons.wifi_off_rounded;
+  return proctorKindIcon(row.kind);
+}
 
 /// An event kind in words for the teacher (the hall's kinds first; the older kinds through the shared labels).
 String proctorEventLabel(String kind) => switch (kind) {
@@ -213,9 +287,36 @@ String proctorEventLabel(String kind) => switch (kind) {
       'no_face' => t('غياب الوجه عن الكاميرا', 'No face in the camera'),
       'multiple_faces' => t('أكثر من وجه في الكاميرا', 'More than one face in the camera'),
       'start' => t('صورة البداية', 'Start photo'),
+      'companion_lost' => t('انقطع الهاتف عن الاختبار', 'The phone dropped out of the exam'),
       'note' => t('ملاحظة', 'Note'),
       _ => proctorKindLabel(kind),
     };
+
+/// One timeline row in words: the teacher's unlock, the phone's ending and notes, else its kind.
+String proctorTimelineLabel(ProctorTimelineRow row) {
+  if (row.isUnlock) return t('أعاد المعلم فتح الاختبار', 'The teacher reopened the exam');
+  if (row.companionEnded) return t('انتهى ربط الهاتف بالاختبار', 'The phone link to the exam ended');
+  if (row.companionBack) return t('عاد الهاتف إلى الاختبار', 'The phone came back to the exam');
+  if (row.companionUnknown) return t('تعذّر الوصول إلى الهاتف', 'The phone could not be reached');
+  return proctorEventLabel(row.kind);
+}
+
+/// The badge of an attempt whose camera or mic comes from the phone.
+String proctorCompanionBadgeText(ProctorCompanion c) =>
+    c.camera ? t('الكاميرا من هاتف الطالب', 'Camera from the phone') : t('الميكروفون من هاتف الطالب', 'Mic from the phone');
+
+/// "2 drops • out of reach for 41 seconds • moved to a phone 1 time"; the parts with nothing to say are left out.
+String proctorCompanionLossText(int drops, int lostSeconds, int handoffs) {
+  final secs = countText(lostSeconds, ar1: 'ثانية واحدة', ar2: 'ثانيتان', arFew: '$lostSeconds ثوانٍ', arMany: '$lostSeconds ثانية', en1: '1 second', en: '$lostSeconds seconds');
+  final parts = [
+    if (drops > 0)
+      countText(drops, ar1: 'انقطاع واحد', ar2: 'انقطاعان', arFew: '$drops انقطاعات', arMany: '$drops انقطاعًا', en1: '1 drop', en: '$drops drops'),
+    if (lostSeconds > 0) t('خارج النطاق $secs', 'Out of reach for $secs'),
+    if (handoffs > 0)
+      countText(handoffs, ar1: 'انتقل إلى الهاتف مرة', ar2: 'انتقل إلى الهاتف مرتين', arFew: 'انتقل إلى الهاتف $handoffs مرات', arMany: 'انتقل إلى الهاتف $handoffs مرة', en1: 'Moved to a phone once', en: 'Moved to a phone $handoffs times'),
+  ];
+  return appDigits(parts.join(' • '));
+}
 
 /// Why the attempt is locked, said to the teacher (the student's wording speaks to "you").
 String? proctorTeacherLockReason(String? reason) {
