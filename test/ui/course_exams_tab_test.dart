@@ -44,4 +44,27 @@ void main() {
     expect(made, 1);
     expect(hub, 0);
   });
+
+  List<CourseExamItem> shared() => [
+        CourseExamItem(id: 4, title: 'Shared quiz', status: 'Open', sharedCount: 3, onShared: () {}),
+        const CourseExamItem(id: 5, title: 'Other course exam', status: 'Open', sharedCount: 2, managedFrom: 'Physics 1', action: 'Grade'),
+      ];
+
+  testWidgets('no layout errors: shared and read-only rows', (tester) async {
+    await expectNoLayoutErrors(
+        tester, () => SingleChildScrollView(child: CourseExamsTab(items: shared(), onNew: () {}, onOpenHub: () {})));
+  });
+
+  testWidgets('the chip shows on a shared row; a read-only row names its course and has no button', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(layoutHost(
+        SingleChildScrollView(child: CourseExamsTab(items: shared(), onNew: () {}, onOpenHub: () {}))));
+    await tester.pump();
+    expect(find.text('اختبار مشترك'), findsNWidgets(2));
+    expect(find.text('يُدار من دورة «Physics 1»'), findsOneWidget);
+    expect(find.text('Grade'), findsNothing);
+  });
 }
