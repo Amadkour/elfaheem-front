@@ -4,10 +4,12 @@ library;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/share/app_links.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/live/companion/companion_core.dart';
 import 'package:flutter_education_app/features/live/companion/companion_link.dart';
+import 'package:flutter_education_app/features/live/companion/companion_pair_parts.dart';
 import 'package:flutter_education_app/features/live/companion/companion_parts.dart';
 
 /// The link the QR carries (the web app: this site; a desktop app: the public site).
@@ -25,6 +27,17 @@ class _CompanionSheet extends StatefulWidget {
 
 class _CompanionSheetState extends State<_CompanionSheet> {
   bool _showQr = false;
+  String? _approveError;
+
+  Future<void> _approve(int id, String match) async {
+    setState(() => _approveError = null);
+    try {
+      await CompanionApi().approve(id, match);
+    } catch (e) {
+      final x = ApiException.from(e);
+      if (mounted) setState(() => _approveError = (x.code != null ? companionErrorText(x.code!) : null) ?? x.message);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +47,24 @@ class _CompanionSheetState extends State<_CompanionSheet> {
         final l = widget.link;
         final running = l.stage != CompanionStage.idle;
         final sources = l.request?.sources ?? l.wanted;
+        final r = l.request;
+        // While the link waits the sheet is the pairing view: QR, code, the number match. Once the phone is in, the
+        // chooser comes back (it carries the per-source switches and Stop).
+        if (r != null && (l.stage == CompanionStage.ringing || l.stage == CompanionStage.connecting)) {
+          return PairSheetBody(
+            state: l.stage == CompanionStage.connecting ? PairState.approved : (r.scanned ? PairState.scanned : PairState.waiting),
+            qrUrl: l.secret == null ? null : companionQrUrl(l.secret!),
+            code: r.code,
+            phoneLabel: r.phoneLabel,
+            choices: r.choices,
+            handoff: r.isHandoff,
+            busy: l.busy,
+            error: _approveError ?? l.error,
+            onPick: (n) => _approve(r.id, n),
+            onRing: l.noPhoneToPush ? null : l.ask,
+            onCancel: l.cancel,
+          );
+        }
         return CompanionChooserBody(
           stage: l.stage,
           sources: running ? sources : l.wanted,

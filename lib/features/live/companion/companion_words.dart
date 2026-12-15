@@ -68,3 +68,53 @@ String? companionErrorText(String? code) => switch (code) {
       'companion_ended' => t('انتهى ربط الهاتف', 'The phone link ended'),
       _ => null,
     };
+
+// ── the choice card and the pairing sheet (K7, plan §3.1–§3.4) ──
+
+String missingDeviceTitle(bool camera, bool mic) => camera && mic
+    ? t('لم نجد كاميرا ولا ميكروفونًا في هذا الجهاز', 'We found no camera or microphone on this device')
+    : camera
+        ? t('لم نجد كاميرا في هذا الجهاز', 'We found no camera on this device')
+        : t('لم نجد ميكروفونًا في هذا الجهاز', 'We found no microphone on this device');
+
+String missingDeviceLead() => t('اختر أسرع طريق للمتابعة.', 'Pick the quickest way to carry on.');
+
+String choiceUsePhoneTitle(bool camera, bool mic) => camera && mic
+    ? t('ابقَ هنا واستخدم هاتفك كاميرا وميكروفونًا', 'Stay here and use your phone as camera and microphone')
+    : camera
+        ? t('ابقَ هنا واستخدم هاتفك كاميرا', 'Stay here and use your phone as the camera')
+        : t('ابقَ هنا واستخدم هاتفك ميكروفونًا', 'Stay here and use your phone as the microphone');
+
+String choiceUsePhoneLine() => t('امسح رمزًا بهاتفك فيعمل في ثوانٍ، وتبقى الشاشة هنا.', 'Scan a code with your phone: it works in seconds and this screen stays here.');
+
+String choiceOpenOnPhoneTitle(bool exam) => exam ? t('افتح الاختبار على هاتفك', 'Open the exam on your phone') : t('افتح الجلسة على هاتفك', 'Open the session on your phone');
+
+String choiceOpenOnPhoneLine() => t('تنتقل كل الجلسة إلى الهاتف ويُغلق هذا الجهاز.', 'Everything moves to your phone and this device steps aside.');
+
+String choiceRecommended() => t('موصى به', 'Recommended');
+
+String pairTitle(bool handoff) => handoff ? t('افتحه على هاتفك', 'Open it on your phone') : t('اربط هاتفك', 'Link your phone');
+
+String pairScanLine() => t('امسح الرمز بكاميرا هاتفك.', 'Scan the code with your phone\'s camera.');
+
+String pairOrType(String address) => t('أو افتح $address واكتب الرمز', 'or open $address and type the code');
+
+String pairCodeLabel() => t('الرمز', 'Code');
+
+String pairRingMyPhone() => t('اتصل بهاتفي', 'Call my phone');
+
+String pairNewLink() => t('رمز جديد', 'New code');
+
+String pairScannedTitle(String? phone) => phone == null || phone.isEmpty
+    ? t('مسح هاتف الرمز', 'A phone scanned the code')
+    : t('مسح $phone الرمز', '$phone scanned the code');
+
+String pairPickNumber() => t('اضغط الرقم الظاهر على هاتفك', 'Tap the number shown on your phone');
+
+String pairNotYou() => t('ليس هاتفك؟ ألغِ وابدأ من جديد', 'Not your phone? Cancel and start again');
+
+String pairApprovedLine() => t('تمت الموافقة، يتصل الهاتف…', 'Approved, the phone is connecting…');
+
+String pairLostLine() => t('انقطع اتصال الهاتف. نحاول إعادته، أو اربط هاتفًا آخر.', 'The phone lost its connection. We are trying to bring it back, or link another phone.');
+
+String pairLinkAnother() => t('اربط هاتفًا آخر', 'Link another phone');
