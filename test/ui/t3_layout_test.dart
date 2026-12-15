@@ -39,6 +39,32 @@ void main() {
     }
   });
 
+  testWidgets('coming up: a day head and rows on the time rail', (t) async {
+    final now = DateTime.utc(2026, 11, 24, 17);
+    CalEvent e(String id, String source, int fromMin, {bool cancelled = false}) => CalEvent(
+          id: id,
+          source: source,
+          title: '$_long $id',
+          subtitle: _long,
+          start: now.add(Duration(minutes: fromMin)),
+          end: now.add(Duration(minutes: fromMin + 60)),
+          cancelled: cancelled,
+        );
+    await expectNoLayoutErrors(
+      t,
+      () => T2Scope(
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const T3DayHead(label: _long, count: 12, today: true),
+            T3RailRow(event: e('meeting:2', 'meeting', 5), joinable: true, onTap: () {}, onJoin: () {}, onCopyLink: () {}),
+            T3RailRow(event: e('exam:3', 'exam', 120), onTap: () {}),
+            T3RailRow(event: e('slot:4', 'timetable', 240, cancelled: true)),
+          ]),
+        ),
+      ),
+    );
+  });
+
   testWidgets('public page: the hero panel and the links card', (t) async {
     await expectNoLayoutErrors(
       t,

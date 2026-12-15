@@ -41,6 +41,23 @@ void main() {
           onNew: () {},
           onMeetNow: () {},
           onExport: () {},
+          onRefresh: () {},
+          onLinks: () {},
+        )));
+    // the Links tab (Meet now leads the split button) and a quiet week (no chips)
+    await expectNoLayoutErrors(t, () => _scroll(T2bScheduleHero(
+          from: '22',
+          to: '28 نوفمبر',
+          live: 0,
+          meetings: 0,
+          exams: 0,
+          invites: 0,
+          calendar: false,
+          linksOpen: true,
+          onTab: (_) {},
+          onNew: () {},
+          onMeetNow: () {},
+          onLinks: () {},
         )));
   });
 

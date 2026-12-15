@@ -1038,6 +1038,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
         if (m != null && mounted) unawaited(_refresh());
       },
       onExport: _export,
+      onRefresh: _refresh,
     );
   }
 
@@ -1189,8 +1190,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
         ]),
       ),
       if (!phone) SizedBox(width: AppWidth.chip * 1.5, child: _viewTabs(view)),
-      // the hero has no room for these on a phone
-      if (phone) _MoreMenu(onRefresh: _refresh, onExport: _export),
+      // the hero carries the page's one ⋮ on every width (R2 "C")
     ]);
     final events = calEventsOnDay(shown, day)..sort((a, b) => a.start.compareTo(b.start));
     final n = events.where((e) => !e.cancelled).length;
@@ -1322,19 +1322,29 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     bool mine(CalEvent e) => !e.isMeeting || e.isOwner;
     final ahead = [for (final e in coming) if (!live.contains(e) && (_who == 0 || mine(e) == (_who == 1))) e];
     final today = calDay(_nowWall), until = DateTime(today.year, today.month, today.day + _agendaDays);
-    final rows = <Widget>[];
-    DateTime? last;
+    // R2 "C": each day is its head (with its count) over its rows on one unbroken time rail
+    final byDay = <DateTime, List<CalEvent>>{};
     for (final e in ahead) {
       final d = calDay(e.wallStart);
       if (!d.isBefore(until)) break;
-      if (d != last) {
-        if (rows.isNotEmpty) rows.add(const SizedBox(height: AppSpace.xs));
-        rows.add(T3DayLine(label: _dayLine(d)));
-        last = d;
-      }
-      rows.add(T3ListRow(
-          key: ValueKey('t3.row.${e.id}'), event: e, joinable: calJoinable(e, now, liveKeys: keys), onTap: () => _tap(e), onJoin: () => _join(e), onCopyLink: _copyOf(e)));
+      (byDay[d] ??= []).add(e);
     }
+    final rows = <Widget>[
+      for (final MapEntry(key: d, value: evs) in byDay.entries)
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          T3DayHead(label: _dayLine(d), count: evs.where((e) => !e.cancelled).length, today: d == today),
+          const SizedBox(height: AppSpace.xs),
+          for (final e in evs)
+            T3RailRow(
+              key: ValueKey('t3.row.${e.id}'),
+              event: e,
+              joinable: calJoinable(e, now, liveKeys: keys),
+              onTap: () => _tap(e),
+              onJoin: () => _join(e),
+              onCopyLink: _copyOf(e),
+            ),
+        ]),
+    ];
     Widget column(List<Widget> w) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final (i, x) in w.indexed) ...[if (i > 0) const SizedBox(height: AppSpace.sm), x],
         ]);
@@ -1354,8 +1364,17 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
         action: phone ? null : SizedBox(width: AppWidth.chip * 2, child: tabs),
         child: column([
           if (phone) tabs,
-          if (rows.isEmpty)
-            _NothingAhead(filtered: _filters.any, onClear: () => _setFilters(const CalFilters()), onNew: () => _add())
+          if (rows.isEmpty && _filters.any)
+            _NothingAhead(filtered: true, onClear: () => _setFilters(const CalFilters()))
+          else if (rows.isEmpty)
+            AppEmpty(
+              key: const ValueKey('cal.coming.empty'),
+              icon: Icons.event_available_outlined,
+              title: 'r2_sch_empty_title'.tr,
+              message: 'r2_sch_empty_sub'.tr,
+              actionLabel: 'r2_sch_schedule'.tr,
+              onAction: () => _add(),
+            )
           else
             ...rows,
           if (_agendaDays < 56)
@@ -2179,12 +2198,16 @@ class _TodayButton extends StatelessWidget {
 }
 
 class _MoreMenu extends StatelessWidget {
-  const _MoreMenu({required this.onRefresh, required this.onExport, this.color});
-  final Future<void> Function() onRefresh;
-  final Future<void> Function() onExport;
+  const _MoreMenu({required this.onRefresh, required this.onExport, this.color, this.links = true});
+
+  /// Null: the entry is left out.
+  final VoidCallback? onRefresh, onExport;
 
   /// The icon's colour (on a hero: the on-hero ink); default the medium text.
   final Color? color;
+
+  /// Lists "Meeting links" (when the schedule has no Links tab of its own).
+  final bool links;
 
   @override
   Widget build(BuildContext context) {
@@ -2195,12 +2218,12 @@ class _MoreMenu extends StatelessWidget {
       icon: Icon(Icons.more_vert_rounded, color: color ?? c.textMedium),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
       onSelected: (v) {
-        if (v == 'refresh') onRefresh();
-        if (v == 'ics') onExport();
+        if (v == 'refresh') onRefresh?.call();
+        if (v == 'ics') onExport?.call();
         if (v == 'links') openMeetingLinks(context);
       },
       itemBuilder: (_) => [
-        if (!AppConfig.disableList.contains(kMeetingLinksFeatureKey) && !scheduleLinksOn)
+        if (links && !AppConfig.disableList.contains(kMeetingLinksFeatureKey) && !scheduleLinksOn)
           PopupMenuItem(
             key: const ValueKey('cal.more.links'),
             value: 'links',
@@ -2210,11 +2233,15 @@ class _MoreMenu extends StatelessWidget {
               Flexible(child: Text(t('روابط الاجتماعات', 'Meeting links'))),
             ]),
           ),
-        PopupMenuItem(
+        if (onRefresh != null)
+          PopupMenuItem(
+          key: const ValueKey('cal.more.refresh'),
           value: 'refresh',
           child: Row(children: [const Icon(Icons.refresh_rounded, size: 20), const SizedBox(width: 10), Text(t('تحديث', 'Refresh'))]),
         ),
-        PopupMenuItem(
+        if (onExport != null)
+          PopupMenuItem(
+          key: const ValueKey('cal.more.ics'),
           value: 'ics',
           child: Row(children: [
             const Icon(Icons.ios_share_rounded, size: 20),
@@ -2302,9 +2329,16 @@ class ScScheduleHero extends StatelessWidget {
   }
 }
 
-/// A teacher's schedule hero (Tea2Schedule cal / list, plain values): the week as the title, what is on now as the
-/// line (wide), the week's four figures, "New meeting" (the page's one filled button), "Meet now" and the .ics
-/// export on wide screens, and the Calendar / Scheduled meetings switch on the lower edge.
+/// A teacher's schedule hero (Tea2Schedule, R2 "C", plain values): a slim title band and ONE toolbar.
+///
+///   wide   My schedule / the week · the week's counts as quiet glass chips at the end / what is on now
+///          ───────────────────────────────────────────────────────
+///          [ Coming up | Calendar | Links ]                [ + New meeting ▾ ] [ ⋮ ]
+///   phone  the title (⋮ at its end) → the chips (one scrolling row) → [ + New meeting ▾ ] → the tabs
+///
+/// The split primary's main part schedules a meeting; ▾ lists "Schedule a meeting" and "Start a meeting now". ⋮
+/// holds the .ics export and Refresh. A zero count draws no chip. "Links" opens the meeting-links page (a page of
+/// its own, not a tab of this one).
 class T2bScheduleHero extends StatelessWidget {
   const T2bScheduleHero({
     super.key,
@@ -2321,6 +2355,7 @@ class T2bScheduleHero extends StatelessWidget {
     this.onNew,
     this.onMeetNow,
     this.onExport,
+    this.onRefresh,
     this.linksOpen = false,
     this.onLinks,
   });
@@ -2329,11 +2364,13 @@ class T2bScheduleHero extends StatelessWidget {
   final String from, to;
   final int live, meetings, exams, invites;
 
-  /// The Calendar tab is open (else Scheduled meetings).
+  /// The Calendar tab is open (else Coming up).
   final bool calendar;
   final ValueChanged<bool> onTab;
+
+  /// [kicker] is no longer drawn (the week line carries the dates); kept for callers.
   final String? kicker, line;
-  final VoidCallback? onNew, onMeetNow, onExport;
+  final VoidCallback? onNew, onMeetNow, onExport, onRefresh;
 
   /// The Links tab is open (D-2325); [onLinks] opens it (null: no Links pill, `schedule.links_tab` off).
   final bool linksOpen;
@@ -2341,62 +2378,180 @@ class T2bScheduleHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
-    // on the links "Meet now" is the one filled button (a room to hand out now), on every width
-    final meetFirst = linksOpen && onMeetNow != null && !AppConfig.disableList.contains(kQuickMeetingFeatureKey);
-    final newButton = meetFirst
-        ? AppButton.primary(key: const ValueKey('links.meet_now'), label: 't2_sch_meet_now'.tr, icon: Icons.sensors_rounded, onPressed: onMeetNow)
-        : onNew == null
-            ? null
-            : AppButton.primary(key: const ValueKey('cal.new_meeting'), label: 't2_sch_new_meeting'.tr, icon: Icons.add_rounded, onPressed: onNew);
-    final more = <Widget>[
-      if (wide && onMeetNow != null && !meetFirst)
-        ParentComponent(
-          featureKey: kQuickMeetingFeatureKey,
-          child: T2bHeroButton(label: 't2_sch_meet_now'.tr, icon: Icons.sensors_rounded, onTap: onMeetNow),
+    final chips = <Widget>[
+      if (live > 0)
+        _HeroCountChip(
+          dot: true,
+          label: appDigits(countText(live,
+              ar1: 'حصة مباشرة واحدة', ar2: 'حصتان مباشرتان', arFew: '{n} حصص مباشرة', arMany: '{n} حصة مباشرة', en1: '1 live class', en: '{n} live classes')),
         ),
-      if (wide && onExport != null) T2bHeroButton(label: 't2_sch_export'.tr, icon: Icons.download_rounded, onTap: onExport),
+      if (meetings > 0)
+        _HeroCountChip(
+          label: appDigits(countText(meetings, ar1: 'اجتماع واحد', ar2: 'اجتماعان', arFew: '{n} اجتماعات', arMany: '{n} اجتماعًا', en1: '1 meeting', en: '{n} meetings')),
+        ),
+      if (exams > 0)
+        _HeroCountChip(
+          label: appDigits(countText(exams, ar1: 'اختبار واحد', ar2: 'اختباران', arFew: '{n} اختبارات', arMany: '{n} اختبارًا', en1: '1 exam', en: '{n} exams')),
+        ),
+      if (invites > 0)
+        _HeroCountChip(
+          label: appDigits(countText(invites,
+              ar1: 'دعوة واحدة تنتظر ردّك',
+              ar2: 'دعوتان تنتظران ردّك',
+              arFew: '{n} دعوات تنتظر ردّك',
+              arMany: '{n} دعوة تنتظر ردّك',
+              en1: '1 invitation waiting',
+              en: '{n} invitations waiting')),
+        ),
     ];
-    final buttons = newButton == null && more.isEmpty
+    // «القادمة» · «التقويم» · «الروابط» (D-2325); without the links the first two
+    final tabs = T2bHeroPills(
+      index: linksOpen && onLinks != null ? 2 : (calendar ? 1 : 0),
+      onChanged: (i) => i == 2 ? onLinks?.call() : onTab(i == 1),
+      items: [
+        T2bPill('sch_tab_upcoming'.tr, icon: Icons.groups_outlined, count: invites, key: 'cal.tab.list'),
+        T2bPill('t2_sch_tab_cal'.tr, icon: Icons.calendar_month_outlined, key: 'cal.tab.calendar'),
+        if (onLinks != null) T2bPill('sch_tab_links'.tr, icon: Icons.link_rounded, key: 'cal.tab.links'),
+      ],
+    );
+    final split = onNew == null ? null : _NewMeetingSplit(onNew: onNew!, onMeetNow: onMeetNow, meetFirst: linksOpen);
+    final more = onExport == null && onRefresh == null
         ? null
-        : Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, alignment: WrapAlignment.end, children: [?newButton, ...more]);
-    // the reference's order: the button under the title, then the figures, then the tabs (wide: the buttons at the end)
+        : _MoreMenu(onRefresh: onRefresh, onExport: onExport, color: c.onHero, links: false);
+    final week = 'r2_sch_week'.tr.replaceAll('{from}', from).replaceAll('{to}', to);
+
+    if (wide) {
+      return AppHero(
+        wipe: false,
+        title: 'r2_sch_title'.tr,
+        subtitle: week,
+        trailing: chips.isEmpty
+            ? null
+            : Align(
+                alignment: AlignmentDirectional.topEnd,
+                child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.end, children: chips),
+              ),
+        bottom: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          if ((line ?? '').isNotEmpty) ...[
+            Text(line!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.onHeroMuted)),
+            const SizedBox(height: AppSpace.md),
+          ],
+          Container(height: AppBorder.hairline, color: c.heroGlassBorder),
+          const SizedBox(height: AppSpace.md),
+          Row(children: [
+            Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: tabs)),
+            if (split != null) ...[const SizedBox(width: AppSpace.md), split],
+            if (more != null) ...[const SizedBox(width: AppSpace.xxs), more],
+          ]),
+        ]),
+      );
+    }
     return AppHero(
       wipe: false,
-      kicker: wide ? kicker : null,
-      title: 't2_sch_title'.tr.replaceAll('{from}', from).replaceAll('{to}', to),
-      subtitle: wide ? line : null,
-      trailing: wide && buttons != null ? Align(alignment: AlignmentDirectional.bottomEnd, child: buttons) : null,
-      actions: [if (!wide && buttons != null) Align(alignment: AlignmentDirectional.centerStart, child: buttons)],
+      title: 'r2_sch_title'.tr,
+      subtitle: week,
+      headAction: more,
       bottom: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        T2bHeroFigures(stats: [
-          AppHeroStat(value: appNumber(live), label: 't2_sch_stat_live'.tr),
-          AppHeroStat(value: appNumber(meetings), label: 't2_sch_stat_meetings'.tr),
-          AppHeroStat(value: appNumber(exams), label: 't2_sch_stat_exams'.tr),
-          AppHeroStat(value: appNumber(invites), label: 't2_sch_stat_invites'.tr),
-        ]),
-        const SizedBox(height: AppSpace.md),
-        // «القادمة» · «التقويم» · «الروابط» (D-2325); without the links the two tabs of before
-        if (onLinks == null)
-          T2bHeroPills(
-            index: calendar ? 0 : 1,
-            onChanged: (i) => onTab(i == 0),
-            items: [
-              T2bPill('t2_sch_tab_cal'.tr, icon: Icons.calendar_month_outlined, key: 'cal.tab.calendar'),
-              T2bPill('t2_sch_tab_list'.tr, icon: Icons.groups_outlined, count: invites, key: 'cal.tab.list'),
-            ],
-          )
-        else
-          T2bHeroPills(
-            index: linksOpen ? 2 : (calendar ? 1 : 0),
-            onChanged: (i) => i == 2 ? onLinks!() : onTab(i == 1),
-            items: [
-              T2bPill('sch_tab_upcoming'.tr, icon: Icons.groups_outlined, count: invites, key: 'cal.tab.list'),
-              T2bPill('t2_sch_tab_cal'.tr, icon: Icons.calendar_month_outlined, key: 'cal.tab.calendar'),
-              T2bPill('sch_tab_links'.tr, icon: Icons.link_rounded, key: 'cal.tab.links'),
-            ],
+        if (chips.isNotEmpty) ...[
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(children: [
+              for (var i = 0; i < chips.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.xs), chips[i]],
+            ]),
           ),
+          const SizedBox(height: AppSpace.md),
+        ],
+        if (split != null) ...[
+          Align(alignment: AlignmentDirectional.centerStart, child: split),
+          const SizedBox(height: AppSpace.md),
+        ],
+        tabs,
       ]),
     );
+  }
+}
+
+/// One quiet glass chip of the hero's counts ("3 live classes"); [dot] marks the live one.
+class _HeroCountChip extends StatelessWidget {
+  const _HeroCountChip({required this.label, this.dot = false});
+
+  final String label;
+  final bool dot;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+      decoration: BoxDecoration(
+        color: c.heroGlass,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (dot) ...[
+          Container(width: AppSpace.xs, height: AppSpace.xs, decoration: BoxDecoration(color: c.liveBase, shape: BoxShape.circle)),
+          const SizedBox(width: AppSpace.xs - AppSpace.hair),
+        ],
+        Text(label, maxLines: 1, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
+      ]),
+    );
+  }
+}
+
+/// The page's ONE filled button, split: "New meeting" schedules one (on the Links tab, [meetFirst]: "Meet now"
+/// starts one); ▾ lists "Schedule a meeting" and "Start a meeting now" (the latter under its kill switch).
+class _NewMeetingSplit extends StatelessWidget {
+  const _NewMeetingSplit({required this.onNew, this.onMeetNow, this.meetFirst = false});
+
+  final VoidCallback onNew;
+  final VoidCallback? onMeetNow;
+  final bool meetFirst;
+
+  @override
+  Widget build(BuildContext context) {
+    final set = AppAreaScope.of(context);
+    final meetNow = onMeetNow != null && !AppConfig.disableList.contains(kQuickMeetingFeatureKey);
+    // the main part's own fill and ink (AppButton.primary: the set's btnA -> btnB -> btnA, `btnFg`)
+    final ink = set.btnFg;
+    const inner = Radius.circular(AppRadius.chip);
+    const outer = Radius.circular(AppRadius.pill);
+    Widget item(String key, IconData icon, String label) => Row(children: [
+          Icon(icon, size: AppIconSize.md),
+          const SizedBox(width: AppSpace.sm),
+          Flexible(child: Text(label, key: ValueKey(key))),
+        ]);
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Flexible(
+        child: meetFirst && meetNow
+            ? AppButton.primary(key: const ValueKey('links.meet_now'), label: 't2_sch_meet_now'.tr, icon: Icons.sensors_rounded, onPressed: onMeetNow)
+            : AppButton.primary(key: const ValueKey('cal.new_meeting'), label: 't2_sch_new_meeting'.tr, icon: Icons.add_rounded, onPressed: onNew),
+      ),
+      const SizedBox(width: AppBorder.strong),
+      PopupMenuButton<String>(
+        key: const ValueKey('cal.new_meeting.more'),
+        tooltip: 'r2_sch_new_options'.tr,
+        position: PopupMenuPosition.under,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+        onSelected: (v) => v == 'now' ? onMeetNow?.call() : onNew(),
+        itemBuilder: (_) => [
+          PopupMenuItem(value: 'new', child: item('cal.new_meeting.schedule', Icons.event_rounded, 'r2_sch_schedule'.tr)),
+          if (meetNow) PopupMenuItem(value: 'now', child: item('cal.meet_now', Icons.sensors_rounded, 'r2_sch_meet_now'.tr)),
+        ],
+        child: Container(
+          width: AppTouch.min - AppSpace.xs,
+          height: AppTouch.min,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: set.btnA,
+            borderRadius: BorderRadiusDirectional.horizontal(start: inner, end: outer).resolve(Directionality.of(context)),
+          ),
+          child: Icon(Icons.expand_more_rounded, color: ink, size: AppIconSize.lg),
+        ),
+      ),
+    ]);
   }
 }
