@@ -28,6 +28,7 @@ class PairSheetBody extends StatelessWidget {
     this.busy = false,
     this.error,
     this.endReason,
+    this.lostDetail,
     this.onPick,
     this.onRing,
     this.onNewLink,
@@ -53,6 +54,9 @@ class PairSheetBody extends StatelessWidget {
 
   /// The server's reason once [PairState.ended], already worded.
   final String? endReason;
+
+  /// While [PairState.lost]: what happens to the microphone and camera meanwhile.
+  final String? lostDetail;
   final ValueChanged<String>? onPick;
 
   /// "Call my phone" (push); null hides it (no phone with the app).
@@ -139,9 +143,25 @@ class PairSheetBody extends StatelessWidget {
       case PairState.lost:
         return [
           _StatusRow(line: pairLostLine(), icon: Icons.signal_wifi_connected_no_internet_4_rounded, warn: true),
+          if (lostDetail != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(lostDetail!, key: const ValueKey('companion.pair.lost_detail'), style: AppType.meta(context)),
+          ],
           if (onNewLink != null) ...[
             const SizedBox(height: AppSpace.sm),
-            AppButton(key: const ValueKey('companion.pair.another'), label: pairLinkAnother(), variant: AppButtonVariant.secondary, expand: true, onPressed: onNewLink),
+            AppButton(key: const ValueKey('companion.pair.another'), label: pairLinkAnother(), variant: AppButtonVariant.secondary, expand: true, busy: busy, onPressed: onNewLink),
+          ],
+          if (onStop != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            AppButton(
+              key: const ValueKey('companion.pair.stop'),
+              label: t('إيقاف استخدام الهاتف', 'Stop using my phone'),
+              icon: Icons.phonelink_erase_rounded,
+              variant: AppButtonVariant.secondary,
+              dangerOutline: true,
+              expand: true,
+              onPressed: onStop,
+            ),
           ],
         ];
       case PairState.ended:
@@ -149,7 +169,7 @@ class PairSheetBody extends StatelessWidget {
           _StatusRow(line: endReason ?? companionStatusLine(PairState.ended), icon: Icons.link_off_rounded),
           if (onNewLink != null) ...[
             const SizedBox(height: AppSpace.sm),
-            AppButton(key: const ValueKey('companion.pair.new'), label: pairNewLink(), icon: Icons.qr_code_rounded, expand: true, onPressed: onNewLink),
+            AppButton(key: const ValueKey('companion.pair.new'), label: pairNewLink(), icon: Icons.qr_code_rounded, expand: true, busy: busy, onPressed: onNewLink),
           ],
         ];
     }

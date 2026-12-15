@@ -4,13 +4,13 @@ library;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
-import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/share/app_links.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/live/companion/companion_core.dart';
 import 'package:flutter_education_app/features/live/companion/companion_link.dart';
 import 'package:flutter_education_app/features/live/companion/companion_pair_parts.dart';
 import 'package:flutter_education_app/features/live/companion/companion_parts.dart';
+import 'package:flutter_education_app/features/live/companion/companion_words.dart';
 
 /// The link the QR carries (the web app: this site; a desktop app: the public site).
 String companionQrUrl(String secret) => AppLink.companion(secret).url(kIsWeb ? Uri.base.origin : AppLink.site);
@@ -27,16 +27,11 @@ class _CompanionSheet extends StatefulWidget {
 
 class _CompanionSheetState extends State<_CompanionSheet> {
   bool _showQr = false;
-  String? _approveError;
 
-  Future<void> _approve(int id, String match) async {
-    setState(() => _approveError = null);
-    try {
-      await CompanionApi().approve(id, match);
-    } catch (e) {
-      final x = ApiException.from(e);
-      if (mounted) setState(() => _approveError = (x.code != null ? companionErrorText(x.code!) : null) ?? x.message);
-    }
+  @override
+  void dispose() {
+    widget.link.clearEnded(); // the next open starts from the chooser
+    super.dispose();
   }
 
   @override
@@ -54,15 +49,40 @@ class _CompanionSheetState extends State<_CompanionSheet> {
           return PairSheetBody(
             state: l.stage == CompanionStage.connecting ? PairState.approved : (r.scanned ? PairState.scanned : PairState.waiting),
             qrUrl: l.secret == null ? null : companionQrUrl(l.secret!),
-            code: r.code,
+            code: l.code ?? r.code,
             phoneLabel: r.phoneLabel,
             choices: r.choices,
             handoff: r.isHandoff,
             busy: l.busy,
-            error: _approveError ?? l.error,
-            onPick: (n) => _approve(r.id, n),
+            error: l.error,
+            onPick: l.approve,
             onRing: l.noPhoneToPush ? null : l.ask,
             onCancel: l.cancel,
+          );
+        }
+        // The phone dropped: it may come back by itself; another phone is one tap away.
+        if (l.stage == CompanionStage.lost) {
+          return PairSheetBody(
+            state: PairState.lost,
+            handoff: r?.isHandoff ?? false,
+            busy: l.busy,
+            error: l.error,
+            lostDetail: pairLostGiveBackLine(l.gaveBack),
+            onNewLink: l.ask,
+            onStop: () {
+              l.stop();
+              Navigator.of(context).maybePop();
+            },
+          );
+        }
+        // The link ended on its own (a wrong number, a timeout, the host): why, and a new code.
+        if (l.stage == CompanionStage.idle && l.endReason != null) {
+          return PairSheetBody(
+            state: PairState.ended,
+            busy: l.busy,
+            error: l.error,
+            endReason: companionEndReasonText(l.endReason),
+            onNewLink: l.ask,
           );
         }
         return CompanionChooserBody(

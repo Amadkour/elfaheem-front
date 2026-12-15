@@ -4,6 +4,7 @@
 //   PreJoinPhoneRow           the pre-join page's row
 //   CompanionIncomingLayout   the call-style prompt on the phone
 //   CompanionPhoneLayout      the compact screen while the phone is in use
+//   CapturePanelBody          "What do we record?": the capture chip's panel (plan §3.6)
 //   closeCompanionRoute       closes the phone's page past its own PopScope (D-810)
 library;
 
@@ -17,6 +18,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/live/room/widgets/live_palette.dart';
 import 'package:flutter_education_app/features/live/companion/companion_core.dart';
 import 'package:flutter_education_app/features/live/companion/companion_link.dart' show CompanionStage;
+import 'package:flutter_education_app/features/live/companion/companion_words.dart';
 
 /// Closes the page [context] sits on even though that page refuses a back gesture (`PopScope(canPop: false)`, D-810).
 ///
@@ -679,5 +681,77 @@ class _PhoneBtn extends StatelessWidget {
         ]),
       ),
     );
+  }
+}
+
+/// The capture chip's panel (plan §3.6): what is on, from which device, and what is kept, a line built by the caller
+/// from the real state ([captureMeetingLine] / [captureExamLine]).
+class CapturePanelBody extends StatelessWidget {
+  const CapturePanelBody({
+    super.key,
+    required this.camOn,
+    required this.micOn,
+    required this.line,
+    this.camFromPhone = false,
+    this.micFromPhone = false,
+  });
+
+  final bool camOn;
+  final bool micOn;
+  final bool camFromPhone;
+  final bool micFromPhone;
+  final String line;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSheetContent(
+      title: capturePanelTitle(),
+      icon: Icons.privacy_tip_outlined,
+      children: [
+        _CaptureRow(
+          rowKey: const ValueKey('capture.camera'),
+          icon: camOn ? Icons.videocam_rounded : Icons.videocam_off_rounded,
+          on: camOn,
+          text: captureCameraRow(camOn),
+          source: camOn ? captureSourceText(camFromPhone) : null,
+        ),
+        const SizedBox(height: AppSpace.xs),
+        _CaptureRow(
+          rowKey: const ValueKey('capture.mic'),
+          icon: micOn ? Icons.mic_rounded : Icons.mic_off_rounded,
+          on: micOn,
+          text: captureMicRow(micOn),
+          source: micOn ? captureSourceText(micFromPhone) : null,
+        ),
+        const SizedBox(height: AppSpace.md),
+        Text(line, key: const ValueKey('capture.line'), style: AppType.body(context)),
+      ],
+    );
+  }
+}
+
+class _CaptureRow extends StatelessWidget {
+  const _CaptureRow({required this.rowKey, required this.icon, required this.on, required this.text, this.source});
+  final Key rowKey;
+  final IconData icon;
+  final bool on;
+  final String text;
+  final String? source;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(key: rowKey, children: [
+      Icon(icon, size: AppIconSize.md, color: on ? c.success : c.textMedium),
+      const SizedBox(width: AppSpace.sm),
+      Expanded(
+        child: Text.rich(
+          TextSpan(children: [
+            TextSpan(text: text, style: AppType.bodyStrong(context)),
+            if (source != null) TextSpan(text: ' · $source', style: AppType.meta(context)),
+          ]),
+        ),
+      ),
+    ]);
   }
 }
