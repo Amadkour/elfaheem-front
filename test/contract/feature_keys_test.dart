@@ -18,7 +18,6 @@ import 'package:flutter_test/flutter_test.dart';
 const notInCatalog = <String, String>{
   // The teacher analytics hub's scope switch: the back catalog (services/feature_catalog.py) has no entry for it yet
   // on feature/teacher-ui-r2. Owed on the back side; remove this line once the catalog gains the key.
-  'analytics_hub.scope': 'back catalog entry owed (teacher UI round 2)',
 };
 
 final _patterns = [
