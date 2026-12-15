@@ -9,7 +9,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf;
-import 'package:flutter_education_app/features/courses/course_setup_views.dart' show courseAreaRequiredText, courseDeliveryLabel, courseSubjectTargetRequiredText;
+import 'package:flutter_education_app/features/courses/course_setup_views.dart' show courseAreaRequiredText, courseSubjectTargetRequiredText;
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_privacy_card.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/course_form_draft.dart';
@@ -17,6 +17,8 @@ import 'package:flutter_education_app/features/home/student/models.dart' show Ap
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceDayName;
 import 'package:flutter_education_app/features/home/teacher/schedules/schedules_provider.dart' show kDayOrder;
 import 'package:flutter_education_app/features/courses/seats/seat_plan_section.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show seatRequestsOff;
+import 'package:flutter_education_app/core/plural.dart' show countText;
 
 /// The four things a course needs to be published. Privacy, the weekly times and the extras are not steps: they are the
 /// review's folded "More options" ([WizardMore]), so no field of the old seven steps is gone.
@@ -67,16 +69,18 @@ String wizardNextLine(CourseWizardStep s) {
 String? wizardStepIssue(CourseWizardStep step, CourseFormDraft d, CourseFormProvider p) {
   switch (step) {
     case CourseWizardStep.basics:
-      return d.hasBasics ? null : 'cf_title_required'.tr;
+      if (!d.hasBasics) return 'cf_title_required'.tr;
+      // the place questions are on the first step (track F): an in-person course needs its area
+      return p.deliveryMode != 'online' && p.area1 == null ? courseAreaRequiredText() : null;
     case CourseWizardStep.pricing:
       final v = d.discountPercent.text.trim();
-      if (v.isEmpty) return null;
-      final n = double.tryParse(v);
-      return (n == null || n <= 0 || n > 100) ? 'discount_percentage_validator'.tr : null;
-    case CourseWizardStep.audience:
-      if (!p.subjectTargetsValid) return courseSubjectTargetRequiredText();
-      if (p.deliveryMode != 'online' && p.area1 == null) return courseAreaRequiredText();
+      if (v.isNotEmpty) {
+        final n = double.tryParse(v);
+        if (n == null || n <= 0 || n > 100) return 'discount_percentage_validator'.tr;
+      }
       return p.seatsInPersonMissing ? seatInPersonRequiredText() : null;
+    case CourseWizardStep.audience:
+      return p.subjectTargetsValid ? null : courseSubjectTargetRequiredText();
     case CourseWizardStep.review:
       // the folded cards live on the review: their rule is the review's
       for (final m in WizardMore.values) {
@@ -179,10 +183,40 @@ String wizardSummary(CourseWizardStep step, CourseFormDraft d, CourseFormProvide
       return parts.isEmpty ? 't1_wz_none'.tr : join(parts);
     case CourseWizardStep.audience:
       final targets = p.targets.map((t) => t.label).toList();
-      return join([...targets, courseDeliveryLabel(p.deliveryMode), if (p.area1 != null) '${p.area1!.name}${p.area2 == null ? '' : ' / ${p.area2!.name}'}']);
+      return join(targets);
     case CourseWizardStep.review:
       return '';
   }
+}
+
+/// How the course is attended, in words: "Remote", "In person at the centre", "Remote and home visits", …
+String wizardPlaceText(CourseFormProvider p) {
+  final inPerson = switch (p.inPersonPlace) {
+    'home' => 'r2_wz_line_home'.tr,
+    'both' => 'r2_wz_line_center_home'.tr,
+    _ => 'r2_wz_line_center'.tr,
+  };
+  return switch (p.deliveryMode) {
+    'in_person' => inPerson,
+    'both' => '${'r2_wz_line_remote'.tr}${'r2_wz_and_join'.tr}$inPerson',
+    _ => 'r2_wz_line_remote'.tr,
+  };
+}
+
+/// "n seats" (Arabic's 1 / 2 / 3–10 / 11+ forms).
+String wizardSeatsText(int n) => countText(n,
+    ar1: 'مقعد واحد', ar2: 'مقعدان', arFew: '{n} مقاعد', arMany: '{n} مقعدًا', en1: '1 seat', en: '{n} seats');
+
+/// The review's summary line: the kind, the place and the seats ("Subject · In person at the centre and at home ·
+/// 20 seats"). The seats: their sum when every offered mode has a number, "open seats" when one has no limit, nothing
+/// while seats by request are off.
+String wizardDeliveryLine(CourseFormProvider p) {
+  final parts = [wizardKindLabel(p.programKind), wizardPlaceText(p)];
+  if (!seatRequestsOff() && p.seatsOn) {
+    final caps = [for (final m in p.offeredSeatModes) p.seatCapacity(m)];
+    parts.add(caps.every((c) => c != null) ? wizardSeatsText(caps.fold<int>(0, (a, c) => a + c!)) : 'r2_wz_seats_open'.tr);
+  }
+  return parts.join(' · ');
 }
 
 /// The folded card's line for [m] (what it holds, or "None").
@@ -200,7 +234,8 @@ String wizardMoreSummary(WizardMore m, CourseFormDraft d, CourseFormProvider p) 
         ...p.form.schedules.map((s) => '${wizardDayName(s.day)} ${AppTime.clock(s.startTime)}'),
         ...p.pendingSchedules.map((s) => '${wizardDayName(s.day)} ${AppTime.clock(s.startTime)}'),
       ];
-      return all.isEmpty ? 't1_wz_no_slots_short'.tr : join(all);
+      if (all.isEmpty) return 't1_wz_no_slots_short'.tr;
+      return join([...all, if (p.autoMeetings && p.deliveryMode != 'in_person') 'r2_wz_meet_auto_short'.tr]);
     case WizardMore.extras:
       final parts = [
               if (d.reelCtrl.hasPending || d.reelCtrl.existingUrl != null) 't1_wz_video'.tr,
