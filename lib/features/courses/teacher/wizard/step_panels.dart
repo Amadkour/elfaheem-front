@@ -20,6 +20,8 @@ import 'package:flutter_education_app/features/courses/teacher/course_reel_field
 import 'package:flutter_education_app/features/courses/teacher/wizard/course_form_draft.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/form_parts.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/form_sections.dart';
+import 'package:flutter_education_app/features/courses/teacher/wizard/place_prices.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show kSeatRequestsFeature;
 import 'package:flutter_education_app/features/courses/teacher/wizard/weekly_slot_sheet.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_frame.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart';
@@ -115,11 +117,21 @@ class WizardStepBody extends StatelessWidget {
   // ── 1 · type and basics ────────────────────────────────────────────────────
 
   List<Widget> _basics(BuildContext context) => [
-        if (!context.read<CourseFormProvider>().setupLoadFailed)
+        if (!context.read<CourseFormProvider>().setupLoadFailed) ...[
           ParentComponent(
             featureKey: 'course_form.audience',
-            child: _card(WzHead(icon: Icons.category_outlined, title: 'th_wz_kind_q'.tr), [CfKindFields(draft: draft)]),
+            child: _card(WzHead(icon: Icons.category_outlined, title: 'r2_wz_kind_q'.tr), [CfKindFields(draft: draft)]),
           ),
+          ParentComponent(
+            featureKey: 'course_form.audience',
+            child: _card(WzHead(icon: Icons.co_present_outlined, title: 'r2_wz_mode_q'.tr), [const CfDeliveryFields()]),
+          ),
+          if (context.read<CourseFormProvider>().inPerson)
+            ParentComponent(
+              featureKey: 'course_form.audience',
+              child: _card(WzHead(icon: Icons.place_outlined, title: 'r2_wz_place_q'.tr), [CfPlaceFields(draft: draft)]),
+            ),
+        ],
         ParentComponent(
           featureKey: 'course_form.basic_info',
           child: _card(WzHead(icon: Icons.image_outlined, title: 't1_wz_cover'.tr), [
@@ -191,6 +203,16 @@ class WizardStepBody extends StatelessWidget {
           ],
         ),
       ),
+      if (p.priceRowPlaces.isNotEmpty)
+        ParentComponent(
+          featureKey: 'course_form.basic_info',
+          child: _card(WzHead(icon: Icons.storefront_outlined, title: 'r2_wz_place_prices'.tr), [CfPlacePrices(draft: draft)]),
+        ),
+      if (!p.setupLoadFailed)
+        ParentComponent(
+          featureKey: kSeatRequestsFeature,
+          child: _card(WzHead(icon: Icons.event_seat_outlined, title: 'r2_wz_seats'.tr), [const CfSeatFields()]),
+        ),
       ParentComponent(
         featureKey: 'course_form.advanced',
         child: _card(
@@ -242,11 +264,6 @@ class WizardStepBody extends StatelessWidget {
           child: _card(WzHead(icon: Icons.school_outlined, title: 't1_wz_audience_q'.tr),
               [CfAudienceFields(draft: draft, part: CourseSetupPart.who, showKind: false)]),
         ),
-        if (!context.read<CourseFormProvider>().setupLoadFailed)
-          ParentComponent(
-            featureKey: 'course_form.audience',
-            child: _card(WzHead(icon: Icons.place_outlined, title: 't1_wz_where_q'.tr), [CfAudienceFields(draft: draft, part: CourseSetupPart.where)]),
-          ),
       ];
 
   // ── more options · privacy and path ────────────────────────────────────────
@@ -350,6 +367,10 @@ class WizardStepBody extends StatelessWidget {
                     onDelete: () => actions.deleteSlot(i),
                   ),
                 ],
+              if (p.deliveryMode != 'in_person') ...[
+                const SizedBox(height: AppSpace.lg),
+                WzMeetingsChoice(auto: p.autoMeetings, hasSlots: slots.isNotEmpty, onChanged: p.setAutoMeetings),
+              ],
             ],
           ),
         ),
@@ -493,6 +514,8 @@ class WizardStepBody extends StatelessWidget {
             tone: n == ready.length ? AppTone.success : AppTone.warning,
           ),
         ]),
+        const SizedBox(height: AppSpace.xs),
+        Text(wizardDeliveryLine(p), key: const ValueKey('wizard.review.line'), style: AppType.meta(context)),
         const SizedBox(height: AppSpace.md),
         for (final s in CourseWizardStep.values.where((s) => s != CourseWizardStep.review)) ...[
           if (s != CourseWizardStep.basics) const SizedBox(height: AppSpace.sm),
@@ -679,6 +702,42 @@ class WzHomePrice extends StatelessWidget {
           return Row(children: [ticket, const SizedBox(width: AppSpace.xl), Expanded(child: words)]);
         }),
       ),
+    ]);
+  }
+}
+
+/// Under the weekly times of a remote or mixed course: recurring meetings made for every slot (recommended: one fixed
+/// link per slot, the students invited by themselves) or each class started by hand from Go live. With no slot yet,
+/// one line says a slot turns the meetings on.
+class WzMeetingsChoice extends StatelessWidget {
+  const WzMeetingsChoice({super.key, required this.auto, required this.hasSlots, required this.onChanged});
+
+  final bool auto, hasSlots;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(key: const ValueKey('wizard.meetings'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      WzOption(
+        key: const ValueKey('wizard.meetings.auto'),
+        selected: auto,
+        title: 'r2_wz_meet_auto'.tr,
+        subtitle: 'r2_wz_meet_auto_sub'.tr,
+        icon: Icons.auto_awesome_outlined,
+        onTap: () => onChanged(true),
+        child: AppStatusBadge(label: 'r2_wz_recommended'.tr, tone: AppTone.success),
+      ),
+      const SizedBox(height: AppSpace.sm),
+      WzOption(
+        key: const ValueKey('wizard.meetings.manual'),
+        selected: !auto,
+        title: 'r2_wz_meet_manual'.tr,
+        onTap: () => onChanged(false),
+      ),
+      if (!hasSlots) ...[
+        const SizedBox(height: AppSpace.sm),
+        Text('r2_wz_meet_no_slot'.tr, key: const ValueKey('wizard.meetings.no_slot'), style: AppType.meta(context)),
+      ],
     ]);
   }
 }

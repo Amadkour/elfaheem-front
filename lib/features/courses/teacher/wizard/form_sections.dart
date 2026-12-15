@@ -5,8 +5,10 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart' show EduGeoLabels;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/edu_pickers.dart' show EduAreaPicker;
 import 'package:flutter_education_app/features/courses/course_setup_views.dart';
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart' show RoadmapDraft, roadmapLevels, roadmapLevelLabel;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_tab.dart' show roadmapAllowedHere;
@@ -22,7 +24,6 @@ import 'package:flutter_education_app/features/quran/quran_api.dart' show quranO
 import 'package:flutter_education_app/utils/widget/primary_menue.dart';
 import 'package:flutter_education_app/utils/widget/text_field.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_plan_section.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
@@ -156,8 +157,25 @@ class CfTypeFields extends StatelessWidget {
   }
 }
 
-/// The first question of the wizard, "What are you adding?": a learning course or a study subject as two large cards,
-/// and a Quran program only when the Quran hub opened the form (or the course is one). The program-kind lock is the
+/// Choice cards side by side, one under the other below [stackBelow] px.
+Widget _choiceRow(List<Widget> cards, double stackBelow) => LayoutBuilder(builder: (context, box) {
+      if (cards.length < 2 || box.maxWidth < MediaQuery.textScalerOf(context).scale(stackBelow)) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.sm), cards[i]],
+        ]);
+      }
+      return IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: cards[i])],
+        ]),
+      );
+    });
+
+/// Two cards side by side from a control's width (360 px).
+const double _twoAcross = AppWidth.control;
+
+/// The first question of the wizard, "What will you teach?": a study subject or a course as two large cards, and a
+/// Quran program only when the Quran hub opened the form (or the course is one). The program-kind lock is the
 /// provider's ([CourseFormProvider.programKindLocked]): a course with students cannot change to or from Quran.
 class CfKindFields extends StatelessWidget {
   const CfKindFields({super.key, required this.draft});
@@ -179,27 +197,91 @@ class CfKindFields extends StatelessWidget {
           onTap: closed(k) ? null : () => p.setProgramKind(k),
         );
     final cards = [
-      card('course', Icons.lightbulb_outline_rounded, 'th_wz_kind_course_sub'),
-      card('subject', Icons.menu_book_rounded, 'th_wz_kind_subject_sub'),
+      card('subject', Icons.menu_book_rounded, 'r2_wz_kind_subject_sub'),
+      card('course', Icons.workspace_premium_outlined, 'r2_wz_kind_course_sub'),
       if (quranShown) card('quran', Icons.auto_stories_rounded, 'th_wz_kind_quran_sub'),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      LayoutBuilder(builder: (context, box) {
-        if (box.maxWidth < _Pair.from) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.sm), cards[i]],
-          ]);
-        }
-        return IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: cards[i])],
-          ]),
-        );
-      }),
+      _choiceRow(cards, cards.length > 2 ? _Pair.from : _twoAcross),
       if (p.programKindLocked && quranShown) ...[
         const SizedBox(height: AppSpace.xs),
         Text('th_wz_kind_locked'.tr, style: AppType.meta(context)),
       ],
+    ]);
+  }
+}
+
+/// The second question, "How is it taught?": remote, in person or both, as the same cards in one row.
+class CfDeliveryFields extends StatelessWidget {
+  const CfDeliveryFields({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<CourseFormProvider>();
+    Widget card(String m, IconData icon) => WzKindCard(
+          key: ValueKey('wizard.delivery.$m'),
+          icon: icon,
+          title: 'r2_wz_mode_$m'.tr,
+          subtitle: 'r2_wz_mode_${m}_sub'.tr,
+          selected: p.deliveryMode == m,
+          onTap: () => p.setDeliveryMode(m),
+        );
+    return _choiceRow([
+      card('online', Icons.videocam_outlined),
+      card('in_person', Icons.groups_outlined),
+      card('both', Icons.sync_alt_rounded),
+    ], _Pair.from);
+  }
+}
+
+/// The third question, only for an in-person course, "Where do you meet?": the students come to me (the centre),
+/// I go to the student (home visits) or both; then the area, and the centre's private address for the centre / both.
+/// Home visits hide while their kill switch (or seats by request) is off; a course already on one keeps its card.
+class CfPlaceFields extends StatelessWidget {
+  const CfPlaceFields({super.key, required this.draft});
+
+  final CourseFormDraft draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<CourseFormProvider>();
+    final off = homeVisitsOff();
+    Widget card(String k, IconData icon) => WzKindCard(
+          key: ValueKey('wizard.place.$k'),
+          icon: icon,
+          title: 'r2_wz_place_$k'.tr,
+          subtitle: 'r2_wz_place_${k}_sub'.tr,
+          selected: p.inPersonPlace == k,
+          onTap: () => p.setInPersonPlace(k),
+        );
+    final cards = [
+      card('center', Icons.storefront_outlined),
+      if (!off || p.inPersonPlace == 'home') card('home', Icons.directions_walk_rounded),
+      if (!off || p.inPersonPlace == 'both') card('both', Icons.swap_horiz_rounded),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (cards.length > 1) ...[
+        _choiceRow(cards, _Pair.from),
+        const SizedBox(height: AppSpace.lg),
+      ],
+      _Label(p.offersHome && !p.offersCenter ? 'r2_wz_area_home'.tr : 'r2_wz_area'.tr),
+      EduAreaPicker(
+        key: const ValueKey('wizard.place.area'),
+        loadAreas: p.loadAreas,
+        level1: p.area1,
+        level2: p.area2,
+        labels: p.eduCatalog?.geoLabels ?? const EduGeoLabels(),
+        // the centre's private address; a home visit has none (the student gives theirs with the request)
+        address: p.offersCenter ? draft.address : null,
+        required: true,
+        split: true,
+        onChanged: p.setArea,
+      ),
+      if (p.areaMissing && p.area1 == null)
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.xs),
+          child: Text(courseAreaRequiredText(), style: AppType.meta(context).copyWith(color: context.colors.danger)),
+        ),
     ]);
   }
 }
@@ -257,24 +339,33 @@ class CfAudienceFields extends StatelessWidget {
           subjectTargetMissing: provider.subjectTargetMissing,
           part: part,
         ),
-      // seats by request (server 0227): under "where", a switch and a seat count per offered mode
-      if (part != CourseSetupPart.who && !provider.setupLoadFailed)
-        ParentComponent(
-          featureKey: kSeatRequestsFeature,
-          child: Padding(
-            padding: const EdgeInsets.only(top: AppSpace.lg),
-            child: CourseSeatPlanSection(
-              deliveryMode: provider.deliveryMode,
-              byRequest: provider.joinByRequest,
-              onByRequest: provider.setJoinByRequest,
-              capacityOnline: provider.capacityOnline,
-              capacityInPerson: provider.capacityInPerson,
-              onCapacity: provider.setSeatCapacity,
-              inPersonMissing: provider.seatsMissing,
-            ),
-          ),
-        ),
     ]);
+  }
+}
+
+/// Seats by request (server 0227, track F) on the price step: the switch, one card per offered mode ("No limit | A set
+/// number", a stepper) and how a request is accepted. Hidden with the kill switch `courses.seat_requests`.
+class CfSeatFields extends StatelessWidget {
+  const CfSeatFields({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<CourseFormProvider>();
+    return CourseSeatPlanSection(
+      deliveryMode: p.deliveryMode,
+      inPersonPlace: p.inPersonPlace,
+      byRequest: p.joinByRequest,
+      onByRequest: p.setJoinByRequest,
+      capacityOnline: p.capacityOnline,
+      capacityInPerson: p.capacityInPerson,
+      capacityHome: p.capacityHome,
+      onCapacity: p.setSeatCapacity,
+      inPersonMissing: p.seatsMissing,
+      limited: p.seatLimited,
+      onLimited: p.setSeatLimited,
+      autoAccept: p.seatAutoAccept,
+      onAutoAccept: p.setSeatAutoAccept,
+    );
   }
 }
 

@@ -41,6 +41,8 @@ Future<void> _openMore(WidgetTester t) async {
   for (final m in WizardMore.values) {
     final f = find.byKey(ValueKey('wizard.more.${m.name}'));
     if (f.evaluate().isEmpty) continue;
+    // the weekly times open by themselves for a remote or mixed course (track F)
+    if (m == WizardMore.schedule && find.byKey(const ValueKey('wizard.slot.new')).evaluate().isNotEmpty) continue;
     // near the top: the pinned footer covers the viewport's foot
     await Scrollable.ensureVisible(t.element(f), alignment: .2);
     await t.pump(const Duration(milliseconds: 100));
