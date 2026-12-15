@@ -86,6 +86,10 @@ class ExamCreatePlan {
   bool shuffleQuestions = true;
   bool shuffleOptions = true;
 
+  /// The exam hall preset of an electronic exam (PROCTOR_PLAN B8 / BZ): `off`, `standard` or `strict`; null = the server's
+  /// own seed is kept (nothing is sent).
+  String? proctorPreset;
+
   // the answer sheets (D-687, kept by D-697)
   BubbleSource bubbleSource = BubbleSource.print;
 

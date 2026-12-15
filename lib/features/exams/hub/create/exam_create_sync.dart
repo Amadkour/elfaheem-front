@@ -19,6 +19,8 @@ import 'package:flutter_education_app/features/exams/exam_versions.dart' show Ex
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show ExamSetupApi, setupErrorText;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_logic.dart';
 import 'package:flutter_education_app/features/exams/hub/create/offline_plan_api.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart' show ProctorOptions;
+import 'package:flutter_education_app/features/exams/proctor/proctor_words.dart' show proctorCodeText;
 
 class _Placed {
   _Placed(this.fingerprint, this.questionId, this.placementId);
@@ -45,7 +47,7 @@ class ExamCreateSync {
   int? _sectionId;
   bool published = false;
   final List<_Placed> _placed = [];
-  String? _examSent, _sectionSent, _setupSent, _fileSent, _orderSent;
+  String? _examSent, _sectionSent, _setupSent, _fileSent, _orderSent, _proctorSent;
   int _versionsMade = 0;
   bool _markersSet = false;
 
@@ -188,10 +190,25 @@ class ExamCreateSync {
       final v = await _versions(p);
       if (v != null) return v;
     }
+    if (p.isElectronic) {
+      final h = await _proctor(p);
+      if (h != null) return h;
+    }
     if (published) return null;
     final r = await api.lifecycle(examId!, ExamAction.publish);
     if (!r.ok) return authoringError(r);
     published = true;
+    return null;
+  }
+
+  /// The exam hall preset through `PUT /exams/{id}/proctoring {options}` (only the options: the rules table, the sensors
+  /// and the rest stay as the server seeded them). An engine without the policy (404) keeps what it has.
+  Future<String?> _proctor(ExamCreatePlan p) async {
+    final preset = p.proctorPreset;
+    if (preset == null || preset == _proctorSent) return null;
+    final r = await api.setProctoring(examId!, {'options': ProctorOptions.preset(preset).toBody()});
+    if (!r.ok && r.status != 404) return proctorCodeText(r.code, r.detail) ?? authoringError(r);
+    _proctorSent = preset;
     return null;
   }
 

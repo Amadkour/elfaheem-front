@@ -45,6 +45,13 @@ void main() {
   testWidgets('report open and busy', (tester) async {
     await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: ProctorReportBody(report: _report(state: 'in_progress'), studentName: 'Sara', busy: true)));
   });
+  testWidgets('report with a photo loading', (tester) async {
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(
+        child: ProctorReportBody(report: _report(), studentName: 'Sara', photo: (_) => const ProctorPhotoThumb(bytes: null, loading: true))));
+  });
+  testWidgets('photo failed', (tester) async {
+    await expectNoLayoutErrors(tester, () => const ProctorPhotoThumb(bytes: null));
+  });
   testWidgets('reason sheet', (tester) async {
     await expectNoLayoutErrors(tester, () => const ProctorReasonSheet(title: 'فتح الاختبار', hint: 'مثال', confirmLabel: 'فتح'));
   });

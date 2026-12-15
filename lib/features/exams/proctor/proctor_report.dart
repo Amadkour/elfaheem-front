@@ -3,6 +3,7 @@
 // The engine knows no names: a student is `{id}` and the screen resolves it (`loadExamStudentNames`).
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asBool, asInt, asMap, asMapList, t;
 import 'package:flutter_education_app/features/exams/proctor/proctor_api.dart' show proctorCounts;
 import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart';
@@ -182,7 +183,7 @@ class ProctorReport {
 
 /// The icon of an event kind.
 IconData proctorKindIcon(String kind) => switch (kind) {
-      'leave' || 'tab_hidden' || 'blur' || 'window_blur' => Icons.logout_rounded,
+      'leave' || 'tab_hidden' || 'blur' || 'window_blur' => DirIcons.logout,
       'camera_off' => Icons.videocam_off_outlined,
       'mic_off' => Icons.mic_off_outlined,
       'other_voice' => Icons.record_voice_over_outlined,

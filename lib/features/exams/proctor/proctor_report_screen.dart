@@ -1,6 +1,9 @@
 // The teacher's proctoring report (PROCTOR_PLAN B9): the exam's supervised attempts, riskiest first, and one attempt's
-// timeline with Unlock and Allow another attempt (each needs a reason). Evidence photos are not drawn here yet (C5).
-// Only the exam's managers reach the engine's routes; the student never sees this.
+// timeline with Unlock and Allow another attempt (each needs a reason). A row's evidence photo is fetched as bytes through
+// the authenticated `GET /attempts/{aid}/evidence/{name}` (ApiClient, never a public URL), once per name per screen,
+// and drawn by `ProctorPhotoThumb`. Only the exam's managers reach the engine's routes; the student never sees this.
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -100,11 +103,21 @@ class _ProctorReportScreenState extends State<ProctorReportScreen> {
   String? _error;
   bool _busy = false;
 
+  /// The photos by evidence name: a future while it loads, then the bytes (null = failed or purged).
+  final Map<String, Future<Uint8List?>> _photos = {};
+
   @override
   void initState() {
     super.initState();
     _load();
   }
+
+  Future<Uint8List?> _photo(String name) => _photos[name] ??= _api.evidencePhoto(widget.attemptId, name).then<Uint8List?>((b) => b, onError: (_) => null);
+
+  Widget _photoOf(ProctorTimelineRow row) => FutureBuilder<Uint8List?>(
+        future: _photo(row.evidenceName!),
+        builder: (_, s) => ProctorPhotoThumb(bytes: s.data, loading: s.connectionState != ConnectionState.done),
+      );
 
   Future<void> _load() async {
     final r = await _api.report(widget.attemptId);
@@ -157,6 +170,7 @@ class _ProctorReportScreenState extends State<ProctorReportScreen> {
               busy: _busy,
               onUnlock: () => _act(unlock: true),
               onRetry: () => _act(unlock: false),
+              photo: _photoOf,
             ),
         ],
       ),

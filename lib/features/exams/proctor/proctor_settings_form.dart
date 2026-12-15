@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/admin/sup/sup_parts_d.dart' show SupGrid;
@@ -145,7 +146,7 @@ class _ProctorSettingsFormState extends State<ProctorSettingsForm> {
               forcedKey: 'fullscreen', icon: Icons.fullscreen_rounded),
           _sw('leave', t('قفل الاختبار عند الخروج منه', 'Lock the exam when the student leaves it'), o.leave.enabled,
               (v) => _set(o.copyWith(leave: ProctorLeave(enabled: v, seconds: o.leave.seconds, consequence: o.leave.consequence))),
-              forcedKey: 'leave', icon: Icons.exit_to_app_rounded),
+              forcedKey: 'leave', icon: DirIcons.exitToApp),
           if (o.leave.enabled)
             _sub([
               _num('leave_s', t('مهلة العودة', 'Time to come back'), o.leave.seconds, l.leaveMin, l.leaveMax,

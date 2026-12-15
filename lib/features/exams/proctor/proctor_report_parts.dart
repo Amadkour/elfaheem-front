@@ -1,7 +1,10 @@
 // The teacher's proctoring report, drawn from plain values (PROCTOR_PLAN B9): the attempts list with its filters, one
 // attempt's summary, frozen settings, actions and timeline, and the reason sheet the two actions share. The screens
 // in proctor_report_screen.dart load the data and hand it here, so the layout harness can pump every state.
-// Photos are a placeholder strip in this task: C5 fills it with the real, authenticated thumbnails.
+// A row's evidence photo is `ProctorPhotoThumb` (plain bytes: loading, failed or the picture); the screen fetches the
+// bytes through the authenticated engine route, never a public URL.
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -235,7 +238,46 @@ class ProctorTimelineTile extends StatelessWidget {
   }
 }
 
-/// The strip where a photo's thumbnail goes (C5 draws the real picture here).
+/// One evidence photo from plain values: a skeleton while [loading], the placeholder strip when the bytes are missing
+/// ([bytes] null: failed or purged), else the picture; a tap opens it larger.
+class ProctorPhotoThumb extends StatelessWidget {
+  const ProctorPhotoThumb({super.key, required this.bytes, this.loading = false});
+  final Uint8List? bytes;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = bytes;
+    if (!loading && b == null) return const ProctorPhotoPlaceholder();
+    return FractionallySizedBox(
+      alignment: AlignmentDirectional.centerStart,
+      widthFactor: 0.6,
+      child: b == null
+          ? const AspectRatio(aspectRatio: 4 / 3, child: AppSkeletonBox(height: double.infinity, radius: AppRadius.chip))
+          : Semantics(
+        button: true,
+        label: t('صورة المراقبة، اضغط للتكبير', 'Proctoring photo, tap to enlarge'),
+        child: InkWell(
+          borderRadius: AppRadius.chipAll,
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (ctx) => Dialog(
+              clipBehavior: Clip.antiAlias,
+              child: InteractiveViewer(child: Image.memory(b, fit: BoxFit.contain, gaplessPlayback: true)),
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: AppRadius.chipAll,
+            child: AspectRatio(aspectRatio: 4 / 3, child: Image.memory(b, fit: BoxFit.cover, gaplessPlayback: true,
+                errorBuilder: (_, _, _) => const ProctorPhotoPlaceholder())),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The strip drawn when a photo cannot be shown (not loaded, purged, or unreadable).
 class ProctorPhotoPlaceholder extends StatelessWidget {
   const ProctorPhotoPlaceholder({super.key});
 
