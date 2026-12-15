@@ -13,6 +13,7 @@ import 'package:flutter_education_app/features/calendar/schedule_logic.dart';
 import 'package:flutter_education_app/features/calendar/schedule_page.dart';
 import 'package:flutter_education_app/features/calendar/schedule_parts.dart';
 import 'package:flutter_education_app/features/calendar/schedule_store.dart';
+import 'package:flutter_education_app/features/calendar/teacher_schedule_parts.dart' show T3RailRow;
 import 'package:flutter_education_app/features/calendar/schedule_links.dart' show SchLinkButton;
 import 'package:flutter_education_app/features/live/meeting_links.dart';
 import 'package:flutter_education_app/features/live/meeting_links_view.dart' show MeetingLinksView;
@@ -106,6 +107,13 @@ Future<void> _pumpPage(WidgetTester tester, Widget page, {Size size = const Size
   });
   await tester.pumpWidget(layoutHost(page, scale: 1));
   for (var i = 0; i < 8; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// A few frames: a popup menu's opening animation runs through.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
@@ -487,6 +495,54 @@ void main() {
   });
 
   // D-2325: the links inside «جدولي» — the pill / tab, ONE GET only once Links is opened, the rows' copy button, the
+  group('teacher (R2 "C")', () {
+    SchedulePage teacher({int? orgId}) => SchedulePage(
+          api: _Api(),
+          store: CalendarStore(),
+          now: _now,
+          liveKeys: const {'session:5'},
+          initialView: CalView.agenda,
+          role: 'teacher',
+          orgId: orgId,
+          weeklyGet: (_) async => {'all_courses': []},
+        );
+
+    for (final size in [const Size(390, 844), const Size(1440, 900)]) {
+      testWidgets('one filled button, one ⋮, every old action reachable (${size.width.toInt()})', (tester) async {
+        await _pumpPage(tester, teacher(), size: size);
+        expect(find.byType(T2bScheduleHero), findsOneWidget);
+        expect(find.byKey(const ValueKey('cal.new_meeting')), findsOneWidget);
+        expect(find.byKey(const ValueKey('cal.more')), findsOneWidget, reason: 'one ⋮ per width');
+        expect(find.byType(T3RailRow), findsWidgets);
+        await tester.tap(find.byKey(const ValueKey('cal.new_meeting.more')));
+        await _settle(tester);
+        expect(find.byKey(const ValueKey('cal.new_meeting.schedule')), findsOneWidget);
+        expect(find.byKey(const ValueKey('cal.meet_now')), findsOneWidget);
+        await tester.tapAt(const Offset(2, 2));
+        await _settle(tester);
+        await tester.tap(find.byKey(const ValueKey('cal.more')));
+        await _settle(tester);
+        expect(find.byKey(const ValueKey('cal.more.ics')), findsOneWidget);
+        expect(find.byKey(const ValueKey('cal.more.refresh')), findsOneWidget);
+        await tester.tapAt(const Offset(2, 2));
+        await _settle(tester);
+      });
+    }
+
+    testWidgets('the Calendar tab on a phone keeps the one ⋮ in the hero', (tester) async {
+      await _pumpPage(tester, teacher());
+      await tester.tap(find.byKey(const ValueKey('cal.tab.calendar')));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('cal.more')), findsOneWidget);
+    });
+
+    testWidgets('an organization calendar keeps its own page', (tester) async {
+      await _pumpPage(tester, teacher(orgId: 4));
+      expect(find.byType(T2bScheduleHero), findsNothing);
+      expect(find.byType(T3RailRow), findsNothing);
+    });
+  });
+
   // two switches
   group('links', () {
     String? clip;
@@ -539,10 +595,21 @@ void main() {
     for (final role in ['teacher', 'student', null]) {
       testWidgets('${role ?? 'others'}: a coming online row copies its member link', (tester) async {
         await _pumpPage(tester, page(_LinksApi(), role: role));
+        if (role == 'teacher') {
+          // R2 "C": a teacher's coming row keeps one primary action; the copy sits under its ⋮
+          final more = find.byKey(const ValueKey('cal.row.more.meeting:9'));
+          await tester.ensureVisible(more);
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.tap(more);
+          await _settle(tester);
+          await tester.tap(find.byKey(const ValueKey('cal.row.copy.meeting:9')));
+          await _settle(tester);
+          expect(clip, matches(RegExp(r'^https://.+/s/meeting/9$')));
+          await tester.pump(const Duration(seconds: 4));
+          return;
+        }
         expect(find.byType(SchLinkButton), findsWidgets);
-        final button = role == 'teacher'
-            ? find.descendant(of: find.byKey(const ValueKey('t3.row.meeting:9')), matching: find.byType(SchLinkButton))
-            : find.byType(SchLinkButton).first;
+        final button = find.byType(SchLinkButton).first;
         await tester.ensureVisible(button);
         await tester.pump(const Duration(milliseconds: 300));
         await tester.tap(button);
@@ -559,6 +626,15 @@ void main() {
         expect(find.byKey(const ValueKey('cal.tab.links')), findsNothing);
         expect(find.text('sch_tab_links'), findsNothing);
         expect(find.byType(SchLinkButton), findsNothing);
+        if (role == 'teacher') {
+          await tester.ensureVisible(find.byKey(const ValueKey('cal.row.more.meeting:9')));
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.tap(find.byKey(const ValueKey('cal.row.more.meeting:9')));
+          await _settle(tester);
+          expect(find.byKey(const ValueKey('cal.row.copy.meeting:9')), findsNothing);
+          await tester.tapAt(const Offset(2, 2));
+          await _settle(tester);
+        }
       });
     }
 
