@@ -21,6 +21,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace;
 import 'package:livekit_client/livekit_client.dart';
 
 import 'package:flutter_education_app/features/live/companion/companion_words.dart' show companionTileTip;
@@ -145,8 +146,8 @@ class ParticipantTileLayout extends StatelessWidget {
                   PositionedDirectional(top: 6, end: 6, child: overlay!),
                 if (phoneCam || phoneMic)
                   PositionedDirectional(
-                    top: compact ? 4 : 8,
-                    start: compact ? 4 : 8,
+                    top: compact ? AppSpace.xxs : AppSpace.xs,
+                    start: compact ? AppSpace.xxs : AppSpace.xs,
                     child: _PhoneMark(camera: phoneCam, mic: phoneMic, compact: compact),
                   ),
                 if (stats != null)
@@ -189,7 +190,7 @@ class _PhoneMark extends StatelessWidget {
         label: tip,
         child: Container(
           key: const ValueKey('participant.phone_mark'),
-          padding: EdgeInsets.all(compact ? 2 : 4),
+          padding: EdgeInsets.all(compact ? AppSpace.hair : AppSpace.xxs),
           decoration: BoxDecoration(
             color: LivePalette.shade(0.55),
             shape: BoxShape.circle,
