@@ -65,6 +65,7 @@ Future<void> _pumpAt(WidgetTester tester, Size size, Widget child, {double scale
 }
 
 void main() {
+  _sevenDockTests();
   setUp(() {
     AppConfig.lang = 'ar';
     AppConfig.disableList = [];
@@ -216,4 +217,34 @@ void main() {
       expect(tester.binding.transientCallbackCount, 0, reason: 'nothing moves under Reduce motion');
     });
   }
+}
+
+// Seven items: the dock scrolls sideways (teacher round 2, B2).
+List<AppSideTabItem> _seven() => [
+      for (var i = 0; i < 7; i++) AppSideTabItem(id: 't$i', label: 'Tab $i', icon: Icons.circle_outlined),
+    ];
+
+void _sevenDockTests() {
+  for (final w in [320.0, 700.0]) {
+    testWidgets('seven items: the dock scrolls, segments max(64, w / 5.5), no errors at $w', (tester) async {
+      AppConfig.lang = 'ar';
+      await _pumpAt(tester, Size(w, 640),
+          Align(alignment: Alignment.bottomCenter, child: AppSideTabs(items: _seven(), selectedId: 't0', onSelected: (_) {}, mode: AppSideTabsMode.dock)),
+          reduce: true);
+      expect(tester.takeException(), isNull);
+      final cell = find.descendant(of: find.byType(AppSideTabs), matching: find.byType(InkWell)).first;
+      expect(tester.getSize(cell).width, closeTo(w / 5.5 < 64 ? 64 : w / 5.5, 0.6));
+      expect(find.byType(SingleChildScrollView), findsOneWidget);
+    });
+  }
+
+  testWidgets('seven items: the selected tab is scrolled into view', (tester) async {
+    AppConfig.lang = 'ar';
+    await _pumpAt(tester, const Size(320, 640),
+        Align(alignment: Alignment.bottomCenter, child: AppSideTabs(items: _seven(), selectedId: 't6', onSelected: (_) {}, mode: AppSideTabsMode.dock)),
+        reduce: true);
+    await tester.pump(const Duration(milliseconds: 100));
+    final r = tester.getRect(find.text('Tab 6'));
+    expect(r.left >= 0 && r.right <= 320, isTrue, reason: '$r');
+  });
 }
