@@ -32,7 +32,7 @@ Future<List<AllExam>?> loadCourseExams(int courseId, {int? orgId, ExamAuthoringA
   if (!r.ok) return null;
   final exams = [
     for (final x in asMapList(r.map['items']))
-      if (AllExam(x) case final e when e.courseId == courseId && e.status != 'archived') e,
+      if (AllExam(x) case final e when e.inCourse(courseId) && e.status != 'archived') e,
   ];
   final order = {for (final s in const [HubStage.finished, HubStage.running, HubStage.drafts]) s: s.index};
   exams.sort((a, b) {

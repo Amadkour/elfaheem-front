@@ -10,6 +10,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show asI
 import 'package:flutter_education_app/features/courses/student/details/session_exam_gate.dart' show EngineGateTarget, engineGateTarget;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show ExamEngineApi;
 import 'package:flutter_education_app/features/exams/exam_links.dart';
+import 'package:flutter_education_app/features/exams/shared/exam_shared_parts.dart' show SharedExamChip, showSharedCoursesSheet;
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
 
 /// The tone of a state: passed = success, review = warning, failed = danger, not taken = the brand.
@@ -115,6 +116,10 @@ class ExamLinkCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark)),
+                    if (link.showShared) ...[
+                      const SizedBox(height: AppSpace.xxs),
+                      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [SharedExamChip(onTap: () => showSharedCoursesSheet(context, link.sharing))]),
+                    ],
                     const SizedBox(height: AppSpace.xxs),
                     Text(examLinkStateText(link), style: AppType.meta(context).copyWith(color: c.blockAccentInk(tone, c.cardBg), fontWeight: FontWeight.w700)),
                     if (facts.isNotEmpty) ...[
