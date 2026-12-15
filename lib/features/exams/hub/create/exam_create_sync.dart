@@ -19,6 +19,7 @@ import 'package:flutter_education_app/features/exams/exam_versions.dart' show Ex
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show ExamSetupApi, setupErrorText;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_logic.dart';
 import 'package:flutter_education_app/features/exams/hub/create/offline_plan_api.dart';
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show examSharedCodeText, sharedCoursesBody;
 import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart' show ProctorOptions;
 import 'package:flutter_education_app/features/exams/proctor/proctor_words.dart' show proctorCodeText;
 
@@ -29,25 +30,27 @@ class _Placed {
 }
 
 class ExamCreateSync {
-  ExamCreateSync({ExamAuthoringApi? api, ExamSetupApi? setup, ExamVersionsApi? versions, OfflinePlanApi? plans, Future<EngineResult> Function(int)? deleter})
+  ExamCreateSync({ExamAuthoringApi? api, ExamSetupApi? setup, ExamVersionsApi? versions, OfflinePlanApi? plans, Future<EngineResult> Function(int)? deleter, Future<EngineResult> Function(int, Map<String, dynamic>)? shareSaver})
       : api = api ?? ExamAuthoringApi(),
         _setupApi = setup ?? ExamSetupApi(),
         _versionsApi = versions ?? ExamVersionsApi(),
         _plansApi = plans ?? OfflinePlanApi(),
-        _deleter = deleter;
+        _deleter = deleter,
+        _shareSaver = shareSaver;
 
   final ExamAuthoringApi api;
   final ExamSetupApi _setupApi;
   final ExamVersionsApi _versionsApi;
   final OfflinePlanApi _plansApi;
   final Future<EngineResult> Function(int)? _deleter;
+  final Future<EngineResult> Function(int, Map<String, dynamic>)? _shareSaver;
   String? _planSent;
 
   int? examId;
   int? _sectionId;
   bool published = false;
   final List<_Placed> _placed = [];
-  String? _examSent, _sectionSent, _setupSent, _fileSent, _orderSent, _proctorSent;
+  String? _examSent, _sectionSent, _setupSent, _fileSent, _orderSent, _proctorSent, _sharedSent;
   int _versionsMade = 0;
   bool _markersSet = false;
 
@@ -61,7 +64,7 @@ class ExamCreateSync {
     final q = p.exam;
     q.mode ??= QuickMode.online;
     if (q.orgId == null && q.courseId != null) q.orgId = (await api.resolveScope(q.courseId!)).orgId;
-    return await _exam(p) ?? await _section(q) ?? await _questions(p) ?? await _file(q) ?? await _setup(p);
+    return await _exam(p) ?? await _shared(p) ?? await _section(q) ?? await _questions(p) ?? await _file(q) ?? await _setup(p);
   }
 
   Future<String?> _exam(ExamCreatePlan p) async {
@@ -83,6 +86,23 @@ class ExamCreateSync {
       if (!r.ok) return authoringError(r);
     }
     _examSent = sent;
+    return null;
+  }
+
+  /// The other courses through `PUT /exams/{id}/courses` (SHARED_EXAM_PLAN §3), once the draft exists; nothing is sent
+  /// for an exam that was never shared. A refusal reads through [examSharedCodeText].
+  Future<String?> _shared(ExamCreatePlan p) async {
+    final home = p.exam.courseId;
+    if (home == null) return null;
+    final extras = p.extraCourseIds.toList()..sort();
+    if (extras.isEmpty && _sharedSent == null) return null;
+    final body = sharedCoursesBody(homeId: home, extraIds: extras);
+    final sent = jsonEncode(body);
+    if (sent == _sharedSent) return null;
+    final id = examId!;
+    final r = await (_shareSaver?.call(id, body) ?? engineCall(() => ApiClient().put('${ExamEngineApi.base}/exams/$id/courses', body: body)));
+    if (!r.ok) return examSharedCodeText(r.code) ?? authoringError(r);
+    _sharedSent = sent;
     return null;
   }
 
@@ -269,7 +289,7 @@ class ExamCreateSync {
     _placed.clear();
     examId = null;
     _sectionId = null;
-    _examSent = _sectionSent = _setupSent = _fileSent = _planSent = _orderSent = null;
+    _examSent = _sectionSent = _setupSent = _fileSent = _planSent = _orderSent = _sharedSent = null;
     return null;
   }
 }

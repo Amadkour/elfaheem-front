@@ -20,6 +20,8 @@ import 'package:flutter_education_app/features/exams/exam_taking.dart' show exam
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
 import 'package:flutter_education_app/features/exams/offline/offline_exam_screen.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_service.dart';
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show examSharedCoursesOn, parseSharedInfo;
+import 'package:flutter_education_app/features/exams/shared/exam_shared_parts.dart' show SharedExamChip, showSharedCoursesSheet;
 
 /// Plain-values card for one engine exam (under the layout harness).
 class EngineExamCard extends StatelessWidget {
@@ -79,9 +81,14 @@ class EngineExamCard extends StatelessWidget {
       if (!canStart) tone = last!['passed'] == true ? ScFootTone.ok : ScFootTone.muted;
     }
     final starts = opensAt == null ? _time(exam['starts_at']) : null;
+    // one exam on several of the student's courses (a student item carries only the count)
+    final sharing = parseSharedInfo(exam);
     // D-1134: the attempt a student left open is the one thing waiting for them: the warm card and the forward button
     return ScExamCard(
       title: title,
+      subtitle: sharing.shared && examSharedCoursesOn()
+          ? Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [SharedExamChip(onTap: () => showSharedCoursesSheet(context, sharing))])
+          : null,
       subject: courseSubjectKeyOf('${exam['course_title'] ?? exam['course_name'] ?? title}'),
       icon: open
           ? Icons.play_arrow_rounded

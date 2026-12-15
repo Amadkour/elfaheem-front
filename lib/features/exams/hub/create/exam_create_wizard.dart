@@ -28,6 +28,8 @@ import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asMapList, t;
 import 'package:flutter_education_app/features/rag/rag_learning.dart' show LearningApi, kRagLearningFeatureKey;
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart';
+import 'package:flutter_education_app/features/exams/shared/exam_shared_parts.dart';
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart' show kProctorPresets;
 import 'package:flutter_education_app/features/exams/exam_all.dart';
@@ -195,7 +197,20 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   bool get _canGenerate => !AppConfig.disableList.contains(kExamAutoCreateKey);
   bool get _answerSheetOn => !AppConfig.disableList.contains(kExamAnswerSheetFeatureKey);
 
-  List<CreateStep> get _steps => createSteps(_plan, whereNeeded: _whereNeeded, omrOn: _omrOn, identifiersOn: _identifiersOn);
+  /// The courses the exam could also be on: the courses of the home course's own space (home included).
+  List<SharedCourse> get _sharedCandidates {
+    final home = _plan.exam.courseId;
+    final org = _plan.place?.orgId;
+    if (home == null) return const [];
+    return [
+      for (final p in _places ?? const <NewExamPlace>[])
+        if (p.courseId != null && p.orgId == org) SharedCourse(id: p.courseId!, title: p.name, home: p.courseId == home),
+    ];
+  }
+
+  int get _sharedCount => examSharedCoursesOn() ? _sharedCandidates.length : 0;
+
+  List<CreateStep> get _steps => createSteps(_plan, whereNeeded: _whereNeeded, omrOn: _omrOn, identifiersOn: _identifiersOn, sharedCandidates: _sharedCount);
 
   @override
   void initState() {
@@ -413,6 +428,22 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     ]);
   }
 
+  /// The «الدورات» step: the courses this online exam appears in (the home course is first and locked).
+  Widget _coursesBody() {
+    final home = _plan.exam.courseId!;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(t('يؤدي الطالب الاختبار مرة واحدة، وتُحتسب نتيجته في كل دورة مسجَّل فيها.', 'A student takes the exam once; the result counts in every course they are enrolled in.'), style: AppType.meta(context)),
+      const SizedBox(height: AppSpace.sm),
+      SharedCoursesPicker(
+        key: const ValueKey('create.courses'),
+        courses: _sharedCandidates,
+        homeId: home,
+        selected: {..._plan.extraCourseIds, home},
+        onChanged: (ids) => setState(() => _plan.extraCourseIds = {...ids}..remove(home)),
+      ),
+    ]);
+  }
+
   /// The Settings step's two extras: the certificate on passing and "this is the course's entry exam".
   Widget _scopeExtras() {
     final hasCourse = _plan.hasCourse;
@@ -424,8 +455,8 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       if (entry)
         EntryExamSwitch(
           value: _plan.exam.isEntry,
-          enabled: !_plan.isPaper,
-          reason: _plan.isPaper ? examScopeCodeText('entry_online_only') : null,
+          enabled: !_plan.isPaper && _plan.extraCourseIds.isEmpty,
+          reason: _plan.isPaper ? examScopeCodeText('entry_online_only') : (_plan.extraCourseIds.isNotEmpty ? examSharedCodeText('shared_no_entry') : null),
           onChanged: (v) => setState(() => _plan.exam.setEntry(v)),
         ),
       const SizedBox(height: AppSpace.sm),
@@ -947,6 +978,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
 
   (String, String?) _texts() => switch (_step) {
         CreateStep.where => (t('لأي مقرر هذا الاختبار؟', 'Where does this exam belong?'), t('يحدد المكان طلاب الاختبار', 'The place decides who the students are')),
+        CreateStep.courses => (t('في أي الدورات يظهر هذا الاختبار؟', 'Which courses show this exam?'), null),
         CreateStep.answer => (t('كيف يُؤدّى الاختبار؟', 'How is the exam taken?'), null),
         CreateStep.questions => (t('ما الأسئلة؟', 'What are the questions?'), null),
         CreateStep.layout => (t('أين يجيب الطلاب؟', 'Where do students answer?'), null),
@@ -970,6 +1002,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
 
   Widget _body() => switch (_step) {
         CreateStep.where => _whereBody(),
+        CreateStep.courses => _coursesBody(),
         CreateStep.answer => CreateAnswerBody(
             formats: kCreateModes,
             value: _plan.answer == null ? null : createModeOf(_plan.answer!),

@@ -179,6 +179,70 @@ void main() {
       ]);
     });
 
+    test('the Courses step: a course exam that may be online, not an entry exam, with two courses in its space (SHARED_EXAM_PLAN)', () {
+      final p = ExamCreatePlan(place: _course, title: 'Exam');
+      List<CreateStep> steps(int n) => createSteps(p, whereNeeded: true, omrOn: true, identifiersOn: false, sharedCandidates: n);
+      expect(steps(0), isNot(contains(CreateStep.courses)));   // the switch is off, or a single course
+      expect(steps(1), isNot(contains(CreateStep.courses)));
+      expect(steps(3).take(3), [CreateStep.where, CreateStep.courses, CreateStep.answer]);
+      p.setAnswer(AnswerFormat.bubble);
+      expect(steps(3), isNot(contains(CreateStep.courses)));   // a paper exam is never shared
+      p.setAnswer(AnswerFormat.online);
+      expect(steps(3), contains(CreateStep.courses));
+      p.exam.setEntry(true);
+      expect(steps(3), isNot(contains(CreateStep.courses)));   // an entry exam is never shared
+      p.exam.setEntry(false);
+      final noCourse = ExamCreatePlan(place: (courseId: null, orgId: 5, name: 'Org'), title: 'Exam');
+      expect(createSteps(noCourse, whereNeeded: true, omrOn: true, identifiersOn: false, sharedCandidates: 3), isNot(contains(CreateStep.courses)));
+    });
+
+    test('the Courses step keeps its choice in the plan: the line, the readiness, and a paper exam or another place clears it', () {
+      final p = ExamCreatePlan(place: _course, title: 'Exam')..setAnswer(AnswerFormat.online);
+      expect(createStepValue(CreateStep.courses, p), isNull);
+      expect(createStepReady(CreateStep.courses, p), isTrue);
+      expect(createStepLabel(CreateStep.courses), 'Courses');
+      p.extraCourseIds = {21, 22};
+      expect(createStepValue(CreateStep.courses, p), '3 courses');
+      p.normalize();
+      expect(p.extraCourseIds, {21, 22});
+      p.setAnswer(AnswerFormat.bubble);
+      expect(p.extraCourseIds, isEmpty);
+      p.setAnswer(AnswerFormat.online);
+      p.extraCourseIds = {21};
+      p.setPlace((courseId: 9, orgId: null, name: 'Other'));
+      expect(p.extraCourseIds, isEmpty);
+    });
+
+    test('the draft sends the extra courses once the exam exists, only a difference, and a refusal reads through the shared texts', () async {
+      final bodies = <Map<String, dynamic>>[];
+      var refuse = false;
+      final a = _Authoring();
+      final sync = ExamCreateSync(
+        api: a,
+        setup: _Setup(a.calls),
+        versions: _Versions(a.calls),
+        plans: _Plans(a.calls),
+        shareSaver: (id, body) async {
+          bodies.add(body);
+          return refuse ? EngineResult.fail(422, 'shared_no_entry', 'x') : EngineResult.ok(const {});
+        },
+      );
+      final p = ExamCreatePlan(place: _course, title: 'Exam')..setAnswer(AnswerFormat.online);
+      expect(await sync.ensure(p), isNull);
+      expect(bodies, isEmpty);   // never shared: nothing is sent
+      p.extraCourseIds = {22, 21};
+      expect(await sync.ensure(p), isNull);
+      expect(bodies.single['course_ids'], [p.exam.courseId, 21, 22]);
+      expect(await sync.ensure(p), isNull);
+      expect(bodies.length, 1);   // unchanged: no second call
+      p.extraCourseIds = {};
+      refuse = true;
+      expect(await sync.ensure(p), 'An entry exam cannot be shared between courses.');
+      refuse = false;
+      expect(await sync.ensure(p), isNull);
+      expect(bodies.last['course_ids'], [p.exam.courseId]);   // taking all off is sent as the home course alone
+    });
+
     test('the answer format decides the kind: online, paper, table, bubble', () {
       final p = ExamCreatePlan(place: _course, title: 'Exam');
       expect(createStepReady(CreateStep.answer, p), isFalse);

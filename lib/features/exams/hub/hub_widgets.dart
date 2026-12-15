@@ -23,6 +23,8 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/exam_all_screen.dart' show allExamTypeIcon;
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
+import 'package:flutter_education_app/features/exams/shared/exam_courses_drawer.dart';
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show examSharedCoursesOn, sharedCoursesCount;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroScroll;
 import 'tea_sections.dart';
 
@@ -373,21 +375,34 @@ KitTone hubTypeTone(BuildContext context, AllExamType k) {
 }
 
 class _ExamMenu extends StatelessWidget {
-  const _ExamMenu({required this.actions, required this.onAction});
+  const _ExamMenu({required this.actions, required this.onAction, this.onCourses});
   final List<HubAction> actions;
   final ValueChanged<HubAction> onAction;
+
+  /// «الدورات» (shared exam): its own item at the end; null = not offered.
+  final VoidCallback? onCourses;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return PopupMenuButton<HubAction>(
+    return PopupMenuButton<HubAction?>(
       tooltip: t('إجراءات أخرى', 'More actions'),
       padding: EdgeInsets.zero,
       icon: TeaRound.face(context, Icons.more_horiz_rounded),
-      onSelected: onAction,
+      onSelected: (a) => a == null ? onCourses?.call() : onAction(a),
       itemBuilder: (_) => [
+        if (onCourses != null)
+          PopupMenuItem<HubAction?>(
+            key: const ValueKey('exam.hub.courses'),
+            value: null,
+            child: Row(children: [
+              Icon(Icons.hub_outlined, size: AppIconSize.sm, color: c.textMedium),
+              AppSpace.gapSm,
+              Flexible(child: Text(t('الدورات', 'Courses'), style: AppType.row(context))),
+            ]),
+          ),
         for (final a in actions)
-          PopupMenuItem<HubAction>(
+          PopupMenuItem<HubAction?>(
             value: a,
             child: Row(children: [
               Icon(hubActionIcon(a), size: AppIconSize.sm, color: c.textMedium),
@@ -403,11 +418,14 @@ class _ExamMenu extends StatelessWidget {
 /// One exam in the list: name and course, how it is sat, one sentence, ONE next step, and ⋯ for the rest. The button
 /// sits at the end when there is room, under the sentence on a phone.
 class HubExamTile extends StatelessWidget {
-  const HubExamTile({super.key, required this.exam, this.course, this.org, this.busy = false, this.selected = false, required this.onAction, this.onOpen, this.now});
+  const HubExamTile({super.key, required this.exam, this.course, this.org, this.busy = false, this.selected = false, required this.onAction, this.onOpen, this.now, this.onCourses});
   final AllExam exam;
   final String? course, org;
   final bool busy, selected;
   final ValueChanged<HubAction> onAction;
+
+  /// The «الدورات» menu item of a shareable exam (null: not offered).
+  final VoidCallback? onCourses;
 
   /// A tap on the exam itself: shows its details (beside the list, or as its own page on a phone).
   final VoidCallback? onOpen;
@@ -419,6 +437,7 @@ class HubExamTile extends StatelessWidget {
     final e = exam;
     final next = hubNextStep(e, now: now);
     final more = hubMenuActions(e, now: now);
+    final menu = more.isNotEmpty || onCourses != null;
     final set = AppAreaScope.of(context);
     // what the teacher owes stands out, a look at something settled stays quiet
     final mood = hubMoodOf(e, now: now);
@@ -445,6 +464,10 @@ class HubExamTile extends StatelessWidget {
         if (where.isNotEmpty) ...[
           const SizedBox(width: AppSpace.xs),
           Expanded(child: Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
+        ],
+        if (e.shared && examSharedCoursesOn()) ...[
+          const SizedBox(width: AppSpace.xs),
+          Flexible(child: AppStatusBadge(key: ValueKey('exam.hub.shared.${e.id}'), label: sharedCoursesCount(e.courseCount), tone: AppTone.brand, icon: Icons.hub_outlined, dense: true)),
         ],
       ]),
       const SizedBox(height: AppSpace.xxs),
@@ -476,11 +499,11 @@ class HubExamTile extends StatelessWidget {
                   AppIconBox(icon: allExamTypeIcon(e.type), tone: hubTypeTone(context, e.type)),
                   AppSpace.gapSm,
                   Expanded(child: text),
-                  if (inline) ...[AppSpace.gapSm, button(), if (more.isNotEmpty) _ExamMenu(actions: more, onAction: onAction)],
+                  if (inline) ...[AppSpace.gapSm, button(), if (menu) _ExamMenu(actions: more, onAction: onAction, onCourses: onCourses)],
                 ]),
                 if (!inline) ...[
                   AppSpace.gapSm,
-                  Row(children: [Expanded(child: button(expand: true)), if (more.isNotEmpty) _ExamMenu(actions: more, onAction: onAction)]),
+                  Row(children: [Expanded(child: button(expand: true)), if (menu) _ExamMenu(actions: more, onAction: onAction, onCourses: onCourses)]),
                 ],
               ]),
             ),
@@ -890,6 +913,12 @@ class ExamHubBody extends StatelessWidget {
             now: now,
             onAction: (a) => onAction(e, a),
             onOpen: open,
+            onCourses: () {
+              final cand = sharedCandidatesFor(e, d.courseNames, d.courseOrgs);
+              return examCoursesMenuOn(e, cand.length)
+                  ? () => openExamCoursesDrawer(context, exam: e, candidates: cand, onSaved: onRefresh)
+                  : null;
+            }(),
           );
       if (h != null) return AppRefresh(onRefresh: onRefresh, child: _oneScroll(context, h, d, wide: wide, box: box, cards: cards, toolbar: toolbar, shown: shown, tile: tile));
       if (!wide) {
