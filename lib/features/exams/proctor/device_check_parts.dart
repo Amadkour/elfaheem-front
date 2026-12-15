@@ -211,7 +211,7 @@ class _MicLevelBarState extends State<MicLevelBar> with SingleTickerProviderStat
       value: '${(widget.level * 100).round()}%',
       child: ExcludeSemantics(
         child: SizedBox(
-          height: 14,
+          height: AppIconSize.xs,
           child: LayoutBuilder(builder: (context, box) {
             final w = box.maxWidth;
             return Stack(alignment: AlignmentDirectional.centerStart, children: [
@@ -352,7 +352,7 @@ class DeviceRulesList extends StatelessWidget {
     Widget line(IconData icon, Color color, String text) => Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(padding: const EdgeInsets.only(top: 2), child: Icon(icon, size: AppIconSize.sm, color: color)),
+            Padding(padding: const EdgeInsets.only(top: AppSpace.hair), child: Icon(icon, size: AppIconSize.sm, color: color)),
             const SizedBox(width: AppSpace.xs),
             Expanded(child: Text(text, style: AppType.body(context).copyWith(color: c.textDark, height: 1.55))),
           ]),
