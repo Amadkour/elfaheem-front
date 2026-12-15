@@ -246,6 +246,30 @@
    "student"
   ],
   [
+   "exams.grade_cam_review",
+   "org_member"
+  ],
+  [
+   "exams.grade_cam_review",
+   "super_admin"
+  ],
+  [
+   "exams.grade_cam_review",
+   "teacher"
+  ],
+  [
+   "exams.grade_cam",
+   "org_member"
+  ],
+  [
+   "exams.grade_cam",
+   "super_admin"
+  ],
+  [
+   "exams.grade_cam",
+   "teacher"
+  ],
+  [
    "games.challenges",
    "student"
   ],
