@@ -26,6 +26,8 @@
 //   • the attendance spotlight selects (type, session count) on its own.
 // ─────────────────────────────────────────────────────────────────────────
 
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show SharedCourse, SharedInfo;
+import 'package:flutter_education_app/features/exams/shared/exam_shared_parts.dart' show showSharedCoursesSheet;
 import 'dart:async' show unawaited;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
@@ -270,6 +272,19 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
               urgent: hubCourseUrgent(e),
               onAction: () => runHubStep(context, e, hubNextStep(e), course: title, onDone: _loadExams),
               onOpen: () => _openExams(title),
+              sharedCount: e.shared ? e.courseCount : 0,
+              managedFrom: e.canManage ? null : '${e.raw['course_title'] ?? e.raw['course_name'] ?? ''}'.trim(),
+              onShared: e.shared
+                  ? () => showSharedCoursesSheet(
+                        context,
+                        SharedInfo(
+                          courseIds: e.courseIds,
+                          shared: true,
+                          sharedCount: e.courseCount,
+                          courses: [SharedCourse(id: _provider.course.id, title: title, home: e.courseId == _provider.course.id)],
+                        ),
+                      )
+                  : null,
             ),
         ];
 
