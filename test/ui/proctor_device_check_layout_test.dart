@@ -24,9 +24,12 @@ DeviceCheckState _state({
   double level = 0,
   double heard = 0,
   bool sending = false,
+  bool face = false,
+  FaceCheck faceCheck = FaceCheck.loading,
 }) =>
     DeviceCheckState(
-      needs: DeviceNeeds.of(brief, web: web),
+      needs: DeviceNeeds.of(brief, web: web, face: face),
+      face: faceCheck,
       camera: camera,
       mic: mic,
       fullscreen: fullscreen,
@@ -117,5 +120,36 @@ void main() {
     expect(await enabled(_state(camera: StepStatus.ok, mic: StepStatus.ok)), isFalse, reason: 'full screen missing');
     expect(await enabled(_state(camera: StepStatus.ok, mic: StepStatus.ok, fullscreen: StepStatus.ok, heard: 1)), isTrue);
     expect(await enabled(_state(camera: StepStatus.ok, mic: StepStatus.ok, fullscreen: StepStatus.ok, sending: true)), isFalse);
+  });
+
+  // C4: the face part of the camera step, on the web and on a phone
+  for (final f in FaceCheck.values) {
+    testWidgets('face: ${f.name}', (tester) async {
+      await expectNoLayoutErrors(tester, () => _body(_state(camera: StepStatus.ok, mic: StepStatus.ok, fullscreen: StepStatus.ok, heard: 1, face: true, faceCheck: f)));
+      await expectNoLayoutErrors(
+        tester,
+        () => _body(_state(brief: const ProctorBrief(deviceCheck: true, camera: true), web: false, camera: StepStatus.ok, face: true, faceCheck: f),
+            web: false),
+      );
+    });
+  }
+
+  testWidgets('face: start waits for one face, never for a device that cannot check', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1400, 1600);
+    addTearDown(tester.view.resetPhysicalSize);
+    Future<bool> enabled(FaceCheck f) async {
+      await tester.pumpWidget(layoutHost(_body(_state(camera: StepStatus.ok, mic: StepStatus.ok, fullscreen: StepStatus.ok, heard: 1, face: true, faceCheck: f))));
+      await tester.pump(const Duration(milliseconds: 200));
+      return tester.widget<AppButton>(find.byKey(const ValueKey('dc.start'))).onPressed != null;
+    }
+
+    expect(await enabled(FaceCheck.loading), isFalse);
+    expect(await enabled(FaceCheck.noFace), isFalse);
+    expect(await enabled(FaceCheck.manyFaces), isFalse);
+    expect(await enabled(FaceCheck.look), isFalse);
+    expect(await enabled(FaceCheck.ready), isTrue);
+    expect(await enabled(FaceCheck.unavailable), isTrue);
+    expect(find.byKey(const ValueKey('dc.face.unavailable')), findsOneWidget);
   });
 }

@@ -34,6 +34,8 @@ BASE=/
 grep -q "nb-landing:begin" /etc/nginx/sites-available/nextbrain && BASE=/app/
 echo "base href: $BASE"
 rm -rf build/web-next
+# the exam hall's face detector files (gitignored, sha256 pinned; a no-op when they already match)
+bash scripts/proctor/fetch_mediapipe.sh || die "MediaPipe fetch failed; live site untouched"
 flutter build web --release --base-href "$BASE" -o build/web-next \
   --dart-define=API_BASE_URL=https://nextbrain.site/api \
   --dart-define=LIVEKIT_URL=wss://nextbrain.site/livekit > /tmp/nb-webbuild.log 2>&1 \
@@ -78,6 +80,12 @@ c=$(code "${U}$PART"); echo "part $PART: $c"; [ "$c" = 200 ] || rollback "part $
 c=$(code "${U}assets/assets/tz/latest.tzf"); echo "tz data: $c"; [ "$c" = 200 ] || rollback "tz $c"
 c=$(code "${U}calendar"); echo "deep link /calendar: $c"; [ "$c" = 200 ] || rollback "deep link $c"
 c=$(code "https://nextbrain.site/api/api/v1/theme/web"); echo "api theme: $c"; [ "$c" = 200 ] || rollback "api theme $c"
+# the face detector's wasm (warn only: the exam hall then reports proctoring_unavailable, the rest of the app works).
+# The type is the real check: without the nginx /app/proctor/ block a missing file answers 200 text/html.
+WASM="${U}proctor/mp/1.4.0/wasm/vision_wasm_internal.wasm"
+w=$(curl -sI $R -o /dev/null -w "%{http_code} %{content_type}" "$WASM" 2>/dev/null || echo "000")
+echo "face wasm: $w"
+case "$w" in "200 application/wasm"*) ;; *) echo "!! WARNING: $WASM answered '$w', not 200 application/wasm (face checks will be off)" ;; esac
 # keep the two newest previous builds
 ls -d build/web-prev-* 2>/dev/null | sort | head -n -2 | xargs -r rm -rf
 echo "OK deployed $(git log --oneline -1)"

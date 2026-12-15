@@ -20,6 +20,8 @@ LIVEKIT_URL="${LIVEKIT_URL:-wss://nextbrain.site/livekit}"
 
 bash scripts/build_landing.sh
 
+# the exam hall's face detector files (gitignored, sha256 pinned; a no-op when they already match)
+bash scripts/proctor/fetch_mediapipe.sh
 # MSYS_NO_PATHCONV: Git Bash on Windows would rewrite /app/ into a C:/Program Files/Git path
 MSYS_NO_PATHCONV=1 flutter build web --release --base-href /app/ \
   --dart-define=API_BASE_URL="$API_BASE_URL" --dart-define=LIVEKIT_URL="$LIVEKIT_URL"

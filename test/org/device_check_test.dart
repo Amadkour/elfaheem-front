@@ -50,6 +50,28 @@ void main() {
       expect(s.copyWith(sending: true).canStart, isFalse);
     });
 
+    test('the face part (C4): one face and the pose, or honestly not available here', () {
+      expect(DeviceNeeds.of(_brief, face: true).face, isTrue);
+      expect(DeviceNeeds.of(_brief, face: true, exempt: {'camera'}).face, isFalse, reason: 'no camera, no face');
+      expect(DeviceNeeds.of(_brief).face, isFalse);
+      expect(DeviceNeeds.of(_brief, face: true).steps, [DeviceStep.permissions, DeviceStep.camera, DeviceStep.mic], reason: 'not a step of its own');
+      final s = DeviceCheckState(needs: DeviceNeeds.of(_brief, face: true)).copyWith(camera: StepStatus.ok, mic: StepStatus.ok);
+      expect(s.face, FaceCheck.loading);
+      expect(s.canStart, isFalse);
+      expect(s.missing, ['face']);
+      expect(s.current, DeviceStep.camera);
+      for (final f in [FaceCheck.noFace, FaceCheck.manyFaces, FaceCheck.look]) {
+        expect(s.copyWith(face: f).canStart, isFalse, reason: f.name);
+      }
+      expect(s.copyWith(face: FaceCheck.ready).canStart, isTrue);
+      expect(s.copyWith(face: FaceCheck.unavailable).canStart, isTrue, reason: 'never blocks a device that cannot check');
+      expect(s.copyWith(face: FaceCheck.ready).current, isNull);
+      expect([faceCheckOf(0), faceCheckOf(1), faceCheckOf(3)], [FaceCheck.noFace, FaceCheck.look, FaceCheck.manyFaces]);
+      final pass = DeviceCheckPass('tok', expiresIn: 600, faceUnavailable: true);
+      expect(pass.validAt(DateTime.now()), isTrue);
+      expect((pass.calibration, pass.startPhoto), (null, null));
+    });
+
     test('a step the exam does not need reads as skipped', () {
       final s = DeviceCheckState(needs: DeviceNeeds.of(_brief, exempt: {'mic'}));
       expect(s.statusOf(DeviceStep.mic), StepStatus.skipped);

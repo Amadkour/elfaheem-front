@@ -105,3 +105,6 @@ tools/runner/runner.env
 !.agents/skills/firebase-*/
 !.agents/skills/xcode-project-setup/
 test/visual/redesign/goldens/
+
+# Proctor face detector files: fetched by scripts/proctor/fetch_mediapipe.sh, never committed
+web/proctor/mp/

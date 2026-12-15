@@ -25,6 +25,7 @@ import 'package:crypto/crypto.dart';
 /// Extensions worth compressing (png, jpg, webp, mp4 and woff2 are already compressed and are left alone).
 const compressibleExtensions = {
   '.js', '.mjs', '.wasm', '.json', '.ttf', '.otf', '.css', '.html', '.svg', '.txt', '.bin', '.map', '.xml',
+  '.task', // the proctor face model (web/proctor/mp/): a stored zip of float16 weights, about 16 % smaller as .br
 };
 
 /// Smaller files cost more in headers than they save.
