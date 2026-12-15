@@ -344,6 +344,9 @@ List<CalWeeklySlot> calWeeklySlotsFrom(dynamic body) {
     if (g is! Map || g['schedules'] is! List) continue;
     for (final s in g['schedules'] as List) {
       if (s is! Map) continue;
+      // A slot linked to a recurring meeting series (TEACHER_UI_R2 FB2) already reaches the calendar through
+      // GET /me/calendar as the series' occurrences; drawing the slot too would show the time twice.
+      if (s['series_id'] != null) continue;
       final day = '${s['day'] ?? ''}'.toLowerCase();
       final a = '${s['start_time'] ?? ''}', b = '${s['end_time'] ?? ''}';
       if (!_weekdays.containsKey(day) || _minutes(a) == null || _minutes(b) == null) continue;
