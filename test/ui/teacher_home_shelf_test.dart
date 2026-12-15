@@ -226,7 +226,8 @@ void main() {
     expect(find.byKey(const ValueKey('teacher_home_courses_row')), findsNothing);
     // round 2 (D-2320): the hero's two chips stand in for the panels
     expect(find.byKey(const ValueKey('teacher_home.peek.needs')), findsOneWidget);
-    expect(find.byKey(const ValueKey('teacher_home.peek.today')), findsOneWidget);
+    // teacher UI round 2 (H1): the day's count is the hero's «مواعيد اليوم» figure, so the peek bar has no Today chip
+    expect(find.byKey(const ValueKey('teacher_home.peek.today')), findsNothing);
     // switched off: the course tiles
     AppConfig.disableList = [kTeacherLibraryFeatureKey];
     await tester.pumpWidget(layoutHost(body(extra, courses: [course(1)])));

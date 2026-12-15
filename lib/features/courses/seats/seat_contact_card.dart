@@ -10,7 +10,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter_education_app/core/share/external_link.dart';
 
 /// The maps search for an address (the area first, so a bare street name finds the right town).
 Uri seatMapsUri(SeatContact c) {
@@ -32,13 +32,12 @@ class SeatContactCard extends StatelessWidget {
   }
 
   Future<void> _call() async {
-    final ok = await launchUrl(Uri(scheme: 'tel', path: contact.phone.replaceAll(RegExp(r'[^0-9+]'), '')));
-    if (!ok) showAppNotice('r2_seat_cant_open'.tr, error: true);
+    await openExternalLink(Uri(scheme: 'tel', path: contact.phone.replaceAll(RegExp(r'[^0-9+]'), '')).toString(),
+        allowTel: true, failText: 'r2_seat_cant_open'.tr);
   }
 
   Future<void> _maps() async {
-    final ok = await launchUrl(seatMapsUri(contact), mode: LaunchMode.externalApplication);
-    if (!ok) showAppNotice('r2_seat_cant_open'.tr, error: true);
+    await openExternalLink(seatMapsUri(contact).toString(), failText: 'r2_seat_cant_open'.tr);
   }
 
   @override
