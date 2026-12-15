@@ -331,9 +331,25 @@ String apiErrorText(ApiException e) {
       return _t('اكتملت مقاعد هذه الباقة', 'This package is full');
     // seats by request (server 0227, lib/features/courses/seats/)
     case 'seat_mode_full':
-      return d['mode'] == 'in_person'
-          ? _t('اكتملت المقاعد الحضورية في هذه الدورة', 'The in-person seats of this course are full')
-          : _t('اكتملت مقاعد الدراسة عن بعد في هذه الدورة', 'The remote seats of this course are full');
+      return switch (d['mode']) {
+        'in_person' => _t('اكتملت المقاعد الحضورية في هذه الدورة', 'The in-person seats of this course are full'),
+        'home' => _t('اكتملت مقاعد الزيارات المنزلية في هذه الدورة', 'The home-visit seats of this course are full'),
+        _ => _t('اكتملت مقاعد الدراسة عن بعد في هذه الدورة', 'The remote seats of this course are full'),
+      };
+    case 'contact_required': // a home visit needs the student's details (name, phone, address)
+      return _t('أدخل الاسم ورقم الهاتف والعنوان ليتمكن المعلم من زيارتك', 'Enter your name, phone and address so the teacher can visit you');
+    case 'contact_invalid':
+      return d['field'] == 'phone'
+          ? _t('رقم الهاتف غير صالح', 'The phone number is not valid')
+          : _t('بيانات التواصل غير صالحة. راجع المنطقة والعنوان.', 'The contact details are not valid. Check the area and the address.');
+    case 'contact_not_needed':
+      return _t('طلبك الحالي ليس زيارة منزلية، فلا بيانات لتعديلها', 'Your request is not a home visit, so there are no details to edit');
+    case 'in_person_place_required':
+      return _t('اختر مكان اللقاء الحضوري: المركز أو المنزل', 'Choose where the in-person class happens: the centre or the home');
+    case 'in_person_place_invalid':
+      return _t('مكان اللقاء الحضوري غير صالح', 'The in-person place is not valid');
+    case 'price_invalid':
+      return _t('السعر غير صالح. أدخل رقمًا لا يقل عن صفر.', 'The price is not valid. Enter a number of zero or more.');
     case 'seat_request_required':
       return _t('الانضمام إلى هذه الدورة يكون بطلب يقبله المعلم أولاً. أرسل طلبك من صفحة الدورة.',
           'This course is joined by a request the teacher accepts first. Send yours from the course page.');

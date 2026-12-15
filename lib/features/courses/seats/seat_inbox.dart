@@ -16,6 +16,7 @@ import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_contact_card.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/students/course_students_logic.dart' show agoText;
 
@@ -153,7 +154,7 @@ class SeatInboxSection extends StatelessWidget {
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             AppChoiceChip(
                 key: const ValueKey('seat_inbox.mode.all'), label: 'seat_inbox_all_modes'.tr, selected: p.mode == null, onTap: () => p.setMode(null)),
-            for (final m in kSeatModes)
+            for (final m in kSeatInboxModes)
               AppChoiceChip(
                   key: ValueKey('seat_inbox.mode.$m'),
                   label: seatModeLabel(m),
@@ -287,12 +288,16 @@ class SeatRequestRow extends StatelessWidget {
         ]),
         const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          AppStatusBadge(label: seatModeLabel(r.mode), icon: seatModeIcon(r.mode), tone: r.mode == 'in_person' ? AppTone.brand : AppTone.info),
+          AppStatusBadge(label: seatModeLabel(r.mode), icon: seatModeIcon(r.mode), tone: switch (r.mode) { 'in_person' => AppTone.brand, 'home' => AppTone.warning, _ => AppTone.info }),
           if (r.accepted) AppStatusBadge(label: 'seat_status_accepted'.tr, tone: AppTone.success),
         ]),
         if (r.note != null) ...[
           const SizedBox(height: AppSpace.sm),
           Text(r.note!, style: AppType.body(context).copyWith(color: c.textDark)),
+        ],
+        if (r.mode == 'home' && r.contact != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          SeatContactCard(contact: r.contact!),
         ],
         const SizedBox(height: AppSpace.md),
         if (r.pending)

@@ -2,7 +2,8 @@
 // (server migration 0227, features/courses/seat_requests.py). Plain values and the calls; no widget.
 //
 //   GET    /api/v1/courses/{id}/seat-plan            SeatPlan: the modes, which are full, my request
-//   POST   /api/v1/courses/{id}/seat-requests        {mode, note?}
+//   POST   /api/v1/courses/{id}/seat-requests        {mode, note?, contact?}   mode online | in_person | home
+//   PUT    /api/v1/courses/{id}/seat-requests/mine/contact   {contact}   a home visit's details, while the request is open
 //   DELETE /api/v1/courses/{id}/seat-requests/mine   cancel my open request
 //   GET    /api/v1/me/seat-requests?status&mode&course_id&page   the teacher's inbox + the seats of each course
 //   POST   /api/v1/seat-requests/{id}/accept | /decline {reason?} | /release {reason?}
@@ -29,9 +30,23 @@ List<String> seatModesOf(String deliveryMode) => switch (deliveryMode) {
       _ => const ['online'],
     };
 
-String seatModeLabel(String mode) => mode == 'in_person' ? 'sd_in_person'.tr : 'sd_remote'.tr;
+/// The modes the teacher's inbox can filter by: the two above and the home visit (server 0235, `courses.home_visits`).
+const List<String> kSeatInboxModes = ['online', 'in_person', 'home'];
 
-IconData seatModeIcon(String mode) => mode == 'in_person' ? Icons.place_outlined : Icons.videocam_outlined;
+String seatModeLabel(String mode) => switch (mode) {
+      'in_person' => 'sd_in_person'.tr,
+      'home' => 'r2_seat_mode_home'.tr,
+      _ => 'sd_remote'.tr,
+    };
+
+/// The student-facing name: «في المركز» for the centre, where the teacher's inbox says plain «حضوري».
+String seatModeCardLabel(String mode) => mode == 'in_person' ? 'r2_seat_mode_center'.tr : seatModeLabel(mode);
+
+IconData seatModeIcon(String mode) => switch (mode) {
+      'in_person' => Icons.place_outlined,
+      'home' => Icons.home_outlined,
+      _ => Icons.videocam_outlined,
+    };
 
 Map<String, dynamic> _map(Object? v) => v is Map ? v.map((k, x) => MapEntry('$k', x)) : <String, dynamic>{};
 int? _intOrNull(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
@@ -42,7 +57,19 @@ String? _strOrNull(Object? v) {
 
 /// One mode of a course. A student gets [full] only; the teacher also the counts ([accepted], [left], [pending]).
 class SeatMode {
-  const SeatMode({required this.mode, this.capacity, this.full = false, this.accepted, this.left, this.pending = 0});
+  const SeatMode({
+    required this.mode,
+    this.capacity,
+    this.full = false,
+    this.accepted,
+    this.left,
+    this.pending = 0,
+    this.availability,
+    this.price,
+    this.isFree = false,
+    this.needsContact = false,
+    this.autoAccept = false,
+  });
 
   factory SeatMode.fromJson(Object? raw) {
     final j = _map(raw);
@@ -53,16 +80,70 @@ class SeatMode {
       accepted: _intOrNull(j['accepted']),
       left: _intOrNull(j['left']),
       pending: _intOrNull(j['pending']) ?? 0,
+      availability: _strOrNull(j['availability']),
+      price: j['price'] is num ? (j['price'] as num).toDouble() : double.tryParse('${j['price'] ?? ''}'),
+      isFree: j['is_free'] == true,
+      needsContact: j['needs_contact'] == true || '${j['mode']}' == 'home',
+      autoAccept: j['auto_accept'] == true,
     );
   }
 
   final String mode;
+
+  /// open | few | full (what a learner sees); null from an older server.
+  final String? availability;
+
+  /// The default plan's price in this place; null = not sent.
+  final double? price;
+  final bool isFree;
+
+  /// A home visit asks for the student's contact details first.
+  final bool needsContact, autoAccept;
+
+  /// The learner's chip: open | few | full. `left` is only sent for few.
+  String get chip => full || availability == 'full' ? 'full' : (availability == 'few' ? 'few' : 'open');
+  bool get soldOut => chip == 'full';
 
   /// Null = no limit.
   final int? capacity;
   final bool full;
   final int? accepted, left;
   final int pending;
+}
+
+/// The details a student gives for a home visit (server `course_seat_contacts`, encrypted at rest).
+class SeatContact {
+  const SeatContact({this.name = '', this.phone = '', this.address = '', this.landmark, this.notes, this.areaId, this.areaName});
+
+  factory SeatContact.fromJson(Object? raw) {
+    final j = _map(raw);
+    final area = _map(j['area']);
+    final areaName = _pick(_strOrNull(area['name_ar']), _strOrNull(area['name_en']));
+    return SeatContact(
+      name: _strOrNull(j['name']) ?? '',
+      phone: _strOrNull(j['phone']) ?? '',
+      address: _strOrNull(j['address']) ?? '',
+      landmark: _strOrNull(j['landmark']),
+      notes: _strOrNull(j['notes']),
+      areaId: _intOrNull(j['area_id'] ?? area['id']),
+      areaName: areaName.isEmpty ? null : areaName,
+    );
+  }
+
+  final String name, phone, address;
+  final String? landmark, notes;
+  final int? areaId;
+  final String? areaName;
+
+  /// The request body.
+  Map<String, dynamic> toJson() => {
+        'name': name.trim(),
+        'phone': phone.trim(),
+        'address': address.trim(),
+        'area_id': ?areaId,
+        'landmark': ?_strOrNull(landmark),
+        'notes': ?_strOrNull(notes),
+      };
 }
 
 /// pending | accepted | declined | cancelled | released.
@@ -77,6 +158,7 @@ class SeatRequest {
     this.createdAt,
     this.decidedAt,
     this.address,
+    this.contact,
     this.studentId,
     this.studentName = '',
     this.studentAvatar,
@@ -97,6 +179,7 @@ class SeatRequest {
       createdAt: parseServerUtc(j['created_at']),
       decidedAt: parseServerUtc(j['decided_at']),
       address: _strOrNull(j['address']),
+      contact: j['contact'] is Map ? SeatContact.fromJson(j['contact']) : null,
       studentId: _intOrNull(st['id'] ?? j['student_id']),
       studentName: _strOrNull(st['name']) ?? '',
       studentAvatar: _strOrNull(st['avatar_url']),
@@ -117,6 +200,9 @@ class SeatRequest {
 
   /// The private in-person address: only on my own accepted in-person request.
   final String? address;
+
+  /// A home visit's details: the student's own, or the teacher's view of them. Private: never logged.
+  final SeatContact? contact;
   final int? studentId;
   final String studentName;
   final String? studentAvatar;
@@ -138,7 +224,8 @@ String _pick(String? ar, String? en) {
 
 /// What the course page needs. [enabled] false = the course is joined as before.
 class SeatPlan {
-  const SeatPlan({this.enabled = false, this.modes = const [], this.place, this.myRequest, this.enrolled = false});
+  const SeatPlan(
+      {this.enabled = false, this.modes = const [], this.place, this.myRequest, this.enrolled = false, this.currency = 'EGP'});
 
   factory SeatPlan.fromJson(Object? raw) {
     final j = _map(raw);
@@ -148,10 +235,14 @@ class SeatPlan {
       place: _strOrNull(j['place']),
       myRequest: j['my_request'] is Map ? SeatRequest.fromJson(j['my_request']) : null,
       enrolled: j['enrolled'] == true,
+      currency: _strOrNull(j['currency']) ?? 'EGP',
     );
   }
 
   final bool enabled, enrolled;
+
+  /// The code the mode prices are in.
+  final String currency;
   final List<SeatMode> modes;
 
   /// Where the teacher teaches in person (city / area).
@@ -207,21 +298,27 @@ class SeatsApi {
 
   Future<SeatPlan> plan(Object courseId) async => SeatPlan.fromJson(await _api.get('/api/v1/courses/$courseId/seat-plan'));
 
-  Future<SeatRequest> send(Object courseId, {required String mode, String? note}) async {
+  /// A `home` request carries [contact] (the server answers 422 `contact_required` without it).
+  Future<SeatRequest> send(Object courseId, {required String mode, String? note, SeatContact? contact}) async {
     final n = note?.trim() ?? '';
-    return SeatRequest.fromJson(
-        await _api.post('/api/v1/courses/$courseId/seat-requests', body: {'mode': mode, if (n.isNotEmpty) 'note': n}));
+    return SeatRequest.fromJson(await _api.post('/api/v1/courses/$courseId/seat-requests',
+        body: {'mode': mode, if (n.isNotEmpty) 'note': n, if (contact != null) 'contact': contact.toJson()}));
   }
+
+  /// The student edits their details while the request is open.
+  Future<SeatRequest> updateContact(Object courseId, SeatContact contact) async => SeatRequest.fromJson(
+      await _api.put('/api/v1/courses/$courseId/seat-requests/mine/contact', body: {'contact': contact.toJson()}));
 
   Future<SeatRequest> cancel(Object courseId) async =>
       SeatRequest.fromJson(await _api.delete('/api/v1/courses/$courseId/seat-requests/mine'));
 
   /// [status] null = every state; [mode] null = both.
-  Future<SeatInbox> inbox({String? status = 'pending', String? mode, int? courseId, int page = 1}) async =>
+  Future<SeatInbox> inbox({String? status = 'pending', String? mode, int? courseId, int? studentId, int page = 1}) async =>
       SeatInbox.fromJson(await _api.get('/api/v1/me/seat-requests', queryParams: {
         'status': ?status,
         'mode': ?mode,
         'course_id': ?courseId,
+        'student_id': ?studentId,
         'page': page,
       }));
 
