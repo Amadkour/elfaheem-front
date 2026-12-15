@@ -53,6 +53,9 @@ abstract class ProctorCamera {
   /// Called once when the track ends by itself (unplugged, taken by another app).
   void Function()? onEnded;
 
+  /// Web: the <video> element that shows the picture (a `web.HTMLVideoElement`), for the face probe. Null elsewhere.
+  Object? get webVideo => null;
+
   Future<void> dispose();
 }
 
