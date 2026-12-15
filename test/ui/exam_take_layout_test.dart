@@ -7,6 +7,8 @@ import 'package:flutter_education_app/features/exams/exam_grading.dart' show Res
 import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart';
 import 'package:flutter_education_app/features/exams/exam_result_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_overlays.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
@@ -67,5 +69,31 @@ void main() {
           ExamNavBar(index: 2, total: 7, canBack: true, submitting: false, onBack: () {}, onNext: () {}, onJump: (_) {},
               answered: const {}, questionIds: const [1, 2, 3, 4, 5, 6, 7], onSubmit: () {}),
         ]));
+  });
+
+  // C4: the sitting's top with the camera pill, a face warning and a stopped camera still fits a 320 x 640 phone
+  testWidgets('the hall notes with the camera pill over progress, question room and nav', (tester) async {
+    const view = ColoredBox(color: Color(0xFF14565F), child: SizedBox.expand());
+    for (final open in [true, false]) {
+      await expectNoLayoutErrors(tester, () => Column(children: [
+            Flexible(child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: ProctorStatusPill(camera: PillSensor.on, mic: PillSensor.on, selfView: view, expanded: open, onToggle: () {}),
+                ),
+                AppSpace.gapXs,
+                CameraLostOverlay(onRetry: () {}),
+                AppSpace.gapXs,
+                LookAwayWarning(count: 1, max: 2, onClose: () {}),
+              ]),
+            )),
+            ExamProgressBar(index: 3, total: 12, answered: 5, locked: false, pendingSaves: 0, answeredFlags: [for (var i = 0; i < 12; i++) i.isEven]),
+            const Expanded(child: SizedBox()),
+            ExamNavBar(index: 2, total: 7, canBack: true, submitting: false, onBack: () {}, onNext: () {}, onJump: (_) {},
+                answered: const {}, questionIds: const [1, 2, 3, 4, 5, 6, 7], onSubmit: () {}),
+          ]));
+    }
   });
 }
