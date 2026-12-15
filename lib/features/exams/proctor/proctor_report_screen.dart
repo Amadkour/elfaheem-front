@@ -155,7 +155,7 @@ class _ProctorReportScreenState extends State<ProctorReportScreen> {
     final rep = _report;
     return T2Scope(
       child: TeaPage(
-        pageKey: const ValueKey('exam.proctor.attempt'),
+        pageKey: const ValueKey('exam.proctor.report'),
         bar: t('تقرير المراقبة', 'Proctoring report'),
         title: widget.studentName,
         onRefresh: _load,

@@ -6554,3 +6554,24 @@ The wizard's Settings step links a course exam to one of the course's certificat
 
 ## D-2402 — A course entry exam · 2026-12-14 · accepted
 One published whole-course, online exam can be the course's entry exam (`settings.role = entry`, the wizard's "This is the course's entry exam" switch). Until the student passes it, the course page shows the entry exam card in place of Enroll / Buy, and the server answers 403 `entry_exam_required` on the free enroll, every purchase and an organization's free join (`apiErrorText` has the text). Staff adds and students already inside are never gated. A passed entry exam's result shows "You are qualified" with an Enroll button that opens the course. Kill switch `course.entry_exam`. Back half: D-2402.
+
+## D-2403 — Exam hall settings: super admin defaults and limits, organizations tighten, teachers adjust inside · 2026-12-15 · accepted
+`ProctorOptions` / `ProctorLimits` (`proctor_settings.dart`) and one form (`proctor_settings_form.dart`: three preset cards, then Adjust; a locked row says "set by the platform") on the super admin's Exam policy page, the organization's (tighten only) and the exam editor. Back half: `../back/docs/DECISIONS.md` D-2403.
+
+## D-2404 — New exams start at Standard · 2026-12-15 · accepted
+The create wizard's publish step shows the three preset cards, seeded from `ExamPolicy.current.proctor.defaults`; a platform default of `off` (or none) is shown and sent as `standard` (owner #12). Nothing is sent when the teacher may not change the hall or the default is `custom`; a 404 from an older engine is ignored; the cards are hidden while `exam.proctor` is off. Back half: `../back/docs/DECISIONS.md` D-2404.
+
+## D-2405 — Seven exam hall kill switches · 2026-12-15 · accepted
+`exam.proctor` and `.device_check`, `.leave_lock`, `.face`, `.audio`, `.evidence`, `.report`. `exam.proctor.evidence` also arrives derived off while the server has no evidence key, so the photo options hide themselves. Back half: `../back/docs/DECISIONS.md` D-2405.
+
+## D-2406 — A locked attempt notifies its teacher · 2026-12-15 · accepted
+`exam_notice` kind `attempt_locked` (module `exam_proctor`) opens the exam's proctoring list with that attempt's report on top; hidden while `exam.proctor.report` is off. Back half: `../back/docs/DECISIONS.md` D-2406.
+
+## D-2408 — Report photos come as bytes · 2026-12-15 · accepted
+`ProctorReportScreen` fills `ProctorTimelineTile.photo` with `ProctorPhotoThumb`: the JPEG is fetched through the authenticated engine call (`ProctorApi.evidencePhoto`), cached per name for the screen's life, never an `Image.network` or a URL. Back half: `../back/docs/DECISIONS.md` D-2408.
+
+## D-2411 — The exam hall pulse is the allowed exception to EventOrPoll · 2026-12-15 · accepted
+While a hall sitting is open, `exam_taking_screen.dart` sends `POST /attempts/{aid}/pulse` every `pulse_seconds` (5). This is the heartbeat the server watches (its silence is the signal), so it is the one timer allowed beside the "no polling, use `EventOrPoll` / `JobWatch`" rule. It never runs outside the hall, stops with the sitting, and a failed pulse never locks on the device: the countdown shows the server's `lock_in`, and only the server locks. Back half: `../back/docs/DECISIONS.md` D-2411.
+
+## D-2413 — Evidence photos are never shown to the student · 2026-12-15 · accepted
+The app uploads a photo only when the attempt's frozen options and the accepted consent allow it (start, a counted face event, the lock); the student has no screen that shows them. Back half: `../back/docs/DECISIONS.md` D-2413.
