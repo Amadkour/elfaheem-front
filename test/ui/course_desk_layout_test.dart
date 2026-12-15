@@ -90,6 +90,8 @@ void main() {
       'overview': (tab: kDeskHome, section: null),
       'attendance': (tab: kDeskPeople, section: 'class'),
       'lecture': (tab: kDeskSessions, section: null),
+      'exams': (tab: kDeskExams, section: null),
+      'analytics': (tab: kDeskAnalytics, section: null),
     };
     for (final e in want.entries) {
       expect(courseDeskResolve(e.key), e.value, reason: e.key);
@@ -98,10 +100,10 @@ void main() {
     expect(courseDeskResolve(cpMergedTab('certificates', staff: true)), (tab: kDeskPeople, section: 'class'));
   });
 
-  testWidgets('five tabs; old ids land on the right tab and section', (t) async {
+  testWidgets('tabs in order; old ids land on the right tab and section', (t) async {
     await _pump(t);
     final tabs = t.widget<CourseSpace>(find.byType(CourseSpace)).tabs.map((x) => x.id).toList();
-    expect(tabs, [kDeskHome, kDeskSessions, kDeskPeople, kDeskAnnouncements, kDeskAbout]);
+    expect(tabs.where((x) => x != kDeskAnalytics).toList(), [kDeskHome, kDeskSessions, kDeskExams, kDeskPeople, kDeskAnnouncements, kDeskAbout]); // Analytics joins once the Data Lab config says on
     expect(t.widget<CourseSpace>(find.byType(CourseSpace)).sideTabs, isTrue);
     await _end(t);
 
@@ -200,7 +202,7 @@ void main() {
     await _end(t);
   });
 
-  for (final tab in [kDeskHome, kDeskSessions, 'students', 'class', kDeskAnnouncements, kDeskAbout]) {
+  for (final tab in [kDeskHome, kDeskSessions, kDeskExams, 'students', 'class', kDeskAnnouncements, kDeskAbout]) {
     testWidgets('no layout error: $tab', (t) async {
       await expectNoLayoutErrors(t, () => _page(tab: tab), frames: 8);
     });
